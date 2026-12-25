@@ -51,7 +51,7 @@ public class ReferenceGroupsUiTests
         ?? app.Desktop.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.MenuItem)).And(cf.ByProcessId(app.ProcessId)));
 
     private static AutomationElement OpenItem(DrivenApp app, string name) =>
-        Retry.WhileNull(() => MenuItemNamed(app, name), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
+        Retry.WhileNull(() => MenuItemNamed(app, name), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
         ?? throw new Xunit.Sdk.XunitException($"no menu offered \"{name}\"");
 
     /// <summary>New Group… from the heading's own button, and the name typed.</summary>
@@ -84,7 +84,7 @@ public class ReferenceGroupsUiTests
         var live = new List<string>();
         foreach (string id in ids)
         {
-            AutomationElement? item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+            AutomationElement? item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
             Assert.True(item is not null, "the Course menu has no " + id);
             if (item!.IsEnabled) live.Add(id);
         }

@@ -62,7 +62,7 @@ public class RealTrailUntouchedUiTests
     {
         var dialog = MenuBar.Dialog(app, what);
         var button = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(buttonId)),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                      ?? throw new Xunit.Sdk.XunitException($"{what} has no {buttonId}");
         Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{what}: {buttonId} never became available");

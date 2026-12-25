@@ -255,7 +255,7 @@ public class ProblemsTabUiTests
         // The repair in the row: the folder comes back; Preview Again builds clean.
         app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
         app.Find("problemRepair-mediaFolderMissing", "the row's repair button").AsButton().Invoke();
-        var outcome = Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(10)).Result
+        var outcome = Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough).Result
                       ?? throw new Xunit.Sdk.XunitException("the repair said nothing");
         Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", Code, "Media")), "the repair put the Media folder back");
         Button(outcome, "PrimaryButton").AsButton().Invoke();   // Preview Again
@@ -299,25 +299,36 @@ public class ProblemsTabUiTests
         AutomationElement Document() =>
             Retry.WhileNull(() => app.FindOrNull("previewWebView", TimeSpan.FromSeconds(2))?
                                     .FindFirstDescendant(cf => cf.ByControlType(ControlType.Document)),
-                            TimeSpan.FromSeconds(15)).Result
+                            DrivenApp.LongEnough).Result
             ?? throw new Xunit.Sdk.XunitException("the web view hands no document to UI Automation");
         var page = Document();
         Assert.True(page.Patterns.Scroll.IsSupported, "the page's scroll is readable");
         page.Patterns.Scroll.Pattern.SetScrollPercent(-1, 60);
-        DrivenApp.Until(() => Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value > 30, "the page never scrolled part-way down");
-        double before = Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+        double PercentDown() => Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+        // Part-way down AND at rest: two looks in a row that read the same.
+        // A place read while the page still moves is not the place it is left at.
+        double before = -1;
+        DrivenApp.Until(() =>
+        {
+            double now = PercentDown();
+            bool isAtRest = now > 30 && Math.Abs(now - before) < 0.01;
+            before = now;
+            return isAtRest;
+        }, "the page never came to rest part-way down");
         string loaded = Status(app.Find("openInBrowserButton", "Open in Browser"));
         bool back = app.Find("previewBackButton", "Back").IsEnabled;
-        Assert.True(before > 30, $"the page scrolled part-way down (it read {before:0.0} %)");
         for (int round = 1; round <= 3; round++)
         {
             app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
             Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, DrivenApp.LongEnough).Result);
             app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
             Assert.NotNull(app.FindOrNull("previewWebView", DrivenApp.LongEnough));
-            double after = Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+            // The page may be put back where it was a moment after it is drawn.
+            double after = -1;
+            Retry.WhileFalse(() => { try { return Math.Abs((after = PercentDown()) - before) < 1; } catch { return false; } }, DrivenApp.LongEnough);
             Measured($"round {round}: the page read {after:0.0} % down after Problems and back (it was {before:0.0} %).");
             Assert.True(Math.Abs(after - before) < 1, $"round {round}: the scroll moved from {before:0.0} % to {after:0.0} %");
+            DrivenApp.StaysSo(() => Math.Abs(PercentDown() - before) < 1, $"round {round}: the scroll moved again after the page was back");
             Assert.Equal(loaded, Status(app.Find("openInBrowserButton", "Open in Browser")));
             Assert.Equal(back, app.Find("previewBackButton", "Back").IsEnabled);
         }
@@ -644,7 +655,7 @@ public class ProblemsTabUiTests
             + string.Join(", ", app.Window.FindAllDescendants().Select(e => { try { return $"{e.ControlType}:{e.AutomationId}:{e.Name}"; } catch { return "?"; } }).Take(120)));
         clock.Restart();
         app.ClickMiddleOf(tab);
-        var table = Retry.WhileNull(() => app.FindOrNull("problemsTable", TimeSpan.FromMilliseconds(100)), TimeSpan.FromSeconds(10)).Result
+        var table = Retry.WhileNull(() => app.FindOrNull("problemsTable", TimeSpan.FromMilliseconds(100)), DrivenApp.LongEnough).Result
                     ?? throw new Xunit.Sdk.XunitException("the table never showed");
         double shown = clock.Elapsed.TotalMilliseconds;
         string built = Status(table);

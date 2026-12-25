@@ -49,7 +49,7 @@ public class ImportForReferenceUiTests
 
         // The sheet: everything ticked (a working folder was chosen), Import offered.
         var import = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")),
-                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result
                      ?? throw new Xunit.Sdk.XunitException("the import sheet never opened");
         Assert.Equal(wording["importButton"]!.ToString(), import.Name);
         var sheet = DrivenApp.TextsUnder(app.OpenDialog()!);
@@ -135,7 +135,7 @@ public class ImportForReferenceUiTests
 
     private static AutomationElement TheQuestionsButton(DrivenApp app, string id) =>
         Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId(id)),
-                        TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result
+                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result
         ?? throw new Xunit.Sdk.XunitException("the import never asked what to choose");
 
     /// <summary>#823: Import for Reference… on a backup's row opens the same sheet with that backup's course, and it lands beside the live one.</summary>

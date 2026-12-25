@@ -49,7 +49,7 @@ public class AllBackupsUiTests
         // "Delete 0 Backups" (bundle 11, ruling U9); no ellipsis (#899 W9d).
         var none = app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
         Assert.True(Retry.WhileNull(() => none = app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")),
-                                    TimeSpan.FromSeconds(10)).Result is not null, "All Backups opened no dialog");
+                                    DrivenApp.LongEnough).Result is not null, "All Backups opened no dialog");
         Assert.Equal("Delete Backups", none!.Name);
         Assert.False(none.IsEnabled, "Delete was offered with nothing chosen");
 
@@ -73,7 +73,7 @@ public class AllBackupsUiTests
         // Read in the dialog itself, not a whole-desktop query by name.
         var button = Retry.WhileNull(
             () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")) is { Name: "Delete 2 Backups" } b ? b : null,
-            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(button is not null, "two backups were not chosen together; the dialog's button reads \"" +
             (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Properties.Name.ValueOrDefault ?? "(no dialog)") + "\"");
         button!.AsButton().Invoke();
@@ -141,7 +141,7 @@ public class AllBackupsUiTests
         {
             var restore = app.Desktop.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.MenuItem)));
             return restore?.Parent?.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem));
-        }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.NotNull(menuItems);
         Assert.Equal(new[] { "Restore…", "Show in File Explorer", "Delete Backup" }, menuItems!.Select(item => item.Name).ToArray());
         Assert.True(menuItems[0].IsEnabled, "Restore… was greyed with one backup chosen by the right-click");
@@ -170,7 +170,7 @@ public class AllBackupsUiTests
         {
             app.RightClickMiddleOf(app.Find("backup-" + Names[1], "the backup's sidebar row"));
             var shown = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))),
-                                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
             Assert.True(shown is not null, "the backup's row opened no menu");
             string[] names = shown!.Parent.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem)).Select(item => item.Name).ToArray();
             Keyboard.Type(VirtualKeyShort.ESCAPE);

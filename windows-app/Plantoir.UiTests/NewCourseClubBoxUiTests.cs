@@ -30,7 +30,7 @@ public class NewCourseClubBoxUiTests
     /// <summary>The text control inside the code box; looked up each time, since the panel redraws.</summary>
     private static AutomationElement CodeEdit(DrivenApp app) =>
         Retry.WhileNull(() => app.Find("newCourseCodeBox", "the course-code picker")
-                .FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)), TimeSpan.FromSeconds(10)).Result
+                .FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)), DrivenApp.LongEnough).Result
         ?? throw new Xunit.Sdk.XunitException("the course-code picker has no text control inside it");
 
     private static string CodeShown(DrivenApp app) => CodeEdit(app).Patterns.Value.Pattern.Value.ValueOrDefault ?? "";

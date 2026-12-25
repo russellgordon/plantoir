@@ -574,11 +574,11 @@ public class StopByKeyboardUiTests
                     "Create never became available");
         create.AsButton().Invoke();
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromSeconds(1)),
-                                    TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result is not null,
                     "Create was pressed but the wizard never started work");
         app.Find("taskDetailsDisclosure", "Show details").AsButton().Invoke();
         var stop = Retry.WhileNull(() => app.FindOrNull("consoleStopButton", TimeSpan.FromMilliseconds(300)) is { IsOffscreen: false } shown ? shown : null,
-                                   TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(stop is not null, $"the wizard's console shows no Stop while it works (phase \"{Phase(app)}\")");
         string before = Phase(app);
         Measured($"the wizard's work, phase \"{before}\" before its console's Stop");

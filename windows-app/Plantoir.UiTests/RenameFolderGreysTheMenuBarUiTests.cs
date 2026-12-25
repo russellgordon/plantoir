@@ -123,7 +123,7 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
 
         app.BringToFront();
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
-        var second = Retry.WhileNull(() => SecondWindow(app), TimeSpan.FromSeconds(30)).Result;
+        var second = Retry.WhileNull(() => SecondWindow(app), DrivenApp.LongEnough).Result;
         Assert.True(second is not null, "File ▸ New Window opened no second window on the folder");
 
         // Before.

@@ -58,7 +58,7 @@ public class SidebarDeleteKeyUiTests
     {
         using var app = new DrivenApp(ReferenceCourseUiTests.WriteCourses);
         bool MinusBecomes(bool enabled) => Retry.WhileFalse(() => app.Find("removeSelectedButton", "the − button").IsEnabled == enabled,
-                                                            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+                                                            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
 
         app.SelectCourse("ICS3U");
         app.Find("courseSettingsForm", "the Course Settings form");

@@ -26,7 +26,7 @@ public class SettingsUiTests
     internal static void ChooseSection(AutomationElement settings, string itemId)
     {
         var item = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId(itemId)),
-                                   TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                    ?? throw new Xunit.Sdk.XunitException($"the Settings window has no {itemId}");
         if (item.Patterns.SelectionItem.IsSupported) item.Patterns.SelectionItem.Pattern.Select();
         else item.Patterns.Invoke.Pattern.Invoke();
@@ -37,7 +37,7 @@ public class SettingsUiTests
 
     private static AutomationElement Field(AutomationElement settings) =>
         Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("cloudflareAccountField")),
-                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException("the Deploying section has no Account ID field");
 
     private static string SettingsFile(DrivenApp app)

@@ -197,8 +197,7 @@ public class LaterClassesAtDeployUiTests
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.SPACE);
         DrivenApp.Until(() => rows[0].AsCheckBox().IsChecked == false, "Space on the selected row did not untick it");
-        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
-        Assert.False(rows[0].AsCheckBox().IsChecked, "Space on the selected row did not untick it (or flipped it twice)");
+        DrivenApp.StaysSo(() => rows[0].AsCheckBox().IsChecked == false, "Space on the selected row flipped it twice");
         Assert.True(rows[1].AsCheckBox().IsChecked, "Space unticked a row that was not selected");
         Assert.Equal("not ticked", row.Properties.ItemStatus.ValueOrDefault);
         CancelAndSeeNothingDeployed(app, fixture, flagged: 2);
@@ -283,7 +282,7 @@ public class LaterClassesAtDeployUiTests
     {
         var dialog = MenuBar.Dialog(app, what);
         var button = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                      ?? throw new Xunit.Sdk.XunitException($"{what} has no PrimaryButton");
         Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{what}: PrimaryButton never became available");

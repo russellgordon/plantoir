@@ -254,6 +254,9 @@ public sealed class DeployedFolderShowsTests : IDisposable
         DeployedFolderServerTests.WaitFor(() => Noted("deployed folder: a Changed subscriber threw") && Noted("deployed folder: a Happened (Stopped) subscriber threw")
                                                 && Volatile.Read(ref after) >= 1, TimeSpan.FromSeconds(60));
 
+        // Each of the two shows is asked for its own two notes.
+        lock (diagnostics) diagnostics.Clear();
+
         // The listener ends on its own: the accept thread stops the show.
         var second = await Open(Deployed("Again"));
         var running = (System.Collections.IList)typeof(DeployedFolderShows).GetField("_running", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_shows)!;
@@ -263,7 +266,8 @@ public sealed class DeployedFolderShowsTests : IDisposable
         Assert.Equal(0, _shows.Count);
         Assert.True(Refused(second.Address!.Port));
         // A subscriber after the one that threw was still told.
-        DeployedFolderServerTests.WaitFor(() => Volatile.Read(ref after) >= 2, TimeSpan.FromSeconds(60));
+        DeployedFolderServerTests.WaitFor(() => Noted("deployed folder: a Changed subscriber threw") && Noted("deployed folder: a Happened (Stopped) subscriber threw")
+                                                && Volatile.Read(ref after) >= 2, TimeSpan.FromSeconds(60));
         Assert.True(Volatile.Read(ref after) >= 2);
         // Still here: a process that had died would not reach this line.
         Assert.False(Environment.HasShutdownStarted);

@@ -292,6 +292,23 @@ public sealed class DrivenApp : IDisposable
         if (!came) throw new InvalidOperationException(otherwise + lastError);
     }
 
+    /// <summary>
+    /// Watches for a second that <paramref name="isSo"/>, already seen to be so,
+    /// stays so: for something that must NOT happen, a box flipped a second time,
+    /// say. Nothing announces what does not happen, so this is a time, and the
+    /// one place it is chosen. A shorter one would prove less, never fail wrongly.
+    /// </summary>
+    public static void StaysSo(Func<bool> isSo, string otherwise)
+    {
+        string lastError = "";
+        bool changed = Retry.WhileFalse(() =>
+        {
+            try { lastError = ""; return !isSo(); }
+            catch (Exception error) { lastError = " (the last look failed: " + error.Message + ")"; return false; }
+        }, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(50)).Result;
+        if (changed || lastError.Length > 0) throw new InvalidOperationException(otherwise + lastError);
+    }
+
     /// <summary>Gives an element the keyboard, and waits until it has it.</summary>
     public static void FocusOn(AutomationElement element, string describedAs)
     {

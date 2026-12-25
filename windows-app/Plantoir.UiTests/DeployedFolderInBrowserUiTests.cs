@@ -73,7 +73,7 @@ public class DeployedFolderInBrowserUiTests
             Directory.Delete(deployed, recursive: true);
             button.AsButton().Invoke();
             var dialog = Retry.WhileNull(() => app.Window.FindFirstDescendant(cf => cf.ByAutomationId("deployedFolderCouldNotOpen")),
-                                         TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
                          ?? throw new Xunit.Sdk.XunitException("a press of Open in Browser with the folder gone said nothing");
             string why = Plantoir.Core.Models.DeployedFolderWording.FolderNotFound;
             // The dialog's content is drawn after the dialog itself: waited for on UI Automation, as every element here is.
@@ -114,7 +114,7 @@ public class DeployedFolderInBrowserUiTests
 
             button.AsButton().Invoke();
             var notice = app.Find("deployedFolderNotice", "the deployed folder's notice");
-            Assert.True(Retry.WhileNull(() => LastLinkOpened(app), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result is not null,
+            Assert.True(Retry.WhileNull(() => LastLinkOpened(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result is not null,
                         "no address was handed to the browser");
             string address = LastLinkOpened(app)!;
             _output.WriteLine("opened " + address);

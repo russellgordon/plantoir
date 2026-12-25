@@ -85,13 +85,13 @@ public class AcceleratorUnderDialogUiTests
         app.RightClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
         var backUp = Retry.WhileNull(
             () => desktop.FindFirstDescendant(cf => cf.ByName("Back Up Now").And(cf.ByControlType(ControlType.MenuItem))),
-            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.NotNull(backUp);
         DrivenApp.PressMenuItem(backUp!);     // its "saved" note is a ContentDialog
 
         var ok = Retry.WhileNull(
             () => desktop.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName("OK"))),
-            TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
         Assert.NotNull(ok);
 
         int heldFrom = Arrivals(app).Count;
@@ -151,7 +151,7 @@ public class AcceleratorUnderDialogUiTests
         switch (key)
         {
             case "F2":
-                var rename = Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                var rename = Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                              ?? throw new Xunit.Sdk.XunitException("F2 arrived but no rename dialog opened");
                 rename.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
                 Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result, "the rename dialog would not close");
@@ -162,14 +162,14 @@ public class AcceleratorUnderDialogUiTests
                 // stayed open (#770 item 1), so it is closed only once it shows
                 // its courses, as RenameFolderWindowCloseUiTests does.
                 var second = Retry.WhileNull(() => SecondWindowShowingItsCourses(app),
-                                             TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result
+                                             DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
                              ?? throw new Xunit.Sdk.XunitException("Ctrl+N arrived but no second window came to show its courses. Now: " +
                                  string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Select(Describe)));
                 string chosen = Describe(second);
                 second.AsWindow().Close();
                 // A look UI Automation did not answer in time, as a window goes, is asked again.
                 if (!Retry.WhileFalse(() => DrivenApp.Once("Plantoir's windows", () => desktop.FindAllChildren(cf => cf.ByProcessId(pid)))?.Length == windowsBefore,
-                                      TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result)
+                                      DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result)
                     // What was there. On 2026-10-23 this showed the right window
                     // chosen and still open, so it was not a tooltip or a popup (#638).
                     throw new Xunit.Sdk.XunitException(

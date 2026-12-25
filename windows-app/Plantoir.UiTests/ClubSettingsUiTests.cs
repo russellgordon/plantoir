@@ -172,7 +172,7 @@ public class ClubSettingsUiTests
         TextBox Box() => app.Find("clubShortLabelField", "the short label").AsTextBox();
         void Reads(string text, string when)
         {
-            if (Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(10)).Result) return;
+            if (Retry.WhileFalse(() => Box().Text == text, DrivenApp.LongEnough).Result) return;
             Assert.Fail($"{when}: the box reads \"{Box().Text}\"; {WhoHasTheKeyboard(app)}");
         }
         // Real keys go to whatever is in front: another program's window can come up between two steps.

@@ -137,7 +137,7 @@ public class FolderListF2UiTests
         F2DoesNothing(app, "in Sidebar Visibility");
         app.RightClickMiddleOf(app.ShowInCourseSettings("hide:Tasks", "a tick in Sidebar Visibility"));
         AutomationElement? Hide() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Hide in the Sidebar").And(cf.ByControlType(ControlType.MenuItem)));
-        Assert.True(Retry.WhileNull(Hide, TimeSpan.FromSeconds(10)).Result is not null, "the row of Sidebar Visibility opened no menu");
+        Assert.True(Retry.WhileNull(Hide, DrivenApp.LongEnough).Result is not null, "the row of Sidebar Visibility opened no menu");
         F2DoesNothing(app, "in the menu of a row of Sidebar Visibility");
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Assert.True(Retry.WhileFalse(() => Hide() is null, DrivenApp.LongEnough).Result, "the menu stayed open");

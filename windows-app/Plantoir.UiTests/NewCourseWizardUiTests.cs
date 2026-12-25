@@ -132,7 +132,7 @@ public class NewCourseWizardUiTests
             var warning = app.FindOrNull("newCourseCodeWarning", TimeSpan.FromMilliseconds(400));
             lastSeen = warning is null ? "<not shown>" : (warning.Name ?? "");
             return lastSeen == expected;
-        }, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250));
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250));
 
         Assert.True(said.Result,
             $"the wizard never explained the duplicate code beside the field. Expected \"{expected}\", saw \"{lastSeen}\".");
@@ -217,7 +217,7 @@ public class NewCourseWizardUiTests
         // And the course list caught up: closing the wizard reloads the
         // workspace and selects what was just made (SidebarPane.OpenNewCourseWizard).
         Assert.True(Retry.WhileNull(() => app.FindOrNull("sidebar-" + FreshCode, TimeSpan.FromSeconds(1)),
-                                    TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result is not null,
                     $"{FreshCode} was made on disk but never appeared in the course list");
         // Opened, with its Section 1 selected (#1165, ruling 211.13).
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-" + FreshCode + "-section1", TimeSpan.FromSeconds(1)) is { } row
@@ -533,7 +533,7 @@ public class NewCourseWizardUiTests
 
         const string suggested = "Introduction to Computer Science, Grade 11, U";
         var button = Retry.WhileNull(() => app.Window.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(suggested))),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(button is not null, "the suggested name's button never came");
         button!.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.Find(name, "the name box").AsTextBox().Text == suggested, DrivenApp.LongEnough).Result, "the suggested name was not filled in");
@@ -544,7 +544,7 @@ public class NewCourseWizardUiTests
         app.Find(name, "the name box").Patterns.Value.Pattern.SetValue("My own name");
         PutCodeIn(app, "CHESS");
         Assert.True(Retry.WhileNull(() => app.FindOrNull("clubToggle", TimeSpan.Zero) is { } box
-                                          && box.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.On ? box : null, TimeSpan.FromSeconds(10)).Result is not null,
+                                          && box.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.On ? box : null, DrivenApp.LongEnough).Result is not null,
                     "CHESS never ticked the club box");
         Assert.Equal("My own name", app.Find(name, "the name box").AsTextBox().Text);
         app.Find(name, "the name box").Patterns.Value.Pattern.SetValue("");
@@ -632,7 +632,7 @@ public class NewCourseWizardUiTests
         app.Find("addCourseButton", "the button that adds a course").AsButton().Invoke();
 
         var wizard = Retry.WhileNull(() => app.FindOrNull("newCourseDialog", TimeSpan.FromSeconds(1)),
-                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result;
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
         Assert.True(wizard is not null, "pressing the add-course button opened no wizard");
         return wizard!;
     }
@@ -656,7 +656,7 @@ public class NewCourseWizardUiTests
     {
         var box = app.Find("newCourseCodeBox", "the course-code picker");
         var edit = Retry.WhileNull(() => box.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)),
-                                   TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(edit is not null, "the course-code picker has no text control inside it");
         edit!.Patterns.Value.Pattern.SetValue(code);
 
@@ -688,7 +688,7 @@ public class NewCourseWizardUiTests
         // about the ending rather than about a click that had not landed.
         // The progress view only exists once BeginProgress has swapped it in.
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromSeconds(1)),
-                                    TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result is not null,
                     "Create was pressed but the wizard never started work");
 
         // The ENDING is "the closing button became usable", not "the label says

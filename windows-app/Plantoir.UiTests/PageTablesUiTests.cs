@@ -125,15 +125,13 @@ public class PageTablesUiTests
     {
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.SPACE);
-        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
     }
 
-    /// <summary>Waits for a box to be as a key or a click should leave it, then looks again once all of the input is taken: a second flip shows.</summary>
+    /// <summary>Waits for a box to be as a key or a click should leave it, then watches that it stays so: a second flip, however late in that second, shows.</summary>
     private static void Becomes(DrivenApp app, int index, bool ticked, string otherwise)
     {
         DrivenApp.Until(() => Ticked(app, index) == ticked, otherwise);
-        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
-        Assert.True(Ticked(app, index) == ticked, otherwise);
+        DrivenApp.StaysSo(() => Ticked(app, index) == ticked, otherwise);
     }
 
     /// <summary>A held Space: what the keyboard sends while the key is held — more downs, no up — then the release.</summary>
@@ -142,7 +140,6 @@ public class PageTablesUiTests
         CopyAPageEscapeUiTests.Front(app);
         // Six downs: the first, then five repeats 33 ms apart after 500 ms.
         HeldKeys.HoldWithRepeats(VirtualKeyShort.SPACE, firstDelayMs: 500, repeats: 5, repeatMs: 33);
-        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
     }
 
     /// <summary>Select a row AND give it the keyboard focus.</summary>

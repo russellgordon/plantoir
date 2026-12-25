@@ -18,6 +18,8 @@ namespace Plantoir.UiTests;
 public class CourseSettingsAutosaveUiTests
 {
     private static readonly TimeSpan Patience = DrivenApp.LongEnough;
+    /// <summary>How long a request to minimise may go unanswered before it is made again.</summary>
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromSeconds(10);
     private const string Code = CourseFixtures.NeverAsked;
 
     private static string ConfigPath(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json");
@@ -196,7 +198,7 @@ public class CourseSettingsAutosaveUiTests
         for (int request = 1; request <= 2; request++)
         {
             window.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
-            bool left = Retry.WhileFalse(HasLeft, Patience).Result;
+            bool left = Retry.WhileFalse(HasLeft, AskAgainAfter).Result;
             seen += $"; after request {request}: {Stands()}";
             if (left) return seen;
         }

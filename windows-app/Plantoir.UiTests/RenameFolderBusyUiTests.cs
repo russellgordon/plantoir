@@ -154,7 +154,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         // Window 2 first: once window 1's sheet is up, its window-level keys wait for it.
         app.BringToFront();
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
-        var second = Retry.WhileNull(() => SecondWindow(app), TimeSpan.FromSeconds(30)).Result;
+        var second = Retry.WhileNull(() => SecondWindow(app), DrivenApp.LongEnough).Result;
         Assert.True(second is not null, "File ▸ New Window opened no second window on the folder");
 
         // Window 2, on the same course, before window 1's sheet is up.

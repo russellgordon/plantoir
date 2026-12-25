@@ -172,7 +172,7 @@ internal static class EndToEnd
         var box = Retry.WhileNull(
             () => picker.FindFirstDescendant(cf => cf.ByAutomationId("1152").And(cf.ByControlType(ControlType.Edit)))
                   ?? picker.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit).And(cf.ByName("Folder:"))),
-            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
             ?? throw new Xunit.Sdk.XunitException("the folder picker has no folder box");
         box.Patterns.Value.Pattern.SetValue(folder);
 
@@ -188,7 +188,7 @@ internal static class EndToEnd
 
     /// <summary>The folder picker's own window, once it is open.</summary>
     public static AutomationElement OpenFolderPicker(DrivenApp app) =>
-        Retry.WhileNull(() => DrivenApp.Once("the folder picker", () => FolderPickerOrNull(app)), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result
+        Retry.WhileNull(() => DrivenApp.Once("the folder picker", () => FolderPickerOrNull(app)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result
         ?? throw new Xunit.Sdk.XunitException("the folder picker never opened");
 
     public static AutomationElement? FolderPickerOrNull(DrivenApp app) =>
@@ -282,7 +282,7 @@ internal static class EndToEnd
                 .Select(one => one.Properties.AutomationId.ValueOrDefault ?? "").ToList();
             return seen.FirstOrDefault(id => id.StartsWith($"backup-{courseFolder}_backup_", StringComparison.Ordinal)
                                              && id.EndsWith(".zip", StringComparison.Ordinal));
-        }), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result;
+        }), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(500)).Result;
         return row ?? throw new Xunit.Sdk.XunitException($"no backup of {courseFolder} is listed; the sidebar's rows are {string.Join(", ", seen)}");
     }
 
@@ -294,10 +294,10 @@ internal static class EndToEnd
     /// </summary>
     public static void CloseCopyAPage(DrivenApp app)
     {
-        var dialog = Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+        var dialog = Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                      ?? throw new Xunit.Sdk.XunitException("there was no Copy a Page dialog to close");
         var close = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(CopyAPageDialogIds.Close)),
-                                    TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                     ?? throw new Xunit.Sdk.XunitException($"the dialog \"{dialog.Name}\" has no button with the id {CopyAPageDialogIds.Close}");
         close.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,

@@ -31,14 +31,14 @@ public class SectionVerbsUiTests
     {
         string title = Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1");
         Assert.True(Retry.WhileNull(() => DrivenApp.Once("the title", () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByName(title))),
-                                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result is not null, $"the dialog's title is not \"{title}\"");
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result is not null, $"the dialog's title is not \"{title}\"");
     }
 
     private static void Press(DrivenApp app, string buttonId, string what)
     {
         var dialog = MenuBar.Dialog(app, what);
         var button = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(buttonId)),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                      ?? throw new Xunit.Sdk.XunitException($"{what} has no {buttonId}");
         Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{what}: {buttonId} never became available");

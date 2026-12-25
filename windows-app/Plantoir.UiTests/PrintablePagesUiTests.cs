@@ -41,12 +41,13 @@ public class CourseSettingsPrintingUiTests
         using var app = new DrivenApp(Fixtures);
         app.SelectCourse(CourseFixtures.NeverAsked);
         var classNumber = app.Find("printBlank_class_number", "the Class # switch").AsToggleButton();
-        DrivenApp.Until(() => classNumber.IsEnabled, "the Class # switch was never offered");
-        classNumber.Toggle();
         // The sketch's four corners are TextBlocks with ids of their own: the
         // box around them is a Border, which UI Automation never sees.
         string Corners() => string.Join(" | ", new[] { "topLeft", "topRight", "bottomLeft", "bottomRight" }
             .Select(corner => app.Find("printCornersSketch_" + corner, "the corner sketch's " + corner).Properties.Name.ValueOrDefault ?? ""));
+        // Drawn from the course's own settings: until it is, a press is a press on a form still being filled.
+        DrivenApp.Until(() => Corners().Trim(' ', '|').Length > 0, "the corner sketch never showed the course's settings");
+        classNumber.Toggle();
         Assert.True(Retry.WhileFalse(() => Corners().Contains("Class #"), DrivenApp.LongEnough).Result,
                     "the corner sketch never showed Class #: " + Corners());
         string line = $"saved the settings for {CourseFixtures.NeverAsked}; printing: blanks Name, Date → Name, Date, Class #";
@@ -84,7 +85,7 @@ public class GuidanceAskUiTests
         Assert.True(Retry.WhileFalse(() => File.Exists(Path.Combine(app.WorkspacePath, "AGENTS.md")), DrivenApp.LongEnough).Result,
                     "AGENTS.md was never written into a fresh working folder");
         var dialog = Retry.WhileNull(() => app.FindOrNull("guidanceAskDialog"), TimeSpan.FromSeconds(30)).Result
-                     ?? Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(5)).Result;
+                     ?? Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough).Result;
         Assert.NotNull(dialog);
         Assert.Contains("CLAUDE.md", string.Join(" ", DrivenApp.TextsUnder(dialog!)));
 

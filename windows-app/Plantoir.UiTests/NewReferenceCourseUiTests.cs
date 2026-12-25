@@ -83,7 +83,7 @@ public class NewReferenceCourseUiTests
     private static void TypeTheCode(DrivenApp app, string code)
     {
         AutomationElement edit = Retry.WhileNull(() => app.Find("newCourseCodeBox", "the course-code picker")
-                .FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)), TimeSpan.FromSeconds(10)).Result
+                .FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)), DrivenApp.LongEnough).Result
             ?? throw new Xunit.Sdk.XunitException("the course-code picker has no text control inside it");
         edit.Focus();
         edit.Patterns.Value.Pattern.SetValue("");

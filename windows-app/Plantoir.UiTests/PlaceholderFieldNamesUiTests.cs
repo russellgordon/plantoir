@@ -41,7 +41,7 @@ public class PlaceholderFieldNamesUiTests
 
     private static AutomationElement InDialog(AutomationElement dialog, string automationId, string what) =>
         Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
-                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the dialog has no {what} ({automationId})");
 
     private static string Focused(DrivenApp app)
@@ -51,7 +51,7 @@ public class PlaceholderFieldNamesUiTests
     }
 
     private static bool FocusArrivesAt(DrivenApp app, Func<string, bool> isThere) =>
-        Retry.WhileFalse(() => isThere(Focused(app)), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result;
+        Retry.WhileFalse(() => isThere(Focused(app)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result;
 
     [UiFact]
     public void EveryBoxThatShowedOnlyAPlaceholderHasANameOfItsOwn()

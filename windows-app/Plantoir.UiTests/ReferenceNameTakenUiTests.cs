@@ -126,7 +126,7 @@ public class ReferenceNameTakenUiTests
         PressCreate(app);
         Answer(app, "CloseButton", "ICS3U 2");
         // Stop: the wizard as it was, nothing made.
-        AutomationElement box = Retry.WhileNull(() => app.FindOrNull("newCourseCodeBox", TimeSpan.FromSeconds(1)), TimeSpan.FromSeconds(10)).Result!;
+        AutomationElement box = Retry.WhileNull(() => app.FindOrNull("newCourseCodeBox", TimeSpan.FromSeconds(1)), DrivenApp.LongEnough).Result!;
         Assert.Equal("ICS3U", box.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit))!.Patterns.Value.Pattern.Value.Value);
         Assert.Equal(2, CoursesHere(app));
 

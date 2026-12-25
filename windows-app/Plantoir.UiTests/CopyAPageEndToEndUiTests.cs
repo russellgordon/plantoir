@@ -167,7 +167,7 @@ public class CopyAPageEndToEndUiTests
         // is under the pointer and in front: see DrivenApp.ClickMiddleOf.
         app.ClickMiddleOf(picker!);
         Keyboard.Type(typed);
-        DrivenApp.Until(() => CopyAPageEscapeUiTests.ListIsDrawn(app), "typing in the page picker drew no list");
+        DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, typed), $"typing in the page picker did not offer {typed}");
         Keyboard.Type(VirtualKeyShort.DOWN);
         Keyboard.Type(VirtualKeyShort.RETURN);
     }

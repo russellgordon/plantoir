@@ -40,6 +40,23 @@ public class CopyAPageEscapeUiTests
         catch { return false; }
     }
 
+    /// <summary>
+    /// The list is drawn and its first row is the page meant: what Down then
+    /// chooses. The list is also drawn for the first letter typed, with other
+    /// pages in it.
+    /// </summary>
+    internal static bool ListOffersFirst(DrivenApp app, string page)
+    {
+        try
+        {
+            return app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("SuggestionsList")) is { IsOffscreen: false } list
+                   && list.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)) is { } first
+                   && (first.Name.Contains(page, StringComparison.OrdinalIgnoreCase)
+                       || DrivenApp.TextsUnder(first).Any(text => text.Contains(page, StringComparison.OrdinalIgnoreCase)));
+        }
+        catch { return false; }
+    }
+
     internal static void PressEscape(DrivenApp app)
     {
         Front(app);

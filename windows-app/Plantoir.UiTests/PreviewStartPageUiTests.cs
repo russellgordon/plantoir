@@ -91,12 +91,12 @@ public class PreviewStartPageUiTests
 
         EndToEnd.PressMenuBarItem(app, "File", "fileSettings");
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
-        var item = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsPreview")), TimeSpan.FromSeconds(10)).Result;
+        var item = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsPreview")), DrivenApp.LongEnough).Result;
         Assert.NotNull(item);
         Assert.Equal(Contract["wording"]!["paneTitle"]!.ToString(), item!.Name);
         item.Patterns.SelectionItem.Pattern.Select();
 
-        var front = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("previewStartPageFrontPage")), TimeSpan.FromSeconds(10)).Result;
+        var front = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("previewStartPageFrontPage")), DrivenApp.LongEnough).Result;
         var last = settings.FindFirstDescendant(cf => cf.ByAutomationId("previewStartPageLastViewed"));
         Assert.NotNull(front);
         Assert.Equal(Contract["wording"]!["frontPageChoice"]!.ToString(), front!.Name);
@@ -187,7 +187,7 @@ public class PreviewStartPageUiTests
         // the pane, "Lesson Marker is off screen"), so the page is scrolled
         // to the link first, as a teacher would.
         link!.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
-        Assert.True(Retry.WhileTrue(() => link.IsOffscreen, TimeSpan.FromSeconds(5)).Result, "the link could not be scrolled into view");
+        Assert.True(Retry.WhileTrue(() => link.IsOffscreen, DrivenApp.LongEnough).Result, "the link could not be scrolled into view");
         app.BringToFront();
         app.ClickMiddleOf(link);
         Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, DrivenApp.LongEnough).Result,

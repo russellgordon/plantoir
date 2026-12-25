@@ -63,7 +63,7 @@ public class ScheduledToastWithdrawalUiTests
         }
 
         string? postedUnder = null;
-        Retry.WhileFalse(() => (postedUnder = OnShowUnder(tag)) is not null, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(500));
+        Retry.WhileFalse(() => (postedUnder = OnShowUnder(tag)) is not null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(500));
         Assert.True(postedUnder is not null,
             $"the scheduled run posted no notification tagged {tag} in group {ScheduledRunAnnouncement.ToastGroup}, so this proves nothing");
 

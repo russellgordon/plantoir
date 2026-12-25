@@ -122,7 +122,7 @@ public class MarksPoolRemovalUiTests
             var parsed = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
             return parsed["shared_folders"]!.AsArray()
                        .Any(f => f!.ToString() == "Tasks") ? null : parsed;
-        }, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result;
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
         Assert.True(written is not null, "the removal never reached course_config.json");
 
         // The whole point: no key, rather than a key holding an empty list or

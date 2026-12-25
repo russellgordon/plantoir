@@ -3,7 +3,8 @@ namespace Plantoir.UiTests;
 /// <summary>
 /// The app's own command-line hooks (<c>MainWindow.RunAutomationHooks</c>) act
 /// once the window is on screen, not after a guessed time (#1126): the wizard
-/// has a window to be shown in, and a section is selected.
+/// has a window to be shown in, and a section is selected. That the details
+/// are open is not checked here, only that asking for them ends nothing.
 /// </summary>
 [Collection("drives the real app")]
 public class AutomationHooksUiTests
@@ -21,7 +22,7 @@ public class AutomationHooksUiTests
     }
 
     [UiFact]
-    public void TheSectionIsSelectedAndItsDetailsAskedFor()
+    public void TheSectionIsSelected_AndAskingForItsDetailsEndsNothing()
     {
         using var app = new DrivenApp(WriteCourse, extraArguments: new[] { "--auto-select", Code, "1", "--details" });
         _ = app.Find("previewButton", "the section's Preview button");

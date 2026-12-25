@@ -44,7 +44,7 @@ public class QuestionDialogKeysUiTests
     {
         var close = CloseButtonOf(dialog);
         bool focused = Retry.WhileFalse(() => close.Properties.HasKeyboardFocus.ValueOrDefault,
-                                        TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+                                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         string where = "";
         try { where = dialog.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault ?? ""; } catch { }
         Assert.True(focused, $"{question} opened with the focus on \"{where}\", not on its Cancel");
@@ -178,7 +178,7 @@ public class QuestionDialogKeysUiTests
                     $"Create never became available for {FreshCode}");
         create.AsButton().Invoke();
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(300)),
-                                    TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(100)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result is not null,
                     "Create was pressed but the wizard never started work");
 
         bool stillMaking = !app.Find("PrimaryButton", "the wizard's closing button").IsEnabled;
@@ -217,7 +217,7 @@ public class QuestionDialogKeysUiTests
                     $"Create never became available for {FreshCode}");
         create.AsButton().Invoke();
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(300)),
-                                    TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(100)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result is not null,
                     "Create was pressed but the wizard never started work");
 
         var cancel = app.Find("SecondaryButton", "the wizard's Cancel while the course is being made");

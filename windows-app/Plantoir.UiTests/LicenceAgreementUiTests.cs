@@ -34,14 +34,14 @@ public class LicenceAgreementUiTests
 
     private static bool ContinueCanBePressedBecomes(DrivenApp app, bool expected) =>
         Retry.WhileFalse(() => app.Find("licenceAgreementContinue", "Continue").IsEnabled == expected,
-                         TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result;
+                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result;
 
     /// <summary>Whether one of this run's windows holds this element, asked again when UI Automation did not answer.</summary>
     private static bool AWindowHolds(DrivenApp app, string id) =>
         (Retry.WhileNull(() => DrivenApp.Once(id, () =>
                 app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
                    .Any(window => window.FindFirstDescendant(cf => cf.ByAutomationId(id)) is not null) ? "yes" : "no"),
-            TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
          ?? throw new Xunit.Sdk.XunitException($"UI Automation never said whether a window holds {id}")) == "yes";
 
     [UiFact]

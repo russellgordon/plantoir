@@ -59,7 +59,7 @@ public class GuidanceQuestionAndTheQuitQuestionUiTests
         Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.F4);
 
         // The quit question, and only it: the guidance question did not come back inside its waits.
-        var quit = Retry.WhileNull(() => QuitQuestion(app), TimeSpan.FromSeconds(10)).Result;
+        var quit = Retry.WhileNull(() => QuitQuestion(app), DrivenApp.LongEnough).Result;
         Assert.NotNull(quit);
         Assert.Null(app.FindOrNull("guidanceAskDialog", TimeSpan.Zero));
         quit!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")).AsButton().Invoke();   // Cancel, which keeps working

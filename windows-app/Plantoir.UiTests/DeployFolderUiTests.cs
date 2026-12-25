@@ -18,7 +18,7 @@ namespace Plantoir.UiTests;
 public class DeployFolderUiTests
 {
     private static bool Soon(Func<bool> done) =>
-        Retry.WhileFalse(done, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result;
+        Retry.WhileFalse(done, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 
     /// <summary>A setting as the course's file has it, or null while a write holds the file.</summary>
     private static string? OnDisk(string configPath, string key)

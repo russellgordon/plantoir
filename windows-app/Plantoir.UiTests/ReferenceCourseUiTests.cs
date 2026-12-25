@@ -105,7 +105,7 @@ public class ReferenceCourseUiTests
 
         app.PressRowMenuItem("sidebar-ICS3U", EndToEnd.ReferenceWording["keepACopyMenuItem"]!.ToString());
         var name = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)),
-                                   TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
                    ?? throw new Xunit.Sdk.XunitException("Keep a Copy offered no folder name");
         string folder = name.Patterns.Value.Pattern.Value.Value;
         Assert.Equal($"ICS3U-{SchoolYear.StartingYear(today)}", folder);   // referenceCourses.importing.folderNameProduced
@@ -178,7 +178,7 @@ public class ReferenceCourseUiTests
         DrivenApp.PressMenuItem(item);
         var note = app.FindOrNull("referenceCalmNote", TimeSpan.FromSeconds(5))
                    ?? Retry.WhileNull(() => desktop.FindFirstDescendant(cf => cf.ByName("About this course’s pages")),
-                       TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+                       DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.NotNull(note);
         var cancel = desktop.FindFirstDescendant(cf => cf.ByName("Cancel").And(cf.ByControlType(ControlType.Button)));
         cancel?.AsButton().Invoke();
