@@ -117,14 +117,14 @@ Each of these can be taken back with {{menu:editUndo}}.
 
 ## How a page's curriculum connection looks
 
-A page can end with a part named Curriculum connection, which lists the expectations the page addresses. The setting named Curriculum connections, in {{control:courseSettingsContentStructurePart}}, has two choices:
+A page can end with a part named Curriculum connection, which lists the expectations the page addresses. The setting named {{control:curriculumConnectionsSetting}}, in {{control:courseSettingsContentStructurePart}}, has two choices:
 
-- **Listed in full** shows the words of every expectation on the page.
-- **Folded into a box** shows one line, which a reader opens to see the expectations.
+- **{{control:curriculumConnectionsListed}}** shows the words of every expectation on the page.
+- **{{control:curriculumConnectionsFolded}}** shows one line, which a reader opens to see the expectations.
 
-A drawing beside the choices shows the difference. When you choose one, Plantoir changes the course's pages to match, and new pages follow the choice.
+A picture under each choice shows the difference. When you choose one, Plantoir changes the course's pages to match. Class pages are left as they are. A page you copy from another course takes this course's choice.
 
-This change is not one that {{menu:editUndo}} takes back. To go back, choose the other one.
+This change is not one that {{menu:editUndo}} takes back. To go back, choose the other one, and your pages are as you had them.
 
 The setting changes only how this part of a page looks. The course's curriculum map counts the same expectations either way.
 
