@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import unittest  # noqa: E402
 
-from helpers import Fixture, REPO, run_build, run_page_search, write_webp  # noqa: E402
+from helpers import Fixture, REPO, fill_every_windows_word, run_build, run_page_search, write_webp  # noqa: E402
 
 FIXTURE_IDS = ["first-steps", "second-look", "send-section", "python-page", "helper-page"]
 
@@ -47,24 +47,7 @@ class WindowsFormTests(unittest.TestCase):
         return output
 
     def fill_every_windows_word(self) -> None:
-        """Fills the fixture's Windows columns, and writes its stub and
-        the Windows run its one {{mac}} run lacks."""
-        self.fixture.replace("help/pages/first-steps.md", "{{/mac}}\n", "{{/mac}}\n\n{{windows}}\nWords for the PC only.\n{{/windows}}\n")
-        menus = json.loads(self.fixture.read("help/menu-paths.json"))
-        for menu_id in menus["entries"]:
-            menus["entries"][menu_id]["windows"] = "File ▸ " + menu_id
-            menus["entries"][menu_id]["windowsKey"] = "Ctrl+Y"
-        self.fixture.write("help/menu-paths.json", json.dumps(menus, ensure_ascii=False))
-        controls = json.loads(self.fixture.read("help/controls.json"))
-        words: str = ""
-        for control_id in controls["entries"]:
-            controls["entries"][control_id]["windows"] = {"label": "Windows " + control_id, "file": self.WORDS}
-            words += 'public const string Word = "Windows ' + control_id + '";\n'
-        self.fixture.write(self.WORDS, words)
-        for key_id in controls.get("keys", {}):
-            controls["keys"][key_id]["windows"] = "Ctrl+K"
-        self.fixture.write("help/controls.json", json.dumps(controls, ensure_ascii=False))
-        self.fixture.page("second-look", "Look at the {{machine}}.\n")
+        fill_every_windows_word(self.fixture)
 
     def test_the_folder_holds_every_page_its_list_and_the_search(self) -> None:
         folder = self.build()
@@ -222,14 +205,25 @@ class WindowsFormTests(unittest.TestCase):
             "help/pages/second-look.md:8", self.refused_at_a_release(),
         )
 
-    def test_a_gap_in_the_windows_form_never_stops_the_mac_or_the_web(self) -> None:
+    def test_a_gap_in_the_windows_form_never_stops_the_mac_or_a_developers_web_copy(self) -> None:
         self.fixture.page("second-look", "Choose {{menu:preview}}.\n")
         code, output = self.fixture.run("--check")
         self.assertEqual(code, 0, output)
         self.assertNotIn("{{menu:preview}} has no Windows path", output)
         self.assertIn("things to finish before a release", output)
-        _code, output = self.fixture.run("--release-web", str(self.fixture.out))
+        code, output = self.fixture.run("--web", str(self.fixture.out))
+        self.assertEqual(code, 0, output)
         self.assertNotIn("has no Windows", output)
+        self.assertIn("The PC pages of the web copy:", output)
+
+    def test_a_gap_stops_the_web_copy_going_live_since_it_holds_the_pc_pages(self) -> None:
+        # #840, the Mac and PC switch: the website shows Windows' form of each
+        # page, so a name with no Windows words would go live empty.
+        self.fixture.page("second-look", "Choose {{menu:preview}}.\n")
+        code, output = self.fixture.run("--release-web", str(self.fixture.out))
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("the PC pages: {{menu:preview}} has no Windows path yet", output)
+        self.assertFalse(self.fixture.out.exists())
 
     def test_a_release_refuses_a_stub_and_the_macs_words(self) -> None:
         self.assertIn("second-look is still a stub", self.refused_at_a_release())

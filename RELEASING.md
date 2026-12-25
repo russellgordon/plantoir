@@ -238,7 +238,7 @@ reads the csproj and follows it). A Debug build checks no feed
 (`AppUpdates.FeedFor(developmentBuild)` is null), so it offers, refuses and
 records no update. `publish.ps1` names the installer and zip from it.
 `windows_feed.version_refusal` returns nothing at 2.0.0 on the committed
-files, and `website/test_windows_feed.py` (23) and `test_build_data.py` (66,
+files, and `website/test_windows_feed.py` (23) and `test_build_data.py` (79,
 3 skipped as the Mac's) pass. One reader had to change: the named-gap
 ledger's test compared every entry with `<Version>`, which at 2.0.0 turned all
 116 entries owed by v2.0.0 red the day the number moved. It now compares with
@@ -411,6 +411,13 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    decision, `waiting_on` in shots.json — read that issue first).
    `build.py --deploy` refuses without them, and it runs AFTER the release is
    public — checklist step 4a says what that would leave behind.
+   **Help must be finished too (#840):** `--deploy` also builds Help's release
+   form into `site/help/` and refuses while Help has a stub, a placeholder
+   picture or a name with no Windows words — on a cut for ONE platform as
+   well, since the site carries both computers' Help. Run `python3
+   help/build_help.py --release-web <a scratch folder>` here; it must succeed
+   before the tag. `build.py --check` prints a "Help is not finished: N
+   things stop a deploy" note while it would not.
    **Before step 5, when the release changes what a teacher sees:** build the UI/UX
    review page and take Russell through it (the `ui-review` skill,
    `.claude/skills/ui-review/SKILL.md`). Standing practice since v2.0.0: it found two
@@ -836,7 +843,13 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    any awaiting-capture note — there must be none, except one ending
    "waiting on #<n>", which marks a shot `waiting_on` an issue and is let
    through by `--deploy` (read the issue: v1.4.0 shipped with #367 open for
-   schedule and how-i-teach); and dry-run the refusal
+   schedule and how-i-teach); run `python3 help/build_help.py --release-web
+   <a scratch folder>`, which must succeed before the tag, because step 6's
+   `--deploy` builds that same release form of Help into `site/help/` and
+   refuses while it has a stub, a placeholder picture or a name with no
+   Windows words (#840; a cut for one platform too, since the site carries
+   both computers' Help; `build.py --check` shows a "Help is not finished"
+   note with the count while it would refuse); and dry-run the refusal
    with the new version, from `website/`: `python3 -c 'import json,build;
    s=json.load(open("site.json")); s["version"]="<version>";
    print(build.release_readiness_refusal(s, json.load(open("shots.json"))))'`
@@ -1250,7 +1263,7 @@ Spotlight's list.
 | R2 | IDENTITY | One commit later, build **B** the same way. Then `rm -rf mac-app/build` so no Release build is left registered with Launch Services in his account. |
 | R3 | IDENTITY | Twice, A first then B: `python3 website/update_feed.py macos --version <A's or B's own version, the "-rehearsal.<build>" string> --dmg <that DMG> --notes <a short notes file> --rehearsal website/updates/rehearsal-204/macos.xml --download-prefix https://github.com/russellgordon/plantoir/releases/download/v<v>-rehearsal-204/` — B's run with `--required-warning` and a fake warning in its notes, so the feed holds both items and both sections of notes. `--version` must be the rehearsal string or the DMG is refused as "built before the version was raised" (which here only means the wrong string was typed). Both items name the same download address, and only B is uploaded: harmless, since A is the version installed and never offered. From the main checkout the Keychain does not ask (Always Allow since 2026-09-29, above); from a worktree it asks twice each run — answer **Allow**. Never committed (`.gitignore`). |
 | R4 | OUTWARD | `gh release create v<v>-rehearsal-204 --prerelease --target <the issue branch's commit> -R russellgordon/plantoir` with B's DMG (`Plantoir-macOS-REHEARSAL.dmg`). `--target` keeps the tag off `main`. Then V9. |
-| R5 | OUTWARD | From a worktree at `origin/main`: `python3 website/build.py`, drop the rehearsal feed into `site/updates/rehearsal-204/macos.xml` (not committed), `python3 website/netlify_deploy.py`; `curl` it back, SHA-256 equal. |
+| R5 | OUTWARD | From a worktree at `origin/main`: `python3 website/build.py` (first `python3 help/build_help.py --release-web <a scratch folder>` must succeed: a plain build puts the developer's form of Help, stubs and placeholder pictures included, into `site/help/`, and `netlify_deploy.py` run directly passes no gate, #840), drop the rehearsal feed into `site/updates/rehearsal-204/macos.xml` (not committed), `python3 website/netlify_deploy.py`; `curl` it back, SHA-256 equal. |
 | R6 | LOCAL | Russell, in his account: `sudo mkdir "/Applications/Plantoir Rehearsal"` and `sudo ditto <A>/Plantoir.app "/Applications/Plantoir Rehearsal/Plantoir.app"`. From now until C2, Russell opens Plantoir in his own account only from his Dock — never Spotlight, Launchpad or a notification. Then, logged in as the rehearsal account: open it from THAT path (never by name), let the first run finish (above), and make a scratch working folder `~/rehearsal-work` with the example course (the wizard's EXC2O). |
 | V1 | LOCAL | Check for Updates…: B offered as important — no Skip, no Remind Me Later — B's notes shown and A's hidden (screenshot). Trail: `update found`. |
 | V2 | LOCAL | **The administrator prompt comes at "Install Update"**, while the update is being extracted and before "Ready to Install" (the review's L5; `SPUCoreBasedUpdateDriver.m` :235 → `SPUInstallerDriver.m` :468-484). Press Install Update and **cancel** the prompt → our `needsAdministrator…` notice, trail `update stopped` [4007]. Check again, start a preview BUILD of EXC2O section 1 — confirm the page that appears is EXC2O's, not one of Russell's courses (the port note above) — press Install Update and give the password → Ready to Install → Install and Relaunch while the preview is still building → our held notice naming the preview build; the menu item brings it back; when the preview answers, Plantoir restarts by itself as B. Trail: `update answered`, `update held…`, `update installing … now that it is no longer …`, then `app updated … by its own updater`. |
