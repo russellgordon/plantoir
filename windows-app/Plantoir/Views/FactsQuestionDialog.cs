@@ -121,10 +121,11 @@ public static class FactsQuestionDialog
 
             var value = new TextBlock
             {
+                Text = row.Value,
                 FontSize = FactSize,
                 TextWrapping = TextWrapping.Wrap,
             };
-            SayTheValue(value, row);
+            AutomationProperties.SetName(value, row.Spoken);
             AutomationProperties.SetAutomationId(value, $"{identifier}Row{index}");
             Grid.SetRow(value, index);
             Grid.SetColumn(value, 1);
@@ -144,15 +145,12 @@ public static class FactsQuestionDialog
     internal static void SayAgain(Border facts, IReadOnlyList<FactsQuestionRow> rows)
     {
         foreach (TextBlock value in ((Grid)facts.Child).Children.OfType<TextBlock>().Where(words => Grid.GetColumn(words) == 1))
-            SayTheValue(value, rows[Grid.GetRow(value)]);
-    }
-
-    /// <summary>A row's value, and what Narrator reads for the row.</summary>
-    private static void SayTheValue(TextBlock value, FactsQuestionRow row)
-    {
-        if (value.Text == row.Value) return;
-        value.Text = row.Value;
-        AutomationProperties.SetName(value, row.Spoken);
+        {
+            FactsQuestionRow said = rows[Grid.GetRow(value)];
+            if (value.Text == said.Value) continue;
+            value.Text = said.Value;
+            AutomationProperties.SetName(value, said.Spoken);
+        }
     }
 
     private const double FactSize = 13;
