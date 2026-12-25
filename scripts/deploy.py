@@ -28,6 +28,7 @@ import custom_domains
 import reference_course
 import contracts
 import isolation_headers
+import machine_line
 import netlify_paths
 import section_problems
 from collections import Counter
@@ -527,10 +528,10 @@ def get_or_prompt_teacher_last_name() -> str | None:
         print("Your surname is used to create a clear, recognizable web address for your")
         print("students and families (such as mcv4u-s1-2026-quillfeather), and to prevent naming")
         print("conflicts with other classes. It is saved on this computer and only asked once.\n")
-        raw = input("First time setup... what is your last name? (letters only): ").strip()
+        raw = machine_line.ask("teacherSurname", "First time setup... what is your last name? (letters only): ").strip()
         ln = sanitize_last_name(raw)
         while not ln:
-            raw = input("Please enter letters only for your last name (e.g., 'Quillfeather'): ").strip()
+            raw = machine_line.ask("teacherSurname", "Please enter letters only for your last name (e.g., 'Quillfeather'): ").strip()
             ln = sanitize_last_name(raw)
         save_teacher_last_name(ln)
         print(f" Saved teacher last name for future deploys: {ln}")
@@ -559,7 +560,8 @@ def parse_host_tz() -> dt.tzinfo:
 TZ = parse_host_tz()
 NOW = dt.datetime.now(TZ)
 
-def prompt(text: str, default: str | None = None) -> str:
+def prompt(text: str, default: str | None = None, *, question: str, **facts) -> str:
+    # `question` is its id in contracts/app-rules.json -> scriptQuestions.
     # The backstop. main() refuses earlier and with a better sentence, at the
     # point the situation is actually known; this catches any path nobody has
     # walked, because a question answered by its own default is the failure
@@ -572,12 +574,12 @@ def prompt(text: str, default: str | None = None) -> str:
         return default or ""
     if default is not None and default != "":
         try:
-            resp = input(f"{text} [{default}]: ").strip()
+            resp = machine_line.ask(question, f"{text} [{default}]: ", **facts).strip()
             return resp or default
         except (EOFError, OSError):
             return default
     try:
-        return input(f"{text}: ").strip()
+        return machine_line.ask(question, f"{text}: ", **facts).strip()
     except (EOFError, OSError):
         return ""
 
@@ -657,7 +659,8 @@ def maybe_create_netlify_site_simple(token: str, team_slug: str | None, course_c
     print("\nChoose a Website Address.")
     print("Every website deployed to Netlify (*.netlify.app) needs a unique web address.")
     print("This name is shared globally with all users across the world.\n")
-    site_name = tidy_typed_site_name(prompt("Enter Netlify site name", default=base), base)
+    site_name = tidy_typed_site_name(prompt(
+        "Enter Netlify site name", default=base, question="siteName", suggested=base), base)
     path = f"/accounts/{team_slug}/sites" if team_slug else "/sites"
     attempt = 0
     while True:
@@ -679,7 +682,9 @@ def maybe_create_netlify_site_simple(token: str, team_slug: str | None, course_c
                 print(f"\n⚠️ Website Address Already Taken.")
                 print(f"The address '{site_name}' is already in use by another site on Netlify.")
                 print("Tip: Add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather) or a number suffix.\n")
-                new_name = prompt("Choose a different Netlify site name (or 'q' to cancel)", default=suggestion).strip()
+                new_name = prompt(
+                    "Choose a different Netlify site name (or 'q' to cancel)",
+                    default=suggestion, question="siteNameConflict", taken=site_name, suggested=suggestion).strip()
                 if new_name.lower() in {"q", "quit", "exit"}:
                     raise RuntimeError("User cancelled Netlify site creation after name conflict.") from e
                 site_name = tidy_typed_site_name(new_name, suggestion)

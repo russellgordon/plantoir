@@ -2899,9 +2899,9 @@
         {
           "bothLaunchers" : "deploy.sh AND preview.sh, and the second is the one that is easy to miss. A scheduled publish BUILDS before it publishes, and the mac's launchd agent runs preview.sh --build-only directly. preview.sh has no `set -e`, so without the flag its read fails at end of input, `${_ans:-Y}` takes the DEFAULT, and the build retargets a DIFFERENT course code — which then publishes successfully against the wrong course. That is a worse failure than a refusal, because nothing looks wrong.",
           "question" : "Fix course code to '<CODE>'? [Y/n] — the guard for a code ending in a digit zero",
-          "reachedWhen" : "The course code matches three letters, a digit and a zero. DECIDED by Russell 2026-09-09 to refuse; it was deliberately unchanged before that, and the reasoning both ways is kept below because it was measured rather than guessed.",
-          "refuse" : "Say which question could not be asked, and that publishing or previewing this section once from Plantoir sorts it out.",
-          "rejected" : "KEEPING THE CODE AS TYPED, which was the other defensible answer and is recorded so it is not re-proposed as new: by the time a schedule exists the code came from course_config.json rather than a keyboard, so there is no typo to fix, and a genuinely wrong code still fails loudly at \"Course folder not found\". It was rejected because a silent retarget on the build leg is indistinguishable from success, and because a refusal that names the question is consistent with every other question under this flag. The cost is real and worth stating: a teacher whose course code is hand-typed in that shape — ENG10, MAT10 — cannot publish unattended until the code is changed.",
+          "reachedWhen" : "The course code matches three letters, a digit and a zero, and courses/<CODE> is not there (#1019, S3: a course of that very code is taken as typed, and nothing is asked). DECIDED by Russell 2026-09-09 to refuse; it was deliberately unchanged before that, and the reasoning both ways is kept below because it was measured rather than guessed.",
+          "refuse" : "Say which question could not be asked, and nothing more: doing it once from Plantoir would not answer it (#1019), and there is no course of that code to publish.",
+          "rejected" : "KEEPING THE CODE AS TYPED, which was the other defensible answer and is recorded so it is not re-proposed as new: by the time a schedule exists the code came from course_config.json rather than a keyboard, so there is no typo to fix, and a genuinely wrong code still fails loudly at \"Course folder not found\". It was rejected because a silent retarget on the build leg is indistinguishable from success, and because a refusal that names the question is consistent with every other question under this flag. It costs no real course: one whose own code has that shape — ENG10, MAT10 — is there as courses/<CODE>, so it is never asked about and publishes unattended (#1019, S3).",
           "whatHappenedBefore" : "TWO different unattended failures, one per launcher, and a scheduled publish meets both because it builds before it publishes. `preview.sh` has no `set -e`: the read fails at end of input, the answer variable stays empty, the [Y/n] DEFAULT is taken, and the build retargets a DIFFERENT course code — announcing it with “Using corrected course code”, which nobody is there to read. `deploy.sh` has `set -euo pipefail`: the same failed read ends the script on the spot with exit 1. Measured: it prints the guard's two explanatory lines (“It looks like you entered 'ICS30'…”) and then stops — no prompt text, no error, no reason. So the shape today is “builds the wrong course, then stops mid-sentence”.",
           "where" : "launcher",
           "whoItReaches" : "MEASURED 2026-09-06, and it is narrower than the first draft of this entry claimed. The guard matches three letters, a digit and a zero — and NO code in either catalogue the wizard offers matches it: 0 of 1930 Ontario codes and 0 of 117 British Columbia codes (BC codes are MFMP-10 / MPREC11 shaped). A course code is free text up to twelve characters (CourseCodeRule), so it is still reachable — but only by a code a teacher typed freehand, which is exactly the case the guard was written for. That cuts BOTH ways in the decision below: refusing breaks far fewer real courses than feared, and the whole prompt is rarer than it looks."
@@ -9894,6 +9894,178 @@
         "url" : "https://api.netlify.com/api/v1/user"
       }
     }
+  },
+  "scriptQuestions" : {
+    "note" : "AUTHORED (#1019, S1). Every question a script can ask, by name, so that an app never guesses one from its words. Run with `variable` set to `value`, a script prints `line` on standard output, on one line of its own, directly before EACH time it asks (a second try included). The JSON holds the row's `facts` and nothing else, never a credential; `protected` is true or false and every other fact is text. The apps already keep PLANTOIR_ lines out of what a teacher reads. Without the variable, by hand in Terminal, no line is printed and every question is asked as it always was. The question the row's `asks` quotes is for a reader of this file.",
+    "variable" : "PLANTOIR_RUN_BY_APP",
+    "value" : "1",
+    "line" : "PLANTOIR_QUESTION: <id> <json>",
+    "exitCode" : 3,
+    "answeredBy" : {
+      "nobody" : "The app has nothing to answer it with: the script prints the line and stops with exitCode at once. It never waits, takes no default, and adds no sentence of its own.",
+      "settings" : "The app types the answers the teacher already chose: the script prints the line and reads the answer.",
+      "sheet" : "The app has a sheet for it: the script prints the line and reads the answer the sheet sends. A question the app comes to settle before the run moves to nobody."
+    },
+    "withNonInteractive" : "--non-interactive decides first, as launcherFlags.nonInteractive says: every question refuses, whoever answers it. With the variable set too, the line is printed before the launcher's refusal; deploy.py's own refusals print no line.",
+    "accountsFromSettings" : "With --accounts-from-settings the three account questions are never reached: shared-rules.json's deployTokens.partWay stops the run first, with exit code 1 and no line.",
+    "neverAsked" : "wrangler's own questions have no row: deploy.py runs it with CI=1, under which it errors rather than asks.",
+    "questions" : [
+      {
+        "id" : "courseCodeZero",
+        "scripts" : [
+          "deploy.sh",
+          "preview.sh",
+          "deploy.ps1",
+          "preview.ps1"
+        ],
+        "facts" : [
+          "course",
+          "suggested"
+        ],
+        "answeredBy" : "nobody",
+        "askedOnlyWhen" : "There is no folder courses/<course>. A course whose own code ends in a zero is never asked about.",
+        "asks" : "Fix course code to '<suggested>'? [Y/n]"
+      },
+      {
+        "id" : "sectionNotListed",
+        "scripts" : [
+          "preview.ps1"
+        ],
+        "facts" : [
+          "course",
+          "section"
+        ],
+        "answeredBy" : "nobody",
+        "asks" : "Continue anyway? [y/N]"
+      },
+      {
+        "id" : "netlifyToken",
+        "scripts" : [
+          "deploy.sh",
+          "deploy.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "Paste Netlify token"
+      },
+      {
+        "id" : "cloudflareToken",
+        "scripts" : [
+          "deploy.sh",
+          "deploy.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "Paste Cloudflare token"
+      },
+      {
+        "id" : "cloudflareAccountID",
+        "scripts" : [
+          "deploy.sh",
+          "deploy.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "Paste Cloudflare Account ID"
+      },
+      {
+        "id" : "settingsToken",
+        "scripts" : [
+          "deploy.sh"
+        ],
+        "facts" : [],
+        "answeredBy" : "nobody",
+        "asks" : "Paste the token",
+        "why" : "Settings pipes the token in, which is not a question."
+      },
+      {
+        "id" : "unitPlanUsername",
+        "scripts" : [
+          "deploy.sh"
+        ],
+        "facts" : [
+          "course"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Choose a username for these unit plans"
+      },
+      {
+        "id" : "unitPlanPassword",
+        "scripts" : [
+          "deploy.sh"
+        ],
+        "facts" : [
+          "course"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Choose a password for these unit plans (8 to 64 characters)"
+      },
+      {
+        "id" : "unitPlanLists",
+        "scripts" : [
+          "share_plan.py"
+        ],
+        "facts" : [
+          "protected"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "shared-rules.json's openShareLists question or questionProtected"
+      },
+      {
+        "id" : "teacherSurname",
+        "scripts" : [
+          "deploy.py"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "First time setup... what is your last name? (letters only)"
+      },
+      {
+        "id" : "siteName",
+        "scripts" : [
+          "deploy.py"
+        ],
+        "facts" : [
+          "suggested"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Enter Netlify site name [<suggested>]"
+      },
+      {
+        "id" : "siteNameConflict",
+        "scripts" : [
+          "deploy.py"
+        ],
+        "facts" : [
+          "taken",
+          "suggested"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Choose a different Netlify site name (or 'q' to cancel) [<suggested>]"
+      },
+      {
+        "id" : "noBackup",
+        "scripts" : [
+          "setup.sh",
+          "setup.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "nobody",
+        "asks" : "Are you sure you want to proceed without a backup? (yes/no)",
+        "why" : "Neither app passes --no-backup."
+      },
+      {
+        "id" : "newCourseSettings",
+        "scripts" : [
+          "setup_course.py"
+        ],
+        "facts" : [
+          "asks"
+        ],
+        "answeredBy" : "settings",
+        "asks" : "every question of the New Course questionnaire, and each key its colour picker reads (asks: 'a key')"
+      }
+    ]
   },
   "sidebarRowMarks" : {
     "appliesOn" : [

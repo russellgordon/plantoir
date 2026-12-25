@@ -33,7 +33,7 @@ class TheTypedNameIsTidied(unittest.TestCase):
         sent: list = []
         waiting = list(answers)
 
-        def fake_prompt(question, default=None, **named):
+        def fake_prompt(words, default=None, **named):
             return waiting.pop(0)
 
         def fake_netlify(method, path, token, payload=None, **named):

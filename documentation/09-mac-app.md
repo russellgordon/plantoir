@@ -11245,6 +11245,22 @@ equivalent: both are jobs on the main queue at the same point (the old test
 still failed 2/2 with the Task version). `Task.immediate` would run inline and
 lose to the detail pane; do not reach for it.
 
+## "Did you mean ICS2O, with the letter O?": a slip in the code box (#1019)
+
+`CourseCodeSlip.found(in:province:)` compares the typed code with the courses of
+the province chosen: 0 for O, 1 for I or L, and the reverse. The sentence and
+**Use ICS2O** stand directly under the box, above anything else said there, and
+only while exactly one course fits. Pressing the button does what picking a
+course from the list does (`useTheCodeMeant`); nothing else changes a code, and
+Create Course takes it as typed. The rule, the words and the cases are
+`contracts/course-management.json` → `courseCode.didYouMean`.
+
+ICS2O and MPM1D, the two codes of the drawing in ruling 127, are not in
+`ontario_secondary_courses.json`: Ontario has replaced both. They are listed in
+`formerCodes` so that the drawing is true. Rejected: any code of Ontario's shape
+(three letters, a digit, a letter), which would offer XYZ9O for XYZ90; and any
+one wrong character (ruling 127).
+
 ## "This is a club": the wizard's choice, and the settings it locks (#267)
 
 The New Course wizard shows **This is a club** under Basics for every code. It

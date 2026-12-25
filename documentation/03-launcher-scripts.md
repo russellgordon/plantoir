@@ -3013,7 +3013,11 @@ all XNU compares).
 - Normalizes the course code to uppercase and includes a friendly guard for a
   classic Ontario data-entry error: a course code ending in the digit `0`
   where the letter `O` (an "Open" course) was intended, e.g. `ICD2O` typed as
-  `ICD20`. If the `O` variant exists on disk it offers to correct it.
+  `ICD20`. It offers the `O` code, and says so when that course is on disk. A
+  course whose own code ends in a zero is taken as typed: with
+  `courses/<CODE>` there, `deploy.sh` and `preview.sh` ask nothing, and
+  `preview.sh --stop` stops that course's own section (#1019; `deploy.ps1` and
+  `preview.ps1` owe the same).
 - Verifies the built site exists at
   `courses/<CODE>/.merged_output/section<N>/public/` and tells you to run
   preview/`--build-only` first if not.
