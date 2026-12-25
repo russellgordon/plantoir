@@ -1771,9 +1771,9 @@ name_the_question() {
 # contracts/app-rules.json -> scriptQuestions, $2 the question, $3 what to do
 # instead (empty when nothing in Plantoir would), then the question's facts as
 # name and value pairs. Under --non-interactive there is nobody to answer it —
-# the publish was set to happen on its own, at half six, with the app closed — so it REFUSES and says
-# which question it could not ask, rather than waiting for an answer that will
-# never come or quietly taking a default.
+# the publish was set to happen on its own, at half six, with the app closed —
+# so it REFUSES and says which question it could not ask, rather than waiting
+# for an answer that will never come or quietly taking a default.
 #
 # Exit code 3 means that and nothing else, matching deploy.py's
 # NEEDS_AN_ANSWER. Every other exit in this script is 0 or 1.
