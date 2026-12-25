@@ -35743,6 +35743,8 @@
       {"name": "a kind there is not", "source": "writer", "body": "title: Trips\ntype: pie\n---\n1, 2", "problem": {"reason": "unknownKind", "line": 2, "value": "pie"}},
       {"name": "a setting there is not", "source": "writer", "body": "type: boxplot\noutlier: no\n---\n1, 2", "problem": {"reason": "unknownSetting", "line": 2, "name": "outlier"}},
       {"name": "a setting's capitals differ", "source": "page twenty-two", "body": "type: dotplot\nxlabel: Mark\n---\n1, 2", "type": "dotplot", "settings": {"type": "dotplot", "xLabel": "Mark"}, "data": {"numbers": ["1", "2"]}, "problem": null},
+      {"name": "the capitals of words from a list differ", "source": "page twenty-two", "body": "type: Histogram\ninterval: 10\npolygon: Yes\n---\n12, 15", "type": "histogram", "settings": {"type": "Histogram", "interval": "10", "polygon": "Yes"}, "data": {"numbers": ["12", "15"]}, "problem": null},
+      {"name": "one setting twice, in other capitals", "source": "page twenty-two", "body": "type: dotplot\nxlabel: Mark\nxLabel: Quiz mark\n---\n1, 2", "problem": {"reason": "settingTwice", "line": 3, "name": "xLabel"}},
       {"name": "a setting given twice", "source": "writer", "body": "type: dotplot\ntitle: A\ntitle: B\n---\n1", "problem": {"reason": "settingTwice", "line": 3, "name": "title"}},
       {"name": "a setting of another kind", "source": "writer", "body": "type: dotplot\ninterval: 5\n---\n1", "problem": {"reason": "settingNotForThisKind", "line": 2, "name": "interval"}},
       {"name": "the dashes forgotten", "source": "writer", "body": "type: dotplot\n5, 6, 6", "problem": {"reason": "notASetting", "line": 2}},
