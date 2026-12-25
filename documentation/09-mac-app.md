@@ -2004,7 +2004,8 @@ problem that stops carries the filled red circle with an exclamation mark,
 `exclamationmark.circle.fill`, **beside a row of a list and on a status line**
 (ruling 221.16: "Something went wrong", a course that cannot come across; a
 place a deploy could not reach wears a plain cross instead, `xmark` in the
-primary label colour, as on Windows, ruling 223.14), and **no sign in a sheet still being filled
+primary label colour, as on Windows, ruling 223.14, beside a plain `checkmark`
+of the same bold weight for a place that worked, ruling 225.G3), and **no sign in a sheet still being filled
 in** (ruling 221.2: Copy a Page, New Course, Schedule a Deploy) or **in a
 task's panel that says how it ended** (ruling 221.3: the website builder that
 could not start, a share not put back, plans that may still be open: the bold
