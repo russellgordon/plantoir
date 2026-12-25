@@ -28,6 +28,13 @@ public sealed record StartOfYearProposal(
     /// is what the model and plantoir-mcp's text content carry (#274).
     /// </summary>
     public string TeacherText { get; init; } = Text;
+
+    /// <summary>
+    /// Nothing is left to hide, and the front page is still behind from
+    /// earlier in this conversation (#1175): the class it shows. The plan is
+    /// then that alone, with its code, and is agreed to like any other.
+    /// </summary>
+    public string? ClassLeftOnTheFrontPage { get; init; }
 }
 
 /// <summary>What a write did: the sentence to say, the backup, and the files written (before → after).</summary>
@@ -53,6 +60,9 @@ public sealed record StartOfYearOutcome(
     /// Again. An assistant has its own sentence, in <see cref="Message"/>.
     /// </summary>
     public BackupStopped? BackupStopped { get; init; }
+
+    /// <summary>The front page could not follow (#1175); null when it did.</summary>
+    public FrontPageStillShows? FrontPageStillShows { get; init; }
 
     /// <summary>With <see cref="SaveStopped"/>: the copy this Go saved, which Try Again uses, so none is left over; null when another change stopped it, since the copy does not hold that change.</summary>
     public string? CopyForTryAgain { get; init; }
@@ -120,6 +130,15 @@ public sealed partial class AssistWorkspace
         var pages = StartOfYearPages(course, section);
         var plan = StartOfYearPlan.Make(pages);
         string code = StartOfYearCode(course, section, pages);
+        // Asked for again in the conversation that left the front page behind (#1175).
+        if (plan.First is not null && plan.NothingToDo && ClassLeftOnTheFrontPage(course.Code, section) is { } shown)
+        {
+            string title = FrontPageStillShows.TitleFor(shown);
+            return new StartOfYearProposal(course.Code, section, plan, title + "\n\n" + StartOfYearWording.PlanCodeLine(code), code)
+            {
+                TeacherText = title, ClassLeftOnTheFrontPage = shown,
+            };
+        }
         DateTime? scheduled = null;
         try { scheduled = TaskScheduling.NextRun(_folder, course.Code, section); } catch { }
         bool actionable = plan.First is not null && !plan.NothingToDo;
@@ -208,11 +227,22 @@ public sealed partial class AssistWorkspace
         }
 
         if (plan.First is null) return NotDone("noFirstClass", proposal.Text);
-        if (plan.NothingToDo) return NotDone("nothingToDo", proposal.Text);
+        if (plan.NothingToDo && proposal.ClassLeftOnTheFrontPage is null) return NotDone("nothingToDo", proposal.Text);
         if (string.IsNullOrWhiteSpace(planCode))
             return NotDone("missingPlanCode", AssistWording.StartOfYearNeedsItsPlan(course.Code, section.ToString()));
         if (!string.Equals(planCode.Trim(), proposal.Code, StringComparison.OrdinalIgnoreCase))
             return NotDone("changedSinceShown", AssistWording.StartOfYearPlanHasChanged(course.Code, section.ToString()));
+
+        var madeReady = FrontPageStillShows.After.MadeReady(ReferenceCourse.ShownCode(course));
+        // Only the front page is left, and it alone is tried (#1175).
+        if (plan.NothingToDo)
+        {
+            var (stillBehind, followed) = TryTheFrontPageWhenAskedAgain(course.Code, section, madeReady);
+            string said = stillBehind?.AsSentences ?? PlanStartOfYear(course.Code, section).Text;
+            // The trail's "nothing was changed" is not so of a front page that followed.
+            return followed ? new StartOfYearOutcome(false, said, null, new Dictionary<string, (string, string)>())
+                            : NotDone("nothingToDo", said) with { FrontPageStillShows = stillBehind };
+        }
 
         string backup;
         try
@@ -249,6 +279,7 @@ public sealed partial class AssistWorkspace
         var declined = new List<StartOfYearDraft>();
         using var recording = UndoHistory.Record(_undo,
             $"got {course.Code} Section {section} ready for the start of the year");
+        recording.IsAbout(course.Code, section);
         // ONE step through the door (#899 W7b2-5; the mac's
         // StartOfYearPlanner.apply): every page put into draft together, all
         // or none, each read through the step at plan time; the front page
@@ -325,6 +356,8 @@ public sealed partial class AssistWorkspace
                 CopyToReplace = notMade.IsForAnotherChange ? backup : null,
             };
         }
+        // Said of pages that were hidden, never when each was declined (#1175).
+        var (behind, _) = TheFrontPageAfterTheStep(written.Count == 0 ? null : madeReady, course, section);
         // The front page as the rule left it, among what was written.
         string? frontAfter = TextIn(HeldFiles.ReadBytes(index));
         if (frontBefore is not null && frontAfter is not null && frontAfter != frontBefore)
@@ -351,7 +384,7 @@ public sealed partial class AssistWorkspace
             ? declinedSentence
             : StartOfYearWording.Fill(StartOfYearWording.Done, ("pages", StartOfYearWording.PagesCounted(drafted.Count)))
               + (declinedSentence is null ? "" : " " + declinedSentence);
-        return new StartOfYearOutcome(written.Count > 0, message, backup, written);
+        return new StartOfYearOutcome(written.Count > 0, message, backup, written) { FrontPageStillShows = behind };
     }
 
     /// <summary>

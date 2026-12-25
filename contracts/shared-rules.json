@@ -62826,6 +62826,7 @@
       { "id": "whatARepairDid", "says": "What a repair pressed on the Problems tab did", "couldBeLost": null, "critical": false },
       { "id": "deployedFolderNotOpened", "says": "shared-rules.json deployedFolderInBrowser.wording.couldNotOpenTitle", "couldBeLost": null, "critical": false },
       { "id": "changeOnlyPartlyMade", "says": "shared-rules.json undo.savesOfSeveralPages.whenPuttingBackFails.wording", "couldBeLost": null, "critical": false },
+      { "id": "frontPageStillShows", "says": "class-planning.json sectionIndexPointer.whenItCannotFollow.title", "couldBeLost": null, "critical": false },
       { "id": "anotherChangeReachedAPage", "says": "shared-rules.json undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsPublished", "couldBeLost": null, "critical": false },
       { "id": "anotherProgramsVersionWasKept", "says": "shared-rules.json undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.changedAtTheSameMoment", "couldBeLost": null, "critical": false },
       { "id": "changeNotSaved", "says": "shared-rules.json undo.savesOfSeveralPages.wording", "couldBeLost": null, "critical": false },

@@ -631,6 +631,104 @@ public class SectionVerbsUiTests
         Assert.DoesNotContain("2025-09-10", File.ReadAllText(page));
     }
 
+    // ---- A front page that could not follow (#1175) -----------------------------------
+
+    private static string FrontPage(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "section1", "index.md");
+
+    /// <summary>One class published and on the front page, a later one hidden, and the front page read-only.</summary>
+    private static DrivenApp ACourseWithAReadOnlyFrontPage()
+    {
+        var app = new DrivenApp(courses =>
+        {
+            EndToEnd.WriteCourse(courses, Code, "Section Menu Course", new[] { "Concepts" },
+                                 frontPage: "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\n# Most Recent Class\n![[Unit 1, Day 1]]\n");
+            EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 1.md"),
+                               "title: Unit 1, Day 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400", "The first lesson.");
+            EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 2.md"),
+                               "title: Unit 1, Day 2\npublish: false\ncreated: 2026-09-10T07:00:00.000-0400", "The second lesson.");
+            string front = Path.Combine(courses, Code, "section1", "index.md");
+            File.SetAttributes(front, File.GetAttributes(front) | FileAttributes.ReadOnly);
+        });
+        app.SelectSection(Code, 1);
+        return app;
+    }
+
+    private static void ClearReadOnly(string path) => File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
+
+    /// <summary>Publishes Unit 1, Day 2 from the Section menu, up to the message that the front page did not follow.</summary>
+    private static void PublishUpToTheMessage(DrivenApp app)
+    {
+        EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");
+        WaitFor(app, "sectionVerbPage0", "the checklist's first page", TimeSpan.FromMinutes(2));
+        var box = Retry.WhileNull(() => DrivenApp.Once("the class's box", () => app.OpenDialog()?.FindAllDescendants(
+                                          cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.CheckBox))
+                                      .FirstOrDefault(each => each.Name.Contains("Unit 1, Day 2", StringComparison.Ordinal))),
+                                  TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(250)).Result
+                  ?? throw new Xunit.Sdk.XunitException("Unit 1, Day 2 is not in the checklist");
+        box.AsCheckBox().Toggle();
+        Press(app, "PrimaryButton", "Publish Pages… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the plan", TimeSpan.FromMinutes(2));
+        Press(app, "PrimaryButton", "Publish Pages… (Publish)");
+        TheMessageIsUp(app);
+        Assert.DoesNotContain("publish: false", File.ReadAllText(Page(app, "Unit 1, Day 2")));
+        Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage(app)));
+    }
+
+    private static void TheMessageIsUp(DrivenApp app)
+    {
+        string said = WaitFor(app, "sectionVerbFrontPageMessage", "the message about the front page", TimeSpan.FromMinutes(5)).Name;
+        Assert.StartsWith(Plantoir.Core.Assist.FrontPageStillShows.OnePublishedReadOnly, said);
+        Assert.Contains("clear the Read-only checkbox", said);
+        string title = Plantoir.Core.Assist.FrontPageStillShows.TitleFor("Unit 1, Day 1");
+        Assert.True(Retry.WhileNull(() => DrivenApp.Once("the title", () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByName(title))),
+                                    TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(200)).Result is not null, $"the dialog's title is not \"{title}\"");
+    }
+
+    private static void TheTrailSays(DrivenApp app, string line) =>
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line, StringComparison.Ordinal),
+                                     TimeSpan.FromMinutes(2), TimeSpan.FromMilliseconds(250)).Result, $"the trail never said \"{line}\"");
+
+    /// <summary>
+    /// Try Again on a front page that is still read-only says the same again;
+    /// with the checkbox cleared it changes the front page, and the publish's own
+    /// answer is there to read. MUST FAIL with the button doing nothing.
+    /// </summary>
+    [UiFact]
+    public void AReadOnlyFrontPageIsSaidAfterAPublish_AndTryAgainPutsItRight()
+    {
+        using var app = ACourseWithAReadOnlyFrontPage();
+        try
+        {
+            PublishUpToTheMessage(app);
+            Press(app, "PrimaryButton", "the front page's message (Try Again, still read-only)");
+            TheTrailSays(app, "Section ▸ Publish Pages… — changed nothing, the front page only");
+            TheMessageIsUp(app);
+        }
+        finally { ClearReadOnly(FrontPage(app)); }
+        Press(app, "PrimaryButton", "the front page's message (Try Again)");
+        WaitFor(app, "sectionVerbResult", "what Publish did", TimeSpan.FromMinutes(2));
+        MenuBar.CloseDialog(app);
+        Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(FrontPage(app)));
+        Assert.Contains("Section ▸ Publish Pages… — carried out, the front page only", MenuBar.Trail(app));
+    }
+
+    /// <summary>Done leaves the front page as it is and goes on to the publish's own answer. MUST FAIL with Done closing the dialog.</summary>
+    [UiFact]
+    public void DoneOnAFrontPageLeftBehindGoesOnToThePublishsOwnAnswer()
+    {
+        using var app = ACourseWithAReadOnlyFrontPage();
+        try
+        {
+            PublishUpToTheMessage(app);
+            Press(app, "CloseButton", "the front page's message (Done)");
+            string said = WaitFor(app, "sectionVerbResult", "what Publish did", TimeSpan.FromMinutes(2)).Name;
+            Assert.DoesNotContain("front page", said);
+            MenuBar.CloseDialog(app);
+            Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage(app)));
+        }
+        finally { ClearReadOnly(FrontPage(app)); }
+    }
+
     [UiFact]
     public void RebuildPreviewRebuildsAServingPreview()
     {

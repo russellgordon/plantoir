@@ -649,7 +649,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
         Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain, copyToReplace);", getReady, StringComparison.Ordinal);
         // Try Again with a section changed meanwhile shows the list as it stands now.
-        Assert.Contains("folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown,", getReady, StringComparison.Ordinal);
+        Assert.Contains("folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,", getReady, StringComparison.Ordinal);
         Assert.Contains("copyToReplace: copyToReplace);", getReady, StringComparison.Ordinal);
     }
 

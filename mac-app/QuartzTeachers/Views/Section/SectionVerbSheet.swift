@@ -1136,13 +1136,7 @@ struct SectionVerbSheet: View {
             .presentationSizing(.fitted)
             .stoppedChangeAlert(
                 model.stoppedChange,
-                leave: {
-                    if model.stoppedChange?.closesItsSheet == false {
-                        model.letGoOfTheStop()
-                    } else {
-                        cancel()
-                    }
-                },
+                leave: leaveTheStop,
                 tryAgain: tryAgain,
                 settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
                     settle(left, wish)
@@ -1153,6 +1147,19 @@ struct SectionVerbSheet: View {
             // window closed under it, say — is a Cancel: nothing deploys.
             .modifier(ToldWhenItsSheetGoes(model: model))
         }
+    }
+
+    // MARK: - Functions
+
+    /// The alert's Cancel, Done or Not Now closes the sheet with it, except
+    /// where the change was made and its answer is there to be read: Done on
+    /// a front page left behind, or one page another program saved as well.
+    private func leaveTheStop() {
+        if model.stoppedChange?.closesItsSheet == false {
+            model.letGoOfTheStop()
+            return
+        }
+        cancel()
     }
 
     // MARK: - Parts

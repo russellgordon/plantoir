@@ -4889,6 +4889,28 @@
     "file": "windows-app/Plantoir.Core/Assist/AnotherProgramChangedAPage.cs"
    }
   },
+  "frontPageStillShowsTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
+   }
+  },
+  "frontPageStillShowsDone": {
+   "label": "Done",
+   "mac": {
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.doneButton"
+   },
+   "windows": {
+    "label": "Done",
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.doneButton",
+    "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
+   }
+  },
   "undoRollOverKeepWebsite": {
    "label": "Keep Website",
    "mac": {

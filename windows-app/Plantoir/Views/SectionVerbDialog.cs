@@ -64,6 +64,8 @@ internal sealed class SectionVerbDialog
     private JsonObject? _planAsked;
     /// <summary>The change a copy that could not be saved stopped (#1043); null at every other stage.</summary>
     private JsonObject? _changeThatStopped;
+    /// <summary>The front page that could not follow a change that was made, and that change's own answer (#1175); null at every other stage.</summary>
+    private (FrontPageStillShows Behind, string Answer)? _frontPage;
 
     /// <summary>Set by Try Again until its change runs: that change uses the copy of the course the stopped one saved (#1068).</summary>
     private bool _isTryingAgain;
@@ -162,6 +164,16 @@ internal sealed class SectionVerbDialog
             if (_stage == Stage.Working)
             {
                 args.Cancel = true;
+                return;
+            }
+            // Done, or Escape, on a front page left behind: the change was
+            // made, and its own answer is there to be read (#1175).
+            if (args.Result != ContentDialogResult.Primary && _stage == Stage.Stopped && _frontPage is { } left)
+            {
+                args.Cancel = true;
+                _frontPage = null;
+                _dialog.Title = _title;
+                ShowResult(left.Answer);
                 return;
             }
             // The act went well and has its own answer still to show, by OK, Escape or Show in File Explorer.
@@ -1676,6 +1688,42 @@ internal sealed class SectionVerbDialog
     }
 
     /// <summary>
+    /// The change was made, and the front page could not follow
+    /// (#1175, rulings 222.3 and 223.4): which class it still shows, why, and how to put
+    /// it right. Try Again is the default button and changes the front page
+    /// alone; Done goes on to the change's own answer.
+    /// </summary>
+    private void ShowThatTheFrontPageIsBehind(FrontPageStillShows behind, string answer)
+    {
+        _stage = Stage.Stopped;
+        _changeThatStopped = null;
+        _frontPage = (behind, answer);
+        var body = FactsQuestionDialog.Body(behind.AsQuestion, "sectionVerbFrontPage", reportsAProblem: true);
+        body.MinWidth = 420;
+        SetContent(body);
+        _dialog.Title = behind.Title;   // Working puts the item's own back
+        _dialog.PrimaryButtonText = FrontPageStillShows.TryAgainButton;
+        DialogButtons.EnablePrimary(_dialog, true);
+        _dialog.SecondaryButtonText = "";
+        _dialog.CloseButtonText = FrontPageStillShows.DoneButton;
+        _dialog.DefaultButton = ContentDialogButton.Primary;
+    }
+
+    /// <summary>Try Again on the front page alone (#1175): the change's own answer once it is right, else the same message again.</summary>
+    private async Task TryTheFrontPageAgain(FrontPageStillShows behind, string answer)
+    {
+        _frontPage = null;
+        ShowWorking(AssistWording.MenuWorking);
+        FrontPageStillShows? stillBehind = behind;
+        try { stillBehind = await _verbs.TryTheFrontPageAgain(behind, MenuPath(_item, _course.Configuration.ClassNoun)); }
+        finally
+        {
+            if (stillBehind is null) ShowResult(answer);
+            else ShowThatTheFrontPageIsBehind(stillBehind, answer);
+        }
+    }
+
+    /// <summary>
     /// Only some of the change was made, and Plantoir could not put it back
     /// (#1068; page four, drawing 25b): Finish, Put Everything Back, Not Now.
     /// The pages of a publish or a hide are a table, a row for each (ruling 224.1).
@@ -1883,6 +1931,7 @@ internal sealed class SectionVerbDialog
         else if (_stage == Stage.Choose && _planCall is not null) await RunPlan(_planCall());
         else if (_stage == Stage.Plan && _pendingCall is not null) await RunChange(_pendingCall);
         else if (_stage == Stage.LeftPartWay && _left is { } left) await SettleWhatIsLeft(left, finishing: true);
+        else if (_stage == Stage.Stopped && _frontPage is { } frontPage) await TryTheFrontPageAgain(frontPage.Behind, frontPage.Answer);
         else if (_stage == Stage.Told && _told is { } told)
         {
             if (await AnotherProgramChangedAPageDialog.ShowTheFiles(_dialog, told, "sectionVerbAnotherProgram", words => SetContent(words)) && _stage == Stage.Told) _dialog.Hide();
@@ -1984,6 +2033,7 @@ internal sealed class SectionVerbDialog
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);
         else if (answer.LeftPartWay is { } partWay) ShowThatItIsLeftPartWay(partWay, call);
+        else if (answer.FrontPageStillShows is { } behind) ShowThatTheFrontPageIsBehind(behind, answer.Summary);
         else if (answer.AnotherProgramChangedAPage is { } raced) ShowWhatAnotherProgramChanged(raced, answer.Summary);
         else ShowResult(answer.Summary);
     }

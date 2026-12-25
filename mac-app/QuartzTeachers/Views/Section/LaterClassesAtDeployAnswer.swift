@@ -24,6 +24,16 @@ extension SectionVerbSheetModel {
         return false
     }
 
+    /// The menu item whose change the front page could not follow, for the
+    /// trail's line on Try Again. The question at Deploy has none of its own:
+    /// it hides with Hide Pages…'s call (#1175).
+    var itemTheFrontPageFollows: SubjectMenuRules.Item? {
+        if kind == .laterClassesAtDeploy {
+            return .hidePages
+        }
+        return item
+    }
+
     // MARK: - Functions
 
     /// Hides the classes the teacher unticked, with Hide Pages…'s own call
@@ -34,7 +44,13 @@ extension SectionVerbSheetModel {
     ///
     /// The preview is not started for it: the deploy builds the site itself
     /// straight after.
-    func hideTheUntickedClasses(with verbs: SectionVerbs, isTryingAgain: Bool = false) async -> AssistToolOutcome? {
+    ///
+    /// A front page that could not follow the hide is kept by `run`, and said
+    /// over the window once the deploy is over, or once this sheet has gone
+    /// when nothing is deployed (#1175).
+    func hideTheUntickedClasses(
+        with verbs: SectionVerbs, for run: SectionDeployRun, isTryingAgain: Bool = false
+    ) async -> AssistToolOutcome? {
         verbs.toolRunner.previewFollowsAChange = false
         let outcome: AssistToolOutcome = await hideWhatWasUnticked(with: verbs, isTryingAgain: isTryingAgain)
         verbs.toolRunner.previewFollowsAChange = true
@@ -46,7 +62,10 @@ extension SectionVerbSheetModel {
             show(finished: outcome)
             return nil
         }
-        if isStoppedWithNothingChanged || outcome.leftPartWay != nil || anUntickedClassIsStillShowing {
+        let aDeployFollows: Bool = !isStoppedWithNothingChanged && outcome.leftPartWay == nil
+            && !anUntickedClassIsStillShowing
+        run.keepTheFrontPage(leftBehind: outcome.frontPageStillShows, aDeployFollows: aDeployFollows)
+        if !aDeployFollows {
             cancelTheDeploy()
             if let left = outcome.leftPartWay, left.isSaidInATable {
                 showInTheTable(left)

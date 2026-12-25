@@ -245,6 +245,55 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Equal([3], PublishedDays());
     }
 
+    /// <summary>
+    /// Another change stops the hide, Try Again hides the class, and the front
+    /// page is read-only (#1175): the message is there for the window to keep,
+    /// and the front page's own Try Again saves no copy and leaves the change's
+    /// (<c>theCopyOfTheCourse</c>). MUST FAIL with a copy saved for the front
+    /// page alone.
+    /// </summary>
+    [Fact]
+    public async Task TryAgainOnTheFrontPageAfterTheHideSavesNoCopy()
+    {
+        string frontPage = Path.Combine(CourseFolder, "section1", "index.md");
+        File.WriteAllText(frontPage, "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-12T07:00:00.000-0400\n---\n# Most Recent Class\n![[Unit 1, Day 3]]\n");
+        File.SetAttributes(frontPage, FileAttributes.ReadOnly);
+        var list = new UndoForThisProcess(Path.Combine(_root, "state", "undo"), null);
+        await using SectionVerbs verbs = Verbs(TheWorkspace(list: list));
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        UndoLock? theOtherChange = UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory());
+        string firstCopy = "";
+        try
+        {
+            (AssistToolAnswer? answer, bool cancelled) = await ClassesDatedLater.HideUntilAnswered(
+                tryingAgain => HideAtDeploy(verbs, ["section1/All Classes/Unit 1, Day 3"], tryingAgain),
+                _ =>
+                {
+                    firstCopy = Assert.Single(Copies());
+                    theOtherChange?.Dispose();
+                    theOtherChange = null;
+                    return Task.FromResult(true);
+                });
+            Assert.False(cancelled);
+            Assert.Equal([1, 2], PublishedDays());
+            FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>(answer!.FrontPageStillShows);
+            Assert.Equal("Unit 1, Day 3", behind.StillShows);
+            string theChanges = Assert.Single(Copies());
+            Assert.NotEqual(firstCopy, theChanges);
+
+            Assert.NotNull(await verbs.TryTheFrontPageAgain(behind, "Section ▸ Hide Pages…"));
+            File.SetAttributes(frontPage, FileAttributes.Normal);
+            Assert.Null(await verbs.TryTheFrontPageAgain(behind, "Section ▸ Hide Pages…"));
+            Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(frontPage));
+            Assert.Equal(theChanges, Assert.Single(Copies()));
+        }
+        finally
+        {
+            theOtherChange?.Dispose();
+            File.SetAttributes(frontPage, FileAttributes.Normal);
+        }
+    }
+
     // ---- Functions: the words (ruling 226.1) ------------------------------------------
 
     /// <summary>
@@ -368,6 +417,8 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Contains("ClassesDatedLater.CancelledLine(", view[cancelled..partWay]);
         Assert.Contains("return LaterClassesAnswer.Cancelled;", view[cancelled..partWay]);
         Assert.DoesNotContain("LaterClassesAnswer.GoAhead", view[cancelled..partWay]);
+        // Only a hide that was made says anything of the front page (#1175).
+        Assert.Contains("_deployRun.FrontPageLeftBehind = hid?.FrontPageStillShows;", view[cancelled..partWay]);
     }
 
     /// <summary>
@@ -473,6 +524,10 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         public string? CourseOfTheNextCalls { get; set; }
         public string? TheNextCallsTryAgain { get; set; }
         public bool TheNextCallsHideWhatWasUnticked { get; set; }
+        public void TheFrontPageWasPutRight(string courseCode, int section) =>
+            workspace.HearOfFrontPagesPutRight(new JsonArray(AssistWorkspace.FrontPagePutRight(courseCode, section)));
+        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) =>
+            workspace.HearOfFrontPagesPutRight(new JsonArray(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows)));
 
         public async Task<AssistToolAnswer> CallTool(string name, JsonObject arguments, Action<string>? progress = null, CancellationToken cancellation = default)
         {

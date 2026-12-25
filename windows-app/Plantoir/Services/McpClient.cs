@@ -215,6 +215,15 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     /// <summary>Whether the next calls hide the classes unticked at Deploy (#1068), sent in each call's <c>_meta</c> while set.</summary>
     public bool TheNextCallsHideWhatWasUnticked { get; set; }
 
+    /// <summary>The front pages the window has put right, or was refused by itself, since the last call (#1175), in that order, sent in the next call's <c>_meta</c>.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentQueue<JsonNode> _frontPagesPutRight = new();
+
+    public void TheFrontPageWasPutRight(string courseCode, int section) =>
+        _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPagePutRight(courseCode, section));
+
+    public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) =>
+        _frontPagesPutRight.Enqueue(Plantoir.Core.Assist.AssistWorkspace.FrontPageRefused(courseCode, section, stillShows));
+
     public async Task<Plantoir.Core.Assist.AssistToolAnswer> CallTool(
         string name, JsonObject arguments,
         Action<string>? progress = null,
@@ -275,6 +284,14 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         {
             var meta = parameters["_meta"] as JsonObject ?? new JsonObject();
             meta[Plantoir.Core.Assist.ChangesLeftPartWay.MetaKey] = stillLeft;
+            parameters["_meta"] = meta;
+        }
+        if (method == "tools/call" && !_frontPagesPutRight.IsEmpty)
+        {
+            var putRight = new JsonArray();
+            while (_frontPagesPutRight.TryDequeue(out JsonNode? page)) putRight.Add(page);
+            var meta = parameters["_meta"] as JsonObject ?? new JsonObject();
+            meta[Plantoir.Core.Assist.AssistWorkspace.FrontPagesPutRightMetaKey] = putRight;
             parameters["_meta"] = meta;
         }
         if (method == "tools/call" && MenuOfTheNextCalls is { } menu)

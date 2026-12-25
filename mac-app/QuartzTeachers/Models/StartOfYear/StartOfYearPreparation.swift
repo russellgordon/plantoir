@@ -61,6 +61,9 @@ enum StartOfYearPreparation {
         /// Set when another program was building the course, so the preview
         /// was left as it was (#156).
         let previewNote: String?
+
+        /// The front page that could not follow (#1175), said over the answer.
+        let frontPageStillShows: FrontPageStillShows?
     }
 
     // MARK: - Functions
@@ -197,7 +200,7 @@ enum StartOfYearPreparation {
         // 4. Write, through the door (#899, U3), the list read off the main
         // actor first.
         await JournaledStep.readTheListAhead(forWorkingFolderAt: course.workingFolderURL)
-        let applied: (change: AssistChange, leftAlone: [String])
+        let applied: (change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following)
         do {
             applied = try await StartOfYearPlanner.apply(plan, in: course)
         } catch {
@@ -266,8 +269,49 @@ enum StartOfYearPreparation {
             pagesWritten: max(0, plan.changeCount - applied.leftAlone.count),
             leftAlone: applied.leftAlone,
             backupFileName: backupURL.lastPathComponent,
-            previewNote: previewNote
+            previewNote: previewNote,
+            frontPageStillShows: FrontPageStillShows.from(
+                applied.frontPage, change: .madeReady(course: course.displayCode), course: course, sectionNumber: sectionNumber
+            )
         ))
+    }
+
+    /// Try Again on a front page that could not follow (#1175): nothing but
+    /// the front page is written, and no Undo step is made. Undo of Get Ready
+    /// puts it back, as its step says. Nil once it is right; a running
+    /// preview is then stopped and started again, as Go does, unless
+    /// something is under way that would refuse the start.
+    static func tryTheFrontPageAgain(_ behind: FrontPageStillShows, in course: Course) async -> FrontPageStillShows? {
+        let folderPath: String = course.workingFolderPath
+        SectionMenuActivity.begin(folderPath: folderPath, courseCode: course.code, sectionNumber: behind.sectionNumber)
+        defer {
+            SectionMenuActivity.end(folderPath: folderPath, courseCode: course.code, sectionNumber: behind.sectionNumber)
+        }
+        let frontPage: SectionIndexPointer.Following = SectionIndexPointer.repointIndex(
+            forSection: behind.sectionNumber, in: course
+        )
+        SectionVerbs.noteRan(
+            .getReadyForTheStartOfTheYear, ending: frontPage.savedFile == nil ? "changed nothing" : "carried out",
+            counts: "the front page only", courseCode: course.code, sectionNumber: behind.sectionNumber,
+            noun: course.configuration.classNoun
+        )
+        let blocked: WorkLeaseFiles.Holding? = WorkLeaseRegistry.whatBlocksABuild(
+            folderPath: folderPath, courseCode: course.code, afterTaking: false
+        )
+        // Asked as Go asks: a preview stopped now would not start again.
+        let mustWait: Bool = CourseActivity.courseIsRenamingAFolder(folderPath: folderPath, courseCode: course.code)
+            || CourseActivity.courseIsBeingDeployedAtThePress(folderPath: folderPath, courseCode: course.code)
+            || CourseActivity.courseIsBeingCopied(folderPath: folderPath, courseCode: course.code)
+        if frontPage.savedFile != nil, blocked == nil, !mustWait,
+           let controller = SectionWindowControllers.shared.controller(
+               folderPath: folderPath, courseCode: course.code, sectionNumber: behind.sectionNumber
+           ), controller.isPreviewRunning() {
+            await controller.stopPreview()
+            controller.startPreview()
+        }
+        return FrontPageStillShows.from(
+            frontPage, change: behind.change, course: course, sectionNumber: behind.sectionNumber
+        )
     }
 
     // MARK: - Private helpers

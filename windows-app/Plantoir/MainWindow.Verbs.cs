@@ -137,6 +137,34 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
+    /// Try Again on the front page that could not follow the classes unticked
+    /// at Deploy (#1175), which the section's page says once that deploy has
+    /// ended: the front page alone is changed. What is still so, null once it
+    /// is right.
+    /// </summary>
+    internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterADeploy(string folder, FrontPageStillShows behind) =>
+        TryTheFrontPageAgain(folder, behind, Item.HidePages);
+
+    /// <summary>The same for Get Ready's sheet, which says it itself (ruling 223.4).</summary>
+    internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterGetReady(string folder, FrontPageStillShows behind) =>
+        TryTheFrontPageAgain(folder, behind, Item.GetReadyForTheStartOfTheYear);
+
+    /// <summary>How the front page followed Get Ready: this window's commands remember one left behind, and forget it once it is right (null).</summary>
+    internal async Task RememberTheFrontPageAfterGetReady(string folder, string courseCode, int section, FrontPageStillShows? behind)
+    {
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return;
+        if (behind is null) await verbs.TheFrontPageWasPutRight(courseCode, section);
+        else await verbs.TheFrontPageWasRefused(behind);
+    }
+
+    private async Task<FrontPageStillShows?> TryTheFrontPageAgain(string folder, FrontPageStillShows behind, Item item)
+    {
+        // Another working folder may have a course of the same code.
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return behind;
+        return await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(item, Workspace.ClassNounOf(behind.CourseCode)));
+    }
+
+    /// <summary>
     /// Whether one of the functions, or the assistant's window, is changing
     /// this section right now (<c>verbIsRunning</c>): this window's runner, a
     /// change from ANY window's menu (the in-process claim), or the assistant

@@ -76,7 +76,7 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         XCTAssertFalse(verbs.contains(".laterClassesAsked"), "one place writes the line: the sheet's model")
         let answer: String = try DeployAsksAboutLaterClassesTests.body(of: "    func answerAtDeploy(", in: verbs)
         let hides: Range<String.Index> = try XCTUnwrap(
-            answer.range(of: "await model.hideTheUntickedClasses(with: verbs, isTryingAgain: isTryingAgain)")
+            answer.range(of: "await model.hideTheUntickedClasses(\n                with: verbs, for: run, isTryingAgain: isTryingAgain\n            )")
         )
         let beforeTheHide: String = String(answer[..<hides.lowerBound])
         let afterTheHide: String = String(answer[hides.upperBound...])

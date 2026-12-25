@@ -555,10 +555,18 @@ public sealed partial class AssistWorkspace
     /// The rollover's release of the published-pages record (#392) when the
     /// dates are already right, so no re-date step is made: a <c>rollOver</c>
     /// step of its own holding only the release (#949 S7b1), never an entry
-    /// on the old list. Nothing to release: no step.
+    /// on the old list. Nothing to release: no step. A front page left behind
+    /// earlier in this conversation is tried once the step is made, never
+    /// before it, for the step can still be refused; it joins that earlier
+    /// change (#1175).
     /// </summary>
-    public void ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
+    /// <returns>The front page when it is still behind; null otherwise.</returns>
+    public FrontPageStillShows? ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
     {
+        bool triesTheFrontPage = ClassLeftOnTheFrontPage(course.Code, section) is not null;
+        // Before anything is written. The menu saved its own a moment ago.
+        if (triesTheFrontPage && !SpeaksFromTheMenu) BackUpBeforeTheFrontPage(course, section);
+        FrontPageStillShows? behind = null;
         // A rollover onto a new website plans its records into this same
         // step (#949 S7b2a). A refusal is said as the mac says it here
         // (AssistToolRunner 5347-5353): "Nothing was changed: …", an
@@ -588,6 +596,7 @@ public sealed partial class AssistWorkspace
             // website first, then the page record. From the menu the mac
             // keeps ONE entry (menuRolloverWithTheDatesAlreadyRight, 5247-5290).
             using var recording = UndoHistory.Record(_undo, "set aside the old record of published pages");
+            recording.IsAbout(course.Code, section);
             try
             {
                 MakeTheRolloverStep(step, course.Code, newWebsite);
@@ -600,12 +609,15 @@ public sealed partial class AssistWorkspace
                 // A refused step puts the bring-in back first (#949 S7b3b).
                 throw RefusalForARolloverThatStopped(error, "the section's record and website", course.Code, section, released, []);
             }
+            if (triesTheFrontPage) behind = TheFrontPageAfterARolloverOfTheRest(course, section);
             if (SpeaksFromTheMenu)
                 DoneAsTheMenusRollover(recording);
             else
                 recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released, newWebsite));
         }
+        else if (triesTheFrontPage) behind = TheFrontPageAfterARolloverOfTheRest(course, section);
         if (newWebsite is not null) newWebsite.Released = released;
+        return behind;
     }
 
     /// <summary>The one entry of today's undo a rollover from the menu keeps (the mac's <c>menuRolloverChange</c>, AssistToolRunner 5240; no contract key holds it).</summary>

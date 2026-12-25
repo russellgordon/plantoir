@@ -164,6 +164,16 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     public ChangeLeftPartWay? LeftPartWay { get; init; }
 
     /// <summary>
+    /// The <c>_meta</c> key for a publish or a hide from the menu whose front
+    /// page could not follow (#1175): <see cref="Assist.FrontPageStillShows.ToJson"/>.
+    /// The answer beside it is the change's own; from an assistant the text says it instead.
+    /// </summary>
+    public const string FrontPageStillShowsKey = "plantoir.app/frontPageStillShows";
+
+    /// <summary>What <see cref="FrontPageStillShowsKey"/> carried, or null.</summary>
+    public FrontPageStillShows? FrontPageStillShows { get; init; }
+
+    /// <summary>
     /// The <c>_meta</c> key for one page published or hidden while another
     /// program saved it (#1068, ruling 223.7):
     /// <see cref="Assist.AnotherProgramChangedAPage.ToJson"/>. From the menu's
@@ -219,6 +229,7 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             BackupStopped = Assist.BackupStopped.FromJson(meta?[BackupStoppedKey]),
             SaveStopped = SaveThatStopped.FromJson(meta?[SaveStoppedKey]),
             LeftPartWay = ChangeLeftPartWay.FromJson(meta?[LeftPartWayKey]),
+            FrontPageStillShows = Assist.FrontPageStillShows.FromJson(meta?[FrontPageStillShowsKey]),
             AnotherProgramChangedAPage = Assist.AnotherProgramChangedAPage.FromJson(meta?[AnotherProgramChangedAPageKey]),
         };
     }

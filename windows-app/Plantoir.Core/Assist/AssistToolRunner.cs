@@ -446,6 +446,20 @@ public sealed class AssistToolRunner
     }
 
     /// <summary>
+    /// After a write made without a call (Try Again on the front page alone,
+    /// #1175): a preview that is showing is stopped and started again, as a
+    /// page edit's is; none is opened.
+    /// </summary>
+    internal async Task BringThePreviewUpToDate()
+    {
+        if (PreviewIsShowing?.Invoke() != true || ShowPreviewInApp is null || ThisSectionIsBeingDeployed()) return;
+        if (CourseIsBeingCopied?.Invoke() == true) return;   // stopped, it could not start again
+        if (StopPreviewInAppAsync is not null) await StopPreviewInAppAsync.Invoke();
+        else StopPreviewInApp?.Invoke();
+        ShowPreviewInApp.Invoke();
+    }
+
+    /// <summary>
     /// The reply to the assistant's Open in Obsidian, made from the press's own
     /// answer - read once, at the press - so it names the page that opened.
     /// <c>{course}</c> is the code the teacher reads (<see cref="ShownCourseCode"/>),

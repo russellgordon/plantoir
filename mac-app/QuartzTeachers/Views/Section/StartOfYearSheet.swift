@@ -68,6 +68,11 @@ final class StartOfYearSheetModel {
     /// The last stop, for the alert over the sheet; nil once tried again.
     private(set) var stoppedChange: StoppedChange?
 
+    /// The window's commands, which remember a front page left behind.
+    /// Asked when Go or Try Again has ended, never while the sheet is drawn:
+    /// the first asking makes them.
+    private let windowsVerbs: () -> SectionVerbs?
+
     /// The day "already taught" is counted from. Injectable for tests.
     private let readToday: () -> CalendarDay
 
@@ -121,6 +126,7 @@ final class StartOfYearSheetModel {
     init(course: Course,
          sectionNumber: Int,
          workspaceURL: URL,
+         windowsVerbs: @escaping () -> SectionVerbs? = { return nil },
          today: @escaping () -> CalendarDay = { return CalendarDay.today() },
          backUp: @escaping (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
              return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
@@ -133,6 +139,7 @@ final class StartOfYearSheetModel {
         self.course = course
         self.sectionNumber = sectionNumber
         self.workspaceURL = workspaceURL
+        self.windowsVerbs = windowsVerbs
         self.readToday = today
         self.backUp = backUp
         self.readScheduledDeploy = scheduledDeploy
@@ -165,8 +172,18 @@ final class StartOfYearSheetModel {
 
     /// Press Try Again: the same plan from the start, held to the pages as
     /// they are now, so one that has changed is shown before it is carried out.
+    /// Where only the front page is behind, it alone is tried (#1175).
     func tryAgain() async {
         switch stage {
+        case .done(let done):
+            guard let behind = stoppedChange?.frontPage else {
+                return
+            }
+            stoppedChange = nil
+            stage = .working
+            let stillBehind: FrontPageStillShows? = await StartOfYearPreparation.tryTheFrontPageAgain(behind, in: course)
+            stage = .done(done)
+            say(stillBehind)
         case .saveStopped(_, let plan), .backupStopped(_, let plan):
             await carryOut(plan)
         default:
@@ -190,6 +207,7 @@ final class StartOfYearSheetModel {
         switch outcome {
         case .done(let done):
             stage = .done(done)
+            say(done.frontPageStillShows)
         case .changedSinceShown(let fresh):
             notice = StartOfYearWording.changedSinceShown
             stage = .ready(fresh)
@@ -242,6 +260,19 @@ final class StartOfYearSheetModel {
         stoppedChange = StoppedChange(left)
     }
 
+    /// Get Ready is done, and the front page is behind: the alert is over
+    /// the answer (#1175). The window remembers it, or forgets it once right.
+    private func say(_ behind: FrontPageStillShows?) {
+        windowsVerbs()?.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
+        if let behind {
+            stoppedChange = StoppedChange(behind)
+        }
+    }
+
+    /// The alert's Done, where the sheet stays with its answer to read.
+    func letGoOfTheStop() {
+        stoppedChange = nil
+    }
 }
 
 /// The sheet: what getting a section ready would do, every page with its
@@ -383,6 +414,10 @@ struct StartOfYearSheet: View {
             model.load()
         }
         .stoppedChangeAlert(model.stoppedChange, leave: {
+            if model.stoppedChange?.closesItsSheet == false {
+                model.letGoOfTheStop()
+                return
+            }
             dismiss()
         }, tryAgain: {
             Task { @MainActor in

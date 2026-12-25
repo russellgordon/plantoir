@@ -309,6 +309,8 @@ public sealed class SectionVerbs : IAsyncDisposable
                     hears.CourseOfTheNextCalls = course;   // #1027
                     hears.TheNextCallsTryAgain = tryingAgain;   // #1068
                     hears.TheNextCallsHideWhatWasUnticked = untickedAtDeploy;
+                    foreach (var ((refusedCourse, refusedSection), shown) in _refusedWithNoServer) hears.TheFrontPageWasRefused(refusedCourse, refusedSection, shown);
+                    _refusedWithNoServer.Clear();
                 }
                 try { (answer, _) = await runner.Run(call, cancellation); }
                 finally
@@ -344,6 +346,93 @@ public sealed class SectionVerbs : IAsyncDisposable
             _oneAtATime.Release();
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Try Again on a front page that could not follow a change of the pages
+    /// (#1175, the mac's <c>SectionVerbs.tryTheFrontPageAgain</c>), with the
+    /// section held as <see cref="Perform"/> holds it. Nothing but the front
+    /// page is written, and no server is needed. Null once it is right.
+    /// </summary>
+    /// <param name="item">Where the item that moved the pages is in the menus.</param>
+    public async Task<FrontPageStillShows?> TryTheFrontPageAgain(FrontPageStillShows behind, string item)
+    {
+        await _oneAtATime.WaitAsync();
+        Interlocked.Increment(ref _running);
+        Changed?.Invoke();
+        IDisposable claim = SectionMenuActivity.Begin(_folder, behind.CourseCode, behind.Section);
+        try
+        {
+            var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
+            var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            if (stillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
+            if (written && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
+            NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
+            return stillBehind;
+        }
+        finally
+        {
+            claim.Dispose();
+            Interlocked.Decrement(ref _running);
+            _oneAtATime.Release();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Whether a running preview is left alone after Get Ready's Try Again: a
+    /// folder is being renamed or the course deployed, by any program, as its
+    /// Go asks, and a preview stopped now could not start again. The front page
+    /// is written all the same. A menu's own command was held off by its menu item.
+    /// </summary>
+    private bool MustWait(FrontPageStillShows behind) =>
+        behind.Change.Act == FrontPageStillShows.Act.MadeReady
+        && (CourseActivity.FolderRenameRefusal(_folder, behind.CourseCode) is not null || CourseActivity.IsBeingDeployed(_folder, behind.CourseCode));
+
+    /// <summary>The front pages refused while this window had no server, which is told of them when it starts. Read and changed only in turn (<see cref="_oneAtATime"/>).</summary>
+    private readonly Dictionary<(string Course, int Section), string> _refusedWithNoServer = new();
+
+    /// <summary>
+    /// Get Ready's sheet, which needs no server, was refused the front page
+    /// (#1175): this window's commands are one conversation, so its server
+    /// remembers it as one of its own.
+    /// </summary>
+    public async Task TheFrontPageWasRefused(FrontPageStillShows behind)
+    {
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            if (_server is IHearsTheMenu hears) hears.TheFrontPageWasRefused(behind.CourseCode, behind.Section, behind.StillShows);
+            else _refusedWithNoServer[(behind.CourseCode, behind.Section)] = behind.StillShows;
+        }
+        finally { _oneAtATime.Release(); }
+    }
+
+    /// <summary>Get Ready itself put the front page right (#1175): an earlier refusal is forgotten, by this window and by its server.</summary>
+    public async Task TheFrontPageWasPutRight(string courseCode, int section)
+    {
+        await _oneAtATime.WaitAsync();
+        try { ForgetTheRefusal(courseCode, section); }
+        finally { _oneAtATime.Release(); }
+    }
+
+    /// <summary>Called only in turn (<see cref="_oneAtATime"/>).</summary>
+    private void ForgetTheRefusal(string courseCode, int section)
+    {
+        _refusedWithNoServer.Remove((courseCode, section));
+        if (_server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(courseCode, section);
+    }
+
+    /// <summary>Whether what a message kept since a deploy says is still so (<see cref="AssistWorkspace.FrontPageIsStillBehind"/>). Only reads, off the caller's thread.</summary>
+    public static Task<bool?> TheFrontPageIsStillBehind(string folder, FrontPageStillShows behind) =>
+        Task.Run(() => new AssistWorkspace(folder, new NoLauncher()) { Surface = AssistSurface.Menu }.FrontPageIsStillBehind(behind));
+
+    /// <summary>Writing the front page runs no launcher.</summary>
+    private sealed class NoLauncher : ILauncherRunner
+    {
+        public Task<LaunchOutcome> Run(string launcher, IReadOnlyList<string> arguments, string workingFolder,
+                                       IProgress<string>? progress, CancellationToken cancellation) =>
+            throw new InvalidOperationException("Writing a front page runs no launcher.");
     }
 
     private int? _changesToUndo;

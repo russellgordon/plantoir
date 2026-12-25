@@ -467,6 +467,7 @@ public sealed partial class SectionDetailView : UserControl
         RefreshChrome();
         TakeAnythingTheScheduledDeployFound();
         _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870: a deploy that ended with nobody here
+        _ = SayAFrontPageLeftBehindAsync();          // #1175: the same
         ReadTheHiddenPages();
     }
 
@@ -627,6 +628,7 @@ public sealed partial class SectionDetailView : UserControl
             ReadTheOfferAgain();   // #889 offeredWhen: a deploy ends
             _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870
         }
+        if (args.PropertyName == nameof(SectionDeployRun.FrontPageLeftBehind)) _ = SayAFrontPageLeftBehindAsync();   // #1175
         RefreshChrome();
     }
 
@@ -702,6 +704,63 @@ public sealed partial class SectionDetailView : UserControl
         }
     }
 
+    // ---- A front page that could not follow the classes hidden at Deploy (#1175) ----
+
+    /// <summary>True while this view waits to say it, or has its dialog up.</summary>
+    private bool _isSayingAFrontPage;
+
+    /// <summary>
+    /// Says that the section's front page could not follow the classes hidden
+    /// for a deploy, once that deploy is over, in the words Hide Pages… has.
+    /// Kept by the section's run and said by ONE view of this section, the one
+    /// showing it then or the first to show it later: over another section it
+    /// would name the wrong folder. Looked at again first, as the hide may have
+    /// been undone meanwhile. Not held back over the Coverage tab: it answers
+    /// the teacher's own act, and <c>alertsWait</c> is about a build's.
+    /// </summary>
+    private async Task SayAFrontPageLeftBehindAsync()
+    {
+        if (_isSayingAFrontPage || _folderThisSectionRegisteredIn is not { } folder) return;
+        _isSayingAFrontPage = true;
+        try
+        {
+            while (!_isTornDown && _deployRun.FrontPageToShow() is not null)
+            {
+                await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
+                if (_isTornDown || !IsLoaded || _deployRun.FrontPageToShow() is not { } waiting) return;
+                bool? isStillSo = await SectionVerbs.TheFrontPageIsStillBehind(folder, waiting);
+                if (isStillSo is null) return;   // it could not be read: kept, and asked again as the window comes to the front or the section shows
+                if (isStillSo == false)
+                {
+                    if (ReferenceEquals(_deployRun.FrontPageToShow(), waiting)) _deployRun.TakeTheFrontPageLeftBehind();
+                    continue;
+                }
+
+                // Taken at its turn, so of two windows on the section one says it.
+                FrontPageStillShows? taken = null;
+                var pressed = await DialogGate.ShowInTurnAsync(
+                    () => FrontPageStillShowsDialog.Make(taken!), () => EffectiveXamlRoot,
+                    () => !_isTornDown && IsLoaded && (taken ??= _deployRun.TakeTheFrontPageLeftBehind()) is not null);
+                if (taken is not { } said) return;
+                if (pressed is null)
+                {
+                    // Not shown: it waits for the next view of the section, or the next time this one is asked.
+                    _deployRun.KeepTheFrontPageLeftBehind(said);
+                    if (_isTornDown) _deployRun.NoteTheFrontPageMayBeSaid();
+                    return;
+                }
+                if (pressed != ContentDialogResult.Primary) continue;   // Done
+                if (await _window.TryTheFrontPageAgainAfterADeploy(folder, said) is not { } still) continue;
+                _deployRun.KeepTheFrontPageLeftBehind(still);
+                if (_isTornDown) _deployRun.NoteTheFrontPageMayBeSaid();
+            }
+        }
+        finally
+        {
+            _isSayingAFrontPage = false;
+        }
+    }
+
     // ---- The " — Edited" marker -------------------------------------------
 
     /// <summary>What the last look at the files said; the window's title bar shows it (<c>MainWindow.ShowTitle</c>).</summary>
@@ -726,6 +785,7 @@ public sealed partial class SectionDetailView : UserControl
         RefreshReview();
         ReadTheCoverage();
         _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870: one that could not be shown before
+        _ = SayAFrontPageLeftBehindAsync();          // #1175: the same
     }
 
     /// <summary>
@@ -2088,7 +2148,11 @@ public sealed partial class SectionDetailView : UserControl
         // course hands the sentence back with no dialog (the mac's
         // AssistSiteWork 271); DeployWillBeRefused kept the preview and the
         // question about later classes from being touched first.
-        if (CourseIsBeingCopied) return Task.FromResult<string?>(AssistWording.CourseIsBeingCopied(_course.Code));
+        if (CourseIsBeingCopied)
+        {
+            AFrontPageLeftBehindMayBeSaid();
+            return Task.FromResult<string?>(AssistWording.CourseIsBeingCopied(_course.Code));
+        }
         return DeployAsync(alreadyAsked: true);
     }
 
@@ -3032,8 +3096,18 @@ public sealed partial class SectionDetailView : UserControl
         await ReadTheTokenStoreAsync();
         if (_deployRun.IsAsking || DialogGate.IsOpen(EffectiveXamlRoot)) return LaterClassesAnswer.CannotAsk;
         if (DeployWillBeRefused()) return new LaterClassesAtADeploy(LaterClassesAnswer.NothingToAsk, WillBeRefused: true);
-        return await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);
+        LaterClassesAnswer answer = await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);
+        if (answer != LaterClassesAnswer.GoAhead) AFrontPageLeftBehindMayBeSaid();   // no deploy follows
+        return answer;
     }
+
+    /// <summary>
+    /// The deploy has ended, however it ended: a front page that could not
+    /// follow the classes hidden for it may be said (#1175). Nothing waits for
+    /// that: the assistant awaits the deploy's answer, never a teacher reading
+    /// a dialog.
+    /// </summary>
+    private void AFrontPageLeftBehindMayBeSaid() => _deployRun.NoteTheFrontPageMayBeSaid();
 
     /// <summary>
     /// The question about classes dated after the next class (#475;
@@ -3166,6 +3240,7 @@ public sealed partial class SectionDetailView : UserControl
                         ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
                     return LaterClassesAnswer.Cancelled;
                 }
+                _deployRun.FrontPageLeftBehind = hid?.FrontPageStillShows;
                 // Only some were hidden, whichever they are: a row for each page, and nothing is deployed (ruling 224.1).
                 if (hid?.LeftPartWay is { } left)
                 {
@@ -3546,6 +3621,7 @@ public sealed partial class SectionDetailView : UserControl
             // console stay stuck showing "Preparing to deploy…" in every view
             // of the section until quit. Clearing it redraws them.
             if (run is { IsPreparing: true }) run.IsPreparing = false;
+            AFrontPageLeftBehindMayBeSaid();
         }
         return outcomeMessage;
     }
