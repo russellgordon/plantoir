@@ -99,12 +99,7 @@ extension SectionVerbSheetModel {
             return
         }
         if let left = outcome.leftPartWay {
-            if left.isSaidInATable {
-                showInTheTable(left)
-                return
-            }
-            stoppedChange = StoppedChange(left)
-            stage = stageLastRead
+            showThatItIsLeftPartWay(left)
             return
         }
         body = outcome.summary
@@ -152,8 +147,8 @@ extension SectionVerbSheetModel {
         // First: a button that worked with another program's version kept
         // still has its page rows, and nothing of it is left part way.
         let hasWorked: Bool = stillLeft.anotherProgramsVersion != nil
-        if !hasWorked && stillLeft.isSaidInATable && !stillLeft.wasPutBackElsewhere {
-            showInTheTable(stillLeft)
+        if !hasWorked && !stillLeft.wasPutBackElsewhere {
+            showThatItIsLeftPartWay(stillLeft)
             return false
         }
         stoppedChange = StoppedChange(stillLeft)
