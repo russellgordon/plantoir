@@ -247,7 +247,10 @@ public static partial class AssistWording
         "This working folder has no courses in it yet. Add one in Plantoir, and it will appear here.";
 
     /// <summary>What hiding pages did (ruling 132): the state they are in now, the word the plan the teacher agreed to uses.</summary>
-    public static string PagesAreNowHidden(int count) => $"{count} {(count == 1 ? "page is" : "pages are")} now hidden.";
+    public static string PagesAreNowHidden(int count) => count == 1 ? PageIsNowHidden : $"{count} pages are now hidden.";
+
+    /// <summary>The same for one page.</summary>
+    public const string PageIsNowHidden = "1 page is now hidden.";
 
     /// <summary>The section check's answer when no page students can see links to one they cannot (ruling 132).</summary>
     public const string EveryLinkWorks =

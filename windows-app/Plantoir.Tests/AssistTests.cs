@@ -1726,7 +1726,7 @@ public class AssistWorkspaceTests : IDisposable
 
     /// <summary>
     /// #479: hiding a page rebuilds the preview, as publishing one does, so an
-    /// outside assistant's "unpublished" is not said over a preview that still
+    /// outside assistant's "is now hidden" is not said over a preview that still
     /// shows the page. It used to return before the build.
     /// </summary>
     [Fact]
@@ -1740,8 +1740,8 @@ public class AssistWorkspaceTests : IDisposable
         Assert.True(result.Succeeded);
         Assert.Equal(new[] { "preview" }, _launcher.Runs.Select(r => r.Launcher));
         Assert.Equal(new[] { "ICS3U", "1", "--build-only", "--non-interactive" }, _launcher.Runs[0].Arguments);
-        Assert.Contains("rebuilt the preview", result.Message);
-        Assert.StartsWith("Unpublished", result.Message);
+        // Ruling 132's "now hidden", so the preview has a sentence of its own.
+        Assert.Equal("“Unit 2, Day 3” is now hidden. Rebuilt the preview of ICS3U Section 1.", result.Message);
     }
 
     /// <summary>

@@ -61,7 +61,7 @@ public static class AssistPromptShelf
     /// An ordinary course gets <see cref="Groups"/> unchanged. A numbered
     /// course — a club's "Week 3" — gets its own list in its own noun: no
     /// unit cards (each would be refused there) and no "Publish Week 2" /
-    /// "Unpublish Week 2", because publishing one page by its title goes to
+    /// "Hide Week 2", because publishing one page by its title goes to
     /// the model and no routing measurement has been made in a club. Every
     /// card on it is matched in code (the cancel card since #466).
     /// </summary>

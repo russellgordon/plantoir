@@ -35,7 +35,7 @@ public class SameWordsAsTheMacTests
     [InlineData("newCourseSheetClubShortLabel", "Views/NewCourseDialog.cs", @"LabeledRow\(""WORDS"", _shortBox\);")]
     [InlineData("explainTheMapOnThePage", "Views/CourseSettingsView.xaml.cs", @"LabeledRow\(""WORDS"", notesToggle\);")]
     [InlineData("explainTheMapOnThePage", "Views/NewCourseDialog.cs", @"LabeledRow\(""WORDS"", coverageNotesToggle\);")]
-    [InlineData("problemReportCouldNotBeSavedTitle", "MainWindow.xaml.cs", @"Title = ""WORDS"",")]
+    [InlineData("problemReportCouldNotBeSavedTitle", "../Plantoir.Core/Scripting/ReportOffer.cs", @"public const string CouldNotBeSavedTitle = ""WORDS"";")]
     [InlineData("setSchoolYearSheetSetSchoolYearButton", "Views/SidebarPane.Reference.cs", @"PrimaryButtonText = ""WORDS"",\s+CloseButtonText = ""Cancel"",")]
     public void TheControlSaysTheMacsWords(string id, string file, string drawnBy)
     {

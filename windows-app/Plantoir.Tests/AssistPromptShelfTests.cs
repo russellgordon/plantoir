@@ -120,7 +120,8 @@ public class AssistPromptShelfTests
         }
         string all = string.Join("\n", everything).ToLowerInvariant();
 
-        foreach (string expected in new[] { "publish", "unpublish", "undo", "preview", "deploy",
+        // "hide" for "unpublish": rulings 222.5 and 223.12, as the Mac's test has it.
+        foreach (string expected in new[] { "publish", "hide", "undo", "preview", "deploy",
                                             "class page", "new unit", "dates" })
         {
             Assert.Contains(expected, all);

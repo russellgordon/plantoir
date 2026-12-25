@@ -327,7 +327,7 @@ public class ReferenceNameTakenUiTests
     public void ImportAsksAndEachAnswerIsCarriedOut()
     {
         using var app = new DrivenApp(WriteCourses);
-        app.PressRowMenuItem("sidebar-ICS3U", "Back Up Now");
+        EndToEnd.BackUpNow(app, "ICS3U");
         OpenTheImport(app);
         PressImport(app);
         Answer(app, "CloseButton", "ICS3U 2");
@@ -370,7 +370,7 @@ public class ReferenceNameTakenUiTests
         string filler = Path.Combine(Path.GetDirectoryName(app.WorkspacePath)!, "filler.bin");
         try
         {
-            app.PressRowMenuItem("sidebar-ICS3U", "Back Up Now");
+            EndToEnd.BackUpNow(app, "ICS3U");
             OpenTheImport(app);
             Assert.True(Becomes(() => app.FindOrNull("importYear-ICS3U", TimeSpan.FromMilliseconds(400)) is not null, seconds: 60), "the import never opened");
             string year = TheYear(app);
