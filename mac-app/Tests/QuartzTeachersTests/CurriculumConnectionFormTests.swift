@@ -204,6 +204,16 @@ final class CurriculumConnectionFormTests: XCTestCase {
         }
     }
 
+    /// The assistant's own end marker closes its start marker, so folding
+    /// leaves it, with the teacher's words under it or not.
+    func testTheAssistantsOwnEndMarkerStaysOnFolding() {
+        assertTurnsBothWays(
+            listed: "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n\nBring a sample.\n",
+            folded: "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n\nBring a sample.\n",
+            "words under the assistant's end marker"
+        )
+    }
+
     /// `mapCases` are pages in both forms too, but for the one shown as code,
     /// which the rewrite leaves alone.
     func testEveryMapCaseTurnsBothWaysButTheOneShownAsCode() throws {
