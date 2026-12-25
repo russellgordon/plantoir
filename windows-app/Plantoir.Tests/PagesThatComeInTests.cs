@@ -372,8 +372,10 @@ public sealed class PagesThatComeInTests : IDisposable
         var stopping = new UndoDoor(list.Journal, list.Maintainers, seams: new UndoSeams { StopsHere = (at, _) => at == point }, trail: list.Trail);
 
         Assert.Throws<UndoStepStoppedByATestException>(() => CourseRestorer.Restore(archive, Courses, [TheCourse()], list, stopping));
-        new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(list.Journal.Read().Folded.Highest);
-        list.Journal.WithLock(writer => list.Journal.Prune(writer));
+        var door = new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail);
+        door.JudgeAtOnce(list.Journal.Read().Folded.Highest);
+        // As the door prunes: recovery first, in the same hold.
+        list.Journal.WithLock(door.RecoverThenPrune);
 
         Assert.Equal(!isRestored, File.Exists(archive.FilePath));
         Assert.Equal(isRestored ? 2 : 0, HeldZips().Count);

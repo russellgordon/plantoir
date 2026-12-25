@@ -282,7 +282,8 @@ public sealed class CurriculumMentionsTests : IDisposable
         Assert.True(cases.Count >= 15, $"assistant.cases has shrunk to {cases.Count} cases");
         foreach (string code in new[] { "B1.1", "B1.2" }) Expectation(code, "share findings clearly");
         var list = new UndoForThisProcess(Path.Combine(_folder, "state-undo"), null);
-        var workspace = new AssistWorkspace(_folder, _launcher) { UndoList = list };
+        // The assistant's own window: an outside assistant's change makes no step.
+        var workspace = new AssistWorkspace(_folder, _launcher) { Surface = AssistSurface.LocalWindow, UndoList = list };
         int number = 0;
         foreach (JsonNode? one in cases)
         {
@@ -332,7 +333,7 @@ public sealed class CurriculumMentionsTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(page)!);
             File.WriteAllText(page, "Words.\n");
             string listFolder = Path.Combine(_folder, $"state-undo-{++number}");
-            var workspace = new AssistWorkspace(_folder, _launcher) { UndoList = new UndoForThisProcess(listFolder, null) };
+            var workspace = new AssistWorkspace(_folder, _launcher) { Surface = AssistSurface.LocalWindow, UndoList = new UndoForThisProcess(listFolder, null) };
             var tools = new PlantoirTools(workspace);
             List<string> before = WindowsActionsOnTheMacFixture.EveryFileBut(_folder, listFolder);
 
