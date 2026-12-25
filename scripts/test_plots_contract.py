@@ -270,7 +270,7 @@ class PlotContractTests(unittest.TestCase):
 
     def test_a_case_that_can_be_built_now_uses_nothing_that_waits(self):
         ready = [kind["type"] for kind in rules("kinds") if "owed" not in kind]
-        self.assertEqual(ready, ["histogram", "boxplot", "scatter", "residuals", "dotplot", "stemleaf", "normal"])
+        self.assertEqual(ready, ["histogram", "boxplot", "scatter", "residuals", "dotplot", "stemleaf", "normal", "bar", "probability"])
         for case in rules("blockCases"):
             if "owed" in case or case["problem"]:
                 continue

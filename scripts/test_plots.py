@@ -132,6 +132,26 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
             "leftOut": [],
         })
 
+    def test_a_bar_chart(self):
+        result = typed("type: bar\nxLabel: How\nyLabel: Students\n---\nThe 9:00 bus: 11\nWalk: 4.50")
+        self.assertEqual(result["data"], {"heights": [{"name": "The 9:00 bus", "numbers": ["11"]},
+                                                      {"name": "Walk", "numbers": ["4.50"]}]})
+        self.assertEqual(result["drawn"], {"names": None, "stacked": False, "groups": [
+            {"name": "The 9:00 bus", "heights": [11]}, {"name": "Walk", "heights": [4.5]}]})
+        self.assertEqual(result["table"], {"header": ["How", "Students"],
+                                           "rows": [["The 9:00 bus", "11"], ["Walk", "4.50"]]})
+
+    def test_a_probability_histogram(self):
+        """The bars are as wide as the two nearest values are apart, and stand
+        in the order typed."""
+        result = typed("type: probability\n---\n4: 1/4\n1: .5\n1.5: 0.25")
+        self.assertEqual(result["data"], {"chances": [["4", "1/4"], ["1", ".5"], ["1.5", "0.25"]]})
+        self.assertEqual(result["drawn"], {"bars": [{"value": 4, "from": 3.75, "to": 4.25, "height": 0.25},
+                                                    {"value": 1, "from": 0.75, "to": 1.25, "height": 0.5},
+                                                    {"value": 1.5, "from": 1.25, "to": 1.75, "height": 0.25}]})
+        self.assertEqual(typed("type: probability\n---\n-3: 1")["drawn"]["bars"],
+                         [{"value": -3, "from": -3.5, "to": -2.5, "height": 1}])
+
     def test_a_hidden_table_leaves_no_heading_owed(self):
         result = typed("type: residuals\ndata: hide\n---\n0, 1\n1, 3")
         self.assertIsNone(result["table"])
@@ -141,6 +161,7 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
         for body in ("type: histogram\ninterval: 0.1\n---\n0.1, 0.3", "type: boxplot\n---\n1.1, 1.2",
                      "type: scatter\nline: best fit\n---\n0, 1\n3, 2", "type: residuals\n---\n0, 1\n3, 2",
                      "type: dotplot\n---\n0.1", "type: stemleaf\n---\n0.1",
+                     "type: bar\n---\nBus: 0.1", "type: probability\n---\n0.1: 1/3",
                      "type: normal\nmean: 0.1\nstandard deviation: 0.2\nshade: below 0.3", "type: pie"):
             with self.subTest(body=body):
                 result = typed(body)
@@ -227,6 +248,25 @@ class ReadingABlock(PlotsTestCase):
     def test_a_column_and_an_empty_file(self):
         self.problem("type: dotplot\nfile:\ncolumn: Mark\n---\n1", {"reason": "settingMissing", "line": 3, "name": "file"})
 
+    def test_a_bar_needs_a_name_and_a_number(self):
+        for kind in ("bar", "probability"):
+            for text in ("Bus", "Bus:", ": 11", "11", ":"):
+                with self.subTest(kind=kind, text=text):
+                    self.problem(f"type: {kind}\n---\n1: 1\n{text}", {"reason": "notABar", "line": 4})
+
+    def test_a_fraction_is_two_whole_numbers_and_only_a_probability(self):
+        for text in ("1.5/4", "1/4.5", "-1/4", "1/", "/4", "1/2/3", "50%", "1, 2", "1/" + "9" * 49):
+            with self.subTest(text=text):
+                self.problem(f"type: probability\n---\n0: {text}", {"reason": "notANumber", "line": 3, "value": text})
+        self.problem("type: probability\n---\n1/2: 1/2", {"reason": "notANumber", "line": 3, "value": "1/2"})
+        self.problem("type: normal\nmean: 1/2\nstandard deviation: 1",
+                     {"reason": "badValue", "line": 2, "name": "mean", "value": "1/2"})
+
+    def test_a_probability_histogram_is_never_from_a_file(self):
+        """It is not asked for a column it could not use."""
+        self.problem("type: probability\nfile: a.csv", {"reason": "settingNotForThisKind", "line": 2, "name": "file"})
+        self.problem("type: probability\ncolumn: A", {"reason": "settingNotForThisKind", "line": 2, "name": "column"})
+
     def test_a_group_with_no_numbers(self):
         self.problem("type: boxplot\n---\nBus:", {"reason": "notANumber", "line": 3, "value": ""})
 
@@ -248,10 +288,6 @@ class ReadingABlock(PlotsTestCase):
 
 class NothingThatWaitsIsBuilt(PlotsTestCase):
 
-    def test_the_kinds(self):
-        self.waits("type: bar\n---\nBus: 11\nWalk: 9", "barData")
-        self.waits("type: probability\n---\n0, 0.5\n1, 0.5", "barData")
-
     def test_a_setting(self):
         self.waits("type: boxplot\nfile: Survey.csv\ncolumn: Minutes\ngroupColumn: How", "fileColumns")
 
@@ -263,18 +299,19 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         self.problem("type: histogram\n---\n5, ten", {"reason": "notANumber", "line": 3, "value": "ten"})
 
     def test_two_columns_of_a_file(self):
-        for kind in ("scatter", "residuals"):
+        for kind in ("scatter", "residuals", "bar"):
             self.waits(f"type: {kind}\nfile: Survey.csv\ncolumn: Minutes", "fileColumns")
         self.waits("type: scatter\ncolumn: Minutes\n---\n1, 2", "fileColumns")
 
     def test_a_mark_that_is_gone_is_not_guessed_past(self):
         """He answers and the contract's mark goes before the code is written:
         that stops, loudly, and draws nothing."""
-        for kind in contracts.section("shared-rules", "plotFences", "kinds"):
-            if kind["type"] == "bar":
-                del kind["owed"]
+        del contracts.section("shared-rules", "plotFences", "file", "fileColumns")["owed"]
         with self.assertRaises(plots.NotBuilt):
-            typed("type: bar")
+            typed("type: scatter\nfile: Survey.csv")
+        contracts.section("shared-rules", "plotFences", "kinds").append({"type": "pie", "data": "numbers"})
+        with self.assertRaises(plots.NotBuilt):
+            typed("type: pie\n---\n1")
         del contracts.section("shared-rules", "plotFences", "histogram", "noInterval")["owed"]
         with self.assertRaises(plots.NotBuilt):
             typed("type: histogram\n---\n1")

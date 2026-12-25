@@ -65,6 +65,7 @@ import markdown_code
 LANGUAGE = "plot"
 TRUE_MINUS = "\u2212"
 _NUMBER = re.compile(r"[-\u2212]?([0-9]+(\.[0-9]+)?|\.[0-9]+)")
+_FRACTION = re.compile(r"[0-9]+/[0-9]+")
 
 
 class NotBuilt(Exception):
@@ -108,6 +109,14 @@ def number(text: str):
     if len(text) > rules("numbers", "longest") or _NUMBER.fullmatch(text) is None:
         return None
     return Fraction(text.replace(TRUE_MINUS, "-"))
+
+
+def probability(text: str):
+    """The number `text` is as a probability, where a fraction such as 4/16 is
+    one too, or None (plotFences.numbers.probability)."""
+    if len(text) <= rules("numbers", "longest") and _FRACTION.fullmatch(text) is not None:
+        return Fraction(text)
+    return number(text)
 
 
 def _numbers(texts: list) -> list:
@@ -245,7 +254,7 @@ def _what_waits(kind, lines_of: dict):
     for setting in rules("settings"):
         if setting["name"] in lines_of and _mark(setting) is not None:
             return _mark(setting)
-    if kind is not None and kind["data"] == "pairs":
+    if kind is not None and kind["data"] in ("pairs", "heights"):
         if "file" in lines_of or "column" in lines_of:
             return _awaited("file", "fileColumns")
     return None
@@ -364,7 +373,37 @@ def _typed_data(kind: str, shape: str, rows: list):
             _check(pair, line, kind, problems)
             pairs.append(pair)
         return {"pairs": pairs}, problems
+    if shape == "heights":
+        heights = []
+        for line, text in rows:
+            named = _name_and_rest(text, line, problems)
+            if named is not None:
+                heights.append({"name": named[0], "numbers": _list_of_numbers(named[1], line, kind, problems)})
+        return {"heights": heights}, problems
+    if shape == "chances":
+        chances = []
+        for line, text in rows:
+            named = _name_and_rest(text, line, problems)
+            if named is None:
+                continue
+            for part, value in zip(named, (number(named[0]), probability(named[1]))):
+                if value is None:
+                    problems.append({"reason": "notANumber", "line": line, "value": part})
+                    break
+            chances.append(named)
+        return {"chances": chances}, problems
     raise NotBuilt(f"plots.py cannot read data of the shape '{shape}'")
+
+
+def _name_and_rest(text: str, line: int, problems: list):
+    """[what comes before the last colon, what comes after it] of a line that
+    is a bar, or None and the mistake noted when either is missing."""
+    name, _, rest = text.rpartition(":")
+    parts = [figures.js_trim(name), figures.js_trim(rest)]
+    if "" in parts:
+        problems.append({"reason": "notABar", "line": line})
+        return None
+    return parts
 
 
 def _cells(text: str) -> list:
@@ -655,6 +694,28 @@ def _draw_stemleaf(settings: dict, data: dict) -> dict:
     return {"stems": stems(data["numbers"])}
 
 
+def _draw_bar(settings: dict, data: dict) -> dict:
+    """{"names", "stacked", "groups": [{"name", "heights"}]}, in the order
+    typed. `names` is None for one set of bars, where each group is a bar."""
+    groups = []
+    for group in data["heights"]:
+        groups.append({"name": group["name"], "heights": _numbers(group["numbers"])})
+    return {"names": None, "stacked": False, "groups": groups}
+
+
+def _draw_probability(settings: dict, data: dict) -> dict:
+    """{"bars": [{"value", "from", "to", "height"}]}, in the order typed. Each
+    is as wide as the two nearest values are apart, and 1 for a single value."""
+    values = sorted(set(_numbers([value for value, _ in data["chances"]])))
+    width = min((after - before for before, after in zip(values, values[1:])), default=Fraction(1))
+    found = []
+    for typed_value, chance in data["chances"]:
+        value = number(typed_value)
+        found.append({"value": value, "from": value - width / 2, "to": value + width / 2,
+                      "height": probability(chance)})
+    return {"bars": found}
+
+
 def _draw_normal(settings: dict, data) -> dict:
     """{"mean", "standardDeviation", "shade"}: `shade` is [from, to], None at
     an end that runs on, or None when nothing is shaded."""
@@ -670,6 +731,8 @@ _DRAW = {
     "dotplot": _draw_dotplot,
     "stemleaf": _draw_stemleaf,
     "normal": _draw_normal,
+    "bar": _draw_bar,
+    "probability": _draw_probability,
 }
 
 
@@ -698,6 +761,13 @@ def _table(kind: str, settings: dict, data):
         # they are not residuals.
         up = None if kind == "residuals" else settings.get("yLabel")
         return {"header": [across, up], "rows": data["pairs"]}
+    if "chances" in data:
+        return {"header": [across, settings.get("yLabel")], "rows": data["chances"]}
+    if "heights" in data:
+        rows = []
+        for bar in data["heights"]:
+            rows.append([bar["name"], *bar["numbers"]])
+        return {"header": [across, settings.get("yLabel")], "rows": rows}
     has_names = False
     for group in data["groups"]:
         if group["name"] is not None:
