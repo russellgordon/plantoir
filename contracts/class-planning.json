@@ -4020,11 +4020,13 @@
         ]
       },
       "afterDone": {
-        "note": "Ruling 227.5 (Russell, 2026-12-25, page thirteen, 5a). The teacher pressed Done, or closed the message, with the front page still refused, after any change this block speaks of. The next time that section is previewed or deployed from Plantoir, before it is built, the front page is changed as tryAgainButton changes it (the front page alone, the class decided again by the rule, no Undo step of its own) and NOTHING is said, whether it goes in or is refused again. Only while the front page still shows the class it was refused with: another class there is the teacher's own choice, and it is left alone. It is remembered in the course (file-formats.json frontPageLeftBehind), so quitting Plantoir between the two does not lose it, and it is forgotten once the front page has gone in, is right, or shows another class, and when the change it was refused after is undone. It comes before todaysClassOnTheFrontPage's question, which reads the page as it then is. At Deploy it comes after classesDatedLater's question and any hide. A front page an assistant was refused has no Done: it is askedAgain's alone. A scheduled deploy, which Plantoir runs by itself with no window, is not covered by this until the owner has answered.",
-        "casesNote": "Done was pressed with the front page refused while it showed `refusedWith`; the class it should show is `class`. `showsAtTheNext` is the class on it when the section is next previewed or deployed, `canBeWritten` whether it can be written then. `showsAfter` is the class on it afterwards, and `remembered` whether it is tried again the time after. Nothing is said in any of them.",
+        "note": "Rulings 227.5 (Russell, 2026-12-25, page thirteen, 5a), 230.1 and 230.2 (the same day, page sixteen, 1a and 2a). The front page was left refused after any change this block speaks of: the teacher pressed Done, or closed the message, or it was an assistant that was refused it, in Plantoir or outside, which has no Done. The next time Plantoir previews or deploys that section, a scheduled deploy included, before it is built, the front page is changed as tryAgainButton changes it (the front page alone, the class decided again by the rule, no Undo step of its own) and NOTHING is said, whether it goes in or is refused again. Only while the front page still shows the class it was refused with: another class there is the teacher's own choice, and it is left alone. It is remembered in the course (file-formats.json frontPageLeftBehind), so quitting Plantoir between the two does not lose it, and it is forgotten once the front page has gone in, is right, or shows another class, and when the change it was refused after is undone. It comes before todaysClassOnTheFrontPage's question, which reads the page as it then is. At Deploy it comes after classesDatedLater's question and any hide. A scheduled deploy, which Plantoir runs by itself with no window, changes it first as a pressed Deploy does; still refused, it deploys with the front page as it is. An assistant asked again in the same conversation before then still follows askedAgain, and what it was refused is forgotten once the front page has gone in.",
+        "casesNote": "The front page was refused while it showed `refusedWith`, and left so by `leftBy`: `done`, the teacher's Done, or `assistant`. `next` is what Plantoir does with the section next: preview, deploy (pressed) or scheduledDeploy; each goes on, whatever became of the front page. The class it should show is `class`. `showsAtTheNext` is the class on it at that moment, `canBeWritten` whether it can be written then. `showsAfter` is the class on it afterwards, and `remembered` whether it is tried again the time after. Nothing is said in any of them.",
         "cases": [
           {
             "why": "The teacher has unlocked it.",
+            "leftBy": "done",
+            "next": "preview",
             "refusedWith": "Unit 3, Day 1",
             "class": "Unit 3, Day 3",
             "showsAtTheNext": "Unit 3, Day 1",
@@ -4034,6 +4036,8 @@
           },
           {
             "why": "It is still locked.",
+            "leftBy": "done",
+            "next": "deploy",
             "refusedWith": "Unit 3, Day 1",
             "class": "Unit 3, Day 3",
             "showsAtTheNext": "Unit 3, Day 1",
@@ -4043,6 +4047,8 @@
           },
           {
             "why": "The teacher put another class there since.",
+            "leftBy": "done",
+            "next": "preview",
             "refusedWith": "Unit 3, Day 1",
             "class": "Unit 3, Day 3",
             "showsAtTheNext": "Unit 3, Day 2",
@@ -4052,9 +4058,66 @@
           },
           {
             "why": "The teacher put the right class there since.",
+            "leftBy": "done",
+            "next": "deploy",
             "refusedWith": "Unit 3, Day 1",
             "class": "Unit 3, Day 3",
             "showsAtTheNext": "Unit 3, Day 3",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 3",
+            "remembered": false
+          },
+          {
+            "why": "An assistant was refused it; the teacher unlocked it and did not ask again (ruling 230.1).",
+            "leftBy": "assistant",
+            "next": "preview",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 3",
+            "remembered": false
+          },
+          {
+            "why": "An assistant was refused it, and the teacher put another class there since.",
+            "leftBy": "assistant",
+            "next": "deploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 2",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 2",
+            "remembered": false
+          },
+          {
+            "why": "The next deploy is a scheduled one (ruling 230.2).",
+            "leftBy": "done",
+            "next": "scheduledDeploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": true,
+            "showsAfter": "Unit 3, Day 3",
+            "remembered": false
+          },
+          {
+            "why": "It is still locked when the scheduled deploy runs: the deploy goes ahead with the front page as it is.",
+            "leftBy": "done",
+            "next": "scheduledDeploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
+            "canBeWritten": false,
+            "showsAfter": "Unit 3, Day 1",
+            "remembered": true
+          },
+          {
+            "why": "An assistant was refused it, and the next deploy is a scheduled one: both rulings.",
+            "leftBy": "assistant",
+            "next": "scheduledDeploy",
+            "refusedWith": "Unit 3, Day 1",
+            "class": "Unit 3, Day 3",
+            "showsAtTheNext": "Unit 3, Day 1",
             "canBeWritten": true,
             "showsAfter": "Unit 3, Day 3",
             "remembered": false
