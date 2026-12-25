@@ -221,10 +221,11 @@ public sealed class RollOverFromTheMenuTests : IDisposable
     }
 
     /// <summary>
-    /// No copy, no rollover, on both paths: refused with
-    /// <c>wording.startOfYearNeedsABackup</c> before anything is written, so
-    /// the class pages and the marker are as they were. MUST FAIL with the
-    /// dates-already-right path going on without its copy.
+    /// No copy, no rollover, on both paths: the one ruled message (223.1)
+    /// reaches the window before anything is written, so the class pages and
+    /// the marker are as they were; once a copy can be made, the same call
+    /// rolls over. MUST FAIL with the dates-already-right path going on
+    /// without its copy, or "no dates were changed" said of a rollover.
     /// </summary>
     [Theory]
     [InlineData(true)]
@@ -240,11 +241,25 @@ public sealed class RollOverFromTheMenuTests : IDisposable
         if (Directory.Exists(backups)) Directory.Delete(backups, recursive: true);
         File.WriteAllText(backups, "not a folder");
 
-        string said = Summary(await Apply(Menu(), "new"));
+        AssistWorkspace menu = Menu();
+        AssistToolAnswer said = Read(await Apply(menu, "new"));
 
-        Assert.Equal(AssistWording.StartOfYearNeedsABackup("ICS3U"), said);
+        BackupStopped stopped = Assert.IsType<BackupStopped>(said.BackupStopped);
+        Assert.Equal("ICS3U could not be backed up, so nothing was changed.", stopped.Title);
+        Assert.Equal("Make sure your working folder is available and has free space, then try again.", stopped.Sentence);
+        Assert.Empty(stopped.Rows);
+        Assert.Null(said.RollOverStoppedAt);
+        Assert.Equal(stopped.AsText, said.Summary);
         Assert.True(File.Exists(marker));
         Assert.Equal(page, File.ReadAllText(ClassPath("Unit 1, Day 2")));
+
+        // Try Again, once a copy can be made.
+        File.Delete(backups);
+        menu.IsTryingAgain = true;
+        AssistToolAnswer done = Read(await Apply(menu, "new"));
+        Assert.Null(done.BackupStopped);
+        Assert.Single(MenuCopies());
+        Assert.False(File.Exists(marker), done.Summary);
     }
 
     // ---- Helpers ---------------------------------------------------------------------------

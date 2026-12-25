@@ -47,6 +47,13 @@ public sealed record StartOfYearOutcome(
     /// <summary>Set only when a page could not be saved and every page was put back (#1068): the sheet says so and offers Try Again.</summary>
     public SaveThatStopped? SaveStopped { get; init; }
 
+    /// <summary>
+    /// Set only when the app asked and the copy saved first could not be saved,
+    /// so nothing was changed (ruling 222.2): the sheet says so and offers Try
+    /// Again. An assistant has its own sentence, in <see cref="Message"/>.
+    /// </summary>
+    public BackupStopped? BackupStopped { get; init; }
+
     /// <summary>With <see cref="SaveStopped"/>: the copy this Go saved, which Try Again uses, so none is left over.</summary>
     public string? CopyForTryAgain { get; init; }
 }
@@ -185,9 +192,13 @@ public sealed partial class AssistWorkspace
                 ? CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder), backupOccasion)
                 : AssistantBackup(course, section);
         }
-        catch
+        catch (Exception error)
         {
-            return NotDone("backupFailed", AssistWording.StartOfYearNeedsABackup(course.Code));
+            // Which is said goes by who asked (stoppedByTheBackup's note), never by the words.
+            if (from != StartOfYearAskedFrom.TheApp)
+                return NotDone("backupFailed", AssistWording.StartOfYearNeedsABackup(course.Code));
+            var stopped = BackupStopped.For(course, BackupStopped.NotDone.NothingChanged, error, ProgramsOfATest);
+            return NotDone("backupFailed", stopped.AsText) with { BackupStopped = stopped };
         }
 
         // The copy can take a while: the plan must still be the one shown,

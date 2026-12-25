@@ -104,4 +104,36 @@ public class LinksChecklistUiTests
         string page = File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", Code, "Concepts", "Worksheet.md"));
         Assert.Contains("publishForSection1: false", page);
     }
+
+    /// <summary>
+    /// Ruling 222.2, through the real window: a file another program holds
+    /// stops the backup. The list says so in place, and with the file let go
+    /// Try Again publishes the page that was ticked. MUST FAIL with the ticks lost.
+    /// </summary>
+    [UiFact]
+    public void ABackupThatStoppedIsSaidInTheListAndTryAgainPublishesTheTickedPages()
+    {
+        using var app = new DrivenApp(WriteCourseWithAnOffer);
+        string course = Path.Combine(app.WorkspacePath, "courses", Code);
+        string handout = Path.Combine(course, "Unit 2 Handout.docx");
+        string classPage = Path.Combine(course, "section1", "All Classes", "Unit 1, Day 2.md");
+        File.WriteAllText(handout, "A handout.");
+        app.SelectSection(Code, 1);
+        app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
+        app.Find(RowId(ClassPlace), "the class's row").AsCheckBox().Toggle();
+        using (new FileStream(handout, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            app.Find("linksChecklistPublish", "the Publish button").AsButton().Invoke();
+            var message = app.FindOrNull("linksChecklistBackupStoppedMessage", TimeSpan.FromSeconds(20));
+            Assert.True(message is not null, "the list never said that the backup stopped");
+            Assert.Equal(Plantoir.Core.Assist.BackupStopped.CloseThatFile, message!.Name);
+            Assert.Contains($"{Code} could not be backed up, so nothing was changed.", DrivenApp.TextsUnder(app.Window));
+            Assert.Equal("Try Again", app.Find("linksChecklistPublish", "Try Again").Name);
+            Assert.Equal("Cancel", app.Find("linksChecklistNotNow", "Cancel").Name);
+            Assert.Contains("publish: false", File.ReadAllText(classPage));
+        }
+        app.Find("linksChecklistPublish", "Try Again").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => File.ReadAllText(classPage).Contains("publish: true", StringComparison.Ordinal), TimeSpan.FromSeconds(20)).Result,
+                    "Try Again did not publish the ticked class");
+    }
 }

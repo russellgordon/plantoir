@@ -137,6 +137,37 @@ public class StartOfYearLeftPartWayUiTests
         app.AssertAbsent("changeLeftPartWayNotice", "the banner", Patience);
     }
 
+    /// <summary>
+    /// Ruling 222.2, through the real window: a file another program holds
+    /// stops the backup. The sheet says so in place, and with the file let go
+    /// Try Again makes the section ready. MUST FAIL with the sheet closed.
+    /// </summary>
+    [UiFact]
+    public void ABackupThatStoppedIsSaidInTheSheetAndTryAgainGoesOn()
+    {
+        using var app = new DrivenApp(WriteTheCourse);
+        string handout = Path.Combine(app.WorkspacePath, "courses", Code, "Unit 2 Handout.docx");
+        File.WriteAllText(handout, "A handout.");
+        app.SelectSection(Code, 1);
+        app.PressRowMenuItem($"sidebar-{Code}-section1", StartOfYearWording.MenuItem);
+        var sheet = Retry.WhileNull(() => DialogWithPrimary(app, StartOfYearWording.GoButton), Patience, TimeSpan.FromMilliseconds(250)).Result;
+        Assert.True(sheet is not null, "the Get Ready sheet never showed Go: " + app.AnsweredSoFar);
+        AutomationElement? stopped;
+        using (new FileStream(handout, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            sheet!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+            stopped = Retry.WhileNull(() => DialogWithPrimary(app, BackupStopped.TryAgainButton), Patience, TimeSpan.FromMilliseconds(250)).Result;
+            Assert.True(stopped is not null, "the sheet never said that the backup stopped; the dialog on screen: " + (app.OpenDialog()?.Name ?? "none"));
+            Assert.Equal(1, DialogsOnScreen(app));
+            Assert.Contains($"{Code} could not be backed up, so nothing was changed.", DrivenApp.TextsUnder(stopped!));
+            Assert.Contains(BackupStopped.CloseThatFile, DrivenApp.TextsUnder(stopped!));
+            Assert.Equal(BackupStopped.CancelButton, stopped!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.Name);
+            Assert.Equal(0, HiddenNow(app));
+        }
+        stopped.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => HiddenNow(app) == 2, Patience).Result, "Try Again did not make the section ready");
+    }
+
     [UiFact]
     public void EnterIsFinishAndHidesTheRest()
     {

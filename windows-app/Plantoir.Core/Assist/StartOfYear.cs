@@ -252,7 +252,6 @@ public static class StartOfYearWording
     public const string TakeThisBack = "To take this back, choose Edit > Undo. After that, the backup of {course} made {when} is the way back.";
     public const string ChangedSinceShown = "The section changed after this list was made, so nothing was changed. This is the list as it stands now.";
     public const string DeployUnderWay = "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.";
-    public const string BackupFailed = "Plantoir could not save a copy of {course} first, so nothing was changed.";
     public const string NoFirstClass = "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed.";
 
     /// <summary>
@@ -279,7 +278,7 @@ public static class StartOfYearWording
         ["publishingFromNowOn"] = PublishingFromNowOn, ["alreadyTaught"] = AlreadyTaughtTemplate,
         ["scheduledDeploy"] = ScheduledDeployTemplate, ["firstClassIsHidden"] = FirstClassIsHiddenTemplate,
         ["goButton"] = GoButton, ["nothingToDo"] = NothingToDoTemplate, ["done"] = Done, ["takeThisBack"] = TakeThisBack,
-        ["changedSinceShown"] = ChangedSinceShown, ["deployUnderWay"] = DeployUnderWay, ["backupFailed"] = BackupFailed,
+        ["changedSinceShown"] = ChangedSinceShown, ["deployUnderWay"] = DeployUnderWay,
         ["noFirstClass"] = NoFirstClass,
         ["wheel"] = Wheel,
     };

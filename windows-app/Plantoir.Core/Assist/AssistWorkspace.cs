@@ -200,11 +200,13 @@ public sealed partial class AssistWorkspace
     /// saved first, so nothing was changed (#1043): the menu's window shows
     /// its facts as the standard sheet, an assistant reads the same words.
     /// </summary>
-    private AssistRefusal RefusalForACopyThatStopped(Course course, BackupStopped.NotDone notDone, Exception error)
+    /// <param name="stoppedAt">Roll Over's: the record or page it stopped at, whose own sheet the menu's window shows instead.</param>
+    private AssistRefusal RefusalForACopyThatStopped(Course course, BackupStopped.NotDone notDone, Exception error,
+                                                     RollOverLastStep.Stop? stoppedAt = null)
     {
         if (error is AssistRefusal alreadySaid) return alreadySaid;
         var stopped = BackupStopped.For(course, notDone, error, ProgramsOfATest);
-        return new AssistRefusal(stopped.AsText) { BackupStopped = stopped };
+        return new AssistRefusal(stopped.AsText) { BackupStopped = stopped, RollOverStoppedAt = stoppedAt };
     }
 
     /// <summary>How long a step that was refused is made again by itself (#1068); a test gives less.</summary>
@@ -4116,13 +4118,13 @@ public sealed partial class AssistWorkspace
         {
             // Classes ▸ Roll Over… (#954, the mac's #897 piece
             // B, the director's ruling on its implementation review's I2): no
-            // copy, no rollover, said with the start of the year's own words
-            // for the same fact. Nothing has been written yet.
+            // copy, no rollover, said with the one message for a copy that
+            // could not be saved (ruling 223.1). Nothing has been written yet.
             RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing, _folder) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
-                throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
+                throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error, stoppedAt);
             throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NoDatesChanged, error);
         }
 
@@ -4292,7 +4294,8 @@ public sealed partial class AssistWorkspace
     /// fresh copy of the course is saved first, which the window's path does
     /// not do here (a teacher who ran Re-date Classes… first lands exactly
     /// here), and when it cannot be made the rollover is refused before
-    /// anything is written, with <c>wording.startOfYearNeedsABackup</c>.
+    /// anything is written, with the one message for that
+    /// (<c>course-management.json</c> → <c>backups.stoppedByTheBackup</c>, ruling 223.1).
     /// </summary>
     public void BackUpBeforeARolloverFromTheMenu(string courseCode, int sectionNumber)
     {
@@ -4304,7 +4307,7 @@ public sealed partial class AssistWorkspace
             RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, [], _folder);
             if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
-            throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error, stoppedAt);
         }
     }
 
