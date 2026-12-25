@@ -68,7 +68,7 @@ A folder can become synced after you set it up. You may have moved it into iClou
 A folder can become synced after you set it up. You may have moved it into a folder that OneDrive, or another service, keeps in sync.
 {{/windows}}
 
-When Plantoir opens such a folder, it shows a notice inside the window, above the line that names the working folder. It is never a dialog. The notice names the service and says:
+When Plantoir opens such a folder, it shows a notice inside the window, above the line that names the working folder. It is never a {{sheet}}. The notice names the service and says:
 
 {{say:shared-rules#cloudSyncedFolders.wording.summary}}
 

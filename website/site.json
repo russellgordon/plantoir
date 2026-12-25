@@ -1,7 +1,7 @@
 {
   "name": "Plantoir",
-  "headline": "Plan the plot. Plant your notes. Grow a class website.",
-  "tagline": "Turns a folder of Markdown notes into a fast, searchable class website.",
+  "headline": "Class websites from your course notes, for Mac and Windows.",
+  "tagline": "Plantoir builds a class website from a folder of Markdown notes.",
   "base_url": "https://plantoir.app",
   "repo_url": "https://github.com/russellgordon/plantoir",
   "support_email": "support@plantoir.app",

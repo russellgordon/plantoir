@@ -30,8 +30,13 @@ pins 2 * maxCharacters under both.
 """
 
 import json
+import os
 
 import contracts
+
+#: Set to "1" by the app on every script it runs (#1019,
+#: contracts/app-rules.json -> scriptQuestions). By hand it is not set.
+RUN_BY_APP_VARIABLE = "PLANTOIR_RUN_BY_APP"
 
 
 def max_characters() -> int:
@@ -93,3 +98,21 @@ def fitted(prefix: str, payload_for, most: int, limit: int = None) -> str:
         k -= 1
         line = text(prefix, payload_for(k))
     return line
+
+
+def name_the_question(question: str, **facts) -> None:
+    """Run by the app, name the question about to be asked on one line, so
+    the app never guesses from its words which one it is (#1019). Run by
+    hand it prints nothing. `question` is an id in
+    contracts/app-rules.json -> scriptQuestions."""
+    if os.environ.get(RUN_BY_APP_VARIABLE) != "1":
+        return
+    print(text(f"PLANTOIR_QUESTION: {question}", facts), flush=True)
+
+
+def ask(question: str, words: str, **facts) -> str:
+    """The one place a script reads typing: names the question, then asks it
+    in the same words as ever. scripts/test_script_questions.py fails on an
+    `input(` anywhere else."""
+    name_the_question(question, **facts)
+    return input(words)

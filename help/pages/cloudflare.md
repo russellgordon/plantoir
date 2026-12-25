@@ -38,7 +38,7 @@ Cloudflare needs two things from you. Your Account ID says which account your we
 ## Copy your Account ID from Cloudflare
 
 1. Make an account on Cloudflare's website, and sign in to [the Cloudflare dashboard](https://dash.cloudflare.com).
-2. Find the Account ID and copy it. Plantoir's own sheet about the Account ID gives the way:
+2. Find the Account ID and copy it. Plantoir gives the way:
    {{say:app-rules#credentialRequests.requests[3].steps[1] ~ Choose “Workers & Pages” from}}
    {{say:app-rules#credentialRequests.requests[3].steps[2] ~ Find “Account ID” on the}}
 
@@ -63,15 +63,15 @@ The {{control:plantoirSettingsWhereDoIFindThis}} button opens a sheet titled {{c
 
 ## Add your token
 
-1. In the same part of the pane, press {{control:deployTokensAddToken}}. A sheet opens. It lists the steps for making a token on Cloudflare's website, and has a link named {{control:connectToCloudflareSheetLink}}.
-2. Follow the sheet's steps in your browser. Two of them decide whether the token works:
+1. In the same part of the pane, press {{control:deployTokensAddToken}}. A {{sheet}} opens. It lists the steps for making a token on Cloudflare's website, and has a link named {{control:connectToCloudflareSheetLink}}.
+2. Follow the {{sheet}}'s steps in your browser. Two of them decide whether the token works:
    {{say:app-rules#credentialRequests.requests[1].steps[3] ~ Give it one permission, chosen}}
    {{say:app-rules#credentialRequests.requests[1].steps[4] ~ Under “Account Resources”, choose “Include”}}
 3. Cloudflare shows the token once. Copy it, and paste it into the {{control:connectToCloudflareSheetTokenField}} field.
-4. Press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with Cloudflare, against the Account ID you saved. When Cloudflare accepts it, the token is saved securely on this {{machine}} and the sheet closes.
+4. Press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with Cloudflare, against the Account ID you saved. When Cloudflare accepts it, the token is saved securely on this {{machine}} and the {{sheet}} closes.
 
 {{picture:cloudflare-3}}
-alt: The sheet for adding a Cloudflare token, with its steps, the Cloudflare token field and the button that saves it.
+alt: The {{sheet}} for adding a Cloudflare token, with its steps, the Cloudflare token field and the button that saves it.
 
 The pane then says that Plantoir is connected to Cloudflare. [See, change or remove a deploy token](page:deploy-tokens) says how to look at the token later, and how to change it.
 
@@ -87,7 +87,7 @@ alt: The Deploying part of a course's settings, with Deploy to set to Cloudflare
 ## Deploy the section
 
 1. Select the section and press {{control:deployButton}}.
-2. If a sheet titled {{control:teacherSurnameSheetTitle}} opens, type your surname. Plantoir uses it to name the website. Cloudflare Pages does not ask you for a name for the website: Plantoir names it. [Your site's address](page:site-address) says how.
+2. If a {{sheet}} titled {{control:teacherSurnameSheetTitle}} opens, type your surname. Plantoir uses it to name the website. Cloudflare Pages does not ask you for a name for the website: Plantoir names it. [Your site's address](page:site-address) says how.
 3. Wait while Plantoir makes the website and sends it. When it has finished, the window says that your website is live, and shows the address as a link.
 
 {{picture:cloudflare-4}}
@@ -106,7 +106,7 @@ Later deploys of this section ask nothing about the address. [Deploy a section](
 - **The banner says the Account ID is not right.** What is saved cannot be an Account ID. Copy it from Cloudflare again and paste it in the {{control:plantoirSettingsDeployingPane}} pane.
 - **The banner says Cloudflare did not accept your token.** The token may have expired or been turned off. Make a new one and change it in the {{control:plantoirSettingsDeployingPane}} pane.
 - **The banner says Plantoir needs your Cloudflare token, though you added one.** Cloudflare refused the token during a deploy, and Plantoir removed it. Make a new one and add it in the {{control:plantoirSettingsDeployingPane}} pane.
-- **The banner says your token cannot deploy to your account.** The token lacks the permission, or names another account than the Account ID does. Make a token as the sheet's steps say, and change it in the pane.
+- **The banner says your token cannot deploy to your account.** The token lacks the permission, or names another account than the Account ID does. Make a token as the {{sheet}}'s steps say, and change it in the pane.
 - **The token stops working months later.** A token made with an end date expires on that date. Plantoir shows the date in the {{control:plantoirSettingsDeployingPane}} pane of its settings. It also shows a warning above the section's website when the date is less than 30 days away, and after it. Make a new token, with an end date after the end of your school year or with none, and change it in that pane. See [See, change or remove a deploy token](page:deploy-tokens).
 - **One file is too large.** Cloudflare has a limit on the size of any one file:
   {{say:app-rules#publishingDestinations.sentences.cloudflareSizeNote}}

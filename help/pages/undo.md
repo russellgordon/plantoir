@@ -84,7 +84,7 @@ The list holds your recent actions, not every action you have ever taken. For an
 ## When Undo is greyed
 
 - **There is nothing to take back.** The item reads Undo, with no action named.
-- **A sheet or a question is open.** Answer it or close it first.
+- **A {{sheet}} or a question is open.** Answer it or close it first.
 - **A page has been changed since.** If a page the action changed was then edited outside Plantoir, the item still names the action and is greyed. Undo never takes away your later work.
 - **The working folder cannot be reached.** This happens when the folder is on a drive that is not connected.
 - **Plantoir is still working on that course.** Wait until it has finished.

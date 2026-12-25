@@ -12,7 +12,7 @@
         ]
       },
       "alt": "Three overlapping windows in a diagonal cascade: Markdown notes in Obsidian on the left, Plantoir deploying the site in the middle, and the finished class website in Safari on the right.",
-      "caption": "From your notes in Obsidian, through Plantoir, to a live class website.",
+      "caption": "Notes in Obsidian, the section in Plantoir, and the class website in a browser.",
       "windows": true,
       "windowsAlt": "Three overlapping windows in a diagonal cascade: Markdown notes in Obsidian on the left, Plantoir deploying the site in the middle, and the finished class website in Edge on the right."
     },
@@ -25,7 +25,7 @@
         "workspace": "marketing"
       },
       "alt": "The Plantoir window: ICS3U and ICS4U in the sidebar, last year's ICS3U filed under Reference Courses, and ICS3U's settings open beside them.",
-      "caption": "Every course you teach, and last year's beside them.",
+      "caption": "The courses in a working folder, with last year's under Reference Courses.",
       "windows": true,
       "expectText": [
         "ICS3U",
@@ -44,7 +44,7 @@
         "workspace": "marketing"
       },
       "alt": "The New Course or Club panel with TEJ3M entered and its suggested course names offered beneath.",
-      "caption": "A course code is enough to start.",
+      "caption": "The New Course or Club sheet, with a course code entered.",
       "windows": true,
       "expectText": [
         "TEJ3M"
@@ -57,7 +57,7 @@
         "test": "testBuildProgress"
       },
       "alt": "A progress view describing, in plain language, the step the site build has reached.",
-      "caption": "Progress is described in words, not in log output.",
+      "caption": "The progress view names the step the build has reached.",
       "windows": true
     },
     {
@@ -67,7 +67,7 @@
         "test": "testPreviewInWindow"
       },
       "alt": "The Plantoir window with a class website shown inside it, beside the list of courses and sections.",
-      "caption": "The site, in the app, before anyone else has seen it.",
+      "caption": "A section's preview, in Plantoir's window.",
       "windows": true
     },
     {
@@ -77,7 +77,7 @@
         "test": "testAssistant"
       },
       "alt": "The assistant window: a request typed in plain English, and the assistant describing what it is about to change with a button to approve it.",
-      "caption": "It says what it will do, then waits.",
+      "caption": "The local assistant says what it would do, and waits.",
       "windows": true
     },
     {
@@ -88,7 +88,7 @@
         "path": "/"
       },
       "alt": "A Grade 10 English class website in a browser, with a navigation sidebar, a search field and a page of class notes.",
-      "caption": "What a class sees.",
+      "caption": "A class website.",
       "windows": true
     },
     {
@@ -100,7 +100,7 @@
         "scene": "print-set"
       },
       "alt": "A Grade 10 mathematics worksheet on a class website: typeset equations, a diagram of two similar triangles drawn from the notes, folded answers, and a Print button beside the date.",
-      "caption": "Mathematics typeset, a diagram drawn from your notes, and a Print button.",
+      "caption": "A printable worksheet on a class website: typeset mathematics, a diagram, and the Print button.",
       "windows": true,
       "expectText": [
         "Similar Triangles Practice",
@@ -120,7 +120,7 @@
         "scene": "print-set"
       },
       "alt": "The same worksheet printed: a typeset handout with a name and date line, numbered questions, the triangle diagram in black on white, lettered parts, and Page 1 of 1 in the footer.",
-      "caption": "The same page, printed: questions only. The answers can print as a key of their own.",
+      "caption": "The same page, printed with questions only. The answers print as a separate key.",
       "windows": true,
       "expectText": [
         "Similar Triangles Practice",
@@ -137,7 +137,7 @@
         "prepare": "geogebra-sketch.js"
       },
       "alt": "A Grade 10 mathematics exploration on a class website, The Slope-Angle Conjecture: under the heading The sketch, a GeoGebra sketch opened on the page, with three right triangles of different sizes that share one marked angle, the slider that sets it, and the ratio of each triangle's two shorter sides.",
-      "caption": "A GeoGebra file saved beside the page, opened with a tap. Students drag the points and the slider; the sketch comes from your own class site.",
+      "caption": "A GeoGebra file saved beside the page, opened on the class website. Students drag the points and move the slider.",
       "windows": true,
       "expectText": [
         "The sketch",
@@ -155,7 +155,7 @@
         "prepare": "code-python.js"
       },
       "alt": "A Python program on a class website's Spot the Bug page, changed so its loop starts at the first name, with Run, Stop and Reset under it, its output — Ali, Bea and Cy, one to a line — and the word Finished.",
-      "caption": "Students change the program, press Run, and read what it prints underneath.",
+      "caption": "A student changes the program, presses Run, and reads the output under it.",
       "windows": true,
       "expectText": [
         "Try this one",
@@ -176,7 +176,7 @@
         "prepare": "code-python-live.js"
       },
       "alt": "A Python program on the Talking to the User page, run and waiting: the output shows Player name: Priya, then Minutes practised this week: with 185 being typed in a field right after the prompt, and the line Waiting for your answer under the buttons.",
-      "caption": "The program stops at each input() and waits. The student types the answer right in the output and presses Return.",
+      "caption": "The program stops at each input() and waits. The student types the answer in the output and presses Return.",
       "windows": true,
       "expectText": [
         "The program",
@@ -196,7 +196,7 @@
         "prepare": "code-python-error.js"
       },
       "alt": "A Python program on the Reading an Error Message page that asked how many hours, was answered abc, and ended in a traceback: line 2, then ValueError: invalid literal for int() with base 10: 'abc'.",
-      "caption": "Answered abc where it wanted a number. An error names the line in the editor, in Python's own words.",
+      "caption": "The program was given abc where it expected a number. Python's error names the line in the editor.",
       "windows": true,
       "expectText": [
         "A crash, in full",
@@ -238,7 +238,7 @@
         "prepare": "code-swift.js"
       },
       "alt": "A Swift program on a class website, highlighted and not editable, answered Priya and 14, and its output: each question with its answer after it, then Hello, Priya! Next year you will be 15.",
-      "caption": "With its answers, the program carries on. The code stays as you wrote it.",
+      "caption": "With its answers, the program carries on. Students cannot change the code.",
       "windows": true,
       "expectText": [
         "Ask, then answer",
@@ -259,7 +259,7 @@
         "prepare": "code-quiz.js"
       },
       "alt": "A self-check question on a class website asking what a two-line Python loop prints, with the second of four choices picked, the word Right!, and the explanation opened under it.",
-      "caption": "A question students check for themselves, with your explanation once they have.",
+      "caption": "A question checked by the student, with the explanation open.",
       "windows": true,
       "expectText": [
         "What does this program print?",
@@ -279,7 +279,7 @@
         "prepare": "quiz-math.js"
       },
       "alt": "A self-check question on a class website showing the graph of f(x) = x³ − 3x + 1 and asking for an estimate of its root between 0 and 1, with 0.35 typed in the blank, a tick beside it, the word Right!, and the explanation opened under it.",
-      "caption": "Read the graph, type a number: close enough is right.",
+      "caption": "A number read from the graph. Any answer within the tolerance is right.",
       "windows": true,
       "expectText": [
         "Right!",
@@ -298,7 +298,7 @@
         "prepare": "quiz-chemistry.js"
       },
       "alt": "A self-check question on a class website with the balanced equation for burning propane and two blanks: 0.0998 mol marked right and 4.39 g marked not right, the line 1 of 2 blanks is right, and the explanation opened under it, which names the step that answer skipped.",
-      "caption": "Wrong, and why: each blank marked on its own.",
+      "caption": "Each blank is marked separately, and the explanation is open.",
       "windows": true,
       "expectText": [
         "1 of 2 blanks is right",
@@ -318,7 +318,7 @@
         "prepare": "quiz-english.js"
       },
       "alt": "A sight passage on a class website and, under it, a select-all-that-apply question asking which details show the tins are hidden, with the two right choices ticked, the word Right!, and the explanation opened under it.",
-      "caption": "A passage read closely: select all that apply.",
+      "caption": "A passage with a select-all-that-apply question under it.",
       "windows": true,
       "expectText": [
         "Select all that apply",
@@ -338,7 +338,7 @@
         "prepare": "quiz-code-run.js"
       },
       "alt": "The last self-check question on a class website's Check Your Loops page: a short Python program inside the question, run, with its output 2, 5 and 8 and the word Finished, the answer 3 picked, the word Right!, the explanation, and under it the page's score, 4 of 5 right on the first try, with Start again.",
-      "caption": "Run the program, answer, and see the page's score.",
+      "caption": "A program run inside a question, the answer checked, and the page's score.",
       "windows": true,
       "expectText": [
         "Run",
@@ -356,7 +356,7 @@
         "path": "/concepts/derivative-rules"
       },
       "alt": "A Grade 12 Calculus and Vectors page opening with typeset mathematics: a displayed definition and a table of derivative rules.",
-      "caption": "The preview is the real site — equations and all.",
+      "caption": "A preview of a Calculus and Vectors page, with typeset mathematics.",
       "windows": true
     },
     {
@@ -367,7 +367,7 @@
         "path": "/style/what-this-site-can-do#mathematics-and-chemistry"
       },
       "alt": "A Grade 11 Chemistry class page with two balanced reactions set on lines of their own, states in brackets and subscripts set low, and the sulfate and ammonium ions written with their charges.",
-      "caption": "Chemistry too: formulas, charges, states and reaction arrows, set the way a textbook sets them.",
+      "caption": "Chemistry notation on a class website: formulas, charges, states and reaction arrows.",
       "windows": true
     },
     {
@@ -378,7 +378,7 @@
         "path": "/style/what-this-site-can-do#diagrams"
       },
       "alt": "A Grade 11 Chemistry page showing a flowchart beside the few lines of text that produced it.",
-      "caption": "Diagrams are written, not drawn — and edited in seconds.",
+      "caption": "A flowchart on a class website, beside the lines of text it is drawn from.",
       "windows": true
     },
     {
@@ -389,7 +389,7 @@
         "path": "/"
       },
       "alt": "The same class website at phone width, with the navigation collapsed behind a button.",
-      "caption": "The same site on a phone.",
+      "caption": "The same class website on a phone.",
       "windows": true
     },
     {
@@ -400,7 +400,7 @@
         "path": "/curriculum-coverage"
       },
       "alt": "A grid of every curriculum expectation in a course, each square shaded by how many pages address it, with pale squares showing the gaps.",
-      "caption": "Every expectation in the course, shaded by how well it is covered.",
+      "caption": "The coverage map on a class website: one square for each expectation, shaded by how many pages address it.",
       "windows": true
     },
     {
@@ -412,7 +412,7 @@
         "query": "thesis"
       },
       "alt": "A search panel open over a class website, listing matching pages with the search term highlighted in context.",
-      "caption": "One box, the whole course.",
+      "caption": "Search on a class website.",
       "windows": true
     },
     {
@@ -427,7 +427,7 @@
       },
       "static": true,
       "alt": "Three class websites overlapping like a fanned deck of cards, each in a different colour scheme and typeface.",
-      "caption": "Three courses, three colour schemes. Chosen in the app, not in code.",
+      "caption": "Three class websites, each with its own colour scheme.",
       "windows": true,
       "dark": true
     },
@@ -442,7 +442,7 @@
       },
       "static": true,
       "alt": "The same class website twice, side by side: once in a light colour scheme and once in a dark one.",
-      "caption": "And every site does both, whichever a student prefers.",
+      "caption": "One class website in its light and its dark appearance.",
       "windows": true
     },
     {
@@ -458,7 +458,7 @@
         "arrange": "banner-over-window-top-right"
       },
       "alt": "The Schedule Deploy sheet for ICS3U Section 1 set for a morning time, with a macOS notification above it saying the section deployed on its own.",
-      "caption": "Set it on Sunday. Hear how it went on Monday.",
+      "caption": "The Schedule Deploy sheet, and the notification after the deploy has run.",
       "parts": {
         "schedule-sheet": {
           "scene": "schedule-sheet",
@@ -488,7 +488,7 @@
         "test": "testReferenceAndCopyAPage"
       },
       "alt": "The Plantoir sidebar with last year's ICS3U under Reference Courses, 2025–26, and a sheet about to copy one of its pages into ICS4U, with \"Also copy the pages this page links to\" ticked.",
-      "caption": "Last year's course, to read and borrow from — never deployed.",
+      "caption": "Last year's course under Reference Courses, and a page being copied from it.",
       "expectText": [
         "Reference Courses",
         "2025",
@@ -507,7 +507,7 @@
         "test": "testGetReadyForTheStartOfTheYear"
       },
       "alt": "The Get Ready for the Start of the Year sheet for ICS3U Section 2, listing the classes and pages it will hide, with a reason beside each.",
-      "caption": "Every class after Day 1 hidden, with the reasons, before you agree.",
+      "caption": "The sheet lists each page that would be hidden, with the reason.",
       "expectText": [
         "ICS3U",
         "Hide These Pages"
@@ -527,7 +527,7 @@
         "arrange": "side-by-side"
       },
       "alt": "Two curriculum coverage maps for the same ICS3U section: the Ontario expectations, and the AP Computer Science Principles learning objectives, each shaded by how many pages reach it.",
-      "caption": "Two curricula, a map for each.",
+      "caption": "Two coverage maps for one section, one for each curriculum.",
       "parts": {
         "map-ontario": {
           "scene": "two-maps",
@@ -556,7 +556,7 @@
         "test": "testDeclareSecondCurriculum"
       },
       "alt": "ICS3U's Course Settings with both the Curriculum folder and the College Board Curriculum folder ticked as curricula.",
-      "caption": "Tick a folder, and it gets a map.",
+      "caption": "Course Settings, with two curriculum folders ticked.",
       "expectText": [
         "Curriculum",
         "College Board Curriculum"
@@ -572,7 +572,7 @@
         "test": "testTwoMapsAndBothCurricula"
       },
       "alt": "A class activity page whose curriculum connection quotes an Ontario expectation and an AP learning objective, one under the other.",
-      "caption": "One lesson, counted on both maps.",
+      "caption": "One lesson that addresses an expectation from each curriculum.",
       "expectText": [
         "Curriculum connection",
         "B3.1",
@@ -589,7 +589,7 @@
         "note": "ICS3U/How I Teach.md"
       },
       "alt": "Obsidian open on ICS3U's How I Teach page: short notes on units, assessment and classroom routines.",
-      "caption": "Tell Claude or Codex how you teach, once. It is never on your website.",
+      "caption": "A course's How I Teach page, open in Obsidian. It is never part of the class website.",
       "expectText": [
         "How I Teach"
       ],
@@ -604,7 +604,7 @@
         "test": "testClubWizard"
       },
       "alt": "The New Course or Club panel with CODING entered and \"This is a club\" switched on, explaining that a club's pages are numbered one after another, it has no curriculum, and it starts with a page for its first meeting.",
-      "caption": "Clubs start the way clubs do.",
+      "caption": "The New Course or Club sheet, with \"This is a club\" switched on.",
       "expectText": [
         "CODING",
         "This is a club",
@@ -612,6 +612,116 @@
         "Create Club"
       ],
       "windows": true
+    },
+    {
+      "id": "hero-science",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "Three overlapping windows in a diagonal cascade: a chemistry note in Obsidian on the left, Plantoir in the middle, and the Grade 11 Chemistry class website on the right showing balanced reactions in chemistry notation.",
+      "caption": "Science: chemistry notation, from the note to the class website.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "hero-physics",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "Three overlapping windows in a diagonal cascade: a physics note with a phet block in Obsidian on the left, Plantoir in the middle, and the class website on the right with the PhET simulation open in the page.",
+      "caption": "Physics: a PhET simulation, from the note to the class website.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "hero-mathematics",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "Three overlapping windows in a diagonal cascade: a mathematics note with a geogebra block in Obsidian on the left, Plantoir in the middle, and the class website on the right with the GeoGebra sketch open.",
+      "caption": "Mathematics: a GeoGebra sketch, from the note to the class website.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "hero-english",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "Three overlapping windows in a diagonal cascade: an English note with a quiz callout in Obsidian on the left, Plantoir in the middle, and the class website on the right with the question checked.",
+      "caption": "English: a quiz, from the note to the class website.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "hero-computer-science",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "Three overlapping windows in a diagonal cascade: a computer science note with a Python block marked run in Obsidian on the left, Plantoir in the middle, and the class website on the right with the program run and its output under it.",
+      "caption": "Computer science: Python that runs on the page, from the note to the class website.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "coverage-tab",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "A section's Coverage tab in Plantoir: the map of the course's expectations, a line saying how many of the pages counted are ones students cannot see yet, and the Make the Map Again button under it.",
+      "caption": "The Coverage tab of a section, in Plantoir.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "planning-tab",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "A course's Planning tab in Plantoir, showing a unit plan with its calendar and lesson cards.",
+      "caption": "A unit plan on a course's Planning tab.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "phet-projectile",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "A Grade 11 or 12 Physics page on a class website with a projectile-motion PhET simulation open in the page, and PhET's credit line under it.",
+      "caption": "A projectile-motion simulation on a physics page.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "phet-gas-laws",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "A Grade 11 Chemistry page on a class website with a balanced reaction in chemistry notation and, under it, a gas-laws PhET simulation open in the page.",
+      "caption": "A balanced reaction in chemistry notation, with a gas-laws simulation.",
+      "awaiting_capture": true,
+      "windows": false
+    },
+    {
+      "id": "phet-biology",
+      "capture": {
+        "kind": "owed",
+        "note": "New for v2.0.0 (#840). Taken LAST, with the other pictures, at the release cut (#804, #797): website/notes/v2-TO-ADD-AT-THE-CUT.md says what each needs."
+      },
+      "alt": "A biology page on a class website with a PhET simulation open in the page, and PhET's credit line under it.",
+      "caption": "A simulation on a biology page.",
+      "awaiting_capture": true,
+      "windows": false
     }
   ]
 }

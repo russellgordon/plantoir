@@ -286,7 +286,7 @@ enum UndoRecoveryLeases {
     static func recoverHolding(
         _ journal: UndoJournal,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         settlingStepsLeftHere: Bool = false
     ) async -> Int {
         let leases: [UndoStepLease] = await leasesOfWhatItMayMove(

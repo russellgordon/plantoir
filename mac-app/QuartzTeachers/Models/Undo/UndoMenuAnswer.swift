@@ -566,7 +566,7 @@ nonisolated enum UndoMenuReading {
         inThisCopy: UndoHoldsInThisCopy,
         front: UndoMenuFront,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) async -> UndoMenuAnswers {
         return judgeBoth(
@@ -581,7 +581,7 @@ nonisolated enum UndoMenuReading {
         journal: UndoJournal,
         inThisCopy: UndoHoldsInThisCopy,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) async -> UndoMenuJudgedAnswers {
         return judgeBoth(
@@ -598,7 +598,7 @@ nonisolated enum UndoMenuReading {
         listOfFolder: @escaping @Sendable (_ folderPath: String?) -> UndoJournal?,
         inThisCopy: UndoHoldsInThisCopy,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) async -> UndoMenuFolderAnswer {
         guard let journal = listOfFolder(folderPath) else {

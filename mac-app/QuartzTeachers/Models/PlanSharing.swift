@@ -625,8 +625,10 @@ nonisolated enum PlanSharing {
     /// Moves every school year's marker aside when a reference copy of the
     /// course is made (review M6), as `DeployCommand.releaseSite` does for a
     /// section's: renamed, never deleted, so the copy can never reach this
-    /// year's plan site and the address is still on disk. Returns how many
-    /// could not be moved.
+    /// year's plan site and the address is still on disk. The records of a
+    /// share still to be put back are the live course's alone, and are removed
+    /// (stopPutsBack.beforeFile.inAReferenceCopy, #1181). Returns how many
+    /// files could not be moved or removed.
     @discardableResult
     static func releasePlanMarkers(courseDirectory: URL, at moment: Date = Date()) -> Int {
         let folder: URL = courseDirectory.appendingPathComponent(markerFolderName, isDirectory: true)
@@ -635,6 +637,14 @@ nonisolated enum PlanSharing {
         }
         var notMoved: Int = 0
         for name in names {
+            if PlanShareBefore.isARecordsName(name) {
+                do {
+                    try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+                } catch {
+                    notMoved += 1
+                }
+                continue
+            }
             guard let year = year(inMarkerName: name) else {
                 continue
             }

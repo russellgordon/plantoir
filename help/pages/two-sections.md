@@ -31,15 +31,15 @@ Both front pages show Unit 5, Day 17 under Most Recent Class. It is the newest c
 
 ## Hide a class in Section 2 only
 
-1. Select Section 2 in the sidebar and choose {{menu:hidePages}} from the menu bar. A sheet opens with a list of the pages that are published in Section 2, classes first. It says:
+1. Select Section 2 in the sidebar and choose {{menu:hidePages}} from the menu bar. A {{sheet}} opens with a list of the pages that are published in Section 2, classes first. It says:
    {{say:assist-wording#wording.menuPickPagesToHide}}
 2. Tick Unit 5, Day 17. If you cannot see it, type part of its name in the {{control:findAPage}} field.
-3. Press {{control:continueButton}}. The sheet now lists every page that would change, and what would change for each.
+3. Press {{control:continueButton}}. The {{sheet}} now lists every page that would change, and what would change for each.
 
 {{picture:two-sections-2}}
-alt: The Hide Pages sheet for Section 2, listing the pages that would change, with the Hide button.
+alt: The Hide Pages {{sheet}} for Section 2, listing the pages that would change, with the Hide button.
 
-4. Press {{control:hideButton}}. Plantoir first saves a copy of the course to its list of backups, and then hides the page. The sheet says what was done.
+4. Press {{control:hideButton}}. Plantoir first saves a copy of the course to its list of backups, and then hides the page. The {{sheet}} says what was done.
 5. Press {{control:ok}}.
 
 ## See what changed, and what did not

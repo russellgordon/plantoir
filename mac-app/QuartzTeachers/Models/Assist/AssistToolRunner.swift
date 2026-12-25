@@ -646,11 +646,11 @@ final class AssistToolRunner {
         case "publish_class_on":
             return await publishClassOn(arguments)
         case "plan_publish_pages":
-            return planPublishPages(arguments)
+            return await planPublishPages(arguments)
         case "publish_pages":
             return await publishPages(arguments)
         case "plan_unpublish_pages":
-            return planUnpublishPages(arguments)
+            return await planUnpublishPages(arguments)
         case "unpublish_pages":
             return await unpublishPages(arguments)
         case "rebuild_preview":
@@ -1170,9 +1170,11 @@ final class AssistToolRunner {
                 planned.plan,
                 forSection: planned.located.sectionNumber,
                 in: planned.located.course,
-                summary: { written in
-                    return AssistWording.publishedTheClassOn(
-                        planned.day.text, noun: planned.located.course.configuration.classNoun
+                countingOnlyThePagesNamed: true,
+                summary: { classesPublished in
+                    return AssistWording.publishedTheClassesOn(
+                        planned.day.text, count: classesPublished,
+                        noun: planned.located.course.configuration.classNoun
                     )
                 },
                 // The kept record goes in the publish's own step (#899, U3).
@@ -1261,8 +1263,8 @@ final class AssistToolRunner {
 
     // MARK: - Publishing and unpublishing, which are two different verbs
 
-    private func planPublishPages(_ arguments: [String: Any]) -> AssistToolOutcome {
-        if let whole = wholeUnitPlan(arguments, publishing: true) {
+    private func planPublishPages(_ arguments: [String: Any]) async -> AssistToolOutcome {
+        if let whole = await wholeUnitPlan(arguments, publishing: true) {
             return whole
         }
         switch pagePlan(arguments, publishing: true) {
@@ -1273,6 +1275,9 @@ final class AssistToolRunner {
             // about a page that is already published makes a teacher approve
             // a no-op, and then tells them nothing happened.
             if let already = planned.plan.nothingToDoSentence {
+                await keepWhatIsRightAlready(
+                    planned.plan, forSection: planned.located.sectionNumber, in: planned.located.course
+                )
                 return AssistToolOutcome.wrote(already, detail: already)
             }
             return AssistToolOutcome.planned(
@@ -1305,8 +1310,8 @@ final class AssistToolRunner {
         }
     }
 
-    private func planUnpublishPages(_ arguments: [String: Any]) -> AssistToolOutcome {
-        if let whole = wholeUnitPlan(arguments, publishing: false) {
+    private func planUnpublishPages(_ arguments: [String: Any]) async -> AssistToolOutcome {
+        if let whole = await wholeUnitPlan(arguments, publishing: false) {
             return whole
         }
         switch pagePlan(arguments, publishing: false) {
@@ -1314,6 +1319,9 @@ final class AssistToolRunner {
             return AssistToolOutcome.couldNotRead(sayingWhy(refusal))
         case .success(let planned):
             if let already = planned.plan.nothingToDoSentence {
+                await keepWhatIsRightAlready(
+                    planned.plan, forSection: planned.located.sectionNumber, in: planned.located.course
+                )
                 return AssistToolOutcome.wrote(already, detail: already)
             }
             return AssistToolOutcome.planned(
@@ -1366,7 +1374,7 @@ final class AssistToolRunner {
     private func wholeUnitPlan(
         _ arguments: [String: Any],
         publishing: Bool
-    ) -> AssistToolOutcome? {
+    ) async -> AssistToolOutcome? {
         let titles: [String] = names("pages", in: arguments)
         guard titles.count == 1 else {
             return nil
@@ -1421,6 +1429,18 @@ final class AssistToolRunner {
             }
         }
         if moving.isEmpty {
+            var files: [URL] = []
+            for summary in pages {
+                files.append(summary.fileURL)
+            }
+            let plan: AssistPublishPlan = publishing
+                ? AssistPublishPlanner.planPublishing(
+                    titles: [], files: files, onOrAfter: nil, before: nil, graph: graph, classPages: all,
+                    forSection: located.sectionNumber, in: located.course)
+                : AssistPublishPlanner.planUnpublishing(
+                    titles: [], files: files, onOrAfter: nil, before: nil, graph: graph, classPages: all,
+                    forSection: located.sectionNumber, in: located.course)
+            await keepWhatIsRightAlready(plan, forSection: located.sectionNumber, in: located.course)
             let unitWord: String = located.course.configuration.unitWord
             var already: String = AssistWording.unitAlreadyHidden(unitWord: unitWord, unit: unit)
             if publishing {
@@ -1429,17 +1449,19 @@ final class AssistToolRunner {
             return AssistToolOutcome.wrote(already, detail: already)
         }
 
-        let word: String = moving.count == 1 ? "class" : "classes"
-        let becoming: String = publishing ? "visible" : "hidden"
         var lines: [String] = []
-        lines.append("\(located.course.code) Section \(located.sectionNumber): "
-                     + "\(publishing ? "publishing" : "unpublishing") \(unitWord) \(unit).")
+        lines.append(AssistWording.planForAUnit(
+            course: located.course.code, section: String(located.sectionNumber),
+            unit: "\(unitWord) \(unit)", publishing: publishing
+        ))
         lines.append("")
-        lines.append("\(moving.count) \(word) would become \(becoming), "
-                     + "\(publishing ? "starting at" : "starting from") "
-                     + "“\(publishing ? moving[moving.count - 1] : moving[0])”.")
+        lines.append(AssistWording.planClassesInAUnit(
+            count: moving.count,
+            startingWith: publishing ? moving[moving.count - 1] : moving[0],
+            publishing: publishing
+        ))
         if publishing {
-            lines.append("Everything they link to becomes visible with them.")
+            lines.append(AssistWording.planLinkedPagesArePublishedToo)
         } else {
             lines.append("Pages only they use come down too; anything still needed stays.")
         }
@@ -1560,6 +1582,9 @@ final class AssistToolRunner {
                 leftAlone.append(page.displayTitle)
             }
             if plan.changesNothing {
+                for page in plan.pagesFoundRight {
+                    unitStep.isRightAlready(page.fileURL)
+                }
                 continue
             }
             do {
@@ -1592,7 +1617,9 @@ final class AssistToolRunner {
                 // The door writes every class of the unit or none
                 // (`undo.rule.stagedThenSwapped`): a refusal wrote nothing.
                 let wholeUnit: String = "\(located.course.configuration.unitWord) \(unit)"
-                var asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: wholeUnit, isSeveral: false)
+                var asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
+                    what: wholeUnit, isSeveral: false, isAWholeUnit: true
+                )
                 if located.course.configuration.classPageNaming.isNumbered {
                     // No units to name in a numbered course.
                     asked = SaveThatStopped.WhatWasAsked(
@@ -1622,6 +1649,7 @@ final class AssistToolRunner {
         let aboutTheLeftAlone: String = leftAlone.isEmpty
             ? "" : AssistPublishPlan.sayingPagesWithNoRoomForAKey(named: leftAlone)
         if !changedAnything {
+            await unitStep.setAsideWhatIsRightAlready()
             if !leftAlone.isEmpty {
                 return AssistToolOutcome.wrote(aboutTheLeftAlone, detail: aboutTheLeftAlone)
             }
@@ -2168,10 +2196,12 @@ final class AssistToolRunner {
         _ plan: AssistPublishPlan,
         forSection sectionNumber: Int,
         in course: Course,
+        countingOnlyThePagesNamed: Bool = false,
         summary: (Int) -> String,
         planningAlso: ((JournaledStep) -> Void)? = nil
     ) async -> AssistToolOutcome {
         if plan.changesNothing {
+            await keepWhatIsRightAlready(plan, forSection: sectionNumber, in: course)
             // Four words, when four words are the whole answer. A teacher who
             // asks to publish a class that is already published does not want
             // a plan with a heading, a count, and a note that nothing was
@@ -2301,19 +2331,41 @@ final class AssistToolRunner {
 
         return AssistToolOutcome.wrote(
             AssistToolRunner.whatWasDone(
-                plan, declinedNow: declinedNow, summary: summary, fromTheMenu: surface == .menu
+                plan, declinedNow: declinedNow, countingOnlyThePagesNamed: countingOnlyThePagesNamed,
+                summary: summary, fromTheMenu: surface == .menu
             ),
             detail: detail
         )
+    }
+
+    /// A command that ends with "already published", or hidden, has said so
+    /// of those pages: an earlier change left part way no longer takes them
+    /// back (#1068, `UndoLaterChange`). No page is written.
+    private func keepWhatIsRightAlready(
+        _ plan: AssistPublishPlan, forSection sectionNumber: Int, in course: Course
+    ) async {
+        let step: JournaledStep = JournaledStep(
+            course: course, section: sectionNumber,
+            maker: undoMaker(plan.publishes ? "publishPages" : "hidePages")
+        )
+        for page in plan.pagesFoundRight {
+            step.isRightAlready(page.fileURL)
+        }
+        await step.setAsideWhatIsRightAlready()
     }
 
     /// The transcript line after a publish or unpublish: the caller's sentence
     /// about what was WRITTEN, then every page the writer declined — on the
     /// card or at the write — named (#186). Built from the outcome, never
     /// from the plan's count, so a declined page cannot be reported as done.
+    ///
+    /// `countingOnlyThePagesNamed` is Publish Class for a Date's: its answer
+    /// counts the day's classes this published, never the pages they link to
+    /// or a class that was already published (ruling 223.13).
     static func whatWasDone(
         _ plan: AssistPublishPlan,
         declinedNow: [String],
+        countingOnlyThePagesNamed: Bool = false,
         summary: (Int) -> String,
         fromTheMenu: Bool = false
     ) -> String {
@@ -2328,13 +2380,21 @@ final class AssistToolRunner {
         for change in plan.changes where !declinedNow.contains(change.page.displayTitle) {
             written += 1
         }
+        var toCount: Int = written
+        if countingOnlyThePagesNamed {
+            toCount = 0
+            for change in plan.changes
+            where !change.becauseLinked && !declinedNow.contains(change.page.displayTitle) {
+                toCount += 1
+            }
+        }
         var everyNamedPageDeclined: Bool = !plan.namedPages.isEmpty
         for page in plan.namedPages where !declined.contains(page.displayTitle) {
             everyNamedPageDeclined = false
         }
         var said: String = ""
         if !everyNamedPageDeclined {
-            said = summary(written)
+            said = summary(toCount)
         } else if written > 0 {
             said = plan.publishes
                 ? "Published \(written) \(written == 1 ? "page" : "pages")."
@@ -2494,6 +2554,13 @@ final class AssistToolRunner {
         nothing: String = "Nothing was changed", what: AssistWording.PartWayWhat, sectionNumber: Int
     ) -> AssistToolOutcome {
         let noun: ClassNoun = course.configuration.classNoun
+        if let left = ChangeLeftPartWay.from(error, change: change, course: course, section: sectionNumber) {
+            writesWithNoNewUndoEntry += 1
+            return AssistToolOutcome(
+                summary: left.asSentences, detail: left.asSentences, shouldContinue: false,
+                leftPartWay: saidOnTheBannerFromTheAssistant(left)
+            )
+        }
         guard let stopped = SaveThatStopped.from(
                   error, change: change, noun: noun, course: course.displayCode, workingFolder: course.workingFolderURL
               ),
@@ -2508,6 +2575,18 @@ final class AssistToolRunner {
         return AssistToolOutcome(
             summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
         )
+    }
+
+    /// The menu's sheet says it and asks; an assistant has no buttons, so the
+    /// section's banner has them at once (`whenPuttingBackFails.banner`).
+    private func saidOnTheBannerFromTheAssistant(_ left: ChangeLeftPartWay) -> ChangeLeftPartWay? {
+        if surface == .menu {
+            return left
+        }
+        if !left.left.isOnAListOfItsOwn {
+            ChangesLeftPartWay.shared.notNow(left)
+        }
+        return nil
     }
 
     /// What another program on this Mac holds that stands in the way of
@@ -3445,7 +3524,7 @@ final class AssistToolRunner {
         }
 
         let previewCanBeRebuilt: Bool = whatBlocksABuild(of: course) == nil
-        _ = await stopThePreviewBeforeWriting(for: course, sectionNumber: sectionNumber)
+        let previewWasStopped: Bool = await stopThePreviewBeforeWriting(for: course, sectionNumber: sectionNumber)
 
         let change: AssistChange
         var leftAlone: [String] = []
@@ -3456,6 +3535,29 @@ final class AssistToolRunner {
             change = applied.change
             leftAlone = applied.leftAlone
         } catch {
+            let asked: SaveThatStopped.Change = .madeReady(course: course.displayCode, section: sectionNumber)
+            if var left = ChangeLeftPartWay.from(error, change: asked, course: course, section: sectionNumber) {
+                left.previewWasStopped = previewWasStopped
+                ActivityTrail.note(
+                    .startOfTheYearNotDone, ActivityTrail.startOfYearStoppedPartWayLine(
+                        source: source, backupFileName: backupURL.lastPathComponent
+                    ),
+                    course: course.code, section: sectionNumber
+                )
+                _ = saidOnTheBannerFromTheAssistant(left)
+                return (AssistToolOutcome.refused(left.asSentences), false)
+            }
+            if ChangeLeftPartWay.isSomeOfItMade(error) {
+                ActivityTrail.note(
+                    .startOfTheYearNotDone, ActivityTrail.startOfYearStoppedPartWayLine(
+                        source: source, backupFileName: backupURL.lastPathComponent
+                    ),
+                    course: course.code, section: sectionNumber
+                )
+                return (AssistToolOutcome.refused(ChangeLeftPartWay.Wording.onlyPartlyReady(
+                    course: course.displayCode, section: String(sectionNumber)
+                )), false)
+            }
             ActivityTrail.note(
                 .startOfTheYearNotDone,
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: "writeFailed"),
@@ -3467,10 +3569,9 @@ final class AssistToolRunner {
             ) {
                 return (AssistToolOutcome.refused(stopped.asSentences), false)
             }
-            let refusal: AssistToolOutcome = AssistToolOutcome.refused(
-                StartOfYearWording.writeFailed(backup: backupURL.lastPathComponent)
-            )
-            return (refusal, false)
+            // Stopped before the step: the title and that nothing was changed.
+            let stopped: SaveThatStopped = SaveThatStopped(title: asked.title(noun: .class), row: nil)
+            return (AssistToolOutcome.refused(stopped.asSentences), false)
         }
         history.record(change)
 
@@ -3495,8 +3596,8 @@ final class AssistToolRunner {
         }
         var detail: String = said
         detail += "\n\n" + StartOfYearWording.publishingFromNowOn(noun: plan.noun.singular)
-        detail += "\n\nundo_last_change takes this back while this session lasts. The course was backed up "
-                + "first, as “\(BackupItem.nameAsShown(backupURL.lastPathComponent))”, which is the way back after that."
+        detail += "\n\nundo_last_change takes this back while this session lasts. "
+                + AssistWording.backedUpFirstThenTheWayBack(backupURL.lastPathComponent)
         return (AssistToolOutcome.wrote(said, detail: detail), true)
     }
 

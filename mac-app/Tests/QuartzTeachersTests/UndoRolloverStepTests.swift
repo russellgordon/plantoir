@@ -423,6 +423,54 @@ final class UndoRolloverStepTests: XCTestCase {
         XCTAssertEqual(launchd.bootstrappedURLs, [plistURL])
     }
 
+    /// By the app's own places (#1180): the rollover, its Undo and its Redo,
+    /// through the Edit menu's, and each stopped before its closing line and
+    /// settled as the app's launch settles it: the deploy for later is off
+    /// with the new website and set again with the old one, and the list is
+    /// kept. MUST FAIL with those places unable to read a deploy set for
+    /// later.
+    func testByTheAppsOwnPlacesTheRolloverAndItsDeployForLaterGoTogether() async throws {
+        UndoScheduledDeploys.runnerOverride.value = FakeLaunchControl()
+        defer {
+            UndoScheduledDeploys.runnerOverride.value = nil
+        }
+        let made: AssistFixture.Made = try section(surface: .menu)
+        let label: String = try scheduleADeploy(in: made, at: Date().addingTimeInterval(7 * 86_400))
+        let plistURL: URL = ScheduledDeploy.plistURL(label: label)
+        let plistBefore: Data = try Data(contentsOf: plistURL)
+        let workingRoot: URL = made.root
+        let menu: UndoMovePlaces = UndoMovePlaces(website: FakeWebsiteHost())
+        let nextLaunch: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        func assertRolledOver(_ rolledOver: Bool, _ moment: String) {
+            XCTAssertEqual(text(UndoRolloverStepTests.markerPath, in: made) == nil, rolledOver, moment)
+            XCTAssertEqual(try? Data(contentsOf: plistURL), rolledOver ? nil : plistBefore, moment)
+        }
+
+        UndoKillPoints.hook = { point in point == .beforeApplied }
+        _ = await rollOver(made, surface: .menu)
+        UndoKillPoints.hook = nil
+        await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+        assertRolledOver(true, "the rollover, stopped")
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }, places: menu), .undone(seq: 1))
+        assertRolledOver(false, "undone")
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in workingRoot }, places: menu), .redone(seq: 1))
+        assertRolledOver(true, "redone")
+
+        UndoKillPoints.hook = { point in point == .beforeUndone }
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }, places: menu), .stoppedByATest)
+        UndoKillPoints.hook = nil
+        await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+        assertRolledOver(false, "the Undo, stopped")
+
+        UndoKillPoints.hook = { point in point == .beforeRedone }
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in workingRoot }, places: menu), .stoppedByATest)
+        UndoKillPoints.hook = nil
+        await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+        assertRolledOver(true, "the Redo, stopped")
+        XCTAssertEqual(try journal().read().records[1]?.phase, .done, "the list is kept")
+    }
+
     /// Its moment gone by: the rest is undone, the deploy for later stays
     /// off, and the Undo names it as left apart. MUST FAIL with `canSet`
     /// left out (the job registered for a moment already past).

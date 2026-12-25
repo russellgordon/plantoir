@@ -53,7 +53,7 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 
 2. Decide who may open the plans. Turn on {{control:sharePlanProtect}} if colleagues should type a username and a password first. Without a password, answer keys are left out unless you turn on {{control:sharePlanIncludeAnswerKeys}}. With a password, answer keys start in the Shared table. Move any you want to keep back.
 3. Press {{control:sharePlanShareUnitPlans}}.
-4. Read the sheet titled {{control:sharePlanListsTitle}}. It holds two tables, Shared and Not shared, each with a count. Every share shows this sheet.
+4. Read the {{sheet}} titled {{control:sharePlanListsTitle}}. It holds two tables, Shared and Not shared, each with a count. Every share shows this {{sheet}}.
 5. Move any document that is in the wrong table. Select it, then press {{control:sharePlanDontShare}} or {{control:sharePlanMoveToShared}}, or drag it to the other table.
 
 {{mac}}
@@ -65,17 +65,17 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 {{/windows}}
 
 7. For a share with no password, read the warning that follows, titled {{control:sharePlanWarningTitle}}. Press {{control:sharePlanShareWithoutPassword}} to go on, or Cancel to go back to the tables.
-8. Wait while a sheet titled {{control:sharePlanConsoleTitle}} shows the progress, one step after another. When it is done, the share bar shows the address.
+8. Wait while a {{sheet}} titled {{control:sharePlanConsoleTitle}} shows the progress, one step after another. When it is done, the share bar shows the address.
 9. Press {{control:sharePlanCopyLink}} and send the address to your colleague. For protected plans, send the username and the password as well.
 
 > [!note]
-> The first time you share protected plans, Plantoir asks for a username and then a password. The sheets are titled {{control:sharePlanUsernameTitle}} and {{control:sharePlanPasswordTitle}}. A username is 1 to 32 letters, digits, dots, dashes or underscores. A password is 8 to 64 characters. Keep a copy of the password somewhere safe, because Plantoir does not show it again. Choose ones made for your colleagues, not the password to your own accounts.
+> The first time you share protected plans, Plantoir asks for a username and then a password. The {{sheets}} are titled {{control:sharePlanUsernameTitle}} and {{control:sharePlanPasswordTitle}}. A username is 1 to 32 letters, digits, dots, dashes or underscores. A password is 8 to 64 characters. Keep a copy of the password somewhere safe, because Plantoir does not show it again. Choose ones made for your colleagues, not the password to your own accounts.
 
 Plantoir keeps the username and password securely on this {{machine}}. There is one pair for each course, and it stays the same from one school year to the next.
 
 ## Read the two tables
 
-The sheet says this of its tables:
+The {{sheet}} says this of its tables:
 
 {{say:shared-rules#unitPlanning.share.openShareLists.byName}}
 
@@ -118,7 +118,7 @@ There is one such website for each school year. The school year changes on 1 Aug
 
 ## Stop a share that is still running
 
-While the plans are being shared, {{control:cancel}} in the sheet stops the share. Near the end, once the new version is in place, {{control:cancel}} is grey and the share finishes.
+While the plans are being shared, {{control:cancel}} in the {{sheet}} stops the share. Near the end, once the new version is in place, {{control:cancel}} is grey and the share finishes.
 
 If you stop a share, Plantoir puts the unit plans back as they were before it began. If it cannot reach Cloudflare, it says so and tries again every few minutes while it is open.
 
@@ -129,7 +129,7 @@ To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in
 {{/mac}}
 
 {{windows}}
-Plantoir asks first: choose {{control:stopShare}} to stop it, or {{control:cancel}} to let it finish. The Escape key presses {{control:cancel}} in the sheet as well. In the question it chooses {{control:cancel}}, and the Enter key chooses {{control:stopShare}}.
+Plantoir asks first: choose {{control:stopShare}} to stop it, or {{control:cancel}} to let it finish. The Escape key presses {{control:cancel}} in the dialog as well. In the question it chooses {{control:cancel}}, and the Enter key chooses {{control:stopShare}}.
 
 To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in the question and choose {{control:stopShare}}. Ticking it and choosing {{control:cancel}} changes nothing. From then on, {{control:cancel}} and the Escape key stop a share at once. To be asked again, choose {{menu:settings}}, open the {{control:plantoirSettingsDeployingPane}} pane, and turn on {{control:asksBeforeStoppingAShare}} under {{control:stopQuestionSection}}. The question about deploys has a setting of its own there.
 {{/windows}}
@@ -154,7 +154,7 @@ To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in
 
 The address usually stops working within a minute. A copy that someone saved or printed is still theirs. The plans themselves are still on this {{machine}}.
 
-Plantoir says that sharing has stopped only once it has seen the address closed. Early on, {{control:cancel}} in the sheet leaves everything as it was: the address, the password and the plans. Once the website is being taken away, {{control:cancel}} is grey and the stop finishes.
+Plantoir says that sharing has stopped only once it has seen the address closed. Early on, {{control:cancel}} in the {{sheet}} leaves everything as it was: the address, the password and the plans. Once the website is being taken away, {{control:cancel}} is grey and the stop finishes.
 
 ## If the plans may still be open
 

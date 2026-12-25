@@ -10,7 +10,7 @@ Written 2026-12-24 without a machine: written, not built.
 
 **Different from the Mac, on purpose.** A marker that cannot be moved stops the course being made, as a section's always did on Windows. The Mac counts it and goes on.
 
-**`plans-<year>.before` is left as it is,** as on the Mac.
+**`plans-<year>.before`** was left as it was here, as on the Mac; since #1181 neither platform has it in a copy (`1181-no-share-waiting-in-a-reference-copy.md`).
 
 **The contract's lists, now run here.**
 

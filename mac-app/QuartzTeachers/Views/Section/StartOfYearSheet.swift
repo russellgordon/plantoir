@@ -38,8 +38,12 @@ final class StartOfYearSheetModel {
         /// alert that says so.
         case saveStopped(SaveThatStopped, StartOfYearPlan)
 
-        /// Go stopped part way: the offer to restore the course (#899).
-        case stoppedPartWay(StartOfYearPreparation.StoppedPartWay)
+        /// Only some of the pages were hidden and they could not be put back
+        /// (#1068, drawing 26b), the plan behind the alert in the same way.
+        case leftPartWay(ChangeLeftPartWay, StartOfYearPlan)
+
+        /// Put Everything Back or Finish has worked: the sheet closes.
+        case settled
     }
 
     // MARK: - Stored properties
@@ -72,35 +76,13 @@ final class StartOfYearSheetModel {
     /// worst case) without setting a real one.
     private let readScheduledDeploy: (Course, Int, URL) -> Date?
 
-    /// The app's whole-course restore, the one Restore from Backup… runs
-    /// (`WorkspaceModel.restoreBackup`): Restore Course hands it the backup
-    /// Go made (#899). Injected because the sheet's model has no workspace;
-    /// the sidebar passes the real one. It selects the course when it has
-    /// restored it, and shows "Could not restore" when it could not.
-    private let restoreWholeCourse: (BackupItem) async -> Void
-
-    /// Set when Restore Course is held back because this app is deploying
-    /// the course: the restore's own busy sentence, shown in the restore's
-    /// own alert ("Could not restore {CODE}") over the offer, which stays
-    /// open with its two buttons (review 1, HIGH 1, decision 2).
-    var restoreHeldBack: String?
-
-    /// The offer is answered once: a second press, or both buttons, never
-    /// restarts a preview twice (review 1, HIGH 1).
-    private var offerAnswered: Bool = false
-
     // MARK: - Computed properties
-
-    /// The title of the restore's alert, as Restore from Backup… titles it.
-    var restoreHeldBackTitle: String {
-        return BackupProblemTitle.restoring(course.code)
-    }
 
     /// The plan the sheet draws: the one waiting for Go, or the one behind
     /// the alert when Go was stopped.
     var planShown: StartOfYearPlan? {
         switch stage {
-        case .ready(let plan), .saveStopped(_, let plan):
+        case .ready(let plan), .saveStopped(_, let plan), .leftPartWay(_, let plan):
             return plan
         default:
             return nil
@@ -124,15 +106,13 @@ final class StartOfYearSheetModel {
              return ScheduledDeploy.nextRun(
                  courseCode: course.code, sectionNumber: sectionNumber, inWorkingFolder: workspaceURL
              )
-         },
-         restoreWholeCourse: @escaping (BackupItem) async -> Void = { _ in }) {
+         }) {
         self.course = course
         self.sectionNumber = sectionNumber
         self.workspaceURL = workspaceURL
         self.readToday = today
         self.backUp = backUp
         self.readScheduledDeploy = scheduledDeploy
-        self.restoreWholeCourse = restoreWholeCourse
     }
 
     // MARK: - Functions
@@ -193,89 +173,36 @@ final class StartOfYearSheetModel {
             copyOfTheStoppedGo = copy
             stage = .saveStopped(stopped, plan)
             stoppedChange = StoppedChange(stopped)
-        case .stoppedPartWay(let stopped):
-            stage = .stoppedPartWay(stopped)
+        case .leftPartWay(let left, let copy):
+            copyOfTheStoppedGo = copy
+            say(left, over: plan)
         }
     }
 
-    /// What the sheet says after a part-way stop, in order (#899): what
-    /// happened, then the offer. No hidden file is named.
-    static func stoppedPartWaySentences(_ stopped: StartOfYearPreparation.StoppedPartWay) -> [String] {
-        return [
-            StartOfYearWording.stoppedPartWay(
-                course: stopped.courseDisplayCode, section: String(stopped.sectionNumber)
-            ),
-            StartOfYearWording.restoreOffer(course: stopped.courseDisplayCode, backup: stopped.backupFileName),
-        ]
-    }
-
-    /// Restore Course waits while this app is deploying the course: a
-    /// deploy cannot be stopped safely. True when it is held back, with
-    /// `restoreHeldBack` set to the restore's busy sentence and the refusal
-    /// on the trail, as the restore's own refusal leaves it; the offer stays
-    /// open and works once the deploy has ended.
-    func restoreIsHeldBackByADeploy() -> Bool {
-        guard case .stoppedPartWay(let stopped) = stage, !offerAnswered else {
-            return false
-        }
-        guard let sentence = StartOfYearPreparation.deployHoldsTheRestore(stopped, workspaceURL: workspaceURL) else {
-            return false
-        }
-        WholeCourseRestore.noteDidNotGoAhead(
-            WholeCourseRestore.DidNotGoAhead.refused(WholeCourseRestore.Refusal.busy),
-            courseCode: stopped.courseCode,
-            backupFileName: stopped.backupFileName,
-            asked: WholeCourseRestore.AskedWhen.beforeTheArchive
-        )
-        restoreHeldBack = sentence
-        return true
-    }
-
-    /// Press Restore Course: the existing whole-course restore, from the
-    /// backup Go made, with no second confirmation (it can be got back:
-    /// Archived holds the course as it is now). The course's previews are
-    /// stopped first and started again after (`StartOfYearPreparation.
-    /// restoreCourse`). The sheet has closed by now, so the restore's own
-    /// alert can show if it fails.
-    func restoreCourse() async {
-        guard let stopped = restoreCourseIsPressed() else {
+    /// Put Everything Back or Finish, in the alert: the wheel while it works,
+    /// then the sheet closes, or the same is said again as it stands now.
+    func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async {
+        guard case .leftPartWay(_, let plan) = stage else {
             return
         }
-        await restoreCourse(from: stopped)
+        stoppedChange = nil
+        stage = .working
+        let stillLeft: ChangeLeftPartWay?
+        if wish == .everythingMade {
+            stillLeft = await ChangesLeftPartWay.shared.finish(left)
+        } else {
+            stillLeft = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        }
+        if let stillLeft {
+            say(stillLeft, over: plan)
+        } else {
+            stage = .settled
+        }
     }
 
-    /// The press itself, in one turn: nil when the offer was answered or a
-    /// deploy holds the restore back (its alert then over the sheet);
-    /// otherwise the offer is answered and the stop to restore from is
-    /// handed back, so nothing between the press and the restore asks
-    /// again where no one would see the answer (the settings sweep, LOW B1).
-    func restoreCourseIsPressed() -> StartOfYearPreparation.StoppedPartWay? {
-        guard case .stoppedPartWay(let stopped) = stage, !offerAnswered else {
-            return nil
-        }
-        if restoreIsHeldBackByADeploy() {
-            return nil
-        }
-        offerAnswered = true
-        return stopped
-    }
-
-    /// The restore, once pressed: the whole-course restore refuses a deploy
-    /// begun meanwhile with its own alert (`WorkspaceModel.restoreBackup`).
-    func restoreCourse(from stopped: StartOfYearPreparation.StoppedPartWay) async {
-        await StartOfYearPreparation.restoreCourse(
-            stopped, in: course, workspaceURL: workspaceURL, restore: restoreWholeCourse
-        )
-    }
-
-    /// Press Leave As It Is: nothing is changed; the preview Go stopped is
-    /// started again, as it would have been.
-    func leaveAsItIs() {
-        guard case .stoppedPartWay(let stopped) = stage, !offerAnswered else {
-            return
-        }
-        offerAnswered = true
-        StartOfYearPreparation.leaveAsItIs(stopped, workspaceURL: workspaceURL)
+    private func say(_ left: ChangeLeftPartWay, over plan: StartOfYearPlan) {
+        stage = left.wasPutBackElsewhere ? .saveStopped(left.notMade, plan) : .leftPartWay(left, plan)
+        stoppedChange = StoppedChange(left)
     }
 
 }
@@ -416,28 +343,23 @@ struct StartOfYearSheet: View {
         .onAppear {
             model.load()
         }
-        // Restore Course held back by a deploy of the course (#899, review
-        // 1): the restore's own alert, title and sentence, over the offer,
-        // which stays open with both buttons (HIG Alerts: an alert may sit
-        // over a sheet; it is not a second sheet).
-        .alert(model.restoreHeldBackTitle, isPresented: restoreHeldBackIsPresented) {
-            Button("OK") {
-                model.restoreHeldBack = nil
-            }
-        } message: {
-            Text(model.restoreHeldBack ?? "")
-        }
-        .alertLook(.restoreHeldBackInGetReady)
         .stoppedChangeAlert(model.stoppedChange, leave: {
             dismiss()
         }, tryAgain: {
             Task { @MainActor in
                 await model.tryAgain()
             }
+        }, settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
+            Task { @MainActor in
+                await model.settle(left, wish)
+                if case .settled = model.stage {
+                    dismiss()
+                }
+            }
         })
         // `.contain` BEFORE the identifier, or not at all (#366, the rule of
         // #353): SwiftUI applies an identifier on a stack to every element
-        // inside it, and the inner identifiers (startOfYearGo, startOfYearRestoreCourse)
+        // inside it, and the inner identifiers (startOfYearGo)
         // never reach the tree — Cancel and Go both read
         // back as "startOfYearSheet". After the identifier it does nothing;
         // `ContainerIdentifierTripwireTests` checks the order.
@@ -449,29 +371,16 @@ struct StartOfYearSheet: View {
 
     // MARK: - Parts
 
-    var restoreHeldBackIsPresented: Binding<Bool> {
-        return Binding<Bool>(
-            get: {
-                return model.restoreHeldBack != nil
-            },
-            set: { (isPresented: Bool) in
-                if !isPresented {
-                    model.restoreHeldBack = nil
-                }
-            }
-        )
-    }
-
     @ViewBuilder
     var content: some View {
         switch model.stage {
-        case .reading, .working:
+        case .reading, .working, .settled:
             ProgressView()
                 .accessibilityLabel(Text(StartOfYearWording.wheel))
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
-        case .ready, .saveStopped:
+        case .ready, .saveStopped, .leftPartWay:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()
         case .done(let done):
@@ -485,10 +394,6 @@ struct StartOfYearSheet: View {
             }
             Text(StartOfYearWording.takeThisBack(backup: done.backupFileName))
                 .foregroundStyle(.secondary)
-        case .stoppedPartWay(let stopped):
-            ForEach(StartOfYearSheetModel.stoppedPartWaySentences(stopped), id: \.self) { (sentence: String) in
-                Text(sentence)
-            }
         }
     }
 
@@ -680,7 +585,7 @@ struct StartOfYearSheet: View {
         HStack {
             Spacer()
             switch model.stage {
-            case .ready(let plan), .saveStopped(_, let plan):
+            case .ready(let plan), .saveStopped(_, let plan), .leftPartWay(_, let plan):
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }
@@ -702,7 +607,7 @@ struct StartOfYearSheet: View {
                 // button the default button." Escape is still Cancel.
                 .defaultButton(isEnabled: !plan.changesNothing, isTheDefault: false)
                 .accessibilityIdentifier("startOfYearGo")
-            case .reading, .working:
+            case .reading, .working, .settled:
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }
@@ -713,35 +618,6 @@ struct StartOfYearSheet: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-            case .stoppedPartWay:
-                // Russell's ruling of 2026-11-26 (#899). HIG Sheets: one
-                // sheet at a time, so the offer is this sheet, not a second.
-                // Leave As It Is on the leading side with Escape, Restore
-                // Course trailing with Return (Buttons ▸ Role: the default
-                // is the most likely choice, and a restore can be got back).
-                Button(StartOfYearWording.leaveAsItIsButton, role: .cancel) {
-                    model.leaveAsItIs()
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("startOfYearLeaveAsItIs")
-                Button(StartOfYearWording.restoreCourseButton) {
-                    // A deploy of the course holds the restore back: the
-                    // restore's alert over this sheet, which stays open.
-                    // Checked and answered in this press's own turn (#899,
-                    // the settings sweep's LOW B1), so no deploy can start
-                    // between the check and the restore unseen: from here
-                    // on the restore's own refusal says it.
-                    guard let stopped = model.restoreCourseIsPressed() else {
-                        return
-                    }
-                    dismiss()
-                    Task { @MainActor in
-                        await model.restoreCourse(from: stopped)
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("startOfYearRestoreCourse")
             case .problem:
                 Button("Done") {
                     dismiss()

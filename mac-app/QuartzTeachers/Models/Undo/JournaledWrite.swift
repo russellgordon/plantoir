@@ -46,6 +46,9 @@ nonisolated struct UndoStepDraft: Sendable {
 
     /// Files kept true by a rule, re-derived after the other ops.
     let recomputes: [UndoOp]
+
+    /// Pages asked for and right already (`UndoStep.foundRight`).
+    var foundRight: [String] = []
 }
 
 /// A step given as its ops, for the kinds U2 defines: everything about the
@@ -105,6 +108,9 @@ nonisolated struct UndoOpsDraft: Sendable {
     /// step on the list that set that job leaves it by a `scheduleRan`
     /// line (D2). Nil: none.
     var scheduledDeployThatRan: String?
+
+    /// Pages asked for and right already (`UndoStep.foundRight`).
+    var foundRight: [String] = []
 
     /// Every op the step's begin holds: those already made, then `ops`.
     var allOps: [UndoOp] {
@@ -447,7 +453,7 @@ nonisolated enum JournaledWrite {
                 }
             }
             let seq: Int = writer.fold.highestSeq + 1
-            let step: UndoStep = UndoStep(
+            var step: UndoStep = UndoStep(
                 seq: seq,
                 madeAt: UndoMoment.text(journal.now()),
                 action: draft.action,
@@ -459,6 +465,7 @@ nonisolated enum JournaledWrite {
                 holds: draft.holds,
                 ops: ops
             )
+            step.foundRight = UndoLaterChange.worthRecording(draft.foundRight, writer)
             try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: journal.process))
             try writer.sync()
             return seq
@@ -544,7 +551,7 @@ nonisolated enum JournaledWrite {
     static func perform(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         whenItCannotBegin: (Error) -> Void = { _ in }
     ) -> JournaledWriteOutcome {
         var hasContentOp: Bool = false
@@ -627,6 +634,14 @@ nonisolated enum JournaledWrite {
         }
         if UndoKillPoints.stopsHere(.beforeApplied) {
             return .stoppedByATest
+        }
+        // A renamed course's built site goes with its folder before the step
+        // is closed, so a stop here is one recovery still finishes (#1158).
+        if let workingFolder = draft.workingFolderURL {
+            if !BuildOutputLocation.followRenamedCourse(draft.ops, direction: .forward, workingFolder: workingFolder)
+                || UndoKillPoints.stopsHere(.afterTheBuiltSiteMoved) {
+                return .stoppedByATest
+            }
         }
         // Re-derived by the caller once this answers
         // (`performAndRederive(ops:)`), outside the lock.
@@ -735,7 +750,7 @@ nonisolated enum JournaledWrite {
     static func performAndRederive(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) async -> JournaledWriteOutcome {
         // A step that died part way and keeps a file true by a rule is
         // settled AND re-derived first: the recovery inside the begin below
@@ -757,7 +772,7 @@ nonisolated enum JournaledWrite {
     static func beginOps(
         _ draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) throws -> Int {
         if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.allOps, paths: []) {
             throw UndoJournalError.namesTwoWorkingFolders
@@ -815,7 +830,7 @@ nonisolated enum JournaledWrite {
             held = store
             ops.append(UndoOp.storeHeld(store: SharedMediaStore.storeRelativePath, listName: "undo-\(heldStepID).json"))
         }
-        let step: UndoStep = UndoStep(
+        var step: UndoStep = UndoStep(
             seq: seq,
             madeAt: UndoMoment.text(madeAt),
             action: draft.action,
@@ -827,6 +842,7 @@ nonisolated enum JournaledWrite {
             holds: draft.holds,
             ops: ops
         )
+        step.foundRight = UndoLaterChange.worthRecording(draft.foundRight, writer)
         do {
             try writer.append(UndoEventLine(seq: seq, event: .begin, step: step, process: writer.journal.process))
             try writer.sync()
@@ -1245,6 +1261,13 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     case beforeUndone
     case afterRedoing
     case beforeRedone
+    /// A renamed course's built site is on its way with its folder: the
+    /// course's link names the site's new place and the site is not there
+    /// yet (#1158).
+    case whileTheBuiltSiteMoves
+    /// A renamed course's built site has gone with its folder, and the step
+    /// is not closed yet (#1158).
+    case afterTheBuiltSiteMoved
     /// A swap that took a folder out has renamed it to its `-gone` name
     /// and has not finished deleting it.
     case whileDeletingAFolder
@@ -1656,7 +1679,9 @@ nonisolated enum UndoTrailHook {
     /// restored files against it. The course and section, which work had
     /// stopped, how many files the step names, and whether the list could
     /// be reached at all (`closed` false: nothing was closed).
-    static let setAsideByARestoreLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool) -> Void)?> = UndoSeam(nil)
+    /// `reason` is the line's own: a later change of the same files sets them
+    /// aside too (#1068, `UndoLaterChange`).
+    static let setAsideByARestoreLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool, _ reason: String) -> Void)?> = UndoSeam(nil)
 
     /// `course restore kept files` for an Undo or Redo of a restore (#899
     /// u7-5b, the review of u7-5a, L1): what it kept in Backups, a path
@@ -1760,7 +1785,7 @@ nonisolated enum UndoTrailHook {
     }
 
     /// `setAsideByARestoreLineSeam`'s value, read and written under its lock.
-    static var setAsideByARestoreLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool) -> Void)? {
+    static var setAsideByARestoreLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool, _ reason: String) -> Void)? {
         get {
             return setAsideByARestoreLineSeam.value
         }

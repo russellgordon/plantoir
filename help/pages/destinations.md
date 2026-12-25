@@ -63,7 +63,7 @@ Press {{control:openSettings}} at the end of the row to open the {{control:plant
 
 [Put your site online with Cloudflare Pages](page:cloudflare) and [Set up Netlify](page:netlify) say how to set an account up. A folder has no account, and no such row.
 
-The {{control:newCourseOrClub}} sheet has the same choices of place, without the Account row.
+The {{control:newCourseOrClub}} {{sheet}} has the same choices of place, without the Account row.
 
 ## Deploy to a second place as well
 

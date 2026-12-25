@@ -176,9 +176,15 @@ class VideoEmbedSizeTests(OneFilePatch):
         # is in scripts/check_video_rules_against_the_site.py.
         text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
         self.assertIn('<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, anchor)}" controls></audio>', text)
-        self.assertIn('<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, anchor)}"></iframe>', text)
+        self.assertIn('<iframe src="${url}${plantoirPdfPage(anchor)}" class="pdf" title="${plantoirVideoLabel(alias, fp, anchor)}"></iframe>', text)
         self.assertNotIn('<audio src="${url}" controls>', text)
         self.assertNotIn('class="pdf"></iframe>', text)
+
+    def test_a_video_is_known_by_its_ending_in_any_capitals(self):
+        # Ruling 222.6. Quartz's own list, read without regard to capitals.
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        stock = STOCK_OFM[:STOCK_OFM.index("\n")]
+        self.assertTrue(text.startswith(stock.replace("$/)", "$/i)") + "\n"))
 
     def test_the_picture_form_reads_a_size_by_the_same_expression(self):
         # #1128: ![words|400](Media/clip.mp4), whose words Quartz hands over
@@ -230,6 +236,28 @@ class PictureEmbedSizeTests(OneFilePatch):
         self.assert_made_once_and_only_where_it_fits(build_site.patch_picture_embed_size, STOCK_OFM)
 
 
+class PdfPageInCapitalsTests(OneFilePatch):
+
+    # Ruling 222.7. Read from the image's own quartz/util/path.ts, v4.5.0.
+    STOCK_PATH = '''export function splitAnchor(link: string): [string, string] {
+  let [fp, anchor] = link.split("#", 2)
+  if (fp.endsWith(".pdf")) {
+    return [fp, anchor === undefined ? "" : `#${anchor}`]
+  }
+'''
+
+    def test_a_pdf_is_known_by_its_ending_in_any_capitals(self):
+        text, _, _ = self.patched(build_site.patch_pdf_page_in_capitals, self.STOCK_PATH)
+        self.assertIn('if (fp.toLowerCase().endsWith(".pdf")) {', text)
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(build_site.patch_pdf_page_in_capitals, self.STOCK_PATH)
+
+    def test_every_build_makes_the_change(self):
+        source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
+        self.assertIn('    patch_pdf_page_in_capitals(output_dir / "quartz" / "util" / "path.ts")\n', source)
+
+
 class PdfAndSoundAsPicturesTests(OneFilePatch):
 
     # #1174, ruling 220.9. What the site makes of each way of typing it, and
@@ -240,9 +268,9 @@ class PdfAndSoundAsPicturesTests(OneFilePatch):
         text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
         text, _, _ = self.patched(build_site.patch_pdf_and_sound_as_pictures, text)
         for tag, name in (("iframe", "title"), ("audio", "aria-label")):
-            written = re.findall(rf'<{tag} src="\$\{{(?:url|address)\}}"[^`]*</{tag}>', text)
+            written = re.findall(rf'<{tag} src="\$\{{(?:url|address)\}}(?:\$\{{plantoirPdfPage\(anchor\)\}})?"[^`]*</{tag}>', text)
             self.assertEqual(len(written), 2, tag)
-            bracket = written[0].replace("${url}", "").replace("plantoirVideoLabel(alias, fp, anchor)", "label")
+            bracket = written[0].replace("${url}", "").replace("${plantoirPdfPage(anchor)}", "").replace("plantoirVideoLabel(alias, fp, anchor)", "label")
             self.assertEqual(written[1].replace("${address}", ""), bracket)
             self.assertIn(name + '="${label}"', bracket)
 

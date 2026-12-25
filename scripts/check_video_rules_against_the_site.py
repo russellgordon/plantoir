@@ -24,7 +24,9 @@ are the teacher's own files, `![[clip.mp4|400]]` and `![words|400](clip.mp4)`,
 and what the site's `<video>` must carry (#1081); the `OWN_PICTURES` cases are
 the same for a picture's `<img>` (#1140). A sound file's `<audio>` and a PDF's
 `<iframe>`, and what a screen reader hears for each, are contract cases (#1168),
-in the double bracket form and in the picture form (#1174).
+in the double bracket form and in the picture form (#1174). A PDF's address is
+also put through Quartz's own transformLink, from path.ts as
+build_site.patch_pdf_page_in_capitals leaves it, and must keep its page.
 
 Every page with a picture is also read by the same file WITHOUT
 patch_pdf_and_sound_as_pictures, and must give the same HTML to the byte.
@@ -48,6 +50,7 @@ import toolchain_paths  # noqa: E402
 
 TRANSFORMERS = toolchain_paths.SUPPORT_DIR / "quartz" / "plugins" / "transformers"
 OFM_TS = toolchain_paths.QUARTZ_DIR / "quartz" / "plugins" / "transformers" / "ofm.ts"
+PATH_TS = toolchain_paths.QUARTZ_DIR / "quartz" / "util" / "path.ts"
 MODULES = toolchain_paths.QUARTZ_DIR / "node_modules"
 
 # A video file of the teacher's own, as typed, and its tag's size (#1081): the
@@ -107,6 +110,7 @@ import { toHtml } from "hast-util-to-html"
 import { ObsidianFlavoredMarkdown } from __OFM__
 import { PlantoirVideo } from __VIDEO__
 export * as rules from __RULES__
+export { transformLink } from __PATH__
 
 const ofm = ObsidianFlavoredMarkdown({ enableInHtmlEmbed: false })
 const video = PlantoirVideo()
@@ -202,6 +206,8 @@ for (const c of block.cases) {
     if (videos.length !== 1) { failures.push(`${c.name}: ${videos.length} videos, expected one (${html.slice(0, 160)})`); continue }
     const label = videos[0].properties.ariaLabel
     if (label !== expect.video.label) failures.push(`${c.name}: a screen reader hears ${JSON.stringify(label)}, the contract's ${JSON.stringify(expect.video.label)}`)
+    const src = expect.video.src
+    if (src !== undefined && videos[0].properties.src !== src) failures.push(`${c.name}: the address ${videos[0].properties.src}, the contract's ${src}`)
   } else if (expect.sound || expect.pdf) {
     const [what, tag, name] = expect.sound ? ["sound players", "audio", "ariaLabel"] : ["frames", "iframe", "title"]
     const shown = elements.filter((node) => node.tagName === tag)
@@ -214,6 +220,13 @@ for (const c of block.cases) {
     const stock = expect.sound ? "controls src" : "className src"
     const src = (expect.sound ?? expect.pdf).src
     if (src !== undefined && shown[0].properties.src !== src) failures.push(`${c.name}: the address ${shown[0].properties.src}, the contract's ${src}`)
+    // The site's own address for it (Quartz's CrawlLinks) must still name the page typed.
+    if (expect.pdf && src !== undefined) {
+      const onTheSite = site.transformLink("Units/Videos", shown[0].properties.src, { strategy: "shortest", allSlugs: [] })
+      const page = src.includes("#") ? src.slice(src.indexOf("#")) : ""
+      const kept = onTheSite.includes("#") ? onTheSite.slice(onTheSite.indexOf("#")) : ""
+      if (kept !== page) failures.push(`${c.name}: the site's address is ${onTheSite}, which should end in ${JSON.stringify(page)}`)
+    }
     if (elements.some((node) => node.tagName === "img")) failures.push(`${c.name}: a picture is still there`)
     if (others !== stock) failures.push(`${c.name}: the tag carries ${others}, expected ${stock}`)
   } else if (expect.link) {
@@ -268,9 +281,17 @@ def main() -> int:
     failures = []
     as_built = OFM_TS.with_name("ofm-as-a-build-leaves-it.ts")
     without_the_change = OFM_TS.with_name("ofm-without-pdf-and-sound-as-pictures.ts")
+    path_as_built = PATH_TS.with_name("path-as-a-build-leaves-it.ts")
     work = Path(tempfile.mkdtemp(prefix="plantoir-video-rules-"))
     try:
-        shutil.copyfile(OFM_TS, as_built)
+        shutil.copyfile(PATH_TS, path_as_built)
+        if not build_site.patch_pdf_page_in_capitals(path_as_built):
+            failures.append("a build cannot keep the page of a PDF whose name ends in capitals: path.ts has changed shape")
+        # OFM reads its addresses with the path.ts a build leaves too.
+        stock = OFM_TS.read_text(encoding="utf-8")
+        if stock.count('"../../util/path"') == 0:
+            failures.append("ofm.ts no longer reads its addresses with path.ts")
+        as_built.write_text(stock.replace('"../../util/path"', '"../../util/path-as-a-build-leaves-it"'), encoding="utf-8")
         if not build_site.patch_video_embed_size(as_built):
             failures.append("a build cannot give a teacher's own video its size: ofm.ts has changed shape")
         if not build_site.patch_picture_embed_size(as_built):
@@ -284,6 +305,7 @@ def main() -> int:
         for name, ofm in (("site", as_built), ("before", without_the_change)):
             entry = (ENTRY.replace("__OFM__", json.dumps(str(ofm)))
                      .replace("__VIDEO__", json.dumps(str(TRANSFORMERS / "plantoirVideo.ts")))
+                     .replace("__PATH__", json.dumps(str(path_as_built)))
                      .replace("__RULES__", json.dumps(str(TRANSFORMERS / "videoRules.js"))))
             (work / f"{name}.ts").write_text(entry, encoding="utf-8")
         (work / "build.mjs").write_text(BUILD, encoding="utf-8")
@@ -309,6 +331,7 @@ def main() -> int:
         shutil.rmtree(work, ignore_errors=True)
         as_built.unlink(missing_ok=True)
         without_the_change.unlink(missing_ok=True)
+        path_as_built.unlink(missing_ok=True)
     for failure in failures:
         print("   " + failure)
     print(f"{'FAIL' if failures else 'PASS'}: videoEmbeds cases through the site's own Markdown reader, "

@@ -287,6 +287,33 @@ public sealed class ClassesDatedLaterAtDeployTests : IDisposable
         Assert.Empty(ClassesDatedLater.FlaggedIn(TheCourse, 1, Today));
     }
 
+    /// <summary>
+    /// The answer counts the day's classes it published (ruling 223.13): not
+    /// a page they link to, and not a class that was already published. MUST
+    /// FAIL with today's sentence for two, with "the 1 classes", and with every
+    /// page changed counted.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "Published the 2 classes on ")]
+    [InlineData(true, "Published the class on ")]
+    public async Task PublishingTwoClassesByTheirDate_SaysHowMany(bool firstAlreadyPublished, string said)
+    {
+        Class("Unit 2, Day 5", Today.AddDays(3), published: firstAlreadyPublished);
+        Class("Unit 2, Day 6", Today.AddDays(3), published: false);
+        File.AppendAllText(PagePath("Unit 2, Day 6"), "\nSee [[Loops]].\n");
+        string loops = Path.Combine(CourseDirectory, "Concepts", "Loops.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(loops)!);
+        File.WriteAllText(loops, "---\npublishForSection1: false\n---\nLoops.\n");
+        var workspace = new AssistWorkspace(_folder, _launcher, undo: new UndoHistory()) { Today = () => Today };
+        string day = DateText.Iso(Today.AddDays(3));
+
+        var answer = await new PlantoirTools(workspace).PublishClassOn("ICS3U", 1, day,
+            new Progress<ProgressNotificationValue>(_ => { }), default, preview: false);
+
+        Assert.Equal(said + day + ".", answer.Summary());
+        Assert.Contains("publishForSection1: true", File.ReadAllText(loops));
+    }
+
     /// <summary>Tomorrow's class, published by its date, leaves no record: it would never be asked about.</summary>
     [Fact]
     public async Task PublishingTomorrowsClass_LeavesNoRecord()

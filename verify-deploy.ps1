@@ -40,6 +40,10 @@
     a FAILURE. The distinction matters: a script that quietly passes because it
     ran nothing is the failure mode this whole file exists to prevent.
 
+    SHARING UNIT PLANS IS THE EXCEPTION. The last line of the Result block says
+    "SHARING LEG: RAN" or "SHARING LEG: DID NOT RUN" and why, and a run whose
+    sharing leg did not run exits 1, whatever else passed.
+
 .PARAMETER WorkingFolder
     A Plantoir working folder. Defaults to a copy made for testing, never a
     teacher's own.
@@ -105,6 +109,17 @@ $script:Quiet = $false
 function Ok([string]$text) { $script:Pass++; if (-not $script:Quiet) { Write-Host "  [ok]   $text" -ForegroundColor DarkGray } }
 function No([string]$text) { $script:Fail++; $script:Failures += $text; if (-not $script:Quiet) { Write-Host "  [FAIL] $text" -ForegroundColor Red } }
 function Skipped([string]$text) { $script:Skip++; Write-Host "  [skip] $text" -ForegroundColor Yellow }
+# Whether the unit plans were really shared, set by that leg itself: RAN only
+# once it has gone through to Stop Sharing. Printed as the LAST line of the
+# Result block, so that a tail of the log keeps it; $true only when it ran.
+# verify-deploy.sh's print_plans_leg is its twin, word for word, and
+# vm-tools' pc-verify-deploy.sh reads the line.
+$script:PlansLeg = 'DID NOT RUN (the run never reached it)'
+function Write-PlansLeg {
+    if ($script:PlansLeg -ceq 'RAN') { Write-Host "  SHARING LEG: RAN"; return $true }
+    Write-Host "  SHARING LEG: $($script:PlansLeg), so this run is not a pass" -ForegroundColor Red
+    return $false
+}
 
 # ------------------------------------- Cloudflare's production address (#680)
 # `wrangler pages deploy` returns when the upload is accepted, not when
@@ -529,6 +544,421 @@ function Check-Engine([string]$What, [string]$Base) {
     Measure-NewSiteRetries $What $Base
 }
 
+# ------------------------------------------- sharing unit plans (#709, #824)
+# verify-deploy.sh's leg of the same name, check by check, in its order and in
+# its words, so the two logs can be read side by side: the course's unit plans
+# shared through deploy.bat --plans, for real, then fetched back: open,
+# protected, sticky, a new password, open again, stopped. School year 2099,
+# which no teacher shares, so no real year's marker or site is touched, and
+# the project's name carries "plans-2099", without which nothing is deleted.
+# The username and password are made for the run, kept in Credential Manager
+# under this folder's own target the way deploy.ps1 keeps them, and removed on
+# every exit. They and the Cloudflare token are put on a request INSIDE this
+# process: never on a command line, in a file, in a log or on the screen.
+# Defined ahead of the self-test, which runs them against a stub.
+$script:PlansYear = 2099
+$script:PlansUser = 'colleague709'
+$script:PlansPass = [Guid]::NewGuid().ToString('N').Substring(0, 16)
+$script:PlansPass2 = [Guid]::NewGuid().ToString('N').Substring(0, 16)
+$script:PlansDir = ''; $script:PlansMarker = ''; $script:PlansSentinel = ''; $script:PlansTarget = ''
+$script:PlansAccount = ''; $script:PlansName = ''; $script:PlansUrl = ''; $script:PlansShareOpen = ''; $script:PlansSeen = ''
+$script:PlansAddresses = @()
+$script:PlansWatcher = $null
+$script:PlansState = $null           # what the leg borrowed; $null when nothing is
+$script:PlansAsks = 15               # a check waits for its fact: this many asks,
+$script:PlansPauseMs = 2000          # this far apart (28 s of waiting, and the asking itself)
+$script:PlansTryAgains = 3           # each one watches for 60 to 90 s itself
+$script:PlansSeenOpenWithin = 30     # seconds before the launcher gave up
+$script:PlansWatchOn = 60            # after "stopped": the mac saw the plans again at 18 s and 33 s
+
+function Wait-PlansPause { Start-Sleep -Milliseconds $script:PlansPauseMs }
+function Get-PlansClock { return [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
+
+# One request on a connection of its own, following no redirect. Code is 0 when
+# nothing answered, and Why then says what .NET called it
+# (NameResolutionFailure, SecureChannelFailure, Timeout ...), where the mac's
+# log has curl's exit code. Not curl.exe, as the checks above use: a password
+# would have to reach it on standard input, and Windows PowerShell 5.1 can put
+# a byte-order mark in front of what it pipes. It uses nothing of this
+# script's, because the watch below runs its text in a runspace of its own.
+function Get-PlansAnswer {
+    param([string]$Url, [string]$Credential = '', [string]$Bearer = '', [string]$Method = 'GET')
+    $answer = @{ Code = 0; Headers = @{}; Body = ''; Why = '' }
+    $response = $null
+    # Each request looks the name up again, as each curl does on the mac.
+    [Net.ServicePointManager]::DnsRefreshTimeout = 0
+    try {
+        $request = [Net.WebRequest]::Create($Url)
+        $request.Method = $Method
+        $request.AllowAutoRedirect = $false
+        $request.KeepAlive = $false
+        $request.Proxy = $null
+        $request.Timeout = 20000
+        $request.ReadWriteTimeout = 20000
+        $request.UserAgent = 'plantoir-verify-deploy'
+        if ($Credential) { $request.Headers['Authorization'] = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Credential)) }
+        if ($Bearer) { $request.Headers['Authorization'] = 'Bearer ' + $Bearer }
+        $response = $request.GetResponse()
+    } catch {
+        # Any answer but a 2xx or 3xx arrives here too, with its response.
+        $web = $_.Exception
+        while ($web -and $web -isnot [Net.WebException]) { $web = $web.InnerException }
+        if ($web -and $web.Response) { $response = $web.Response }
+        elseif ($web) { $answer.Why = [string]$web.Status }
+        else { $answer.Why = 'NoAnswer' }
+    }
+    if (-not $response) { return $answer }
+    try {
+        $answer.Code = [int]$response.StatusCode
+        foreach ($key in $response.Headers.AllKeys) { $answer.Headers[$key.ToLowerInvariant()] = [string]$response.Headers[$key] }
+        $reader = New-Object IO.StreamReader($response.GetResponseStream(), [Text.Encoding]::UTF8)
+        try { $answer.Body = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } catch { } finally { $response.Close() }
+    return $answer
+}
+function Get-PlansStatus([string]$Url, [string]$Credential = '') { return (Get-PlansAnswer -Url $Url -Credential $Credential).Code }
+
+# The Cloudflare API's answer about this account's project, or $null.
+function Get-PlansApi([string]$Path, [string]$Method = 'GET') {
+    $token = [CredApi]::ReadSecret('containerized-quartz-cloudflare')
+    $said = Get-PlansAnswer -Url "https://api.cloudflare.com/client/v4/accounts/$($script:PlansAccount)/pages/projects/$Path" -Bearer $token -Method $Method
+    $token = $null
+    if (-not $said.Body) { return $null }
+    try { return ($said.Body | ConvertFrom-Json) } catch { return $null }
+}
+
+function Expect-Plans([string]$Label, [int]$Want, [string]$Url, [string]$Credential = '') {
+    $got = 0
+    foreach ($ask in 1..$script:PlansAsks) {
+        $got = Get-PlansStatus $Url $Credential
+        if ($got -eq $Want) { break }
+        if ($ask -lt $script:PlansAsks) { Wait-PlansPause }
+    }
+    if ($got -eq $Want) { Ok "$Label answers $Want" } else { No "$Label answered $('{0:000}' -f $got), not $Want" }
+}
+
+# verify-deploy.sh's plans_expect_header, which says why (#1173): a header of a
+# just-published site, asked for until it is as wanted, as long as Expect-Plans
+# asks, with each answer that was not written into the Result block with its
+# status, or .NET's word when nothing answered. $Want is the value itself; ''
+# for any value, the same from every address; or '!<value>' for any but that
+# one. The value is left in $script:PlansSeen.
+function Expect-PlansHeader([string]$PassText, [string]$FailText, [string]$Header, [string]$Want, [string[]]$Urls) {
+    $missed = ''
+    foreach ($look in 1..$script:PlansAsks) {
+        if ($look -gt 1) { Wait-PlansPause }
+        $script:PlansSeen = ''
+        $good = $true
+        foreach ($url in $Urls) {
+            $answer = Get-PlansAnswer -Url $url
+            $value = [string]$answer.Headers[$Header]
+            if (-not $script:PlansSeen) { $script:PlansSeen = $value }
+            if (-not $value -or $value -cne $script:PlansSeen) { $good = $false }
+            if ($Want -clike '!*') { if ($value -ceq $Want.Substring(1)) { $good = $false } }
+            elseif ($Want -and $value -cne $Want) { $good = $false }
+            if (-not $good) {
+                $status = if ($answer.Code) { [string]$answer.Code } else { $answer.Why }
+                $shown = if ($value) { $value } else { 'none' }
+                $missed = "$url answered $status with $Header '$shown'"
+                $script:Measured += "$PassText, look $look (#1173): $missed"
+                break
+            }
+        }
+        if ($good) { Ok $PassText; return }
+    }
+    No "${FailText}: $missed"
+}
+
+# What a just-published share says other than in a header (robots.txt, a
+# setting, how many deployments are left): asked until it is so, within the
+# bound above, and one that is never so is still the failure.
+# verify-deploy.sh's plans_fact.
+function Test-PlansFact([string]$Label, [scriptblock]$Fact) {
+    foreach ($ask in 1..$script:PlansAsks) {
+        if (& $Fact) {
+            if ($ask -gt 1) { $script:Measured += "unit plans, ${Label}: so at ask $ask, not the first" }
+            return $true
+        }
+        if ($ask -lt $script:PlansAsks) { Wait-PlansPause }
+    }
+    return $false
+}
+function Test-PlansRobotsTwoLines {
+    $body = (Get-PlansAnswer -Url "$($script:PlansUrl)robots.txt").Body
+    return ($body -replace "`r", '').TrimEnd("`n") -ceq "User-agent: *`nDisallow: /"
+}
+function Test-PlansFailClosed {
+    $said = Get-PlansApi $script:PlansName
+    if (-not $said -or -not $said.result -or -not $said.result.deployment_configs) { return $false }
+    foreach ($environment in 'production', 'preview') {
+        $value = $said.result.deployment_configs.$environment.fail_open
+        if ($value -isnot [bool] -or $value) { return $false }
+    }
+    return $true
+}
+function Test-PlansOneDeployment {
+    $said = Get-PlansApi "$($script:PlansName)/deployments"
+    return [bool]($said -and $null -ne $said.result -and @($said.result).Count -eq 1)
+}
+
+# The launcher, as the app starts it: deploy.bat <course> --plans ... Its
+# questions are never answered here: --non-interactive, and what a protected
+# share needs is already in Credential Manager.
+function Invoke-PlansShare([string]$Log, [string[]]$Flags = @()) {
+    $arguments = @($Course, '--plans', '--year', "$($script:PlansYear)", '--non-interactive') + $Flags
+    return Run-Launcher -Script "deploy.bat" -LauncherArgs $arguments -LogFile $Log
+}
+
+# ---- Stop Sharing, held to what it says (#709 M5, #1087): plans_stop_leg.
+# The launcher watches the main address and every copy's own for 60 to 90 s and
+# says one of two things, and both are right when they are true: stopped (every
+# address closed, the year's marker gone), or unconfirmed (one still opened: the
+# marker stays, says "stopping" and names it, and the same command finishes it).
+# So this watches the same addresses itself, beside the launcher.
+function Get-PlansMarkerValue([string]$Key, [string]$File = $script:PlansMarker) {
+    try { $said = [IO.File]::ReadAllText($File) | ConvertFrom-Json } catch { return }
+    foreach ($one in @($said.$Key)) { if ($one) { [string]$one } }
+}
+function Get-PlansCopies {  # every copy's own address, as Cloudflare lists them now
+    $said = Get-PlansApi "$($script:PlansName)/deployments"
+    if (-not $said) { return }
+    foreach ($deployment in @($said.result)) { if ($deployment -and $deployment.url) { ([string]$deployment.url).TrimEnd('/') + '/' } }
+}
+function Get-PlansLook([string]$Url) {
+    $said = Get-PlansAnswer -Url $Url
+    if ($said.Code) { return [string]$said.Code }
+    return $said.Why
+}
+# <time> <answer> <url>, every 2 s, until stopped. In a runspace of its own,
+# because Run-Launcher holds this one. It asks without the password always.
+function Start-PlansWatch([string]$File, [string[]]$Urls) {
+    $flag = [hashtable]::Synchronized(@{ Stop = $false })
+    $shell = [PowerShell]::Create()
+    [void]$shell.AddScript({
+        param($File, $Urls, $Flag, $AskText, $PauseMs)
+        $ask = [scriptblock]::Create($AskText)
+        while (-not $Flag.Stop) {
+            foreach ($url in $Urls) {
+                if ($Flag.Stop) { break }
+                $said = & $ask -Url $url
+                $look = if ($said.Code) { $said.Code } else { $said.Why }
+                [IO.File]::AppendAllText($File, "$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) $look $url`n")
+            }
+            Start-Sleep -Milliseconds $PauseMs
+        }
+    }.ToString())
+    [void]$shell.AddArgument($File).AddArgument($Urls).AddArgument($flag).AddArgument(${function:Get-PlansAnswer}.ToString()).AddArgument($script:PlansPauseMs)
+    $script:PlansWatcher = @{ Shell = $shell; Flag = $flag; Running = $shell.BeginInvoke() }
+}
+function Stop-PlansWatch {
+    if (-not $script:PlansWatcher) { return }
+    $watcher = $script:PlansWatcher
+    $script:PlansWatcher = $null
+    $watcher.Flag.Stop = $true
+    # The look it is in the middle of ends first (20 s at most).
+    try { [void]$watcher.Shell.EndInvoke($watcher.Running) } catch { No "the watch on the plans' addresses ended early: $($_.Exception.Message)" }
+    $watcher.Shell.Dispose()
+}
+function Get-PlansWatched([string]$File, [string]$Url) {  # the lines about one address
+    if (-not (Test-Path -LiteralPath $File)) { return }
+    foreach ($line in [IO.File]::ReadAllLines($File)) {
+        $at, $look, $of = $line -split ' ', 3
+        if ($of -ceq $Url) { [pscustomobject]@{ At = [int64]$at; Look = $look } }
+    }
+}
+function Get-PlansLastOpen([string]$File, [string]$Url) {  # when it last answered with the plans, or 0
+    $last = [int64]0
+    foreach ($seen in @(Get-PlansWatched $File $Url)) { if ($seen.Look -in '200', '401') { $last = $seen.At } }
+    return $last
+}
+function Test-PlansStayClosed([string]$File, [string]$Name) {
+    $opened = @()
+    [IO.File]::WriteAllText($File, '')
+    foreach ($turn in 1..[int]($script:PlansWatchOn / 2)) {
+        foreach ($url in $script:PlansAddresses) {
+            $look = Get-PlansLook $url
+            [IO.File]::AppendAllText($File, "$(Get-PlansClock) $look $url`n")
+            if ($look -in '200', '401' -and $opened -notcontains $url) { $opened += $url }
+        }
+        Wait-PlansPause
+    }
+    if ($opened.Count -eq 0) { Ok "every address stayed closed for $($script:PlansWatchOn) s after $Name said stopped"; return $true }
+    foreach ($url in $opened) { No "$Name said stopped and $url answered with the plans again (see $File)" }
+    return $false
+}
+# 'stopped', 'unconfirmed' (and that was true), or 'wrong'.
+function Invoke-PlansStopOnce([string]$Log, [string]$Name) {
+    $watch = $Log -replace '\.log$', '-watch.txt'
+    [IO.File]::WriteAllText($watch, '')
+    $began = Get-PlansClock
+    Start-PlansWatch $watch $script:PlansAddresses
+    try { $run = Invoke-PlansShare $Log @('--stop-sharing'); $ended = Get-PlansClock } finally { Stop-PlansWatch }
+    foreach ($url in $script:PlansAddresses) {
+        $last = Get-PlansLastOpen $watch $url
+        $lastSaid = if ($last -eq 0) { 'never answered with the plans' } else { "last answered with the plans at $($last - $began) s" }
+        $order = @(); $before = ''
+        foreach ($seen in @(Get-PlansWatched $watch $url)) { if ($seen.Look -cne $before) { $order += $seen.Look; $before = $seen.Look } }
+        $script:Measured += "$Name, $($ended - $began) s (#1087): $url $lastSaid; its answers, in order: $($order -join ', ')"
+    }
+    if ($run.ExitCode -eq 0) {
+        if (-not (Test-Path -LiteralPath $script:PlansMarker)) { Ok "$Name removed the year's marker" } else { No "$Name said stopped and left the year's marker" }
+        $open = @()
+        foreach ($url in $script:PlansAddresses) { $code = Get-PlansStatus $url; if ($code -in 200, 401) { $open += "$url ($code)" } }
+        if ($open.Count -eq 0) { Ok "$Name said stopped only once every address had stopped answering" }
+        else { No "$Name said stopped while an address still answered with the plans: $($open -join ' ')" }
+        if (Test-PlansStayClosed ($Log -replace '\.log$', '-after-watch.txt') $Name) { return 'stopped' }
+        return 'wrong'
+    }
+    if ([string]$run.Log -cnotmatch '(?m)^PLANTOIR_PLAN_STOPPED: .* unconfirmed') { No "$Name failed (see $Log)"; return 'wrong' }
+    if ([string](Get-PlansMarkerValue 'state') -cne 'stopping') { No "$Name could not confirm the stop and did not keep the year's marker as stopping"; return 'wrong' }
+    $open = @(Get-PlansMarkerValue 'stillOpen')
+    if ($open.Count -eq 0) {
+        No "$Name could not check an address this PC was watching: $(@(Get-PlansMarkerValue 'notSeenClosed') -join ' ') (see $watch)"
+        return 'wrong'
+    }
+    foreach ($url in $open) {
+        if ((Get-PlansLastOpen $watch $url) -lt ($ended - $script:PlansSeenOpenWithin)) {
+            No "$Name said $url still opens, and this check had not seen it open for $($script:PlansSeenOpenWithin) s (see $watch)"
+            return 'wrong'
+        }
+    }
+    Ok "$Name said the plans may still be open, and they were: $($open -join ' ')"
+    return 'unconfirmed'
+}
+# $true when the main address no longer answers 200, so there is no site left.
+function Invoke-PlansStopLeg {
+    $addresses = @($script:PlansUrl)
+    # Asked before the stop: afterwards Cloudflare has no list.
+    foreach ($copy in @(Get-PlansCopies) + @(Get-PlansMarkerValue 'notSeenClosed')) { if ($copy -and $addresses -cnotcontains $copy) { $addresses += $copy } }
+    $script:PlansAddresses = $addresses
+    if ($addresses.Count -le 1) { No "Cloudflare listed no copy of the plans, so only the main address is watched" }
+    $outcome = Invoke-PlansStopOnce (Join-Path $work 'plans-stop.log') 'Stop Sharing'
+    $tries = 0
+    while ($outcome -eq 'unconfirmed' -and $tries -lt $script:PlansTryAgains) {
+        $tries++
+        $outcome = Invoke-PlansStopOnce (Join-Path $work "plans-stop-again-$tries.log") "Try Again $tries after Stop Sharing"
+    }
+    if ($outcome -eq 'unconfirmed') { No "the plans were still open after Stop Sharing and $tries Try Agains" }
+    if ($outcome -eq 'stopped') { Ok "Stop Sharing ended with every address closed (Try Agains needed: $tries)" }
+    $gone = $false
+    foreach ($ask in 1..$script:PlansAsks) {
+        if ((Get-PlansStatus $script:PlansUrl) -ne 200) { $gone = $true; break }
+        Wait-PlansPause
+    }
+    if ($gone) { Ok "the address no longer answers 200" } else { No "the address still answers 200 after Stop Sharing" }
+    return $gone
+}
+
+# ---- What the leg borrows, and putting it back on every exit.
+# Each path is moved to <path>.verify-deploy-hidden and written down AFTER its
+# move, as -FirstPublish does (its comment says why): what stands at a path is
+# deleted only when its original is safe beside it, or there never was one.
+# A run killed outright is put right by the next run's preflight.
+function Get-PlansPaths {
+    return @($script:PlansDir, $script:PlansMarker, ($script:PlansMarker -replace '\.json$', '.before'), ($script:PlansMarker -replace '\.json$', '.before-kept'))
+}
+function Write-PlansSentinel {
+    [IO.File]::WriteAllText($script:PlansSentinel, (ConvertTo-Json -InputObject $script:PlansState -Depth 4), (New-Object Text.UTF8Encoding($false)))
+}
+function Hide-PlansState {
+    $script:PlansState = @{
+        hadInternal = (Test-Path -LiteralPath (Split-Path -Parent $script:PlansDir))
+        hadSites    = (Test-Path -LiteralPath (Split-Path -Parent $script:PlansMarker))
+        stored      = $false
+        originals   = @{}
+    }
+    Write-PlansSentinel
+    $index = 0
+    foreach ($path in @(Get-PlansPaths)) {
+        if (Test-Path -LiteralPath "$path.verify-deploy-hidden") { throw "$path.verify-deploy-hidden is already there" }
+        if (Test-Path -LiteralPath $path) {
+            Move-Item -LiteralPath $path -Destination "$path.verify-deploy-hidden" -ErrorAction Stop
+            $script:PlansState.originals["p$index"] = 'hidden'
+        } else { $script:PlansState.originals["p$index"] = 'absent' }
+        Write-PlansSentinel
+        $index++
+    }
+}
+function Restore-PlansState {
+    Stop-PlansWatch
+    if (-not $script:PlansState) {
+        if (-not $script:PlansSentinel -or -not (Test-Path -LiteralPath $script:PlansSentinel)) { return }
+        try { $script:PlansState = [IO.File]::ReadAllText($script:PlansSentinel) | ConvertFrom-Json } catch { }
+        if (-not $script:PlansState) { Write-Host "  [warn] $($script:PlansSentinel) could not be read, so what an earlier run borrowed is left as it is" -ForegroundColor Yellow; return }
+    }
+    $state = $script:PlansState
+    # A site the leg made and did not stop sharing: this run's, by its name.
+    if ($state.originals.p1) {
+        $name = [string](@(Get-PlansMarkerValue 'name') | Select-Object -First 1)
+        # A share ended before its marker had one wrote the name here first (#992).
+        if (-not $name -and $state.originals.p2) { $name = [string](@(Get-PlansMarkerValue 'name' (@(Get-PlansPaths)[2])) | Select-Object -First 1) }
+        if (-not $name) { $name = $script:PlansName }
+        if ($name -cmatch "plans-$($script:PlansYear)") {
+            $gone = Get-PlansApi $name 'DELETE'
+            $line = "unit plans' test site ${name}: $(if ($gone -and $gone.success) { 'left by the leg, and DELETED' } else { 'NOT deleted - delete it by hand' })"
+            $script:Measured += $line
+            Write-Host "  $line" -ForegroundColor Yellow
+        }
+    }
+    $script:PlansName = ''
+    if ($state.stored) {
+        [void][CredApi]::DeleteSecret($script:PlansTarget)
+        Write-Host "  removed the unit plans' test username and password from Credential Manager" -ForegroundColor DarkGray
+    }
+    $index = 0; $all = $true
+    foreach ($path in @(Get-PlansPaths)) {
+        $hidden = "$path.verify-deploy-hidden"
+        $safe = Test-Path -LiteralPath $hidden
+        $original = [string]$state.originals."p$index"
+        $index++
+        if ((Test-Path -LiteralPath $path) -and (($original -eq 'hidden' -and $safe) -or $original -eq 'absent')) {
+            Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        if ($safe) {
+            try { if (Test-Path -LiteralPath $path) { throw "something is still there" }; Move-Item -LiteralPath $hidden -Destination $path -ErrorAction Stop }
+            catch { $all = $false; Write-Host "  [warn] could not put $path back from $hidden - move it back by hand: $($_.Exception.Message)" -ForegroundColor Yellow }
+        }
+    }
+    # Folders the leg made for a course that had none: only when empty.
+    foreach ($made in @(@{ Had = $state.hadSites; Folder = (Split-Path -Parent $script:PlansMarker) }, @{ Had = $state.hadInternal; Folder = (Split-Path -Parent $script:PlansDir) })) {
+        if (-not $made.Had) { try { [IO.Directory]::Delete($made.Folder) } catch { } }
+    }
+    $script:PlansState = $null
+    if ($all) {
+        Remove-Item -LiteralPath $script:PlansSentinel -Force -ErrorAction SilentlyContinue
+        Write-Host "  put the course's own planning folder back as it was" -ForegroundColor DarkGray
+    }
+}
+
+# deploy.ps1's own Credential Manager class and its own name for a folder, cut
+# from it, so this check cannot keep a password where the launcher would not
+# look. $false when either is no longer found there.
+function Initialize-Plans([string]$LauncherFile = (Join-Path $PSScriptRoot 'deploy.ps1')) {
+    $script:PlansDir = Join-Path $WorkingFolder "courses\$Course\.internal\planning"
+    $script:PlansMarker = Join-Path $WorkingFolder "courses\$Course\.cloudflare_sites\plans-$($script:PlansYear).json"
+    $script:PlansSentinel = Join-Path $WorkingFolder "courses\.verify-deploy-plans.json"
+    $launcher = [IO.File]::ReadAllText($LauncherFile) -replace "`r", ''
+    $class = [regex]::Match($launcher, "(?ms)^[ \t]*\`$CredCs = @'\n(.*?)\n'@")
+    $folder = [regex]::Match($launcher, "(?ms)^if \(-not \(\[System\.Management\.Automation\.PSTypeName\]'Plantoir\.PathApi'\)\.Type\) \{\n.*?^\`$WORKDIR_ID = [^\n]+")
+    if (-not $class.Success -or -not $folder.Success) { return $false }
+    if (-not ([Management.Automation.PSTypeName]'CredApi').Type) { Add-Type -TypeDefinition $class.Groups[1].Value -Language CSharp -IgnoreWarnings }
+    Push-Location -LiteralPath $WorkingFolder
+    try { $id = [string](& ([scriptblock]::Create($folder.Value + "`n`$WORKDIR_ID"))) } finally { Pop-Location }
+    if ($id -cnotmatch '^[0-9a-f]{8}$') { return $false }
+    $script:PlansTarget = "Plantoir unit plan/$id/$($Course.ToUpperInvariant())"
+    $script:PlansAccount = [CredApi]::ReadSecret('containerized-quartz-cloudflare-account')
+    return $true
+}
+# Whether one is kept, without reading it out: 'kept', 'none', or 'no answer'
+# when Credential Manager failed, which is never 'none' (#1129): the leg would
+# replace, then remove, a password it promised not to touch.
+function Get-PlansCredential([scriptblock]$Ask = { [CredApi]::HasSecret($script:PlansTarget) }) {
+    $answer = & $Ask
+    if ($answer -eq 1) { return 'kept' }
+    if ($null -ne $answer -and $answer -eq 0) { return 'none' }
+    return 'no answer'
+}
+
 # ----------------------------------------------------------------- self-test
 # The wait above, proved against a stub server on 127.0.0.1 that serves the
 # OLD bytes for the first K requests to a path and the NEW after: no
@@ -539,7 +969,8 @@ function Check-Engine([string]$What, [string]$Base) {
 # both or neither. The eight cases are the mac's, by the same names. Since
 # #743 a second stub (the mac's files.py, also copied byte for byte) proves
 # Get-CheckedResponse with the mac's five #740 cases, and since #877 a third
-# (its whole.py) the real page and link checks with its #869 cases: 25 in all.
+# (its whole.py) the real page and link checks with its #869 cases, 25 in all.
+# The unit plans leg (#824) adds 40 of its own, with a stub of its own: 65.
 function Invoke-SelfTest {
     $st = Join-Path ([IO.Path]::GetTempPath()) ("plantoir-deploy-selftest-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     $script:CfPoll = 1
@@ -1020,7 +1451,270 @@ server.serve_forever()
         } else { No "a plain run's page and link: $(Get-CaseWords $engine) links: $(Get-CaseWords $links)" }
         Stop-Stub
         $script:Measured = @()
+
+        # ---- the unit plans leg (#824): its real functions, a stand-in
+        # launcher and a stand-in Cloudflare. The stop cases are those of
+        # scripts/test_verify_deploy_stop.py. One line of <name>.txt is one
+        # answer, <status>|<header: value;;...>|<body>, and the last one stays.
+        $plansStub = @'
+import base64, http.server, os, pathlib, sys, threading, time
+portfile, folder = sys.argv[1], pathlib.Path(sys.argv[2])
+seen, lock = {}, threading.Lock()
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        name = self.path.strip("/").replace("/", "_")
+        if name == "locked":
+            good = self.headers.get("Authorization") == "Basic " + base64.b64encode(b"someone:a pass:word").decode()
+            line = "200||" if good else "401||"
+        else:
+            line = "404||"
+            for _ in range(20):
+                try:
+                    text = (folder / (name + ".txt")).read_text()
+                except OSError:
+                    text = ""
+                if text.endswith("\n"):
+                    lines = text.splitlines()
+                    with lock:
+                        n = seen.get((name, text), 0)
+                        seen[(name, text)] = n + 1
+                    line = lines[min(n, len(lines) - 1)]
+                    break
+                if not (folder / (name + ".txt")).exists():
+                    break
+                time.sleep(0.01)
+        status, headers, body = line.split("|", 2)
+        body = body.replace("\\r", "\r").replace("\\n", "\n").encode()
+        self.send_response(int(status))
+        for header in filter(None, headers.split(";;")):
+            self.send_header(*header.split(": ", 1))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *args):
+        pass
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+pathlib.Path(portfile + ".part").write_text(str(server.server_port))
+os.replace(portfile + ".part", portfile)
+server.serve_forever()
+'@
+        Hdr "Self-test - sharing unit plans (#824)"
+        $plansFile = Join-Path $st 'plans.py'
+        [IO.File]::WriteAllText($plansFile, ($plansStub -replace "`r`n", "`n"), $noBom)
+        $plansPort = Join-Path $st 'pport'
+        $answers = Join-Path $st 'answers'
+        New-Item -ItemType Directory -Force -Path $answers | Out-Null
+        $script:StubProcess = Start-Process -FilePath $python -PassThru -WindowStyle Hidden -ArgumentList ('-I "' + $plansFile + '" "' + $plansPort + '" "' + $answers + '"')
+        foreach ($i in 1..100) { if (Test-Path -LiteralPath $plansPort) { break }; Start-Sleep -Milliseconds 100 }
+        $plansBase = "http://127.0.0.1:$(([IO.File]::ReadAllText($plansPort)).Trim())"
+        $script:PlansPauseMs = 20
+        function Set-PlansStub([string]$Name, [string[]]$Lines) { [IO.File]::WriteAllText((Join-Path $answers "$Name.txt"), (($Lines -join "`n") + "`n"), $noBom) }
+        # What the stand-in Cloudflare says, one text an ask, the last one stays.
+        function Get-PlansApi([string]$Path, [string]$Method = 'GET') {
+            $text = $script:ApiSays[[Math]::Min($script:ApiAsked, $script:ApiSays.Count - 1)]
+            $script:ApiAsked++
+            if ($text) { return ($text | ConvertFrom-Json) }
+        }
+
+        $locked = "$plansBase/locked"
+        $codes = @((Get-PlansStatus $locked), (Get-PlansStatus $locked 'someone:wrong'), (Get-PlansStatus $locked 'someone:a pass:word')) -join ' '
+        if ($codes -eq '401 401 200') { Ok "a password reaches the site, and only the right one opens it" } else { No "the password cases answered $codes, not 401 401 200" }
+        $nobody = Get-PlansAnswer -Url 'http://127.0.0.1:1/'
+        if ($nobody.Code -eq 0 -and $nobody.Why) { Ok "an address that does not answer is no status at all ($($nobody.Why))" } else { No "an address that does not answer said $($nobody.Code) $($nobody.Why)" }
+
+        $closedApi = '{"result": {"deployment_configs": {"production": {"fail_open": false}, "preview": {"fail_open": false}}}}'
+        $openApi = '{"result": {"deployment_configs": {"production": {"fail_open": false}, "preview": {"fail_open": true}}}}'
+        $facts = @(
+            @{ Name = 'robots.txt'; Fact = { Test-PlansRobotsTwoLines }; Late = @{ 'main_robots.txt' = '404||', '200||<html>', '200||User-agent: *\r\nDisallow: /\r\n' }; Never = @{ 'main_robots.txt' = , '200||User-agent: *\n' } },
+            @{ Name = 'fail_open'; Fact = { Test-PlansFailClosed }; LateApi = '', $openApi, $closedApi; NeverApi = , $openApi },
+            @{ Name = 'one deployment'; Fact = { Test-PlansOneDeployment }; LateApi = '', '{"result": [{"url": "a"}, {"url": "b"}]}', '{"result": [{"url": "a"}]}'; NeverApi = , '{"result": []}' }
+        )
+        $number = 0
+        foreach ($fact in $facts) {
+            foreach ($kind in 'Late', 'Never') {
+                $number++
+                $script:PlansUrl = "$plansBase/fact$number/main/"; $script:Measured = @()
+                $script:ApiAsked = 0; $script:ApiSays = @($fact["${kind}Api"])
+                if ($fact[$kind]) { foreach ($name in $fact[$kind].Keys) { Set-PlansStub "fact${number}_$name" @($fact[$kind][$name]) } }
+                $so = Test-PlansFact 'it' $fact.Fact
+                $said = $script:Measured -join ' | '
+                if ($kind -eq 'Late') {
+                    if ($so -eq $true -and $said -ceq 'unit plans, it: so at ask 3, not the first') { Ok "$($fact.Name), late twice: waited for, and counted" } else { No "$($fact.Name), late twice: $so, said: $said" }
+                } elseif ($so -eq $false -and -not $said) { Ok "$($fact.Name), never so: still the failure" } else { No "$($fact.Name), never so: $so, said: $said" }
+            }
+        }
+
+        # The header checks (#1173): the cases of HeaderChecksTests in
+        # scripts/test_verify_deploy_stop.py. Missed is what the Result block
+        # must say, one text a look; Looks is how many looks missed.
+        $robots = @("open: X-Robots-Tag is sent", "open: no X-Robots-Tag", 'x-robots-tag', 'noindex, nofollow')
+        $share = @("open: every answer carries the share's own id", "open: an answer without the share's own id", 'x-plantoir-share', '')
+        $protected = @("protected: the 401 comes from the new share's deployment", "protected: the 401 does not carry the new share's id", 'x-plantoir-share', '!before')
+        $new = '200|x-plantoir-share: new|'
+        $bound = $script:PlansAsks
+        $headers = @(
+            @{ Name = 'X-Robots-Tag, there at once'; Check = $robots; Main = , '200|x-robots-tag: noindex, nofollow|'; Good = $true; Missed = @() },
+            @{ Name = 'X-Robots-Tag, late twice'; Check = $robots; Main = '522||', '404||', '200|x-robots-tag: noindex, nofollow|'; Good = $true; Missed = "main/ answered 522 with x-robots-tag 'none'", "main/ answered 404 with x-robots-tag 'none'" },
+            @{ Name = 'X-Robots-Tag, never sent'; Check = $robots; Main = , '200||'; Missed = , "main/ answered 200 with x-robots-tag 'none'" },
+            @{ Name = 'X-Robots-Tag, another value'; Check = $robots; Main = , '200|x-robots-tag: noindex|'; Missed = , "main/ answered 200 with x-robots-tag 'noindex'" },
+            @{ Name = "the share's own id, late twice"; Check = $share; Main = , $new; Missing = '404|x-plantoir-share: old|', '522||', '404|x-plantoir-share: new|'; Good = $true; Missed = "main/no-such-page answered 404 with x-plantoir-share 'old'", "main/no-such-page answered 522 with x-plantoir-share 'none'" },
+            @{ Name = "the share's own id, on no answer"; Check = $share; Main = , '200||'; Missing = , '404||'; Missed = , "main/ answered 200 with x-plantoir-share 'none'" },
+            @{ Name = "the share's own id, not on the front page"; Check = $share; Main = , '200||'; Missing = , '404|x-plantoir-share: new|'; Missed = , "main/ answered 200 with x-plantoir-share 'none'" },
+            @{ Name = "the share's own id, not on a missing page"; Check = $share; Main = , $new; Missing = , '404||'; Missed = , "main/no-such-page answered 404 with x-plantoir-share 'none'" },
+            @{ Name = "the share's own id, two answers from two shares"; Check = $share; Main = , $new; Missing = , '404|x-plantoir-share: other|'; Missed = , "main/no-such-page answered 404 with x-plantoir-share 'other'" },
+            @{ Name = "the new share's id, late twice"; Check = $protected; Main = '401|x-plantoir-share: before|', '401||', '401|x-plantoir-share: new|'; Good = $true; Missed = "main/ answered 401 with x-plantoir-share 'before'", "main/ answered 401 with x-plantoir-share 'none'" },
+            @{ Name = "the new share's id, always the old one"; Check = $protected; Main = , '401|x-plantoir-share: before|'; Missed = , "main/ answered 401 with x-plantoir-share 'before'" },
+            @{ Name = "the new share's id, on no answer"; Check = $protected; Main = , '401||'; Missed = , "main/ answered 401 with x-plantoir-share 'none'" },
+            @{ Name = 'an address that does not answer'; Check = $robots; Nobody = $true; Missed = , "http://127.0.0.1:1/ answered $($nobody.Why) with x-robots-tag 'none'" }
+        )
+        $number = 0
+        foreach ($header in $headers) {
+            $number++
+            $words = $header.Check
+            $addresses = @("$plansBase/header$number/main/")
+            if ($header.Main) { Set-PlansStub "header${number}_main" @($header.Main) }
+            if ($header.Missing) { Set-PlansStub "header${number}_main_no-such-page" @($header.Missing); $addresses += "$plansBase/header$number/main/no-such-page" }
+            # Two looks only where nothing answers: Windows takes a while to say so.
+            if ($header.Nobody) { $addresses = @('http://127.0.0.1:1/'); $script:PlansAsks = 2 }
+            $script:Measured = @()
+            $case = Measure-Case { Expect-PlansHeader $words[0] $words[1] $words[2] $words[3] $addresses }
+            $looks = if ($header.Good) { @($header.Missed).Count } else { $script:PlansAsks }
+            $script:PlansAsks = $bound
+            $written = @($script:Measured).Count -eq $looks
+            foreach ($at in 1..$looks) {
+                if ($looks -eq 0) { break }
+                $wanted = @($header.Missed)[[Math]::Min($at, @($header.Missed).Count) - 1]
+                $line = [string]@($script:Measured)[$at - 1]
+                if (-not $line.StartsWith("$($words[0]), look $at (#1173): ") -or -not $line.EndsWith($wanted)) { $written = $false }
+            }
+            $told = "$($case.Passes) ok line(s), failed: $($case.Failures -join ' | ') measured: $($script:Measured -join ' | ')"
+            if ($header.Good) {
+                if ($written -and $case.Passes -eq 1 -and $case.Failures.Count -eq 0) { Ok "$($header.Name): passes, and each look that missed is written down" } else { No "$($header.Name): $told" }
+            } elseif ($written -and $case.Passes -eq 0 -and $case.Failures.Count -eq 1 -and $case.Failures[0].StartsWith("$($words[1]): ") -and $case.Failures[0].EndsWith(@($header.Missed)[0])) {
+                Ok "$($header.Name): still the failure, and each look is written down"
+            } else { No "$($header.Name): $told" }
+        }
+        $script:Measured = @()
+
+        # What the leg cuts from deploy.ps1. The class moved into a function
+        # once (#1129) and was no longer found, so this is asked with no account.
+        foreach ($kind in 'as it is', 'without its class') {
+            $WorkingFolder = $st; $Course = 'ics3u'
+            $script:PlansTarget = ''
+            $launcher = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'deploy.ps1'))
+            if ($kind -eq 'as it is') {
+                $found = Initialize-Plans
+                if ($found -eq $true -and $script:PlansTarget -cmatch '^Plantoir unit plan/[0-9a-f]{8}/ICS3U$' -and
+                    $launcher.Contains('$PLAN_CRED_TARGET = ''Plantoir unit plan/{0}/{1}'' -f $WORKDIR_ID, $COURSE_CODE')) { Ok "deploy.ps1's way to keep a password and to name a folder are found in it" }
+                else { No "deploy.ps1's way to keep a password or to name a folder was not found in it: $found, $($script:PlansTarget)" }
+            } else {
+                $other = Join-Path $st 'deploy-without.ps1'
+                [IO.File]::WriteAllText($other, $launcher.Replace('$CredCs = @', '$Moved = @'), $noBom)
+                if ((Initialize-Plans $other) -eq $false) { Ok "a deploy.ps1 without its Credential Manager class: said, not guessed at" } else { No "a deploy.ps1 without its Credential Manager class was taken as good" }
+            }
+        }
+        $script:PlansAccount = ''
+
+        # A Credential Manager that fails is not one that keeps nothing.
+        $words = @(foreach ($given in 0, 1, -1) { Get-PlansCredential { $given } }) -join ', '
+        if ($words -ceq 'none, kept, no answer') { Ok "Credential Manager's three answers: nothing kept, one kept, and no answer, which is never 'nothing kept'" }
+        else { No "Credential Manager's three answers were read as: $words" }
+
+        # The Result block's last line, and what it does to the exit code.
+        $legBefore = $script:PlansLeg
+        foreach ($leg in @(@{ Says = 'RAN'; Want = $true; Line = 'SHARING LEG: RAN' }, @{ Says = 'DID NOT RUN (a reason)'; Want = $false; Line = 'SHARING LEG: DID NOT RUN (a reason), so this run is not a pass' })) {
+            $script:PlansLeg = $leg.Says
+            $said = @(Write-PlansLeg 6>&1)
+            $line = ([string]$said[0]).Trim()
+            if ($said.Count -eq 2 -and $line -ceq $leg.Line -and $said[1] -eq $leg.Want) { Ok "the last line for a leg that $($leg.Says): '$line'" }
+            else { No "the last line for a leg that $($leg.Says): $($said -join ' | ')" }
+        }
+        $script:PlansLeg = $legBefore
+
+        # One line of $script:Presses per press: exit, word, main, copy, stillOpen.
+        function Invoke-PlansShare([string]$Log, [string[]]$Flags = @()) {
+            $code, $word, $main, $copy, $open = $script:Presses[$script:Pressed] -split ' '
+            $script:Pressed++
+            Start-Sleep -Milliseconds 400
+            $later = if ($code -eq '0' -and $script:Later) { @($script:Later) } else { @() }
+            Set-PlansStub "$($script:StopCase)_copy" @("$copy||")
+            Set-PlansStub "$($script:StopCase)_main" (@("$main||") + $later)
+            if ($code -eq '0') { if (-not $script:KeepsMarker) { Remove-Item -LiteralPath $script:PlansMarker -Force } }
+            else {
+                $list = if ($open -eq 'copy') { ', "stillOpen": ["' + $script:PlansUrl.Replace('/main/', '/copy/') + '"]' } else { '' }
+                [IO.File]::WriteAllText($script:PlansMarker, '{"state": "' + $script:StateAfter + '"' + $list + '}', $noBom)
+            }
+            Start-Sleep -Milliseconds 200
+            return @{ ExitCode = [int]$code; Log = "PLANTOIR_PLAN_STOPPED: ICS3U 2099 $($script:PlansUrl) $word`r`n" }
+        }
+        $still = '1 unconfirmed 522 200 copy'
+        $stops = @(
+            @{ Name = 'a stop that closes at once'; Presses = @('0 deleted 522 404 none'); Fails = '' },
+            @{ Name = 'an unconfirmed stop that was true, then Try Again'; Presses = @($still, '0 alreadyGone 522 522 none'); Fails = '' },
+            @{ Name = 'still opens, though the check saw it closed'; Presses = @('1 unconfirmed 522 522 copy'); CopyBefore = 522; Fails = '*still opens, and this check had not seen it open*' },
+            @{ Name = 'could not check'; Presses = @('1 unconfirmed 522 522 none'); Fails = 'Stop Sharing could not check*' },
+            @{ Name = 'plans that never close'; Presses = @($still, $still, $still, $still); Fails = 'the plans were still open after Stop Sharing and 3 Try Agains' },
+            @{ Name = 'a refused stop'; Presses = @('1 failed 522 522 none'); Fails = 'Stop Sharing failed*' },
+            @{ Name = 'stopped while a copy still opens'; Presses = @('0 deleted 522 200 none'); Fails = 'Stop Sharing said stopped while an address still answered with the plans*' },
+            @{ Name = 'an address that opens again after stopped'; Presses = @('0 deleted 522 404 none'); Later = (@('522||') * 24) + @('401||', '522||'); Fails = '*answered with the plans again*' },
+            @{ Name = 'unconfirmed, and the marker does not say stopping'; Presses = @($still); StateAfter = 'shared'; Fails = '*did not keep the year''s marker as stopping' },
+            @{ Name = 'stopped, and the marker left behind'; Presses = @('0 deleted 522 404 none'); KeepsMarker = $true; Fails = 'Stop Sharing said stopped and left the year''s marker' },
+            @{ Name = 'no copy listed'; Presses = @('0 deleted 522 404 none'); Listed = '{"result": []}'; Fails = 'Cloudflare listed no copy of the plans*' }
+        )
+        $script:PlansMarker = Join-Path $st 'plans-2099.json'
+        $script:PlansName = 'plans'
+        $number = 0
+        foreach ($stop in $stops) {
+            $number++
+            $script:StopCase = "stop$number"; $script:Pressed = 0; $script:Presses = $stop.Presses; $script:Later = $stop.Later
+            $script:KeepsMarker = [bool]$stop.KeepsMarker; $script:StateAfter = if ($stop.StateAfter) { $stop.StateAfter } else { 'stopping' }
+            $script:PlansUrl = "$plansBase/stop$number/main/"
+            $script:ApiAsked = 0; $script:ApiSays = @($(if ($stop.Listed) { $stop.Listed } else { '{"result": [{"url": "' + "$plansBase/stop$number/copy" + '"}]}' }))
+            Set-PlansStub "stop${number}_main" @('200||')
+            Set-PlansStub "stop${number}_copy" @("$(if ($stop.CopyBefore) { $stop.CopyBefore } else { 200 })||")
+            [IO.File]::WriteAllText($script:PlansMarker, '{"state": "shared"}', $noBom)
+            $case = Measure-Case { Invoke-PlansStopLeg }
+            $said = $case.Failures -join ' | '
+            if ($stop.Fails) {
+                if (@($case.Failures | Where-Object { $_ -like $stop.Fails }).Count -gt 0) { Ok "$($stop.Name): fails, and says so" } else { No "$($stop.Name): did not fail as it should, failed: $said" }
+            } elseif ($case.Failures.Count -eq 0 -and $script:Pressed -eq $stop.Presses.Count) { Ok "$($stop.Name): passes" }
+            else { No "$($stop.Name): $($script:Pressed) press(es), failed: $said" }
+        }
+
+        # What the leg borrows, put back: a planning folder and a marker of the
+        # course's own, by this run and by the run after one killed outright;
+        # and a course that had neither.
+        $script:ApiSays = @('{"success": true}'); $script:ApiAsked = 0
+        foreach ($kind in 'the same run', 'the next run', 'a course with none') {
+            $borrowed = Join-Path $st ("borrow-" + $kind.Replace(' ', '-'))
+            $script:PlansDir = Join-Path $borrowed '.internal\planning'
+            $script:PlansMarker = Join-Path $borrowed '.cloudflare_sites\plans-2099.json'
+            $script:PlansSentinel = Join-Path $borrowed 'sentinel.json'
+            New-Item -ItemType Directory -Force -Path $borrowed | Out-Null
+            $own = $kind -ne 'a course with none'
+            if ($own) {
+                New-Item -ItemType Directory -Force -Path $script:PlansDir, (Split-Path -Parent $script:PlansMarker) | Out-Null
+                [IO.File]::WriteAllText((Join-Path $script:PlansDir 'own.txt'), 'own', $noBom)
+                [IO.File]::WriteAllText($script:PlansMarker, '{"name": "own"}', $noBom)
+            }
+            Hide-PlansState
+            New-Item -ItemType Directory -Force -Path $script:PlansDir, (Split-Path -Parent $script:PlansMarker) | Out-Null
+            [IO.File]::WriteAllText((Join-Path $script:PlansDir 'borrowed.txt'), 'x', $noBom)
+            [IO.File]::WriteAllText($script:PlansMarker, '{"name": "ics3u-plans-2099-x"}', $noBom)
+            if ($kind -eq 'the next run') { $script:PlansState = $null }
+            $script:Measured = @()
+            Restore-PlansState
+            $back = if ($own) {
+                (Test-Path -LiteralPath (Join-Path $script:PlansDir 'own.txt')) -and -not (Test-Path -LiteralPath (Join-Path $script:PlansDir 'borrowed.txt')) -and
+                    [IO.File]::ReadAllText($script:PlansMarker) -ceq '{"name": "own"}'
+            } else { @(Get-ChildItem -LiteralPath $borrowed -Force).Count -eq 0 }
+            if ($back -and -not (Test-Path -LiteralPath $script:PlansSentinel) -and ($script:Measured -join '') -like '*ics3u-plans-2099-x: left by the leg, and DELETED') { Ok "put back by ${kind}: everything the leg borrowed, and its own site deleted" }
+            else { No "put back by ${kind}: not as it was ($($script:Measured -join ' | '))" }
+        }
+        $script:Measured = @()
+        Stop-Stub
     } finally {
+        Stop-PlansWatch
         Stop-Stub
         Remove-Item -LiteralPath $st -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -1368,6 +2062,16 @@ $haveNetlify = Has-Credential 'containerized-quartz-netlify'
 $haveCloudflare = (Has-Credential 'containerized-quartz-cloudflare') -and (Has-Credential 'containerized-quartz-cloudflare-account')
 if ($haveNetlify) { Ok "Netlify credentials present" } else { Skipped "no Netlify credentials - those cases will be skipped, not failed" }
 if ($haveCloudflare) { Ok "Cloudflare credentials present" } else { Skipped "no Cloudflare credentials - those cases will be skipped, not failed" }
+
+# The unit plans leg's names, and what a run killed half way through it left.
+$plansReady = $false
+if ($haveCloudflare) {
+    $plansReady = Initialize-Plans
+    if ($plansReady -and (Test-Path -LiteralPath $script:PlansSentinel)) {
+        Restore-PlansState
+        Ok "a run before this one was stopped half way through sharing unit plans: what it borrowed was put back first"
+    }
+}
 
 # PtyDriver, which is what answers the launcher's questions.
 #
@@ -2118,6 +2822,132 @@ if ($haveCloudflare) {
     Check-DeployedAgainUnchanged "Cloudflare" "cloudflare"
 } else { Skipped "Cloudflare Pages (no credentials)" }
 
+# ------------------------------------------- sharing unit plans (#709, #824)
+# verify-deploy.sh's leg, in its order and its words (the functions are above
+# the self-test). documentation/07-deployment.md -> "Sharing a unit plan (#709)"
+# says why each check is here.
+Hdr "Sharing unit plans - Cloudflare Pages (#709)"
+$plansKept = if ($haveCloudflare -and $plansReady) { Get-PlansCredential } else { '' }
+if (-not $haveCloudflare) {
+    $script:PlansLeg = 'DID NOT RUN (no Cloudflare credentials)'
+    Skipped "unit plans (no Cloudflare credentials)"
+} elseif (-not $plansReady) {
+    $script:PlansLeg = 'DID NOT RUN (what it needs from deploy.ps1 was not found there)'
+    No "unit plans: how deploy.ps1 names a folder or keeps a password was not found in it, so the leg could not run"
+} elseif ($plansKept -ceq 'no answer') {
+    $script:PlansLeg = 'DID NOT RUN (Credential Manager did not say whether a username and password are kept already)'
+    No "unit plans: Credential Manager did not say whether this folder already keeps a username and password for $Course's plans, so nothing was shared"
+} elseif ($plansKept -cne 'none') {
+    $script:PlansLeg = 'DID NOT RUN (this folder already keeps a username and password for the plans)'
+    Skipped "unit plans: this folder already keeps a username and password for $Course's plans, which this run will not read or replace"
+} else {
+    $script:PlansLeg = 'DID NOT RUN to its end (its failures say why)'
+    $hidden = $true
+    try { Hide-PlansState } catch { $hidden = $false; No "unit plans: the course's own planning folder could not be set aside, so nothing was shared: $($_.Exception.Message)" }
+    if ($hidden) {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:PlansDir) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'support\agent_guidance\skills\plantoir-unit-planning\template') -Destination $script:PlansDir -Recurse
+        $pdfs = Join-Path $script:PlansDir 'unit\pdfs'
+        New-Item -ItemType Directory -Force -Path $pdfs | Out-Null
+        Write-Utf8NoBom (Join-Path $pdfs 'Quiz 1, Part A.pdf') "%PDF-1.4 invented quiz`n"
+        Write-Utf8NoBom (Join-Path $pdfs 'Quiz 1 - Solutions.pdf') "%PDF-1.4 invented answer key`n"
+        # Written down before it is kept, so a run killed between leaves nothing.
+        $script:PlansState.stored = $true
+        Write-PlansSentinel
+        $first = "$($script:PlansUser):$($script:PlansPass)"
+        $second = "$($script:PlansUser):$($script:PlansPass2)"
+        if (-not [CredApi]::WriteSecret($script:PlansTarget, $env:USERNAME, $first)) { No "the unit plans' test username and password could not be kept in Credential Manager" }
+
+        # 1. Open.
+        $share = Invoke-PlansShare (Join-Path $work 'plans-open.log')
+        if ($share.ExitCode -eq 0) { Ok "an open share exited 0" } else { No "an open share failed" }
+        $script:PlansName = [string](@(Get-PlansMarkerValue 'name') | Select-Object -First 1)
+        $script:PlansUrl = [string](@(Get-PlansMarkerValue 'address') | Select-Object -First 1)
+        if (-not $script:PlansUrl) {
+            No "the open share wrote no address into its marker"
+        } else {
+            $url = $script:PlansUrl
+            $quiz = 'unit/pdfs/Quiz%201%2C%20Part%20A.pdf'
+            $key = 'unit/pdfs/Quiz%201%20-%20Solutions.pdf'
+            Expect-Plans "open: the list of plans" 200 $url
+            Expect-Plans "open: a unit's plan" 200 "${url}unit/"
+            Expect-Plans "open: a PDF with a space and a comma" 200 "$url$quiz"
+            Expect-Plans "open: the answer key, left out" 404 "$url$key"
+            Expect-Plans "open: a missing path" 404 "${url}no-such-page"
+            Expect-Plans "open: /_worker.js" 404 "${url}_worker.js"
+            Expect-PlansHeader "open: X-Robots-Tag is sent" "open: no X-Robots-Tag" 'x-robots-tag' 'noindex, nofollow' @($url)
+            # Each share's worker names itself on every answer, which is how the
+            # share's own proof tells its deployment from the one before (#709 M1).
+            Expect-PlansHeader "open: every answer carries the share's own id" "open: an answer without the share's own id" 'x-plantoir-share' '' @($url, "${url}no-such-page")
+            $script:PlansShareOpen = $script:PlansSeen
+            if (Test-PlansFact "robots.txt" { Test-PlansRobotsTwoLines }) { Ok "open: robots.txt is the two lines" } else { No "open: robots.txt is not the two lines" }
+            if (Test-PlansFact "fail_open" { Test-PlansFailClosed }) { Ok "fail_open is false on both environments" } else { No "fail_open is not false on both environments" }
+            # The deployment's OWN address (eight hex characters before the
+            # project), not the main one the share line prints after it. A new
+            # project's need their certificate first (about 135 s on the mac),
+            # or "the old address no longer answers" below would pass for the
+            # wrong reason: 60 asks, 5 s apart.
+            $oldCopy = [regex]::Matches([string]$share.Log, 'https://[0-9a-f]{8}\.[a-z0-9-]+\.pages\.dev') | Select-Object -Last 1
+            $oldCopy = if ($oldCopy) { "$($oldCopy.Value)/" } else { '' }
+            $answered = $false
+            if ($oldCopy) {
+                foreach ($ask in 1..60) {
+                    if ((Get-PlansStatus $oldCopy) -eq 200) { $answered = $true; break }
+                    Start-Sleep -Seconds 5
+                }
+            }
+            if ($answered) { Ok "the first deployment's own address answers before the protected share" }
+            else { No "the first deployment's own address never answered, so the old-copy check below proves nothing" }
+
+            # 2. Protected.
+            $share = Invoke-PlansShare (Join-Path $work 'plans-protect.log') @('--protect')
+            if ($share.ExitCode -eq 0) { Ok "a protected share exited 0" } else { No "a protected share failed" }
+            foreach ($path in '', 'unit/', $quiz, 'no-such-page', '_worker.js') {
+                Expect-Plans "protected: /$path without the password" 401 "$url$path"
+                Expect-Plans "protected: /$path with a wrong password" 401 "$url$path" "$($script:PlansUser):wrong-password"
+            }
+            Expect-PlansHeader "protected: the 401 comes from the new share's deployment" "protected: the 401 does not carry the new share's id" 'x-plantoir-share' "!$($script:PlansShareOpen)" @($url)
+            Expect-Plans "protected: the list of plans with the password" 200 $url $first
+            Expect-Plans "protected: the answer key, included" 200 "$url$key" $first
+            Expect-Plans "protected: /_worker.js with the password" 404 "${url}_worker.js" $first
+            # Asked once, on purpose: the share has said the old copies are
+            # closed, and waiting here would hide one that was still open.
+            if (-not $oldCopy -or (Get-PlansStatus $oldCopy) -ne 200) { Ok "the old open deployment's own address no longer answers 200" }
+            else { No "the OLD OPEN DEPLOYMENT still answers 200 without a password" }
+            if (Test-PlansFact "one deployment left" { Test-PlansOneDeployment }) { Ok "exactly one deployment is left" } else { No "older deployments were left" }
+
+            # 3. Sticky.
+            $share = Invoke-PlansShare (Join-Path $work 'plans-again.log')
+            if ($share.ExitCode -eq 0) { Ok "a share with no flag exited 0" } else { No "a share with no flag failed" }
+            Expect-Plans "a share with no flag is still protected" 401 $url
+
+            # 4. A new password.
+            if (-not [CredApi]::WriteSecret($script:PlansTarget, $env:USERNAME, $second)) { No "the unit plans' second test password could not be kept in Credential Manager" }
+            $share = Invoke-PlansShare (Join-Path $work 'plans-new-password.log') @('--protect')
+            if ($share.ExitCode -eq 0) { Ok "a share with a new password exited 0" } else { No "a share with a new password failed" }
+            Expect-Plans "the old password" 401 $url $first
+            Expect-Plans "the new password" 200 $url $second
+
+            # 5. Open again.
+            $share = Invoke-PlansShare (Join-Path $work 'plans-open-again.log') @('--remove-password')
+            if ($share.ExitCode -eq 0) { Ok "Remove Password exited 0" } else { No "Remove Password failed" }
+            Expect-Plans "open again: the list of plans" 200 $url
+            Expect-Plans "open again: the answer key colleagues opened with the password" 404 "$url$key"
+            $plansKept = Get-PlansCredential
+            if ($plansKept -ceq 'kept') { No "Remove Password left the Credential Manager item" }
+            elseif ($plansKept -cne 'none') { No "Credential Manager did not say whether Remove Password removed its item" }
+            else { Ok "Remove Password removed the Credential Manager item"; $script:PlansState.stored = $false; Write-PlansSentinel }
+            if ([string](@(Get-PlansMarkerValue 'address') | Select-Object -First 1) -ceq $url) { Ok "the address did not change" } else { No "the address changed" }
+
+            # 6. Stop sharing. Gone already: nothing is left to delete.
+            if ((Invoke-PlansStopLeg) -and -not (Test-Path -LiteralPath $script:PlansMarker)) { $script:PlansName = '' }
+            $script:PlansLeg = 'RAN'
+        }
+        $first = $null; $second = $null
+    }
+    Restore-PlansState
+}
+
 # ------------------------------------------------------------- the pairings
 # Run as the APP runs them: the primary first, then each additional, one
 # launcher call apiece, each NAMING its destination (MultiDestinationDeployRunner
@@ -2224,12 +3054,14 @@ Write-Host "  logs: $work"
 if ($script:Fail -gt 0) {
     Write-Host "  Failures:" -ForegroundColor Red
     foreach ($f in $script:Failures) { Write-Host "    - $f" -ForegroundColor Red }
-    exit 1
 }
+$shared = Write-PlansLeg
+if ($script:Fail -gt 0 -or -not $shared) { exit 1 }
 exit 0
 
 }
 finally {
+    if ($script:PlansState) { Restore-PlansState }
     Restore-FirstPublishState
     Restore-Config
     Restore-Stylesheet
@@ -2249,6 +3081,7 @@ finally {
         Write-Host ""
         Write-Host "THIS RUN DID NOT FINISH - it stopped before the Result block." -ForegroundColor Red
         Write-Host "Whatever it printed above, the publishing path is NOT verified." -ForegroundColor Red
+        [void](Write-PlansLeg)
         exit 1
     }
 }

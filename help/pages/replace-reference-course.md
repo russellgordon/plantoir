@@ -25,8 +25,8 @@ You bring in a course for reference, and that school year or group already has o
 
 The question opens when you press the button that brings the course in. This happens in three places:
 
-- the sheet that {{menu:courseKeepACopyForReference}} opens;
-- the sheet that {{menu:fileImportCoursesForReference}} opens, when it holds one course;
+- the {{sheet}} that {{menu:courseKeepACopyForReference}} opens;
+- the {{sheet}} that {{menu:fileImportCoursesForReference}} opens, when it holds one course;
 - {{control:newCourseOrClub}}, when the course is being made for reference.
 
 ## Steps

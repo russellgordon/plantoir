@@ -87,6 +87,13 @@ nonisolated enum HelperPrograms {
     /// `contracts/shared-rules.json` → `workLeases.launcherLeases`.
     static let leasesHeldByVariable: String = "PLANTOIR_LEASES_HELD_BY"
 
+    /// The variable that tells a script this app is running it (#1019), so
+    /// it names each question on a `PLANTOIR_QUESTION:` line, and stops at
+    /// one the app has no sheet for instead of waiting for an answer nobody
+    /// can type. `contracts/app-rules.json` → `scriptQuestions`.
+    static let runByAppVariable: String = "PLANTOIR_RUN_BY_APP"
+    static let runByAppValue: String = "1"
+
     // MARK: - Functions
 
     /// `~/Library/Application Support/Plantoir/tools/bin` — the folder the
@@ -184,6 +191,7 @@ nonisolated enum HelperPrograms {
         result["PATH"] = pathValue(inheriting: inherited["PATH"], inHomeFolder: homeFolder)
         result[trailFolderVariable] = trailFolder.path
         result[leasesHeldByVariable] = String(leaseHolder)
+        result[runByAppVariable] = runByAppValue
         if let bundledHelpers {
             result[bundledHelpersVariable] = bundledHelpers.path
         } else {

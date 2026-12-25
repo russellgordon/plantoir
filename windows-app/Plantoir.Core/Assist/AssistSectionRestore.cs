@@ -29,9 +29,8 @@ public static class AssistSectionRestore
         "This conversation hasn't changed anything yet, so there is nothing to put back.";
     public const string NoWorkingFolder =
         "Plantoir cannot find the working folder these courses live in.";
-    /// <summary>The backup named as <see cref="Plantoir.Core.Models.BackupItem.NameAsShown"/> gives it (#912 W11b).</summary>
-    public static string UnreadableBackup(string name) =>
-        $"The copy saved for this conversation ({Plantoir.Core.Models.BackupItem.NameAsShown(name)}) could not be read.";
+    /// <summary>The backup named by when it was made, never by its file (ruling 223.3).</summary>
+    public static string UnreadableBackup(string name) => AssistWording.BackupCouldNotBeRead(name);
 
     /// <summary>Whether Restore Section N… waits for a long change of the course: a rename, or a whole-course restore (the mac's <c>waitsForARename</c> and u7-23's <c>waitsForAWholeCourseRestore</c>; #899 Win-37).</summary>
     /// <remarks>Disables the button before the click (#899 W8b-19b2); <see cref="Restore"/>'s refusal stays as the backstop.</remarks>

@@ -42,7 +42,7 @@ A section that deploys to Netlify or Cloudflare Pages must have been deployed th
 ## Schedule the deploy
 
 1. In the sidebar, select the section.
-2. Choose {{menu:scheduleDeploy}} from the menu bar, or right-click the section in the sidebar and choose the same command. A sheet titled {{control:scheduleADeploy}} opens. The command is greyed in the menu bar when the section already has a deploy scheduled: see the part on changing the time, below.
+2. Choose {{menu:scheduleDeploy}} from the menu bar, or right-click the section in the sidebar and choose the same command. A {{sheet}} titled {{control:scheduleADeploy}} opens. The command is greyed in the menu bar when the section already has a deploy scheduled: see the part on changing the time, below.
 
 {{mac}}
 3. Set {{control:deployAt}} to the date and time. It starts at 6:30 tomorrow, and it cannot be set in the past.
@@ -67,7 +67,7 @@ On a PC, the dialog says three things:
 {{/windows}}
 
 {{picture:schedule-deploy-1}}
-alt: The Schedule a deploy sheet, with the Deploy at date and time, the plan under it, and the Schedule button.
+alt: The Schedule a deploy {{sheet}}, with the Deploy at date and time, the plan under it, and the Schedule button.
 
 {{mac}}
 5. Press {{control:scheduleButton}}. The first time, macOS asks whether Plantoir may send notifications. Allow them, so that Plantoir can tell you how the deploy went.
@@ -84,7 +84,7 @@ alt: The sidebar with a clock beside one section, and the text that appears when
 
 A section holds one scheduled deploy at a time. To take the schedule back, choose {{menu:editUndo}}.
 
-For a course that deploys to Netlify, the sheet also carries a note about Netlify's monthly allowance. See [Set up Netlify](page:netlify).
+For a course that deploys to Netlify, the {{sheet}} also carries a note about Netlify's monthly allowance. See [Set up Netlify](page:netlify).
 
 ## What happens at the time
 
@@ -112,7 +112,7 @@ A {{machine}} that was off or asleep runs the deploy when it next wakes. You cho
 1. Select the course, and open the {{control:deployingPart}} part of its settings.
 2. Under {{control:howLateSetting}}, choose one day, three days, one week or two weeks. One week is the choice to begin with.
 
-If the {{machine}} wakes later than that, Plantoir cancels the deploy, leaves the website as it was, and tells you so.
+If more time than that has passed, Plantoir cancels the deploy, leaves the website as it was, and tells you so.
 
 ## Remove a scheduled deploy
 
@@ -125,7 +125,7 @@ Plantoir also turns a scheduled deploy off when you remove the section or the co
 
 While a section has a deploy scheduled, it cannot be given a second one. {{menu:scheduleDeploy}} is greyed in the menu bar.
 
-1. Select the section and choose {{menu:changeDeployTime}} from the menu bar. The command is also in the menu that opens when you right-click the section. The {{control:scheduleADeploy}} sheet opens, set to the time the deploy has now.
+1. Select the section and choose {{menu:changeDeployTime}} from the menu bar. The command is also in the menu that opens when you right-click the section. The {{control:scheduleADeploy}} {{sheet}} opens, set to the time the deploy has now.
 
 2. Set {{control:deployAt}} to the new date and time.
 

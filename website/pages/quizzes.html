@@ -1,37 +1,36 @@
 ---
 title: Quizzes — Plantoir
-description: Questions students answer and check for themselves on the class website, with your explanation, in any subject. Their answers never leave their browser.
+description: Questions students answer and check for themselves on the class website, in any subject. Their answers stay in their own browser.
 nav_label: Quizzes
 ---
 
 <div class="page-head">
   <h1>Quizzes</h1>
-  <p class="standfirst">Questions students check for themselves, in any subject. They answer on the class website, see at once whether they were right and why, and try again. Their answers are never recorded or sent anywhere. Type a quiz yourself in a few lines, or <a href="#ask">ask Claude or Codex</a> to write one: Plantoir teaches them how.</p>
+  <p class="standfirst">A page can hold questions that students answer and check for themselves, in any subject. After checking, a student sees whether the answer was right, and your explanation. A student's answers stay in that student's browser.</p>
 </div>
 
 <hr class="rule">
 
 <section id="as-learning">
   <h2>Assessment as learning</h2>
-  <p>Growing Success describes assessment <em>as</em> learning: students monitor their own learning, use feedback to decide their next step, and set their own goals. A quiz on a Plantoir page gives students that feedback, and only to them. A student answers, presses <strong>Check</strong>, reads your explanation — right or wrong — and tries again. Each page keeps a score in the student's own browser, with <strong>Start again</strong>.</p>
-  <p>Nothing a student answers leaves their browser. You don't see it, Plantoir doesn't keep it, and it is never a mark.</p>
+  <p>Growing Success describes assessment <em>as</em> learning: students monitor their own learning, use feedback to decide their next step, and set their own goals. A quiz on a class website gives a student that feedback. The student answers, presses <strong>Check</strong>, reads your explanation, and can try again. Each page keeps a score in the student's own browser, with <strong>Start again</strong>.</p>
+  <p>Nothing a student answers leaves the student's browser. You do not see it, Plantoir does not keep it, and it is not a mark.</p>
   {{availability:quizzes}}
 </section>
 
 <hr class="rule">
 
 <section id="two-ways">
-  <h2>Type it, or ask for it</h2>
-  <p>A quiz is a few lines of plain text on the page: a <code>[!quiz]</code> callout holding the question, its choices or its answer, and your explanation. You can type one yourself in Obsidian, as the examples below show, with nothing to set up.</p>
-  <p>Or ask. Plantoir writes its guidance for quizzes into your working folder as a skill, and keeps it up to date, so Claude Code or Codex started there already knows every kind of question, how answers are checked, and what a good explanation says. Asked for "a 5-question check on this page", it writes the quiz, answers and all, and Plantoir checks every question when the site builds. <a href="#ask">How that went, below.</a></p>
-  <p>Each example that follows is a page from a sample course, shown as students see it after they press Check. For mathematics and chemistry, the text you type is shown above the picture.</p>
+  <h2>How a quiz is written</h2>
+  <p>A quiz is a few lines of text on the page: a <code>[!quiz]</code> callout that holds the question, its choices or its answer, and your explanation. You type it in Obsidian. Plantoir checks every question when it builds the website.</p>
+  <p>Each example below is a page from a sample course, shown as students see it after they press Check. For mathematics and chemistry, the text you type is above the picture.</p>
 </section>
 
 <hr class="rule">
 
 <section id="mathematics">
-  <h2>Mathematics: read the graph</h2>
-  <p>A graph, a picture or a formula works in a question, a choice or an explanation. This one asks students to read a root off the graph of a cubic.</p>
+  <h2>Mathematics: reading a graph</h2>
+  <p>A graph, a picture or a formula can go in a question, a choice or an explanation. This question asks students to read a root from the graph of a cubic.</p>
   <h4 class="label">What you type</h4>
   <pre class="fence"><code>&gt; [!quiz] The graph shows $f(x) = x^3 - 3x + 1$. Estimate the root between 0 and 1 from the graph: $x \approx$ `____`
 &gt; ```functionplot
@@ -50,15 +49,15 @@ nav_label: Quizzes
 &gt; &gt; signs pins it down: $f(0.34) \approx 0.019 &gt; 0$ and
 &gt; &gt; $f(0.35) \approx -0.007 &lt; 0$, so the root is $x \approx 0.347$.</code></pre>
   <h4 class="label">What students get</h4>
-  <p>The graph in the question, which students can drag, and a blank to type into. <code>0.35 ± 0.06</code> accepts anything from 0.29 to 0.41, so a fair reading of the graph is right, and the explanation shows how to pin the root down:</p>
+  <p>The graph in the question, which students can drag, and a blank to type in. <code>0.35 ± 0.06</code> accepts any answer from 0.29 to 0.41. The explanation shows how to find the root more exactly.</p>
   {{shot:quiz-math}}
 </section>
 
 <hr class="rule">
 
 <section id="chemistry">
-  <h2>Chemistry: work it through</h2>
-  <p>Reactions are written as you write them elsewhere on the site, <code>\ce{…}</code> and all. A question can have more than one blank, each with its own answer.</p>
+  <h2>Chemistry: a calculation with two blanks</h2>
+  <p>Reactions are written with <code>\ce{…}</code>, as on any other page. A question can have more than one blank, each with its own answer.</p>
   <h4 class="label">What you type</h4>
   <pre class="fence"><code>&gt; [!quiz] Propane burns in plenty of oxygen: $\ce{C3H8(g) + 5O2(g) -&gt; 3CO2(g) + 4H2O(g)}$. Burning 4.40 g of propane uses `____` mol of propane and makes `____` g of carbon dioxide.
 &gt; &gt; [!answer]-
@@ -73,25 +72,25 @@ nav_label: Quizzes
 &gt; &gt; which rounds to 13.2 g of carbon dioxide. An answer of 4.39 g skipped
 &gt; &gt; the middle step.</code></pre>
   <h4 class="label">What students get</h4>
-  <p>Each blank is marked on its own. A student who skips the mole ratio sees which number went wrong, and the explanation says why. Write the unit beside each blank, so students type only the number:</p>
+  <p>Each blank is marked separately. A student who skips the mole ratio sees which number is wrong, and the explanation says why. Write the unit beside each blank, so that students type only the number.</p>
   {{shot:quiz-chemistry}}
 </section>
 
 <hr class="rule">
 
 <section id="english">
-  <h2>English: read the passage closely</h2>
-  <p>The passage sits on the page above the questions, as it would on a test. Tick two or more choices and the question becomes select all that apply: a student is right only with every right choice and no other.</p>
+  <h2>English: questions on a passage</h2>
+  <p>The passage is on the page above the questions. When two or more choices are ticked as right, the question becomes select all that apply: a student is right only with every right choice and no other.</p>
   {{shot:quiz-english}}
 </section>
 
 <hr class="rule">
 
 <section id="computer-science">
-  <h2>Computer science: read it, run it, then answer</h2>
-  <p>Code in a question is highlighted as it is anywhere else on the site:</p>
+  <h2>Computer science: code in a question</h2>
+  <p>Code in a question is highlighted as it is on any other page:</p>
   {{shot:code-quiz}}
-  <p>A program in a question can run on the page, Python or Swift (the page needs <code>codeRunner: true</code>; see <a href="{{up}}code/#python">Code</a>). Students run it, read what it prints, and answer. After the last question comes the page's score, and <strong>Start again</strong>:</p>
+  <p>A program in a question can run on the page, in Python or Swift. The page needs <code>codeRunner: true</code>: see <a href="{{up}}code/#python">Code</a>. Students run the program, read what it prints, and answer. After the last question, the page shows its score and <strong>Start again</strong>:</p>
   {{shot:quiz-code-run}}
 </section>
 
@@ -102,21 +101,20 @@ nav_label: Quizzes
   <ul class="plain">
     <li><strong>Multiple choice</strong>: tick the right choice with <code>[x]</code>. Tick two or more and it becomes <strong>select all that apply</strong>.</li>
     <li><strong>Short answer</strong> and <strong>fill in the blank</strong>: an <code>[!answer]</code> callout inside the quiz, with each accepted answer separated by <code> | </code>. Write a blank as <code>`____`</code>.</li>
-    <li>Numbers are checked by value, so <code>0.5</code> also accepts <code>1/2</code>; <code>3.14 ± 0.01</code> accepts anything in between. Capitals and extra spaces don't count against a student.</li>
+    <li>Numbers are checked by value, so <code>0.5</code> also accepts <code>1/2</code>, and <code>3.14 ± 0.01</code> accepts anything in between. Capital letters and extra spaces are ignored.</li>
     <li><code>[!explain]</code> inside the quiz is shown after the student checks or shows the answer. <code>[!quiz|shuffle]</code> mixes the choices each time the page loads.</li>
     <li>Graphs, pictures and runnable code work inside a question, a choice and an explanation.</li>
   </ul>
-  <p>Each page keeps a score in the student's browser — right on the first try — with <strong>Start again</strong>. On paper a quiz prints its questions only. In Obsidian you see it all, ticks and answers included: your answer key. A quiz that can't be checked shows its question with a line saying so, and Plantoir tells you the page and the line.</p>
+  <p>Each page keeps a score in the student's browser, counting the questions answered right on the first try, with <strong>Start again</strong>. On paper a quiz prints its questions only. In Obsidian you see all of it, with the ticks and the answers. A quiz that cannot be checked shows its question with a line saying so, and Plantoir tells you the page and the line.</p>
   {{availability:quizzes}}
 </section>
 
 <hr class="rule">
 
 <section id="ask">
-  <h2>Asking Claude or Codex</h2>
-  <p>The quiz skill Plantoir keeps in your working folder is what Claude Code or Codex reads. There is nothing to install or paste.</p>
-  <p>Asked, in a working folder holding an MCV4U course, something like:</p>
+  <h2>With an assistant (optional)</h2>
+  <p>A quiz can be typed by hand, as shown. Plantoir also keeps a guide for quizzes in your working folder. An outside assistant opened from Plantoir (GitHub Copilot, Claude or Codex) reads it before it starts. Plantoir needs no assistant: see <a href="{{up}}features/#outside-assistants">Features</a>.</p>
+  <p>Claude Code was asked this, in a copy of the folder that holds the MCV4U example course:</p>
   <pre class="fence ask"><code>Add a 5-question check to the page "courses/MCV4U/Concepts/Curve Sketching.md".</code></pre>
-  <p>Claude Code, asked exactly that in a copy of the demo folder, read its quiz guidance and wrote five <code>[!quiz]</code> callouts of different kinds — multiple choice, select all that apply, short answer, two blanks to fill, and a choice between three graphs, shuffled — each with its answer and an explanation. Plantoir found nothing to fix in any of them.</p>
-  <p>Open either from a course's menu with <a href="{{up}}features/#bring-your-own">Revise With ▸ Claude… or Codex…</a>, which starts it in your working folder.</p>
+  <p>It wrote five <code>[!quiz]</code> callouts of different kinds: multiple choice, select all that apply, short answer, two blanks to fill, and a choice between three graphs, shuffled. Each had its answer and an explanation. Plantoir's check of the questions found nothing to fix.</p>
 </section>

@@ -30,11 +30,11 @@ The list is made each time the section is previewed or deployed. It holds only t
 
 ## Steps
 
-1. Read the list. The sheet says:
+1. Read the list. The {{sheet}} says:
    {{say:shared-rules#linksChecklist.wording.intro}}
 
 {{picture:links-checklist-1}}
-alt: The Links to Hidden Pages sheet, its pages in groups with a tick box beside each.
+alt: The Links to Hidden Pages {{sheet}}, its pages in groups with a tick box beside each.
 
 2. Look at each group. There may be up to three:
    - {{control:linksUsedByAClass}}
@@ -44,7 +44,7 @@ alt: The Links to Hidden Pages sheet, its pages in groups with a tick box beside
 4. Tick the pages to publish, and untick the ones to leave hidden. A ticked box always means the page is included.
 
 {{picture:links-checklist-2}}
-alt: The Links to Hidden Pages sheet, with its two notes, the Not Now button and the Publish button.
+alt: The Links to Hidden Pages {{sheet}}, with its two notes, the Not Now button and the Publish button.
 
 5. Press the Publish button, which names the number of pages it will publish. Or press {{control:linksNotNow}} to publish nothing.
 6. Deploy the section when you want students to see the pages. See [Deploy a section](page:deploy).
@@ -58,7 +58,7 @@ alt: The Links to Hidden Pages sheet, with its two notes, the Not Now button and
 
 ## What Publish does, and does not do
 
-Publish marks the ticked pages as published for this section. Two notes on the sheet say what it leaves alone:
+Publish marks the ticked pages as published for this section. Two notes on the {{sheet}} say what it leaves alone:
 
 {{say:shared-rules#linksChecklist.wording.frontPageStaysPut}}
 
@@ -73,8 +73,8 @@ Publish removes the line at the top of the section's page. {{control:linksNotNow
 
 ## If it does not work
 
-- **The sheet says pages have changed since the section was last previewed or deployed.** Preview the section, then choose the command again.
+- **The {{sheet}} says pages have changed since the section was last previewed or deployed.** Preview the section, then choose the command again.
 - **The Publish button is greyed.** No page is ticked.
-- **The sheet says the course is being deployed.** Try again when the deploy has finished.
-- **The sheet says the pages have all been published or removed.** There is nothing left to do.
+- **The {{sheet}} says the course is being deployed.** Try again when the deploy has finished.
+- **The {{sheet}} says the pages have all been published or removed.** There is nothing left to do.
 - **A page was left as it is.** It changed after the list was made. Preview the section again and look at the new list.

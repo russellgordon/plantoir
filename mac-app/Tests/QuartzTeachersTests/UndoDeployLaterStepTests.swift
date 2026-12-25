@@ -371,4 +371,57 @@ final class UndoDeployLaterStepTests: XCTestCase {
         XCTAssertNil(steps.first?.ops.first?.valueBefore)
         XCTAssertNil(steps.last?.ops.first?.valueAfter)
     }
+
+    // MARK: - By the app's own places (#1180)
+
+    /// Setting a deploy for later, then cancelling it, each undone and
+    /// redone through the Edit menu's own places and each stopped before its
+    /// closing line and settled as the app's launch settles it: the job is
+    /// as the step says, byte for byte. MUST FAIL with those places unable
+    /// to read a deploy set for later.
+    func testByTheAppsOwnPlacesASetAndACancelAreUndoneRedoneAndRecovered() async throws {
+        UndoScheduledDeploys.runnerOverride.value = FakeLaunchControl()
+        defer {
+            UndoScheduledDeploys.runnerOverride.value = nil
+            UndoKillPoints.hook = nil
+        }
+        let menu: UndoMovePlaces = UndoMovePlaces(website: FakeWebsiteHost())
+        let workingRoot: URL = root
+        let nextLaunch: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        let course: Course = try course()
+        for cancelling in [false, true] {
+            let seq: Int = cancelling ? 2 : 1
+            UndoKillPoints.hook = { point in point == .beforeApplied }
+            if cancelling {
+                _ = cancel()
+            } else {
+                _ = set(course, at: ahead(days: 3))
+            }
+            UndoKillPoints.hook = nil
+            await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+            let made: UndoStep = try XCTUnwrap(steps().last)
+            let before: UndoJSON? = made.ops.first?.valueBefore
+            let after: UndoJSON? = made.ops.first?.valueAfter
+            XCTAssertNotEqual(before, after)
+            XCTAssertEqual(valueOnDisk(), after, "made, stopped")
+
+            XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }, places: menu), .undone(seq: seq))
+            XCTAssertEqual(valueOnDisk(), before, "undone")
+            XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in workingRoot }, places: menu), .redone(seq: seq))
+            XCTAssertEqual(valueOnDisk(), after, "redone")
+
+            UndoKillPoints.hook = { point in point == .beforeUndone }
+            XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }, places: menu), .stoppedByATest)
+            UndoKillPoints.hook = nil
+            await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+            XCTAssertEqual(valueOnDisk(), before, "the Undo, stopped")
+
+            UndoKillPoints.hook = { point in point == .beforeRedone }
+            XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in workingRoot }, places: menu), .stoppedByATest)
+            UndoKillPoints.hook = nil
+            await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+            XCTAssertEqual(valueOnDisk(), after, "the Redo, stopped")
+            XCTAssertEqual(try journal().read().records[seq]?.phase, .done, "the list is kept")
+        }
+    }
 }

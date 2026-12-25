@@ -21,11 +21,11 @@ Plantoir comes with a finished example course that you can add to your working f
 
 ## Add the example course
 
-1. Choose {{menu:newCourse}} to open the {{control:newCourseOrClub}} sheet.
-2. At the top of the sheet, under {{control:newToThis}}, press {{control:addExampleCourse}}. The sheet shows its progress while the example is copied into your working folder.
+1. Choose {{menu:newCourse}} to open the {{control:newCourseOrClub}} {{sheet}}.
+2. At the top of the {{sheet}}, under {{control:newToThis}}, press {{control:addExampleCourse}}. The {{sheet}} shows its progress while the example is copied into your working folder.
 
 {{picture:example-course-1}}
-alt: The top of the New Course or Club sheet, where the New to this? box holds the Add Example Course button.
+alt: The top of the New Course or Club {{sheet}}, where the New to this? box holds the Add Example Course button.
 
 3. When it has finished, press {{control:wizardClose}}. The example is now in the sidebar, and its Section 1 is selected.
 4. Press {{control:previewButton}}. Section 1's website shows in the window.

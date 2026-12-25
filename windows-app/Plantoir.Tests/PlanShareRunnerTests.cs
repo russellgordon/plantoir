@@ -738,6 +738,26 @@ public sealed class PlanShareRunnerTests : IDisposable
         Assert.False(File.Exists(_before));
     }
 
+    /// <summary>A copy made before #1181 still holds the record: no round runs anything for it (the mac's testARoundRunsNothingForAReferenceCourse).</summary>
+    [Fact]
+    public async Task ARoundRunsNothingForAReferenceCourse()
+    {
+        WriteTheLauncher("exit 9\n");
+        WriteTheRecord("sending");
+        var reference = new Course(Code, _course, CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes("{\"kept_for_reference\": true}")));
+        await OnTheWindow(async _ =>
+        {
+            var tries = new PlanShareLaterTries();
+            int changes = 0;
+            tries.Changed += () => changes++;
+            await tries.Round(_folder, new[] { reference }, "", isTheOpening: true, CancellationToken.None);
+            await tries.Round(_folder, new[] { reference }, "", isTheOpening: false, CancellationToken.None);
+            Assert.Equal(0, changes);
+        });
+        Assert.Empty(Calls());
+        Assert.True(File.Exists(_before));
+    }
+
     /// <summary>Offline there is one every three minutes: the first is on the trail, those after it only once one succeeds.</summary>
     [Fact]
     public async Task ATryAfterAFailedOneIsOnTheTrailOnlyIfItSucceeds()

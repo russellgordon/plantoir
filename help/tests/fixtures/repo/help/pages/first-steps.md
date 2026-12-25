@@ -14,7 +14,7 @@ Open the fixture and look at the window.
 
 1. Choose {{menu:new-course}} to make a course.
 2. Press {{control:send-section}} when it is ready.
-   The sheet closes.
+   The {{sheet}} closes.
 3. Read the notice: {{say:shared-rules#fixtureNotice.wording.finished}}
 
 {{picture:first-steps-1}}

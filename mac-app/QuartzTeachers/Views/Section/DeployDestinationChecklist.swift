@@ -43,8 +43,9 @@ struct DeployDestinationChecklist: View {
 
     static func symbolName(for leg: MultiDestinationDeployRunner.Leg) -> String {
         if leg.isFinished {
-            // A failed leg: the red mark, one per meaning (#994, ruling 221.16).
-            return leg.succeeded ? "checkmark.circle.fill" : StatusColour.blocking.filledSymbolName
+            // A place that failed wears a plain cross, as on Windows; the red
+            // circle is the outcome line's below (ruling 223.14).
+            return leg.succeeded ? "checkmark.circle.fill" : "xmark"
         }
         return leg.runner.isRunning ? "arrow.triangle.2.circlepath.circle.fill" : "circle"
     }
@@ -69,8 +70,9 @@ struct DeployDestinationChecklist: View {
             if leg.succeeded {
                 return AnyShapeStyle(StatusColour.finished.style)
             }
-            // A failed leg is the stopping red (#994).
-            return AnyShapeStyle(StatusColour.blocking.style)
+            // The cross is the colour of ordinary words, as on Windows
+            // (ruling 223.14): its shape says the place failed.
+            return AnyShapeStyle(Color.primary)
         }
         if leg.runner.isRunning {
             return AnyShapeStyle(DeployingSymbolColour.color)

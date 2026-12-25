@@ -34,7 +34,7 @@ final class UndoLaunchRecoveryTests: XCTestCase {
     /// The folders a killed restore was copied into.
     var killedCopies: [URL] = []
 
-    var setAsideHookBefore: (@Sendable (String, Int?, UndoPhase, Int, Int, Bool) -> Void)? = nil
+    var setAsideHookBefore: (@Sendable (String, Int?, UndoPhase, Int, Int, Bool, String) -> Void)? = nil
 
     /// Whether this test put its own set-aside hook in.
     var listenedToTheSetAside: Bool = false
@@ -412,7 +412,7 @@ extension UndoLaunchRecoveryTests {
         let heard: LinesSaid = LinesSaid()
         setAsideHookBefore = UndoTrailHook.setAsideByARestoreLine
         listenedToTheSetAside = true
-        UndoTrailHook.setAsideByARestoreLine = { (course: String, _: Int?, _: UndoPhase, _: Int, _: Int, closed: Bool) in
+        UndoTrailHook.setAsideByARestoreLine = { (course: String, _: Int?, _: UndoPhase, _: Int, _: Int, closed: Bool, _: String) in
             heard.add("\(course) list could be had: \(closed)")
         }
         return heard

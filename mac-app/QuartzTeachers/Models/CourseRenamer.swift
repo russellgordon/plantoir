@@ -220,8 +220,8 @@ enum CourseRenamer {
     /// main actor. From the first claim to the answer the course is claimed
     /// under its old code and its new one (`CourseActivity.beginCourseRename`),
     /// so every other act on it greys or is refused and a quit waits. The
-    /// built website outside the working folder is moved after the step,
-    /// and only if it landed: it is not a step.
+    /// built website outside the working folder is no op of the step, but
+    /// goes with the folder before the step is closed (#1158).
     @discardableResult
     static func rename(
         _ course: Course,
@@ -342,18 +342,10 @@ enum CourseRenamer {
         }
         course.configuration.finishRecord(plannedCode, changeTheCode)
 
-        // The built website lives outside the working folder and is named
-        // after the course CODE, so the folder that just moved carries a link
-        // pointing at the old name. Carried across here rather than left to
-        // `BuildOutputLocation.ensureLink`, whose answer to a link pointing
-        // somewhere else is to start again from nothing — which would throw
-        // away a site that renaming the course never used to cost.
-        BuildOutputLocation.moveBuild(
-            forWorkingFolder: workingFolderURL,
-            fromCourseCode: previousCode,
-            toCourseCode: newCode,
-            renamedCourseDirectory: destinationURL
-        )
+        // The built website, outside the working folder and named after the
+        // course's code, has gone with the folder inside the step
+        // (`BuildOutputLocation.followRenamedCourse`), so a stop never leaves
+        // it under the old code (#1158).
 
         var stopped: [Int] = []
         var unstopped: [Int] = schedules.unreadableSections

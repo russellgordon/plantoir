@@ -2111,7 +2111,8 @@ class ScriptRunner {
             return "Finished"
         }
         // Exit 3 means one thing in both launchers and deploy.py: run with
-        // --non-interactive, it reached a question and refused rather than
+        // --non-interactive, or run by the app at a question the app has no
+        // answer for (#1019), it reached a question and refused rather than
         // wait for an answer nobody could give (#378 — an assistant's deploy
         // from another app, or a deploy set for later).
         if exitCode == 3 {

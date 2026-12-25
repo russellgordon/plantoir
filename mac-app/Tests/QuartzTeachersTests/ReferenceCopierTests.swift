@@ -365,6 +365,27 @@ final class ReferenceCopierTests: XCTestCase {
         XCTAssertNoThrow(try FileManager.default.removeItem(at: secondURL))
     }
 
+    /// A share the teacher cancelled is still the live course's to put back,
+    /// and never the copy's (#1181).
+    func testACopyHasNoShareWaitingAndTheLiveCourseStillDoes() throws {
+        try prepare()
+        let live: Course = try makeLiveCourse()
+        let before: URL = PlanShareBefore.url(courseDirectory: live.directoryURL, year: 2026)
+        try FileManager.default.createDirectory(
+            at: before.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        let record: Data = Data(#"{"phase": "putBack", "cancelled": true, "lookOnceMore": true}"#.utf8)
+        try record.write(to: before)
+        try ReferenceCopier.keepACopy(
+            of: live, named: "ICS3U-2025", schoolYear: 2025,
+            coursesDirectoryURL: coursesDirectoryURL
+        )
+        let frozenURL: URL = coursesDirectoryURL.appendingPathComponent("ICS3U-2025")
+        XCTAssertTrue(PlanShareBefore.all(courseDirectory: frozenURL).isEmpty)
+        XCTAssertEqual(try Data(contentsOf: before), record)
+        XCTAssertEqual(PlanShareLaterTries.yearsDue(live, isTheOpening: true), [2026])
+    }
+
     /// A copy that fails part-way leaves nothing undeletable.
     func testAFailedCopyLeavesNothingBehind() throws {
         try prepare()

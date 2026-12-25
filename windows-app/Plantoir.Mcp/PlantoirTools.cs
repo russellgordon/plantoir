@@ -2374,10 +2374,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // class on tomorrow", which is not a date anybody can check
             // against their timetable a week later.
             return result.Succeeded
-                // In the course's noun, the mac's publishedTheClassOn(noun:) (#1027 review 3, M1).
+                // In the course's noun (#1027 review 3, M1), counting the day's
+                // classes this published (ruling 223.13): the mac's
+                // publishedTheClassesOn(count:noun:).
                 ? Answering(workspace.NounForCourse(course) == ClassNoun.Meeting
-                                ? AssistWording.PublishedTheClassOnForAMeeting(DateText.Iso(day))
-                                : AssistWording.PublishedTheClassOn(DateText.Iso(day)),
+                                ? AssistWording.PublishedTheClassesOnForAMeeting(result.NamedPagesChanged, DateText.Iso(day))
+                                : AssistWording.PublishedTheClassesOn(result.NamedPagesChanged, DateText.Iso(day)),
                             text.ToString())
                 : Answering(text.ToString());
         }

@@ -109,6 +109,10 @@ nonisolated struct UndoStepRecord: Equatable, Sendable {
     /// #899): never judged or written by recovery.
     var setAsidePaths: [String] = []
 
+    /// Why, for the step's closing line: a restore's reason, or a later
+    /// change's (#1068).
+    var setAsideReason: String = UndoRestoreSetAside.reason
+
     /// The step's `madeAt`, read once when its `begin` is folded.
     let madeAt: Date?
 
@@ -375,6 +379,9 @@ nonisolated struct UndoFold: Equatable, Sendable {
             }
             for path in event.paths ?? [] where !record.setAsidePaths.contains(path) {
                 record.setAsidePaths.append(path)
+            }
+            if let reason = event.reason {
+                record.setAsideReason = reason
             }
             record.segments.insert(position.segment)
             records[event.seq] = record

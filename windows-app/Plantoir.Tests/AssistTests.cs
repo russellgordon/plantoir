@@ -124,7 +124,7 @@ public class AssistWorkspaceTests : IDisposable
         var plan = Open().PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 3" });
 
         Assert.True(plan.ChangesNothing);
-        Assert.Contains("No page's visibility would change.", plan.Describe());
+        Assert.Contains("No page would change.", plan.Describe());
         Assert.Contains("2 pages are already published.", plan.Describe());
     }
 
@@ -161,7 +161,7 @@ public class AssistWorkspaceTests : IDisposable
     {
         Page("ICS3U", "section1/All Classes/Unit 2, Day 3.md", draft: false);
         var plan = Open().PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 3" }, draft: true);
-        Assert.StartsWith("ICS3U Section 1: unpublishing.", plan.Describe());
+        Assert.StartsWith("ICS3U Section 1: hiding.", plan.Describe());
         Assert.Contains("“Unit 2, Day 3” will be hidden.", plan.Describe());
         Assert.True(Assert.Single(plan.Named).WillChange);
     }
@@ -180,7 +180,7 @@ public class AssistWorkspaceTests : IDisposable
             draft: true);
 
         Assert.Equal(4, plan.Named.Count());
-        Assert.StartsWith("ICS3U Section 1: unpublishing.\n\n4 pages would change:", plan.Describe());
+        Assert.StartsWith("ICS3U Section 1: hiding.\n\n4 pages would change:", plan.Describe());
     }
 
 
@@ -1409,7 +1409,7 @@ public class AssistWorkspaceTests : IDisposable
             draft: true, onOrAfter: new DateOnly(2027, 1, 1));
 
         Assert.Contains("No class in ICS3U Section 1 falls in that date range.", plan.Problems);
-        Assert.Contains("No page's visibility would change.", plan.Describe());
+        Assert.Contains("No page would change.", plan.Describe());
         Assert.True(plan.ChangesNothing);
     }
 

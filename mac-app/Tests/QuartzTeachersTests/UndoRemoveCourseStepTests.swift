@@ -984,6 +984,53 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(listedUnderArchived().count, 2)
         XCTAssertEqual(try Data(contentsOf: backupsURL.appendingPathComponent(first)), firstData, "still byte for byte")
     }
+
+    // MARK: - By the app's own places (#1180)
+
+    /// Remove Course with a deploy set for later, undone and redone through
+    /// the Edit menu's own places, then each stopped before its closing line
+    /// and settled as the app's launch settles it: the course and its deploy
+    /// are there together or gone together. MUST FAIL with those places
+    /// unable to read a deploy set for later.
+    func testByTheAppsOwnPlacesTheCourseAndItsDeployGoTogether() async throws {
+        UndoScheduledDeploys.runnerOverride.value = FakeLaunchControl()
+        defer {
+            UndoScheduledDeploys.runnerOverride.value = nil
+        }
+        let menu: UndoMovePlaces = UndoMovePlaces(website: FakeWebsiteHost())
+        let workingRoot: URL = root
+        let nextLaunch: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        func assertBoth(there: Bool, _ label: String, _ moment: String) {
+            XCTAssertEqual(FileManager.default.fileExists(atPath: courseURL.path), there, moment)
+            XCTAssertEqual(isScheduled(label), there, moment)
+        }
+        let course: Course = try makeCourse()
+        let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+
+        UndoKillPoints.hook = { point in point == .beforeApplied }
+        _ = await removeCourse(course)
+        UndoKillPoints.hook = nil
+        await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+        assertBoth(there: false, label, "the removal, stopped")
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }, places: menu), .undone(seq: 1))
+        assertBoth(there: true, label, "undone")
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in workingRoot }, places: menu), .redone(seq: 1))
+        assertBoth(there: false, label, "redone")
+
+        UndoKillPoints.hook = { point in point == .beforeUndone }
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }, places: menu), .stoppedByATest)
+        UndoKillPoints.hook = nil
+        await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+        assertBoth(there: true, label, "the Undo, stopped")
+
+        UndoKillPoints.hook = { point in point == .beforeRedone }
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in workingRoot }, places: menu), .stoppedByATest)
+        UndoKillPoints.hook = nil
+        await UndoLaunchRecovery.recover(nextLaunch, resolveRoot: { _ in workingRoot })
+        assertBoth(there: false, label, "the Redo, stopped")
+        XCTAssertEqual(try steps().first?.phase, .done, "the list is kept")
+    }
 }
 
 /// Whether test 15's removal has finished, read by its loop.

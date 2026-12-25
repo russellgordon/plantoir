@@ -38,10 +38,10 @@ alt: The All Classes folder of one section in Obsidian, its class pages listed i
 
 Class pages are named by unit and by day: Unit 1, Day 1, then Unit 1, Day 2, and so on. The days start again at Day 1 in each new unit.
 
-The first word of the name is yours to choose. When you make a new course, the {{control:newCourseOrClub}} sheet asks for it, in the field {{control:unitWordField}} Leave the field empty and the word is Unit. Some teachers say Module or Thread, and their pages are named Module 1, Day 1 or Thread 1, Day 1.
+The first word of the name is yours to choose. When you make a new course, the {{control:newCourseOrClub}} {{sheet}} asks for it, in the field {{control:unitWordField}} Leave the field empty and the word is Unit. Some teachers say Module or Thread, and their pages are named Module 1, Day 1 or Thread 1, Day 1.
 
 {{picture:class-pages-2}}
-alt: The New Course or Club sheet, at the field that asks what you call a unit.
+alt: The New Course or Club {{sheet}}, at the field that asks what you call a unit.
 
 The word is chosen when the course is made. It can be changed later from the course's settings, where {{control:unitWordRename}} sits beside the same question. See [Change what units are called](page:unit-word).
 
@@ -58,7 +58,7 @@ In the example, Section 2 meets one school day after Section 1. Unit 1, Day 13 i
 
 ## Making the next class page
 
-Choose {{menu:addClass}}. A sheet asks how the class should be added. It can be the next class in the unit under way, the first class of a new unit, or a copy of an earlier class. Plantoir then makes the page in the selected section, named and dated. [Add a class](page:add-next-class) has the steps.
+Choose {{menu:addClass}}. A {{sheet}} asks how the class should be added. It can be the next class in the unit under way, the first class of a new unit, or a copy of an earlier class. Plantoir then makes the page in the selected section, named and dated. [Add a class](page:add-next-class) has the steps.
 
 ## Most Recent Class on the front page
 

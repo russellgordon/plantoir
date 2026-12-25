@@ -408,7 +408,7 @@ class AppSettings {
         if let frontFolder = windows().frontFolderURL {
             step = JournaledStep(workingFolder: frontFolder, maker: maker)
         }
-        step.places = preferences
+        step.places = UndoAppPlaces(preferences: preferences)
         step.setExternal(target, from: before, to: after)
         do {
             try step.make()

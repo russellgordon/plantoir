@@ -10,7 +10,7 @@ final class UndoRestoreSetAsideTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    private let offerTests: StartOfYearRestoreOfferTests = StartOfYearRestoreOfferTests()
+    private let offerTests: StartOfYearLeftPartWayTests = StartOfYearLeftPartWayTests()
 
     // MARK: - Set up
 
@@ -26,13 +26,13 @@ final class UndoRestoreSetAsideTests: XCTestCase {
 
     // MARK: - The case end to end
 
-    /// Get Ready stops part way, Restore Course, Get Ready again, the app
+    /// Get Ready stops part way, Restore from Backup, Get Ready again, the app
     /// "dies", recovery runs as at the next launch: exactly one Get Ready on
     /// the list, and every file of the course as the second run left it.
     /// MUST FAIL on b76065661, where the restore left the first step in
     /// flight and recovery closed it as made over the second run's files.
     func testAStepStoppedBeforeARestoreIsNeverJudgedAgainstTheRestoredCourse() async throws {
-        let stopped: StartOfYearRestoreOfferTests.Stopped = try await offerTests.stopPartWay(sections: [1])
+        let stopped: StartOfYearLeftPartWayTests.Stopped = try offerTests.makeAtItsPlan()
         defer { try? FileManager.default.removeItem(at: stopped.root) }
         let journal: UndoJournal = UndoJournalLocation.theOneListOfATest()
         let baseline: Int = UndoRestoreSetAsideTests.highestSeq(in: try journal.read())
@@ -43,7 +43,8 @@ final class UndoRestoreSetAsideTests: XCTestCase {
         let inFlightBefore: Int = UndoRestoreSetAsideTests.countInFlight(firstSteps)
         XCTAssertEqual(inFlightBefore, 1, "Get Ready's stopped step is in flight before the restore")
 
-        await stopped.model.restoreCourse()
+        let copy: URL = try XCTUnwrap(stopped.copies.urls.first)
+        await stopped.workspace.restoreBackup(try XCTUnwrap(BackupItem.from(fileURL: copy, courseCode: stopped.course.code)))
         XCTAssertNil(stopped.workspace.backupProblem, stopped.workspace.backupProblem ?? "")
         let afterRestore: [UndoStepRecord] = UndoRestoreSetAsideTests.steps(in: try journal.read(), after: baseline, folderID: folderID)
         XCTAssertEqual(UndoRestoreSetAsideTests.countInFlight(afterRestore), 0, "the restore left a step in flight")
@@ -58,13 +59,12 @@ final class UndoRestoreSetAsideTests: XCTestCase {
             restoredCourse = course
         }
         let second: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: try XCTUnwrap(restoredCourse), sectionNumber: 1, workspaceURL: stopped.root,
-            restoreWholeCourse: { (_: BackupItem) async in }
+            course: try XCTUnwrap(restoredCourse), sectionNumber: 1, workspaceURL: stopped.root
         )
         second.load()
         await second.goAhead()
         let courseFolder: URL = stopped.root.appendingPathComponent("courses").appendingPathComponent(stopped.course.code)
-        let asTheSecondRunLeftIt: [String: Data] = try StartOfYearRestoreOfferTests.everyFile(under: courseFolder)
+        let asTheSecondRunLeftIt: [String: Data] = try StartOfYearLeftPartWayTests.everyFile(under: courseFolder)
 
         // The app "dies": recovery runs as another process would at launch.
         let atLaunch: UndoJournal = UndoJournal(folderURL: journal.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in false })
@@ -87,7 +87,7 @@ final class UndoRestoreSetAsideTests: XCTestCase {
         }
         XCTAssertEqual(done, 1, "exactly one Get Ready on the list: \(UndoRestoreSetAsideTests.phases(settled))")
         XCTAssertEqual(UndoRestoreSetAsideTests.countInFlight(settled), 0)
-        let afterRecovery: [String: Data] = try StartOfYearRestoreOfferTests.everyFile(under: courseFolder)
+        let afterRecovery: [String: Data] = try StartOfYearLeftPartWayTests.everyFile(under: courseFolder)
         XCTAssertEqual(afterRecovery.keys.sorted(), asTheSecondRunLeftIt.keys.sorted())
         for (path, bytes) in asTheSecondRunLeftIt {
             XCTAssertEqual(afterRecovery[path], bytes, "\(path) is not as the second Get Ready left it")

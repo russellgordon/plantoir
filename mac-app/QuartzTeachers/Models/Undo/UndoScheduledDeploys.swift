@@ -32,12 +32,21 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
     /// app, a fake in a test (never the real one under the suite).
     let runner: LaunchControlRunning
 
+    /// A test's fake launchd for what goes through the app's own places (the
+    /// Edit menu's and recovery's defaults, `UndoAppPlaces()`). Nil in the
+    /// app, where that is the real `LaunchControl`.
+    static let runnerOverride: LockedValue<LaunchControlRunning?> = LockedValue(nil)
+
     /// The clock `canSet` judges a moment against.
     let now: @Sendable () -> Date
 
     // MARK: - Initializer
 
-    init(runner: LaunchControlRunning, now: @escaping @Sendable () -> Date = { Date() }) {
+    /// With no runner given: the real launchd, or the fake a test set.
+    init(
+        runner: LaunchControlRunning = UndoScheduledDeploys.runnerOverride.value ?? LaunchControl(),
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.runner = runner
         self.now = now
     }
@@ -280,8 +289,9 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
 
 /// Every `external` family the app changes, each to its own place: the
 /// app's preferences (`preference:`) and its deploys set for later
-/// (`scheduledDeploy:`). What the app's actions, and U7's Undo and Redo,
-/// pass as `places`.
+/// (`scheduledDeploy:`). What the app's actions pass as `places`, and the
+/// default of every Undo, Redo and recovery (#1180): one that cannot read a
+/// deploy set for later leaves it off, and judges its step changed by hand.
 nonisolated struct UndoAppPlaces: UndoExternalPlaces, Sendable {
 
     // MARK: - Stored properties
@@ -292,7 +302,9 @@ nonisolated struct UndoAppPlaces: UndoExternalPlaces, Sendable {
 
     // MARK: - Initializer
 
-    init(preferences: UndoExternalPlaces = UndoAppPreferences(), schedules: UndoScheduledDeploys) {
+    init(
+        preferences: UndoExternalPlaces = UndoAppPreferences(), schedules: UndoScheduledDeploys = UndoScheduledDeploys()
+    ) {
         self.preferences = preferences
         self.schedules = schedules
     }

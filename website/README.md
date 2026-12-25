@@ -43,6 +43,25 @@ including a round trip through the real Credential Manager on Windows with a
 throwaway credential; like its neighbours, no suite runs it
 (`python -I website/test_netlify_token.py`).
 
+## Plantoir Help, at `/help/` (#840)
+
+Every build also asks `help/build_help.py` for Help's web copy and puts it in
+`site/help/`: the Mac's pages at `/help/<id>.html`, which are addresses the
+apps open and must never move, and the PC's at `/help/windows/<id>.html`. Each
+page links to the same page for the other computer (the Mac and Windows switch,
+ruled 2026-11-14; `help/README.md`, "The website's Mac and Windows switch").
+Nothing in `website/` reads or rewrites a Help page.
+
+- `build.py` runs `--web`; `--check` runs `--release-web` into a scratch
+  folder it throws away, and prints a note with the count while Help is not
+  finished; `--deploy` runs `--release-web`, which refuses a stub, a
+  placeholder picture and anything Windows' form of a page still owes. A
+  Help build that fails is a problem of the site build, shown with its last
+  lines, so a deploy is refused with it (`build.py` → `help_problems`).
+- `HELP_PAGES_THE_APPS_OPEN` names the Help pages the apps link to; a build
+  that does not write one of them is a problem.
+- A page of the site may not be named `help`.
+
 ## The update feeds (`updates/`, #204)
 
 `website/updates/macos.xml` is the feed a released Plantoir on a Mac asks once a
