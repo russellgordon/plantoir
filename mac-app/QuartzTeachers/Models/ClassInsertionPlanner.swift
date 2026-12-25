@@ -320,12 +320,17 @@ enum ClassInsertionPlanner {
     /// for one was passed by no caller, and it zipped on the main actor.
     /// The assistant — the only caller that changes a course this way —
     /// saves its copy first, once per conversation, off the main actor.
+    ///
+    /// **`forACopy`:** Duplicate Class has said already that its copy is
+    /// hidden, so the message leaves out Make Room's sentence about the new
+    /// page (ruling 222.16).
     @discardableResult
     static func apply(
         _ plan: ClassInsertionPlan,
         in course: Course,
         by maker: UndoStepMaker = UndoStepMaker.sheet("makeRoomForClasses"),
-        into outerStep: JournaledStep? = nil
+        into outerStep: JournaledStep? = nil,
+        forACopy: Bool = false
     ) async throws -> ClassChangeOutcome {
         if plan.courseCode != course.code {
             throw Problem.wrongCourse(plan.courseCode, course.code)
@@ -499,7 +504,7 @@ enum ClassInsertionPlanner {
             message = AssistWording.madeRoom(count: created.count, at: plan.positionTitle) + " "
         }
         message += "Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s")."
-        if !created.isEmpty {
+        if !created.isEmpty && !forACopy {
             message += " " + AssistWording.madeRoomNewPagesAreHidden(count: created.count)
         }
         message += " " + AssistWording.lookTheSectionOverBeforePublishing

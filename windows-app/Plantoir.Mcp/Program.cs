@@ -78,6 +78,10 @@ try
             Environment.GetEnvironmentVariable(AssistWorkspace.SurfaceVariable),
             Environment.GetEnvironmentVariable(AssistWorkspace.LocalWindowVariable)),
         RecordsHeldBackups = true,
+#if DEBUG
+        // A UI test's (#1068, 224-B): a change of several pages stops part way. No Release build has it.
+        StopsPartWayForUiTestsUntil = Environment.GetEnvironmentVariable(AssistWorkspace.StopsPartWayVariable),
+#endif
     };
 }
 catch (Exception error)

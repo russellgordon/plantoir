@@ -8288,6 +8288,10 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
     Ruling 222.6: the picture form reads a video's ending in any capitals
     (`![words](Media/IMG_1234.MOV)`), as the double bracket form always has.
 
+    Ruling 225.G4: `![[clip.m4v]]` is the player `![words](Media/clip.m4v)`
+    always was. Quartz's list for the double bracket form had no ".m4v", so
+    the page said "Transclude of clip.m4v".
+
     Ruling 222.7: `![[b.pdf#page=3]]` opens at page 3. Quartz left what follows
     the "#" out of the frame's address. It is added to the address alone:
     `anchor` itself is what the name is compared with.
@@ -8327,7 +8331,7 @@ const plantoirPdfPage = (anchor: string): string =>
                       value: `<video src="${url}" controls></video>`,
                     }
 ''',
-          f'''                  }} else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {{
+          f'''                  }} else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv", ".m4v"].includes(ext)) {{
                     // {VIDEO_EMBED_SIZE_MARKER} (#1081): |400 or |400x300, as for a picture.
 '''
           r'''                    const size = /(?:^|\|)\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/.exec(alias ?? "")?.groups

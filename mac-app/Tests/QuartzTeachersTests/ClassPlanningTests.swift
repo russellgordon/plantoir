@@ -140,7 +140,7 @@ final class ClassPlanningTests: XCTestCase {
         XCTAssertEqual(plan.spareDatesLeft, 1)
         XCTAssertTrue(plan.description.contains("Unit 2, Day 1  (2026-09-10 Thursday)"),
                       "The plan reads the day of the week out, because that is how a teacher checks a date")
-        XCTAssertTrue(plan.description.contains("unpublished"))
+        XCTAssertTrue(plan.description.contains(AssistWording.addClassesPlanNewPagesAreHidden(count: 3)))
 
         // Planning alone writes nothing.
         XCTAssertFalse(FileManager.default.fileExists(atPath: plan.classes[0].fileURL.path))
@@ -557,6 +557,50 @@ final class ClassPlanningTests: XCTestCase {
                 + "and updated 1 link. \(hidden) \(lookItOver)"
             )
         }
+    }
+
+    /// Ruling 222.5: adding class pages says "hidden" in the plan, in the
+    /// answer and in the note inside each new page, for one page and for
+    /// several; a club's card and a club's page say the same. The sentences
+    /// are the contract's.
+    /// MUST FAIL with "unpublished" back in any of the three, or with "They"
+    /// said of one page.
+    @MainActor
+    func testAddingClassesSaysANewPageIsHidden() async throws {
+        let note: String = try contractSentence("newClassPageNote")
+        for count in [1, 2] {
+            let (root, _, course) = try makeWorkspace()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let plan: PlaceholderClassPlan = try PlaceholderClassPlanner.plan(
+                unit: 1, firstDay: 1, count: count, forSection: 1, in: course
+            )
+            let planLine: String = try contractSentence(
+                count == 1 ? "addClassesPlanNewPageIsHidden" : "addClassesPlanNewPagesAreHidden"
+            )
+            for noun in [ClassNoun.class, ClassNoun.meeting] {
+                let described: String = plan.describe(noun: noun)
+                XCTAssertTrue(described.components(separatedBy: "\n").contains(planLine), described)
+                XCTAssertFalse(described.contains("unpublished"), described)
+            }
+
+            let outcome: ClassChangeOutcome = try await PlaceholderClassPlanner.apply(plan, in: course)
+            let hidden: String = try contractSentence(
+                count == 1 ? "addedClassesNewPageIsHidden" : "addedClassesNewPagesAreHidden"
+            )
+            XCTAssertTrue(outcome.message.hasSuffix(". " + hidden), outcome.message)
+            XCTAssertFalse(outcome.message.contains("unpublished"), outcome.message)
+            for planned in plan.classes {
+                let written: String = try text(ofClass: planned.title, in: course)
+                XCTAssertTrue(written.contains("\n\n\(note)\nDelete this comment"), written)
+                XCTAssertFalse(written.contains("unpublished"), written)
+            }
+        }
+
+        let clubPage: String = ClassPages.skeleton(
+            title: "Week 4", unit: 1, naming: ClassPageNaming(word: "Week", scheme: .numbered),
+            folderName: "Meetings", date: try XCTUnwrap(CalendarDay(text: "2026-09-08")), howMany: 1, tail: ""
+        )
+        XCTAssertTrue(clubPage.contains("\n\n\(note)\nDelete this comment"), clubPage)
     }
 
     /// A sentence of `contracts/assist-wording.json`, as committed.

@@ -124,10 +124,15 @@ public sealed partial class MainWindow
                                          SubjectMenuLayout.MenuContaining(Item.HidePages),
                                          ClassesDatedLater.UntickedAtDeployCounts(places.Count, noun),
                                          previewFollows: false);
-        // The question at Deploy has no buttons for it: the section's banner says it (#1068).
-        if (answer.LeftPartWay is { } left) ChangesLeftPartWay.Current.NotNow(left);
         ApplyMenuEnablement();
         return answer;
+    }
+
+    /// <summary>That hide left part way: the table and its three buttons (ruling 224.1). Returns once it is answered.</summary>
+    internal async Task ShowTheHideLeftPartWay(Course course, int section, string title, IReadOnlyList<string> places, ChangeLeftPartWay left)
+    {
+        if (Verbs() is { } verbs) await SectionVerbDialog.ShowTheHideLeftPartWay(this, verbs, course, section, title, places, left);
+        else ChangesLeftPartWay.Current.NotNow(left);
     }
 
     /// <summary>

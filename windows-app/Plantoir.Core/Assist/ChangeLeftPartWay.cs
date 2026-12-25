@@ -31,10 +31,18 @@ public sealed record ChangeLeftPartWay
     public const string CanPutBackOrFinish = "Plantoir can put everything back as it was, or finish the job.";
     public const string PublishedLabel = "Published";
     public const string HiddenLabel = "Hidden";
+    public const string PageColumn = "Page";
+    public const string NowColumn = "Now";
     public const string DoneLabel = "Done";
     public const string StillToDoLabel = "Still to do";
     public const string LikelyCause = "Likely cause";
     public const string DriveOrAnotherProgram = "The drive was disconnected, or another program changed a page";
+    public const string CouldNotFinishPublishing = "Plantoir could not finish publishing “{page}”.";
+    public const string CouldNotFinishHiding = "Plantoir could not finish hiding “{page}”.";
+    /// <summary>The Mac's cause of one page alone; here <see cref="DriveDisconnectedOrPageInUse"/> is said in its place (ruling 225.6).</summary>
+    public const string DriveDisconnected = "The drive was disconnected";
+    /// <summary><c>onWindows.driveDisconnectedOrPageInUse</c>: here a page another program holds open stops a save too.</summary>
+    public const string DriveDisconnectedOrPageInUse = "The drive was disconnected, or another program was using the page";
     public const string NotNowButton = "Not Now";
     public const string PutEverythingBackButton = "Put Everything Back";
     public const string FinishButton = "Finish";
@@ -48,8 +56,10 @@ public sealed record ChangeLeftPartWay
         ["onlyPartlyDuplicated"] = OnlyPartlyDuplicated, ["roomOnlyPartlyMade"] = RoomOnlyPartlyMade, ["onlySomeReDated"] = OnlySomeReDated,
         ["onlyPartlyAdded"] = OnlyPartlyAdded, ["severalOnlyPartlyAdded"] = SeveralOnlyPartlyAdded,
         ["canPutBackOrFinish"] = CanPutBackOrFinish, ["published"] = PublishedLabel, ["hidden"] = HiddenLabel,
+        ["pageColumn"] = PageColumn, ["nowColumn"] = NowColumn,
         ["done"] = DoneLabel, ["stillToDo"] = StillToDoLabel, ["likelyCause"] = LikelyCause,
-        ["driveOrAnotherProgram"] = DriveOrAnotherProgram, ["notNowButton"] = NotNowButton,
+        ["driveOrAnotherProgram"] = DriveOrAnotherProgram, ["couldNotFinishPublishing"] = CouldNotFinishPublishing,
+        ["couldNotFinishHiding"] = CouldNotFinishHiding, ["driveDisconnected"] = DriveDisconnected, ["notNowButton"] = NotNowButton,
         ["putEverythingBackButton"] = PutEverythingBackButton, ["finishButton"] = FinishButton,
     };
 
@@ -58,8 +68,8 @@ public sealed record ChangeLeftPartWay
     /// <summary>
     /// One row under the title. Which pages is a list of their names until it
     /// is said: <see cref="Value"/> is the only place that puts them into words,
-    /// for the dialog (<see cref="AsQuestion"/>) and for an assistant
-    /// (<see cref="AsSentences"/>) alike.
+    /// and only for an assistant (<see cref="AsSentences"/>). A teacher reads
+    /// them as a table (<see cref="PageRows"/>, ruling 224.1).
     /// </summary>
     public sealed record Row
     {
@@ -86,6 +96,9 @@ public sealed record ChangeLeftPartWay
         }
     }
 
+    /// <summary>One row of the table: a page by its whole name, and what it is now, <see cref="PublishedLabel"/> or <see cref="HiddenLabel"/>.</summary>
+    public sealed record PageRow(string Page, string Now);
+
     // ---- Stored properties -----------------------------------------------------------
 
     public string Title { get; private init; }
@@ -107,6 +120,14 @@ public sealed record ChangeLeftPartWay
 
     /// <summary>Finish found every page put back already, by another window opening the working folder say: nothing was made, and nothing is left to finish.</summary>
     public bool WasPutBackElsewhere { get; init; }
+
+    /// <summary>
+    /// A button has worked, and another program's version of a page was kept:
+    /// what is said of it, once (rulings 223.9 and 224.G1). Asked for FIRST
+    /// wherever a button's answer is read: then nothing of this change is left
+    /// part way, and its own title is not said again. Null for every other answer.
+    /// </summary>
+    public AnotherProgramChangedAPage? AnotherProgramsVersion { get; init; }
 
     // ---- Computed properties ---------------------------------------------------------
 
@@ -135,15 +156,52 @@ public sealed record ChangeLeftPartWay
     }
 
     /// <summary>The same change for the model, which reads the class form (#267).</summary>
-    public ChangeLeftPartWay InTheClassForm => this with { Title = TitleOf(Change, ClassNoun.Class) ?? Title };
+    public ChangeLeftPartWay InTheClassForm => this with { Title = TitleOf(Change, ClassNoun.Class, Left.PagesChanged) };
 
-    /// <summary>The same as the standard dialog: Finish first and the default, Not Now last and Escape's.</summary>
+    /// <summary>
+    /// Whether the pages are a table, a row for each (<c>table</c>, ruling
+    /// 224.1): a publish or a hide that changes several pages. One page alone
+    /// is said by its name in the title (ruling 224.G3), also when a whole unit
+    /// was asked for; every other change is counted.
+    /// </summary>
+    public bool IsSaidInATable => AskedOf(Change) is not null && OnePageAlone(Change, Left.PagesChanged) is null;
+
+    /// <summary>
+    /// The table's rows, top first: File Explorer's order over the whole table,
+    /// never the finished pages first. Of two pages of one name the finished
+    /// one is first, and each is a row. Empty for a change that is counted.
+    /// </summary>
+    public IReadOnlyList<PageRow> PageRows
+    {
+        get
+        {
+            if (!IsSaidInATable) return [];
+            var inOrder = new List<(PageRow Row, int Place)>();
+            foreach (Row row in Rows)
+                foreach (string page in row.Pages) inOrder.Add((new PageRow(page, row.Label), inOrder.Count));
+            // The place breaks a tie, since the sort itself keeps no order.
+            inOrder.Sort((one, other) =>
+            {
+                int order = StrCmpLogicalW(one.Row.Page, other.Row.Page);
+                return order != 0 ? order : one.Place.CompareTo(other.Place);
+            });
+            var rows = new List<PageRow>();
+            foreach ((PageRow row, _) in inOrder) rows.Add(row);
+            return rows;
+        }
+    }
+
+    /// <summary>
+    /// The same as the standard dialog: Finish first and the default, Not Now
+    /// last and Escape's. Pages that are a table are no fact here.
+    /// </summary>
     public FactsQuestion AsQuestion
     {
         get
         {
             var facts = new List<FactsQuestionRow>();
-            foreach (Row row in Rows) facts.Add(new FactsQuestionRow(row.Label, row.Value));
+            foreach (Row row in Rows)
+                if (!IsSaidInATable || row.Pages.Count == 0) facts.Add(new FactsQuestionRow(row.Label, row.Value));
             return new FactsQuestion(Title, CanPutBackOrFinish, facts, FinishButton, NotNowButton, PutEverythingBackButton);
         }
     }
@@ -156,26 +214,24 @@ public sealed record ChangeLeftPartWay
         Change = change;
         Noun = noun;
         Left = left;
-        Rows = RowsOf(change, standing);
+        Rows = RowsOf(change, standing, left.PagesChanged, anotherProgramWrote: left.VersionsSeen.Count > 0);
     }
 
-    /// <summary>Null for one page published or hidden by itself, which has no such title in the contract (<c>saidFor</c>).</summary>
-    internal static ChangeLeftPartWay? Of(SaveThatStopped.Change change, ClassNoun noun, UndoLeftPartWay left, UndoStanding standing) =>
-        TitleOf(change, noun) is { } title ? new ChangeLeftPartWay(title, change, noun, left, standing) : null;
+    internal static ChangeLeftPartWay Of(SaveThatStopped.Change change, ClassNoun noun, UndoLeftPartWay left, UndoStanding standing) =>
+        new(TitleOf(change, noun, left.PagesChanged), change, noun, left, standing);
 
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>
     /// What to say for <paramref name="error"/>, or null when it is not a step
-    /// left part way, or is one of a change with no words of its own here. The
-    /// step is then left to the teacher: only its buttons and Plantoir's own
+    /// left part way. The step is then left to the teacher: only its buttons and Plantoir's own
     /// tries settle it from now on.
     /// </summary>
     internal static ChangeLeftPartWay? For(Exception error, SaveThatStopped.Change change, ClassNoun noun)
     {
-        if (error is not UndoStepLeftPartWayException { Left: { } left } || Of(change, noun, left, left.StandingAtTheStop) is not { } said) return null;
+        if (error is not UndoStepLeftPartWayException { Left: { } left }) return null;
         left.IsToldToTheTeacher();
-        return said;
+        return Of(change, noun, left, left.StandingAtTheStop);
     }
 
     /// <summary>
@@ -189,30 +245,65 @@ public sealed record ChangeLeftPartWay
     internal ChangeLeftPartWay AsItStandsNow() =>
         new(Title, Change, Noun, Left, Left.StandingNow()) { PreviewWasStopped = PreviewWasStopped };
 
-    /// <summary>The title of the change (rulings 223.6 and 223.8), in the course's own word; null for one page by itself.</summary>
-    internal static string? TitleOf(SaveThatStopped.Change change, ClassNoun noun) => change switch
+    /// <summary>The same change once a button has settled it and <paramref name="versions"/> of its pages were kept (ruling 223.9).</summary>
+    internal ChangeLeftPartWay SettledWith(IReadOnlyList<UndoKeptVersion> versions) =>
+        this with { AnotherProgramsVersion = AnotherProgramChangedAPage.AfterAButton(versions), PreviewWasStopped = false };
+
+    /// <summary>The same change with <paramref name="versions"/> to be told by the next button: Plantoir's own try named them.</summary>
+    internal ChangeLeftPartWay StillToTellOf(IReadOnlyList<UndoKeptVersion> versions) =>
+        new(Title, Change, Noun, Left.ToTellOf(versions), Left.StandingNow()) { PreviewWasStopped = PreviewWasStopped };
+
+    /// <summary>The pages asked for in a publish or a hide; null for any other change.</summary>
+    private static SaveThatStopped.WhatWasAsked? AskedOf(SaveThatStopped.Change change) => change switch
     {
+        SaveThatStopped.Change.Published(var asked) => asked,
+        SaveThatStopped.Change.Hidden(var asked) => asked,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The one page a publish or a hide changes, by name: what the step changes
+    /// decides, not what was asked for (<c>saidForNote</c>). With nothing known
+    /// of the step, the one page asked for. Null when there are several.
+    /// </summary>
+    private static string? OnePageAlone(SaveThatStopped.Change change, IReadOnlyList<string> pagesChanged)
+    {
+        if (AskedOf(change) is not { } asked || pagesChanged.Count > 1) return null;
+        if (pagesChanged.Count == 1) return pagesChanged[0];
+        return asked.IsAWholeUnit || asked.IsSeveral ? null : asked.What;
+    }
+
+    /// <summary>The title of the change (rulings 223.6, 223.8 and 224.G3), in the course's own word.</summary>
+    /// <param name="pagesChanged">The pages the step changes (<see cref="UndoLeftPartWay.PagesChanged"/>); empty when it cannot be found again.</param>
+    internal static string TitleOf(SaveThatStopped.Change change, ClassNoun noun, IReadOnlyList<string> pagesChanged) => change switch
+    {
+        SaveThatStopped.Change.Published when OnePageAlone(change, pagesChanged) is { } page => CouldNotFinishPublishing.Replace("{page}", page, StringComparison.Ordinal),
+        SaveThatStopped.Change.Hidden when OnePageAlone(change, pagesChanged) is { } page => CouldNotFinishHiding.Replace("{page}", page, StringComparison.Ordinal),
         SaveThatStopped.Change.Published({ IsAWholeUnit: true } asked) => OnlySomePublished.Replace("{what}", asked.What, StringComparison.Ordinal),
         SaveThatStopped.Change.Hidden({ IsAWholeUnit: true } asked) => OnlySomeHidden.Replace("{what}", asked.What, StringComparison.Ordinal),
         SaveThatStopped.Change.MadeReady(var course, var section) => OnlyPartlyReady
             .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{course}", course, StringComparison.Ordinal),
-        SaveThatStopped.Change.Published({ IsSeveral: true } asked) => asked.IsWhatWasTicked ? OnlySomeTickedPublished : OnlySomeNamedPublished,
-        SaveThatStopped.Change.Hidden({ IsSeveral: true } asked) => asked.IsWhatWasTicked ? OnlySomeTickedHidden : OnlySomeNamedHidden,
+        SaveThatStopped.Change.Published(var asked) => asked.IsWhatWasTicked ? OnlySomeTickedPublished : OnlySomeNamedPublished,
+        SaveThatStopped.Change.Hidden(var asked) => asked.IsWhatWasTicked ? OnlySomeTickedHidden : OnlySomeNamedHidden,
         SaveThatStopped.Change.Duplicated => OnlyPartlyDuplicated,
         SaveThatStopped.Change.MadeRoom => InTheCoursesWord(RoomOnlyPartlyMade, noun),
         SaveThatStopped.Change.ReDated => InTheCoursesWord(OnlySomeReDated, noun),
         SaveThatStopped.Change.Added(> 1) => InTheCoursesWord(SeveralOnlyPartlyAdded, noun),
         SaveThatStopped.Change.Added => InTheCoursesWord(OnlyPartlyAdded, noun),
-        _ => null,
+        _ => throw new System.Diagnostics.UnreachableException(),
     };
 
     private static string InTheCoursesWord(string title, ClassNoun noun) => title
         .Replace("{nouns}", noun == ClassNoun.Meeting ? "meetings" : "classes", StringComparison.Ordinal)
         .Replace("{noun}", noun == ClassNoun.Meeting ? "meeting" : "class", StringComparison.Ordinal);
 
-    internal static IReadOnlyList<Row> RowsOf(SaveThatStopped.Change change, UndoStanding standing)
+    /// <param name="anotherProgramWrote">Something another program wrote is beside a page (<c>mayPutBackSilently</c>).</param>
+    internal static IReadOnlyList<Row> RowsOf(SaveThatStopped.Change change, UndoStanding standing, IReadOnlyList<string> pagesChanged, bool anotherProgramWrote)
     {
+        // One page alone has its name in the title, and the likely cause and no other row (ruling 224.G3; 225.6).
+        if (OnePageAlone(change, pagesChanged) is not null)
+            return [new Row(LikelyCause, anotherProgramWrote ? DriveOrAnotherProgram : DriveDisconnectedOrPageInUse)];
         List<string> done = PageNames(standing.Done);
         List<string> stillToDo = PageNames(standing.StillToDo);
         (string doneLabel, string stillToDoLabel, bool areCounted) = change switch
@@ -236,7 +327,7 @@ public sealed record ChangeLeftPartWay
     internal static string ListOf(IReadOnlyList<string> pages)
     {
         var inOrder = new List<string>(pages);
-        inOrder.Sort(StrCmpLogicalW);
+        inOrder.Sort(InFileExplorersOrder);
         var names = new List<string>();
         string? unitBefore = null;
         foreach (string page in inOrder)
@@ -255,6 +346,9 @@ public sealed record ChangeLeftPartWay
         return names.Count < 2 ? names.FirstOrDefault() ?? "" : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
     }
 
+    /// <summary>File Explorer's own order of two names.</summary>
+    internal static int InFileExplorersOrder(string one, string other) => StrCmpLogicalW(one, other);
+
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     private static extern int StrCmpLogicalW(string one, string other);
 
@@ -268,6 +362,8 @@ public sealed record ChangeLeftPartWay
             ["seq"] = Left.Seq, ["process"] = Left.Process, ["folder"] = Left.Folder, ["course"] = Left.Course, ["section"] = Left.Section,
             ["done"] = ListAsJson(Left.StandingAtTheStop.Done), ["stillToDo"] = ListAsJson(Left.StandingAtTheStop.StillToDo),
             ["kept"] = ListAsJson(Left.KeptOriginals), ["newNames"] = NamesAsJson(Left.NewNames), ["isAMeeting"] = Noun == ClassNoun.Meeting,
+            ["mayBePutBackSilently"] = Left.MayBePutBackSilently, ["plantoirsOwn"] = ListAsJson(Left.PlantoirsOwn),
+            ["versionsSeen"] = new JsonArray(Left.VersionsSeen.Select(seen => (JsonNode?)new JsonObject { ["page"] = seen.Page, ["sha"] = seen.Sha }).ToArray()),
         };
         switch (Change)
         {
@@ -286,6 +382,7 @@ public sealed record ChangeLeftPartWay
             sent["what"] = asked.What;
             sent["isAWholeUnit"] = asked.IsAWholeUnit;
             sent["isSeveral"] = asked.IsSeveral;
+            sent["isFromASheet"] = asked.IsFromASheet;
         }
     }
 
@@ -297,7 +394,7 @@ public sealed record ChangeLeftPartWay
             || NumberOf(sent["section"]) is not { } section) return null;
         string? what = TextOf(sent["what"]);
         SaveThatStopped.WhatWasAsked? asked = what is null ? null
-            : new SaveThatStopped.WhatWasAsked(what, IsTrue(sent["isSeveral"])) { IsAWholeUnit = IsTrue(sent["isAWholeUnit"]) };
+            : new SaveThatStopped.WhatWasAsked(what, IsTrue(sent["isSeveral"])) { IsAWholeUnit = IsTrue(sent["isAWholeUnit"]), IsFromASheet = IsTrue(sent["isFromASheet"]) };
         SaveThatStopped.Change? change = TextOf(sent["change"]) switch
         {
             "published" when asked is not null => new SaveThatStopped.Change.Published(asked),
@@ -313,6 +410,9 @@ public sealed record ChangeLeftPartWay
         var left = new UndoLeftPartWay(seq, process, folder, course, section)
         {
             KeptOriginals = ListOfText(sent["kept"]),
+            MayBePutBackSilently = IsTrue(sent["mayBePutBackSilently"]),
+            PlantoirsOwn = ListOfText(sent["plantoirsOwn"]),
+            VersionsSeen = VersionsOf(sent["versionsSeen"]),
             NewNames = NamesOf(sent["newNames"]),
             StandingAtTheStop = new UndoStanding(ListOfText(sent["done"]), ListOfText(sent["stillToDo"])),
         };
@@ -335,6 +435,17 @@ public sealed record ChangeLeftPartWay
             if (TextOf(newPlace) is { } place) newNames[oldPlace] = place;
         }
         return newNames;
+    }
+
+    private static IReadOnlyList<UndoVersionSeen> VersionsOf(JsonNode? node)
+    {
+        var seen = new List<UndoVersionSeen>();
+        if (node is not JsonArray sent) return seen;
+        foreach (JsonNode? one in sent)
+        {
+            if (one is JsonObject version && TextOf(version["page"]) is { } page && TextOf(version["sha"]) is { } sha) seen.Add(new UndoVersionSeen(page, sha));
+        }
+        return seen;
     }
 
     private static bool IsTrue(JsonNode? node) => node is JsonValue value && value.TryGetValue(out bool isIt) && isIt;

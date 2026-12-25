@@ -51,7 +51,8 @@ extension SectionDetailView {
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
         return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
-            || deployRefusal != nil || folderNotOpened != nil || frontPageLeftAtDeploy != nil || workspace.sheetIsUp
+            || deployRefusal != nil || folderNotOpened != nil || frontPageLeftAtDeploy != nil
+            || anotherProgramsChange != nil || workspace.sheetIsUp
     }
 
     // MARK: - Running a function
@@ -368,7 +369,8 @@ extension SectionDetailView {
             goAhead(model)
         case .finished:
             verbSheet = nil
-        case .working:
+        case .working, .leftPartWay:
+            // The table of pages left part way has buttons of its own.
             break
         }
     }
@@ -616,6 +618,10 @@ extension SectionDetailView {
     /// the sheet is shown.
     func verbSheetWentAway() {
         refreshEditedMarker()
+        if let another = anotherProgramsChangeAtDeploy {
+            anotherProgramsChangeAtDeploy = nil
+            anotherProgramsChange = StoppedChange(another)
+        }
         if let next = afterTheVerbSheet {
             afterTheVerbSheet = nil
             next()
@@ -831,7 +837,7 @@ extension SectionDetailView {
             )
             verbs.toolRunner.previewFollowsAChange = true
             refreshEditedMarker()
-            var stillShowing: Bool = false
+            var stillShowing: Bool = outcome.leftPartWay != nil
             for page in ClassesDatedLater.flagged(forSection: sectionNumber, in: course, today: CalendarDay.today())
             where places.contains(page.place) {
                 stillShowing = true
@@ -841,12 +847,22 @@ extension SectionDetailView {
             run.keepTheFrontPage(leftBehind: outcome.frontPageStillShows, aDeployFollows: !stillShowing)
             if stillShowing {
                 noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
+                if let left = outcome.leftPartWay, left.isSaidInATable {
+                    model.showInTheTable(left)
+                    return
+                }
                 model.body = outcome.summary
                 model.stage = .finished
+                if let left = outcome.leftPartWay {
+                    // One page alone, or a change that counts: this sheet
+                    // has no such buttons, so the banner has them.
+                    ChangesLeftPartWay.shared.notNow(left)
+                }
                 model.answerAtDeploy?(.cancelled)
                 return
             }
             noteLaterClassesAnswer(model, hidden: hidden.count, kept: kept.count, cancelled: false)
+            anotherProgramsChangeAtDeploy = outcome.anotherProgramChanged
             model.answerAtDeploy?(.goAhead)
             verbSheet = nil
         }

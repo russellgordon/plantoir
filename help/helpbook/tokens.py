@@ -238,7 +238,8 @@ PIN_FLOOR_WORDS = 3
 # `{{say:<file>#<key path> ; section = Section 2 ; moment = Monday, November 2, 7:00 AM}}`,
 # after the pin when there is one. A `;` with no `name =` after it is an
 # ordinary semicolon. {machine} is never written: each form fills its own word.
-FILL_START = re.compile(r"\s*;\s*([A-Za-z][A-Za-z0-9 ]*?)\s*=")
+# A placeholder's name may hold an underscore, as {NOT_DONE} does.
+FILL_START = re.compile(r"\s*;\s*([A-Za-z][A-Za-z0-9_ ]*?)\s*=")
 SAY_PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 MACHINE_PLACEHOLDER = "machine"
 # Unfilled sentences already on a page when the rule arrived: a warning, not a

@@ -101,6 +101,11 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// follow (#1175): the menu's sheet shows it with Try Again.
     let frontPageStillShows: FrontPageStillShows?
 
+    /// The one page published or hidden, which another program saved at the
+    /// same moment (#1068, ruling 223.7): the change is made, and the menu's
+    /// sheet says this over its answer. An assistant reads it in its answer.
+    var anotherProgramChanged: AnotherProgramChangedAPage?
+
     /// True when the section's window has already shown `summary` in its own
     /// alert, so the Section menu shows no sheet with the same words
     /// (#1033). The assistant's window says the summary either way.
@@ -141,6 +146,20 @@ struct AssistToolOutcome: Sendable, Equatable {
     }
 
     // MARK: - Functions
+
+    /// The same outcome of a write, saying as well what another program did
+    /// to its page: in the menu's alert, or in an assistant's answer.
+    func telling(_ another: AnotherProgramChangedAPage, inTheMenu: Bool) -> AssistToolOutcome {
+        if inTheMenu {
+            var told: AssistToolOutcome = self
+            told.anotherProgramChanged = another
+            return told
+        }
+        return AssistToolOutcome.wrote(
+            summary + " " + another.asSentences, detail: detail + "\n\n" + another.asSentences,
+            isShownInTheWindow: isShownInTheWindow
+        )
+    }
 
     /// A read: the same words to both, and the model gets to answer.
     ///

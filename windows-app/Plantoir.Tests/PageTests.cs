@@ -394,9 +394,9 @@ public class WikiLinkTests : IDisposable
         // Otherwise the plan tells a teacher who did nothing wrong that
         // “diagram.png” doesn't match any page.
         var resolved = WikiLinks.Resolve(
-            WikiLinks.Parse("![[diagram.png]] and ![[Media/handout.pdf]]"), _course, 1);
+            WikiLinks.Parse("![[diagram.png]] and ![[Media/handout.pdf]] and ![[clip.m4v]]"), _course, 1);
 
-        Assert.Equal(2, resolved.Count);
+        Assert.Equal(3, resolved.Count);
         Assert.All(resolved, r => Assert.Equal(LinkOutcome.Attachment, r.Outcome));
         Assert.All(resolved, r => Assert.Null(r.Problem));
     }

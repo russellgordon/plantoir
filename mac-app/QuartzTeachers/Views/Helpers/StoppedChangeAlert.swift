@@ -5,9 +5,12 @@ import SwiftUI
 /// 219.1 and 221.1): the title, short paragraphs, the way out and Try Again.
 /// The words are the model's (`SaveThatStopped`, `BackupStopped`, `RollOverLastStep.Stop`).
 /// A change only some of which was made says that instead, with Not Now, Put
-/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b), and
-/// a front page that could not follow a change that was made says which class
+/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b); a
+/// publish or a hide says it in the sheet itself (`ChangeLeftPartWayStep`).
+/// A front page that could not follow a change that was made says which class
 /// it still shows (`FrontPageStillShows`, ruling 222.3).
+/// A page another program changed at the same moment is said here too, with
+/// Show in Finder and OK (`AnotherProgramChangedAPage`).
 ///
 /// Made at the moment of the stop: two stops with the same words are two
 /// alerts, told apart by `id`.
@@ -33,6 +36,25 @@ struct StoppedChange: Identifiable, Equatable {
     /// page's alone.
     var frontPage: FrontPageStillShows?
 
+    /// The page another program changed: nothing stopped, and there is
+    /// nothing to try again.
+    var anotherProgram: AnotherProgramChangedAPage?
+
+    // MARK: - Computed properties
+
+    /// Whether the sheet goes with the alert. It stays for one page published
+    /// or hidden, and for a front page left behind, whose sheet has its own
+    /// answer to read.
+    var closesItsSheet: Bool {
+        if frontPage != nil {
+            return false
+        }
+        guard let anotherProgram else {
+            return true
+        }
+        return anotherProgram.moment == .afterAButton
+    }
+
     // MARK: - Initializer
 
     /// A change of several pages, or another change still being made.
@@ -54,11 +76,24 @@ struct StoppedChange: Identifiable, Equatable {
 
     /// Only some of the change was made, and it could not be put back.
     init(_ change: ChangeLeftPartWay) {
+        if let kept = change.anotherProgramsVersion {
+            self.init(kept)
+            return
+        }
         if change.wasPutBackElsewhere {
             self.init(change.notMade)
             return
         }
         self.init(leftPartWay: change)
+    }
+
+    /// Another program changed a page at the same moment.
+    init(_ another: AnotherProgramChangedAPage) {
+        title = another.title
+        paragraphs = another.paragraphsUnderTheTitle
+        leaveButton = AnotherProgramChangedAPage.Wording.okButton
+        tryAgainButton = ""
+        anotherProgram = another
     }
 
     private init(leftPartWay change: ChangeLeftPartWay) {
@@ -113,6 +148,7 @@ struct StoppedChangeAlert: ViewModifier {
 
     enum Answer {
         case leave
+        case showInFinder
         case putEverythingBack
         case tryAgain
     }
@@ -140,17 +176,29 @@ struct StoppedChangeAlert: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(said?.title ?? "", isPresented: $isUp) {
-                Button(said?.leaveButton ?? "", role: .cancel) {
-                    answer = .leave
-                }
-                .keyboardShortcut(.cancelAction)
-                Button(said?.tryAgainButton ?? "") {
-                    answer = .tryAgain
-                }
-                .keyboardShortcut(.defaultAction)
-                if said?.leftPartWay != nil {
-                    Button(ChangeLeftPartWay.Wording.putEverythingBackButton) {
-                        answer = .putEverythingBack
+                if said?.anotherProgram != nil {
+                    // OK is the default, on the trailing side, as in the
+                    // front page's own alert.
+                    Button(said?.leaveButton ?? "") {
+                        answer = .leave
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    Button(AnotherProgramChangedAPage.Wording.showButton) {
+                        answer = .showInFinder
+                    }
+                } else {
+                    Button(said?.leaveButton ?? "", role: .cancel) {
+                        answer = .leave
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    Button(said?.tryAgainButton ?? "") {
+                        answer = .tryAgain
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    if said?.leftPartWay != nil {
+                        Button(ChangeLeftPartWay.Wording.putEverythingBackButton) {
+                            answer = .putEverythingBack
+                        }
                     }
                 }
             } message: {
@@ -162,7 +210,8 @@ struct StoppedChangeAlert: ViewModifier {
             }
             .alertLook(
                 .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,
-                .sectionNotRolledOver, .unitWordNotRenamed, .frontPageStillShows
+                .sectionNotRolledOver, .unitWordNotRenamed, .frontPageStillShows, .anotherChangeReachedAPage,
+                .anotherProgramsVersionWasKept
             )
             .onChange(of: stopped, initial: true) {
                 if let stopped {
@@ -194,6 +243,11 @@ struct StoppedChangeAlert: ViewModifier {
         case .leave:
             if let left = said?.leftPartWay {
                 ChangesLeftPartWay.shared.notNow(left)
+            }
+            leave()
+        case .showInFinder:
+            if let another = said?.anotherProgram {
+                FolderActions.showInFinder(files: another.filesToShow)
             }
             leave()
         case .putEverythingBack:

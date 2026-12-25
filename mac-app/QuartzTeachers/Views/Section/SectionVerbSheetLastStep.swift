@@ -98,6 +98,10 @@ extension SectionVerbSheetModel {
             return
         }
         if let left = outcome.leftPartWay {
+            if left.isSaidInATable {
+                showInTheTable(left)
+                return
+            }
             stoppedChange = StoppedChange(left)
             stage = stageLastRead
             return
@@ -107,6 +111,8 @@ extension SectionVerbSheetModel {
         // The change was made: its answer is behind the alert (#1175).
         if let behind = outcome.frontPageStillShows {
             stoppedChange = StoppedChange(behind)
+        } else if let another = outcome.anotherProgramChanged {
+            stoppedChange = StoppedChange(another)
         }
     }
 
@@ -122,11 +128,12 @@ extension SectionVerbSheetModel {
         }
     }
 
-    /// Put Everything Back or Finish, in the alert: the wheel while it works.
-    /// True once it has worked; otherwise the same is said again, as it
-    /// stands now.
+    /// Put Everything Back or Finish: the wheel while it works. True once it
+    /// has worked; otherwise what there is to say is said: the same again, as
+    /// it stands now, or another program's version kept.
     func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async -> Bool {
         letGoOfTheStop()
+        waitsForAnAnswer = false
         stage = .working
         let stillLeft: ChangeLeftPartWay?
         if wish == .everythingMade {
@@ -136,6 +143,13 @@ extension SectionVerbSheetModel {
         }
         guard let stillLeft else {
             return true
+        }
+        // First: a button that worked with another program's version kept
+        // still has its page rows, and nothing of it is left part way.
+        let hasWorked: Bool = stillLeft.anotherProgramsVersion != nil
+        if !hasWorked && stillLeft.isSaidInATable && !stillLeft.wasPutBackElsewhere {
+            showInTheTable(stillLeft)
+            return false
         }
         stoppedChange = StoppedChange(stillLeft)
         if stillLeft.wasPutBackElsewhere {
