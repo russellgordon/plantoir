@@ -259,15 +259,11 @@ struct SectionDetailView: View {
     @State var verbSheet: SectionVerbSheetModel?
 
     /// A page another program changed at the same moment, said on the window
-    /// (#1068): after a button of the banner, or after a class was hidden at
-    /// Deploy.
+    /// (#1068): after a button of the banner.
     @State var anotherProgramsChange: StoppedChange?
 
     /// Its versions of several pages, after a button of the banner: a sheet.
     @State var versionsKept: AnotherProgramChangedAPage?
-
-    /// The same, waiting for the sheet at Deploy to go.
-    @State var anotherProgramsChangeAtDeploy: AnotherProgramChangedAPage?
 
     /// The folder the last preview or deploy could not open, while its sheet
     /// is up (#870).

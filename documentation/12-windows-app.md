@@ -10140,8 +10140,11 @@ hides the same classes and the deploy goes on
 kept or deployed. They are called the classes unticked, or the meetings (ruling
 226.1), never the pages ticked: the window tells its server so in the call's
 `_meta` (`AssistWorkspace.UntickedAtDeployMetaKey`), as it tells it Try Again.
-Any other unticked class still visible afterwards stops the deploy, and the
-teacher is shown what the hide said. The "asked about…" line is written once,
+Any other unticked class that the hide left visible stops the deploy, and the
+teacher is shown what the hide said. One seen again later (after a Finish,
+another program's message or the front page's Try Again) is asked about by its
+title alone, with Try Again and Cancel (`classesDatedLater.seenAgain`). The
+order of the messages is `ClassesDatedLater.WhatComesAfterTheHide`'s. The "asked about…" line is written once,
 at the end, not at each try, so a hide that left a class visible is recorded as
 cancelled.
 

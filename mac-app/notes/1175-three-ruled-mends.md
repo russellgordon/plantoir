@@ -1,0 +1,5 @@
+# At Deploy the teacher is told once, in the ruled words, with its line (#1068, #1175)
+
+- **A class seen again.** After Finish, after the front page's Try Again, or after the message about another program, `lookBeforeTheDeployGoesOn` may find an unticked class that students can see. It used to close the sheet with nothing said. It now shows the title of ruling 226.1 alone, with Cancel and Try Again (`classesDatedLater.seenAgain`). There is no "Nothing was changed.": something was. Cancel leaves the pages as they are, since somebody else changed them.
+- **Another program's change comes first.** It was said on the window after the sheet had gone, so after the front page and after the deploy had begun. It is now over the question, before the front page (`classesDatedLater.messagesInOrder`). Its OK runs `goOnAfterFinish`. The window closing under it is a Cancel.
+- **The trail.** `FrontPageStillShows.noteThatItIsSaid` is called where the message is shown or told to an assistant, not where it is worked out: at Deploy the front page can be looked at twice before anything is said.

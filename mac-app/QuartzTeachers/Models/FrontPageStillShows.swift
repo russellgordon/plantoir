@@ -204,6 +204,16 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
 
     // MARK: - Functions
 
+    /// The activity trail's line, written each time this is said, to the
+    /// teacher or to an assistant (ruling 222.3's own sentence).
+    @MainActor
+    func noteThatItIsSaid() {
+        ActivityTrail.note(
+            .frontPageStillShowsAnotherClass, "the section’s front page still shows “\(stillShows)”",
+            course: courseCode, section: sectionNumber
+        )
+    }
+
     /// The change that published these pages, by their files' names: one
     /// page alone is named.
     static func publishing(_ pages: [String]) -> Change {

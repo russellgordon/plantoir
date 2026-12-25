@@ -306,11 +306,17 @@ final class SectionVerbSheetModel: Identifiable {
     /// deploy.
     var finishHasWorkedAtDeploy: Bool = false
 
-    /// The page another program saved during that hide, said once the sheet
-    /// has gone, whether the deploy goes on or not.
-    var anotherProgramAtDeploy: AnotherProgramChangedAPage?
+    /// The message that another program changed the one page hidden at Deploy
+    /// is up; its OK goes on with the deploy.
+    var isSayingAnotherProgramAtDeploy: Bool = false
 
     // MARK: - Computed properties
+
+    /// Whether closing what is said over the question goes on with the deploy,
+    /// rather than closing the question too.
+    var closingGoesOnWithTheDeploy: Bool {
+        return finishHasWorkedAtDeploy || isSayingAnotherProgramAtDeploy
+    }
 
     var noun: ClassNoun {
         return course.configuration.classNoun
@@ -1192,8 +1198,9 @@ struct SectionVerbSheet: View {
     /// The alert's Cancel, Done or Not Now closes the sheet with it, except
     /// where the change was made and its answer is there to be read: Done on
     /// a front page left behind, or one page another program saved as well.
+    /// At Deploy that last one goes on with the deploy.
     private func leaveTheStop() {
-        if model.stoppedChange?.closesItsSheet == false {
+        if model.stoppedChange?.closesItsSheet == false && !model.isSayingAnotherProgramAtDeploy {
             model.leaveTheStop(verbs)
             return
         }
@@ -1683,10 +1690,10 @@ struct SectionVerbSheet: View {
         }
     }
 
-    /// Nothing is left to read: the sheet closes, and after a Finish at Deploy
-    /// the deploy goes on.
+    /// Nothing is left to read: the sheet closes, or at Deploy, after a hide
+    /// that was made, the deploy goes on.
     func closeOrGoOn() {
-        if model.finishHasWorkedAtDeploy {
+        if model.closingGoesOnWithTheDeploy {
             goOnWithTheDeploy()
         } else {
             cancel()

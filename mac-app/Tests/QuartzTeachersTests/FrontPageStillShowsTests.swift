@@ -1349,6 +1349,52 @@ final class FrontPageStillShowsTests: XCTestCase {
         return lines
     }
 
+    /// The trail's lines that the front page still shows another class.
+    static func linesOfAFrontPageStillShowing() -> [String] {
+        var lines: [String] = []
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        for line in trail.components(separatedBy: "\n") where line.contains("front page still shows “") {
+            lines.append(line)
+        }
+        return lines
+    }
+
+    /// The line `activityTrail.mustRecord` has for the message (ruling 222.3's
+    /// own sentence): once from the menu's sheet, once more for its Try Again
+    /// refused, and once from either assistant. MUST FAIL with no line.
+    func testTheMessageIsOnTheTrailEachTimeItIsSaid() async throws {
+        let events: [[String: Any]] = try XCTUnwrap(
+            try SharedRulesContractTests.section("activityTrail")["mustRecord"] as? [[String: Any]]
+        )
+        var line: String = ""
+        for each in events
+        where each["event"] as? String == ActivityTrail.Event.frontPageStillShowsAnotherClass.rawValue {
+            line = try XCTUnwrap(each["line"] as? String)
+        }
+        let expected: String = line
+            .replacingOccurrences(of: "{course}/{section}", with: "ICS3U/1")
+            .replacingOccurrences(of: "{shown}", with: "Unit 3, Day 1")
+        XCTAssertFalse(expected.isEmpty, "not in the contract")
+        for surface in [AssistToolRunner.Surface.menu, .local, .mcp] {
+            let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: surface)
+            let before: Int = FrontPageStillShowsTests.linesOfAFrontPageStillShowing().count
+            try lock(frontPage(of: made.course))
+            let outcome: AssistToolOutcome = await AssistFixture.run(
+                "publish_pages", with: ["pages": ["Unit 3, Day 3"]], on: made.runner
+            )
+            if surface == .menu {
+                XCTAssertEqual(FrontPageStillShowsTests.linesOfAFrontPageStillShowing().count, before, "before it is said")
+                let model: SectionVerbSheetModel = SectionVerbSheetModel(
+                    kind: .publishPages, course: made.course, sectionNumber: 1, title: "", item: .publishPages
+                )
+                model.show(finished: outcome)
+            }
+            let lines: [String] = FrontPageStillShowsTests.linesOfAFrontPageStillShowing()
+            XCTAssertEqual(lines.count, before + 1, "\(surface): \(lines)")
+            XCTAssertTrue(lines.last?.hasSuffix(expected) == true, "\(surface): \(lines)")
+        }
+    }
+
     /// Every case of `afterDone`: refused, left, then the next preview, deploy
     /// or scheduled deploy (rulings 227.5, 230.1 and 230.2).
     func testEveryAfterDoneCaseLeavesWhatTheContractSays() async throws {

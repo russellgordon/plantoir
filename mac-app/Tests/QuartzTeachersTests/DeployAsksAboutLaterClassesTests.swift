@@ -295,22 +295,15 @@ final class LaterClassesQuestionComesForwardTests: XCTestCase {
         XCTAssertTrue(bring.contains("makeKeyAndOrderFront"))
     }
 
-    /// Another program saved a page as the class was hidden: said once the
-    /// sheet has gone, by every button that closes it, Cancel at the front
-    /// page's message too. MUST FAIL with it said only when the deploy goes on.
-    func testAnotherProgramsVersionIsToldHoweverTheDeployEnds() throws {
+    /// Another program saved a page as the class was hidden: said over the
+    /// question before anything else (`messagesInOrder`), so nothing is left to
+    /// say once the sheet has gone. MUST FAIL with a message kept for then.
+    func testAnotherProgramsVersionIsNotLeftForAfterTheSheet() throws {
         let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
             "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
         ))
-        let keeps: String = "anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy"
-        let cancel: String = try DeployAsksAboutLaterClassesTests.body(of: "    func cancelVerbSheet(", in: verbs)
-        XCTAssertTrue(cancel.contains(keeps), "Cancel does not say it")
-        let ends: String = try DeployAsksAboutLaterClassesTests.body(of: "    private func endTheWait(", in: verbs)
-        XCTAssertEqual(ends.components(separatedBy: keeps).count - 1, 2, "one way out does not say it")
-        let done: String = try DeployAsksAboutLaterClassesTests.body(of: "    func pressDefault(", in: verbs)
-        XCTAssertTrue(done.contains(keeps), "Done does not say it")
         let gone: String = try DeployAsksAboutLaterClassesTests.body(of: "    func verbSheetWentAway(", in: verbs)
-        XCTAssertTrue(gone.contains("anotherProgramsChange = StoppedChange(another)"))
+        XCTAssertFalse(gone.contains("anotherProgramsChange"), "said once the sheet has gone")
     }
 
     /// The in-app assistant's deploy waits for the same answer, and a Cancel,

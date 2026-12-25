@@ -294,6 +294,7 @@ final class StartOfYearSheetModel {
     private func say(_ behind: FrontPageStillShows?) {
         windowsVerbs()?.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
         if let behind {
+            behind.noteThatItIsSaid()
             stoppedChange = StoppedChange(behind)
         } else {
             FrontPageLeftBehind.forgetUnlessStillBehind(forSection: sectionNumber, in: course)

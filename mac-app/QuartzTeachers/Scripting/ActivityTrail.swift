@@ -1694,6 +1694,10 @@ nonisolated enum ActivityTrail {
         /// deploy with nothing said (#1175): the class it shows now and the
         /// one it was refused with, as file names.
         case changedAFrontPageLeftBehind = "changed a front page left behind"
+        /// A change moved the section's pages, the front page could not
+        /// follow, and that was said (#1175): the class it still shows, as a
+        /// file name.
+        case frontPageStillShowsAnotherClass = "front page still shows another class"
         /// A remembered timetable holding a date that cannot be a class date
         /// was read as nothing remembered (#377, from Windows #144): the
         /// course, the section and that date. Without it, a problem report

@@ -34,6 +34,9 @@ public static class ActivityTrail
 
         /// <summary>A front page a change was refused, changed at the section's next preview or deploy with nothing said on screen (#1175, rulings 227.5, 230.1 and 230.2). File names only.</summary>
         ChangedAFrontPageLeftBehind,
+
+        /// <summary>A change moved the section's pages, the front page could not follow, and that was said (#1175). File names only.</summary>
+        FrontPageStillShowsAnotherClass,
         SettingsCouldNotBeSaved,
         TaskStarted,
         TaskFinished,
@@ -1165,6 +1168,7 @@ public static class ActivityTrail
         Event.PutTodaysClassOnTheFrontPage => "put today's class on the front page",
         Event.LeftTheFrontPageAsItWas => "left the front page as it was",
         Event.ChangedAFrontPageLeftBehind => "changed a front page left behind",
+        Event.FrontPageStillShowsAnotherClass => "front page still shows another class",
         Event.SettingsCouldNotBeSaved => "settings could not be saved",
         Event.TaskStarted => "task started",
         Event.TaskFinished => "task finished",

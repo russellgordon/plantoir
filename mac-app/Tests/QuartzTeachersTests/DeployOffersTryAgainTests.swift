@@ -861,6 +861,197 @@ final class DeployOffersTryAgainTests: XCTestCase {
         }
     }
 
+    // MARK: - Tests: a class seen again (rulings 226.1 and 225.10)
+
+    /// Finish hid the class, and another window publishes it again under the
+    /// front page's message: Try Again there says so, with the title alone.
+    private func aClassSeenAgain() async throws -> (AssistFixture.Made, Asking, SheetHost, NSWindow) {
+        let (made, asking, shown, _): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        let front: NSWindow = try await alert(over: shown, "the front page")
+        try await change("Unit 2, Day 6", hiding: false, in: made)
+        try RollOverLastStepTests.putRight(SectionIndexPointer.indexURL(forSection: 1, in: made.course))
+        let triesBefore: Int = asking.tries
+        try press("\r", code: 36, in: front)
+        let isTried: Bool = await until(shown) {
+            return asking.tries == triesBefore + 1 && shown.sheet?.attachedSheet !== front
+        }
+        XCTAssertTrue(isTried, "Return did not try again")
+        XCTAssertEqual(asking.answers, [], "the deploy did not wait")
+        let seen: NSWindow = try await alert(over: shown, "seen again")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: seen), ["Cancel": "\u{1b}", "Try Again": "\r"])
+        XCTAssertEqual(asking.model.stoppedChange?.title, "Unit 2, Day 6 was not hidden.")
+        XCTAssertEqual(asking.model.stoppedChange?.paragraphs, [])
+        XCTAssertEqual(asking.model.stage, .askingAboutLaterClasses, "the question is not behind the alert")
+        return (made, asking, shown, seen)
+    }
+
+    /// Try Again hides the same class again and the deploy goes on. MUST FAIL
+    /// with the sheet closed and nothing said.
+    func testAClassSeenAgainIsSaidAndTryAgainHidesIt() async throws {
+        let (made, asking, shown, seen): (AssistFixture.Made, Asking, SheetHost, NSWindow) = try await aClassSeenAgain()
+        try press("\r", code: 36, in: seen)
+        let hasGoneOn: Bool = await until(shown) { return !asking.answers.isEmpty && shown.sheet == nil }
+        XCTAssertTrue(hasGoneOn, "Try Again did not go on with the deploy")
+        XCTAssertEqual(asking.answers, [.goAhead])
+        XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(kept(in: made), [DeployOffersTryAgainTests.dayFive])
+        XCTAssertEqual(askedLines(), ["2 flagged, 1 hidden, 1 kept published"])
+    }
+
+    /// Cancel deploys nothing, keeps nothing and leaves the page as the other
+    /// window left it, with the one line.
+    func testCancelAtAClassSeenAgainDeploysNothing() async throws {
+        let (made, asking, shown, seen): (AssistFixture.Made, Asking, SheetHost, NSWindow) = try await aClassSeenAgain()
+        try press("\u{1b}", code: 53, in: seen)
+        let isOver: Bool = await until(shown) { return !asking.answers.isEmpty && shown.sheet == nil }
+        XCTAssertTrue(isOver, "Cancel left the question up")
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertFalse(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(kept(in: made), [])
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+    }
+
+    /// Every case of `seenAgain`: after Finish, on real pages.
+    func testEveryCaseOfSeenAgainHasItsTitle() async throws {
+        let rule: [String: Any] = try XCTUnwrap(
+            try SharedRulesContractTests.section("classesDatedLater")["seenAgain"] as? [String: Any]
+        )
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 7)
+        let order: [String: [String]] = try XCTUnwrap(rule["buttonOrder"] as? [String: [String]])
+        XCTAssertEqual(order["mac"], ["cancelButton", "tryAgainButton"])
+        let titles: [String] = ["Unit 3, Day 1", "Unit 3, Day 2", "Unit 3, Day 3", "Unit 4, Day 1"]
+        for testCase in cases {
+            let expected: String = try XCTUnwrap(testCase["expect"] as? String)
+            let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .menu)
+            try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+            if testCase["noun"] as? String == "meeting" {
+                made.course.configuration.classNoun = .meeting
+                try made.course.configuration.write(
+                    to: made.course.directoryURL.appendingPathComponent("course_config.json")
+                )
+            }
+            // The next class, which is never asked about.
+            try AssistFixture.write(
+                page: "Unit 1, Day 1", publish: "true", date: "2026-09-09", body: "Body.", in: made.course
+            )
+            var day: Int = 14
+            for title in titles {
+                try AssistFixture.write(
+                    page: title, publish: "true", date: "2026-09-\(day)", body: "Body.", in: made.course
+                )
+                day += 1
+            }
+            var unticked: [String] = []
+            for title in try XCTUnwrap(testCase["unticked"] as? [String]) {
+                unticked.append("section1/All Classes/" + title)
+            }
+            let asking: Asking = try asking(unticked: unticked, of: made, flaggedCount: 4)
+            let seen: [String] = try XCTUnwrap(testCase["seen"] as? [String])
+            for title in try XCTUnwrap(testCase["unticked"] as? [String]) where !seen.contains(title) {
+                try AssistFixture.write(
+                    page: title, publish: "false", date: "2026-09-14", body: "Body.", in: made.course
+                )
+            }
+            await asking.end(await asking.model.goOnAfterFinish(with: asking.verbs))
+            XCTAssertEqual(asking.answers, [], expected)
+            let said: StoppedChange = try XCTUnwrap(asking.model.stoppedChange, expected)
+            XCTAssertEqual(said.title, expected)
+            XCTAssertEqual(said.paragraphs, [], expected)
+            XCTAssertEqual(said.leaveButton, "Cancel", expected)
+            XCTAssertEqual(said.tryAgainButton, "Try Again", expected)
+        }
+    }
+
+    // MARK: - Tests: which message comes first (ruling 223.7)
+
+    /// Every case of `messagesInOrder`, on real pages: what is said, in order
+    /// and once each, and the deploy goes on after the last. MUST FAIL with
+    /// another program's change said once the sheet has gone.
+    func testEveryCaseOfMessagesInOrder() async throws {
+        let rule: [String: Any] = try XCTUnwrap(
+            try SharedRulesContractTests.section("classesDatedLater")["messagesInOrder"] as? [String: Any]
+        )
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 3)
+        for testCase in cases {
+            let what: String = "\(testCase)"
+            UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let made: AssistFixture.Made = try aSection()
+            var frontPage: URL?
+            if testCase["frontPageIsLocked"] as? Bool == true {
+                frontPage = try lockTheFrontPage(of: made)
+            } else {
+                _ = try writeTheFrontPage(showing: "Unit 2, Day 6", of: made)
+            }
+            let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+            let shown: SheetHost = sheet(of: asking)
+            if testCase["anotherProgramSavedThePage"] as? Bool == true {
+                UndoUITestSeam.installIfAsked(
+                    arguments: [RealHome.stateDirectoryFlag, "/x", UndoUITestSeam.flag, "Unit 2, Day 6.md"]
+                )
+            }
+            await asking.hide()
+            UndoKillPoints.beforeTheRename = nil
+            UndoKillPoints.putBackFailsAt = nil
+
+            for message in try XCTUnwrap(testCase["says"] as? [String]) {
+                XCTAssertEqual(asking.answers, [], "\(what): deployed before \(message)")
+                let alert: NSWindow = try await alert(over: shown, what)
+                let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
+                if message == "anotherProgram" {
+                    XCTAssertTrue(words.contains("Another change reached “Unit 2, Day 6” as it was hidden."), words)
+                    XCTAssertEqual(StoppedChangeAlertTests.keys(in: alert), ["OK": "\r", "Show in Finder": ""], what)
+                    try press("\r", code: 36, in: alert)
+                    let isRead: Bool = await until(shown) {
+                        return asking.model.stoppedChange?.anotherProgram == nil && shown.sheet?.attachedSheet !== alert
+                    }
+                    XCTAssertTrue(isRead, what)
+                } else {
+                    XCTAssertEqual(message, "frontPage", what)
+                    XCTAssertTrue(words.contains("The section’s front page still shows “Unit 2, Day 6”."), words)
+                    try RollOverLastStepTests.putRight(try XCTUnwrap(frontPage))
+                    try press("\r", code: 36, in: alert)
+                }
+            }
+            let hasGoneOn: Bool = await until(shown) { return !asking.answers.isEmpty && shown.sheet == nil }
+            XCTAssertTrue(hasGoneOn, what)
+            XCTAssertEqual(asking.answers, [.goAhead], what)
+            XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made), what)
+        }
+    }
+
+    /// The window closing under that message is a Cancel: nothing is deployed.
+    func testTheWindowClosedUnderAnotherProgramsMessageDeploysNothing() async throws {
+        let made: AssistFixture.Made = try aSection()
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        UndoUITestSeam.installIfAsked(
+            arguments: [RealHome.stateDirectoryFlag, "/x", UndoUITestSeam.flag, "Unit 2, Day 6.md"]
+        )
+        await asking.hide()
+        XCTAssertNotNil(asking.model.stoppedChange?.anotherProgram)
+        XCTAssertEqual(asking.answers, [])
+        asking.model.theSheetWentAway(asking.verbs)
+        XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertEqual(kept(in: made), [])
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+    }
+
+    /// The front page's message at Deploy is on the activity trail, once each
+    /// time it is said. MUST FAIL with no line from Deploy.
+    func testTheFrontPagesMessageAtDeployIsOnTheTrail() async throws {
+        let (_, asking, shown, _): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        XCTAssertEqual(FrontPageStillShowsTests.linesOfAFrontPageStillShowing().count, 1)
+        try press("\r", code: 36, in: try await alert(over: shown, "the front page"))
+        let isTried: Bool = await until(shown) { return asking.tries == 2 }
+        XCTAssertTrue(isTried)
+        let lines: [String] = FrontPageStillShowsTests.linesOfAFrontPageStillShowing()
+        XCTAssertEqual(lines.count, 2, "\(lines)")
+        XCTAssertTrue(
+            lines.last?.hasSuffix("ICS3U/1 · the section’s front page still shows “Unit 2, Day 6”") == true, "\(lines)"
+        )
+    }
+
     // MARK: - Tests: a page
 
     /// Two classes unticked and one locked: the title says what the teacher

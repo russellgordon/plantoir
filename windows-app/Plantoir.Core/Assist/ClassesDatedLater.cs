@@ -56,8 +56,8 @@ public static class ClassesDatedLater
         /// <summary>Whether the hide did its work.</summary>
         public bool WasDone => Finished is not null || TheHideWasDone(Answer);
 
-        /// <summary>What it said of a class still visible; a hide finished later said it of pages since hidden.</summary>
-        public string Said => Finished is null && Answer is { } answer ? answer.Summary : SectionVerbs.CouldNotBeDone;
+        /// <summary>What it said of a class it left visible.</summary>
+        public string Said => Answer?.Summary ?? SectionVerbs.CouldNotBeDone;
     }
 
     /// <summary>The earliest class date strictly after <paramref name="today"/>, hidden pages included; null when none is.</summary>
@@ -226,6 +226,77 @@ public static class ClassesDatedLater
     }
 
     /// <summary>
+    /// The one way to the deploy after a hide: another program's change is said
+    /// first, no unticked class can be seen, and the front page has followed
+    /// (<c>classesDatedLater.messagesInOrder</c>), each said once. A class the
+    /// hide itself left visible is told in the hide's own words, and one that
+    /// can be seen again later in <see cref="TitleWhenSeenAgain"/>'s, with Try
+    /// Again.
+    /// </summary>
+    public static async Task<AfterTheHide> WhatComesAfterTheHide(HideAtDeploy hid, MessagesAtDeploy says)
+    {
+        bool isLater = hid.Finished is not null;
+        if (hid.Answer?.AnotherProgramChangedAPage is { } raced)
+        {
+            await says.AnotherProgram(raced);
+            isLater = true;
+        }
+        if (!isLater && (!hid.WasDone || says.ClassesSeen() > 0))
+        {
+            await says.WhatTheHideSaid();
+            return AfterTheHide.IsCancelled;
+        }
+        int seen = says.ClassesSeen();
+        if (seen == 0)
+        {
+            if (!await says.FrontPageFollows()) return AfterTheHide.IsCancelled;
+            seen = says.ClassesSeen();   // published again while the message was up
+        }
+        if (seen == 0) return AfterTheHide.GoesOn;
+        return await says.SeenAgain(seen) ? AfterTheHide.HidesAgain : AfterTheHide.IsCancelled;
+    }
+
+    /// <summary>
+    /// What is asked when classes unticked at Deploy can be seen again
+    /// (<c>classesDatedLater.seenAgain</c>, rulings 226.1 and 225.10): none of
+    /// them is hidden, or only some. The title alone, since the pages have
+    /// changed and somebody else changed them; Try Again, then Cancel.
+    /// </summary>
+    /// <param name="seen">How many of <paramref name="unticked"/> can be seen.</param>
+    /// <param name="classPages">Every class page of the section, for a whole unit's name.</param>
+    public static FactsQuestion AskWhenSeenAgain(IReadOnlyList<Page> unticked, int seen, IReadOnlyList<Page> classPages,
+                                                 ClassPageNaming naming, string unitWord, ClassNoun noun) =>
+        new(TitleWhenSeenAgain(unticked, seen, classPages, naming, unitWord, noun), "", [], SaveThatStopped.TryAgainButton, SaveThatStopped.CancelButton);
+
+    private static string TitleWhenSeenAgain(IReadOnlyList<Page> unticked, int seen, IReadOnlyList<Page> classPages,
+                                             ClassPageNaming naming, string unitWord, ClassNoun noun)
+    {
+        var asked = new List<string>();
+        foreach (Page page in unticked) asked.Add(page.Place + ".md");
+        var classes = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
+        foreach (Page page in classPages) classes[page.Place + ".md"] = SaveThatStopped.UnitOf(naming, page.Title);
+        var hidden = new SaveThatStopped.Change.Hidden(
+            SaveThatStopped.WhatWasAskedFor(asked, classes, unitWord, fromASheet: true, untickedAtDeploy: true, noun: noun));
+        return seen < unticked.Count ? ChangeLeftPartWay.TitleOf(hidden, noun, []) : hidden.TitleFor(noun);
+    }
+
+    /// <summary>How many of the classes the hide was asked for can be seen by students.</summary>
+    /// <param name="pagesNow">The section's class pages, read again.</param>
+    public static int StillSeen(IReadOnlyList<Page> asked, IReadOnlyList<Page> pagesNow)
+    {
+        int seen = 0;
+        foreach (Page page in pagesNow)
+        {
+            if (!page.Visible) continue;
+            foreach (Page one in asked)
+            {
+                if (one.Place == page.Place) seen++;
+            }
+        }
+        return seen;
+    }
+
+    /// <summary>
     /// The counts the "ran from a menu" line of the hide at Deploy carries —
     /// the mac's words (<c>SectionDetailVerbs.swift</c>), not the contract's.
     /// </summary>
@@ -303,23 +374,6 @@ public static class ClassesDatedLater
     /// <summary><c>laterClassesAsked</c>, cancelled: nothing written, nothing deployed.</summary>
     public static string CancelledLine(string route, int flagged, ClassNoun noun = ClassNoun.Class) =>
         $"asked about {ClassPageSchemes.Say(noun, "classes", "meetings")} dated after the next {ClassPageSchemes.Say(noun, "class", "meeting")} at {route} — {flagged} flagged, cancelled";
-
-    /// <summary>
-    /// The line of a Deploy whose hide failed, known only once the hide is
-    /// over: <see cref="CancelledLine"/> when it gave no answer or left a class
-    /// it was asked to hide visible (nothing is deployed then), so the trail
-    /// never counts a class as hidden that students can still see (#533).
-    /// Null when the hide worked, and the deploy goes ahead.
-    /// </summary>
-    /// <param name="asked">The unticked classes the hide was asked for.</param>
-    /// <param name="answered">Whether the hide gave an answer at all.</param>
-    /// <param name="pagesNow">The section's class pages, read again after the hide.</param>
-    public static string? LineWhenTheHideFailed(string route, int flagged, IReadOnlyList<Page> asked, bool answered,
-                                                IReadOnlyList<Page> pagesNow, ClassNoun noun = ClassNoun.Class)
-    {
-        bool stillVisible = pagesNow.Any(page => page.Visible && asked.Any(one => one.Place == page.Place));
-        return answered && !stillVisible ? null : CancelledLine(route, flagged, noun);
-    }
 
     /// <summary>Whether that hide was stopped before it hid anything, and said why itself (the mac's <c>isStoppedWithNothingChanged</c>).</summary>
     public static bool WasStoppedWithNothingHidden(AssistToolAnswer? hid) =>
