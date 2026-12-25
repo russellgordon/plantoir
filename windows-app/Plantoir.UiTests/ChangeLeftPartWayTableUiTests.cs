@@ -271,6 +271,43 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         Until(() => app.OpenDialog() is null, "Done left the dialog up");
     }
 
+    /// <summary>
+    /// The front page is read-only as well: its message, its Done, then the
+    /// other program's, whose OK shows the answer, all in the one dialog
+    /// (#1175). MUST FAIL with the second message dropped.
+    /// </summary>
+    [UiFact]
+    public void AReadOnlyFrontPageAndAnotherProgramAreBothSaid()
+    {
+        File.WriteAllText(_letGo + AnotherProgramSaves, "Saved in Obsidian.\n");
+        string front = "";
+        using var app = new DrivenApp(courses =>
+        {
+            EndToEnd.WriteCourse(courses, Code, "Part Way Course", new[] { "Concepts" },
+                frontPage: "---\ntitle: Section 1\npublish: true\ncreated: 2026-01-06T07:00:00.000-0500\n---\n# Most Recent Class\n![[Unit 1, Day 1]]\n");
+            EndToEnd.WritePage(Page(courses, 1), "title: Unit 1, Day 1\npublish: true\ncreated: 2026-01-06T07:00:00.000-0500", "A class.");
+            EndToEnd.WritePage(Page(courses, 2), "title: Unit 1, Day 2\npublish: false\ncreated: 2026-01-07T07:00:00.000-0500", "A class.");
+            front = Path.Combine(courses, Code, "section1", "index.md");
+            File.SetAttributes(front, File.GetAttributes(front) | FileAttributes.ReadOnly);
+        }, extraArguments: new[] { "--menu-change-stops-part-way-for-tests", _letGo });
+        try
+        {
+            GoAheadWithTheUnit(app);
+            WaitFor(app, "sectionVerbFrontPageMessage");
+            Assert.Equal(FrontPageStillShows.TitleFor("Unit 1, Day 1"), app.OpenDialog()?.Name);
+            Button(app, "CloseButton").AsButton().Invoke();
+            string title = AnotherProgramChangedAPage.ReachedAsPublished.Replace("{page}", "Unit 1, Day 2");
+            Until(() => app.OpenDialog()?.Name == title, $"the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+            Assert.Equal((AnotherProgramChangedAPage.ShowButton, AnotherProgramChangedAPage.OkButton),
+                         (Button(app, "PrimaryButton").Name, Button(app, "CloseButton").Name));
+            Button(app, "CloseButton").AsButton().Invoke();
+            WaitFor(app, "sectionVerbResult");
+            Button(app, "CloseButton").AsButton().Invoke();
+            Until(() => app.OpenDialog() is null, "Done left the dialog up");
+        }
+        finally { File.SetAttributes(front, File.GetAttributes(front) & ~FileAttributes.ReadOnly); }
+    }
+
     [UiFact]
     public void EscapeIsNotNowAndLeavesTheBanner()
     {

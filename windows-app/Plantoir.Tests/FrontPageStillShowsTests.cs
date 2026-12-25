@@ -482,6 +482,52 @@ public sealed class FrontPageStillShowsTests : IDisposable
     }
 
     /// <summary>
+    /// The same from the menu, a publish and a hide: the window is told of
+    /// both, each on its own, and the answer says neither (#1175). MUST FAIL
+    /// with one of the two not carried.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheMenusWindowIsToldOfBoth(bool hides)
+    {
+        if (hides)
+        {
+            Write(3, published: true);
+            Show(day: 3);
+        }
+        using var door = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0, everythingStaysInUse: false,
+            anotherProgramSaves: (_, page) => { if (Path.GetFileName(page) == "Unit 1, Day 3.md") SaveInPlace(page, "Edited in Obsidian as the change went in.\n"); });
+        var tools = new PlantoirTools(Open(AssistSurface.Menu, seams: door.Seams));
+        ReadOnly(true);
+        AssistToolAnswer answer = Read(hides
+            ? await tools.UnpublishPages(Code, 1, NoProgress(), default, ["Unit 1, Day 3"], preview: false)
+            : await tools.PublishPages(Code, 1, NoProgress(), default, ["Unit 1, Day 3"], preview: false));
+        Assert.Equal(hides ? "Unit 1, Day 3" : "Unit 1, Day 1", answer.FrontPageStillShows?.StillShows);
+        Assert.Equal($"Another change reached “Unit 1, Day 3” as it was {(hides ? "hidden" : "published")}.", answer.AnotherProgramChangedAPage?.Title);
+        Assert.DoesNotContain("Another change", answer.Summary);
+        Assert.DoesNotContain("front page", answer.Summary);
+    }
+
+    /// <summary>
+    /// The dialog says both, one after the other: the front page first, and
+    /// after its Done, or a Try Again that worked, what another program did,
+    /// whose OK shows the answer. Read from source. MUST FAIL with the second dropped.
+    /// </summary>
+    [Fact]
+    public void TheDialogSaysTheOtherProgramOnceTheFrontPageIsOver()
+    {
+        string dialog = SourceOf("Plantoir/Views/SectionVerbDialog.cs");
+        string next = Body(dialog, "    private void ShowWhatFollowsTheFrontPage(string answer)");
+        Assert.Matches(@"if \(_toldNext is \{ \} raced\)\s*\{\s*_toldNext = null;\s*ShowWhatAnotherProgramChanged\(raced, answer\);\s*\}\s*else ShowResult\(answer\);", next);
+        string tried = Body(dialog, "    private async Task TryTheFrontPageAgain(FrontPageStillShows behind, string answer)");
+        Assert.Contains("ShowWhatFollowsTheFrontPage(behind.AnswerAfter(tried, answer));", tried);
+        Assert.DoesNotContain("_toldNext", tried);   // still refused: it waits on
+        Assert.Matches(@"LeaveTheFrontPage\(\);\s*_dialog\.Title = _title;\s*ShowWhatFollowsTheFrontPage\(left\.Answer\);", dialog);
+        Assert.Matches(@"_toldNext = answer\.AnotherProgramChangedAPage;[^\n]*\n\s*ShowThatTheFrontPageIsBehind\(behind, answer\.Summary\);", dialog);
+    }
+
+    /// <summary>
     /// The review's H1: a term published ahead with an older class put on the
     /// front page is as the teacher wants it. Asked for a page or a unit
     /// already published, or already hidden, nothing is written, nothing is
@@ -1093,9 +1139,9 @@ public sealed class FrontPageStillShowsTests : IDisposable
 
     /// <summary>The windows say it. Read from source: the app cannot be loaded here.</summary>
     [Theory]
-    [InlineData("Views/SectionVerbDialog.cs", "else if (answer.FrontPageStillShows is { } behind) ShowThatTheFrontPageIsBehind(behind, answer.Summary);")]
+    [InlineData("Views/SectionVerbDialog.cs", "else if (answer.FrontPageStillShows is { } behind)\n        {\n            _toldNext = answer.AnotherProgramChangedAPage;")]
     [InlineData("Views/SectionVerbDialog.cs", "if (args.Result != ContentDialogResult.Primary && _stage == Stage.Stopped && _frontPage is { } left)")]
-    [InlineData("Views/SectionVerbDialog.cs", "else ShowResult(behind.AnswerAfter(tried, answer));")]
+    [InlineData("Views/SectionVerbDialog.cs", "else ShowWhatFollowsTheFrontPage(behind.AnswerAfter(tried, answer));")]
     [InlineData("Views/SectionDetailView.xaml.cs", "still => FrontPageStillShowsDialog.AskInTurn(_window, ShowsThisSection, still),")]
     [InlineData("Views/SectionDetailView.xaml.cs", "still => _window.TryTheFrontPageAgainAtDeploy(folder, still)))")]
     [InlineData("Views/StartOfYearDialog.cs", "ShowThatTheFrontPageIsBehind(dialog, behind);\n                await rememberTheFrontPage(behind);")]
