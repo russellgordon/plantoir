@@ -546,7 +546,7 @@ nonisolated enum UnitWordRenamer {
     /// the rename judges it, without clearing). Asked by the menu's runner.
     @MainActor
     static func addClassWaits(in course: Course) -> String? {
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: course.workingFolderPath, courseCode: course.code) {
             return RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
                 noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
             ))

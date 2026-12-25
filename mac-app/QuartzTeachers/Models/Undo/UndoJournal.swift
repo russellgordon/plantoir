@@ -49,6 +49,11 @@ nonisolated final class UndoJournal: Sendable {
     /// one, unless a test gives this list one that refuses.
     let folderMover: UndoFolderMover
 
+    /// True for the list of one change made outside Undo
+    /// (`OutsideUndoLists`): its folder and `.lock` are made once, by the
+    /// change, and go with it, so taking its lock never makes either again.
+    let isMadeOnce: Bool
+
     /// The version every line written today carries.
     static let formatVersion: Int = 1
 
@@ -63,13 +68,15 @@ nonisolated final class UndoJournal: Sendable {
         process: UndoProcess = UndoProcess.current(),
         processIsAlive: @escaping @Sendable (UndoProcess) -> Bool = UndoProcess.isStillRunning,
         now: @escaping @Sendable () -> Date = { Date() },
-        folderMover: UndoFolderMover = UndoFolderMover.standard
+        folderMover: UndoFolderMover = UndoFolderMover.standard,
+        isMadeOnce: Bool = false
     ) {
         self.folderURL = folderURL
         self.process = process
         self.processIsAlive = processIsAlive
         self.now = now
         self.folderMover = folderMover
+        self.isMadeOnce = isMadeOnce
     }
 
     // MARK: - Computed properties
@@ -108,7 +115,9 @@ nonisolated final class UndoJournal: Sendable {
         waitingAtMost seconds: Double = UndoSwitch.lockWaitSeconds,
         _ body: (UndoJournalWriter) throws -> Result
     ) throws -> Result {
-        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        if !isMadeOnce {
+            try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        }
         // Once the lock is given back after a line was written, the Edit
         // menu's answer is asked for again (#899 u7-13).
         var wroteALine: Bool = false
@@ -117,7 +126,7 @@ nonisolated final class UndoJournal: Sendable {
                 UndoMenuReading.postListChanged()
             }
         }
-        let lock: UndoLock = try UndoLock.take(at: lockFileURL, waitingAtMost: seconds)
+        let lock: UndoLock = try takeTheLock(waitingAtMost: seconds)
         defer {
             lock.release()
         }
@@ -153,6 +162,25 @@ nonisolated final class UndoJournal: Sendable {
         let result: Result = try body(writer)
         try writer.syncIfWritten()
         return result
+    }
+
+    /// The list's lock. For a list made once, `theListIsGone` when it has
+    /// been removed, by the time it is asked for or while it was waited for.
+    private func takeTheLock(waitingAtMost seconds: Double) throws -> UndoLock {
+        if !isMadeOnce {
+            return try UndoLock.take(at: lockFileURL, waitingAtMost: seconds)
+        }
+        let lock: UndoLock
+        do {
+            lock = try UndoLock.take(at: lockFileURL, waitingAtMost: seconds, makingIt: false)
+        } catch UndoJournalError.couldNotOpenTheLock(ENOENT) {
+            throw UndoJournalError.theListIsGone
+        }
+        if !lock.isStillTheFile(at: lockFileURL) {
+            lock.release()
+            throw UndoJournalError.theListIsGone
+        }
+        return lock
     }
 
     /// This computer's identifier, made once and never changed.
@@ -974,6 +1002,9 @@ nonisolated enum UndoJournalError: Error, Equatable {
     /// M1): a step belongs to one folder's list, so it is refused before
     /// anything is written.
     case namesTwoWorkingFolders
+    /// The list of one change made outside Undo, removed because that change
+    /// has ended (`OutsideUndoLists`): there is nothing to do.
+    case theListIsGone
 }
 
 /// The one way the list's own files are read (the Fable sweep of U1, F4).

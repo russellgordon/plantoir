@@ -22,6 +22,9 @@ nonisolated enum CurriculumConnectionForm: String, CaseIterable {
     /// The heading that opens a connection listed in full.
     static let heading: String = "## Curriculum connection"
 
+    /// Where a course's settings record its form.
+    static let settingKey: String = "curriculum_connections"
+
     /// The line that opens a connection folded into a box.
     static let boxTitle: String = "> [!INFO]- Curriculum connection"
 
@@ -79,6 +82,23 @@ nonisolated enum CurriculumConnectionForm: String, CaseIterable {
             index = end
         }
         return result.joined(separator: "\n")
+    }
+
+    /// A teacher's own page, with every connection on it in this form: the
+    /// Course Settings rewrite (`connectionForms.rewrite`). The page's own
+    /// words, line ends and byte-order mark are kept, so folding a page and
+    /// then listing it in full gives back the same bytes. A page already in
+    /// this form comes back as it is.
+    ///
+    /// Class pages are not for this: whoever changes a course leaves them out.
+    func rewriting(_ page: String) -> String {
+        let read: CurriculumConnectionPage = CurriculumConnectionPage(page)
+        switch self {
+        case .listed:
+            return read.listedInFull()
+        case .folded:
+            return read.foldedIntoABox()
+        }
     }
 
     /// The line without the spaces around it.

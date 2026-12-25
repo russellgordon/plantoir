@@ -22,6 +22,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         static let pagesYouNamed: String = "The pages you named"
         static let duplicated: String = "The page was not duplicated."
         static let nothingChanged: String = "Nothing was changed."
+
+        /// `curriculumRules.connectionForms.courseChange.message.titles`.
+        static let connectionsNotFolded: String = "The curriculum connections were not folded into a box."
+        static let connectionsNotListed: String = "The curriculum connections were not listed in full."
         static let inUse: String = "In use"
         static let couldNotBeSaved: String = "Could not be saved"
         static let frontPage: String = "Front page"
@@ -97,6 +101,9 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         case added(count: Int)
         case madeReady(course: String, section: Int)
 
+        /// A whole course's curriculum connections, to this form (#1070).
+        case curriculumConnections(CurriculumConnectionForm)
+
         // MARK: - Functions
 
         func title(noun: ClassNoun) -> String {
@@ -115,6 +122,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
                 return count > 1 ? Wording.severalAdded(nouns: noun.plural) : Wording.added(noun: noun.singular)
             case .madeReady(let course, let section):
                 return Wording.madeReady(course: course, section: String(section))
+            case .curriculumConnections(.folded):
+                return Wording.connectionsNotFolded
+            case .curriculumConnections(.listed):
+                return Wording.connectionsNotListed
             }
         }
 
@@ -133,6 +144,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
                 return RefusedForAnotherChange.getReadyForTheStartOfTheYear(
                     section: section, course: shownCourse, listIsBusy: listIsBusy
                 )
+            case .curriculumConnections:
+                return RefusedForAnotherChange.saveCourseSettings(course: course, listIsBusy: listIsBusy)
             case .madeRoom, .reDated, .added:
                 return nil
             }

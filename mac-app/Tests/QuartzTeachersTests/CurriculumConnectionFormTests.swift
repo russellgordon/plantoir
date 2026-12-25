@@ -137,4 +137,75 @@ final class CurriculumConnectionFormTests: XCTestCase {
             )
         }
     }
+
+    // MARK: - A teacher's own page
+
+    /// The text as its bytes: `String`'s own `==` calls two spellings of one
+    /// letter the same, and these cases are held to the byte.
+    private func bytes(_ text: String) -> [UInt8] {
+        return Array(text.utf8)
+    }
+
+    private func assertSame(_ text: String, _ expected: String, _ name: String, line: UInt = #line) {
+        XCTAssertEqual(bytes(text), bytes(expected), "\(name): \(text.debugDescription)", line: line)
+    }
+
+    private func rewrite() throws -> [String: Any] {
+        return try XCTUnwrap(try connectionForms()["rewrite"] as? [String: Any])
+    }
+
+    /// Both ways, and each twice over.
+    private func assertTurnsBothWays(listed: String, folded: String, _ name: String) {
+        assertSame(CurriculumConnectionForm.folded.rewriting(listed), folded, name + ", folded")
+        assertSame(CurriculumConnectionForm.folded.rewriting(folded), folded, name + ", folded twice")
+        assertSame(CurriculumConnectionForm.listed.rewriting(folded), listed, name + ", listed in full")
+        assertSame(CurriculumConnectionForm.listed.rewriting(listed), listed, name + ", listed twice")
+    }
+
+    /// Every `rewrite.cases` row: a page of a teacher's own, in both forms.
+    func testEveryRewriteCaseTurnsBothWaysToTheByte() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try rewrite()["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 28, "rewrite.cases has shrunk")
+        for testCase in cases {
+            assertTurnsBothWays(
+                listed: try XCTUnwrap(testCase["listed"] as? String),
+                folded: try XCTUnwrap(testCase["folded"] as? String),
+                try XCTUnwrap(testCase["name"] as? String)
+            )
+        }
+    }
+
+    /// Every `rewrite.oneWayCases` row, and the same again changes nothing.
+    func testEveryOneWayRewriteCase() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try rewrite()["oneWayCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 4, "rewrite.oneWayCases has shrunk")
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let chosen: String = try XCTUnwrap(testCase["chosen"] as? String)
+            let form: CurriculumConnectionForm = try XCTUnwrap(CurriculumConnectionForm(rawValue: chosen))
+            let after: String = try XCTUnwrap(testCase["after"] as? String)
+            assertSame(form.rewriting(try XCTUnwrap(testCase["text"] as? String)), after, name)
+            assertSame(form.rewriting(after), after, name + ", twice")
+        }
+    }
+
+    /// `mapCases` are pages in both forms too, but for the one shown as code,
+    /// which the rewrite leaves alone.
+    func testEveryMapCaseTurnsBothWaysButTheOneShownAsCode() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try connectionForms()["mapCases"] as? [[String: Any]])
+        var shownAsCode: Int = 0
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let listed: String = try XCTUnwrap(testCase["listedInFull"] as? String)
+            let folded: String = try XCTUnwrap(testCase["foldedIntoABox"] as? String)
+            if listed.hasPrefix("```") {
+                shownAsCode += 1
+                assertSame(CurriculumConnectionForm.folded.rewriting(listed), listed, name)
+                assertSame(CurriculumConnectionForm.listed.rewriting(folded), folded, name)
+                continue
+            }
+            assertTurnsBothWays(listed: listed, folded: folded, name)
+        }
+        XCTAssertEqual(shownAsCode, 1)
+    }
 }

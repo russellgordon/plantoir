@@ -77,13 +77,24 @@ def folded(text: str) -> str:
 # The Course Settings rewrite (`rewrite`), written out so that its cases can be
 # held to the build. Each app has its own; this is the rule they both follow.
 
+HEADING_OPENING = "## "
+BOX_OPENING = "> [!INFO]- "
+# A box of the teacher's may be in any capitals, and may start open.
+ANY_BOX_OPENING = re.compile(r"> \[!info\][-+]? ", re.IGNORECASE)
+
+
+def names_a_connection(words: str) -> bool:
+    """The handout's own test of a heading's words (printRules.isCurriculumHeading)."""
+    def plain(text: str) -> str:
+        return " ".join(re.sub(r"[-_]+", " ", text.lower()).split())
+
+    title = re.sub(r"[:.]+$", "", plain(words)).strip()
+    wanted = contracts.section("shared-rules", "printablePages", "curriculumConnection", "headingWords")
+    return any(title in (plain(name), plain(name) + "s") for name in wanted)
+
+
 def without_line_end(line: str) -> str:
     return line[:-1] if line.endswith("\r") else line
-
-
-def opens_with(line: str, opening: str) -> bool:
-    """The line is `opening`, whatever spaces and carriage return end it."""
-    return line.startswith(opening) and line[len(opening):].strip() == ""
 
 
 class PageLines:
@@ -93,30 +104,47 @@ class PageLines:
         self.lines = text.split("\n")
         code = markdown_code.code_ranges(text)
         no_words = markdown_code.not_a_link_ranges(text)
+        comments = markdown_code.comment_ranges(text)
         self.in_code = []
         self.hidden = []
+        # Whether the website shows anything of the line.
+        self.shown = []
         start = 0
         for line in self.lines:
             self.in_code.append(markdown_code.is_in_code(code, start))
             self.hidden.append(markdown_code.is_in_code(no_words, start))
+            self.shown.append(any(not character.isspace() and not markdown_code.is_in_code(comments, start + place)
+                                  for place, character in enumerate(line)))
             start += len(line) + 1
 
     def is_heading(self, index: int) -> bool:
-        return opens_with(self.lines[index], HEADING) and not self.hidden[index]
+        line = self.lines[index]
+        return (line.startswith(HEADING_OPENING) and names_a_connection(line[len(HEADING_OPENING):])
+                and not self.hidden[index])
+
+    def box_opening(self, index: int):
+        """What stands before the words of the box whose title is this line, or None."""
+        opening = ANY_BOX_OPENING.match(self.lines[index])
+        if opening is None or self.hidden[index] or not names_a_connection(self.lines[index][opening.end():]):
+            return None
+        return opening.group(0)
 
     def is_box(self, index: int) -> bool:
-        return opens_with(self.lines[index], BOX) and not self.hidden[index]
+        return self.box_opening(index) is not None
+
+    def is_marker(self, index: int, marker: str) -> bool:
+        return self.lines[index].strip() == marker and not self.in_code[index]
 
     def ends_a_connection(self, index: int) -> bool:
         line = self.lines[index]
         if line.strip() in (START, END):
-            return not self.in_code[index]
+            return self.is_marker(index, START) or self.is_marker(index, END)
         heading = re.match(r" {0,3}#{1,2}([ \t\r]|$)", line)
         return (heading is not None and not self.hidden[index]) or self.is_box(index)
 
     def end_of_section(self, index: int) -> int:
         """Just past the last line under the heading at `index` that is not empty.
-        A smaller heading does not end it here: that is `owed` (aSmallerHeading)."""
+        A smaller heading does not end it (ruling 234.5)."""
         end = index + 1
         while end < len(self.lines) and not self.ends_a_connection(end):
             end += 1
@@ -129,6 +157,33 @@ class PageLines:
         while end < len(self.lines) and self.lines[end].startswith(">"):
             end += 1
         return end
+
+    def needs_the_mark(self, index: int) -> bool:
+        """`theMark`: from `index`, just past a connection, there is an empty line
+        and then something the website shows, and no end marker ends that."""
+        if index >= len(self.lines) or self.lines[index].strip() != "":
+            return False
+        shown = False
+        while index < len(self.lines) and not self.ends_a_connection(index):
+            shown = shown or self.shown[index]
+            index += 1
+        return shown and not (index < len(self.lines) and self.is_marker(index, END))
+
+    def is_between_markers(self, index: int) -> bool:
+        """A start marker is open above this line."""
+        for above in range(index - 1, -1, -1):
+            if self.is_marker(above, END):
+                return False
+            if self.is_marker(above, START):
+                return True
+        return False
+
+    def holds_the_mark(self, heading: int, end: int) -> bool:
+        """The line at `end` is the mark that listing in full puts there."""
+        carriage_return = "\r" if self.lines[heading].endswith("\r") else ""
+        return (end < len(self.lines) and self.lines[end] == END + carriage_return
+                and self.is_marker(end, END) and not self.is_between_markers(heading)
+                and self.needs_the_mark(end + 1))
 
 
 def stands_under_a_quote(lines: list) -> bool:
@@ -153,8 +208,9 @@ def in_a_box(text: str) -> str:
         carriage_return = "\r" if line.endswith("\r") else ""
         if stands_under_a_quote(result):
             result.append(" " + carriage_return)
-        result.append(BOX + line[len(HEADING):])
+        result.append(BOX_OPENING + line[len(HEADING_OPENING):])
         end = page.end_of_section(index)
+        after = end + 1 if page.holds_the_mark(index, end) else end
         index += 1
         if index < end and page.lines[index].strip() != "":
             result.append("> " + carriage_return)
@@ -162,6 +218,7 @@ def in_a_box(text: str) -> str:
             held = page.lines[index]
             result.append((">" if without_line_end(held) == "" else "> ") + held)
             index += 1
+        index = after
     return "\n".join(result)
 
 
@@ -179,7 +236,8 @@ def in_full(text: str) -> str:
         above = page.lines[:index]
         if above and without_line_end(above[-1]) == " " and stands_under_a_quote(above):
             result.pop()
-        result.append(HEADING + line[len(BOX):])
+        carriage_return = "\r" if line.endswith("\r") else ""
+        result.append(HEADING_OPENING + line[len(page.box_opening(index)):])
         end = page.end_of_box(index)
         index += 1
         if index < end and without_line_end(page.lines[index]) == "> ":
@@ -188,6 +246,8 @@ def in_full(text: str) -> str:
             held = page.lines[index]
             result.append(held[2:] if held.startswith("> ") else held[1:])
             index += 1
+        if page.needs_the_mark(end):
+            result.append(END + carriage_return)
     return "\n".join(result)
 
 
@@ -359,6 +419,12 @@ class WholeExampleCoursesTests(unittest.TestCase):
 class TheCourseSettingsRewriteTests(unittest.TestCase):
     """`rewrite`: a teacher's own page, folded and listed in full again."""
 
+    def test_the_words_of_a_heading_are_judged_as_the_handout_judges_them(self):
+        printed = contracts.section("shared-rules", "printablePages", "curriculumConnection")
+        for case in printed["headings"]:
+            with self.subTest(heading=case["heading"]):
+                self.assertEqual(names_a_connection(case["heading"]), case["curriculum"])
+
     def test_folding_gives_the_box_and_listing_in_full_the_same_bytes_again(self):
         for case in forms()["rewrite"]["cases"]:
             with self.subTest(case=case["name"]):
@@ -403,6 +469,24 @@ class TheCourseSettingsRewriteTests(unittest.TestCase):
                                  setup_course.fold_curriculum_connections(case["text"]).split("\n"))
         self.assertGreater(compared, 3)
 
+    def test_every_folded_page_with_words_under_its_box_comes_back_byte_for_byte(self):
+        # Ruling 234.3, over the ready-made pages: put words of a teacher's
+        # under each box, list the page in full, and fold it again.
+        marked = 0
+        for page in sorted((REPO / "support" / "example_content").rglob("*.md")):
+            text = setup_course.strip_curriculum_blocks(
+                page.read_bytes().decode("utf-8"), keep_content=True)
+            if HEADING not in text:
+                continue
+            boxed = in_a_box(text).rstrip("\n") + "\n\nBring a sample of tap water.\n"
+            listed = in_full(boxed)
+            if END not in listed:
+                continue
+            marked += 1
+            self.assertEqual(in_a_box(listed), boxed, page)
+            self.assertEqual(in_full(in_a_box(listed)), listed, page)
+        self.assertGreater(marked, 500)
+
     def test_every_shipped_page_comes_back_byte_for_byte(self):
         connections = 0
         for page in sorted((REPO / "support").rglob("*.md")):
@@ -434,7 +518,10 @@ class ChangingAWholeCourseTests(unittest.TestCase):
                         written[path] = after
                 stopped = case.get("stoppedBy")
                 if stopped is not None:
-                    self.assertIn(stopped["path"], written, "the page in the way must be one to rewrite")
+                    if "folder" in stopped:
+                        self.assertTrue([path for path in written if path.startswith(stopped["folder"] + "/")])
+                    else:
+                        self.assertIn(stopped["path"], written, "the page in the way must be one to rewrite")
                     written = {}
                 self.assertEqual(written, case["written"])
                 before = case["setting"] or forms()["setting"]["absentMeans"]
@@ -461,6 +548,10 @@ class ChangingAWholeCourseTests(unittest.TestCase):
                     by = saves["wording"]["inUseBy"]
                     under.append([saves["wording"]["inUse"],
                                   by.replace("{page}", case["page"]).replace("{program}", case["program"])])
+                elif because == "cannotBeOpened":
+                    under.append(message["wording"]["folderCouldNotBeOpened"].replace("{folder}", case["folder"]))
+                elif because == "cannotBeRead":
+                    under.append(message["wording"]["pageCouldNotBeRead"].replace("{page}", case["page"]))
                 else:
                     self.assertEqual(because, "notTold")
                     under.append([saves["wording"]["couldNotBeSaved"], case["page"]])
@@ -475,6 +566,51 @@ class ChangingAWholeCourseTests(unittest.TestCase):
         names = [case["name"] for case in undo["menuAnswerCases"]]
         for name in cited:
             self.assertIn(name, names)
+
+
+class WhyTheChoicesAreGreyTests(unittest.TestCase):
+    """`courseSettings.whyGreyed` (ruling 238.5)."""
+
+    def line(self, in_the_way: list, platform: str):
+        built = contracts.section("shared-rules", "undo", "wording")
+        wording = forms()["courseSettings"]["whyGreyed"]["wording"]
+        for cause, key in (("renameCourse", "renameCourseUnderWayMenuReason"),
+                           ("renameFolder", "renameFolderUnderWayMenuReason"),
+                           ("restoreCourse", "restoreCourseUnderWayMenuReason"),
+                           ("renameUnitWord", "unitWordRenameUnderWayMenuReason")):
+            if cause in in_the_way:
+                return built[key]
+        if "copy" in in_the_way:
+            return wording["copy"]
+        if "preview" in in_the_way and "deploy" in in_the_way:
+            return wording["previewAndDeploy"][platform]
+        for cause in ("preview", "deploy"):
+            if cause in in_the_way:
+                return wording[cause]
+        return None
+
+    def test_every_case_on_each_platform(self):
+        for case in forms()["courseSettings"]["whyGreyed"]["cases"]:
+            for platform in ([case["platform"]] if "platform" in case else ["mac", "windows"]):
+                with self.subTest(case=case["name"], platform=platform):
+                    self.assertEqual(self.line(case["inTheWay"], platform), case["line"])
+
+
+class PagesThatComeInTests(unittest.TestCase):
+    """`pagesThatComeIn` (ruling 234.1): a page takes the form of the course it comes into."""
+
+    def test_every_page_at_every_door(self):
+        come_in = forms()["pagesThatComeIn"]
+        for case in come_in["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertIn(case["door"], come_in["doors"])
+                turn = REWRITES[case["setting"] or forms()["setting"]["absentMeans"]]
+                after = {}
+                for path, text in case["arrives"].items():
+                    left = path in case.get("notUTF8", []) or is_class_page(path, case["classFolders"])
+                    after[path] = text if left else turn(text)
+                self.assertEqual(after, case["after"])
+        self.assertEqual({case["door"] for case in come_in["cases"]}, set(come_in["doors"]))
 
 
 class TheAssistantTests(unittest.TestCase):
@@ -513,6 +649,21 @@ class TheRuledWordsTests(unittest.TestCase):
         self.assertEqual(forms()["courseChange"]["message"]["titles"],  # 231.1
                          {"folded": "The curriculum connections were not folded into a box.",
                           "listed": "The curriculum connections were not listed in full."})
+        self.assertEqual([(row["code"], row["text"]) for row in settings["fixedSet"]],  # 234.2
+                         [("A1.1", "explain how a key idea in the course is used outside school"),
+                          ("A1.2", "ask questions, and plan ways to answer them"),
+                          ("B1.1", "share findings clearly, in words and in pictures")])
+        self.assertEqual(forms()["courseChange"]["message"]["wording"],  # 234.6
+                         {"pageCouldNotBeRead": "“{page}” could not be read. The working folder may still be "
+                                                "syncing. Wait for it to finish, then choose Try Again.",
+                          "folderCouldNotBeOpened": "The folder “{folder}” could not be opened. The working folder may "  # 238
+                                                    "still be syncing. Wait for it to finish, then choose Try Again."})
+        self.assertEqual(settings["whyGreyed"]["wording"],  # 238.5
+                         {"copy": "Available once the copy is saved",
+                          "previewAndDeploy": {"mac": "Available once preview and deploy completed",
+                                               "windows": "Available once preview and deploy complete"},
+                          "preview": "Available once preview completed",
+                          "deploy": "Available once deploy completed"})
         self.assertEqual(forms()["assistant"]["onAClassPage"],  # 145
                          "Curriculum connections go on the activities a class page links to, not on the class page "
                          "itself, so nothing was added.")
