@@ -1329,7 +1329,7 @@ final class AssistToolRunner {
                 return AssistToolOutcome.wrote(already, detail: already)
             }
             return AssistToolOutcome.planned(
-                "Worked out what unpublishing those pages would do.",
+                "Worked out what hiding those pages would do.",
                 plan: planned.plan.describe(),
                 card: planned.plan.describe(
                     noun: planned.located.course.configuration.classNoun, fromTheMenu: surface == .menu
@@ -1471,7 +1471,7 @@ final class AssistToolRunner {
         }
 
         return AssistToolOutcome.planned(
-            "Worked out what \(publishing ? "publishing" : "unpublishing") \(unitWord) \(unit) would do.",
+            "Worked out what \(publishing ? "publishing" : "hiding") \(unitWord) \(unit) would do.",
             plan: lines.joined(separator: "\n")
         )
     }
@@ -4685,7 +4685,7 @@ final class AssistToolRunner {
         let outcome: ClassChangeOutcome
         do {
             outcome = try await ClassInsertionPlanner.apply(
-                request.plan, in: request.located.course, into: duplicateStep
+                request.plan, in: request.located.course, into: duplicateStep, forACopy: true
             )
         } catch {
             return refusedWhenTheSaveStopped(
@@ -7505,10 +7505,10 @@ final class AssistToolRunner {
                 ))
             }
 
-            var detail: String = asked.plan.description + "\n\nDone: \(outcome.message)"
-            // No preview rebuild: the page starts unpublished, so rebuilding
+            var detail: String = asked.plan.describe(noun: .class, afterwards: true) + "\n\nDone: \(outcome.message)"
+            // No preview rebuild: the page starts hidden, so rebuilding
             // would take minutes to show exactly what is on screen already.
-            detail += "\n\nThe preview was not rebuilt, because an unpublished page does not appear on the "
+            detail += "\n\nThe preview was not rebuilt, because a hidden page does not appear on the "
                     + "site. Publishing it when it is written rebuilds by itself."
             detail += "\n\n" + AssistWording.aCreatedPageCanBeTakenBack
             detail += "\n\n" + AssistToolRunner.backedUpNote

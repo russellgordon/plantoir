@@ -2463,7 +2463,7 @@ public sealed partial class AssistWorkspace
             lines.Add(declinedSentence);
         }
 
-        string summary = $"Worked out what {(publishing ? "publishing" : "unpublishing")} {course.Configuration.UnitWord} {unit} would do.";
+        string summary = $"Worked out what {(publishing ? "publishing" : "hiding")} {course.Configuration.UnitWord} {unit} would do.";
         string planText = string.Join("\n", lines);
         return new WholeUnitPlanResult(
             HasPages: true,
@@ -5333,7 +5333,9 @@ public sealed partial class AssistWorkspace
         }
 
         /// <summary>The reply, said once the step is made: as Make Room has always said it.</summary>
-        internal AssistResult Reply(AssistWorkspace workspace, InsertPlan plan, Course course, int section, string backup)
+        /// <param name="forACopy">Duplicate Class has said already that its copy is hidden, so the reply does not say it again (ruling 222.16).</param>
+        internal AssistResult Reply(AssistWorkspace workspace, InsertPlan plan, Course course, int section, string backup,
+                                    bool forACopy = false)
         {
             string leftUndone = LeftUndone(workspace);
 
@@ -5342,7 +5344,7 @@ public sealed partial class AssistWorkspace
                 $"Renamed {Renamed}, moved {Moved} onto " +
                 $"later class days, and updated {Links} link" +
                 $"{(Links == 1 ? "" : "s")}. " +
-                (Created == 0 ? "" : (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " ") +
+                (Created == 0 || forACopy ? "" : (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " ") +
                 AssistWording.LookTheSectionOverBeforePublishing;
             said += leftUndone;
 
@@ -5736,7 +5738,7 @@ public sealed partial class AssistWorkspace
             // exactly this condition — that the backup is the way back rather
             // than "undo that". Saying ClassChangeWording.OtherClassesMoved
             // here as well would print it twice.
-            said += "\n\n" + room.Reply(this, plan.Insertion, course, section, backup).Message;
+            said += "\n\n" + room.Reply(this, plan.Insertion, course, section, backup, forACopy: true).Message;
         }
         else
         {
@@ -6074,7 +6076,7 @@ public sealed partial class AssistWorkspace
             (plan.Naming.UnitName(plan.Unit) is { } unitIn ? unitIn + " of " : "") +
             $"{course.Code} Section {section}, dated " +
             $"{DateText.Iso(plan.Classes[0].Date)} to {DateText.Iso(plan.Classes[^1].Date)}. " +
-            "They are unpublished, so nothing changed in the site — write them, then publish when ready.",
+            (plan.Classes.Count == 1 ? AssistWording.AddedClassesNewPageIsHidden : AssistWording.AddedClassesNewPagesAreHidden),
             backup);
     }
 
@@ -6306,7 +6308,7 @@ public sealed partial class AssistWorkspace
             date is what puts them in order under All Classes, so a new page needs
             one of its own.
 
-            This page is unpublished. Write it, then publish it when it is ready.
+            {AssistWording.NewClassPageNote}
             Delete this comment when you do — comments never reach the site either.
             %%
 
