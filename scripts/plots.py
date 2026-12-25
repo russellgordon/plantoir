@@ -20,15 +20,19 @@ its quartiles are not the ones Plantoir's courses teach (ruling 232.7).
 
 `work_out` answers one of three dictionaries, all plain data:
 
-    {"state": "plot", "type", "title", "xLabel", "yLabel", "file", "drawn",
-     "table", "leftOut"}
-    {"state": "mistake", "type", "problem"}
+    {"state": "plot", "type", "title", "xLabel", "yLabel", "file", "settings",
+     "data", "drawn", "table", "leftOut"}
+    {"state": "mistake", "type", "problem", "settings"}
     {"state": "waits", "awaits", "body"}
 
 **plot**: `drawn` depends on the kind (each `_draw_...` function below shows
 its own), `table` is what the Data line opens to, or None when it is hidden,
 and `file` is where the CSV file was found, or None for typed data. `leftOut`
 names what the plot still lacks because the owner has not settled it.
+
+`settings`, of a plot and of a mistake, are the lines above the dashes: the
+names as the contract spells them, the values as typed. `data` is what the
+plot was made from, as typed or as it stands in the file.
 
 **mistake**: `problem` is {"reason", "line"} and, where they apply, "name",
 "value" and "fileRow". The reasons are plotFences.errors.reasons. `line`
@@ -697,7 +701,7 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
     if block["awaits"] is not None:
         return {"state": "waits", "awaits": block["awaits"], "body": body}
     if block["problem"] is not None:
-        return {"state": "mistake", "type": kind, "problem": block["problem"]}
+        return {"state": "mistake", "type": kind, "problem": block["problem"], "settings": settings}
 
     file = None
     if "file" in settings:
@@ -707,14 +711,14 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
         if column["problem"] is not None:
             problem = {"line": _line_in_block(column["problem"], body)}
             problem.update(column["problem"])
-            return {"state": "mistake", "type": kind, "problem": problem}
+            return {"state": "mistake", "type": kind, "problem": problem, "settings": settings}
         if kind == "boxplot":
             data = {"groups": [{"name": None, "numbers": column["numbers"]}]}
         else:
             data = {"numbers": column["numbers"]}
         too_many = _too_many_parts(kind, settings, data)
         if too_many:
-            return {"state": "mistake", "type": kind, "problem": too_many[0]}
+            return {"state": "mistake", "type": kind, "problem": too_many[0], "settings": settings}
 
     table = _table(kind, settings, data)
     return {
@@ -724,6 +728,8 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
         "xLabel": settings.get("xLabel"),
         "yLabel": settings.get("yLabel"),
         "file": file,
+        "settings": settings,
+        "data": data,
         "drawn": _plain(_DRAW[kind](settings, data)),
         "table": table,
         "leftOut": _left_out(kind, settings, table),

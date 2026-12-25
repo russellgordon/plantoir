@@ -39,7 +39,8 @@ class PlotsTestCase(unittest.TestCase):
 
     def problem(self, body, expected):
         result = typed(body)
-        self.assertEqual(result, {"state": "mistake", "type": result["type"], "problem": expected})
+        self.assertEqual(result, {"state": "mistake", "type": result["type"], "problem": expected,
+                                  "settings": result["settings"]})
 
     def waits(self, body, line):
         self.assertEqual(typed(body), {"state": "waits", "awaits": line, "body": body})
@@ -54,6 +55,9 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
         self.assertEqual(result, {
             "state": "plot", "type": "histogram", "title": "Quiz", "xLabel": "Mark", "yLabel": "Students",
             "file": None,
+            "settings": {"type": "histogram", "title": "Quiz", "xLabel": "Mark", "yLabel": "Students",
+                         "interval": "2.5"},
+            "data": {"numbers": ["1", "2.5", "6"]},
             "drawn": {"interval": 2.5, "bars": [
                 {"from": 0, "to": 2.5, "count": 1},
                 {"from": 2.5, "to": 5, "count": 1},
@@ -66,6 +70,9 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
         result = typed("type: boxplot\n---\nBus: 0, 2, 4, 6, 8, 20\n1, 2")
         self.assertEqual(result, {
             "state": "plot", "type": "boxplot", "title": None, "xLabel": None, "yLabel": None, "file": None,
+            "settings": {"type": "boxplot"},
+            "data": {"groups": [{"name": "Bus", "numbers": ["0", "2", "4", "6", "8", "20"]},
+                                {"name": None, "numbers": ["1", "2"]}]},
             "drawn": {"boxes": [
                 {"name": "Bus", "q1": 2, "median": 5, "q3": 8, "fences": [-7, 17], "whiskers": [0, 8],
                  "outliers": [20]},
@@ -245,6 +252,27 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         del contracts.section("shared-rules", "plotFences", "dataLine", "residualHeading")["owed"]
         with self.assertRaises(plots.NotBuilt):
             typed("type: residuals\n---\n0, 1\n1, 3")
+
+
+class WhatTheWordsAreMadeOf(PlotsTestCase):
+    """The step that says a mistake, or describes a plot, reads the block's
+    own lines and data from the answer."""
+
+    def test_a_mistake_carries_the_settings_as_typed(self):
+        result = typed("type: histogram\ntitle: Trips\ninterval: 5\n---\n12, 15171820")
+        self.assertEqual(result["problem"]["reason"], "tooManyParts")
+        self.assertEqual(result["settings"], {"type": "histogram", "title": "Trips", "interval": "5"})
+
+    def test_a_mistake_in_a_file_does_too(self):
+        settings = {"type": "dotplot", "file": "Not Here.csv", "column": "Minutes"}
+        result = typed("type: dotplot\nfile: Not Here.csv\ncolumn: Minutes")
+        self.assertEqual((result["problem"]["reason"], result["settings"]), ("fileNotFound", settings))
+
+    def test_a_plot_from_a_file_carries_the_numbers_as_they_stand_in_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "Survey.csv").write_bytes(b"Minutes\n12\n4.50\n")
+            result = plots.work_out("type: dotplot\nfile: Survey.csv\ncolumn: Minutes", "Lesson.md", folder)
+        self.assertEqual(result["data"], {"numbers": ["12", "4.50"]})
 
 
 class ReadingAFile(PlotsTestCase):
