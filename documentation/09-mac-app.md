@@ -22023,8 +22023,27 @@ when another program's version of a page was left beside it, or when another
 change begins between two tries. `CurriculumConnectionChoice` is
 what the two buttons bind to: it waits for settings still being written BEFORE
 the change takes its claim, since a write of the settings waits for the claim.
-Two stops have no words yet (`connectionForms.owed`: aPageThatCannotBeRead,
-aChangeLeftPartWay) and are thrown.
+One stop has no words yet (`connectionForms.owed`, aChangeLeftPartWay): it is
+thrown, leaves its trail line, and the button goes back.
+
+**The two choices on screen (#1070, piece R, rulings 92 to 94, 234 and
+238.5)** are `CurriculumConnectionsView`, last in Course Settings' Content
+Structure: the label and its ⓘ, two radio buttons, a picture under each, and
+under those the one line that says why the buttons are greyed. The buttons are
+AppKit's, one group in an `NSStackView`: SwiftUI's radio group cannot give each
+button the width of its picture, and two groups of one would be read by
+VoiceOver as two choices. The pictures take no click and are not read out.
+`CurriculumConnectionExample` picks what they show, off the main actor: the
+first three expectations of the coverage maps, primary map first, in the
+build's own order (`code_sort_key`), or the ruled three. The line is
+`CurriculumConnectionChoice.whyGreyed`. It is not `structuralHoldReason`, which
+also speaks of an assistant's open session; that greys nothing here. Another
+program's copy of the course now greys the buttons as well, so `LeaseWatcher`
+keeps those courses in `copiedElsewhere`, apart from `holdingElsewhere`: a copy
+refuses no Deploy. The choice lives in `CourseSettingsSession` and its alert on
+the course's page, not in the form, so a stop is said even when Planning was
+chosen meanwhile; a course read again does not replace a choice that is still
+making its change or waiting for an answer.
 
 **The Edit menu reads the front window's folder's list (#899 M2).**
 `UndoMenuState` reads the list of the front window's working folder only:

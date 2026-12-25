@@ -1,12 +1,13 @@
 import Foundation
 
 /// Why a course's curriculum connections were not changed, when it is not
-/// the door's own answer (#1070). What a teacher reads of it is owed
-/// (`connectionForms.owed`, aPageThatCannotBeRead).
+/// the door's own answer (#1070). What a teacher reads of it is
+/// `SaveThatStopped`'s.
 nonisolated enum CurriculumConnectionChangeProblem: Error, Equatable {
 
     /// A page is there and cannot be read, so whether it has a connection is
-    /// not known.
+    /// not known (ruling 234.6). The words are `courseChange.message.wording`,
+    /// pageCouldNotBeRead.
     case pageCannotBeRead(URL)
 
     /// A folder the change reads cannot be opened, so its pages are not known

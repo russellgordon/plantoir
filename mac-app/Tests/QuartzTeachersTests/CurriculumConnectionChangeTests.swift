@@ -440,7 +440,16 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             let course: Course = try makeCourse(pages: [page: Data(held.utf8)], setting: isFolding ? "listed" : "folded")
 
             var said: StoppedChange?
-            if because == "locked" || because == "readOnly" {
+            if because == "cannotBeOpened" {
+                let folder: String = try XCTUnwrap(testCase["folder"] as? String)
+                let place: URL = course.directoryURL.appendingPathComponent("Tasks/" + folder, isDirectory: true)
+                try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+                try shut(place)
+                let buttons: CurriculumConnectionChoice = choice(for: course)
+                try await press(form, buttons)
+                said = buttons.stopped
+                putEveryPageRight()
+            } else if ["locked", "readOnly", "cannotBeRead"].contains(because) {
                 // The real page, through the buttons.
                 try stop(page, in: course, because: because)
                 let buttons: CurriculumConnectionChoice = choice(for: course)
@@ -469,11 +478,22 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             XCTAssertEqual(alert.paragraphs, expected, name)
             XCTAssertEqual([alert.leaveButton, alert.tryAgainButton], buttonNames, name)
         }
-        XCTAssertEqual(casesRun, 5)
+        XCTAssertEqual(casesRun, 7)
         XCTAssertTrue(trailText().contains(
             "could not save the settings for TST1O (curriculum_connections to folded) — "
         ), trailText())
         XCTAssertFalse(trailText().contains("Testing Conductivity"), "the trail names a teacher's page")
+    }
+
+    /// What is said of a page or a folder that could not be read is the
+    /// contract's.
+    func testTheWordsForWhatCannotBeReadAreTheContracts() throws {
+        let message: [String: Any] = try XCTUnwrap(try courseChange()["message"] as? [String: Any])
+        let wording: [String: String] = try XCTUnwrap(message["wording"] as? [String: String])
+        XCTAssertEqual(wording, [
+            "pageCouldNotBeRead": SaveThatStopped.Wording.pageCouldNotBeRead("{page}"),
+            "folderCouldNotBeOpened": SaveThatStopped.Wording.folderCouldNotBeOpened("{folder}"),
+        ])
     }
 
     /// The two titles are the contract's, by form.
@@ -539,23 +559,26 @@ final class CurriculumConnectionChangeTests: XCTestCase {
     }
 
     /// A page that is there and cannot be read stops the change: it is not
-    /// passed over. Its words are owed, so it is thrown.
+    /// passed over. Try Again reads every page again.
     func testAPageThatCannotBeReadStopsTheChange() async throws {
         let course: Course = try aListedCourse()
         let before: [String: Data] = try files(of: course)
         try stop("Tasks/Testing.md", in: course, because: "cannotBeRead")
         let buttons: CurriculumConnectionChoice = choice(for: course)
-        do {
-            try await press(.folded, buttons)
-            XCTFail("the change went past a page it could not read")
-        } catch CurriculumConnectionChangeProblem.pageCannotBeRead(let page) {
-            XCTAssertEqual(page.lastPathComponent, "Testing.md")
-        }
+        try await press(.folded, buttons)
+        XCTAssertEqual(
+            buttons.stopped?.paragraphs,
+            [SaveThatStopped.Wording.nothingChanged, SaveThatStopped.Wording.pageCouldNotBeRead("Testing")]
+        )
         putEveryPageRight()
         XCTAssertEqual(try files(of: course), before)
         XCTAssertEqual(buttons.chosen, .listed)
         XCTAssertFalse(buttons.isGreyed)
         XCTAssertFalse(trailText().contains("Testing"), "the trail names a teacher's page")
+        try await buttons.tryAgain()
+        XCTAssertNil(buttons.stopped)
+        XCTAssertEqual(buttons.chosen, .folded)
+        XCTAssertEqual(try setting(of: course), "folded")
     }
 
     /// A folder inside a folder that cannot be opened stops the change, is
@@ -574,12 +597,11 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         let buttons: CurriculumConnectionChoice = choice(for: course)
         let labs: URL = course.directoryURL.appendingPathComponent("Tasks/Labs", isDirectory: true)
         try shut(labs)
-        do {
-            try await press(.folded, buttons)
-            XCTFail("the change went past a folder it could not open")
-        } catch CurriculumConnectionChangeProblem.folderCouldNotBeOpened(let folder) {
-            XCTAssertEqual(UndoFolderPlaces.relativePath(of: folder, under: course.directoryURL), "Tasks/Labs")
-        }
+        try await press(.folded, buttons)
+        XCTAssertEqual(
+            buttons.stopped?.paragraphs,
+            [SaveThatStopped.Wording.nothingChanged, SaveThatStopped.Wording.folderCouldNotBeOpened("Labs")]
+        )
         XCTAssertEqual(buttons.chosen, .listed)
         XCTAssertNil(try setting(of: course))
         XCTAssertFalse(trailText().contains("Labs"), "the trail names a teacher's folder")
@@ -742,19 +764,125 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         }
     }
 
+    private func whyGreyed() throws -> [String: Any] {
+        let forms: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["curriculumRules", "connectionForms"])
+        let settings: [String: Any] = try XCTUnwrap(forms["courseSettings"] as? [String: Any])
+        return try XCTUnwrap(settings["whyGreyed"] as? [String: Any])
+    }
+
+    /// Puts one of `whyGreyed.cases`' things in the way, in this copy of
+    /// Plantoir.
+    private func put(_ thing: String, inTheWayOf course: Course) throws {
+        let folder: String = course.workingFolderPath
+        switch thing {
+        case "preview":
+            _ = try PreviewLeases.lease(folderPath: folder, courseCode: course.code, sectionNumber: 1)
+        case "deploy":
+            CourseActivity.beginPublish(folderPath: folder, courseCode: course.code, sectionNumber: 1)
+        case "copy":
+            CourseActivity.beginCopy(folderPath: folder, courseCode: course.code)
+        case "renameUnitWord":
+            _ = try XCTUnwrap(CourseActivity.beginUnitWordRename(folderPath: folder, courseCode: course.code))
+        case "renameFolder":
+            _ = try XCTUnwrap(CourseActivity.beginFolderRename(folderPath: folder, courseCode: course.code))
+        case "renameCourse":
+            _ = try XCTUnwrap(CourseActivity.beginCourseRename(folderPath: folder, from: course.code, to: "TST9O"))
+        case "restoreCourse":
+            CourseActivity.beginRestore(folderPath: folder, courseCode: course.code)
+        case "thisChange":
+            // Made in another window.
+            _ = try XCTUnwrap(CourseActivity.beginChangeOutsideUndo(folderPath: folder, courseCode: course.code))
+        case "undo":
+            CourseActivity.beginUndoMove(UndoStepLease(
+                folderPath: FolderIdentity.canonicalPath(folder), courseCode: course.code, section: nil
+            ))
+        case "keptForReference":
+            course.configuration.keptForReference = true
+        default:
+            XCTFail("nothing here puts this in the way: " + thing)
+        }
+    }
+
+    /// Every `courseSettings.whyGreyed.cases` row of this platform: the one
+    /// line, and that the buttons are greyed exactly when something is in the
+    /// way.
+    func testEveryReasonTheButtonsAreGreyed() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try whyGreyed()["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 15, "courseSettings.whyGreyed.cases has shrunk")
+        for testCase in cases where isOnThisPlatform(testCase) {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let inTheWay: [String] = try XCTUnwrap(testCase["inTheWay"] as? [String])
+            CourseActivity.reset()
+            PreviewLeases.reset()
+            defer {
+                CourseActivity.reset()
+                PreviewLeases.reset()
+            }
+            let course: Course = try aListedCourse()
+            let buttons: CurriculumConnectionChoice = choice(for: course)
+            for thing in inTheWay {
+                try put(thing, inTheWayOf: course)
+            }
+            XCTAssertEqual(buttons.whyGreyed, testCase["line"] as? String, name)
+            XCTAssertEqual(buttons.isGreyed, !inTheWay.isEmpty, name)
+        }
+    }
+
+    /// A preview, a deploy or a copy is said whichever program makes it, a
+    /// copy greys the buttons too, and another program's build alone is
+    /// greyed with no line. One made here and one made elsewhere are both.
+    func testAnotherProgramsWorkIsSaidInTheSameWords() throws {
+        let course: Course = try aListedCourse()
+        let watchers: LeaseWatchers = LeaseWatchers()
+        watchers.follow([root])
+        defer {
+            watchers.follow([])
+            CourseActivity.reset()
+        }
+        let watcher: LeaseWatcher = try XCTUnwrap(watchers.watcher(forFolder: root))
+        let buttons: CurriculumConnectionChoice = CurriculumConnectionChoice(
+            course: course, leaseWatchers: watchers, whenSettingsAreWritten: {
+            }
+        )
+        let lines: [String: String?] = [
+            "preview": CourseActivity.availableOncePreviewCompleted,
+            "publish": CourseActivity.availableOnceDeployCompleted,
+            "copy": CourseActivity.availableOnceTheCopyIsSaved,
+            "build": nil,
+        ]
+        for (kind, line) in lines {
+            let lease: (url: URL, held: Data) = try leaseOfAnotherProgram(kind: kind, course: "TST1O")
+            try lease.held.write(to: lease.url)
+            watcher.reread()
+            XCTAssertTrue(buttons.isGreyed, kind)
+            XCTAssertEqual(buttons.whyGreyed, line, kind)
+            if kind == "preview" {
+                CourseActivity.beginPublish(folderPath: course.workingFolderPath, courseCode: course.code, sectionNumber: 1)
+                XCTAssertEqual(buttons.whyGreyed, CourseActivity.availableOncePreviewAndDeployCompleted)
+                CourseActivity.reset()
+            }
+            try FileManager.default.removeItem(at: lease.url)
+            watcher.reread()
+            XCTAssertFalse(buttons.isGreyed, kind + ", ended")
+            XCTAssertNil(buttons.whyGreyed, kind + ", ended")
+        }
+    }
+
     /// A setting still on its way to the file is written first, and the
-    /// buttons are greyed from the press.
+    /// buttons are greyed from the press, with no line.
     func testTheChangeWaitsForSettingsStillBeingWritten() async throws {
         let course: Course = try aListedCourse()
         let page: URL = course.directoryURL.appendingPathComponent("Tasks/Testing.md")
         var hadNotBegun: Bool = false
         var wasGreyed: Bool = false
         var shown: CurriculumConnectionForm?
+        var line: String?
         var buttons: CurriculumConnectionChoice?
         let made: CurriculumConnectionChoice = CurriculumConnectionChoice(course: course, whenSettingsAreWritten: {
             hadNotBegun = (try? Data(contentsOf: page)) == Data(CurriculumConnectionChangeTests.listedPage.utf8)
                 && !CourseActivity.courseIsChangingOutsideUndo(folderPath: course.workingFolderPath, courseCode: course.code)
             wasGreyed = buttons?.isGreyed ?? false
+            line = buttons?.whyGreyed
             shown = buttons?.chosen
         })
         buttons = made
@@ -762,6 +890,7 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         XCTAssertTrue(hadNotBegun, "the change had begun before the settings were written")
         XCTAssertTrue(wasGreyed)
         XCTAssertEqual(shown, .folded)
+        XCTAssertNil(line, "a line for this change itself")
         XCTAssertFalse(made.isGreyed)
     }
 

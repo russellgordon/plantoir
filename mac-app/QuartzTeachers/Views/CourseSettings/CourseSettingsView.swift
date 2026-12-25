@@ -352,6 +352,10 @@ struct CourseSettingsView: View {
                     Text(SpecialNames.contentStructureTip)
                         .font(.callout)
                         .foregroundStyle(.secondary)
+
+                    CurriculumConnectionsView(
+                        choice: settingsSession.connectionChoice(for: course), timesComeBackTo: marksWalkGeneration
+                    )
                 } header: {
                     FormSectionHeader("Content Structure")
                 }

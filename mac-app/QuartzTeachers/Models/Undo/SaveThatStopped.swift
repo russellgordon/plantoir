@@ -80,6 +80,17 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             return "\(page), by \(program)"
         }
 
+        /// `curriculumRules.connectionForms.courseChange.message.wording`.
+        static func pageCouldNotBeRead(_ page: String) -> String {
+            return "“\(page)” could not be read. The working folder may still be syncing. "
+                + "Wait for it to finish, then choose Try Again."
+        }
+
+        static func folderCouldNotBeOpened(_ folder: String) -> String {
+            return "The folder “\(folder)” could not be opened. The working folder may still be syncing. "
+                + "Wait for it to finish, then choose Try Again."
+        }
+
         static func pageLockedAskAgain(_ page: String) -> String {
             return "“\(page)” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, "
                 + "and clear the Locked checkbox. Then ask again."
@@ -204,6 +215,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     /// and "Nothing was changed." is not said.
     var isForAnotherChange: Bool = false
 
+    /// What is said of a page that could not be read, or a folder that could
+    /// not be opened, before anything was written (#1070).
+    var couldNotBeRead: String?
+
     // MARK: - Computed properties
 
     /// For a full disk, and for a page that is locked or read-only, which it
@@ -212,6 +227,9 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     var howToPutItRight: String? {
         if diskIsFull {
             return Wording.diskIsFull
+        }
+        if let couldNotBeRead {
+            return couldNotBeRead
         }
         guard let row else {
             return nil
@@ -293,6 +311,11 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         ) {
             return SaveThatStopped(title: sentence, row: nil, isForAnotherChange: true)
         }
+        if let unread = error as? CurriculumConnectionChangeProblem {
+            return SaveThatStopped(
+                title: change.title(noun: noun), row: nil, couldNotBeRead: whatCouldNotBeRead(unread)
+            )
+        }
         guard let stepError = error as? JournaledStepError else {
             return nil
         }
@@ -309,6 +332,18 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             return SaveThatStopped(title: change.title(noun: noun), row: nil)
         case .leftPartWay, .couldNotFinish, .notMade, .stoppedByATest, .aStepWithNoWorkingFolderNamesAPath:
             return nil
+        }
+    }
+
+    /// The page, named as in a row, or the folder a change of form could not
+    /// read, and what to do.
+    private static func whatCouldNotBeRead(_ problem: CurriculumConnectionChangeProblem) -> String {
+        switch problem {
+        case .pageCannotBeRead(let page):
+            let name: String = pageName(atPath: page.path) ?? page.deletingPathExtension().lastPathComponent
+            return Wording.pageCouldNotBeRead(name)
+        case .folderCouldNotBeOpened(let folder):
+            return Wording.folderCouldNotBeOpened(folder.lastPathComponent)
         }
     }
 

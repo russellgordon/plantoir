@@ -75,6 +75,12 @@ final class LeaseWatcher {
     /// code upper-cased, the way leases name it.
     private(set) var holdingElsewhere: [String: [WorkLeaseFiles.Holding]] = [:]
 
+    /// The courses, their codes upper-cased, that another live program is
+    /// saving a copy of. A copy refuses no Deploy, so it is never in
+    /// `holdingElsewhere`; it is in the way of a change of the whole course
+    /// (`curriculumRules.connectionForms.courseSettings.whyGreyed`).
+    private(set) var copiedElsewhere: Set<String> = []
+
     /// Moves every time `holdingElsewhere` changes, and only then.
     private(set) var generation: Int = 0
 
@@ -223,8 +229,17 @@ final class LeaseWatcher {
             holdingElsewhere = answer.holdings
             generation += 1
         }
+        var copied: Set<String> = []
+        var holders: Set<Int32> = answer.holders
+        for lease in everyLease where lease.holding.kind.lowercased() == WorkLeaseFiles.copyKind {
+            copied.insert(lease.course.uppercased())
+            holders.insert(lease.holding.pid)
+        }
+        if copied != copiedElsewhere {
+            copiedElsewhere = copied
+        }
         if isStarted {
-            followTheHolders(answer.holders)
+            followTheHolders(holders)
         }
     }
 
