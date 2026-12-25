@@ -22,6 +22,7 @@ final class TipPlacesTests: XCTestCase {
         var page: Bool = true
         var sheet: Bool = false
         var words: String = ""
+        var boxHasFocus: Bool = false
         var columns: NavigationSplitViewVisibility = .detailOnly
     }
 
@@ -80,6 +81,14 @@ final class TipPlacesTests: XCTestCase {
 
         @Bindable var shown: Shown
         let tip: PlantoirTip
+        @FocusState private var boxIsFocused: Bool
+
+        // MARK: - Initializer
+
+        init(shown: Shown, tip: PlantoirTip) {
+            self.shown = shown
+            self.tip = tip
+        }
 
         // MARK: - Body
 
@@ -92,6 +101,10 @@ final class TipPlacesTests: XCTestCase {
                     )
                 }
                 TextField("A box on the page", text: $shown.words)
+                    .focused($boxIsFocused)
+                    .onChange(of: boxIsFocused) {
+                        shown.boxHasFocus = boxIsFocused
+                    }
                 Spacer()
             }
             .sheet(isPresented: $shown.sheet) {
@@ -401,14 +414,19 @@ final class TipPlacesTests: XCTestCase {
     func testEscapeClosesATipThatPointsAndTheOtherFollows() throws {
         let model: TipsModel = try model(leaving: nil)
         let workspace: WorkspaceModel = emptyWorkspace()
+        let shown: Shown = Shown()
         let screen: ScreenUnderTest = show(
-            TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers).modifier(EscapeClosesTheTip(workspace: workspace)),
+            TabPage(shown: shown, tip: .seeWhatYourCourseCovers).modifier(EscapeClosesTheTip(workspace: workspace)),
             workspace: workspace, model: model
         )
         assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
         let content: NSView = try XCTUnwrap(screen.window.contentView)
         let box: NSTextField = try XCTUnwrap(textField(under: content))
         XCTAssertTrue(screen.window.makeFirstResponder(box))
+        // SwiftUI hands Escape on only once it knows where the focus is.
+        screen.wait("SwiftUI knows the box has the focus") {
+            return shown.boxHasFocus
+        }
         let escape: NSEvent = try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: screen.window.windowNumber, context: nil, characters: "\u{1b}",
