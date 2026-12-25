@@ -89,6 +89,10 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// (#1068): the menu's sheet shows it with Try Again.
     let saveStopped: SaveThatStopped?
 
+    /// A change that was not begun because the backup saved first could not be
+    /// saved (ruling 223.1): the menu's sheet shows it with Try Again.
+    let backupStopped: BackupStopped?
+
     /// A change only some of which was made (#1068, drawing 25b): the menu's
     /// sheet shows it with Put Everything Back and Finish.
     let leftPartWay: ChangeLeftPartWay?
@@ -111,6 +115,7 @@ struct AssistToolOutcome: Sendable, Equatable {
          otherChanges: [FactsQuestionRow] = [],
          rollOverStoppedAt: RollOverLastStep.Stop? = nil,
          saveStopped: SaveThatStopped? = nil,
+         backupStopped: BackupStopped? = nil,
          leftPartWay: ChangeLeftPartWay? = nil,
          isShownInTheWindow: Bool = false) {
         self.summary = summary
@@ -124,6 +129,7 @@ struct AssistToolOutcome: Sendable, Equatable {
         self.otherChanges = otherChanges
         self.rollOverStoppedAt = rollOverStoppedAt
         self.saveStopped = saveStopped
+        self.backupStopped = backupStopped
         self.leftPartWay = leftPartWay
         self.isShownInTheWindow = isShownInTheWindow
     }

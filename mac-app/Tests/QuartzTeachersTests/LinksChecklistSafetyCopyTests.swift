@@ -146,7 +146,11 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
         }
         let result: LinksChecklistPublisher.Result = await press(laid)
         let storeSentence: String = try XCTUnwrap(problem.errorDescription)
-        XCTAssertEqual(result, .refused("Nothing was changed: " + storeSentence))
+        guard case .backupStopped(let stopped) = result else {
+            return XCTFail("not stopped by the copy: \(result)")
+        }
+        XCTAssertEqual(stopped.title, "ICS3U could not be backed up, so nothing was changed.")
+        XCTAssertEqual(stopped.sentence, storeSentence)
         try checkNothingWasWritten(laid, before: before)
     }
 
@@ -159,11 +163,54 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
             throw SystemFailure()
         }
         let result: LinksChecklistPublisher.Result = await press(laid)
-        XCTAssertEqual(result, .refused("Nothing was changed: " + SharedMediaWording.couldNotSave))
-        if case .refused(let sentence) = result {
-            XCTAssertFalse(sentence.contains("RAW-SYSTEM-WORDS"), sentence)
+        guard case .backupStopped(let stopped) = result else {
+            return XCTFail("not stopped by the copy: \(result)")
         }
+        XCTAssertEqual(stopped.title, "ICS3U could not be backed up, so nothing was changed.")
+        XCTAssertEqual(stopped.sentence, "Make sure your working folder is available and has free space, then try again.")
+        XCTAssertFalse(stopped.asSentences.contains("RAW-SYSTEM-WORDS"), stopped.asSentences)
         try checkNothingWasWritten(laid, before: before)
+    }
+
+    /// 2b. Try Again saves the copy afresh, with the ticks as they were, and
+    /// publishes only once one is saved. MUST FAIL with the ticks lost, and
+    /// with Try Again going on when no copy was made.
+    func testTryAgainAfterACopyThatFailedSavesOneAndPublishesTheTicks() async throws {
+        let laid: Press = try lay()
+        let before: [String: Data] = sectionBytes(laid)
+        var copiesAskedFor: Int = 0
+        LinksChecklistPublisher.copyMaker = { course, coursesDirectoryURL, occasion in
+            copiesAskedFor += 1
+            if copiesAskedFor < 3 {
+                throw SystemFailure()
+            }
+            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+        }
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
+            offer: laid.offer, answered: nil, occasion: .fromTheBand
+        )
+        for row in model.rows {
+            model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)
+        }
+        let ticked: Set<String> = model.ticked
+        for press in 1...2 {
+            await model.publish()
+            guard case .backupStopped = model.stage else {
+                return XCTFail("press \(press) was not stopped by the copy: \(model.stage)")
+            }
+            XCTAssertNotNil(model.stoppedChange)
+            XCTAssertEqual(model.ticked, ticked, "the ticks were lost")
+            XCTAssertEqual(copiesAskedFor, press)
+            try checkNothingWasWritten(laid, before: before)
+        }
+        await model.publish()
+        guard case .done = model.stage else {
+            return XCTFail("Try Again did not publish: \(model.stage)")
+        }
+        XCTAssertNil(model.stoppedChange)
+        XCTAssertEqual(copiesAskedFor, 3)
+        XCTAssertNotEqual(sectionBytes(laid), before)
     }
 
     /// 3. A good press saves the Section menu's copy before any page changes,

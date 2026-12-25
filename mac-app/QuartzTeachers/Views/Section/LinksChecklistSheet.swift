@@ -24,6 +24,9 @@ final class LinksChecklistSheetModel: Identifiable {
         /// the ticks stand behind the alert that says so, and its Try Again
         /// presses Publish once more.
         case saveStopped(SaveThatStopped)
+        /// The safety copy could not be saved (ruling 222.2): the same, and
+        /// Try Again saves the copy afresh.
+        case backupStopped(BackupStopped)
     }
 
     // MARK: - Stored properties
@@ -335,13 +338,15 @@ final class LinksChecklistSheetModel: Identifiable {
         )
     }
 
-    /// Whether Publish, or Try Again after a page could not be saved, can be
-    /// pressed now.
+    /// Whether Publish, or Try Again after a page or the safety copy could not
+    /// be saved, can be pressed now.
     private var canPublish: Bool {
-        if case .saveStopped = stage {
+        switch stage {
+        case .choosing, .saveStopped, .backupStopped:
             return true
+        case .savingACopy, .writing, .done, .problem:
+            return false
         }
-        return stage == .choosing
     }
 
     /// Press Publish. Only from the choosing stage, or as Try Again: a second press while
@@ -387,6 +392,10 @@ final class LinksChecklistSheetModel: Identifiable {
             stage = .problem(sentence)
         case .saveStopped(let stopped):
             stage = .saveStopped(stopped)
+            stoppedChange = StoppedChange(stopped)
+        case .backupStopped(let stopped):
+            copyOfTheStoppedPress = nil
+            stage = .backupStopped(stopped)
             stoppedChange = StoppedChange(stopped)
         }
     }
@@ -498,7 +507,7 @@ struct LinksChecklistSheet: View {
     @ViewBuilder
     var content: some View {
         switch model.stage {
-        case .choosing, .savingACopy, .writing, .saveStopped:
+        case .choosing, .savingACopy, .writing, .saveStopped, .backupStopped:
             Text(LinksChecklistWording.intro)
                 .fixedSize(horizontal: false, vertical: true)
             CappedScrollArea(cap: LinksChecklistSheet.tallestList) {
@@ -568,7 +577,7 @@ struct LinksChecklistSheet: View {
         HStack {
             Spacer()
             switch model.stage {
-            case .choosing, .savingACopy, .writing, .saveStopped:
+            case .choosing, .savingACopy, .writing, .saveStopped, .backupStopped:
                 // A small wheel beside the buttons while the safety copy is
                 // saved (#912 pm-8; HIG, Progress indicators: a spinner "next
                 // to a specific control, such as a button"; "Avoid labeling a

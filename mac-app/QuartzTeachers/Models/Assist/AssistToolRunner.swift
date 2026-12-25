@@ -173,6 +173,10 @@ final class AssistToolRunner {
     /// A copy that FAILED is never remembered: the next write tries again.
     @ObservationIgnored private var backupsInFlight: [String: Task<URL?, Never>] = [:]
 
+    /// Why the newest copy of each course could not be saved, by its code;
+    /// none once one is saved. `BackupStopped` says it.
+    @ObservationIgnored private var backupProblems: [String: Error] = [:]
+
     /// How a course is copied. `CourseArchiver.backUpCourse` in the app; a
     /// test replaces it with one it can hold part-way, to see what the
     /// window is shown while a copy is being saved.
@@ -2033,11 +2037,16 @@ final class AssistToolRunner {
             return false
         }
         let saving: Task<URL?, Never> = Task { @MainActor in
-            guard let backupURL = try? await self.savingACopy(
-                of: course, forSection: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
-            ) else {
+            let backupURL: URL
+            do {
+                backupURL = try await self.savingACopy(
+                    of: course, forSection: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
+                )
+            } catch {
+                self.backupProblems[code] = error
                 return nil
             }
+            self.backupProblems[code] = nil
             // Here, in the same turn as the copy's last step, so nothing that
             // removes backups can run before the conversation holds it (#1063).
             // Another door (start of the year) may have saved one while this
@@ -5637,10 +5646,15 @@ final class AssistToolRunner {
     /// A rollover from the menu whose copy of the course could not be saved
     /// first (the director's ruling on the implementation review's I2: the
     /// most consequential item on the menu errs toward refusing). Nothing has
-    /// been written when this is said, and the sentence is the start of the
-    /// year's own refusal for the same fact, by key.
-    static func menuRolloverRefusedWithoutACopy(_ course: Course) -> AssistToolOutcome {
-        return AssistToolOutcome.refused(AssistWording.startOfYearNeedsABackup(course: course.code))
+    /// been written when this is said, and the sheet's alert says it with
+    /// Try Again (ruling 223.1).
+    private func menuRolloverRefusedWithoutACopy(_ course: Course) -> AssistToolOutcome {
+        let stopped: BackupStopped = BackupStopped(
+            course: course.displayCode, notDone: .nothingChanged, error: backupProblems[course.code]
+        )
+        return AssistToolOutcome(
+            summary: stopped.asSentences, detail: stopped.asSentences, shouldContinue: false, backupStopped: stopped
+        )
     }
 
     /// The plan's line for a new website, after a re-date's card. The window
@@ -5671,7 +5685,7 @@ final class AssistToolRunner {
         // review's I2): refused before anything is written.
         let backedUp: Bool = await backUpOnceForThisConversation(located.course, forSection: located.sectionNumber)
         if !backedUp {
-            return AssistToolRunner.menuRolloverRefusedWithoutACopy(located.course)
+            return menuRolloverRefusedWithoutACopy(located.course)
         }
         // ONE step (#899 U3b): the record and the website, made together
         // or not at all, before anything is said or recorded.
@@ -5814,7 +5828,7 @@ final class AssistToolRunner {
             // director's ruling on the implementation review's I2). The
             // window's path is unchanged: it says so in `detail` and goes on.
             if !backedUp && surface == .menu && isARollover(arguments) {
-                return AssistToolRunner.menuRolloverRefusedWithoutACopy(asked.located.course)
+                return menuRolloverRefusedWithoutACopy(asked.located.course)
             }
             _ = await stopThePreviewBeforeWriting(
                 for: asked.located.course, sectionNumber: asked.located.sectionNumber

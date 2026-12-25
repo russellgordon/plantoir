@@ -38,6 +38,10 @@ final class StartOfYearSheetModel {
         /// alert that says so.
         case saveStopped(SaveThatStopped, StartOfYearPlan)
 
+        /// The backup saved first could not be saved (ruling 222.2), the plan
+        /// behind the alert in the same way.
+        case backupStopped(BackupStopped, StartOfYearPlan)
+
         /// Only some of the pages were hidden and they could not be put back
         /// (#1068, drawing 26b), the plan behind the alert in the same way.
         case leftPartWay(ChangeLeftPartWay, StartOfYearPlan)
@@ -82,7 +86,7 @@ final class StartOfYearSheetModel {
     /// the alert when Go was stopped.
     var planShown: StartOfYearPlan? {
         switch stage {
-        case .ready(let plan), .saveStopped(_, let plan), .leftPartWay(_, let plan):
+        case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan):
             return plan
         default:
             return nil
@@ -143,10 +147,12 @@ final class StartOfYearSheetModel {
     /// Press Try Again: the same plan from the start, held to the pages as
     /// they are now, so one that has changed is shown before it is carried out.
     func tryAgain() async {
-        guard case .saveStopped(_, let plan) = stage else {
+        switch stage {
+        case .saveStopped(_, let plan), .backupStopped(_, let plan):
+            await carryOut(plan)
+        default:
             return
         }
-        await carryOut(plan)
     }
 
     private func carryOut(_ plan: StartOfYearPlan) async {
@@ -172,6 +178,10 @@ final class StartOfYearSheetModel {
         case .saveStopped(let stopped, let copy):
             copyOfTheStoppedGo = copy
             stage = .saveStopped(stopped, plan)
+            stoppedChange = StoppedChange(stopped)
+        case .backupStopped(let stopped):
+            copyOfTheStoppedGo = nil
+            stage = .backupStopped(stopped, plan)
             stoppedChange = StoppedChange(stopped)
         case .leftPartWay(let left, let copy):
             copyOfTheStoppedGo = copy
@@ -380,7 +390,7 @@ struct StartOfYearSheet: View {
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
-        case .ready, .saveStopped, .leftPartWay:
+        case .ready, .saveStopped, .backupStopped, .leftPartWay:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()
         case .done(let done):
@@ -585,7 +595,7 @@ struct StartOfYearSheet: View {
         HStack {
             Spacer()
             switch model.stage {
-            case .ready(let plan), .saveStopped(_, let plan), .leftPartWay(_, let plan):
+            case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan):
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }

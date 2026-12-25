@@ -883,7 +883,7 @@ nonisolated enum AssistWording {
     }
 
     /// The fresh backup this write needs could not be made, so nothing was
-    /// written — the app's button refuses the same way.
+    /// written. An assistant's sentence alone: the app says `BackupStopped`.
     static func startOfYearNeedsABackup(course: String) -> String {
         return "Nothing was changed. Plantoir could not save a copy of \(course) first, and this "
              + "change is too large to make without one."
