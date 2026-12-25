@@ -296,7 +296,7 @@ take_verify_lock
 _ran_by_name_list="/tmp/verify_ran_by_name.list"
 : >"$_ran_by_name_list"
 ran_by_name() { printf '%s\n' "$1" >>"$_ran_by_name_list"; printf '%s' "$1"; }
-tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_plot_drawing.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
+tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_plot_drawing.py test_plots_on_the_site.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
 # A run line that hands python3 a scripts/test_*.py without ran_by_name would
 # be missing from the list, so the discovery would run that file a second
 # time (#1052). Comment, echo, printf, pass and fail lines are left out. The
@@ -2631,6 +2631,8 @@ check_baked scripts/geogebra.py           /opt/scripts/geogebra.py
 check_baked scripts/plots.py              /opt/scripts/plots.py
 # And what describes each picture to the engine.
 check_baked scripts/plot_drawing.py       /opt/scripts/plot_drawing.py
+# And the pass over the pages.
+check_baked scripts/plot_pages.py         /opt/scripts/plot_pages.py
 # PhET simulations (#674): the pass, and the folder every download is kept in.
 check_baked scripts/phet.py               /opt/scripts/phet.py
 check_baked scripts/kept_downloads.py     /opt/scripts/kept_downloads.py
@@ -2739,6 +2741,17 @@ if docker run --rm --network none -e PLANTOIR_PLOT_ENGINE_REQUIRED=1 \
 else
   fail "statistical plots drawn in the image with no network (scripts/test_plot_drawing.py, #1093)"
   cat /tmp/verify_plot_drawing_image.log
+fi
+# And in a course page: a course built with no network, its pages read back.
+# test_raw_html_pages.py is there for what it knows of the toolchain.
+if docker run --rm --network none \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_plots_on_the_site.py" /opt/scripts/test_plots_on_the_site.py),readonly" \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_raw_html_pages.py" /opt/scripts/test_raw_html_pages.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 -B "/opt/scripts/$(ran_by_name test_plots_on_the_site.py)" >/tmp/verify_plots_on_the_site.log 2>&1; then
+  pass "statistical plots in a built page: the drawing, the closed Data line and its table, a block that cannot be drawn left as typed with the build finished, no script and no outside address, dark and paper (scripts/test_plots_on_the_site.py in the image, #1093)"
+else
+  fail "statistical plots in a built page (scripts/test_plots_on_the_site.py in the image, #1093)"
+  cat /tmp/verify_plots_on_the_site.log
 fi
 # Runnable code's engine (#455) and the site's own KaTeX (#494), by their
 # pins: exactly the five Pyodide files, each matching, with the README that

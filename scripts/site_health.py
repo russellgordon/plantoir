@@ -266,6 +266,28 @@ def figure_reason_words(problem: dict, reasons: dict, without_detail: dict, seco
     return filled(text, {"name": problem.get("name") or "", "said": said, "seconds": seconds})
 
 
+def plot_reason_words(problem: dict, seconds):
+    """
+    Why one statistical plot was not drawn (#1093), or None while
+    plotFences.errors.reasons, the one place its sentences are, has none for
+    this reason.
+    """
+    for entry in contracts.section(CONTRACT_FILE, "plotFences", "errors", "reasons"):
+        if entry["reason"] == problem.get("reason") and entry["words"]:
+            fill = {"seconds": seconds}
+            for name in ("name", "value", "fileRow", "said"):
+                fill[name] = "" if problem.get(name) is None else problem[name]
+            return filled(entry["words"], fill)
+    return None
+
+
+def a_plot_can_be_reported(problem: dict) -> bool:
+    """Whether the contract has both the word for a plot and this reason's
+    sentence."""
+    kinds = _checks_by_name()["figuresCouldNotBeDrawn"]["kinds"]
+    return bool(kinds.get(problem["engine"])) and plot_reason_words(problem, 0) is not None
+
+
 def figures_finding(facts: dict, course: str, section, table: dict, most: int = MOST_PAGES_NAMED) -> Finding:
     """
     ONE finding for every diagram or graph this build could not draw (#485
@@ -281,7 +303,10 @@ def figures_finding(facts: dict, course: str, section, table: dict, most: int = 
     seconds = contracts.section(CONTRACT_FILE, "figureFences", "timing", "perDiagramSeconds")
     named = []
     for problem in problems[:most]:
-        reason = figure_reason_words(problem, reasons, without_detail, seconds)
+        if problem.get("engine") == "statplot":
+            reason = plot_reason_words(problem, seconds)
+        else:
+            reason = figure_reason_words(problem, reasons, without_detail, seconds)
         fill = {
             "page": problem.get("page", ""),
             "kind": entry["kinds"].get(problem.get("engine"), problem.get("engine") or ""),
@@ -645,7 +670,8 @@ def findings(facts: dict, course: str, section) -> list:
                                "problem": missing | notAPdf | hasAPath}],
                                each a page whose `printPdf:` could not be used
                                (#454)
-    * `figure_problems`      — [{"page": place, "engine": tikz | functionplot,
+    * `figure_problems`      — [{"page": place, "engine": tikz | functionplot |
+                               statplot (reasons: plotFences.errors),
                                "block": n, "line": n or None, "blockLine": n
                                or None, "reason": figureFences.words.reasons
                                key, "name", "said"}], each a diagram or graph

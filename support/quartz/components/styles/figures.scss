@@ -125,6 +125,47 @@
   }
 }
 
+// A statistical plot (#1093): its colours are the site's own names, written in
+// the drawing. Quartz's base.scss colours every svg <text> grey, which beats
+// them, so the lettering is given its colours here.
+.pl-figure.pl-statplot {
+  > svg text {
+    color: inherit;
+    fill: var(--dark);
+  }
+
+  > svg .xLabel_marks text,
+  > svg .yLabel_marks text {
+    fill: var(--darkgray);
+  }
+
+  // The closed line under it that opens to the numbers, as wide as the
+  // drawing (plot_drawing.WIDTH), so it begins under the drawing's edge.
+  .pl-statplot-data {
+    margin: 0.5rem auto 0;
+    max-width: min(100%, 400px);
+    text-align: left;
+
+    > summary {
+      cursor: pointer;
+    }
+
+    table {
+      margin: 0.5rem 0;
+    }
+
+    // A group's name heads its row, without the line under a column's heading.
+    th[scope="row"] {
+      border-bottom: none;
+      text-align: left;
+    }
+  }
+
+  pre {
+    text-align: left;
+  }
+}
+
 @media print {
   // On paper every figure is dark on white, whatever the screen showed (review
   // B1): the theme's colours are set to the light ones for the figure alone,
@@ -136,6 +177,12 @@
     --darkgray: #4e4e4e;
     --dark: #000;
     break-inside: avoid;
+  }
+
+  // A plot's own colour is black too, or one printed from a dark page keeps
+  // the dark page's.
+  .pl-figure.pl-statplot {
+    --secondary: var(--dark);
   }
 
   // Never split and never taller than a page (review B3: a tall figure was

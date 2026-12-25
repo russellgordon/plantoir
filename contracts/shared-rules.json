@@ -35763,7 +35763,9 @@
         {"reason": "tookTooLong", "when": "figureFences.timing's clock ran out.", "words": null, "awaits": "messages", "fromTheEngine": true, "like": "figureFences.words.reasons.tookTooLong"},
         {"reason": "drawingStopped", "when": "the drawing step failed on this plot.", "words": null, "awaits": "messages", "fromTheEngine": true, "like": "figureFences.words.reasons.drawingStopped"}
       ],
-      "whatStudentsSee": {"words": null, "awaits": "failedPlotWords", "like": "figureFences.words.site.graphCouldNotBeDrawn"}
+      "guard": "One round each plot (scripts/plot_pages.py): a mistake keeps its reason; a kind, a setting or a part of the picture that waits, and any fault nobody foresaw, is `drawingStopped`, as is an engine that ended without a word (which is not kept: figureFences.cache.notCached). The build carries on, and the page's other plots, diagrams and graphs are drawn.",
+      "untilThereAreWords": "The words are read from here alone: `reasons`, `whatStudentsSee`, and the word for a plot in siteHealth.checks -> figuresCouldNotBeDrawn -> kinds -> `statplot`. While a problem's words are null: the page shows the block as typed, a plain code block, as it shows a Mermaid diagram that was not drawn; the `plantoir: error:` line ends with the reason's name; and nothing is put on the Problems tab. The day they are filled in, all three are said, with no change to the code.",
+      "whatStudentsSee": {"words": null, "awaits": "failedPlotWords", "like": "figureFences.words.site.graphCouldNotBeDrawn", "where": "In a <figure class=\"pl-figure pl-statplot pl-figure-failed\">: the sentence, then the block as typed."}
     },
     "histogram": {
       "rule": "The edges of the bars are whole multiples of the interval. A number on an edge goes in the bar that STARTS there: 20 is in the bar from 20 to 30. The first bar is the one that holds the lowest number, the last the one that holds the highest, and an empty one between them keeps its place with no height. The axis is numbered at the edges.",
@@ -35925,7 +35927,7 @@
       "source": "facts"
     },
     "placing": {
-      "rule": "`<figure class=\"pl-figure pl-statplot\">` holding the SVG, then the Data line, then the caption. NOT `pl-plot`: that class is the box a ```functionplot graph is drawn in (figures.scss, figures.inline.ts), whose styles and script would take hold of it. The engine's name in the cache and the manifest is `statplot` for the same reason; the teacher's word is `plot`. Everything figureFences says about callouts, lists, quizzes, several on a page, the cache and its clock holds for a plot. When the build could not prepare plots at all, the block stays plain text.",
+      "rule": "`<figure class=\"pl-figure pl-statplot\">` holding the SVG, then the Data line, then the caption. NOT `pl-plot`: that class is the box a ```functionplot graph is drawn in (figures.scss, figures.inline.ts), whose styles and script would take hold of it. The engine's name in the cache and the manifest is `statplot` for the same reason; the teacher's word is `plot`. Everything figureFences says about callouts, lists, quizzes, several on a page, the cache and its clock holds for a plot. When the build could not prepare plots at all, the block stays plain text. The Data line is a <details>, its word the <summary>; in its table a label the teacher gave is a <th scope=\"col\">, a group's name a <th scope=\"row\">, and the plot's title its <caption>, hidden on screen. The figure's caption is the plot's title until its description has words (`description`), and there is none without a title. The site is handed the plots by page and then by block, because the same block on two pages can name two CSV files. Search reads the title alone.",
       "source": "existing"
     },
     "drawing": {

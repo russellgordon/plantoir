@@ -18,6 +18,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -69,6 +70,7 @@ PAGES = {
     "Residuals": fence(RESIDUALS),
     "Dot plot": fence(DOTS),
     "No labels": fence("type: dotplot\n---\n3, 1.50, 2"),
+    "One label": fence("type: scatter\nyLabel: Mark\n---\n1, 52\n2, 58"),
     "Hidden data": fence(HISTOGRAM.replace("---", "data: hide\n---")),
     "Two plots": fence(HISTOGRAM) + "\nBetween them.\n\n" + fence(DOTS) + "\n" + fence(HISTOGRAM),
     "From a file": fence("type: dotplot\nxLabel: Minutes\nfile: private/Commute Survey.csv\ncolumn: Minutes"),
@@ -100,18 +102,11 @@ def words_of(markup: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", markup))).strip()
 
 
-class PlotsOnTheSiteTests(unittest.TestCase):
+class BuiltSite:
+    """A course of `pages`, built as a teacher's is, and what came of it."""
 
-    @classmethod
-    def setUpClass(cls) -> None:
-        if not (quartz_folder() / "node_modules" / "hast-util-raw").is_dir():
-            if sys.platform in ("darwin", "win32"):
-                raise unittest.SkipTest(f"no Quartz at {quartz_folder()}: verify.sh runs this in the image, "
-                                        "and Windows runs it once fetch-runtime.ps1 has been run")
-            raise AssertionError(f"no Quartz at {quartz_folder()}")
-        temporary = tempfile.TemporaryDirectory(prefix="plantoir-plots-", ignore_cleanup_errors=True)
-        cls.addClassCleanup(temporary.cleanup)
-        root = Path(temporary.name).resolve()
+    def __init__(self, root: Path, pages: dict, contracts=None):
+        root = root.resolve()
         course = root / "courses" / "PLT1H"
         lessons = course / "Lessons"
         lessons.mkdir(parents=True)
@@ -126,23 +121,77 @@ class PlotsOnTheSiteTests(unittest.TestCase):
         (course / "private" / "Commute Survey.csv").write_text(
             "Student,Minutes,How\n1,41,Bus\n2,43,Bus\n3,43,Walk\n", encoding="utf-8")
         (lessons / "Lines.ggb").write_bytes(sketch())
-        for name, text in PAGES.items():
+        for name, text in pages.items():
             (lessons / f"{name}.md").write_text(f"---\ntitle: {name}\n---\n{text}", encoding="utf-8")
+        environment = toolchain(root)
+        if contracts is not None:
+            environment["PLANTOIR_CONTRACTS_DIR"] = str(contracts)
         run = subprocess.run(
             [sys.executable, "-B", str(HERE / "build_site.py"), "--course=PLT1H", "--section=1", "--build-only"],
-            env=toolchain(root), cwd=root, capture_output=True, text=True, encoding="utf-8",
+            env=environment, cwd=root, capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=540)
-        cls.said = run.stdout + run.stderr
-        cls.ended = run.returncode
-        cls.pages = {}
-        cls.public = None
+        self.said = run.stdout + run.stderr
+        self.ended = run.returncode
+        self.pages = {}
+        self.public = None
         for page in root.rglob("public/Lessons/*.html"):
-            cls.public = page.parent.parent
-            whole = page.read_text(encoding="utf-8")
-            cls.pages[page.stem.replace("-", " ")] = whole
+            self.public = page.parent.parent
+            if page.stem != "index":
+                self.pages[page.stem.replace("-", " ")] = page.read_text(encoding="utf-8")
+
+
+class WithQuartz(unittest.TestCase):
+
+    @classmethod
+    def a_folder(cls) -> Path:
+        if not (quartz_folder() / "node_modules" / "hast-util-raw").is_dir():
+            if sys.platform in ("darwin", "win32"):
+                raise unittest.SkipTest(f"no Quartz at {quartz_folder()}: verify.sh runs this in the image, "
+                                        "and Windows runs it once fetch-runtime.ps1 has been run")
+            raise AssertionError(f"no Quartz at {quartz_folder()}")
+        temporary = tempfile.TemporaryDirectory(prefix="plantoir-plots-", ignore_cleanup_errors=True)
+        cls.addClassCleanup(temporary.cleanup)
+        return Path(temporary.name)
+
+
+class WordsForAPlotThatFailedTests(WithQuartz):
+    """The day plotFences.errors has its sentences, with no change to the code."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        folder = cls.a_folder()
+        import contracts
+        shutil.copytree(contracts.contracts_dir(), folder / "contracts")
+        shared = folder / "contracts" / "shared-rules.json"
+        rules = json.loads(shared.read_text(encoding="utf-8"))
+        for reason in rules["plotFences"]["errors"]["reasons"]:
+            reason["words"] = "WORDS FOR " + reason["reason"]
+        rules["plotFences"]["errors"]["whatStudentsSee"]["words"] = "WORDS FOR STUDENTS"
+        for check in rules["siteHealth"]["checks"]:
+            if check["name"] == "figuresCouldNotBeDrawn":
+                check["kinds"]["statplot"] = "KIND"
+        shared.write_text(json.dumps(rules), encoding="utf-8")
+        cls.site = BuiltSite(folder / "site", {"Lesson": fence(NOT_DRAWN["a mistake in the data"])}, folder / "contracts")
+
+    def test_students_see_the_sentence_and_then_the_block(self) -> None:
+        self.assertEqual(self.site.ended, 0, self.site.said[-3000:])
+        found = re.search(r'<figure class="pl-figure pl-statplot pl-figure-failed".*</figure>', self.site.pages["Lesson"], re.DOTALL)
+        self.assertIsNotNone(found)
+        self.assertRegex(found.group(0), r'^<figure[^>]*>\s*<p class="pl-figure-message">WORDS FOR STUDENTS</p>.*<pre')
+        self.assertIn("fifteen", found.group(0))
+
+    def test_the_problems_tab_gets_the_kind_the_line_and_the_reason(self) -> None:
+        self.assertIn("“Lessons/Lesson”, KIND 1, line 11: WORDS FOR notANumber", self.site.said)
+
+
+class PlotsOnTheSiteTests(WithQuartz):
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        site = BuiltSite(cls.a_folder(), PAGES)
+        cls.said, cls.ended, cls.pages, cls.public = site.said, site.ended, site.pages, site.public
         keep = os.environ.get("PLANTOIR_KEEP_THE_SITE", "").strip()
         if keep and cls.public is not None:
-            import shutil
             shutil.copytree(cls.public, keep, dirs_exist_ok=True)
 
     def article(self, name: str) -> str:
@@ -206,6 +255,8 @@ class PlotsOnTheSiteTests(unittest.TestCase):
             # Never "Residual" over the marks typed: that heading waits.
             "Residuals": [[("th col", "Hours of study"), ("td", "")]] + [[("td", a), ("td", b)] for a, b in points],
             "No labels": [[("td", "3, 1.50, 2")]],
+            # No heading over the first column, and its numbers head no row.
+            "One label": [[("td", ""), ("th col", "Mark")], [("td", "1"), ("td", "52")], [("td", "2"), ("td", "58")]],
             "From a file": [[("th col", "Minutes")], [("td", "41, 43, 43")]],
         }.items():
             with self.subTest(page=name):
@@ -308,8 +359,8 @@ class PlotsOnTheSiteTests(unittest.TestCase):
     def test_the_styles_for_a_dark_page_and_for_paper(self) -> None:
         css = (self.public / "index.css").read_text(encoding="utf-8")
         # Lettering: Quartz greys every svg <text>, whatever the drawing says.
-        self.assertRegex(css, r"\.pl-figure\.pl-statplot (>\s*)?svg text\{[^}]*fill:var\(--dark\)")
-        self.assertRegex(css, r"\.pl-figure\.pl-statplot [^{}]*\.yLabel_marks text\{[^}]*fill:var\(--darkgray\)")
+        self.assertRegex(css, r"\.pl-figure\.pl-statplot\s*>?\s*svg text\{[^}]*fill:var\(--dark\)")
+        self.assertRegex(css, r"\.pl-figure\.pl-statplot[^{}]*\.yLabel_marks text\{[^}]*fill:var\(--darkgray\)")
         paper = re.findall(r"@media print\{(?:[^{}]*\{[^{}]*\})*?[^{}]*\.pl-figure\.pl-statplot\{([^}]*)\}", css)
         self.assertTrue(paper, "no style for a plot on paper")
         self.assertIn("--secondary:var(--dark)", "".join(paper))

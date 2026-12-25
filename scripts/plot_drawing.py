@@ -39,6 +39,9 @@ import plots
 
 ENGINE = "statplot"
 
+# What a picture may still lack (plots.py: leftOut) and not be shown without.
+UNFINISHED = ("bestFitEnds", "stemleafKey")
+
 # The sizes drawn on page seventeen: about 400 wide, made smaller by the page.
 WIDTH = 400
 NARROWEST = 240
@@ -532,7 +535,7 @@ def job(plot: dict, number: int) -> dict:
     One job for `figures.run_jobs`. A picture that still lacks something the
     owner has not settled is refused, so no page can be given it.
     """
-    for waiting in ("bestFitEnds", "stemleafKey"):
+    for waiting in UNFINISHED:
         if waiting in plot["leftOut"]:
             raise plots.NotBuilt(f"the picture is not finished: it waits for {waiting}")
     return job_of(describe(plot), number)

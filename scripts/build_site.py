@@ -2585,10 +2585,10 @@ def _check_quizzes(content_root: Path, output_dir: Path) -> tuple:
 def _prepare_figures(content_root: Path, output_dir: Path, course_dir: Path, full_rebuild: bool) -> dict:
     """
     Diagrams and graphs (#485 E1; scripts/figures.py): every ```tikz drawn and
-    every ```functionplot checked on the pages students can see, by the gate's
-    own visibility rule, with the cache kept beside the course's built sites
-    (outside the teacher's folder, and kept when the website builder is
-    remade). Never stops a build: if this cannot run, the fences stay plain
+    every ```functionplot checked on the pages students can see, and every
+    ```plot (#1093) worked out and drawn, by the gate's own visibility rule,
+    with the cache kept beside the course's built sites (outside the
+    teacher's folder, and kept when the website builder is remade). Never stops a build: if this cannot run, the fences stay plain
     code on the site and the build says so in one line.
     """
     try:
@@ -2597,7 +2597,8 @@ def _prepare_figures(content_root: Path, output_dir: Path, course_dir: Path, ful
             lambda page: _place_in_the_course(page, content_root),
             _vault_source_of, skip=_is_media_name)
         cache_root = toolchain_paths.merged_output_root(course_dir) / figures.CACHE_FOLDER
-        return figures.prepare(pages, output_dir, cache_root, full_rebuild=full_rebuild)
+        return figures.prepare(pages, output_dir, cache_root, full_rebuild=full_rebuild,
+                               content_root=content_root)
     except Exception as error:
         print(f"⚠️ Could not prepare the diagrams and graphs: {error}")
         shutil.rmtree(output_dir / "quartz" / figures.WORKSPACE, ignore_errors=True)

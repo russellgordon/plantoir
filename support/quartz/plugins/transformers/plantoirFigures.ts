@@ -21,12 +21,17 @@
 // them) means every fence stays the plain code block it always was - the
 // byte-identical guarantee for sites without figures rests on this.
 //
+// A statistical plot (```plot, #1093; scripts/plot_pages.py) goes the same way:
+// its title first, then its drawing and, under it, a closed line that opens to
+// the numbers as typed. One that could not be drawn stays the plain code block
+// it was, as typed, with the sentence for students before it once there is one.
+//
 // The words come from the manifest, which the build writes from the contract
 // (contracts/shared-rules.json -> figureFences.words.site).
 
 import { Root as MdRoot, Code } from "mdast"
 import { Element, Root as HtmlRoot, ElementContent } from "hast"
-import { visit } from "unist-util-visit"
+import { SKIP, visit } from "unist-util-visit"
 import { fromHtml } from "hast-util-from-html"
 import { readFileSync, statSync } from "fs"
 import { join } from "path"
@@ -36,10 +41,21 @@ import { FullSlug, pathToRoot } from "../../util/path"
 import { ENGINES, keyOf, altOf } from "./figureRules.js"
 
 type Entry = { ok: boolean; alt?: string; svg?: string; plot?: Record<string, unknown> }
+type Table = { header: (string | null)[]; rows: (string | null)[][] }
+type Plot = { ok: boolean; svg?: string; title?: string | null; table?: Table | null; rowsAreNamed?: boolean }
 type Manifest = {
   words: Record<string, string>
   figures: Record<string, Record<string, Entry>>
+  // Only when a page students can see has a plot. By page (its path in the
+  // site's content, NFC), then by block: the same block on two pages can name
+  // two CSV files.
+  plots?: Record<string, Record<string, Plot>>
+  plotWords?: { data: string; failed: string | null }
 }
+// The teacher's word for the block, and the engine's name, which is the class:
+// `pl-plot` is the box a graph is drawn in.
+const PLOT_LANGUAGE = "plot"
+const PLOT_ENGINE = "statplot"
 
 const WORKSPACE = join("quartz", "plantoir-figures")
 
@@ -143,17 +159,95 @@ function readSvg(name: string, copy: number): Element | null {
   return null
 }
 
+// This page's plots, by block.
+function plotsOf(known: Manifest, file: { data: { relativePath?: unknown } }): Record<string, Plot> {
+  const page = String(file.data.relativePath ?? "").normalize("NFC")
+  return known.plots?.[page] ?? {}
+}
+
+// What stands where a plot's block was. A plot whose drawing is not there to be
+// placed is not taken off the page: null, and the block stays.
+function placeOfPlot(node: Code, key: string, plot: Plot, failed: string | null): Code | null {
+  const drawn = plot.ok && plot.svg !== undefined && readSvg(plot.svg, 1) !== null
+  if (!drawn && failed === null) {
+    return null
+  }
+  const placed: Record<string, unknown> = {
+    type: "plantoirFigure",
+    data: {
+      hName: "figure",
+      hProperties: {
+        className: drawn ? ["pl-figure", `pl-${PLOT_ENGINE}`] : ["pl-figure", `pl-${PLOT_ENGINE}`, "pl-figure-failed"],
+        dataFigureEngine: PLOT_ENGINE,
+        dataFigureKey: key,
+      },
+    },
+  }
+  if (drawn) {
+    // The one thing said of it that the teacher typed. A description of the
+    // plot waits for its words (plotFences.description).
+    const title = plot.title ?? ""
+    const caption = title === "" ? [] : [element("figcaption", { className: ["pl-sr-only"] }, [text(title)])]
+    placed.data = { ...(placed.data as object), hChildren: caption }
+  } else {
+    placed.children = [
+      { type: "paragraph", data: { hProperties: { className: ["pl-figure-message"] } }, children: [{ type: "text", value: failed }] },
+      node,
+    ]
+  }
+  return placed as unknown as Code
+}
+
+// The numbers as typed, as a table: a label the teacher gave is a heading, a
+// group's name heads its row, and a table with no label at all has no heading row.
+function tableOf(table: Table, title: string, rowsAreNamed: boolean): Element {
+  const children: ElementContent[] = []
+  if (title !== "") {
+    children.push(element("caption", { className: ["pl-sr-only"] }, [text(title)]))
+  }
+  if (table.header.some((label) => label !== null)) {
+    const cells = table.header.map((label) =>
+      label === null ? element("td", {}, []) : element("th", { scope: "col" }, [text(label)]),
+    )
+    children.push(element("thead", {}, [element("tr", {}, cells)]))
+  }
+  const rows = table.rows.map((row) =>
+    element(
+      "tr",
+      {},
+      row.map((cell, place) =>
+        rowsAreNamed && place === 0 && cell !== null
+          ? element("th", { scope: "row" }, [text(cell)])
+          : element("td", {}, cell === null ? [] : [text(cell)]),
+      ),
+    ),
+  )
+  children.push(element("tbody", {}, rows))
+  return element("table", {}, children)
+}
+
 export const PlantoirFigures: QuartzTransformerPlugin = () => ({
   name: "PlantoirFigures",
   markdownPlugins() {
     return [
-      () => (tree: MdRoot) => {
+      () => (tree: MdRoot, file) => {
         const known = manifest()
         if (known === null) {
           return
         }
+        const plots = plotsOf(known, file)
         visit(tree, "code", (node: Code, index, parent) => {
           const engine = node.lang ?? ""
+          if (engine === PLOT_LANGUAGE && parent !== undefined && index !== undefined) {
+            const plotKey: string = keyOf(node.value)
+            const plot = plots[plotKey]
+            const placed = plot === undefined ? null : placeOfPlot(node, plotKey, plot, known.plotWords?.failed ?? null)
+            if (placed !== null) {
+              parent.children[index] = placed
+              return SKIP
+            }
+            return
+          }
           if (!ENGINES.includes(engine) || parent === undefined || index === undefined) {
             return
           }
@@ -186,6 +280,7 @@ export const PlantoirFigures: QuartzTransformerPlugin = () => ({
           return
         }
         const words = known.words
+        const plots = plotsOf(known, file)
         const root = pathToRoot(file.data.slug as FullSlug)
         let fontsLinked = false
         const copies = new Map<string, number>()
@@ -195,6 +290,25 @@ export const PlantoirFigures: QuartzTransformerPlugin = () => ({
           }
           const engine = String(node.properties?.dataFigureEngine ?? "")
           const key = String(node.properties?.dataFigureKey ?? "")
+          if (engine === PLOT_ENGINE) {
+            const plot = plots[key]
+            const drawing = plot?.ok && plot.svg !== undefined ? readSvg(plot.svg, 1) : null
+            if (drawing === null) {
+              return
+            }
+            drawing.properties = { ...drawing.properties, ariaHidden: "true", focusable: "false" }
+            const children: ElementContent[] = [drawing]
+            if (plot.table) {
+              children.push(
+                element("details", { className: ["pl-statplot-data"] }, [
+                  element("summary", {}, [text(known.plotWords?.data ?? "")]),
+                  tableOf(plot.table, plot.title ?? "", plot.rowsAreNamed === true),
+                ]),
+              )
+            }
+            node.children = [...children, ...node.children]
+            return
+          }
           if (!ENGINES.includes(engine) || key === "") {
             return
           }

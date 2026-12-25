@@ -402,6 +402,9 @@ COPY scripts/geogebra.py /opt/scripts/geogebra.py
 COPY scripts/plots.py /opt/scripts/plots.py
 # And the description of each picture, which plantoir-figures.mjs draws.
 COPY scripts/plot_drawing.py /opt/scripts/plot_drawing.py
+# And the pass over the pages, with its one guard round each plot, called by
+# figures.py.
+COPY scripts/plot_pages.py /opt/scripts/plot_pages.py
 # PhET simulations (#674), and the folder every file a page downloads the
 # first time it uses it is kept in (keptDownloads).
 COPY scripts/kept_downloads.py /opt/scripts/kept_downloads.py
