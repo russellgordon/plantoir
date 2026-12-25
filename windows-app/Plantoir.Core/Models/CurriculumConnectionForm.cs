@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace Plantoir.Core.Models;
 
@@ -20,7 +21,7 @@ public enum CurriculumConnectionForm
 }
 
 /// <summary>
-/// Shipped text in a course's form. The texts, the rule and the cases are
+/// Shipped text, and a teacher's own page, in a course's form. The texts, the rule and the cases are
 /// <c>contracts/shared-rules.json</c> → <c>curriculumRules.connectionForms</c>;
 /// setup's <c>fold_curriculum_connections</c> is the same rule for the pages a
 /// new course starts with.
@@ -36,6 +37,14 @@ public static class CurriculumConnectionForms
     /// <summary>The form <c>curriculum_connections</c> names: absent (""), or a value this app does not know, is listed in full.</summary>
     internal static CurriculumConnectionForm Named(string stored) =>
         stored == "folded" ? CurriculumConnectionForm.Folded : CurriculumConnectionForm.Listed;
+
+    /// <summary>What <c>curriculum_connections</c> holds for a form.</summary>
+    internal static string Stored(this CurriculumConnectionForm form) => form switch
+    {
+        CurriculumConnectionForm.Listed => "listed",
+        CurriculumConnectionForm.Folded => "folded",
+        _ => throw new ArgumentOutOfRangeException(nameof(form)),
+    };
 
     /// <summary>
     /// A page Plantoir ships, with each marked Curriculum connection in
@@ -78,5 +87,156 @@ public static class CurriculumConnectionForms
             index = end;
         }
         return string.Join("\n", result);
+    }
+
+    // ---- A teacher's own page ----------------------------------------------------------
+
+    /// <summary>
+    /// A page of the course with every Curriculum connection in
+    /// <paramref name="form"/> (<c>connectionForms.rewrite</c>; written out in
+    /// <c>scripts/test_folded_curriculum_connection.py</c>, <c>in_a_box</c> and
+    /// <c>in_full</c>, which these follow line by line). Not
+    /// <see cref="FoldingMarkedConnections"/>: a teacher's page usually has no
+    /// markers, and nothing in it may be lost, so folding a page and listing
+    /// it in full again gives back the same bytes. A page already in the form
+    /// comes back as it is.
+    /// </summary>
+    public static string AppliedToATeachersPage(this CurriculumConnectionForm form, string text)
+    {
+        string opening = form == CurriculumConnectionForm.Folded ? Heading : BoxTitle;
+        if (!text.Contains(opening, StringComparison.Ordinal)) return text;
+        var page = new PageLines(text);
+        return form == CurriculumConnectionForm.Folded ? InABox(page) : InFull(page);
+    }
+
+    private static string InABox(PageLines page)
+    {
+        var result = new List<string>();
+        int index = 0;
+        while (index < page.Lines.Length)
+        {
+            string line = page.Lines[index];
+            if (!page.IsHeading(index))
+            {
+                result.Add(line);
+                index++;
+                continue;
+            }
+            string carriageReturn = line.EndsWith('\r') ? "\r" : "";
+            // Without a line between them, the box would join the quote above it.
+            if (StandsUnderAQuote(result, result.Count)) result.Add(" " + carriageReturn);
+            result.Add(BoxTitle + line[Heading.Length..]);
+            int end = page.EndOfSection(index);
+            index++;
+            // Without a line under it, the site reads the first expectation as part of the title.
+            if (index < end && !IsEmpty(page.Lines[index])) result.Add("> " + carriageReturn);
+            for (; index < end; index++)
+            {
+                string held = page.Lines[index];
+                result.Add((WithoutLineEnd(held).Length == 0 ? ">" : "> ") + held);
+            }
+        }
+        return string.Join("\n", result);
+    }
+
+    private static string InFull(PageLines page)
+    {
+        var result = new List<string>();
+        int index = 0;
+        while (index < page.Lines.Length)
+        {
+            string line = page.Lines[index];
+            if (!page.IsBox(index))
+            {
+                result.Add(line);
+                index++;
+                continue;
+            }
+            // The two lines folding puts in, each known by its one space.
+            if (index > 0 && WithoutLineEnd(page.Lines[index - 1]) == " " && StandsUnderAQuote(page.Lines, index))
+                result.RemoveAt(result.Count - 1);
+            result.Add(Heading + line[BoxTitle.Length..]);
+            int end = page.EndOfBox(index);
+            index++;
+            if (index < end && WithoutLineEnd(page.Lines[index]) == "> ") index++;
+            for (; index < end; index++)
+            {
+                string held = page.Lines[index];
+                result.Add(held.StartsWith("> ", StringComparison.Ordinal) ? held[2..] : held[1..]);
+            }
+        }
+        return string.Join("\n", result);
+    }
+
+    /// <summary>Whether the last of the first <paramref name="count"/> lines, passing over every line of one space, is in a quote or a box.</summary>
+    private static bool StandsUnderAQuote(IReadOnlyList<string> lines, int count)
+    {
+        int index = count - 1;
+        while (index >= 0 && WithoutLineEnd(lines[index]) == " ") index--;
+        return index >= 0 && lines[index].StartsWith('>');
+    }
+
+    private static string WithoutLineEnd(string line) => line.EndsWith('\r') ? line[..^1] : line;
+
+    private static bool IsEmpty(string line) => line.Trim().Length == 0;
+
+    /// <summary>A page's lines, and which of them are in code or in a <c>%%</c> comment.</summary>
+    private sealed class PageLines
+    {
+        /// <summary>A heading of the connection's own level or a higher one: a smaller one ends nothing.</summary>
+        private static readonly Regex HeadingThatEndsIt = new(@"^ {0,3}#{1,2}(?:[ \t\r]|\z)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private readonly bool[] _isInCode;
+        private readonly bool[] _isInCodeOrAComment;
+
+        internal string[] Lines { get; }
+
+        internal PageLines(string text)
+        {
+            Lines = text.Split('\n');
+            _isInCode = new bool[Lines.Length];
+            _isInCodeOrAComment = new bool[Lines.Length];
+            List<(int Start, int End)> code = MarkdownCode.CodeRanges(text);
+            List<(int Start, int End)> codeAndComments = MarkdownCode.NotALinkRanges(text);
+            int start = 0;
+            for (int index = 0; index < Lines.Length; index++)
+            {
+                _isInCode[index] = MarkdownCode.IsIn(code, start);
+                _isInCodeOrAComment[index] = MarkdownCode.IsIn(codeAndComments, start);
+                start += Lines[index].Length + 1;
+            }
+        }
+
+        internal bool IsHeading(int index) => OpensWith(Heading, index);
+
+        internal bool IsBox(int index) => OpensWith(BoxTitle, index);
+
+        /// <summary>The line is <paramref name="opening"/>, whatever spaces and carriage return end it.</summary>
+        private bool OpensWith(string opening, int index) =>
+            Lines[index].StartsWith(opening, StringComparison.Ordinal) && IsEmpty(Lines[index][opening.Length..]) && !_isInCodeOrAComment[index];
+
+        /// <summary>Just past the last line under the heading at <paramref name="index"/> that is not empty.</summary>
+        internal int EndOfSection(int index)
+        {
+            int end = index + 1;
+            while (end < Lines.Length && !EndsAConnection(end)) end++;
+            while (end > index + 1 && IsEmpty(Lines[end - 1])) end--;
+            return end;
+        }
+
+        private bool EndsAConnection(int index)
+        {
+            // A marker is itself a comment, so only code hides it.
+            if (Lines[index].Trim() is FolderScaffold.CurriculumBlockStart or FolderScaffold.CurriculumBlockEnd) return !_isInCode[index];
+            return (HeadingThatEndsIt.IsMatch(Lines[index]) && !_isInCodeOrAComment[index]) || IsBox(index);
+        }
+
+        /// <summary>Just past the last line of the box at <paramref name="index"/>.</summary>
+        internal int EndOfBox(int index)
+        {
+            int end = index + 1;
+            while (end < Lines.Length && Lines[end].StartsWith('>')) end++;
+            return end;
+        }
     }
 }

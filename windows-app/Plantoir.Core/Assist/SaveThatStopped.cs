@@ -50,6 +50,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         /// <param name="Count">How many classes were asked for.</param>
         public sealed record Added(int Count) : Change;
         public sealed record MadeReady(string CourseCode, int Section) : Change;
+        /// <summary>A course's curriculum connections, from Course Settings (#1070; <c>connectionForms.courseChange.message</c>).</summary>
+        public sealed record CurriculumConnections(CurriculumConnectionForm Chosen) : Change;
 
         public string TitleFor(ClassNoun noun)
         {
@@ -66,6 +68,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
                 MadeReady(var course, var section) => NotMadeReady
                     .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
                     .Replace("{course}", course, StringComparison.Ordinal),
+                CurriculumConnections(CurriculumConnectionForm.Folded) => ConnectionsNotFolded,
+                CurriculumConnections => ConnectionsNotListed,
                 _ => throw new UnreachableException(),
             };
         }
@@ -82,6 +86,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
             Hidden(var asked) => RefusedForAnotherChange.HidePages(asked.What, course, listIsBusy),
             Duplicated => RefusedForAnotherChange.DuplicatePage(course, listIsBusy),
             MadeReady(var shownCourse, var section) => RefusedForAnotherChange.GetReadyForTheStartOfTheYear(section, shownCourse, listIsBusy),
+            CurriculumConnections => RefusedForAnotherChange.SaveCourseSettings(course, listIsBusy),
             _ => null,
         };
     }
@@ -100,6 +105,10 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public const string NotAdded = "The {noun} was not added.";
     public const string SeveralNotAdded = "The {nouns} were not added.";
     public const string NotMadeReady = "{course} Section {section} was not made ready for the start of the year.";
+    /// <summary><c>connectionForms.courseChange.message.titles.folded</c> (#1070).</summary>
+    public const string ConnectionsNotFolded = "The curriculum connections were not folded into a box.";
+    /// <summary><c>connectionForms.courseChange.message.titles.listed</c> (#1070).</summary>
+    public const string ConnectionsNotListed = "The curriculum connections were not listed in full.";
     public const string NothingChanged = "Nothing was changed.";
     public const string InUse = "In use";
     public const string InUseBy = "{page}, by {program}";

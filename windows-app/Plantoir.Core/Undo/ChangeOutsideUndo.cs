@@ -53,7 +53,7 @@ internal static class ChangeOutsideUndo
         // 1. The claim first, then the questions, then the first page: of two that meet, one sees the other.
         using IDisposable claim = CourseActivity.BeginChangeOutsideUndo(workingFolder, courseCode) ?? throw new UndoStepAnotherChangeException(false);
         if (CourseActivity.SomethingStopsAChangeOutsideUndo(workingFolder, courseCode)
-            || WorkLease.HeldBy(workingFolder, courseCode).Any(kind => KindsThatRefuse.Contains(kind, StringComparer.OrdinalIgnoreCase))
+            || AnotherProgramIsAtWork(workingFolder, courseCode)
             || AStepIsInFlight(lists, workingFolder, courseCode))
             throw new UndoStepAnotherChangeException(false);
         // 2. What a killed Plantoir left of an earlier one.
@@ -64,6 +64,19 @@ internal static class ChangeOutsideUndo
         step.Make();
         return planned;
     }
+
+    /// <summary>
+    /// Whether a change would be refused now, as far as is known without
+    /// reading the Undo list: what greys the control that asks for one.
+    /// Asked again at the press, by <see cref="Make"/>.
+    /// </summary>
+    internal static bool SomethingElseHasTheCourse(string workingFolder, string courseCode) =>
+        CourseActivity.CourseIsChangingOutsideUndo(workingFolder, courseCode)
+        || CourseActivity.SomethingStopsAChangeOutsideUndo(workingFolder, courseCode)
+        || AnotherProgramIsAtWork(workingFolder, courseCode);
+
+    private static bool AnotherProgramIsAtWork(string workingFolder, string courseCode) =>
+        WorkLease.HeldBy(workingFolder, courseCode).Any(kind => KindsThatRefuse.Contains(kind, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>Whether a step of the course is part way on the folder's own list; a list that cannot be read now may hold one.</summary>
     private static bool AStepIsInFlight(UndoLists lists, string workingFolder, string courseCode)

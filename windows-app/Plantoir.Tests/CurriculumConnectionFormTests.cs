@@ -216,4 +216,67 @@ public sealed class CurriculumConnectionFormTests : IDisposable
             Assert.DoesNotContain("%%curriculum-", text);
         }
     }
+
+    // ---- A teacher's own page --------------------------------------------------------
+
+    private static string Page(CurriculumConnectionForm form, string text) => form.AppliedToATeachersPage(text);
+
+    /// <summary>
+    /// Every <c>rewrite.cases</c> row, listed to folded and folded to listed,
+    /// and each twice over: a page already in the form stays as it is.
+    /// </summary>
+    [Fact]
+    public void EveryRewriteCaseBothWaysAndTwiceOver()
+    {
+        var cases = Forms["rewrite"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 28, $"rewrite.cases has shrunk to {cases.Count} cases");
+        foreach (JsonNode? one in cases)
+            AssertBothWays(one!["name"]!.ToString(), one["listed"]!.ToString(), one["folded"]!.ToString());
+    }
+
+    /// <summary>Every page of <c>mapCases</c> as a teacher's own, but the one shown as code, which is an example and is left alone.</summary>
+    [Fact]
+    public void EveryMapCaseIsRewrittenBothWays()
+    {
+        int shownAsCode = 0;
+        foreach (JsonNode? one in Forms["mapCases"]!.AsArray())
+        {
+            string name = one!["name"]!.ToString(), listed = one["listedInFull"]!.ToString(), folded = one["foldedIntoABox"]!.ToString();
+            if (!listed.StartsWith("```", StringComparison.Ordinal))
+            {
+                AssertBothWays(name, listed, folded);
+                continue;
+            }
+            shownAsCode++;
+            Assert.True(listed == Page(CurriculumConnectionForm.Folded, listed), name);
+            Assert.True(folded == Page(CurriculumConnectionForm.Listed, folded), name);
+        }
+        Assert.Equal(1, shownAsCode);
+    }
+
+    private static void AssertBothWays(string name, string listed, string folded)
+    {
+        AssertRewritten(name + ", folded", folded, Page(CurriculumConnectionForm.Folded, listed));
+        AssertRewritten(name + ", folded twice", folded, Page(CurriculumConnectionForm.Folded, folded));
+        AssertRewritten(name + ", listed", listed, Page(CurriculumConnectionForm.Listed, folded));
+        AssertRewritten(name + ", listed twice", listed, Page(CurriculumConnectionForm.Listed, listed));
+    }
+
+    private static void AssertRewritten(string name, string expected, string written) =>
+        Assert.True(expected == written, $"{name}\nexpected:\n{expected}\nwritten:\n{written}");
+
+    /// <summary>Every <c>rewrite.oneWayCases</c> row, and the same again over what it gave.</summary>
+    [Fact]
+    public void EveryOneWayCase()
+    {
+        var cases = Forms["rewrite"]!["oneWayCases"]!.AsArray();
+        Assert.True(cases.Count >= 4, $"rewrite.oneWayCases has shrunk to {cases.Count} cases");
+        foreach (JsonNode? one in cases)
+        {
+            string name = one!["name"]!.ToString(), after = one["after"]!.ToString();
+            CurriculumConnectionForm chosen = CurriculumConnectionForms.Named(one["chosen"]!.ToString());
+            AssertRewritten(name, after, Page(chosen, one["text"]!.ToString()));
+            AssertRewritten(name + ", twice", after, Page(chosen, after));
+        }
+    }
 }
