@@ -28,6 +28,11 @@ The packet's drawing has three or four facts, each a label and a value, and no l
 - `renameUnitWord.explanation` is out of `platformWording.keys`: no word here names the computer.
 - Windows, the rows stay where they are as she types (review M1): the dialog has one width, `FactsQuestionDialog.Width` (560), so no word widens it; and the box's third row in `RefusedEntry` keeps 20 points here, the refusal's 4-point margin and one 12-point line, said or not. The dialog is centred, so either change of size moved everything in it.
 - Help: `unit-word.md` no longer quotes the two sentences that went. Steps 2 and 4 have a run for each platform: the Mac's sheet opens and then looks over the pages, Windows looks before its dialog opens.
+- Help, "If it does not work", three entries owed since 225-A and 225-C, quoted from the contract. What the code does for each:
+  - The backup: `UnitWordRenameSheet.swift` 270 and `StoppedChangeAlert.swift` 92 to 97; `UnitWordRenamer.cs` `Rename`, the catches round `BackUpCourse`, and `BackupStopped.cs` 72 to 85. "Usually", because a shared picture that cannot be read has a sentence of its own, and on Windows a held file the teacher cannot see says only to wait. The title is described, not quoted: Help's builder does not take a fill called NOT_DONE.
+  - A full disk: `UnitWordRenameWording.swift` 111, 112; `UnitWordRenameWording.cs` 51 to 59.
+  - A page in use, Windows only: `UnitWordRenamer.cs` 173 to 182, `UnitWordRenameWording.cs` 57 to 65.
+  - Trying again and Cancel: `UnitWordRenameSheet.swift` 153 to 160 (ruling 225.3); `CourseSettingsView.xaml.cs`, `TheSheetComesBackAfter`.
 - Not touched: everything after the press, the interrupted rename's line, "Looking over the course’s pages…" on the Mac.
 
 ## Guidance, read live 2026-12-24

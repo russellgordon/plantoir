@@ -82,5 +82,27 @@ Taking the rename back does not change a website already deployed. If you deploy
 - **The course is being previewed or deployed.** Stop that first, then rename.
 - **A page is in the way.** A section already has a page with one of the new names, and nothing is renamed. Move or rename that page first.
 - **A page could not be read.** Nothing is renamed. Wait until the working folder has finished syncing, and try again.
+- **The backup could not be made.** Nothing is renamed. Plantoir names the course that could not be backed up and says what to do, which is usually this:
+  {{say:course-management#backups.stoppedByTheBackup.wording.anyOther}}
+
+{{mac}}
+- **The disk is full.** Nothing is renamed:
+  {{say:shared-rules#specialNames.renameUnitWord.problems.aFullDisk.title.mac}}
+  {{say:shared-rules#specialNames.renameUnitWord.problems.aFullDisk.sentence}}
+{{/mac}}
+
+{{windows}}
+- **The backup could not be made because a file is in use.** The message names the file, and the program using it when Windows can tell:
+  {{say:course-management#backups.stoppedByTheBackup.wording.closeThatFile}}
+- **The disk is full.** Nothing is renamed:
+  {{say:shared-rules#specialNames.renameUnitWord.problems.aFullDisk.title.windows}}
+  {{say:shared-rules#specialNames.renameUnitWord.problems.aFullDisk.sentence}}
+- **A page is in use.** Another program has it open, and nothing is renamed. The page is named as File Explorer shows it, so a section's front page is index:
+  {{say:shared-rules#specialNames.renameUnitWord.problems.aPageInUse.title ; page = Unit 1, Day 3}}
+  {{say:course-management#backups.stoppedByTheBackup.wording.closeThatFile}}
+{{/windows}}
+
+After any of these, trying again uses the word you typed. If you cancel, the {{sheet}} is there again with your word still in it.
+
 - **The rename stopped part way.** Plantoir recognises this. Open the {{sheet}} again, type the same new word, and press {{control:unitWordRenameSheetRenameButton}} to finish.
 - **The word is refused.** A word with a digit or a comma in it cannot be used. Neither can an empty field, or the word the course already uses.
