@@ -36,9 +36,11 @@ HIG, read live 2026-12-25. Alerts: "Always use the title "Cancel" for a button t
 
 `DeployOffersTryAgainTests` (new: real sheet, the menu's real runner, real pages). `SaveThatStoppedTests`, `ChangeLeftPartWayTests` (contract cases), `DeployAsksAboutLaterClassesTests` (the window's lines), `ClubNounTests` (the count moved file). `ChangeLeftPartWayTests.testTheAnswerAtDeployShowsTheTable` read the old code's text and is gone; `testOnlySomeHiddenSaysTheClassesUnticked` runs it. Must-fail rows: `vm-tools/guest/225-k-mustfail.json` (15).
 
+Run on 2026-12-25, this Mac, Debug, 01:19 to 01:38: red first with seven of the rows applied at once (9 of 80 failed), then 389 tests in 25 classes with 0 failures, then the 15 rows one at a time, each red on its named test. The whole suite was not run, and no built app was driven by hand.
+
 ## For the owner
 
-1. One class unticked, with a page only it links to, left part way: "Only some of the classes you unticked were hidden." though one class was unticked (Hide Pages' own rule).
+1. One class unticked, with a page only it links to, left part way: "Plantoir could not finish hiding “Unit 3, Day 1”." over the table of both (settled by 226.1; see the fix round).
 2. Another change still being made: "The classes you unticked could not be hidden because another change to ICS3U is still being made." is the ruled words in the existing template.
 3. After a deploy, the keeping of the ticked classes is now the newer of the two steps on Edit > Undo, the hide the older. It was the other way round.
 
@@ -46,4 +48,11 @@ HIG, read live 2026-12-25. Alerts: "Always use the title "Cancel" for a button t
 
 - A class unticked, then renamed or changed by hand before Try Again.
 - A front page that could not follow the hide, at Deploy.
-- The table at Deploy "put back elsewhere": the alert's Try Again only closes the sheet (from 224-A).
+
+## Fix round, 2026-12-25 (`2026-12-25-review-225-k.md`)
+
+- M1: one class unticked never reads "Only some of the classes you unticked were hidden." (226.1); it is named with 224.G3's title, over the same table. One title case, `saidForNote` and `saidFor.hidden` changed in the contract.
+- M2: `help/pages/later-classes.md` says Try Again and Cancel, and that Undo takes back Keep Later Classes before the hide.
+- L1: "put back elsewhere" at Deploy: Try Again hides the same classes again, called unticked, and no deploy follows (`hideAgainWithTheDeployOver`). Windows does the same.
+- L2: `testTheKeepingIsAboveTheHideOnTheUndoList`. L3: `showInTheTable` cancels through `cancelTheDeploy()`.
+- J1, the join with 223-H, is not here.

@@ -210,6 +210,22 @@ final class DeployOffersTryAgainTests: XCTestCase {
         return places
     }
 
+    /// The keys of the changes on the Undo list, the first made first.
+    private func changesOnTheUndoList() throws -> [String] {
+        var records: [UndoStepRecord] = []
+        for (_, record) in try UndoJournalLocation.theOneListOfATest().read().records where record.phase == .done {
+            records.append(record)
+        }
+        records.sort { (first: UndoStepRecord, second: UndoStepRecord) -> Bool in
+            return first.step.seq < second.step.seq
+        }
+        var keys: [String] = []
+        for record in records {
+            keys.append(record.step.action?.key ?? "")
+        }
+        return keys
+    }
+
     /// Each line the trail has for the question, from its dash on.
     private func askedLines() -> [String] {
         var lines: [String] = []
@@ -377,6 +393,74 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertEqual(shown.tables().first?.numberOfRows, 2)
     }
 
+    /// One class unticked, and the page only it links to: the class is named
+    /// over the table of both, since there is no "some" of one class.
+    func testOneClassWithItsLinkedPageIsNamedOverTheTable() async throws {
+        let made: AssistFixture.Made = try aSection()
+        try AssistFixture.write(
+            page: "Unit 2, Day 6", publish: "true", date: "2026-09-14", body: "See [[Notes]].", in: made.course
+        )
+        try "---\ntitle: Notes\npublish: true\n---\nNotes.\n".write(
+            to: made.course.directoryURL.appendingPathComponent("Concepts/Notes.md"), atomically: true, encoding: .utf8
+        )
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        let shown: SheetHost = sheet(of: asking)
+        StartOfYearLeftPartWayTests.Door([
+            "fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true,
+        ]).shut()
+        await asking.hide()
+        StartOfYearLeftPartWayTests.Door.open()
+        let left: ChangeLeftPartWay = try XCTUnwrap(asking.model.leftPartWay, "no table: \(asking.model.stage)")
+        XCTAssertEqual(left.title, "Plantoir could not finish hiding “Unit 2, Day 6”.")
+        XCTAssertEqual(asking.answers, [.cancelled])
+        await shown.settle()
+        XCTAssertEqual(shown.tables().first?.numberOfRows, 2)
+    }
+
+    /// Finish at the table finds the pages put back by another window. The
+    /// deploy is over; Try Again hides the same classes, says unticked when it
+    /// is stopped again, and then says what it did. No deploy follows.
+    func testTryAgainAfterTheTableHidesTheClassesAndDeploysNothing() async throws {
+        // Recovery settles only a step whose front page it can keep true.
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer { UndoMaintainers.forget("sectionFrontPage") }
+        let made: AssistFixture.Made = try aSection()
+        let asking: Asking = try asking(
+            unticked: [DeployOffersTryAgainTests.dayFive, DeployOffersTryAgainTests.daySix], of: made
+        )
+        StartOfYearLeftPartWayTests.Door([
+            "fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true,
+        ]).shut()
+        await asking.hide()
+        StartOfYearLeftPartWayTests.Door.open()
+        let left: ChangeLeftPartWay = try XCTUnwrap(asking.model.leftPartWay, "no table: \(asking.model.stage)")
+        await UndoRecovery.recoverAndRederive(
+            UndoJournalLocation.theOneListOfATest(), resolveRoot: { (folder: UndoWorkingFolder) -> URL? in UndoReach.root(for: folder) },
+            settlingStepsLeftHere: true
+        )
+        let hasWorked: Bool = await asking.model.settle(left, .everythingMade)
+        XCTAssertFalse(hasWorked)
+        XCTAssertEqual(asking.model.stoppedChange?.title, "The classes you unticked were not hidden.")
+
+        try lock("Unit 2, Day 6", in: made)
+        await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+            await asking.model.hideAgainWithTheDeployOver(with: asking.verbs, isTryingAgain: true)
+        }
+        XCTAssertEqual(asking.model.stoppedChange?.title, "The classes you unticked were not hidden.")
+
+        try RollOverLastStepTests.putRight(AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course))
+        await asking.model.hideAgainWithTheDeployOver(with: asking.verbs, isTryingAgain: true)
+        XCTAssertNil(asking.model.stoppedChange)
+        XCTAssertEqual(asking.model.stage, .finished)
+        XCTAssertFalse(asking.model.body.isEmpty, "nothing says what was done")
+        XCTAssertTrue(try isHidden("Unit 2, Day 5", in: made))
+        XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(asking.answers, [.cancelled], "a deploy that was cancelled went on")
+        XCTAssertEqual(kept(in: made), [])
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+        XCTAssertFalse(asking.verbs.toolRunner.hidesWhatWasUntickedAtDeploy)
+    }
+
     // MARK: - Tests: the answer
 
     /// A hide that was refused for a reason with no Try Again, judged by the
@@ -396,6 +480,17 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertNil(asking.model.stoppedChange)
         XCTAssertEqual(kept(in: made), [])
         XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+    }
+
+    /// Undo takes back the keeping first, and then the hide: Help says so
+    /// (`help/pages/later-classes.md`). MUST FAIL with the ticked classes kept
+    /// before the hide.
+    func testTheKeepingIsAboveTheHideOnTheUndoList() async throws {
+        let made: AssistFixture.Made = try aSection()
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        await asking.hide()
+        XCTAssertEqual(asking.answers, [.goAhead])
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "keepClassesDatedLater"])
     }
 
     /// Return with every class ticked keeps them all, and nothing waits.

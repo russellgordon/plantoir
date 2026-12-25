@@ -283,7 +283,7 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     /// `pagesChanged` are the pages the step changes, empty when it cannot be
     /// found again. For a publish or a hide they decide, not the pages asked
     /// for (`saidForNote`): one alone is named, and a class with a page it
-    /// links to is two.
+    /// links to is two. One class unticked at Deploy is still named itself.
     static func title(of change: SaveThatStopped.Change, noun: ClassNoun, pagesChanged: [String] = []) -> String {
         switch change {
         case .published(let asked):
@@ -303,6 +303,11 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
             }
             if asked.isAWholeUnit {
                 return Wording.onlySomeHidden(asked.what)
+            }
+            if asked.isUntickedAtDeploy && !asked.isSeveral {
+                // There is no "some" of one class (ruling 226.1), also when a
+                // page it links to was to be hidden with it.
+                return Wording.couldNotFinishHiding(asked.what)
             }
             guard asked.isSeveral || pagesChanged.count > 1 else {
                 return Wording.couldNotFinishHiding(asked.what)

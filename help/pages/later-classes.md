@@ -4,6 +4,7 @@ checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/Section/SectionVerbSheet.swift
 - mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift
+- mac-app/QuartzTeachers/Views/Section/LaterClassesAtDeployAnswer.swift
 - contracts/shared-rules.json
 - contracts/class-planning.json
 - contracts/assist-wording.json
@@ -58,12 +59,14 @@ Under the table, the {{sheet}} says:
 
 To deploy nothing, press {{control:cancel}} or the Escape key. Nothing is hidden and nothing is deployed.
 
+If the unticked classes cannot be hidden, Plantoir says why, and the deploy waits. Choose {{control:hideStoppedTryAgain}} to hide the same classes and go on with the deploy. Choose {{control:cancel}}, and nothing is hidden and nothing is deployed.
+
 If you untick every class, all of them are hidden and the section is still deployed.
 
 ## Put an unticked class back
 
 - **To put back that class alone:** when the deploy has finished, publish the class with {{menu:publishPages}} or {{menu:publishClassForDate}}. Then deploy the section again. Nothing else on the website changes.
-- **To take back the whole deploy as well:** choose {{menu:editUndo}}. The whole website is set back to the version before the deploy, not that class alone. After a section's first deploy, it shows one page saying the website is not available. Choose {{menu:editUndo}} again, and the classes you unticked are published again in your course.
+- **To take back the whole deploy as well:** choose {{menu:editUndo}}. The whole website is set back to the version before the deploy, not that class alone. After a section's first deploy, it shows one page saying the website is not available. Choose {{menu:editUndo}} again, and the classes you unticked are published again in your course. If you left other classes ticked, Undo takes that answer back first ({{say:shared-rules#undo.menuTitleCases[58].undo ~ Undo Keep Later Classes}}), so choose it once more.
 
 [Undo and redo](page:undo) says more about what taking back a deploy does to the website.
 
