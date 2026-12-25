@@ -40,6 +40,12 @@ app, so it needs no code of its own. `PythonToolchainTests` runs
 `test_embeds_and_watcher.py` there. The site's own reader needs the image, so
 it does not run on a PC.
 
+Written, not built: `WikiLinks.AssetExtensions` gains `.m4v` (from the review),
+or an assistant's plan said “clip.m4v” doesn’t match any page in this section.
+Pinned by `PageTests.AnEmbeddedImageIsAnAttachmentNotAMissingPage`; must-fail row
+in `vm-tools/guest/225-q-win-mustfail.json`. The Mac has no such list and no such
+sentence, so it needs nothing.
+
 ## Set aside, not built
 
 - `.avi`, `.wmv`, `.flv`, `.mpg` and `.mpeg` still play only as a picture is
