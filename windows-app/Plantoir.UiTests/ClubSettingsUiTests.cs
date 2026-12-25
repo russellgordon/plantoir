@@ -102,6 +102,34 @@ public class ClubSettingsUiTests
     }
 
     /// <summary>
+    /// The rows of the unit word's sheet stay where they are as she types: when
+    /// the refusal goes and comes back, and when the word is a long one.
+    /// </summary>
+    [UiFact]
+    public void TheUnitWordsRowsStayWhereTheyAre()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(CourseFixtures.NeverAsked);
+        app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
+        // It opens on the present word, which is refused.
+        app.Find("renameUnitWordProblem", "the refusal of the present word");
+        System.Drawing.Point Place()
+        {
+            System.Drawing.Rectangle row = app.Find("renameUnitWordRow0", "the first row").BoundingRectangle;
+            return new System.Drawing.Point(row.Left, row.Top);
+        }
+        System.Drawing.Point opened = Place();
+        foreach (string word in new[] { "Module", "Investigation", "" })
+        {
+            app.Find("renameUnitWordField", "the new word").AsTextBox().Text = word;
+            bool refused = word.Length == 0;
+            Assert.True(Retry.WhileFalse(() => (app.FindOrNull("renameUnitWordProblem", TimeSpan.Zero) is not null) == refused, TimeSpan.FromSeconds(10)).Result,
+                        $"the refusal is not as it should be for \"{word}\"");
+            Assert.Equal(opened, Place());
+        }
+    }
+
+    /// <summary>
     /// The short label's box takes no 13th character (Round 43 ruling 74).
     /// What only WinUI's own box can show: where the caret is told to be, and
     /// an emoji counted as one.

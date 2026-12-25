@@ -849,6 +849,9 @@ public sealed partial class CourseSettingsView : UserControl
         AutomationProperties.SetAutomationId(field, "renameUnitWordField");
         Border planRows = FactsQuestionDialog.TheFacts(UnitWordRenameWording.Rows(survey, oldWord, field.Text), "renameUnitWord");
         var entry = new RefusedEntry(field, "renameUnitWordProblem");
+        // One line's room for the sentence under the box, its margin and its
+        // line, whether or not it is said: the rows under it stay where they are.
+        entry.RowDefinitions[2].MinHeight = 20;
         // What no other word would put right marks no box (#1154).
         var problem = new TextBlock
         {
@@ -874,6 +877,9 @@ public sealed partial class CourseSettingsView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
+        // One width, whatever is typed: the dialog is centred, so a wider row would move everything in it.
+        dialog.Resources["ContentDialogMinWidth"] = FactsQuestionDialog.Width;
+        dialog.Resources["ContentDialogMaxWidth"] = FactsQuestionDialog.Width;
         AutomationProperties.SetAutomationId(dialog, "renameUnitWordDialog");
 
         bool running = false;

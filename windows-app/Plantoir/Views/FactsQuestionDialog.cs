@@ -61,8 +61,12 @@ public static class FactsQuestionDialog
         return content;
     }
 
-    /// <summary>The three buttons are equal thirds of it, and "Restore Whole Course" is cut short at 540 (seen 2026-12-23).</summary>
-    private const double Width = 560;
+    /// <summary>
+    /// The three buttons are equal thirds of it, and "Restore Whole Course" is
+    /// cut short at 540 (seen 2026-12-23). The Rename dialog for the word for a
+    /// unit, whose facts follow what is typed, is as wide.
+    /// </summary>
+    internal const double Width = 560;
     private const double PictureSide = 40;
 
     private static Grid BesideThePicture(string message, string identifier)
