@@ -4211,11 +4211,7 @@ final class AssistToolRunner {
         }
 
         guard let remembered else {
-            askForTheTimetable(
-                courseCode: located.course.code,
-                sectionNumber: located.sectionNumber,
-                because: "Nothing on file says when \(where_) meets."
-            )
+            askForTheTimetable(courseCode: located.course.code, sectionNumber: located.sectionNumber)
             let asking: String = "I don't know when \(where_) meets yet. "
                                + AssistWording.mayIAskForYourDates
             // The teacher's copy in the course's own noun (#267); the model's
@@ -4581,7 +4577,10 @@ final class AssistToolRunner {
         return course(withCode: code)?.configuration.classNoun ?? .class
     }
 
-    private func askForTheTimetable(courseCode: String, sectionNumber: Int, because: String) {
+    /// Offers to ask for the class dates. `because` is the line that says
+    /// which command needs them; empty when a teacher only asked when the
+    /// section meets, and then no line is shown (ruling 231.3).
+    private func askForTheTimetable(courseCode: String, sectionNumber: Int, because: String = "") {
         // Never from the Section menu (#457's plan review, blocker 1): only
         // the assistant's window shows an offer, so one left here would ask
         // into nothing and then appear, stale, the next time the assistant
