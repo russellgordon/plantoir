@@ -364,6 +364,22 @@ final class TipsContractTests: XCTestCase {
         XCTAssertEqual(model.showing, [])
     }
 
+    /// A tip left open for days stays: the next one waits for it to go.
+    func testNothingReplacesTheTipThatIsShowing() {
+        let suite: String = freshSuite()
+        UserDefaults(suiteName: suite)?.set("1.9.0", forKey: TipsModel.firstReleaseKey)
+        let model: TipsModel = model(suite)
+        _ = trailLines {
+            model.showWhatIsDue(placesReady: [.planYourUnits], now: now)
+            model.close(.tipsCanBeTurnedOff, withItsButton: false)
+            model.showWhatIsDue(placesReady: [.findAnswersInHelp], now: now.addingTimeInterval(60 * 60 * 48))
+            XCTAssertEqual(model.showing, [.planYourUnits])
+            model.close(.planYourUnits, withItsButton: false)
+            model.showWhatIsDue(placesReady: [.findAnswersInHelp], now: now.addingTimeInterval(60 * 60 * 48))
+            XCTAssertEqual(model.showing, [.findAnswersInHelp])
+        }
+    }
+
     // MARK: - Tests: the switch as a step
 
     /// `settingsSwitch.undo`: one step a change, made by Settings or by Show
