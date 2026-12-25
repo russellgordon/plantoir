@@ -160,7 +160,7 @@ class VideoEmbedSizeTests(OneFilePatch):
         self.assertIn("max-width: 100%", text)
         # The picture's branch, and all else before the video's, is Quartz's own.
         branches = STOCK_OFM.index("                  if ([")
-        self.assertIn(STOCK_OFM[branches:STOCK_OFM.index("                    return {")], text)
+        self.assertIn(STOCK_OFM[branches:STOCK_OFM.index('                  } else if ([".mp4"')], text)
 
     def test_both_forms_say_what_the_video_is(self):
         # Ruling 209.24L. What a screen reader is given for each way of typing
@@ -185,6 +185,15 @@ class VideoEmbedSizeTests(OneFilePatch):
         text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
         stock = STOCK_OFM[:STOCK_OFM.index("\n")]
         self.assertTrue(text.startswith(stock.replace("$/)", "$/i)") + "\n"))
+
+    def test_a_video_whose_name_ends_in_m4v_plays_in_the_double_bracket_form_too(self):
+        # Ruling 225.G4. Quartz's own list, with the one ending added; the
+        # picture form's list has always held it.
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        endings = re.search(r'\[("\.mp4".*?)\]\.includes\(ext\)', text).group(1)
+        stock = re.search(r'\[("\.mp4".*?)\]\.includes\(ext\)', STOCK_OFM).group(1)
+        self.assertEqual(endings, stock + ', ".m4v"')
+        self.assertIn("|m4v)$/i)", text)
 
     def test_the_picture_form_reads_a_size_by_the_same_expression(self):
         # #1128: ![words|400](Media/clip.mp4), whose words Quartz hands over
