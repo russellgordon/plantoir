@@ -30,6 +30,7 @@ Findings W1 to W8 of `vm-tools/briefs/2026-12-25-review-225-f.md`; the Mac's fix
 - **W3.** Undo and Redo ask for the folder only when the item could be chosen.
 - **W4.** A backup or a page that could not be saved at Deploy has its own message with Try Again and Cancel (`HideStoppedAtDeployDialog`, which ruling 225.10's half had already; the two were one dialog twice, and the join kept one, with one loop, `ClassesDatedLater.HideUntilAnswered`, that also asks for the folder), in place of a sentence with Done.
 - **W6** stays as it is: known and small.
+- **Found by the window tests in a virtual machine:** the Edit menu read the folder's Undo list whenever the window came to the front, and `UndoLists.ForWorkingFolder` made `courses\.internal\folder-id` for it, so a moved folder stood there again, empty, and nothing was said. It now makes nothing in a folder that is not there. The Mac reads with `existingJournal`, which never makes one.
 
 ## Guidance, read live 2026-12-25
 
@@ -47,6 +48,6 @@ Findings W1 to W8 of `vm-tools/briefs/2026-12-25-review-225-f.md`; the Mac's fix
 
 ## What to prove
 
-`vm-tools/guest/225-g-win-proof.json`: `CommandWhileTheFolderIsAwayTests`, the scans whose lines changed, and in a virtual machine `FolderMovedAwayUiTests` (four presses, on a drive letter of its own). 25 must-fail rows; 15, 16, 18 and 19 press the window. The first build is also the first compile.
+`vm-tools/guest/225-g-win-proof.json`: `CommandWhileTheFolderIsAwayTests`, the scans whose lines changed, and in a virtual machine `FolderMovedAwayUiTests` (four presses, on a drive letter of its own). 26 must-fail rows; 15, 16, 18 and 19 press the window. The first build is also the first compile.
 
 Not pressed, read from the source only: Get Ready and Pages Hidden from Students (their last button too), the Try Again at Deploy, Review…, Planning, the share buttons, Course Settings, the coverage map, and the pages of a backup and an archive.

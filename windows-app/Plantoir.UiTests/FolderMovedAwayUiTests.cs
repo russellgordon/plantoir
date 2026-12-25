@@ -30,14 +30,19 @@ public sealed class FolderMovedAwayUiTests : IDisposable
 
     public void Dispose()
     {
-        if (_drive is not null && Directory.Exists(_drive + @"\")) Subst(_drive, "/D");
+        // The app has deleted its folder by now, so the letter reads as free while it is
+        // still taken: always given back, or every later test's subst fails. Taken away already is fine.
+        if (_drive is not null) RanSubst(_drive, "/D");
     }
 
-    private static void Subst(params string[] arguments)
+    private static void Subst(params string[] arguments) =>
+        Assert.True(RanSubst(arguments), $"subst {string.Join(" ", arguments)} failed");
+
+    private static bool RanSubst(params string[] arguments)
     {
         using var run = Process.Start(new ProcessStartInfo("subst.exe", arguments) { CreateNoWindow = true, UseShellExecute = false })!;
         run.WaitForExit();
-        Assert.True(run.ExitCode == 0, $"subst {string.Join(" ", arguments)} failed");
+        return run.ExitCode == 0;
     }
 
     private static string Day(int fromToday) =>
@@ -72,8 +77,14 @@ public sealed class FolderMovedAwayUiTests : IDisposable
         app.WaitUntilReady(DrivenApp.ReadyPatience);
         app.SelectSection(Code, 1);
         app.Find("hiddenPagesDismiss", "Dismiss on the hidden pages' line");
+        WaitUntilDeployIsLive(app);
         return app;
     }
+
+    /// <summary>Greyed while the folder chosen is being got ready, and for the moment the drive letter stands for nothing.</summary>
+    private static void WaitUntilDeployIsLive(DrivenApp app) =>
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("deployButton")?.IsEnabled == true, Patience, TimeSpan.FromMilliseconds(250)).Result,
+                    "Deploy stayed greyed");
 
     private void TheFolderIsMoved()
     {
@@ -151,6 +162,7 @@ public sealed class FolderMovedAwayUiTests : IDisposable
     {
         using var app = Launch();
         TheFolderIsMoved();
+        WaitUntilDeployIsLive(app);
         EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");
         MeetTheMovedFolderAndPressOk(app);
         app.Find("hiddenPagesDismiss", "Dismiss on the hidden pages' line").AsButton().Invoke();
