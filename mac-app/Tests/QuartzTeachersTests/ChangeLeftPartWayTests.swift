@@ -754,7 +754,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: false)
         let left: ChangeLeftPartWay = try await stoppedPartWay(asked, on: made, swap: 1, putBack: 0)
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
-            kind: .makeRoom, course: made.course, sectionNumber: 1, title: "Make Room", item: .makeRoom
+            kind: .makeRoom, course: made.course, sectionNumber: 1, title: "Make Room", item: .makeRoomForClasses
         )
         let closed: Closed = Closed()
         let host: SheetHost = sheet(of: model, closed: closed)
