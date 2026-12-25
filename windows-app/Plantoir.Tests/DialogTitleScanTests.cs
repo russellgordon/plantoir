@@ -40,6 +40,7 @@ public class DialogTitleScanTests
         ["Views/DeployTokenRows.cs"] = 1,   // #1129: Add or Change a token, a plain title from the contract
         ["Views/AboutDialog.cs"] = 1,
         ["Views/AddSectionDialog.cs"] = 1,
+        ["Views/AnotherProgramChangedAPageDialog.cs"] = 1,   // #1068: from the banner and at Deploy, its title a plain string of the contract's, no explanation under it
         ["Views/AssistWindow.xaml.cs"] = 1,   // #949 S5d: Restore Section N asks no question now; the download offer stays
         ["Views/CopyAPageDialog.cs"] = 1,
         ["Views/CourseFolderNotOpenedDialog.cs"] = 1,   // #870: a deploy or a preview that stopped at a folder it could not open; its title the contract's, its reason and advice the message, a paragraph each (no explanation under the title)
