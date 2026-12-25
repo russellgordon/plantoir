@@ -152,6 +152,11 @@ final class SectionDeployRun {
         frontPageMayBeSaid = true
     }
 
+    /// Lets go of a front page that is no longer behind, with nothing said.
+    func dropTheFrontPage() {
+        frontPageLeftBehind = nil
+    }
+
     /// Says a view has put up the alert about the front page.
     func noteTheFrontPageShown() {
         frontPageLeftBehind = nil

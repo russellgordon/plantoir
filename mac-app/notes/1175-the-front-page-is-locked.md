@@ -84,3 +84,12 @@ NOT measured: macOS 15, VoiceOver, a page really held by another program (the fo
 **Windows owes the same:** the refused front page kept per conversation (an outside assistant's server is one, a window's commands are one), and the message after the deploy.
 
 Runs after the review, on the second Mac: at e2afa3606 (tests first) five of the new tests red, 39 failures; `testARunKeepsTheFrontPageUntilItsDeployIsOver` was green there, its rows cover it. At 4b6a44352, ten classes: Executed 292 tests, with 0 failures. The 21 rows are NOT run.
+
+## After the confirmation (2026-12-25, L1): looked at again before it is said
+
+The message kept until a deploy is over is checked just before it is shown, as on Windows (80e93996c). `SectionIndexPointer.lookAgain` asks two things: does the front page still show the class the message names, and is that not the newest visible one.
+
+- **No longer so** (the hide undone, or another class put there): dropped, with nothing said.
+- **The page cannot be read just then:** kept, and looked at again when this window comes to the front (`NSWindow.didBecomeKeyNotification`) or the section is next shown. No timer.
+
+Tests: two in `FrontPageStillShowsTests`, three in `StoppedChangeAlertTests`. Rows 22 to 27.

@@ -491,6 +491,34 @@ final class FrontPageStillShowsTests: XCTestCase {
         XCTAssertNil(run.frontPageToShow, "the front page followed this time")
     }
 
+    /// Looked at again before it is said: still behind only while the page
+    /// shows the class it named and that is not the newest visible one.
+    func testAFrontPageLeftBehindIsLookedAtAgain() throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let left: FrontPageStillShows = FrontPageStillShows(
+            change: .hidden(isSeveral: false), stillShows: "Unit 1, Day 1", problem: .locked,
+            courseCode: "ICS3U", sectionNumber: 1
+        )
+        XCTAssertEqual(SectionIndexPointer.lookAgain(at: left, in: made.course), .noLongerBehind, "the right class")
+        for number in 2...3 {
+            try AssistFixture.write(
+                page: "Unit 1, Day \(number)", publish: "true", date: "2026-09-1\(number)", body: "Body.", in: made.course
+            )
+        }
+        XCTAssertEqual(SectionIndexPointer.lookAgain(at: left, in: made.course), .stillBehind)
+        try writeTheFrontPage(showing: "Unit 1, Day 2", dated: "2026-09-12", in: made.course)
+        XCTAssertEqual(SectionIndexPointer.lookAgain(at: left, in: made.course), .noLongerBehind, "another class chosen since")
+    }
+
+    /// A page that cannot be read tells nothing either way.
+    func testAFrontPageThatCannotBeReadIsNotTakenForOnePutRight() throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let place: String = frontPage(of: made.course).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: place)
+        let left: FrontPageStillShows = behind(.hidden(isSeveral: false), .locked)
+        XCTAssertEqual(SectionIndexPointer.lookAgain(at: left, in: made.course), .couldNotBeRead)
+    }
+
     /// Deploy's own path: the hide's answer is read before the deploy goes
     /// ahead, and every way out of the deploy lets it be said.
     func testDeployHandsOverWhatTheHideSaid() throws {

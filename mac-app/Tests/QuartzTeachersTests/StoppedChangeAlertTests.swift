@@ -29,6 +29,22 @@ final class StoppedChangeAlertTests: XCTestCase {
         }
     }
 
+    /// A section being deployed, its Unit 1, Day 2 hidden first and its front
+    /// page, locked, still showing it.
+    struct LeftAtDeploy {
+
+        // MARK: - Stored properties
+
+        let workspace: WorkspaceModel
+        let run: SectionDeployRun
+        let behind: FrontPageStillShows
+        let frontPage: URL
+        let hiddenPage: URL
+
+        /// What the hidden page held before it was hidden.
+        let hiddenPageBefore: Data
+    }
+
     // MARK: - Stored properties
 
     private var roots: [URL] = []
@@ -73,6 +89,53 @@ final class StoppedChangeAlertTests: XCTestCase {
     private func lock(_ page: URL) throws {
         lockedPages.append(page)
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: page.path)
+    }
+
+    private func aFrontPageLeftAtDeploy() async throws -> LeftAtDeploy {
+        let made: AssistFixture.Made = try made()
+        for number in 1...2 {
+            try AssistFixture.write(
+                page: "Unit 1, Day \(number)", publish: "true", date: "2026-09-1\(number)", body: "Body.", in: made.course
+            )
+        }
+        let page: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-12T07:00:00.000-0400\n---\n\n![[Unit 1, Day 2]]\n"
+            .write(to: page, atomically: true, encoding: .utf8)
+        try lock(page)
+        let hiddenPage: URL = AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course)
+        let hiddenPageBefore: Data = try Data(contentsOf: hiddenPage)
+        let hidden: AssistToolOutcome = await AssistFixture.run(
+            "unpublish_pages", with: ["pages": ["Unit 1, Day 2"]], on: made.runner
+        )
+        let behind: FrontPageStillShows = try XCTUnwrap(hidden.frontPageStillShows, hidden.summary)
+
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = made.root
+        workspace.reloadCourses(keepingUnsavedEdits: true)
+        workspace.selection = SidebarSelection.section("ICS3U", 1)
+        let run: SectionDeployRun = SectionRuns.shared.deploy(folder: made.root, courseCode: "ICS3U", sectionNumber: 1)
+        run.isPreparing = true
+        run.keepTheFrontPage(leftBehind: behind, aDeployFollows: true)
+        return LeftAtDeploy(
+            workspace: workspace, run: run, behind: behind, frontPage: page,
+            hiddenPage: hiddenPage, hiddenPageBefore: hiddenPageBefore
+        )
+    }
+
+    /// A front page left at Deploy that cannot be read as the deploy ends,
+    /// over the page of its section: nothing is said, and it is kept.
+    private func aDeployEndsWithAFrontPageThatCannotBeRead(_ left: LeftAtDeploy) async throws -> SheetHost {
+        try RollOverLastStepTests.putRight(left.frontPage)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: left.frontPage.path)
+        let shown: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: left.workspace, previewRunner: ScriptRunner()))
+        left.workspace.window = shown.window
+        await shown.settle()
+        left.run.isPreparing = false
+        left.run.noteTheDeployIsOver()
+        await shown.settle()
+        XCTAssertNil(shown.sheet?.attachedSheet, "said of a front page that could not be read")
+        XCTAssertEqual(left.run.frontPageToShow, left.behind, "dropped, though the front page could not be read")
+        return shown
     }
 
     /// Turns the run loop, and lets the main actor's own work run, until
@@ -361,28 +424,9 @@ final class StoppedChangeAlertTests: XCTestCase {
     /// runs; Try Again with the page still locked says it again; Done puts it
     /// away for good.
     func testTheFrontPageLeftBehindAtDeployIsSaidOnceTheDeployIsOver() async throws {
-        let made: AssistFixture.Made = try made()
-        for number in 1...2 {
-            try AssistFixture.write(
-                page: "Unit 1, Day \(number)", publish: "true", date: "2026-09-1\(number)", body: "Body.", in: made.course
-            )
-        }
-        let page: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
-        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-12T07:00:00.000-0400\n---\n\n![[Unit 1, Day 2]]\n"
-            .write(to: page, atomically: true, encoding: .utf8)
-        try lock(page)
-        let hidden: AssistToolOutcome = await AssistFixture.run(
-            "unpublish_pages", with: ["pages": ["Unit 1, Day 2"]], on: made.runner
-        )
-        let behind: FrontPageStillShows = try XCTUnwrap(hidden.frontPageStillShows, hidden.summary)
-
-        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-        workspace.workspaceURL = made.root
-        workspace.reloadCourses(keepingUnsavedEdits: true)
-        workspace.selection = SidebarSelection.section("ICS3U", 1)
-        let run: SectionDeployRun = SectionRuns.shared.deploy(folder: made.root, courseCode: "ICS3U", sectionNumber: 1)
-        run.isPreparing = true
-        run.keepTheFrontPage(leftBehind: behind, aDeployFollows: true)
+        let left: LeftAtDeploy = try await aFrontPageLeftAtDeploy()
+        let workspace: WorkspaceModel = left.workspace
+        let run: SectionDeployRun = left.run
         let shown: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: workspace, previewRunner: ScriptRunner()))
         await shown.settle()
         XCTAssertNil(shown.sheet?.attachedSheet, "said while the section is being deployed")
@@ -410,6 +454,43 @@ final class StoppedChangeAlertTests: XCTestCase {
         XCTAssertTrue(gone, "Done did not put the alert away")
         await shown.settle()
         XCTAssertNil(shown.sheet?.attachedSheet, "said again after Done")
+    }
+
+    /// The hide was undone before the message could be said: the front page
+    /// shows the right class again, so nothing is said, then or later.
+    func testAFrontPageLeftAtDeployIsNotSaidOnceTheHideIsUndone() async throws {
+        let left: LeftAtDeploy = try await aFrontPageLeftAtDeploy()
+        let shown: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: left.workspace, previewRunner: ScriptRunner()))
+        await shown.settle()
+        try left.hiddenPageBefore.write(to: left.hiddenPage)
+        left.run.isPreparing = false
+        left.run.noteTheDeployIsOver()
+        let looked: Bool = await until(shown) { return left.run.frontPageLeftBehind == nil }
+        XCTAssertTrue(looked, "still kept, though it is no longer true")
+        await shown.settle()
+        XCTAssertNil(shown.sheet?.attachedSheet, "said, though the hide was undone")
+    }
+
+    /// The front page could not be read as the deploy ended: the message is
+    /// kept, and said when the window next comes to the front.
+    func testAFrontPageThatCannotBeReadIsSaidWhenTheWindowComesToTheFront() async throws {
+        let left: LeftAtDeploy = try await aFrontPageLeftAtDeploy()
+        let shown: SheetHost = try await aDeployEndsWithAFrontPageThatCannotBeRead(left)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: left.frontPage.path)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: shown.window)
+        _ = try await alert(over: shown, "the window in front again")
+        XCTAssertNil(left.run.frontPageToShow, "it would be said twice")
+    }
+
+    /// The same, said when the section is next shown.
+    func testAFrontPageThatCannotBeReadIsSaidWhenTheSectionIsShownAgain() async throws {
+        let left: LeftAtDeploy = try await aFrontPageLeftAtDeploy()
+        let first: SheetHost = try await aDeployEndsWithAFrontPageThatCannotBeRead(left)
+        first.close()
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: left.frontPage.path)
+        let again: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: left.workspace, previewRunner: ScriptRunner()))
+        _ = try await alert(over: again, "the section shown again")
+        XCTAssertNil(left.run.frontPageToShow, "it would be said twice")
     }
 
     /// Another change still being made: its own sentence is the title, and
