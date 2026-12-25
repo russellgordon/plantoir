@@ -2311,7 +2311,7 @@ public sealed partial class AssistWorkspace
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
             // Said of pages that were moved, never of a call that moved none.
             (behind, frontPageShows) = TheFrontPageAfterTheStep(
-                changed.Count == 0 ? null : new FrontPageStillShows.After(plan.Hiding, IsSeveral: changed.Count != 1), course, section);
+                changed.Count == 0 ? null : FrontPageStillShows.After.PublishedOrHid(plan.Hiding, changed), course, section);
             if (changed.Count > 0)
                 progress?.Report($"Changed {changed.Count} page{(changed.Count == 1 ? "" : "s")}.");
             NoteSettingsLeftAsTheyWere(act, declined.Count, course.Code, section);
@@ -2649,7 +2649,7 @@ public sealed partial class AssistWorkspace
             changedAnything = MakeTheUndoStep(step, tryingAgain: true);
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
             if (changed.Count > 0)
-                (behind, _) = TheFrontPageAfterTheStep(new FrontPageStillShows.After(Hidden: !publishing, IsSeveral: changed.Count != 1), course, section);
+                (behind, _) = TheFrontPageAfterTheStep(FrontPageStillShows.After.PublishedOrHid(hidden: !publishing, changed), course, section);
             recording.Done();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -2684,7 +2684,7 @@ public sealed partial class AssistWorkspace
             return new AssistResult(true, already, backup)
             {
                 EverythingWasAsAsked = declinedSentence is null
-                    ? new FrontPageStillShows.After(Hidden: !publishing, IsSeveral: unitPages.Count != 1) : null,
+                    ? FrontPageStillShows.After.PublishedOrHid(hidden: !publishing, unitPages.Select(page => page.Title).ToList()) : null,
             };
         }
 

@@ -377,7 +377,7 @@ public sealed class SectionVerbs : IAsyncDisposable
         try
         {
             var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
-            var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            var (stillBehind, _, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
             if (stillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
             if (written && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
             NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");

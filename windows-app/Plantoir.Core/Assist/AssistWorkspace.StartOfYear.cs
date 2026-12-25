@@ -32,7 +32,8 @@ public sealed record StartOfYearProposal(
     /// <summary>
     /// Nothing is left to hide, and the front page is still behind from
     /// earlier in this conversation (#1175): the class it shows. The plan is
-    /// then that alone, with its code, and is agreed to like any other.
+    /// then what the front page would show instead (ruling 227.4), with its
+    /// code, and is agreed to like any other.
     /// </summary>
     public string? ClassLeftOnTheFrontPage { get; init; }
 }
@@ -63,6 +64,9 @@ public sealed record StartOfYearOutcome(
 
     /// <summary>The front page could not follow (#1175); null when it did.</summary>
     public FrontPageStillShows? FrontPageStillShows { get; init; }
+
+    /// <summary>Nothing was left to hide, and a front page left behind earlier has followed: the class it shows now, which <see cref="Message"/> says and nothing else (ruling 227.3). Null for every other outcome.</summary>
+    public string? FrontPageNowShows { get; init; }
 
     /// <summary>With <see cref="SaveStopped"/>: the copy this Go saved, which Try Again uses, so none is left over; null when another change stopped it, since the copy does not hold that change.</summary>
     public string? CopyForTryAgain { get; init; }
@@ -131,12 +135,12 @@ public sealed partial class AssistWorkspace
         var plan = StartOfYearPlan.Make(pages);
         string code = StartOfYearCode(course, section, pages);
         // Asked for again in the conversation that left the front page behind (#1175).
-        if (plan.First is not null && plan.NothingToDo && ClassLeftOnTheFrontPage(course.Code, section) is { } shown)
+        if (plan.First is not null && plan.NothingToDo && ChangeLeftToTheFrontPage(course, section) is { FromClass: { } shown } index)
         {
-            string title = FrontPageStillShows.TitleFor(shown);
-            return new StartOfYearProposal(course.Code, section, plan, title + "\n\n" + StartOfYearWording.PlanCodeLine(code), code)
+            string wouldShow = FrontPageStillShows.WouldShow(index.ToClass, shown);
+            return new StartOfYearProposal(course.Code, section, plan, wouldShow + "\n\n" + StartOfYearWording.PlanCodeLine(code), code)
             {
-                TeacherText = title, ClassLeftOnTheFrontPage = shown,
+                TeacherText = wouldShow, ClassLeftOnTheFrontPage = shown,
             };
         }
         DateTime? scheduled = null;
@@ -237,11 +241,12 @@ public sealed partial class AssistWorkspace
         // Only the front page is left, and it alone is tried (#1175).
         if (plan.NothingToDo)
         {
-            var (stillBehind, followed) = TryTheFrontPageWhenAskedAgain(course.Code, section, madeReady);
-            string said = stillBehind?.AsSentences ?? PlanStartOfYear(course.Code, section).Text;
+            FrontPageTry tried = TryTheFrontPageWhenAskedAgain(course.Code, section, madeReady);
+            string said = tried.AsSentences ?? PlanStartOfYear(course.Code, section).Text;
             // The trail's "nothing was changed" is not so of a front page that followed.
-            return followed ? new StartOfYearOutcome(false, said, null, new Dictionary<string, (string, string)>())
-                            : NotDone("nothingToDo", said) with { FrontPageStillShows = stillBehind };
+            return tried.Written
+                ? new StartOfYearOutcome(false, said, null, new Dictionary<string, (string, string)>()) { FrontPageNowShows = tried.NowShows }
+                : NotDone("nothingToDo", said) with { FrontPageStillShows = tried.StillBehind };
         }
 
         string backup;
