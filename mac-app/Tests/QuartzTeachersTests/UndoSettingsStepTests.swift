@@ -124,6 +124,67 @@ final class UndoSettingsStepTests: XCTestCase {
         XCTAssertEqual(AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none }).obsidianFigureAddOns, .yes, "remembered")
     }
 
+    /// A step that set a deploy for later, made by a Plantoir that stopped
+    /// before its closing line, on the list as this one finds it.
+    func aFinishedDeployForLaterLeftUnsettled() throws {
+        let label: String = ScheduledDeploy.agentLabel(courseCode: "ICS3U", sectionNumber: 1, workingFolder: listFolder)
+        let plistURL: URL = ScheduledDeploy.plistURL(label: label)
+        let scriptURL: URL = ScheduledDeploy.scriptURL(label: label)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: plistURL)
+            try? FileManager.default.removeItem(at: scriptURL)
+        }
+        let moment: String = ISO8601DateFormatter().string(from: Date().addingTimeInterval(7 * 86_400))
+        let plist: Data = try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "EnvironmentVariables": [ScheduledDeploy.scheduledForKey: moment]],
+            format: .xml, options: 0
+        )
+        let op: UndoOp = UndoOp.external(
+            target: UndoScheduledDeploys.target(label: label), before: nil,
+            after: .object(["plist": .string(plist.base64EncodedString())])
+        )
+        let gone: UndoProcess = UndoProcess(host: "", pid: 2_000_000_006, name: "gone", started: "1.000000")
+        UndoKillPoints.hook = { point in point == .beforeApplied }
+        defer {
+            UndoKillPoints.hook = nil
+        }
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(
+            ops: UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "scheduleDeploy"),
+            in: UndoJournal(folderURL: listFolder, process: gone),
+            places: UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl()))
+        )
+        XCTAssertEqual(outcome, .stoppedByATest)
+        XCTAssertEqual(try steps().first?.phase, .begun)
+    }
+
+    /// A Settings change settles a finished deploy for later left unsettled
+    /// as finished, the list kept (#1180). MUST FAIL with the change's
+    /// places the preferences alone.
+    func testASettingsChangeSettlesADeployForLaterAsFinished() throws {
+        try aFinishedDeployForLaterLeftUnsettled()
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
+        settings.asksBeforeStoppingADeploy = false
+        XCTAssertEqual(try steps().first?.phase, .done)
+        try assertTheNewestStep(changes: AppSettings.asksBeforeStoppingADeployKey, from: nil, to: .bool(false))
+    }
+
+    /// The same for Add Figure Add-Ons carrying the held choice (#1180).
+    /// MUST FAIL with that step's places the preferences alone.
+    func testAddFigureAddOnsWithTheChoiceSettlesADeployForLaterAsFinished() throws {
+        try aFinishedDeployForLaterLeftUnsettled()
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
+        settings.holdTheFigureAddOnsChoice(.yes)
+        let course: (courseURL: URL, carriedURL: URL, addOns: [ObsidianFigureAddOn]) = try figureAddOnsCourse()
+        _ = ObsidianFigureAddOns.install(
+            course.addOns, inCourseAt: course.courseURL, carriedFrom: course.carriedURL, defaultsFrom: nil,
+            riding: settings.handOverTheFigureAddOnsChoice()
+        )
+        settings.releaseTheFigureAddOnsChoice()
+        XCTAssertEqual(try steps().first?.phase, .done)
+        XCTAssertEqual(try steps().count, 2, "the choice rode in the add-ons' step")
+        XCTAssertEqual(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), ObsidianFigureAddOnsAnswer.yes.rawValue)
+    }
+
     /// Setting a choice to what it already is makes no step.
     func testAChoiceSetToWhatItIsMakesNoStep() throws {
         let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
