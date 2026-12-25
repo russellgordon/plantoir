@@ -1758,17 +1758,17 @@ internal sealed class SectionVerbDialog
         _dialog.DefaultButton = ContentDialogButton.Primary;
     }
 
-    /// <summary>Try Again on the front page alone (#1175): the change's own answer once it is right, else the same message again.</summary>
+    /// <summary>Try Again on the front page alone (#1175): the change's own answer once it is right, or the class shown now where the front page was all there was to change (ruling 227.3), else the same message again.</summary>
     private async Task TryTheFrontPageAgain(FrontPageStillShows behind, string answer)
     {
         _frontPage = null;
         ShowWorking(AssistWording.MenuWorking);
-        FrontPageStillShows? stillBehind = behind;
-        try { stillBehind = await _verbs.TryTheFrontPageAgain(behind, MenuPath(_item, _course.Configuration.ClassNoun)); }
+        var tried = new FrontPageTry(behind, null, Written: false);
+        try { tried = await _verbs.TryTheFrontPageAgain(behind, MenuPath(_item, _course.Configuration.ClassNoun)); }
         finally
         {
-            if (stillBehind is null) ShowResult(answer);
-            else ShowThatTheFrontPageIsBehind(stillBehind, answer);
+            if (tried.StillBehind is { } stillBehind) ShowThatTheFrontPageIsBehind(stillBehind, answer);
+            else ShowResult(behind.AnswerAfter(tried, answer));
         }
     }
 

@@ -134,6 +134,15 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public static string WouldShow(string newest, string shown) => WouldShowTemplate
         .Replace("{shown}", shown, StringComparison.Ordinal).Replace("{class}", newest, StringComparison.Ordinal);
 
+    // ---- Stored properties -----------------------------------------------------------
+
+    /// <summary>
+    /// Every page was as asked already, so the front page was all there was to
+    /// change: the answer this comes over says "already", which gives way to
+    /// the class shown once Try Again has worked (ruling 227.3).
+    /// </summary>
+    public bool IsAskedAgain { get; init; }
+
     // ---- Computed properties ---------------------------------------------------------
 
     public string Title => TitleFor(StillShows);
@@ -185,6 +194,10 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
             ? new FrontPageStillShows(change, shown, refused.IsReadOnly, courseCode, section)
             : null;
 
+    /// <summary>What the window says once Try Again has put it right: the change's own <paramref name="answer"/>, or the class shown now where nothing else was changed.</summary>
+    public string AnswerAfter(FrontPageTry tried, string answer) =>
+        IsAskedAgain && tried.NowShows is { } shown ? NowShows(shown) : answer;
+
     /// <summary><paramref name="answer"/>, a blank line, then the front page: how an assistant says it.</summary>
     public static string Under(string answer, FrontPageStillShows? behind) =>
         behind is null ? answer : answer + "\n\n" + behind.AsSentences;
@@ -202,6 +215,7 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
         ["isReadOnly"] = IsReadOnly,
         ["course"] = CourseCode,
         ["section"] = Section,
+        ["isAskedAgain"] = IsAskedAgain,
     };
 
     /// <summary>Back out of a <c>_meta</c> value; null when missing or not this shape.</summary>
@@ -211,8 +225,9 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
             || !Read(sent["stillShows"], out string? shown) || !Read(sent["isReadOnly"], out bool isReadOnly)
             || !Read(sent["course"], out string? course) || !Read(sent["section"], out int section)) return null;
         _ = Read(sent["named"], out string? named);   // null for a publish or a hide
+        _ = Read(sent["isAskedAgain"], out bool isAskedAgain);
         return After.From(act!, named, hidden, isSeveral) is { } change
-            ? new FrontPageStillShows(change, shown!, isReadOnly, course!, section) : null;
+            ? new FrontPageStillShows(change, shown!, isReadOnly, course!, section) { IsAskedAgain = isAskedAgain } : null;
     }
 
     private static bool Read<T>(JsonNode? node, out T? value)

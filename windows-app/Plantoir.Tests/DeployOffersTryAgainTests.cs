@@ -281,9 +281,9 @@ public sealed class DeployOffersTryAgainTests : IDisposable
             string theChanges = Assert.Single(Copies());
             Assert.NotEqual(firstCopy, theChanges);
 
-            Assert.NotNull(await verbs.TryTheFrontPageAgain(behind, "Section ▸ Hide Pages…"));
+            Assert.NotNull((await verbs.TryTheFrontPageAgain(behind, "Section ▸ Hide Pages…")).StillBehind);
             File.SetAttributes(frontPage, FileAttributes.Normal);
-            Assert.Null(await verbs.TryTheFrontPageAgain(behind, "Section ▸ Hide Pages…"));
+            Assert.Null((await verbs.TryTheFrontPageAgain(behind, "Section ▸ Hide Pages…")).StillBehind);
             Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(frontPage));
             Assert.Equal(theChanges, Assert.Single(Copies()));
         }

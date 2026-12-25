@@ -2779,9 +2779,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// A plan for pages that are all as asked. A plan changes nothing, so
     /// after a front page was refused in this conversation it says what the
     /// front page would show, with no table (ruling 227.4), and is agreed to
-    /// like any other; the change then writes the front page alone. From the menu only Publish Class for a Date does
-    /// so, which the contract names; Publish Pages says what it always has
-    /// (the mac's <c>planForTheFrontPageOnly</c>; the owner has it to answer).
+    /// like any other; the change then writes the front page alone. From
+    /// the menu only Publish Class for a Date does so, which the contract
+    /// names. Any other says "already", and the section's next preview or
+    /// deploy puts the front page right (ruling 227.5).
     /// </summary>
     private CallToolResult PlanWithNothingToDo(string already, string course, int section, bool byItsDate = false) =>
         (byItsDate || !workspace.SpeaksFromTheMenu) && workspace.PlanForTheFrontPageOnly(course, section) is { } wouldShow

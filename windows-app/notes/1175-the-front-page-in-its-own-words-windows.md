@@ -11,6 +11,7 @@ Contract: `class-planning.json`, `sectionIndexPointer.whenItCannotFollow`: `sent
 - **227.1:** `FrontPageStillShows.After` is made only by naming its pages (`PublishedOrHid`), so one page published always has its name. It crosses to the window under `named`; one page published with no name there is nothing.
 - **227.3:** a front page tried again answers with a `FrontPageTry`: still behind, or the class it shows now. That is the whole answer of a publish, a hide, a re-date and Get Ready asked again, and of Publish Class for a Date. A rollover says the website first.
 - **227.4:** the plan is what the front page would show instead of what it shows, with no table. A rollover's plan says it first, then the website; Get Ready's carries its plan code.
+- **Try Again after asking again** (review, M1): the message knows that "already" is the answer under it (`IsAskedAgain`, sent by the server), so Try Again ends on the class shown now. A first publish keeps its own answer.
 - **Put right by hand meanwhile:** nothing was left to change, so the ordinary answer and plan are given.
 
 No line on the trail changes: what is done is the same, and only the words differ.

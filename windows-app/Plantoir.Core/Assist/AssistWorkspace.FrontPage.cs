@@ -194,7 +194,7 @@ public sealed partial class AssistWorkspace
         try
         {
             var course = Course(behind.CourseCode);
-            return ChangeTheFrontPageOnly(behind.Change, course, Section(course, behind.Section));
+            return StillAskedAgain(ChangeTheFrontPageOnly(behind.Change, course, Section(course, behind.Section)), behind.IsAskedAgain);
         }
         catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException)
         {
@@ -214,8 +214,12 @@ public sealed partial class AssistWorkspace
         int section = Section(course, sectionNumber);
         if (ClassLeftOnTheFrontPage(course.Code, section) is null) return default;
         BackUpBeforeTheFrontPage(course, section);
-        return ChangeTheFrontPageOnly(change, course, section);
+        return StillAskedAgain(ChangeTheFrontPageOnly(change, course, section), isAskedAgain: true);
     }
+
+    /// <summary>Refused as often as it may be, the message goes on knowing whether "already" is the answer under it.</summary>
+    private static FrontPageTry StillAskedAgain(FrontPageTry tried, bool isAskedAgain) =>
+        tried.StillBehind is { } behind ? tried with { StillBehind = behind with { IsAskedAgain = isAskedAgain } } : tried;
 
     private void BackUpBeforeTheFrontPage(Course course, int section)
     {
