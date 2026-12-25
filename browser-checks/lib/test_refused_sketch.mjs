@@ -5,7 +5,7 @@
 // Prints one line per case and exits 0 only when every case passed.
 
 import { readFileSync } from "node:fs"
-import { MESSAGE_CEILING_MS, refusedSketchSays } from "./refused_sketch.mjs"
+import { dragMoved, MESSAGE_CEILING_MS, refusedSketchSays, sketchOpens } from "./refused_sketch.mjs"
 
 let failures = 0
 function expect(name, good, detail) {
@@ -62,6 +62,43 @@ expect("a sketch that opened although its file was refused: said at once, not wa
 
 answer = await run({ why: "its button could not be found" })
 expect("a button that could not be pressed is answered as the press said it", !answer.gave && answer.why === "its button could not be found", answer)
+
+// A sketch tapped to open: drawn `opensAfter` ms later, or given up on by the
+// page `saysAfter` ms later.
+async function tapped({ opensAfter = Infinity, saysAfter = Infinity }) {
+  let time = 0
+  return await sketchOpens({
+    read: async () => ({ loaded: time >= opensAfter, message: time >= saysAfter ? "the words" : "" }),
+    clock: { now: () => time, pause: async (milliseconds) => { time += milliseconds } },
+  })
+}
+
+let opens = await tapped({ opensAfter: 45000 })
+expect("a sketch that takes 45 s to open, later than the 30 s this check once waited: opened", opens.opened && opens.why === "", opens)
+
+opens = await tapped({ saysAfter: 60000 })
+expect("a sketch the page itself gave up on: its own words, at once", !opens.opened && opens.why === "the words" && opens.ms === 60000, opens)
+
+opens = await tapped({})
+expect("a sketch that never opens and a page that never says so: a failure that says that", !opens.opened && /neither opened nor/.test(opens.why) && opens.ms >= MESSAGE_CEILING_MS, opens)
+
+let looks = 0
+opens = await sketchOpens({ read: async () => { looks += 1; return looks < 3 ? { thrown: "no answer" } : { loaded: true, message: "" } }, clock: { now: () => 0, pause: async () => {} } })
+expect("a look the page did not answer is asked again", opens.opened && looks === 3, { opens, looks })
+
+// A drag whose change the sketch shows `after` ms later.
+async function dragged(after) {
+  let time = 0
+  const value = await dragMoved({ read: async () => (time >= after ? 3 : 1), before: 1, clock: { now: () => time, pause: async (milliseconds) => { time += milliseconds } } })
+  return { value, time }
+}
+
+let drag = await dragged(0)
+expect("a drag already shown: read at once", drag.value === 3 && drag.time === 0, drag)
+drag = await dragged(4000)
+expect("a drag shown 4 s later, past the 0.1 s this check once waited: seen", drag.value === 3, drag)
+drag = await dragged(Infinity)
+expect("a drag that moves nothing: the old value, after the ceiling", drag.value === 1, drag)
 
 const page = readFileSync(new URL("../../support/quartz/components/scripts/geogebra.inline.ts", import.meta.url), "utf-8")
 const limit = Number(/^const GIVE_UP_MS = (\d+)$/m.exec(page)?.[1])
