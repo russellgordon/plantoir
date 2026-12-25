@@ -111,7 +111,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         var away = new FolderThatIsAway(reason, @"E:\Teaching");
         Assert.Equal(OpenRecentWording.Title(@"E:\Teaching"), away.Title);
         JsonNode words = Rule["wording"]![reason]!;
-        Assert.Equal([words["what"]!.ToString(), words["whatToDo"]!.ToString()], away.Paragraphs);
+        Assert.Equal(new[] { words["what"]!.ToString(), words["whatToDo"]!.ToString() }, away.Paragraphs);
         JsonNode buttons = Rule["buttons"]![reason]!;
         Assert.Equal(buttons["windows"]!.AsArray().Select(button => button!.ToString()), away.Buttons);
         Assert.Equal(buttons["default"]!.ToString(), away.Buttons[0]);
@@ -165,7 +165,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [Fact]
     public void OnlyTheContractsCommandsNeverAsk()
     {
-        Assert.Equal(["backUpNow", "preview"], Rule["keepTheirOwn"]!.AsObject().Select(pair => pair.Key).Order());
+        Assert.Equal(new[] { "backUpNow", "preview" }, Rule["keepTheirOwn"]!.AsObject().Select(pair => pair.Key).Order());
         foreach (Item item in new[] { Item.BackUpNow, Item.Preview, Item.OpenWorkingFolder, Item.OpenRecent, Item.OpenInBrowser })
             Assert.False(SubjectMenuRules.AsksForTheFolder(item), $"{item} asks");
         foreach (Item item in new[] { Item.PublishPages, Item.HidePages, Item.AddClass, Item.RebuildPreview, Item.ClassDates })
@@ -181,7 +181,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         List<string> lookedAgain = [];
         Assert.Equal(WhereTheFolderIs.Here, await Door(said, () => false, lookedAgain).AskAsync());
         Assert.Empty(said);
-        Assert.Equal([_folder], lookedAgain);   // or the greying would hold back the command that follows
+        Assert.Equal(_folder, Assert.Single(lookedAgain));   // or the greying would hold back the command that follows
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         MoveTheFolder();
         List<FolderThatIsAway> said = [];
         int asked = 0;
-        Assert.Equal(WhereTheFolderIs.Away, await Door(said, () => true, folderNow: () => asked++ == 0 ? _folder : null).AskAsync());
+        Assert.Equal(WhereTheFolderIs.Away, await Door(said, () => false, folderNow: () => asked++ == 0 ? _folder : null).AskAsync());
         Assert.Empty(said);
     }
 
