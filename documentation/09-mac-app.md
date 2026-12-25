@@ -8902,7 +8902,7 @@ above, and
   with `BackupStopped`'s message (`course-management.json` →
   `backups.stoppedByTheBackup`, rulings 222.2 and 223.1). An assistant's
   rollover, and every other change that saves a backup first, stops the same
-  way since rulings 223.2 and 224.G4 ("No change without its backup", below).
+  way since rulings 223.2, 224.G4 and 224.2 ("No change without its backup", below).
   Pinned by
   `RollOverFromTheMenuSafetyTests.testARolloverWithNoCopyIsRefusedBeforeAnythingChanges`.
 - **The undo entry holds only the half of each marker's move that left the
@@ -20999,9 +20999,10 @@ await, and without `backupsInFlight` one conversation made two zips of the
 same course. A copy that failed is never remembered, so the next write tries
 again.
 
-**No change without its backup** (#1068, rulings 223.2 and 224.G4). Publish
+**No change without its backup** (#1068, rulings 223.2, 224.G4 and 224.2). Publish
 Pages, Hide Pages, Publish Class for a Date, Re-date Classes, Roll Over, Make
-Room, Add Class, Duplicate and an assistant's curriculum mentions stop straight
+Room, Add Class, Duplicate, and an assistant's curriculum mentions, How I Teach
+page and class dates stop straight
 after the copy fails, before the preview is stopped or a page is touched
 (`AssistToolRunner.refusedWithoutABackup`, `BackupStopped`): the menu's sheet
 says it in the alert over the sheet with Cancel and Try Again, which makes the
