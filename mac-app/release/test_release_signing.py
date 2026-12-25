@@ -16,6 +16,7 @@ or publish.sh. FAILS, naming fetch-sparkle.sh, when the framework is absent.
 
 from __future__ import annotations
 
+import os
 import plistlib
 import shutil
 import subprocess
@@ -347,6 +348,151 @@ class ReleaseSigningTests(unittest.TestCase):
         contracts.symlink_to(self.folder)
         self.assertEqual(run(check, str(app)).returncode, 1)
 
+    # MARK: the app's own ticket (#970)
+
+    # Stands in for Apple's `xcrun`: no test here contacts the notary service.
+    # A "ticket" is the file stapler really writes, Contents/CodeResources.
+    STAND_IN_XCRUN = """#!/bin/bash
+echo "$*" >> "$FAKE_LOG"
+[[ -n "${FAKE_REFUSE_IMAGE:-}" && "$3" == *.dmg ]] && FAKE_STATUS=Invalid
+# End publish.sh itself (this program's parent's parent) while "Apple" is answering.
+[[ -n "${FAKE_END_BY:-}" && "$3" == *.dmg ]] && kill -s "$FAKE_END_BY" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
+case "$1 $2" in
+  "notarytool submit")
+    echo '{"id": "an-id", "status": "'"$FAKE_STATUS"'"}'; exit "${FAKE_SUBMIT_EXIT:-0}" ;;
+  "notarytool log") echo "the log from Apple" ;;
+  "stapler staple")
+    [[ "$FAKE_STAPLE" == fails ]] && exit 65
+    if [[ -d "$3" ]]; then echo ticket > "$3/Contents/CodeResources"; fi ;;
+  "stapler validate")
+    if [[ -d "$3" ]]; then [[ -f "$3/Contents/CodeResources" ]]; fi ;;
+  *) exit 99 ;;
+esac
+"""
+
+    def with_stand_in(self, script: str, *arguments: str, status: str = "Accepted",
+                      staple: str = "works", submit_exit: str = "0") -> tuple[subprocess.CompletedProcess, str]:
+        tools = Path(tempfile.mkdtemp(dir=self.folder))
+        (tools / "xcrun").write_text(self.STAND_IN_XCRUN, encoding="utf-8")
+        (tools / "xcrun").chmod(0o755)
+        log = tools / "log.txt"
+        log.touch()
+        environment = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", FAKE_LOG=str(log),
+                           FAKE_STATUS=status, FAKE_STAPLE=staple, FAKE_SUBMIT_EXIT=submit_exit)
+        result = subprocess.run([str(RELEASE / script), *arguments], capture_output=True, text=True, env=environment)
+        return result, log.read_text(encoding="utf-8")
+
+    def small_app(self) -> Path:
+        app = Path(tempfile.mkdtemp(dir=self.folder)) / "Plantoir.app"
+        (app / "Contents" / "MacOS").mkdir(parents=True)
+        shutil.copy("/usr/bin/true", app / "Contents" / "MacOS" / "Plantoir")
+        with open(app / "Contents" / "Info.plist", "wb") as file:
+            plistlib.dump({"CFBundleExecutable": "Plantoir", "CFBundleIdentifier": "test.plantoir"}, file)
+        signed = run("codesign", "--force", "--sign", "-", str(app))
+        self.assertEqual(signed.returncode, 0, signed.stderr)
+        return app
+
+    def image_of(self, app: Path) -> Path:
+        """The image made the way publish.sh makes it: `cp -a`, create, convert."""
+        folder = Path(tempfile.mkdtemp(dir=self.folder))
+        (folder / "stage").mkdir()
+        for step in (["cp", "-a", str(app), str(folder / "stage")],
+                     ["hdiutil", "create", "-fs", "APFS", "-volname", "Plantoir", "-srcfolder",
+                      str(folder / "stage"), "-format", "UDZO", str(folder / "first.dmg")],
+                     ["hdiutil", "convert", str(folder / "first.dmg"), "-format", "ULMO", "-o",
+                      str(folder / "final.dmg"), "-quiet"]):
+            made = run(*step)
+            self.assertEqual(made.returncode, 0, made.stderr)
+        return folder / "final.dmg"
+
+    def test_an_app_stapled_before_the_image_keeps_its_ticket_inside_it(self) -> None:
+        app = self.small_app()
+        result, log = self.with_stand_in("notarize-and-staple.sh", str(app), "a-profile")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertRegex(log, r"notarytool submit \S+/Plantoir\.zip --keychain-profile a-profile --wait")
+        self.assertIn(f"stapler staple {app}\n", log)
+        checked, _ = self.with_stand_in("check-stapled-image.sh", str(self.image_of(app)))
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+
+    def test_an_image_whose_app_has_no_ticket_is_refused(self) -> None:
+        checked, _ = self.with_stand_in("check-stapled-image.sh", str(self.image_of(self.small_app())))
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("has no valid notarization ticket", checked.stdout)
+
+    def test_a_submission_apple_refuses_stops_before_stapling(self) -> None:
+        # Refused with exit 0, and an "Accepted" that did not exit 0.
+        for status, submit_exit in (("Invalid", "0"), ("Accepted", "1")):
+            with self.subTest(status=status):
+                result, log = self.with_stand_in("notarize-and-staple.sh", str(self.small_app()), "a-profile",
+                                                 status=status, submit_exit=submit_exit)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Notarization of Plantoir.app failed", result.stdout)
+                self.assertIn("the log from Apple", result.stdout)
+                self.assertNotIn("stapler", log)
+
+    def test_a_ticket_that_cannot_be_stapled_stops_the_release(self) -> None:
+        result, _ = self.with_stand_in("notarize-and-staple.sh", str(self.small_app()), "a-profile", staple="fails")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("could not be stapled", result.stdout)
+
+    def publish_with_stand_ins(self, *arguments: str, build_works: bool = True,
+                                end_by: str = "") -> tuple[subprocess.CompletedProcess, Path]:
+        """A COPY of publish.sh, with every tool that builds, signs or reaches Apple replaced."""
+        root = Path(tempfile.mkdtemp(dir=self.folder))
+        mac, tools = root / "mac-app", root / "tools"
+        for folder in (mac / "release", mac / "Vendor", mac / "dist", tools):
+            folder.mkdir(parents=True)
+        shutil.copy(MAC_APP / "publish.sh", mac)
+        shutil.copy(RELEASE / "notarize-and-staple.sh", mac / "release")
+        (mac / "dist" / "Plantoir-macOS.dmg").write_text("the last release", encoding="utf-8")
+        nothing = "#!/bin/bash\nexit 0\n"
+        programs = {tools / name: nothing for name in ("xcodegen", "codesign", "security", "spctl")}
+        for name in ("fetch-llama", "fetch-sparkle", "fetch-helpers", "fetch-obsidian-addons"):
+            programs[mac / "Vendor" / f"{name}.sh"] = nothing
+        for name in ("check-update-keys", "check-no-bytecode", "sign-updater", "sign-helpers",
+                     "check-signatures", "check-stapled-image"):
+            programs[mac / "release" / f"{name}.sh"] = nothing
+        programs[tools / "xcrun"] = self.STAND_IN_XCRUN
+        programs[tools / "xcodebuild"] = ("#!/bin/bash\n[[ $1 == -version ]] && exit 0\n" + (
+            "mkdir -p build/DerivedData/Build/Products/Release/Plantoir.app/Contents\n" if build_works else "exit 65\n"))
+        programs[tools / "create-dmg"] = '#!/bin/bash\necho "this run" > "${@: -2:1}"\n'
+        programs[tools / "hdiutil"] = '#!/bin/bash\n[[ $1 == convert ]] && cp "$2" "$6"\n'
+        for path, text in programs.items():
+            path.write_text(text, encoding="utf-8")
+            path.chmod(0o755)
+        environment = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", FAKE_LOG=str(root / "log.txt"),
+                           FAKE_STATUS="Accepted", FAKE_STAPLE="works", FAKE_REFUSE_IMAGE="yes" if "refuse" in arguments else "",
+                           FAKE_END_BY=end_by)
+        passed = [argument for argument in arguments if argument != "refuse"]
+        result = subprocess.run([str(mac / "publish.sh"), *passed], capture_output=True, text=True, env=environment)
+        return result, mac / "dist"
+
+    def test_only_a_finished_run_leaves_an_image_under_the_release_name(self) -> None:
+        signed = ("-Sign", "--identity", "Stand-in")
+        with self.subTest("finished"):
+            result, dist = self.publish_with_stand_ins(*signed)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(sorted(path.name for path in dist.iterdir()),
+                             ["Plantoir-macOS-PREVIOUS.dmg", "Plantoir-macOS.dmg"])
+        with self.subTest("the image refused by Apple"):
+            result, dist = self.publish_with_stand_ins(*signed, "refuse")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Notarization of Plantoir-macOS.dmg failed", result.stdout)
+            self.assertIn("The release stopped", result.stderr)
+            self.assertEqual(sorted(path.name for path in dist.iterdir()),
+                             ["Plantoir-macOS-PREVIOUS.dmg", "Plantoir-macOS-REFUSED.dmg"])
+        for signal in ("TERM", "HUP"):
+            with self.subTest("ended while Apple was answering about the image", signal=signal):
+                result, dist = self.publish_with_stand_ins(*signed, end_by=signal)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(sorted(path.name for path in dist.iterdir()),
+                                 ["Plantoir-macOS-PREVIOUS.dmg", "Plantoir-macOS-REFUSED.dmg"])
+                self.assertIn("Do not release it", result.stderr)
+        with self.subTest("the build failed"):
+            result, dist = self.publish_with_stand_ins(*signed, build_works=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual([path.name for path in dist.iterdir()], ["Plantoir-macOS-PREVIOUS.dmg"])
+
     # MARK: publish.sh calls them, in order
 
     def test_publish_sh_runs_each_step_in_its_place(self) -> None:
@@ -375,7 +521,18 @@ class ReleaseSigningTests(unittest.TestCase):
         self.assertLess(sign_updater, at('-name "*.dylib"'))
         self.assertLess(sign_updater, at("Signing Plantoir.app with entitlements"))
         self.assertLess(at("Signing Plantoir.app with entitlements"), check_signatures)
-        self.assertLess(check_signatures, at("hdiutil create"))
+        # The app is stapled after its last signature and before the image is
+        # made from it; the image after it is signed, and looked inside last (#970).
+        staple_app = at('./release/notarize-and-staple.sh "${STAGE_APP}"')
+        sign_image = at('--sign "${IDENTITY}" "${DMG_PATH}"')
+        staple_image = at('./release/notarize-and-staple.sh "${DMG_PATH}"')
+        check_image = at('./release/check-stapled-image.sh "${DMG_PATH}"')
+        self.assertLess(check_signatures, staple_app)
+        self.assertLess(staple_app, at('cp -a "${STAGE_APP}" "${DMG_STAGE}/"'))
+        self.assertLess(staple_app, at("hdiutil create"))
+        self.assertLess(at("hdiutil convert"), sign_image)
+        self.assertLess(sign_image, staple_image)
+        self.assertLess(staple_image, check_image)
         for line in text.splitlines():
             if line.strip().startswith("codesign") and "--sign" in line:
                 self.assertNotIn("--deep", line, "a signing line uses --deep")

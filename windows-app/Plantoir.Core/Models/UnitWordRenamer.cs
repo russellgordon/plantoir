@@ -316,8 +316,16 @@ public static class UnitWordRenamer
                 throw new UnitWordRenameProblem(RefusedForAnotherChange.Said(
                     RefusedForAnotherChange.UnitWord(course.Code, another.ListIsBusy)), 0, 0, false);
             if (ReferenceImport.TheDiskIsFull(error)) throw DiskIsFull(course.Code, error.Message);
-            if (error is UndoStepRefusedException refused && HeldFile(refused.Refusal, pathsAreFrom, programs) is { } held
-                && PageInUse(plan, pathsAreFrom, held, programs) is { } inUse) throw inUse;
+            if (error is UndoStepRefusedException refused)
+            {
+                string? held = HeldFile(refused.Refusal, pathsAreFrom, programs);
+                if (held is not null && PageInUse(plan, pathsAreFrom, held, programs) is { } inUse) throw inUse;
+                // Undo calls any refused move a file in use. With no program
+                // holding it, the place could not be written to: a folder that
+                // takes no new file, or a drive that is gone.
+                if (held is null && refused.Refusal.Kind == UndoRefusalKind.FileIsInUse)
+                    throw RecordNotWritten(course.Code, error.Message);
+            }
             // A page that is read-only keeps its own sentence, which names the cause.
             if (error is UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.CouldNotWrite }
                 && error.Message != UndoActionStep.NoPermissionToChangeAFile)

@@ -144,7 +144,7 @@ public class ImportForReferenceUiTests
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         string code = CourseFixtures.Renamed;
-        app.PressRowMenuItem("sidebar-" + code, "Back Up Now");
+        EndToEnd.BackUpNow(app, code);
         string backup = EndToEnd.BackupRow(app, code);
         app.PressRowMenuItem(backup, EndToEnd.ImportWording["importForReferenceMenuItem"]!.ToString());
 

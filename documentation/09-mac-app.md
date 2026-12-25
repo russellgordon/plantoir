@@ -8222,10 +8222,26 @@ SHOWS so a republish that changes nothing does not rebuild the menu bar
 views own: the SIDEBAR (the selection, and every sheet a row's menu opens) and
 the SECTION WINDOW (its preview and deploy runners). Each publishes its own
 value — `SidebarMenuCommands`, `SectionSiteCommands` — and `MenuSituation` puts
-them together. Each carries a `perform(item)` closure that reads the
-selection when it RUNS: equality ignores the closure, so an "equal" republish
-keeps the old one, and a closure that had captured its row would act on a row
-the teacher has left.
+them together.
+
+**Neither value carries an action** (#523). Both used to carry a
+`perform(item)` closure, left out of `==`, and a value equal to the one before
+it is not published again. So the menu could keep a closure whose view was not
+the one in front, in two ways. Moving between two sections in the same state
+kept the first section's, whose window had gone: Publish Pages… did nothing
+until something else changed the value. With two windows in the same state,
+bringing one forward kept the OTHER window's sidebar: Course ▸ and Section ▸
+commands, Remove Section among them, acted on the row selected in the window
+behind, with the Undo step in that window's folder. Now a command is asked,
+when it is chosen, of the front window's `WorkspaceModel`, a reference that is
+never equal to another window's. `askTheSelectedSection` leaves a
+`sectionVerbRequest`, taken by the view showing that section (the row's menu
+uses the same request); `askTheSidebar` leaves a `sidebarCommandRequest`,
+taken by that window's sidebar only while the row it was chosen for is still
+selected. Rejected: adding the window and the section to `==`, which leaves a
+closure that can still outlive its view. Pinned by
+`SectionCommandActsTheFirstTimeTests`, which presses the real menu items, with
+two windows too. Every command and its route: `mac-app/notes/523.md`.
 
 **Which items can be used is decided in one pure place**,
 `SubjectMenuRules.enabledItems(situation)`, and its cases are the contract:
@@ -12691,7 +12707,7 @@ sidebar's modifier chain. Both are forced:
 - adding them to the sidebar's chain directly took the type-checker past its
   limit — "unable to type-check this expression in reasonable time". Other
   groups of modifiers there are wrapped up the same way, and the chain is
-  still at the edge ("Building with two Xcodes (#613)", below).
+  still at the edge ("Which Xcode builds Plantoir (#745)", below).
 
 After an import the sidebar **reveals** what arrived
 (`WorkspaceModel.revealReferenceCourse`): both the Reference Courses group and
@@ -21160,25 +21176,27 @@ excludes the Beta bundle. And the note under "The Windows icon derives from
 `mac-app/Plantoir.icon`" in [11. Release strategy](11-release-strategy.md)
 says to re-run the script when the art changes.
 
-## Building with two Xcodes (#613)
+## Which Xcode builds Plantoir (#745)
 
-This Mac has **Xcode 26.6** (Swift 6.3.3, macOS 26 SDK) and **Xcode 27.0**
-(Swift 6.4, macOS 27 SDK) installed, and `xcode-select` has pointed at 27.0
-since 2026-10-13. **Releases are built with 26.6** until a separate,
-deliberate piece moves them (Russell, 2026-10-22): a new SDK changes what the
-app does on the NEWEST macOS through linked-on-or-after checks in SwiftUI and
-AppKit, and nobody here can see that on a macOS 26 Mac, so a compiler bump is
-not free. The source must therefore build under BOTH. `RELEASING.md` step 4
-says how a release names its Xcode (`DEVELOPER_DIR=…`), and `publish.sh`
-prints `xcodebuild -version` in its step 3 so every release log records which
-one built it. `MAC-BOOTSTRAP.md` §4 says what a piece runs under each.
+**Xcode 27.2** (27B52, macOS 27 SDK) builds everything: the suite, Russell's
+Dock copy and releases. It is the only Xcode on this Mac
+(`/Applications/Xcode.app`), and `xcode-select` points at it (Russell,
+2026-11-14: one Xcode, and 27.2 rather than 27.0). `publish.sh` prints
+`xcodebuild -version` in its step 3, so every release log records which one
+built it; `RELEASING.md` step 4 says to read that line.
 
-Both Xcodes resolve the main checkout to the SAME DerivedData folder
-(`Plantoir-apgtygotdszhhqgcdlzqyocoqnie`, by `-showBuildSettings` under each
-on 2026-10-22) — the folder Russell's Dock icon names. So a build for his
-copy names 26.6 explicitly, and the 27.0 check goes into a scratch
-`-derivedDataPath`, or the two compilers take turns over one set of build
-products.
+A new SDK changes what the app does on the NEWEST macOS through
+linked-on-or-after checks in SwiftUI and AppKit, and nobody can see that on a
+macOS 26 Mac. So a candidate built with 27.2 is fully tested on macOS 27
+before v2.0.0 ships (Russell, 2026-11-18): a gate on the cut, not a follow-up.
+
+**Until then there were two (#613).** From 2026-10-22, releases up to 1.9.3
+were built with 26.6 (Swift 6.3.3, macOS 26 SDK) while `xcode-select` pointed
+at 27.0 (Swift 6.4, macOS 27 SDK), and the source had to build under both.
+That rule, and the scratch `-derivedDataPath` that kept the two from taking
+turns over one set of build products, retired when 26.6 left the Mac. What
+each compiler refused is kept below, because both limits are easy to meet
+again.
 
 ### What failed under 27, measured
 
@@ -21248,7 +21266,7 @@ in the test target, which is `nonisolated` by default); 27 only adds
 - **Compiler flags that raise the solver's time limit.** They hide the edge
   rather than moving away from it, and per-target flags drift between
   Xcodes.
-- **Refusing a non-26.6 Xcode in `publish.sh`.** It prints the version
+- **Refusing any other Xcode in `publish.sh`.** It prints the version
   instead: a refusal is one more thing to update at every Xcode bump, and is
   worth adding only if a release is ever built with the wrong one.
 
@@ -21304,10 +21322,9 @@ strings) still read it the same way. **A new modifier goes into the stage it
 belongs to**, never back into one chain — the same rule as the sidebar's
 groups above.
 
-**And a gate:** `RELEASING.md` checklist step 2 now asks for a Release build
-with 26.6 (`DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer
-xcodebuild … -configuration Release … build`) before anything is merged for
-a cut, so the next 26.6-only failure is met before `main` carries a version
+**And a gate:** `RELEASING.md` checklist step 2 asks for a Release build
+(with 27.2 since #745; with 26.6 until then) before anything is merged for
+a cut, so a failure like this one is met before `main` carries a version
 merge that does not compile.
 
 Rejected, for this piece: **`ViewModifier` structs** for the groups (the
@@ -25578,7 +25595,7 @@ No entry in `UndoWriterScanTests.allowed` says `waitsFor: U4` any more (#899 U4d
 
 ### U6a: offer to deploy after an undo
 
-After a live Undo, `WorkspaceModel.afterUndoMove` asks `UndoWebsite.answer` (rule.deployed) once for each section whose website the step's pages are on (a page inside `section<N>/` is on section N's website alone, any other page of the course on every section's: `UndoDeployOffer.isOnTheWebsite`), each page's visibility worked out for that section by the build's hide rule from its text before and after the move (`UndoDeployOffer.decide`). Only `offerToDeploy` offers; `noOffer` and `cannotTell` say nothing, so the section's own Deploy button stays the truth. A shadow step never offers, and a step whose action is a deploy (`deploySection`, #1071) never offers. When exactly one section is out of step, the sidebar shows one alert in Russell's words of 2026-12-12 (`shared-rules.json` → `undo.deployOffer`): Deploy (the default) selects that section in the window, as a click on its row does, and hands its section window the Section menu's Deploy through `sectionVerbRequest` (`performSiteMenuItem(.deploy)`, the button's own call and greying; #899 u7-15, round 10 M3), acting on the offer the alert was shown with (as every other alert in the sidebar acts on its `presenting:` value), so its questions and refusals are said as today; Cancel changes nothing. Each answer is an `undo offered to deploy` trail line. A Redo, and a move that leaves two or more sections out of step, show no alert and leave the trail line only, as ruled on 2026-12-13 (round 10, M1 and M2: no offer after a Redo; each out-of-step section's title shows " — Edited"). Edit ▸ Undo calls it (#899 u7-15): the named step and its page texts read just before the move (`EditUndoCommandsModel.readBefore`), then the move, the course shown, then `WorkspaceModel.offerToDeployAfterTheMove`, which calls `afterUndoMove` on the window Undo was chosen in (the list is that window's folder's, Round 24). A section whose Deploy is greyed at that moment (`sectionDeployIsGreyed`, the button's rule) gets no alert, only the trail line. With deploys on the list (#1071), the offer is reached only when the deploy that carried the change is not on this computer's list: one typed in Terminal, or one made on another computer that shares the working folder. Rejected: pressing a section window registered beforehand (none is showing once the course is selected after the move, so Deploy did nothing). Cases: `undo.deployOfferCases`; Windows holds them under `Reason899U6`.
+After a live Undo, `WorkspaceModel.afterUndoMove` asks `UndoWebsite.answer` (rule.deployed) once for each section whose website the step's pages are on (a page inside `section<N>/` is on section N's website alone, any other page of the course on every section's: `UndoDeployOffer.isOnTheWebsite`), each page's visibility worked out for that section by the build's hide rule from its text before and after the move (`UndoDeployOffer.decide`). Only `offerToDeploy` offers; `noOffer` and `cannotTell` say nothing, so the section's own Deploy button stays the truth. A shadow step never offers, and a step whose action is a deploy (`deploySection`, #1071) never offers. When exactly one section is out of step, the sidebar shows one alert in Russell's words of 2026-12-12 (`shared-rules.json` → `undo.deployOffer`): Deploy (the default) selects that section in the window, as a click on its row does, and hands its section window the Section menu's Deploy through `sectionVerbRequest` (`performSiteMenuItem`, the button's own call and greying; #899 u7-15, round 10 M3), acting on the offer the alert was shown with (as every other alert in the sidebar acts on its `presenting:` value), so its questions and refusals are said as today; Cancel changes nothing. Each answer is an `undo offered to deploy` trail line. A Redo, and a move that leaves two or more sections out of step, show no alert and leave the trail line only, as ruled on 2026-12-13 (round 10, M1 and M2: no offer after a Redo; each out-of-step section's title shows " — Edited"). Edit ▸ Undo calls it (#899 u7-15): the named step and its page texts read just before the move (`EditUndoCommandsModel.readBefore`), then the move, the course shown, then `WorkspaceModel.offerToDeployAfterTheMove`, which calls `afterUndoMove` on the window Undo was chosen in (the list is that window's folder's, Round 24). A section whose Deploy is greyed at that moment (`sectionDeployIsGreyed`, the button's rule) gets no alert, only the trail line. With deploys on the list (#1071), the offer is reached only when the deploy that carried the change is not on this computer's list: one typed in Terminal, or one made on another computer that shares the working folder. Rejected: pressing a section window registered beforehand (none is showing once the course is selected after the move, so Deploy did nothing). Cases: `undo.deployOfferCases`; Windows holds them under `Reason899U6`.
 
 ### 1071-D1: a deploy says what it replaced
 

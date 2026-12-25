@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Builds the macOS release bundle: build, sign, package DMG, notarize, staple.
+# Builds the macOS release bundle: build, sign, notarize and staple the app,
+# package the DMG from the stapled app, then sign, notarize and staple the DMG.
 #
 #     ./publish.sh              # unsigned / ad-hoc bundle (local packaging test)
 #     ./publish.sh -Sign        # signed & notarized production release DMG
@@ -22,7 +23,11 @@
 # HEAD` rises with every commit, never resets, and carries across marketing
 # versions forever — see "Build numbers" in RELEASING.md.
 #
-set -euo pipefail
+set -Eeuo pipefail
+
+# A step that fails stops the release here, and this names it. (The refusals
+# below that say their own reason and `exit 1` do not come through here.)
+trap 'echo "❌ The release stopped: publish.sh line ${LINENO} failed: ${BASH_COMMAND}. Nothing in dist/ may be released." >&2' ERR
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${HERE}"
@@ -82,6 +87,31 @@ if [[ -n "${REHEARSAL_FEED}" ]]; then
   fi
   echo "🎭 REHEARSAL BUILD — feed ${REHEARSAL_FEED}. This DMG must never be attached to a release."
 fi
+
+# ---- Where the image goes ------------------------------------------------------
+DIST_DIR="${HERE}/dist"
+mkdir -p "${DIST_DIR}"
+DMG_PATH="${DIST_DIR}/Plantoir-macOS.dmg"
+if [[ -n "${REHEARSAL_FEED}" ]]; then
+  # A name the cut-release skill refuses to attach (it takes only the frozen
+  # asset names), so a rehearsal DMG can never reach a teacher by mistake.
+  DMG_PATH="${DIST_DIR}/Plantoir-macOS-REHEARSAL.dmg"
+fi
+# The release name belongs only to an image a run FINISHED (#970): the last
+# run's is moved aside now, and this run's is moved aside if anything fails.
+if [[ -e "${DMG_PATH}" ]]; then
+  mv -f "${DMG_PATH}" "${DMG_PATH%.dmg}-PREVIOUS.dmg"
+fi
+# FINISHED says so, not $?: bash 3.2 gives this trap 0 when a signal (TERM, or
+# HUP from a closed Terminal window) ends the script. The last line sets it.
+FINISHED=false
+set_aside_an_unfinished_image() {
+  if [[ "${FINISHED}" != true && -e "${DMG_PATH}" ]]; then
+    mv -f "${DMG_PATH}" "${DMG_PATH%.dmg}-REFUSED.dmg"
+    echo "❌ The unfinished image is now ${DMG_PATH%.dmg}-REFUSED.dmg. Do not release it." >&2
+  fi
+}
+trap set_aside_an_unfinished_image EXIT
 
 # ---- Preflight ---------------------------------------------------------------
 if [[ "${SIGN}" == true ]]; then
@@ -152,11 +182,11 @@ mkdir -p "${BUILD_DIR}"
 BUILD_NUMBER="$(git -C "${HERE}" rev-list --count HEAD 2>/dev/null || echo 0)"
 echo "   - Build number: ${BUILD_NUMBER} (git rev-list --count HEAD)"
 
-# Which Xcode builds this release, written into the release's own log. This
-# Mac has more than one installed, and xcodebuild uses whatever xcode-select
-# points at unless DEVELOPER_DIR says otherwise — so the version is printed
-# rather than assumed. RELEASING.md step 4 names the Xcode releases are built
-# with and says to check this line before notarizing (#613).
+# Which Xcode builds this release, written into the release's own log.
+# xcodebuild uses whatever xcode-select points at unless DEVELOPER_DIR says
+# otherwise — so the version is printed rather than assumed. RELEASING.md
+# step 4 names the Xcode releases are built with (27.2 since #745) and says
+# to check this line before notarizing.
 echo "   - Xcode: $(xcodebuild -version | tr '\n' ' ')(${DEVELOPER_DIR:-xcode-select: $(xcode-select -p)})"
 
 EXTRA_SETTINGS=()
@@ -236,6 +266,14 @@ if [[ "${SIGN}" == true ]]; then
   # #204). This can, and refuses BEFORE a five-minute notarization round trip.
   ./release/check-signatures.sh "${STAGE_APP}"
   echo "✅ Application bundle signed and verified."
+
+  # The app gets a ticket of its own BEFORE the image is made from it (#970).
+  # The image's ticket does not travel with the app a teacher drags out, and
+  # an app with none has to be looked up with Apple at its first open.
+  # Nothing may sign the app after this: signing invalidates the ticket.
+  echo ""
+  echo "☁️  Step 4a: Notarizing and stapling the app..."
+  ./release/notarize-and-staple.sh "${STAGE_APP}" "${KEYCHAIN_PROFILE}"
 else
   echo ""
   echo "⚠️  Step 4: Skipping code signing (-Sign not given) - for local testing only."
@@ -244,16 +282,6 @@ fi
 # ---- 5. Package DMG ----------------------------------------------------------
 echo ""
 echo "💿 Step 5: Packaging Drag-and-Drop DMG..."
-DIST_DIR="${HERE}/dist"
-mkdir -p "${DIST_DIR}"
-DMG_PATH="${DIST_DIR}/Plantoir-macOS.dmg"
-if [[ -n "${REHEARSAL_FEED}" ]]; then
-  # A name the cut-release skill refuses to attach (it takes only the frozen
-  # asset names), so a rehearsal DMG can never reach a teacher by mistake.
-  DMG_PATH="${DIST_DIR}/Plantoir-macOS-REHEARSAL.dmg"
-fi
-rm -f "${DMG_PATH}"
-
 DMG_STAGE="${BUILD_DIR}/dmg_staging"
 rm -rf "${DMG_STAGE}"
 mkdir -p "${DMG_STAGE}"
@@ -296,24 +324,27 @@ rm -f "${ULMO_PATH}"
 hdiutil convert "${DMG_PATH}" -format ULMO -o "${ULMO_PATH}" -quiet
 mv -f "${ULMO_PATH}" "${DMG_PATH}"
 
-# ---- 6. Sign DMG, Notarize & Staple ------------------------------------------
+# ---- 6-9. Sign, Notarize, Staple & Check the DMG ------------------------------------------
 if [[ "${SIGN}" == true ]]; then
   echo ""
   echo "🔏 Step 6: Signing DMG..."
   codesign --force --timestamp --sign "${IDENTITY}" "${DMG_PATH}"
 
   echo ""
-  echo "☁️  Step 7: Submitting to Apple Notarization Service..."
-  xcrun notarytool submit "${DMG_PATH}" --keychain-profile "${KEYCHAIN_PROFILE}" --wait
+  echo "☁️  Step 7: Notarizing and stapling the disk image..."
+  ./release/notarize-and-staple.sh "${DMG_PATH}" "${KEYCHAIN_PROFILE}"
 
   echo ""
-  echo "📎 Step 8: Stapling Notarization Ticket to DMG..."
-  xcrun stapler staple "${DMG_PATH}"
+  echo "📎 Step 8: Checking the app inside the disk image carries its own ticket..."
+  ./release/check-stapled-image.sh "${DMG_PATH}"
 
   echo ""
   echo "🛡️  Step 9: Assessing Gatekeeper Acceptance..."
-  spctl --assess --type open --context context:primary-signature --verbose "${DMG_PATH}" || true
-  echo "✅ DMG notarized and stapled."
+  if ! spctl --assess --type open --context context:primary-signature --verbose "${DMG_PATH}"; then
+    echo "❌ Gatekeeper does not accept ${DMG_PATH}."
+    exit 1
+  fi
+  echo "✅ App and disk image notarized and stapled."
 fi
 
 # ---- Summary -----------------------------------------------------------------
@@ -332,3 +363,4 @@ echo "Next: Upload ${DMG_PATH} to GitHub Release."
 echo ""
 echo "Do not rebuild, re-sign or re-staple this DMG before the release is cut:"
 echo "the update feed (website/update_feed.py) is signed against these exact bytes."
+FINISHED=true
