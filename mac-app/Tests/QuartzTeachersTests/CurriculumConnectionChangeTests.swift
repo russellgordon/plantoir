@@ -21,6 +21,9 @@ final class CurriculumConnectionChangeTests: XCTestCase {
     /// Pages a test locked or shut, put right before their folder goes.
     private var pagesToPutRight: [URL] = []
 
+    /// Folders a test shut, opened again before their folder goes.
+    private var foldersToOpen: [URL] = []
+
     /// Tries that do not make a test wait three seconds.
     private let brief: JournaledStep.Patience = JournaledStep.Patience(
         tryFor: .milliseconds(60), between: .milliseconds(10)
@@ -151,7 +154,16 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         }
     }
 
+    private func shut(_ folder: URL) throws {
+        foldersToOpen.append(folder)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
+    }
+
     private func putEveryPageRight() {
+        for folder in foldersToOpen {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+        foldersToOpen = []
         for page in pagesToPutRight {
             try? RollOverLastStepTests.putRight(page)
             let folder: URL = page.deletingLastPathComponent()
@@ -212,7 +224,7 @@ final class CurriculumConnectionChangeTests: XCTestCase {
     /// page that is not written left as the very same file.
     func testEveryCourseChangeCase() async throws {
         let cases: [[String: Any]] = try XCTUnwrap(try courseChange()["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 11, "courseChange.cases has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 14, "courseChange.cases has shrunk")
         var casesRun: Int = 0
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -238,18 +250,35 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             for place in pages.keys {
                 numbers[place] = try fileNumber(place, in: course)
             }
-            if let stoppedBy {
+            let before: [String: Data] = try files(of: course)
+            if let folder = stoppedBy?["folder"] as? String {
+                try shut(course.directoryURL.appendingPathComponent(folder, isDirectory: true))
+            } else if let stoppedBy {
                 try stop(
                     try XCTUnwrap(stoppedBy["path"] as? String), in: course,
                     because: try XCTUnwrap(stoppedBy["because"] as? String)
                 )
             }
-            let before: [String: Data] = try files(of: course)
             let chosen: String = try XCTUnwrap(testCase["chosen"] as? String)
             let form: CurriculumConnectionForm = try XCTUnwrap(CurriculumConnectionForm(rawValue: chosen))
             let buttons: CurriculumConnectionChoice = choice(for: course)
 
-            try await press(form, buttons)
+            // What could not be read, by its place: thrown, for the message.
+            var notRead: String?
+            do {
+                try await press(form, buttons)
+            } catch CurriculumConnectionChangeProblem.folderCouldNotBeOpened(let folder) {
+                notRead = UndoFolderPlaces.relativePath(of: folder, under: course.directoryURL)
+                XCTAssertEqual(notRead, stoppedBy?["folder"] as? String, name)
+            } catch CurriculumConnectionChangeProblem.pageCannotBeRead(let page) {
+                notRead = UndoFolderPlaces.relativePath(of: page, under: course.directoryURL)
+                XCTAssertEqual(notRead, stoppedBy?["path"] as? String, name)
+            }
+            if stoppedBy?["at"] as? String == "read" {
+                XCTAssertNotNil(notRead, "\(name): the change went past it")
+                // Read again below, which it could not be while it was shut.
+                putEveryPageRight()
+            }
 
             let written: [String: String] = try XCTUnwrap(testCase["written"] as? [String: String])
             var after: [String: Data] = try files(of: course)
@@ -280,12 +309,12 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             if stoppedBy == nil {
                 XCTAssertNil(buttons.stopped, "\(name): something was said when it worked")
             } else {
-                XCTAssertNotNil(buttons.stopped, "\(name): nothing was said")
+                XCTAssertTrue(buttons.stopped != nil || notRead != nil, "\(name): nothing was said")
                 XCTAssertEqual(after["course_config.json"], before["course_config.json"], name)
             }
             putEveryPageRight()
         }
-        XCTAssertGreaterThanOrEqual(casesRun, 9)
+        XCTAssertGreaterThanOrEqual(casesRun, 12)
     }
 
     /// Folded and listed in full again, every page of the course is the same
@@ -527,6 +556,49 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         XCTAssertEqual(buttons.chosen, .listed)
         XCTAssertFalse(buttons.isGreyed)
         XCTAssertFalse(trailText().contains("Testing"), "the trail names a teacher's page")
+    }
+
+    /// A folder inside a folder that cannot be opened stops the change, is
+    /// named by its own place, and is never named on the trail. A folder the
+    /// change does not walk, and a hidden one, stop nothing.
+    func testAFolderThatCannotBeOpenedStopsTheChange() async throws {
+        let held: Data = Data(CurriculumConnectionChangeTests.listedPage.utf8)
+        let course: Course = try makeCourse(pages: [
+            "Concepts/Loops.md": held, "Tasks/Labs/Testing.md": held,
+            "node_modules/Notes.md": held, ".private/Notes.md": held,
+        ])
+        let before: [String: Data] = try files(of: course)
+        for folder in ["node_modules", ".private"] {
+            try shut(course.directoryURL.appendingPathComponent(folder, isDirectory: true))
+        }
+        let buttons: CurriculumConnectionChoice = choice(for: course)
+        let labs: URL = course.directoryURL.appendingPathComponent("Tasks/Labs", isDirectory: true)
+        try shut(labs)
+        do {
+            try await press(.folded, buttons)
+            XCTFail("the change went past a folder it could not open")
+        } catch CurriculumConnectionChangeProblem.folderCouldNotBeOpened(let folder) {
+            XCTAssertEqual(UndoFolderPlaces.relativePath(of: folder, under: course.directoryURL), "Tasks/Labs")
+        }
+        XCTAssertEqual(buttons.chosen, .listed)
+        XCTAssertNil(try setting(of: course))
+        XCTAssertFalse(trailText().contains("Labs"), "the trail names a teacher's folder")
+        // A folder's rename still passes over it.
+        XCTAssertEqual(SpecialFolderRenamer.markdownPages(in: course.directoryURL).count, 1)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: labs.path)
+        try await JournaledStep.$patience.withValue(brief) {
+            try await buttons.tryAgain()
+        }
+        putEveryPageRight()
+        var expected: [String: Data] = before
+        for place in ["Concepts/Loops.md", "Tasks/Labs/Testing.md"] {
+            expected[place] = Data(CurriculumConnectionChangeTests.foldedPage.utf8)
+        }
+        let after: [String: Data] = try files(of: course)
+        expected["course_config.json"] = after["course_config.json"]
+        XCTAssertEqual(after, expected)
+        XCTAssertEqual(try setting(of: course), "folded")
     }
 
     /// An earlier change a crash left part way, which cannot be put back

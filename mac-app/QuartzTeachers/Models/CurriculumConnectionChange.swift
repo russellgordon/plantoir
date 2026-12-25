@@ -8,6 +8,11 @@ nonisolated enum CurriculumConnectionChangeProblem: Error, Equatable {
     /// A page is there and cannot be read, so whether it has a connection is
     /// not known.
     case pageCannotBeRead(URL)
+
+    /// A folder the change reads cannot be opened, so its pages are not known
+    /// (ruling 238). The words are `courseChange.message.wording`,
+    /// folderCouldNotBeOpened.
+    case folderCouldNotBeOpened(URL)
 }
 
 /// Changing the form of a whole course's Curriculum connections from Course
@@ -158,6 +163,24 @@ enum CurriculumConnectionChange {
         return pagesWritten
     }
 
+    /// The pages a folder's rename reads, but a folder that cannot be opened
+    /// is thrown where a rename passes over it: its pages would keep the old
+    /// form and nobody would be told.
+    nonisolated static func everyPage(in courseDirectory: URL) throws -> [URL] {
+        var folderNotOpened: URL? = nil
+        let pages: [URL] = SpecialFolderRenamer.markdownPages(
+            in: courseDirectory,
+            whenAPlaceCannotBeOpened: { (place: URL, _: any Error) -> Bool in
+                folderNotOpened = place
+                return false
+            }
+        )
+        if let folderNotOpened {
+            throw CurriculumConnectionChangeProblem.folderCouldNotBeOpened(folderNotOpened)
+        }
+        return pages
+    }
+
     /// Reads every page of the course, off the main actor, and plans each one
     /// the rewrite changes. Nothing is planned until all have been read. A
     /// class page is passed over before it is read, so one that cannot be
@@ -167,7 +190,7 @@ enum CurriculumConnectionChange {
         _ form: CurriculumConnectionForm, in courseDirectory: URL, classFolders: [String], into step: JournaledStep
     ) async throws -> Int {
         var plannedPages: [PlannedPage] = []
-        for page in SpecialFolderRenamer.markdownPages(in: courseDirectory) {
+        for page in try everyPage(in: courseDirectory) {
             // The place inside the course, never the whole path: a working
             // folder may itself be called All Classes.
             if let place = UndoFolderPlaces.relativePath(of: page, under: courseDirectory),
@@ -217,6 +240,9 @@ enum CurriculumConnectionChange {
 
     /// Never a page's name, and never its text.
     private static func reasonForTheTrail(_ error: Error) -> String {
+        if case CurriculumConnectionChangeProblem.folderCouldNotBeOpened = error {
+            return "a folder of the course could not be opened"
+        }
         if error is CurriculumConnectionChangeProblem {
             return "a page could not be read"
         }

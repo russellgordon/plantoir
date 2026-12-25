@@ -22015,7 +22015,8 @@ rewrite of one page, `in_a_box` and `in_full` of
 byte-order mark. `CurriculumConnectionChange.make` reads every page, then plans
 the pages and the setting into one step. A class page is passed over before it
 is read; a page that is not UTF-8 is left; one that cannot be read stops the
-change. A page that may be let go in a moment has the few seconds of
+change, and so does a folder that cannot be opened (ruling 238), which a
+folder's rename passes over. A page that may be let go in a moment has the few seconds of
 `JournaledStep.Patience`, and each try is a whole new change, so one that
 stopped part way is put back before the next. The stop itself is what is thrown
 when another program's version of a page was left beside it, or when another
