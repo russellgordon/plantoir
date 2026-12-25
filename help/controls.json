@@ -4947,6 +4947,17 @@
     "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
    }
   },
+  "renameTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "course-management#renameCourseThatStopped.wording.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "course-management#renameCourseThatStopped.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/RestoreWholeCourseWording.cs"
+   }
+  },
   "undoRollOverKeepWebsite": {
    "label": "Keep Website",
    "mac": {

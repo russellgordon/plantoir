@@ -8,6 +8,7 @@ covers:
 - contracts/shared-rules.json
 - contracts/class-planning.json
 - mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
+- mac-app/QuartzTeachers/Models/FrontPageLeftBehind.swift
 - mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearPreparation.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
@@ -94,7 +95,7 @@ The backup made before the change is another way back. See [Back up a course and
   {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.madeReady.anyOther ; course = ICS3U ; section = 1}}
   {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
   When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No page is hidden again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the alert comes back.
-  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is. The {{sheet}} stays open, with its answer to read.
+  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The {{sheet}} stays open, with its answer to read.
 {{/mac}}
 
 {{windows}}
@@ -107,7 +108,7 @@ The backup made before the change is another way back. See [Back up a course and
   {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.madeReady.anyOther ; course = ICS3U ; section = 1}}
   {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
   When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No page is hidden again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the dialog says so again.
-  {{control:frontPageStillShowsDone}} closes the dialog and leaves the front page as it is. Plantoir then shows what was done.
+  {{control:frontPageStillShowsDone}} closes the dialog and leaves the front page as it is for now, and Plantoir shows what was done. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself.
 {{/windows}}
 
 - **You are looking for Set School Year.** That command belongs to courses kept for reference. See [Set the school year of a reference course](page:school-year).
