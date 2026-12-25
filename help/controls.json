@@ -4856,6 +4856,28 @@
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
    }
   },
+  "anotherProgramChangedShow": {
+   "label": "Show in Finder",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.showButton"
+   },
+   "windows": {
+    "label": "Show in File Explorer",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.onWindows.showButton",
+    "file": "windows-app/Plantoir.Core/Assist/AnotherProgramChangedAPage.cs"
+   }
+  },
+  "anotherProgramChangedOk": {
+   "label": "OK",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.okButton"
+   },
+   "windows": {
+    "label": "OK",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.okButton",
+    "file": "windows-app/Plantoir.Core/Assist/AnotherProgramChangedAPage.cs"
+   }
+  },
   "undoRollOverKeepWebsite": {
    "label": "Keep Website",
    "mac": {

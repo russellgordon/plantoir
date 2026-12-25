@@ -8,6 +8,9 @@ covers:
 - mac-app/QuartzTeachers/Views/Section/ChangeLeftPartWayStep.swift
 - contracts/assist-wording.json
 - contracts/shared-rules.json
+- contracts/class-planning.json
+- mac-app/QuartzTeachers/Models/Undo/ChangeLeftPartWay.swift
+- mac-app/QuartzTeachers/Models/Undo/AnotherProgramChangedAPage.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - publish
@@ -155,5 +158,52 @@ If the button you chose could not do its work, the {{sheet}} shows the pages as 
 - **The {{sheet}} says every page is already published**, or that no page is published. There is nothing to tick.
 - **{{control:continueButton}} is greyed.** No page is ticked yet. Space ticks the selected row.
 - **The {{sheet}} says that only some of the pages were published, or hidden.** See the part on pages that were only partly changed, above.
+
+{{mac}}
+- **Plantoir says it could not finish publishing a page**, or hiding one. The change was to one page only, and Plantoir could neither finish it nor put the page back. The message names the page:
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.couldNotFinishPublishing ; page = Unit 3, Day 1}}
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.canPutBackOrFinish}}
+  After {{menu:hidePages}}, the first sentence is about hiding:
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.couldNotFinishHiding ; page = Unit 3, Day 1}}
+  There is no table. The message gives the likely cause:
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.driveDisconnected}}
+  When another program has also saved the page, the likely cause is this instead:
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.driveOrAnotherProgram}}
+  Deal with the cause first. Check that the drive that holds your working folder is connected. If another program is changing the page, wait until it has finished. Then choose {{control:changeLeftPartWayFinish}}, {{control:changeLeftPartWayPutBack}} or {{control:changeLeftPartWayNotNow}}. See the part on pages that were only partly changed, above.
+- **Plantoir says another change reached a page as it was published**, or hidden. Another program saved the page at the moment Plantoir did. Plantoir says this when the change was to one page only. The page is published, or hidden, as you asked. The message names the page, and says what to do.
+  {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsPublished ; page = Unit 3, Day 1}}
+  {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.openItInObsidian}}
+  After {{menu:hidePages}}, the first sentence ends with the word hidden.
+  {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsHidden ; page = Unit 3, Day 1}}
+  The message gives the likely cause:
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.likelyCauseValue}}
+  When the other program saved something different, Plantoir keeps that version beside your page. The message names it:
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.alsoKeptValue ; kept = Unit 3, Day 1 (kept by Undo)}}
+  {{control:anotherProgramChangedShow}} selects the page, and the version kept with it. {{control:anotherProgramChangedOk}} closes the message, and the {{sheet}} shows its answer. For the version kept, see [Undo and redo](page:undo).
+{{/mac}}
+
+{{windows}}
+- **Plantoir says it could not finish publishing a page**, or hiding one. The change was to one page only, and Plantoir could neither finish it nor put the page back. The message names the page:
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.couldNotFinishPublishing ; page = Unit 3, Day 1}}
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.canPutBackOrFinish}}
+  After {{menu:hidePages}}, the first sentence is about hiding:
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.couldNotFinishHiding ; page = Unit 3, Day 1}}
+  There is no table. The message gives the likely cause:
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.onWindows.driveDisconnectedOrPageInUse}}
+  When another program has also saved the page, the likely cause is this instead:
+  {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.driveOrAnotherProgram}}
+  Deal with the cause first. Check that the drive that holds your working folder is connected. If another program is using the page, wait until it has finished. Then choose {{control:changeLeftPartWayFinish}}, {{control:changeLeftPartWayPutBack}} or {{control:changeLeftPartWayNotNow}}. See the part on pages that were only partly changed, above.
+- **Plantoir says another change reached a page as it was published**, or hidden. Another program saved the page at the moment Plantoir did. Plantoir says this when the change was to one page only. The page is published, or hidden, as you asked. The message names the page, and says what to do.
+  {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsPublished ; page = Unit 3, Day 1}}
+  {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.openItInObsidian}}
+  After {{menu:hidePages}}, the first sentence ends with the word hidden.
+  {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsHidden ; page = Unit 3, Day 1}}
+  The message gives the likely cause:
+  {{say:class-planning#todaysClassOnTheFrontPage.keptOnWindows.likelyCauseValue}}
+  When the other program saved something different, Plantoir keeps that version beside your page. The message names it:
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.alsoKeptValue ; kept = Unit 3, Day 1 (kept by Undo)}}
+  {{control:anotherProgramChangedShow}} selects the page, and the version kept with it. {{control:anotherProgramChangedOk}} closes the message, and the {{sheet}} shows its answer. For the version kept, see [Undo and redo](page:undo).
+{{/windows}}
+
 - **A page stays exactly as it is.** Its settings are written in a way Plantoir cannot add to. Open the page in Obsidian and set it there: see [Which classes see a page](page:page-settings).
 - **Students still cannot see the page.** The section has not been deployed since you published it.
