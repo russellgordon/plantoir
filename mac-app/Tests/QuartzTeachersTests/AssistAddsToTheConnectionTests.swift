@@ -122,7 +122,7 @@ final class AssistAddsToTheConnectionTests: XCTestCase {
     /// that was there may have none.
     func testEveryAssistantCaseIsWrittenUndoneAndRedoneToTheByte() async throws {
         let cases: [[String: Any]] = try XCTUnwrap(try assistantRules()["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 14)
+        XCTAssertGreaterThanOrEqual(cases.count, 15)
         let made: AssistFixture.Made = try makeCourse()
         for (index, one) in cases.enumerated() {
             let name: String = try XCTUnwrap(one["name"] as? String)
@@ -205,18 +205,24 @@ final class AssistAddsToTheConnectionTests: XCTestCase {
         }
     }
 
-    /// A smaller heading that holds the same words is not the list of things
-    /// to do: it was cut in two, and the connection put in the middle of it.
-    func testANewConnectionNeverCutsAHeadingInTwo() async throws {
+    /// A list that Plantoir for Windows wrote up to v1.9.3 is added to, as the
+    /// Mac did before #1070: whether it counts as a connection is not settled.
+    func testAnOlderListIsAddedToAsItWas() async throws {
         let made: AssistFixture.Made = try makeCourse()
         let page: URL = made.course.directoryURL.appendingPathComponent("Concepts/Arrays.md")
-        let text: String = "Words.\n\n### Things to do in pairs\n\nTalk.\n"
-        try Data(text.utf8).write(to: page)
+        for lineEnd in ["\n", "\r\n"] {
+            let above: String = "Words.\n\n%%curriculum-start%%\nToday's work points here:\n\n![[A1.1]]\n"
+            let below: String = "%%curriculum-end%%\n\n## Practice\n"
+            let text: String = (above + below).replacingOccurrences(of: "\n", with: lineEnd)
+            let after: String = (above + "\n![[B1.1]]\n\n![[B1.2]]\n" + below)
+                .replacingOccurrences(of: "\n", with: lineEnd)
+            try Data(text.utf8).write(to: page)
 
-        _ = await AssistFixture.run("add_curriculum_mentions", with: ["page": "Arrays", "codes": "A1.1"], on: made.runner)
-
-        let written: String = try String(contentsOf: page, encoding: .utf8)
-        XCTAssertTrue(written.hasPrefix(text), written)
-        XCTAssertTrue(written.contains("![[A1.1]]"), written)
+            let asked: [String: Any] = ["page": "Arrays", "codes": "B1.1, B1.2"]
+            let planned: AssistToolOutcome = await AssistFixture.run("plan_curriculum_mentions", with: asked, on: made.runner)
+            XCTAssertTrue(planned.detail.contains(AssistCurriculumMentionsPlan.theyJoinTheConnection), planned.detail)
+            _ = await AssistFixture.run("add_curriculum_mentions", with: asked, on: made.runner)
+            try assertThePage(at: page, holds: after, "an older list")
+        }
     }
 }

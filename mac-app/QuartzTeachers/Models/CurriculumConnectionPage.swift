@@ -57,6 +57,10 @@ nonisolated struct CurriculumConnectionPage {
     /// letters: a new connection goes in front of it.
     private static let thingsToDo: String = "## things to do"
 
+    /// The line under the start marker of a list of expectations that Plantoir
+    /// for Windows wrote up to v1.9.3.
+    private static let olderListOpening: [UInt16] = Array("Today's work points here:".utf16)
+
     private static let startMarker: [UInt16] = Array(FolderScaffold.curriculumBlockStart.utf16)
     private static let endMarker: [UInt16] = Array(FolderScaffold.curriculumBlockEnd.utf16)
 
@@ -66,6 +70,12 @@ nonisolated struct CurriculumConnectionPage {
     /// markers or without, in Plantoir's words or the teacher's.
     var hasAConnection: Bool {
         return firstConnection() != nil
+    }
+
+    /// Whether the page has the list an older Plantoir for Windows wrote. It
+    /// is no connection by the contract's rule; `adding` still adds inside it.
+    var hasAnOlderList: Bool {
+        return endMarkerOfTheOlderList() != nil
     }
 
     /// Whether any line ends as Windows ends one. The page's last line has no
@@ -223,6 +233,9 @@ nonisolated struct CurriculumConnectionPage {
             return text(of: lines)
         }
         guard let connection = firstConnection() else {
+            if let endMarkerIndex = endMarkerOfTheOlderList() {
+                return addingToTheOlderList(codes, endingAt: endMarkerIndex)
+            }
             return withANewConnection(codes, in: form)
         }
         let lineEnd: [UInt16] = holdsWindowsLineEnds ? [CurriculumConnectionPage.carriageReturn] : []
@@ -259,6 +272,38 @@ nonisolated struct CurriculumConnectionPage {
             }
         }
         return nil
+    }
+
+    /// Where the older list's end marker is, or nil when the page has none.
+    private func endMarkerOfTheOlderList() -> Int? {
+        for index in 0..<lines.count {
+            let below: Int = index + 1
+            if !isMarker(CurriculumConnectionPage.startMarker, at: index) || below == lines.count
+                || withoutSpacesAround(lines[below]) != CurriculumConnectionPage.olderListOpening {
+                continue
+            }
+            for end in below..<lines.count {
+                if isMarker(CurriculumConnectionPage.endMarker, at: end) {
+                    return end
+                }
+            }
+        }
+        return nil
+    }
+
+    /// At the end of the older list, above its end marker, with an empty line
+    /// before each.
+    private func addingToTheOlderList(_ codes: [String], endingAt endMarkerIndex: Int) -> String {
+        let lineEnd: [UInt16] = holdsWindowsLineEnds ? [CurriculumConnectionPage.carriageReturn] : []
+        var before: [[UInt16]] = Array(lines[0..<endMarkerIndex])
+        while let last = before.last, isEmpty(last) {
+            before.removeLast()
+        }
+        for code in codes {
+            before.append(lineEnd)
+            before.append(Array(CurriculumConnectionPage.embedded(code).utf16) + lineEnd)
+        }
+        return text(of: before + Array(lines[endMarkerIndex...]))
     }
 
     /// In front of the list of things to do, which closes a page, or at the

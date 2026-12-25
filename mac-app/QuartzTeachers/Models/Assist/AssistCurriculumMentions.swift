@@ -42,7 +42,8 @@ struct AssistCurriculumMentionsPlan {
     /// Codes that match no expectation in this course.
     let unknown: [String]
 
-    /// Whether the page already has a Curriculum connection to add to.
+    /// Whether the page already has a Curriculum connection, or an older
+    /// Plantoir's list, to add to.
     let hasBlockAlready: Bool
 
     /// The form the course's connections have, for a page with none.
@@ -359,6 +360,7 @@ enum AssistCurriculumMentions {
             adding.append(expectation)
         }
 
+        let read: CurriculumConnectionPage = CurriculumConnectionPage(pageText)
         return AssistCurriculumMentionsPlan(
             courseCode: courseCode,
             sectionNumber: sectionNumber,
@@ -368,7 +370,7 @@ enum AssistCurriculumMentions {
             adding: adding,
             alreadyThere: alreadyThere,
             unknown: unknown,
-            hasBlockAlready: CurriculumConnectionPage(pageText).hasAConnection,
+            hasBlockAlready: read.hasAConnection || read.hasAnOlderList,
             courseForm: courseForm
         )
     }
