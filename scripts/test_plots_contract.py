@@ -44,6 +44,63 @@ def rules(*keys):
     return contracts.section("shared-rules", "plotFences", *keys)
 
 
+def setting(name):
+    for item in rules("settings"):
+        if item["name"] == name:
+            return item
+    raise AssertionError(f"no such setting: {name}")
+
+
+# Every place in plotFences that waits for the owner, and for which line of
+# `owed`. Held here by PLACE, so a mark cannot be taken off one place while
+# another keeps its line on the list. When he answers, the piece that builds
+# the answer takes the place out of both.
+WAITING = {
+    "tenPlots.Normal curve": "normalSettings",
+    "tenPlots.Bar chart": "barData",
+    "tenPlots.Probability histogram": "barData",
+    "tenPlots.Frequency polygon": "polygonSetting",
+    "kinds.normal": "normalSettings",
+    "kinds.bar": "barData",
+    "kinds.probability": "barData",
+    "settings.alt": "altSetting",
+    "settings.mean": "normalSettings",
+    "settings.sd": "normalSettings",
+    "settings.shade": "normalSettings",
+    "blockCases.the recommendation's normal curve": "normalSettings",
+    "blockCases.a normal curve with no mean": "normalSettings",
+    "blockCases.a normal curve shaded backwards": "normalSettings",
+    "blockCases.a normal curve with data": "normalSettings",
+    "errors.whatStudentsSee": "failedPlotWords",
+    "histogram.noInterval": "noInterval",
+    "histogram.polygon": "polygonSetting",
+    "bestFit.ends": "bestFitEnds",
+    "stemAndLeaf.key": "stemleafKey",
+    "file.olderText": "csvEncoding",
+    "file.emptyCell": "emptyCell",
+    "file.fileColumns": "fileColumns",
+    "file.cases.Windows-1252": "csvEncoding",
+    "file.cases.a cell left empty in a row that holds others": "emptyCell",
+    "dataLine.onPaper": "dataOnPaper",
+    "dataLine.cases.a residual plot: the points typed, and never \u201cResidual\u201d over them": "residualHeading",
+    "description": "descriptionWords",
+}
+
+
+def places(value, path=""):
+    """Every object in the section, with the place it stands at."""
+    if isinstance(value, dict):
+        yield path, value
+        for key, item in value.items():
+            yield from places(item, f"{path}.{key}" if path else key)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            name = index
+            if isinstance(item, dict):
+                name = item.get("name") or item.get("type") or item.get("reason") or item.get("id") or index
+            yield from places(item, f"{path}.{name}")
+
+
 class TheRules:
     """The contract's rules, read as plainly as they are written."""
 
@@ -196,7 +253,8 @@ class TheRules:
         return (ordered[middle - 1] + ordered[middle]) / 2
 
     @classmethod
-    def box(cls, values, outliers="yes"):
+    def box(cls, values, outliers=None):
+        outliers = outliers or setting("outliers")["default"]
         ordered = sorted(values)
         half = len(ordered) // 2
         if half:
@@ -251,11 +309,21 @@ class TheRules:
         for text in texts:
             if "." in text:
                 places = max(places, len(text.split(".")[1]))
+            if Fraction(text) < 0:
+                return None, {"reason": "negativeInStemAndLeaf", "value": text}
         whole = sorted(int(Fraction(text) * 10 ** places) for text in texts)
         found = []
         for stem in range(whole[0] // 10, whole[-1] // 10 + 1):
             found.append([stem, [value % 10 for value in whole if value // 10 == stem]])
-        return found
+        return found, None
+
+    @classmethod
+    def key(cls, texts):
+        places = max(len(text.split(".")[1]) if "." in text else 0 for text in texts)
+        for stem, leaves in cls.stems(texts)[0]:
+            if leaves:
+                means = Fraction(stem * 10 + leaves[0], 10 ** places)
+                return [stem, leaves[0], f"{float(means):.{places}f}"]
 
     # ---- the file ----------------------------------------------------------
 
@@ -302,40 +370,45 @@ class PlotContractTests(unittest.TestCase):
 
     # ---- what is settled and what is not -----------------------------------
 
-    def test_everything_names_where_it_comes_from(self):
-        """Nothing that only a writer decided may look like the owner's."""
-        def walk(value, path):
-            if isinstance(value, dict):
-                if "source" in value:
-                    self.assertIn(value["source"], SOURCES, path)
-                for key, item in value.items():
-                    walk(item, f"{path}.{key}")
-            elif isinstance(value, list):
-                for index, item in enumerate(value):
-                    walk(item, f"{path}[{index}]")
-        walk(rules(), "plotFences")
-        for group in ("kinds", "settings"):
-            for item in rules(group):
-                self.assertIn("source", item, f"{group}: {item}")
+    def test_every_rule_says_who_decided_it(self):
+        """Nothing that only the writer decided may look like the owner's."""
+        for place, item in places(rules()):
+            if place and "rule" in item:
+                self.assertIn("source", item, place)
+            if "source" in item:
+                self.assertIn(item["source"], SOURCES, place)
 
-    def test_what_awaits_the_owner_is_on_his_list(self):
+    def test_what_waits_for_the_owner_waits_in_its_place(self):
+        waiting = {}
+        messages = set()
+        for place, item in places(rules()):
+            if item.get("awaits") == "messages":
+                messages.add(place)
+            elif "awaits" in item:
+                waiting[place] = item["awaits"]
+        self.assertEqual(waiting, WAITING)
+        self.assertEqual(messages, {"errors.reasons." + error["reason"] for error in rules("errors", "reasons")})
         owed = [item["id"] for item in rules("owed")]
-        self.assertEqual(len(owed), len(set(owed)))
-        awaited = set()
-
-        def walk(value):
-            if isinstance(value, dict):
-                if "awaits" in value:
-                    awaited.add(value["awaits"])
-                for item in value.values():
-                    walk(item)
-            elif isinstance(value, list):
-                for item in value:
-                    walk(item)
-        walk(rules())
-        self.assertEqual(sorted(awaited), sorted(owed))
+        self.assertEqual(sorted(owed), sorted(set(WAITING.values()) | {"messages"}))
         for item in rules("owed"):
             self.assertTrue(item["line"].strip(), item["id"])
+
+    def test_a_case_that_can_be_built_now_uses_nothing_that_waits(self):
+        ready = [kind["type"] for kind in rules("kinds") if "awaits" not in kind]
+        self.assertEqual(ready, ["histogram", "boxplot", "scatter", "residuals", "dotplot", "stemleaf"])
+        for case in rules("blockCases"):
+            if "awaits" in case or case["problem"]:
+                continue
+            self.assertIn(case["type"], ready, case["name"])
+            for name in case["settings"]:
+                self.assertNotIn("awaits", setting(name), case["name"])
+
+    def test_what_he_ruled_about_defaults(self):
+        self.assertEqual(setting("outliers")["default"], "yes")       # 232.8
+        self.assertEqual(setting("outliers")["value"], ["yes", "no"])
+        self.assertIs(rules("dataLine", "openAtFirst"), False)        # 232.6
+        self.assertIsNone(setting("data")["default"])
+        self.assertEqual(setting("data")["value"], ["hide"])
 
     def test_no_sentence_is_invented(self):
         """The page drew no message, so each one is null until he words it."""
@@ -395,7 +468,7 @@ class PlotContractTests(unittest.TestCase):
         for case in rules("boxPlot", "cases"):
             with self.subTest(case=case["name"]):
                 values = [Fraction(str(value)) for value in case["numbers"]]
-                box = TheRules.box(values, case.get("outliers", "yes"))
+                box = TheRules.box(values, case.get("outliers"))
                 expected = case["expect"]
                 for name in ("q1", "median", "q3"):
                     self.assertEqual(box[name], Fraction(str(expected[name])), name)
@@ -403,7 +476,7 @@ class PlotContractTests(unittest.TestCase):
                     self.assertEqual(box[name], [Fraction(str(value)) for value in expected[name]], name)
 
     def test_the_bars_of_a_histogram(self):
-        for case in rules("histogram", "cases"):
+        for case in rules("histogram", "cases") + rules("histogram", "noInterval", "cases"):
             with self.subTest(case=case["name"]):
                 values = [Fraction(str(value)) for value in case["numbers"]]
                 if case["interval"] is None:
@@ -415,11 +488,14 @@ class PlotContractTests(unittest.TestCase):
                 self.assertEqual(start, Fraction(str(case["expect"]["start"])))
                 self.assertEqual(counts, case["expect"]["counts"])
                 self.assertEqual(sum(counts), len(values))
-                points = case["expect"].get("polygon")
-                if points:
-                    middles = [[start + interval * (Fraction(index) - Fraction(1, 2)), count]
-                               for index, count in enumerate([0] + counts + [0])]
-                    self.assertEqual(middles, [[Fraction(str(x)), y] for x, y in points])
+
+    def test_the_points_of_a_frequency_polygon(self):
+        for case in rules("histogram", "polygon", "cases"):
+            interval = Fraction(str(case["interval"]))
+            start, counts = TheRules.bars([Fraction(str(value)) for value in case["numbers"]], interval)
+            middles = [[start + interval * (Fraction(index) - Fraction(1, 2)), count]
+                       for index, count in enumerate([0] + counts + [0])]
+            self.assertEqual(middles, [[Fraction(str(x)), y] for x, y in case["points"]])
 
     def test_the_line_of_best_fit_and_the_residuals(self):
         for case in rules("bestFit", "cases"):
@@ -438,10 +514,16 @@ class PlotContractTests(unittest.TestCase):
     def test_stems_and_leaves(self):
         for case in rules("stemAndLeaf", "cases"):
             with self.subTest(case=case["name"]):
-                if case.get("problem"):
-                    self.assertTrue(any(Fraction(text) < 0 for text in case["numbers"]))
-                    continue
-                self.assertEqual(TheRules.stems(case["numbers"]), case["expect"]["stems"])
+                stems, problem = TheRules.stems(case["numbers"])
+                self.assertEqual(stems, case["stems"])
+                self.assertEqual(problem, case["problem"])
+
+    def test_the_key_of_a_stem_and_leaf_plot(self):
+        for case in rules("stemAndLeaf", "key", "cases"):
+            with self.subTest(case=case["name"]):
+                self.assertEqual(TheRules.key(case["numbers"]), case["key"])
+        first = rules("stemAndLeaf", "key", "cases")[0]["key"]
+        self.assertTrue(rules("stemAndLeaf", "key", "drawn").startswith("{} | {} means {} ".format(*first)))
 
     def test_the_stacks_of_a_dot_plot(self):
         for case in rules("dotPlot", "cases"):
@@ -486,6 +568,9 @@ class PlotContractTests(unittest.TestCase):
                             table = {"header": [across],
                                      "rows": [[", ".join(group["numbers"])] for group in data["groups"]]}
                     else:
+                        if kind == "residuals":
+                            # What is typed is not a residual (owed: residualHeading).
+                            up = None
                         table = {"header": [across, up], "rows": data["pairs"]}
                 self.assertEqual(table, case["table"])
 

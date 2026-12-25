@@ -35613,21 +35613,22 @@
   "plotFences": {
     "rule": "#1093 (v2.0.0). A ```plot fence on a page students can see is a statistical plot: the teacher types what kind of plot it is and the data, in the short form below, and Plantoir does the counting and the arithmetic. Vega-Lite draws the picture WHILE THE SITE IS MADE and it is placed in the page as an SVG, so students download nothing, no browser is needed, and no other website is asked, when the site is made or when it is read. A plot with a mistake in it is not drawn at all: Plantoir never draws a plot that leaves out or guesses at something the teacher typed. No Vega-Lite of the teacher's own, no Python and no R (ruling 232.3). Only pages students can see count; the fence is the opt-in, so there is no page setting, no course setting and no new window, button or setting in either app.",
     "ruled": "Ruling 232.3 to 232.8 (2026-12-25, page seventeen, questions 3 to 8, choice a of each).",
-    "sources": {"page": "drawn on page seventeen, or in the words of its questions, and ruled", "facts": "in the page's facts file", "recommendation": "in the recommendation of 2026-12-25 and not drawn on the page", "existing": "a rule Plantoir already has for its other blocks", "writer": "decided while this was written, so the build has one answer; it changes no word a teacher or student reads"},
-    "howToReadAwaits": "Anything with `awaits` waits for the owner's word on that line of `owed`. It is not to be built as it stands, and a test keeps the two lists the same.",
+    "sources": {"page": "drawn on page seventeen, or in the words of its questions, and ruled", "facts": "in the page's facts file", "recommendation": "in the recommendation of 2026-12-25 and not drawn on the page", "existing": "a rule Plantoir already has for its other blocks", "writer": "decided by the contract's writer, not by the owner and not on the page; where the owner should settle it, it is on his list too (`awaits`)"},
+    "howToReadAwaits": "Anything with `awaits` waits for the owner's word on that line of `owed`: a kind, a setting, a rule or a single case. It is NOT built, not even as written here, until he has answered. `source` says who decided a rule, and `writersPart` names what the writer added to a rule that comes from the page. A test holds every place that waits, by name.",
     "tenPlots": [
       {"name": "Histogram", "type": "histogram", "source": "page"},
       {"name": "Box plots", "type": "boxplot", "source": "page"},
       {"name": "Scatter plot", "type": "scatter", "source": "page"},
       {"name": "Residual plot", "type": "residuals", "source": "page"},
       {"name": "Dot plot", "type": "dotplot", "source": "page"},
-      {"name": "Normal curve", "type": "normal", "source": "page"},
-      {"name": "Bar chart", "type": "bar", "source": "page"},
+      {"name": "Normal curve", "type": "normal", "source": "page", "awaits": "normalSettings"},
+      {"name": "Bar chart", "type": "bar", "source": "page", "awaits": "barData"},
       {"name": "Stem-and-leaf plot", "type": "stemleaf", "source": "page"},
-      {"name": "Probability histogram", "type": "probability", "source": "page"},
+      {"name": "Probability histogram", "type": "probability", "source": "page", "awaits": "barData"},
       {"name": "Frequency polygon", "type": "histogram", "source": "page", "awaits": "polygonSetting", "note": "The page says: histogram, with one more line. It does not show the line."}
     ],
     "fences": {
+      "source": "existing",
       "rule": "The info string's FIRST WORD, exactly `plot`. Found as figureFences.fences finds its own: markdown_code.fenced_blocks_the_site_shows, backticks or tildes, at any quote depth, in a list item, %% comments removed, a fence opened after a second container on a list marker's line left out. `block` counts the page's plots from 1; `line` is the opening fence's line. In Obsidian the block is plain text, and no add-on is offered for it.",
       "cases": [
         {"name": "a plot", "page": "Intro.\n\n```plot\ntype: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\n```\n", "found": [{"block": 1, "line": 3}]},
@@ -35641,7 +35642,8 @@
     },
     "block": {
       "rule": "The lines are read one at a time, each trimmed, and empty lines are skipped. The first line that is exactly three dashes ends the settings; everything after it is data. A setting is `name: value`: the name is what comes before the FIRST colon, spelt exactly as in `settings`, capitals included; the value is the rest. A setting with nothing after its colon counts as not given. The settings may come in any order. A block with no dashes has only settings, which is right for a plot from a file and for a normal curve.",
-      "source": "page"
+      "source": "page",
+      "writersPart": "Trimming, empty lines, any order, exact capitals, the first colon, an empty setting."
     },
     "numbers": {
       "rule": "A number is digits, with a decimal point or not, and a minus sign or not (the hyphen or the true minus sign). Nothing else is: no thousands commas, no units, no per cent sign. All arithmetic is exact (fractions, not binary decimals), so 0.3 with an interval of 0.1 falls in the bar that starts at 0.3.",
@@ -35669,13 +35671,13 @@
       {"name": "title", "for": "all", "value": "text", "default": null, "source": "page", "rule": "Above the plot. None when not given."},
       {"name": "xLabel", "for": "all", "value": "text", "default": null, "source": "page", "rule": "Under the bottom axis. None when not given."},
       {"name": "yLabel", "for": "all", "value": "text", "default": null, "source": "page", "rule": "Beside the side axis. None when not given, on a residual plot too."},
-      {"name": "interval", "for": ["histogram"], "value": "number above 0", "default": null, "source": "page", "rule": "How wide each bar is. histogram.rule says what is used when it is not given."},
+      {"name": "interval", "for": ["histogram"], "value": "number above 0", "default": null, "source": "page", "rule": "How wide each bar is. What is used when it is not given waits for the owner (histogram.noInterval)."},
       {"name": "line", "for": ["scatter"], "value": ["best fit"], "default": null, "source": "page", "rule": "Draws the line of best fit. No line when not given."},
       {"name": "outliers", "for": ["boxplot"], "value": ["yes", "no"], "default": "yes", "source": "page", "rule": "`no` runs the lines of the box plot out to the lowest and highest values."},
       {"name": "data", "for": "all", "value": ["hide"], "default": null, "source": "page", "rule": "Leaves the Data line out (dataLine)."},
       {"name": "file", "for": ["histogram", "dotplot", "stemleaf", "boxplot"], "value": "text", "default": null, "source": "page", "rule": "A CSV file to read the numbers from, in place of typed data (file). For a scatter plot, a residual plot, a bar chart and box plots side by side, see owed.fileColumns."},
       {"name": "column", "for": ["histogram", "dotplot", "stemleaf", "boxplot"], "value": "text", "default": null, "source": "page", "rule": "Which column of the file: the word at the top of it."},
-      {"name": "alt", "for": "all", "value": "text", "default": null, "source": "recommendation", "rule": "What a screen reader reads for the picture, as for a graph (figureFences.alt)."},
+      {"name": "alt", "for": "all", "value": "text", "default": null, "source": "recommendation", "rule": "What a screen reader reads for the picture, as for a graph (figureFences.alt).", "awaits": "altSetting"},
       {"name": "mean", "for": ["normal"], "value": "number", "default": null, "source": "recommendation", "rule": "The middle of the curve.", "awaits": "normalSettings"},
       {"name": "sd", "for": ["normal"], "value": "number above 0", "default": null, "source": "recommendation", "rule": "The standard deviation.", "awaits": "normalSettings"},
       {"name": "shade", "for": ["normal"], "value": "number to number", "default": null, "source": "recommendation", "rule": "The part to shade, the smaller number first. Nothing is shaded when not given.", "awaits": "normalSettings"}
@@ -35721,6 +35723,7 @@
     "errors": {
       "rule": "The page promises: “Plantoir says which line to fix.” One mistake is said for each plot: the first by line, one that has no line of its own after all that have, and in the order of `reasons` when two fall together. `line` counts from the first line inside the block; the build turns it into the line of the teacher's own file, as it does for a diagram (figures._located). `fileRow` is the row of the CSV file, its header being row 1. The plot is not drawn, students see a short sentence in its place, and the teacher is told on the Problems tab as for a diagram or a graph (siteHealth.checks -> figuresCouldNotBeDrawn; the word for a plot in `kinds` is owed). An assistant reads the same on a `plantoir: error:` line. It never stops a build.",
       "source": "page",
+      "writersPart": "Which mistakes there are, that only the first is said, and in which order.",
       "wordsWhy": "The page drew no message. Each `words` stays null until the owner has seen the sentence. `like` names a sentence Plantoir already says for the same mistake in another block.",
       "reasons": [
         {"reason": "settingMissing", "when": "`name` must be there and is not: `type` for every plot; `column` with `file` (the line is the file's).", "words": null, "awaits": "messages"},
@@ -35746,21 +35749,38 @@
       "whatStudentsSee": {"words": null, "awaits": "failedPlotWords", "like": "figureFences.words.site.graphCouldNotBeDrawn"}
     },
     "histogram": {
-      "rule": "The edges of the bars are whole multiples of the interval. A number on an edge goes in the bar that STARTS there: 20 is in the bar from 20 to 30. The first bar is the one that holds the lowest number, the last the one that holds the highest, and an empty one between them is drawn as a gap with no height. The axis is numbered at the edges. With no `interval`, it is the smallest of 1, 2 or 5 times a power of ten that needs at most ten bars, and 1 when all the numbers are equal. A frequency polygon joins the middle of the top of each bar, and comes down to 0 in the middle of the empty interval at each end; it is drawn without the bars.",
+      "rule": "The edges of the bars are whole multiples of the interval. A number on an edge goes in the bar that STARTS there: 20 is in the bar from 20 to 30. The first bar is the one that holds the lowest number, the last the one that holds the highest, and an empty one between them keeps its place with no height. The axis is numbered at the edges.",
+      "source": "page",
       "cases": [
-        {"name": "the page's example", "source": "page", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": 10, "expect": {"interval": 10, "start": 10, "counts": [5, 4, 1, 0, 1], "polygon": [[5, 0], [15, 5], [25, 4], [35, 1], [45, 0], [55, 1], [65, 0]]}, "why": "`polygon` is the page's frequency polygon (owed.polygonSetting)."},
+        {"name": "the page's example", "source": "page", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": 10, "expect": {"interval": 10, "start": 10, "counts": [5, 4, 1, 0, 1]}},
         {"name": "the same with an interval of 5", "source": "recommendation", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": 5, "expect": {"interval": 5, "start": 10, "counts": [1, 4, 2, 2, 1, 0, 0, 0, 1]}},
-        {"name": "no interval given", "source": "writer", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": null, "expect": {"interval": 5, "start": 10, "counts": [1, 4, 2, 2, 1, 0, 0, 0, 1]}},
-        {"name": "no interval, one bar too many at 1", "source": "writer", "numbers": [0, 10], "interval": null, "expect": {"interval": 2, "start": 0, "counts": [1, 0, 0, 0, 0, 1]}},
-        {"name": "no interval, decimals", "source": "writer", "numbers": [0.1, 0.25, 0.4], "interval": null, "expect": {"interval": 0.05, "start": 0.1, "counts": [1, 0, 0, 1, 0, 0, 1]}},
-        {"name": "no interval, all equal", "source": "writer", "numbers": [7, 7, 7], "interval": null, "expect": {"interval": 1, "start": 7, "counts": [3]}},
         {"name": "a number on an edge, in tenths", "source": "writer", "numbers": [0.1, 0.2, 0.3], "interval": 0.1, "expect": {"interval": 0.1, "start": 0.1, "counts": [1, 1, 1]}, "why": "In binary decimals 0.3 / 0.1 is a little less than 3."},
         {"name": "numbers below 0", "source": "writer", "numbers": [-15, -10, -1, 0, 4], "interval": 10, "expect": {"interval": 10, "start": -20, "counts": [1, 2, 2]}}
-      ]
+      ],
+      "noInterval": {
+        "rule": "The writer's proposal for a histogram with no `interval`: the smallest of 1, 2 or 5 times a power of ten that needs at most ten bars, and 1 when all the numbers are equal. It changes the picture, and every histogram on the page has an `interval`.",
+        "source": "writer",
+        "awaits": "noInterval",
+        "cases": [
+          {"name": "the page's numbers", "source": "writer", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": null, "expect": {"interval": 5, "start": 10, "counts": [1, 4, 2, 2, 1, 0, 0, 0, 1]}},
+          {"name": "one bar too many at 1", "source": "writer", "numbers": [0, 10], "interval": null, "expect": {"interval": 2, "start": 0, "counts": [1, 0, 0, 0, 0, 1]}},
+          {"name": "decimals", "source": "writer", "numbers": [0.1, 0.25, 0.4], "interval": null, "expect": {"interval": 0.05, "start": 0.1, "counts": [1, 0, 0, 1, 0, 0, 1]}},
+          {"name": "all equal", "source": "writer", "numbers": [7, 7, 7], "interval": null, "expect": {"interval": 1, "start": 7, "counts": [3]}}
+        ]
+      },
+      "polygon": {
+        "rule": "A frequency polygon joins the middle of the top of each bar, with a dot at each, and comes down to 0 in the middle of the empty interval at each end. It is drawn without the bars.",
+        "source": "page",
+        "awaits": "polygonSetting",
+        "cases": [
+          {"name": "the page's example", "source": "page", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": 10, "points": [[5, 0], [15, 5], [25, 4], [35, 1], [45, 0], [55, 1], [65, 0]]}
+        ]
+      }
     },
     "boxPlot": {
       "rule": "Plantoir's own arithmetic, never Vega-Lite's, whose fixed rule gives 16 and 26.5 on the page's example. Put the numbers in order. The median is the middle one, or halfway between the middle two. The lower half is the numbers before the middle and the upper half those after it; with an odd count THE MEDIAN IS LEFT OUT OF BOTH HALVES. Q1 is the median of the lower half and Q3 of the upper. A single number is its own median, Q1 and Q3. A number is an outlier when it is MORE than one and a half box widths (Q3 minus Q1) outside the box; one exactly on that limit is not. Each outlier is a point of its own, and the lines stop at the lowest and highest numbers that are not outliers. With `outliers: no` there are no such points and the lines run to the lowest and highest numbers.",
       "source": "page",
+      "writersPart": "A single number.",
       "whereTaught": "support/example_content/MDM4U/shared/Concepts/One-Variable Statistics.md works out the page's own 11 numbers as 15 and 28 with a limit of 47.5. The Grade 9 page Box Plots and Quartiles runs the lines to the least and greatest values, so a plot on it whose data has an outlier needs `outliers: no`.",
       "cases": [
         {"name": "the page's Bus", "source": "page", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "expect": {"q1": 15, "median": 20, "q3": 28, "fences": [-4.5, 47.5], "whiskers": [12, 31], "outliers": [52]}},
@@ -35775,13 +35795,16 @@
         {"name": "ties across the median", "source": "writer", "numbers": [4, 5, 5, 5, 5, 5, 8], "expect": {"q1": 5, "median": 5, "q3": 5, "fences": [5, 5], "whiskers": [5, 5], "outliers": [4, 8]}, "why": "The middle 5 is left out by its PLACE: the other 5s stay in the halves."},
         {"name": "all equal", "source": "writer", "numbers": [6, 6, 6, 6], "expect": {"q1": 6, "median": 6, "q3": 6, "fences": [6, 6], "whiskers": [6, 6], "outliers": []}},
         {"name": "past the limit", "source": "writer", "numbers": [0, 2, 4, 6, 8, 20], "expect": {"q1": 2, "median": 5, "q3": 8, "fences": [-7, 17], "whiskers": [0, 8], "outliers": [20]}, "why": "Q1 2, Q3 8, so the limit is 17 and 20 is past it."},
-        {"name": "exactly on the limit is not an outlier", "source": "writer", "numbers": [0, 2, 4, 6, 8, 17], "expect": {"q1": 2, "median": 5, "q3": 8, "fences": [-7, 17], "whiskers": [0, 17], "outliers": []}, "why": "The same box: 17 is the limit itself, and the line reaches it."},
+        {"name": "exactly on the limit is not an outlier", "source": "page", "numbers": [0, 2, 4, 6, 8, 17], "expect": {"q1": 2, "median": 5, "q3": 8, "fences": [-7, 17], "whiskers": [0, 17], "outliers": []}, "why": "The same box: 17 is the limit itself, and the line reaches it."},
         {"name": "an outlier at each end, not in order as typed", "source": "writer", "numbers": [50, 11, 10, 12, -30, 13, 12], "expect": {"q1": 10, "median": 12, "q3": 13, "fences": [5.5, 17.5], "whiskers": [10, 13], "outliers": [-30, 50]}},
         {"name": "decimals", "source": "writer", "numbers": [1.1, 1.2, 1.4, 1.7], "expect": {"q1": 1.15, "median": 1.3, "q3": 1.55, "fences": [0.55, 2.15], "whiskers": [1.1, 1.7], "outliers": []}}
       ]
     },
     "bestFit": {
-      "rule": "The line that makes the sum of the squares of the up-and-down distances least. It is drawn from the lowest to the highest first number. Its equation is never written on the page: it may be the question. A residual is the second number less the height of the line there. `line: best fit` and `residuals` need two different first numbers.",
+      "rule": "The line that makes the sum of the squares of the up-and-down distances least. Its equation is never written on the page: it may be the question. A residual is the second number less the height of the line there. `line: best fit` and `residuals` need two different first numbers.",
+      "source": "page",
+      "writersPart": "What happens when every first number is the same.",
+      "ends": {"source": "page", "awaits": "bestFitEnds", "drawn": "Points from 1 to 9 on an axis from 0 to 10, and a line from 0.6 to 9.6: past the points at both ends. One drawing gives no rule for other data."},
       "cases": [
         {"name": "the page's example, y = 3.52x + 49.18", "source": "page", "points": [[1, 52], [2, 58], [3, 59], [5, 68], [7, 70], [9, 83]], "expect": {"slope": 3.5157894736842104, "intercept": 49.17894736842105, "residuals": [-0.6947368421052632, 1.7894736842105263, -0.7263157894736842, 1.2421052631578948, -3.789473684210526, 2.1789473684210527]}, "problem": null},
         {"name": "points on a line", "source": "writer", "points": [[0, 1], [1, 3], [2, 5]], "expect": {"slope": 2.0, "intercept": 1.0, "residuals": [0.0, 0.0, 0.0]}, "problem": null},
@@ -35790,6 +35813,7 @@
       ]
     },
     "dotPlot": {
+      "source": "page",
       "rule": "A stack for each different number, as high as its count, at its own place on the axis, so a missing number leaves a gap.",
       "cases": [
         {"name": "the page's example", "source": "page", "numbers": [5, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9, 9, 10], "expect": {"stacks": [[5, 1], [6, 2], [7, 4], [8, 3], [9, 2], [10, 1]]}},
@@ -35797,32 +35821,53 @@
       ]
     },
     "stemAndLeaf": {
-      "rule": "The leaf is the last digit and the stem is all that comes before it. When any number has decimals, every number is taken to the same count of places first, so 2 beside 1.5 is 2.0. The leaves are in order, equal ones repeated. Every stem from the first to the last has a row, an empty one too. A key stands under the plot, drawn on the page as “1 | 2 means 12 minutes”: `key` is its stem, leaf and number, the first leaf there is. Where its last word comes from is owed.",
+      "rule": "The leaf is the last digit and the stem is all that comes before it. When any number has decimals, every number is taken to the same count of places first, so 2 beside 1.5 is 2.0. The leaves are in order, equal ones repeated. Every stem from the first to the last has a row, an empty one too.",
       "source": "page",
-      "key": {"drawn": "1 | 2 means 12 minutes", "awaits": "stemleafKey"},
+      "writersPart": "Decimals, and that a number below 0 is a mistake.",
       "cases": [
-        {"name": "the page's example", "source": "page", "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"], "expect": {"stems": [[1, [2, 5, 5, 7, 8]], [2, [0, 2, 5, 8]], [3, [1]], [4, []], [5, [2]]], "key": [1, 2, "12"]}, "problem": null},
-        {"name": "decimals", "source": "writer", "numbers": ["1.5", "2", "1.2"], "expect": {"stems": [[1, [2, 5]], [2, [0]]], "key": [1, 2, "1.2"]}, "problem": null},
-        {"name": "one digit", "source": "writer", "numbers": ["3", "11"], "expect": {"stems": [[0, [3]], [1, [1]]], "key": [0, 3, "3"]}, "problem": null},
-        {"name": "below 0", "source": "writer", "numbers": ["-3", "4"], "problem": {"reason": "negativeInStemAndLeaf"}}
-      ]
+        {"name": "the page's example", "source": "page", "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"], "stems": [[1, [2, 5, 5, 7, 8]], [2, [0, 2, 5, 8]], [3, [1]], [4, []], [5, [2]]], "problem": null},
+        {"name": "decimals", "source": "writer", "numbers": ["1.5", "2", "1.2"], "stems": [[1, [2, 5]], [2, [0]]], "problem": null},
+        {"name": "one digit", "source": "writer", "numbers": ["3", "11"], "stems": [[0, [3]], [1, [1]]], "problem": null},
+        {"name": "below 0", "source": "writer", "numbers": ["4", "-3"], "stems": null, "problem": {"reason": "negativeInStemAndLeaf", "value": "-3"}}
+      ],
+      "key": {
+        "rule": "A key stands under the plot. `key` is its stem, its leaf and the number they mean, for the first leaf there is. Where the last word of the key comes from, and what it says without one, waits.",
+        "source": "page",
+        "awaits": "stemleafKey",
+        "drawn": "1 | 2 means 12 minutes",
+        "cases": [
+          {"name": "the page's example", "source": "page", "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"], "key": [1, 2, "12"]},
+          {"name": "decimals", "source": "writer", "numbers": ["1.5", "2", "1.2"], "key": [1, 2, "1.2"]},
+          {"name": "one digit", "source": "writer", "numbers": ["3", "11"], "key": [0, 3, "3"]}
+        ]
+      }
     },
     "file": {
-      "rule": "`file` names a CSV file, saved beside the page. It is looked for as geogebraFences.files looks for a sketch (its capitals rule and the folders that never reach the site included): beside the page, then from the top of the course folder, then by its name alone in Media. The text is UTF-8, with or without the mark Excel puts first; when it is not UTF-8 it is read as Windows-1252, which is what Excel on a PC writes for a plain CSV. Commas between the cells, and quotation marks round a cell that holds one. The FIRST ROW holds the names of the columns. `column` is compared with them trimmed and exactly; the first that matches is used. A row with nothing in it is skipped; every other row must hold a number in that column. Only that column is used and shown.",
+      "rule": "`file` names a CSV file saved beside the page, and `column` the one column to use: the word at the top of it. The FIRST ROW holds the names of the columns. Only that column is used and shown.",
       "source": "page",
+      "reading": {
+        "rule": "Commas between the cells, and quotation marks round a cell that holds one. `column` is compared with the names trimmed and exactly; the first that matches is used. A row with nothing in it at all is skipped. The text is UTF-8, with or without the mark Excel puts first.",
+        "source": "writer"
+      },
+      "olderText": {"rule": "The writer's proposal: a file that is not UTF-8 is read as Windows-1252, the older way Windows saves accents, which Excel on a PC still uses for a plain CSV. Nothing is said.", "source": "writer", "awaits": "csvEncoding"},
+      "emptyCell": {"rule": "The writer's proposal: an empty cell in the column, in a row that holds something else, is notANumber and its row is named. In a survey it means a question somebody did not answer.", "source": "writer", "awaits": "emptyCell"},
+      "where": {
+        "rule": "Beside the page first, as the page says. Then from the top of the course folder, then by its name alone in Media; and an exact spelling before one that differs only in capitals. This is how geogebraFences.files looks for a sketch, with ONE difference: a file in a folder that never reaches the website (`private`, `templates`) IS found, because the file itself does not go there and a teacher may keep a survey there on purpose.",
+        "source": "writer"
+      },
       "onTheWebsite": "The file itself does not go on the website unless a page links to it (siteFiles decides, as for any file). A `file:` line is not a link.",
       "keptAndDrawnAgain": "A plot from a file is kept by its fence AND the file's bytes, so a changed file is drawn again at the next preview or deploy. The site looks a plot up by PAGE and then by fence (as geogebraFences.manifest), because the same block on two pages can name two different files beside them.",
-      "fileColumns": {"awaits": "fileColumns", "note": "How a file gives the two numbers of a point, or a name and its number, was not drawn. Until it is ruled, `file` with scatter or residuals is settingNotForThisKind, and a box plot from a file is one box."},
+      "fileColumns": {"source": "writer", "awaits": "fileColumns", "note": "How a file gives the two numbers of a point, or a name and its number, was not drawn. Until it is ruled, `file` with scatter or residuals is settingNotForThisKind, and a box plot from a file is one box."},
       "cases": [
         {"name": "the page's file", "source": "page", "text": "Student,Minutes,How\n1,12,Bus\n2,15,Bus\n3,15,Bus\n", "column": "Minutes", "numbers": ["12", "15", "15"], "problem": null},
         {"name": "Windows line endings, spaces, an empty last row", "source": "writer", "text": "Student, Minutes \r\n1, 12 \r\n2,15.5\r\n,\r\n", "column": "Minutes", "numbers": ["12", "15.5"], "problem": null},
         {"name": "a comma inside quotation marks", "source": "writer", "text": "Name,Minutes\n\"Bus, then walk\",12\n", "column": "Minutes", "numbers": ["12"], "problem": null},
         {"name": "UTF-8 with Excel's mark first", "source": "writer", "base64": "77u/RHVyw6llLEhvdwoxMixCdXMK", "column": "Durée", "numbers": ["12"], "problem": null},
-        {"name": "Windows-1252", "source": "writer", "base64": "RHVy6WUsSG93CjEyLEJ1cwo=", "column": "Durée", "numbers": ["12"], "problem": null},
+        {"name": "Windows-1252", "source": "writer", "base64": "RHVy6WUsSG93CjEyLEJ1cwo=", "column": "Durée", "numbers": ["12"], "problem": null, "awaits": "csvEncoding"},
         {"name": "no such column", "source": "writer", "text": "Student,Minutes\n1,12\n", "column": "Time", "numbers": null, "problem": {"reason": "columnNotFound", "value": "Time"}},
         {"name": "an empty file", "source": "writer", "text": "", "column": "Minutes", "numbers": null, "problem": {"reason": "columnNotFound", "value": "Minutes"}},
         {"name": "a word in the column", "source": "writer", "text": "Student,Minutes\n1,12\n2,absent\n", "column": "Minutes", "numbers": null, "problem": {"reason": "notANumber", "fileRow": 3, "value": "absent"}},
-        {"name": "a cell left empty in a row that holds others", "source": "writer", "text": "Student,Minutes\n1,12\n2,\n", "column": "Minutes", "numbers": null, "problem": {"reason": "notANumber", "fileRow": 3, "value": ""}},
+        {"name": "a cell left empty in a row that holds others", "source": "writer", "text": "Student,Minutes\n1,12\n2,\n", "column": "Minutes", "numbers": null, "problem": {"reason": "notANumber", "fileRow": 3, "value": ""}, "awaits": "emptyCell"},
         {"name": "names and no numbers", "source": "writer", "text": "Student,Minutes\n", "column": "Minutes", "numbers": null, "problem": {"reason": "noData"}}
       ],
       "whereCases": [
@@ -35830,12 +35875,14 @@
         {"name": "from the top of the course folder", "files": ["Data/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "Data/Commute Survey.csv", "found": "Data/Commute Survey.csv", "problem": null},
         {"name": "in Media by its name alone", "files": ["Media/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "Commute Survey.csv", "found": "Media/Commute Survey.csv", "problem": null},
         {"name": "capitals that differ", "files": ["Unit 1/commute survey.CSV"], "page": "Unit 1/Lesson.md", "value": "Commute Survey.csv", "found": "Unit 1/commute survey.CSV", "problem": null},
+        {"name": "in the private folder, which never reaches the website", "files": ["private/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "private/Commute Survey.csv", "found": "private/Commute Survey.csv", "problem": null},
         {"name": "not there", "files": ["Unit 2/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "Commute Survey.csv", "found": null, "problem": {"reason": "fileNotFound", "value": "Commute Survey.csv"}}
       ]
     },
     "dataLine": {
-      "rule": "Under every plot that has data, one line that opens and closes: the word `word`, closed when the page opens. It opens to a table of the numbers AS TYPED (or as in the file's column), in that order: never the median, the quartiles, the counts or the equation of the line, because those may be the question. `data: hide` in the block leaves the line out; that is the only setting for it, and it is in the block, not in Course Settings. `cases` gives the table: `header` is the labels the teacher gave and null where there is none (a table with no label at all has no header row), and a list of numbers is one cell. A normal curve has no data and so no Data line.",
+      "rule": "Under every plot that has data, one line that opens and closes: the word `word`, closed when the page opens. It opens to a table of the numbers AS TYPED (or as in the file's column), in that order: never the median, the quartiles, the counts or the equation of the line, because those may be the question. `data: hide` in the block leaves the line out; that is the only setting for it, and it is in the block, not in Course Settings. `cases` gives the table: `header` is the labels the teacher gave and null where there is none (a table with no label at all has no header row), and a list of numbers is one cell. A residual plot is the exception: its second column holds the numbers typed, which are NOT residuals, so the plot's yLabel must never stand over it; what does is residualHeading. A normal curve has no data and so no Data line.",
       "source": "page",
+      "writersPart": "Every table but the histogram's, the one the page drew.",
       "word": "Data",
       "openAtFirst": false,
       "onPaper": {"awaits": "dataOnPaper"},
@@ -35844,7 +35891,7 @@
         {"name": "hidden", "source": "page", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\ndata: hide\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "table": null},
         {"name": "two groups", "source": "writer", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\n---\nBus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\nWalking: 4, 6, 7, 9, 10, 12, 12, 15, 18", "table": {"header": [null, "Minutes"], "rows": [["Bus", "12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52"], ["Walking", "4, 6, 7, 9, 10, 12, 12, 15, 18"]]}},
         {"name": "points", "source": "writer", "body": "type: scatter\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "table": {"header": ["Hours of study", "Mark"], "rows": [["1", "52"], ["2", "58"], ["3", "59"], ["5", "68"], ["7", "70"], ["9", "83"]]}},
-        {"name": "a residual plot shows the points typed, not the residuals", "source": "writer", "body": "type: residuals\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Residual\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "table": {"header": ["Hours of study", "Residual"], "rows": [["1", "52"], ["2", "58"], ["3", "59"], ["5", "68"], ["7", "70"], ["9", "83"]]}},
+        {"name": "a residual plot: the points typed, and never “Residual” over them", "source": "writer", "awaits": "residualHeading", "body": "type: residuals\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Residual\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "table": {"header": ["Hours of study", null], "rows": [["1", "52"], ["2", "58"], ["3", "59"], ["5", "68"], ["7", "70"], ["9", "83"]]}},
         {"name": "no labels, not in order, as typed", "source": "writer", "body": "type: dotplot\n---\n3, 1.50, 2", "table": {"header": [null], "rows": [["3, 1.50, 2"]]}}
       ]
     },
@@ -35878,6 +35925,12 @@
       {"id": "polygonSetting", "line": "The one more line that turns a histogram into a frequency polygon: the page says there is one and does not show it."},
       {"id": "fileColumns", "line": "How a CSV file gives two columns for a scatter plot, and the groups for box plots side by side."},
       {"id": "stemleafKey", "line": "Under a stem-and-leaf plot, “1 | 2 means 12 minutes”: where the word “minutes” comes from, and what the key says without it."},
+      {"id": "noInterval", "line": "A histogram with no interval: line: may Plantoir choose the width of the bars (at most ten bars), or must the teacher give one?"},
+      {"id": "bestFitEnds", "line": "The line of best fit: a little past the points at both ends, as the page drew it, or from the first point to the last?"},
+      {"id": "residualHeading", "line": "What stands over the second column in a residual plot's Data table: it holds the marks typed, not the residuals."},
+      {"id": "emptyCell", "line": "A survey with an empty cell in the column used: leave that student out, or draw nothing and name the row?"},
+      {"id": "csvEncoding", "line": "A CSV file whose accents were saved the older Windows way: may Plantoir read it and say nothing?"},
+      {"id": "altSetting", "line": "An alt: line in the block, for what a screen reader says: it is in the recommendation and was not on the page."},
       {"id": "dataOnPaper", "line": "Whether the closed Data line is left out when a page is printed."}
     ]
   },
