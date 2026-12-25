@@ -72,6 +72,7 @@ Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth
 
 - First run of those two: 41 tests, 7 assertion failures, all in the new class. One was a real fault: the version kept was matched to its page by file address, which differed, so the Also kept row was missing and Show in Finder selected the page alone. It is now matched by its place in the working folder. The other was the test's own page, which was no linked page.
 - After that: those two and the 14 classes nearest to what was touched, 294 tests, 0 failures. Then the assistant's own (`AssistToolRunnerTests`, `AssistScenarioTests`): 154 tests, 0 failures.
+- With the tree merged in again: all of those, 223-A's two classes, `RollOverFromTheMenuSafetyTests` and `DataRaceOptOutTripwireTests`, 463 tests, 0 failures.
 - **Must-fail rows:** 17, in `vm-tools/guest/223-f-mustfail.json`, for `mac-proof.py`. Written, not run: none has been seen red.
 - `testPlantoirsOwnTryKeepsNothingUnsaid` waits 300 ms on purpose, as `ChangeLeftPartWayTests` does: some fifteen tries are made in it, and none may act.
 - Not measured: the whole suite, and the alerts and banner by eye (no picture was taken).
