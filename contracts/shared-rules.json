@@ -2395,8 +2395,7 @@
     "coverageMapNotes": {
       "rule": "#1070, ruling 233.7: the sentence that says where a connection is, under What counts on the map's page, is one sentence for EVERY course, whichever form its connections take. The rest of the explanation stays as it is, and it is on the page only when the course's settings ask for it (include_coverage_notes).",
       "whatCounts": "A page addresses an expectation when it **transcludes** it — when the expectation's own wording appears in the page's *Curriculum connection*. That is the deliberate form.",
-      "writtenBy": "scripts/build_site.py, COVERAGE_NOTES, wrapped over lines there as any Markdown paragraph. Neither app writes it.",
-      "owed": "Not built yet: the build still says `appears on the page, under a *Curriculum connection* heading`. The shared piece that changes it adds the test, in scripts/test_coverage_maps.py."
+      "writtenBy": "scripts/build_site.py, COVERAGE_NOTES, wrapped over lines there as any Markdown paragraph. Neither app writes it."
     },
     "coverageMapOrder": {
       "rule": "How a coverage map lays out its codes. Each code sits in a column: a letter-first code under its letter, UPPER-CASED (b2.3 is column B); a skill under its number (1.A is column 1); a learning objective under its prefix (CRD-1.A is column CRD). Columns: letters alphabetically, then skill numbers in number order, then learning-objective prefixes alphabetically. Within a column: by number, then by the part after the dot (A2.1 before A10.1; CRD-2.A before CRD-10.A). Only letter-first codes have an overall expectation (B2 for b2.3), and so chips.",

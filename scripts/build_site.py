@@ -9965,8 +9965,8 @@ COVERAGE_PAGE_TITLE = "Curriculum Coverage"
 COVERAGE_NOTES = """## What counts
 
 A page addresses an expectation when it **transcludes** it — when the
-expectation's own wording appears on the page, under a *Curriculum
-connection* heading. That is the deliberate form.
+expectation's own wording appears in the page's *Curriculum
+connection*. That is the deliberate form.
 
 A passing mention in prose does not count. A concept page can discuss an
 idea, and even link to the expectation behind it in a sentence, without
