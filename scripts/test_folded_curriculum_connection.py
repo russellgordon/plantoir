@@ -115,7 +115,8 @@ class PageLines:
         return (heading is not None and not self.hidden[index]) or self.is_box(index)
 
     def end_of_section(self, index: int) -> int:
-        """Just past the last line under the heading at `index` that is not empty."""
+        """Just past the last line under the heading at `index` that is not empty.
+        A smaller heading does not end it here: that is `owed` (aSmallerHeading)."""
         end = index + 1
         while end < len(self.lines) and not self.ends_a_connection(end):
             end += 1
@@ -130,6 +131,14 @@ class PageLines:
         return end
 
 
+def stands_under_a_quote(lines: list) -> bool:
+    """The last of `lines`, passing over every line of one space, is in a quote or a box."""
+    index = len(lines) - 1
+    while index >= 0 and without_line_end(lines[index]) == " ":
+        index -= 1
+    return index >= 0 and lines[index].startswith(">")
+
+
 def in_a_box(text: str) -> str:
     """The page with every connection listed in full folded into a box."""
     page = PageLines(text)
@@ -142,7 +151,7 @@ def in_a_box(text: str) -> str:
             index += 1
             continue
         carriage_return = "\r" if line.endswith("\r") else ""
-        if result and result[-1].startswith(">"):
+        if stands_under_a_quote(result):
             result.append(" " + carriage_return)
         result.append(BOX + line[len(HEADING):])
         end = page.end_of_section(index)
@@ -167,7 +176,8 @@ def in_full(text: str) -> str:
             result.append(line)
             index += 1
             continue
-        if len(result) > 1 and without_line_end(result[-1]) == " " and result[-2].startswith(">"):
+        above = page.lines[:index]
+        if above and without_line_end(above[-1]) == " " and stands_under_a_quote(above):
             result.pop()
         result.append(HEADING + line[len(BOX):])
         end = page.end_of_box(index)
@@ -193,6 +203,7 @@ def is_class_page(path: str, class_folders: list) -> bool:
 def with_expectations(text: str, codes: list, form: str) -> str:
     """The page with these expectations added, as `assistant.rule` says."""
     page = PageLines(text)
+    carriage_return = "\r" if "\r\n" in text else ""
     embeds = [f"![[{code}]]" for code in codes]
     for index in range(len(page.lines)):
         if page.is_heading(index):
@@ -201,10 +212,21 @@ def with_expectations(text: str, codes: list, form: str) -> str:
             end, prefix = page.end_of_box(index), "> "
         else:
             continue
-        added = [line for embed in embeds for line in (prefix.rstrip(), prefix + embed)]
-        return "\n".join(page.lines[:end] + added + page.lines[end:])
-    listed = f"{START}\n{HEADING}\n\n" + "\n\n".join(embeds) + f"\n{END}\n"
-    return text.rstrip() + "\n\n" + (in_a_box(listed) if form == "folded" else listed)
+        before, after = page.lines[:end], page.lines[end:]
+        added = [line + carriage_return for embed in embeds for line in (prefix.rstrip(), prefix + embed)]
+        if not after:
+            # The page's last line has no line end, and the new last line gets none.
+            before[-1] += carriage_return
+            added[-1] = without_line_end(added[-1])
+        return "\n".join(before + added + after)
+    line_end = carriage_return + "\n"
+    new = f"{START}\n{HEADING}\n\n" + "\n\n".join(embeds) + f"\n{END}\n"
+    new = (in_a_box(new) if form == "folded" else new).replace("\n", line_end)
+    for index, line in enumerate(page.lines):
+        if line.lower().startswith("## things to do"):
+            start = sum(len(earlier) + 1 for earlier in page.lines[:index])
+            return text[:start] + new + line_end + text[start:]
+    return text.rstrip() + line_end + line_end + new
 
 
 def counts(root: Path, curriculum_folder: str, class_folders: list, graded: list):
@@ -473,6 +495,30 @@ class TheAssistantTests(unittest.TestCase):
             with self.subTest(path=case["path"]):
                 self.assertEqual(is_class_page(case["path"], case["classFolders"]), case["refused"])
         self.assertEqual({case["refused"] for case in pages}, {True, False})
+
+
+class TheRuledWordsTests(unittest.TestCase):
+    """What the teacher approved, typed here a second time, so that a sentence
+    cannot be changed in the contract by accident. Only a new ruling changes one."""
+
+    def test_each_is_as_it_was_ruled(self):
+        settings = forms()["courseSettings"]
+        self.assertEqual(settings["label"], "Curriculum connections")  # 92
+        self.assertEqual(settings["buttons"],  # 92, 93
+                         {"listed": "Listed in full", "folded": "Folded into a box"})
+        self.assertEqual(settings["information"],  # 94
+                         "Each page's curriculum connection lists the expectations it addresses. Plantoir builds "
+                         "the course's curriculum map from these, so the section stays on every page. This setting "
+                         "changes only how it looks.")
+        self.assertEqual(forms()["courseChange"]["message"]["titles"],  # 231.1
+                         {"folded": "The curriculum connections were not folded into a box.",
+                          "listed": "The curriculum connections were not listed in full."})
+        self.assertEqual(forms()["assistant"]["onAClassPage"],  # 145
+                         "Curriculum connections go on the activities a class page links to, not on the class page "
+                         "itself, so nothing was added.")
+        self.assertEqual(contracts.section("shared-rules", "curriculumRules", "coverageMapNotes")["whatCounts"],  # 233.7
+                         "A page addresses an expectation when it **transcludes** it — when the expectation's own "
+                         "wording appears in the page's *Curriculum connection*. That is the deliberate form.")
 
 
 class WhatIsOwedTests(unittest.TestCase):
