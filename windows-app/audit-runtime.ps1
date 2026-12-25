@@ -16,7 +16,7 @@ lockfile, output that is not JSON). Exit 2: SKIPPED, the advisory database
 did not answer - and then no tree counts as audited until every tree can be,
 never a pass.
 
-The five trees, as npmAudit.trees[].windowsRuntime names them:
+The six trees, as npmAudit.trees[].windowsRuntime names them:
   quartz, tikz-engine   their own lockfiles, `npm audit --package-lock-only`.
   wrangler              the lockfile npm wrote beside its prefix install
                         (runtime\wrangler\package-lock.json). NOT verify.sh's

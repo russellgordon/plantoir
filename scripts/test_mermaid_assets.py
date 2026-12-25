@@ -238,10 +238,20 @@ class PublishedPolicyTests(Workspace):
         shutil.copyfile(self.vendor / "mermaid" / "mermaid.min.js", public / "static" / "mermaid" / "mermaid.min.js")
         self.path = self.folder / "mermaid.inline.ts"
         self.path.write_text(MERMAID_TS_V450, encoding="utf-8")
+
+        def hosts_the_page_loads_from():
+            # Quartz strips comments when it bundles a page's scripts, and the
+            # policy's reader does not see an import whose address follows
+            # one, so the comment inside the import goes here too.
+            script = self.path.read_text(encoding="utf-8").replace("    // @ts-ignore\n", "")
+            (public / "index.html").write_text(
+                '<script type="module">' + script + "</script>", encoding="utf-8")
+            return netlify_badge._collect_inline_script_policy(public)[1]
+
+        # Stock Quartz does name a host, so an empty answer below means something.
+        self.assertEqual(hosts_the_page_loads_from(), ["https://cdnjs.cloudflare.com"])
         build_site.patch_mermaid_local(self.path, printer=self.said.append)
-        (public / "index.html").write_text(
-            '<script type="module">' + self.path.read_text(encoding="utf-8") + "</script>", encoding="utf-8")
-        self.assertEqual(netlify_badge._collect_inline_script_policy(public)[1], [])
+        self.assertEqual(hosts_the_page_loads_from(), [])
 
 
 class PinTests(unittest.TestCase):
