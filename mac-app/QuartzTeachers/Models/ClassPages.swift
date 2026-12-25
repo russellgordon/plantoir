@@ -422,7 +422,7 @@ enum ClassPages {
         date is what puts them in order under All Classes, so a new page needs
         one of its own.
 
-        This page is unpublished. Write it, then publish it when it is ready.
+        \(AssistWording.newClassPageNote)
         Delete this comment when you do — comments never reach the site either.
         %%
 
@@ -463,7 +463,7 @@ enum ClassPages {
         The `created:` date is what puts them in order under \(folderName), so a
         new page needs one of its own.
 
-        This page is unpublished. Write it, then publish it when it is ready.
+        \(AssistWording.newClassPageNote)
         Delete this comment when you do — comments never reach the site either.
         %%
 

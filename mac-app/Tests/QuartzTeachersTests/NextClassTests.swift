@@ -348,7 +348,7 @@ final class NextClassTests: XCTestCase {
         ))
         XCTAssertTrue(planned.shouldContinue, "A plan is a read.")
         XCTAssertTrue(planned.detail.contains("Unit 1, Day 2  (2026-09-10 Thursday)"))
-        XCTAssertTrue(planned.detail.contains("unpublished"))
+        XCTAssertTrue(planned.detail.contains(AssistWording.addClassesPlanNewPagesAreHidden(count: 1)))
         XCTAssertTrue(planned.detail.contains("Nothing has been changed."))
 
         XCTAssertEqual(pageCount(in: made.course), 1, "Planning wrote no page")

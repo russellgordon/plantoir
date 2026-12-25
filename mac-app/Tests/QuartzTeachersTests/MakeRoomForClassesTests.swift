@@ -122,6 +122,30 @@ final class MakeRoomForClassesTests: XCTestCase {
         }
     }
 
+    /// Ruling 222.16: an assistant that duplicates a class, and makes room
+    /// for the copy, says once that the copy is hidden. The words are the
+    /// ruling's own, whole.
+    /// MUST FAIL with Make Room's "The new page is hidden until you publish
+    /// it." back in the answer.
+    @MainActor
+    func testACopyThatMadeRoomSaysItIsHiddenOnce() async throws {
+        let made = try AssistFixture.makeRunner()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        try seedAUnit(in: made.course)
+
+        let said: String = await run(
+            made.runner, "add_next_class",
+            ["course": "ICS3U", "section": 1, "duplicate": "Unit 1, Day 1"]
+        )
+
+        XCTAssertTrue(said.contains(
+            "” was copied to “Unit 1, Day 2”, dated 2026-09-10. It is hidden, so nothing changed on the site "
+            + "— write it, then publish when it is ready.\n\nMade room for 1 class at Unit 1, Day 2. Renamed "
+        ), said)
+        XCTAssertTrue(said.contains(". " + AssistWording.lookTheSectionOverBeforePublishing), said)
+        XCTAssertEqual(times("hidden", in: said), 1, said)
+    }
+
     /// The undo caveat is said whenever other classes moved.
     ///
     /// Taking this back page by page would leave a section half-renumbered —

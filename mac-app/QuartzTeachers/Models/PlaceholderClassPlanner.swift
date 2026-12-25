@@ -215,9 +215,8 @@ enum PlaceholderClassPlanner {
             if written.count > 1 {
                 dated += " to \(written[written.count - 1].date.text)"
             }
-            let they: String = written.count == 1 ? "It is" : "They are"
-            let them: String = written.count == 1 ? "it" : "them"
-            message = "Created \(written.count) class page\(written.count == 1 ? "" : "s") in \(plan.whereTheyGo), \(dated). \(they) unpublished, so nothing changed on the site — write \(them), then publish when \(written.count == 1 ? "it is" : "they are") ready."
+            message = "Created \(written.count) class page\(written.count == 1 ? "" : "s") in \(plan.whereTheyGo), \(dated). "
+                + AssistWording.addedClassesNewPagesAreHidden(count: written.count)
         }
         if !appearedInBetween.isEmpty {
             message += " \(SectionTimetableStore.list(appearedInBetween)) appeared while you were deciding and \(appearedInBetween.count == 1 ? "was" : "were") left exactly as \(appearedInBetween.count == 1 ? "it is" : "they are")."
@@ -353,7 +352,7 @@ struct PlaceholderClassPlan {
         lines.append("")
         // Said plainly, because it is the difference between a teacher seeing
         // their new pages in the preview and wondering where they went.
-        lines.append("They start unpublished, so they stay off the site until you publish them — write them first, publish when they are ready.")
+        lines.append(AssistWording.addClassesPlanNewPagesAreHidden(count: classes.count))
         if sharingTheLastDay > 0 {
             // Said out loud, because a date shared with another class is the
             // one thing on this list a teacher has to go and fix.
@@ -390,5 +389,35 @@ struct PlaceholderClassPlan {
         self.spareDatesLeft = spareDatesLeft
         self.sharingTheLastDay = sharingTheLastDay
         self.timetableSource = timetableSource
+    }
+}
+
+/// What adding class pages says of a new page (ruling 222.5): it is hidden
+/// from students until the teacher publishes it. In the contract as
+/// `assist-wording.json`.
+nonisolated extension AssistWording {
+
+    // MARK: - Stored properties
+
+    /// The line inside the note every new class page carries.
+    static let newClassPageNote: String =
+        "This page is hidden from students. Write it, then publish it when it is ready."
+
+    // MARK: - Functions
+
+    /// The plan's line, before the pages are added.
+    static func addClassesPlanNewPagesAreHidden(count: Int) -> String {
+        if count == 1 {
+            return "It starts hidden, so students do not see it until you publish it."
+        }
+        return "They start hidden, so students do not see them until you publish them."
+    }
+
+    /// The same, once they are added.
+    static func addedClassesNewPagesAreHidden(count: Int) -> String {
+        if count == 1 {
+            return "It is hidden, so nothing changed on the site. Write it, then publish it when it is ready."
+        }
+        return "They are hidden, so nothing changed on the site. Write them, then publish them when they are ready."
     }
 }

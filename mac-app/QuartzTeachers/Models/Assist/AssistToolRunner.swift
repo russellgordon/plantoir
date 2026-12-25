@@ -4684,7 +4684,7 @@ final class AssistToolRunner {
         let outcome: ClassChangeOutcome
         do {
             outcome = try await ClassInsertionPlanner.apply(
-                request.plan, in: request.located.course, into: duplicateStep
+                request.plan, in: request.located.course, into: duplicateStep, forACopy: true
             )
         } catch {
             return refusedWhenTheSaveStopped(
