@@ -123,6 +123,25 @@ final class HeadlessDeployAnswersTests: XCTestCase {
         )
     }
 
+    /// A front page left behind is put right before the site is built, with
+    /// no window as from one (#1175, ruling 230.1).
+    func testAHeadlessDeployPutsAFrontPageLeftBehindRightFirst() async throws {
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", date: "2026-09-08", body: "Body.", in: course)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", date: "2026-09-10", body: "Body.", in: course)
+        let frontPage: URL = SectionIndexPointer.indexURL(forSection: 1, in: course)
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\n![[Unit 1, Day 1]]\n"
+            .write(to: frontPage, atomically: true, encoding: .utf8)
+        XCTAssertTrue(FrontPageLeftBehind.remember(refusedWith: "Unit 1, Day 1", forSection: 1, in: course))
+        let built: URL = root.appendingPathComponent("front-page-built.md")
+        try "#!/bin/bash\ncp \"\(frontPage.path)\" \"\(built.path)\"\nexit 0\n"
+            .write(to: root.appendingPathComponent("preview.sh"), atomically: true, encoding: .utf8)
+
+        let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
+        _ = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
+        XCTAssertTrue(try String(contentsOf: built, encoding: .utf8).contains("![[Unit 1, Day 2]]"))
+        XCTAssertNil(FrontPageLeftBehind.refusedWith(courseDirectory: course.directoryURL, section: 1))
+    }
+
     /// A headless rebuild the launcher REFUSED because the section was still
     /// being deployed (#471) says the launcher's own line — read off the
     /// real runner's output, as the window reads it — and never points at a
