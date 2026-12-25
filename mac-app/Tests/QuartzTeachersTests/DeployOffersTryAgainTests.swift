@@ -210,6 +210,22 @@ final class DeployOffersTryAgainTests: XCTestCase {
         return places
     }
 
+    /// The keys of the changes on the Undo list, the first made first.
+    private func changesOnTheUndoList() throws -> [String] {
+        var records: [UndoStepRecord] = []
+        for (_, record) in try UndoJournalLocation.theOneListOfATest().read().records where record.phase == .done {
+            records.append(record)
+        }
+        records.sort { (first: UndoStepRecord, second: UndoStepRecord) -> Bool in
+            return first.step.seq < second.step.seq
+        }
+        var keys: [String] = []
+        for record in records {
+            keys.append(record.step.action?.key ?? "")
+        }
+        return keys
+    }
+
     /// Each line the trail has for the question, from its dash on.
     private func askedLines() -> [String] {
         var lines: [String] = []
@@ -264,6 +280,9 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertFalse(try isHidden("Unit 2, Day 5", in: made), "a class left ticked was hidden")
         XCTAssertEqual(kept(in: made), [DeployOffersTryAgainTests.dayFive])
         XCTAssertEqual(askedLines(), ["2 flagged, 1 hidden, 1 kept published"])
+        // Undo takes back the keeping first, then the hide: Help says so
+        // (`later-classes.md`).
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "keepClassesDatedLater"])
         XCTAssertTrue(asking.verbs.toolRunner.previewFollowsAChange)
     }
 
@@ -374,6 +393,30 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertNil(asking.model.stoppedChange)
         await shown.settle()
         XCTAssertNil(shown.sheet?.attachedSheet, "an alert over the table")
+        XCTAssertEqual(shown.tables().first?.numberOfRows, 2)
+    }
+
+    /// One class unticked, and the page only it links to: the class is named
+    /// over the table of both, since there is no "some" of one class.
+    func testOneClassWithItsLinkedPageIsNamedOverTheTable() async throws {
+        let made: AssistFixture.Made = try aSection()
+        try AssistFixture.write(
+            page: "Unit 2, Day 6", publish: "true", date: "2026-09-14", body: "See [[Notes]].", in: made.course
+        )
+        try "---\ntitle: Notes\npublish: true\n---\nNotes.\n".write(
+            to: made.course.directoryURL.appendingPathComponent("Concepts/Notes.md"), atomically: true, encoding: .utf8
+        )
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        let shown: SheetHost = sheet(of: asking)
+        StartOfYearLeftPartWayTests.Door([
+            "fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true,
+        ]).shut()
+        await asking.hide()
+        StartOfYearLeftPartWayTests.Door.open()
+        let left: ChangeLeftPartWay = try XCTUnwrap(asking.model.leftPartWay, "no table: \(asking.model.stage)")
+        XCTAssertEqual(left.title, "Plantoir could not finish hiding “Unit 2, Day 6”.")
+        XCTAssertEqual(asking.answers, [.cancelled])
+        await shown.settle()
         XCTAssertEqual(shown.tables().first?.numberOfRows, 2)
     }
 

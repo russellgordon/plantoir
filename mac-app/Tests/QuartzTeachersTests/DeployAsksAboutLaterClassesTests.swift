@@ -90,6 +90,13 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         XCTAssertTrue(again.contains(
             "if model.answerAtDeploy != nil {\n            answerAtDeploy(model, isTryingAgain: theSaveStopped)"
         ), "Try Again does not hide the classes")
+        XCTAssertTrue(again.contains(
+            "if model.kind == .laterClassesAtDeploy {\n            hideAgainWithTheDeployOver(model, isTryingAgain: theSaveStopped)"
+        ), "Try Again after the table only closes the sheet")
+        let step: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/ChangeLeftPartWayStep.swift"
+        ))
+        XCTAssertFalse(step.contains("answerAtDeploy"), "a second way to cancel, which writes no line")
         let cancel: String = try DeployAsksAboutLaterClassesTests.body(of: "    func cancelVerbSheet(", in: verbs)
         XCTAssertTrue(cancel.contains("model.cancelTheDeploy()"))
         let ask: String = try DeployAsksAboutLaterClassesTests.body(of: "    func askAboutClassesDatedLater(route: String", in: verbs)
