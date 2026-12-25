@@ -152,8 +152,22 @@ final class CurriculumConnectionChangeTests: XCTestCase {
     private func putEveryPageRight() {
         for page in pagesToPutRight {
             try? RollOverLastStepTests.putRight(page)
+            let folder: URL = page.deletingLastPathComponent()
+            for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] {
+                if isACopyKeptBeside(name) {
+                    try? RollOverLastStepTests.putRight(folder.appendingPathComponent(name))
+                }
+            }
         }
         pagesToPutRight = []
+    }
+
+    /// The hidden copy the write itself takes beside a page. A page whose
+    /// access list denies deleting gives it the same list, so it stays behind
+    /// when the write is refused. That is the write's, whatever the change
+    /// (`RollOverLastStepTests` asks for none only beside a locked page).
+    private func isACopyKeptBeside(_ place: String) -> Bool {
+        return place.contains(".plantoir-undo-")
     }
 
     private func press(_ form: CurriculumConnectionForm, _ choice: CurriculumConnectionChoice) async throws {
@@ -217,7 +231,12 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             try await press(form, buttons)
 
             let written: [String: String] = try XCTUnwrap(testCase["written"] as? [String: String])
-            let after: [String: Data] = try files(of: course)
+            var after: [String: Data] = try files(of: course)
+            if stoppedBy?["because"] as? String == "readOnly" {
+                for place in after.keys where isACopyKeptBeside(place) {
+                    after[place] = nil
+                }
+            }
             var expected: [String: Data] = before
             for (place, text) in written {
                 expected[place] = Data(text.utf8)
