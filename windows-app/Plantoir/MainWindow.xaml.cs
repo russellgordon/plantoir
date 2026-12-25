@@ -2045,7 +2045,7 @@ public sealed partial class MainWindow : Window
     /// to do (the mac's own archived and
     /// backup panes, `Restore…` prominent and `Delete …` plain).
     /// </summary>
-    private static UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
+    private UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
                                         bool actionEnabled = true, Action<Button>? actionMade = null, bool secondEnabled = true,
                                         IReadOnlyList<(string Label, string Value)>? facts = null)
@@ -2088,7 +2088,7 @@ public sealed partial class MainWindow : Window
                 Margin = new Thickness(0, 8, 0, 0),
                 IsEnabled = actionEnabled,
             };
-            button.Click += (_, _) => action();
+            button.Click += (_, _) => WhenTheFolderIsThere(action);   // every one needs it (#1068, ruling 225.5)
             actionMade?.Invoke(button);
             if (secondLabel is not null && secondAction is not null)
             {
@@ -2101,7 +2101,7 @@ public sealed partial class MainWindow : Window
                 };
                 button.Margin = new Thickness(0);
                 var second = new Button { Content = secondLabel, IsEnabled = secondEnabled };
-                second.Click += (_, _) => secondAction();
+                second.Click += (_, _) => WhenTheFolderIsThere(secondAction);
                 row.Children.Add(button);
                 row.Children.Add(second);
                 panel.Children.Add(row);

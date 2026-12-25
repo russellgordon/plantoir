@@ -57,6 +57,7 @@ public sealed partial class WorkspacePickerView : UserControl
 
     private async void Initialize_Click(object sender, RoutedEventArgs e)
     {
+        if (!await _window.TheFolderIsThereAsync() || _isSettingUp) return;   // #1068, ruling 225.5; a second press while the disk was asked
         _isSettingUp = true;
         ShowWhetherTheFolderIsThere();
         ChooseButton.IsEnabled = false;

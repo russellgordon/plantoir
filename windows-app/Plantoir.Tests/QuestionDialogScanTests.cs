@@ -335,6 +335,7 @@ public class QuestionDialogScanTests
         ["stopADeployOrShare"] = ("Views/TaskProgressView.xaml.cs", "AskBeforeStoppingAsync(StopQuestionAsking asking"),
         ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
         ["backupStoppedAChange"] = ("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped("),   // Get Ready and the links checklist say it in their own dialogs (AStepThatReportsAProblemHasNoSymbol)
+        ["commandNeedsTheFolder"] = ("Views/FolderAwayDialog.cs", "internal static ContentDialog Make("),   // the Section menu's open dialog says it as a step (AStepThatReportsAProblemHasNoSymbol)
         ["replaceStoppedByAFullDisk"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
     };
 
@@ -475,6 +476,8 @@ public class QuestionDialogScanTests
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheBackupStopped(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
+    [InlineData("Views/FolderAwayDialog.cs", "internal static StackPanel Body(", "Text = away.Paragraphs[index]")]
     [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(dialog, kept);")]

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Core.Assist;
 
@@ -167,6 +168,17 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
 
     /// <summary>What <see cref="AnotherProgramChangedAPageKey"/> carried, or null.</summary>
     public AnotherProgramChangedAPage? AnotherProgramChangedAPage { get; init; }
+
+    /// <summary>
+    /// The working folder was away when the call ended, so what it says of the
+    /// course is not to be said (#1068, ruling 225.5). Set by <see cref="SectionVerbs"/>
+    /// alone, for the menus' functions; never sent by a server.
+    /// </summary>
+    public FolderThatIsAway? FolderAway { get; init; }
+
+    /// <summary>Whether the answer already says what stopped the change, in its own message.</summary>
+    internal bool SaysWhatStoppedIt => RollOverStoppedAt is not null || BackupStopped is not null || SaveStopped is not null
+                                       || LeftPartWay is not null || AnotherProgramChangedAPage is not null || ShownInTheWindow;
 
     /// <summary>How many changes the server's undo list holds after the call (<see cref="AssistWorkspace.ChangesToUndoKey"/>); null when not told.</summary>
     public int? ChangesToUndo { get; init; }

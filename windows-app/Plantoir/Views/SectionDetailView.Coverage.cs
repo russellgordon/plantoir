@@ -242,6 +242,8 @@ public sealed partial class SectionDetailView
     private async void MakeTheMapAgain()
     {
         if (_isTornDown || !IsLoaded || _window.Workspace.WorkspacePath is not { } folder) return;
+        // Before the preview is stopped, which could not be started again (#1068, ruling 225.5).
+        if (!await _window.TheFolderIsThereAsync() || _isTornDown || !IsLoaded) return;
         bool APreviewIsUp() => _lease is not null || _previewRunner.IsRunning;
         bool restarts = APreviewIsUp();
         try
@@ -346,6 +348,11 @@ public sealed partial class SectionDetailView
     /// greyed Open in Obsidian does: the page is not gone from the course.
     /// </summary>
     private void OpenTheCode(CoverageLink link)
+    {
+        if (!_isTornDown && !TheFolderIsAway) _window.WhenTheFolderIsThere(() => OpenTheCodeNow(link));
+    }
+
+    private void OpenTheCodeNow(CoverageLink link)
     {
         if (_isTornDown || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
         if (!FolderActions.ObsidianIsInstalled)

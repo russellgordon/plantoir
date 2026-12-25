@@ -1464,7 +1464,7 @@ public sealed partial class CourseSettingsView : UserControl
         AutomationProperties.SetAutomationId(renameUnitWord, "renameUnitWordButton");
         // Greyed by its own press, it keeps the keyboard, which its dialogs then give back to it.
         renameUnitWord.AllowFocusWhenDisabled = true;
-        renameUnitWord.Click += (_, _) => _ = RenameTheUnitWord();
+        renameUnitWord.Click += (_, _) => _window.WhenTheFolderIsThere(() => _ = RenameTheUnitWord());
         var unitWordRow = new StackPanel { Orientation = Orientation.Horizontal };
         unitWordRow.Children.Add(unitWord);
         unitWordRow.Children.Add(renameUnitWord);
@@ -1658,7 +1658,7 @@ public sealed partial class CourseSettingsView : UserControl
             name => { RecordReInclusion(CourseConfiguration.SharedScope, "folder", name); CreateFolderForNewEntry(name, FolderScope.Shared); },
             name => ItemProtectionRule.For(name, ItemList.SharedFolders, Protection()),
             (name, reason) => RecordRemovalBlocked("the shared folders", name, reason),
-            name => _ = OpenRenameFolderDialog(name, FolderScope.Shared),
+            name => _window.WhenTheFolderIsThere(() => _ = OpenRenameFolderDialog(name, FolderScope.Shared)),
             name => ItemProtectionRule.For(name, ItemList.SharedFolders, ProtectionWhenActedOn()),
             renameCanBeUsed: () => !TheFolderIsAway,
             givesRenameLook: look => _lookSharedFolders = look));
@@ -1674,7 +1674,7 @@ public sealed partial class CourseSettingsView : UserControl
             name => { RecordReInclusion(CourseConfiguration.PerSectionScope, "folder", name); CreateFolderForNewEntry(name, FolderScope.PerSection); },
             name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, Protection()),
             (name, reason) => RecordRemovalBlocked("the per-section folders", name, reason),
-            name => _ = OpenRenameFolderDialog(name, FolderScope.PerSection),
+            name => _window.WhenTheFolderIsThere(() => _ = OpenRenameFolderDialog(name, FolderScope.PerSection)),
             name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, ProtectionWhenActedOn()),
             renameCanBeUsed: () => !TheFolderIsAway,
             givesRenameLook: look => _lookPerSectionFolders = look));
@@ -1695,7 +1695,7 @@ public sealed partial class CourseSettingsView : UserControl
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(howITeachButton, "howITeachButton");
         var howITeachProblem = FormBuilders.WarningCaption("");
         howITeachProblem.Visibility = Visibility.Collapsed;
-        howITeachButton.Click += (_, _) =>
+        howITeachButton.Click += (_, _) => _window.WhenTheFolderIsThere(() =>
         {
             var (outcome, page, problem) = HowITeachSettingsRow.Press(_course.DirectoryPath, _course.Code);
             howITeachProblem.Text = problem ?? "";
@@ -1706,7 +1706,7 @@ public sealed partial class CourseSettingsView : UserControl
             // agrees to close Obsidian.
             if (page is not null)
                 _window.SidebarPane.OpenHowITeachPageInObsidian(_course, page);
-        };
+        });
         _howITeachButton = howITeachButton;
         howITeachButton.IsEnabled = !TheFolderIsAway;   // #1068, ruling 225.5
         howITeachRow.Children.RemoveAt(1);
@@ -2355,6 +2355,7 @@ public sealed partial class CourseSettingsView : UserControl
         // Asked again before anything is stopped (#1068): a preview that is up
         // could not be started again from a folder that is not there.
         if (TheFolderIsAway) return;
+        if (!await _window.TheFolderIsThereAsync()) return;
         var open = _strip.OlderAmong(OpenPreviewsOfThisCourse());
         if (open.Count == 0)
         {
@@ -2407,5 +2408,5 @@ public sealed partial class CourseSettingsView : UserControl
 
     /// <summary>The one Obsidian route (#488), as every row and menu item takes it.</summary>
     private void Obsidian_Click(object sender, RoutedEventArgs e) =>
-        _ = _window.SidebarPane.OpenInObsidian(_course, null);
+        _window.WhenTheFolderIsThere(() => _ = _window.SidebarPane.OpenInObsidian(_course, null));
 }

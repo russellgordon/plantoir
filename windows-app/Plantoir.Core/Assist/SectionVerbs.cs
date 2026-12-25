@@ -277,6 +277,19 @@ public sealed class SectionVerbs : IAsyncDisposable
                                                 Action<string>? progress = null, bool previewFollows = true,
                                                 bool tryingAgain = false)
     {
+        (AssistToolAnswer answer, bool wasCarriedOut) =
+            await PerformIt(call, item, course, section, menu, counts, cancellation, progress, previewFollows, tryingAgain);
+        // The folder may have gone since the press: what an empty folder made the
+        // call say of the course is not said, nor is a plan read from it (#1068, ruling 225.5).
+        if (wasCarriedOut || answer.SaysWhatStoppedIt) return answer;
+        return await FolderThatIsAway.LookAsync(_folder) is { } away ? answer with { FolderAway = away } : answer;
+    }
+
+    /// <summary><see cref="Perform"/>'s call, and whether it changed something.</summary>
+    private async Task<(AssistToolAnswer Answer, bool WasCarriedOut)> PerformIt(JsonObject call, string item, string course, int section,
+                                                SubjectMenuLayout.Menu? menu, string? counts, CancellationToken cancellation,
+                                                Action<string>? progress, bool previewFollows, bool tryingAgain)
+    {
         string name = call["function"]?["name"]?.GetValue<string>() ?? "";
         bool writes = AssistToolRunner.IsWriteTool(name);
         await _oneAtATime.WaitAsync(cancellation);
@@ -299,7 +312,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                     if (_server is not null) _changesToUndo = before = 0;
                 }
                 var server = _server ?? (needsTheServer ? null : NoServer.Instance);
-                if (server is null) return AssistToolAnswer.Same(CouldNotBeDone);
+                if (server is null) return (AssistToolAnswer.Same(CouldNotBeDone), false);
                 var runner = _runnerFor(course, section, progress is null ? server : new Relaying(server, progress));
                 runner.PreviewFollowsAChange = previewFollows;
                 if (server is IHearsTheMenu hears)
@@ -326,13 +339,13 @@ public sealed class SectionVerbs : IAsyncDisposable
                 await ForgetTheServer();
                 ActivityTrail.Note(ActivityTrail.Event.RanFromAMenu,
                     $"{item} — could not be done: {error.Message}", course, section);
-                return AssistToolAnswer.Same(CouldNotBeDone);
+                return (AssistToolAnswer.Same(CouldNotBeDone), false);
             }
             if (answer.ChangesToUndo is { } now) _changesToUndo = now;
+            string ending = Ending(name, answer, before, _changesToUndo, course, section);
             if (writes)
-                ActivityTrail.Note(ActivityTrail.Event.RanFromAMenu,
-                    TrailLine(item, Ending(name, answer, before, _changesToUndo, course, section), counts), course, section);
-            return answer;
+                ActivityTrail.Note(ActivityTrail.Event.RanFromAMenu, TrailLine(item, ending, counts), course, section);
+            return (answer, writes && ending is "carried out" or "rebuilt");
         }
         finally
         {

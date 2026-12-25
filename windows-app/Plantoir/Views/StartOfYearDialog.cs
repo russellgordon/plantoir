@@ -24,13 +24,18 @@ namespace Plantoir.Views;
 /// </summary>
 public static class StartOfYearDialog
 {
+    /// <param name="askForTheFolder">The window's door (#1068, ruling 225.5). Null: the folder is taken to be there.</param>
     /// <param name="showInTurn">Shows the list again after Try Again found the section changed: it waits its turn, so it is never lost to another dialog. Null: <paramref name="show"/>.</param>
     public static async Task<string?> OfferAsync(string folder, Course course, int section,
                                                  Func<ContentDialog, Task<ContentDialogResult?>> show,
                                                  Func<bool> folderMovedMeanwhile,
                                                  string? notice = null,
-                                                 Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null)
+                                                 Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null,
+                                                 Func<Task<WhereTheFolderIs>>? askForTheFolder = null)
     {
+        askForTheFolder ??= () => Task.FromResult(WhereTheFolderIs.Here);
+        // Before the workspace is made: it refuses a folder that is gone in words of another case (#1068, ruling 225.5).
+        if (await askForTheFolder() == WhereTheFolderIs.Away) return null;
         var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
         {
             Surface = AssistSurface.LocalWindow,   // in-process: Plantoir's own, never an outside assistant (fix round ruling 7)
@@ -41,6 +46,13 @@ public static class StartOfYearDialog
         var proposal = workspace.PlanStartOfYear(course.Code, section);
         if (proposal.Plan.First is null || proposal.Plan.NothingToDo)
         {
+            // No class found, in a folder that has just gone, is not a section with none.
+            switch (await askForTheFolder())
+            {
+                case WhereTheFolderIs.Away: return null;
+                case WhereTheFolderIs.BackAgain:
+                    return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, notice, showInTurn, askForTheFolder);
+            }
             ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
                 $"did not get ready for the start of the year from the app — nothing was changed ({(proposal.Plan.First is null ? "noFirstClass" : "nothingToDo")})",
                 course.Code, section);
@@ -220,7 +232,7 @@ public static class StartOfYearDialog
         await show(dialog);
         leftIsFollowed?.Dispose();
         if (changedSinceShown)
-            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown);
+            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown, showInTurn, askForTheFolder);
         if (left is not null)
         {
             // Not Now, Escape, or the window went: the section's banner says it.

@@ -203,6 +203,29 @@ public static class ClassesDatedLater
     }
 
     /// <summary>
+    /// The hide before a deploy, asked for again when the folder was away and
+    /// Try Again was chosen (#1068, ruling 225.5). What comes back with
+    /// <see cref="AssistToolAnswer.FolderAway"/> was left by the teacher: said
+    /// already, and nothing is deployed.
+    /// </summary>
+    public static async Task<AssistToolAnswer?> HideBeforeTheDeploy(Func<Task<AssistToolAnswer?>> hide, Func<Task<WhereTheFolderIs>> askForTheFolder)
+    {
+        while (true)
+        {
+            AssistToolAnswer? hid = await hide();
+            if (hid?.FolderAway is null || await askForTheFolder() == WhereTheFolderIs.Away) return hid;
+        }
+    }
+
+    /// <summary>
+    /// Whether that hide did its work. Not when the folder was away, nor when
+    /// the backup or the saving stopped it: every unticked class is still
+    /// visible then, and a folder that has gone shows none of them, so reading
+    /// the pages again cannot say so.
+    /// </summary>
+    public static bool TheHideWasDone(AssistToolAnswer? hid) => hid is { FolderAway: null, BackupStopped: null, SaveStopped: null };
+
+    /// <summary>
     /// <c>laterClassesHeldADeployBack</c>: an assistant's deploy refused while
     /// classes dated later wait on an answer. The contract's line, "{N} with
     /// no answer" — who asked is not part of it.
