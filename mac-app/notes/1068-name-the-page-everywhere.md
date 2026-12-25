@@ -33,19 +33,19 @@ One thing the packet did not say: on a Mac, curriculum mentions, How I Teach and
 
 ## What Windows owes
 
-All paths are under `windows-app/`; `Core` is `Plantoir.Core`.
+Lines as of the tree at 66308f2fe. All paths are under `windows-app/`; `Core` is `Plantoir.Core`.
 
 | # | File and line | What |
 |---|---|---|
 | 1 | `Core/Assist/RollOverLastStep.cs` 213, `WhatStopped` | Ask first: `error is UndoStepRefusedException refused && (refused.TheListHadNoRoom \|\| refused.Refusal.DiskIsFull)`. The answer is a stop with no record. `Stop.At` must be able to say so; do not add a value to `Record`, which `RecordSpelled` and the contract's `sentences` count. |
 | 2 | the same, 172 (`ToJson`) and 182 (`StopFromJson`) | Carry it through `_meta` as data. `StopFromJson` answers null without a record today, so the sheet would never show. |
 | 3 | the same, `Sentence`, the likely cause and `Paragraphs` (from 138) | For a full disk: `undo.savesOfSeveralPages.aFullDisk.sentences.windows` as the one paragraph. `Plantoir/Views/SectionVerbDialog.cs` 1582 draws `Paragraphs` already. |
-| 4 | `Core/Assist/AssistWorkspace.cs` 4123 and 4307 | **Trap.** These two ask `WhatStopped` about the BACKUP saved first, and a stop there hides ruling 223.1's message. A full disk at the backup must stay 223.1's: 222-H's rule. Row 1's test answers only for a step, which keeps it so; a test should hold it. |
-| 5 | the same, 3607, `RefusalForARolloverThatStopped` | After the moved-record branch and BEFORE `TheRecordCouldNotBeUpdated`: for a full disk, or a page of the teacher's that is read-only, `RolloverStillMovedWording.DidNotHappen(courseCode, section, sentence)`, for the model and the teacher, with `RollOverStoppedAt` still set. |
-| 6 | the same, 4909 (curriculum mentions) | "Nothing was changed. " and the sentence. |
+| 4 | `Core/Assist/AssistWorkspace.cs` 4123 and 4306 | **Trap.** These two ask `WhatStopped` about the BACKUP saved first, and a stop there hides ruling 223.1's message. A full disk at the backup must stay 223.1's: 222-H's rule. Row 1's test answers only for a step, which keeps it so; a test should hold it. |
+| 5 | the same, 3608, `RefusalForARolloverThatStopped` | After the moved-record branch and BEFORE `TheRecordCouldNotBeUpdated`: for a full disk, or a page of the teacher's that is read-only, `RolloverStillMovedWording.DidNotHappen(courseCode, section, sentence)`, for the model and the teacher, with `RollOverStoppedAt` still set. |
+| 6 | the same, 4908 (curriculum mentions) | "Nothing was changed. " and the sentence. |
 | 7 | `Core/Assist/AssistWorkspace.HowITeach.cs` 316 and 342 | "Nothing was saved. " and the sentence. |
-| 8 | `Core/Assist/SaveThatStopped.cs` 171, `For` | Holds the facts for 5, 6 and 7 (`DiskIsFull`, `PageIsReadOnly`, `PageIsTheFrontPage`) and the sentences that end "ask again". Use it; do not change a sentence. A step left part way answers null. |
-| 9 | `Core/Undo/UndoActionStep.cs` 1308 | `NoPermissionToChangeAFile` stays, for any file that is not a page. Its other readers (`UnitWordRenamer.cs` 331, `AssistWorkspace.Menu.cs` 207) stay. |
+| 8 | `Core/Assist/SaveThatStopped.cs` 173, `For` | Holds the facts for 5, 6 and 7 (`DiskIsFull`, `PageIsReadOnly`, `PageIsTheFrontPage`) and the sentences that end "ask again". Use it; do not change a sentence. A step left part way answers null. |
+| 9 | `Core/Undo/UndoActionStep.cs` 1317 | `NoPermissionToChangeAFile` stays, for any file that is not a page. Its other readers (`UnitWordRenamer.cs` 331, `AssistWorkspace.Menu.cs` 207) stay. |
 | 10 | `Core/Models/CoursePageCopy.cs` 757 to 770 | The `catch` takes every `IOException` as one thing. Catch the full disk (row 1's test) and skip each page as `thePageCouldNotBeWrittenTheDiskIsFull`, unless something is at its place now; list no picture. A `somethingThereWhenPlanned` found before the step is never a full disk. |
 | 11 | the same, 154, `SkipsInTheOrderSaid` | The pages a full disk stopped come last, and only the last says the rest. |
 | 12 | `Core/Models/CopyPageWording.cs` | The sentence, outside `Templates`: `CopyAPageFrontmatterTests.EveryWordingKeyIsTheContracts` counts `Templates` against `wording`. |
