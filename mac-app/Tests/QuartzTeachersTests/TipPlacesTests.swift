@@ -21,6 +21,28 @@ final class TipPlacesTests: XCTestCase {
         var tabs: [(tab: Int, title: String)] = [(tab: 1, title: "Website"), (tab: 2, title: "Coverage")]
         var page: Bool = true
         var sheet: Bool = false
+        var columns: NavigationSplitViewVisibility = .detailOnly
+    }
+
+    /// The foot of the sidebar in a split view, as the main window has it.
+    struct SplitPage: View {
+
+        // MARK: - Stored properties
+
+        @Bindable var shown: Shown
+
+        // MARK: - Body
+
+        var body: some View {
+            NavigationSplitView(columnVisibility: $shown.columns) {
+                VStack {
+                    Spacer()
+                    TipsAtTheFootOfTheSidebar()
+                }
+            } detail: {
+                Color.white
+            }
+        }
     }
 
     /// The tab bar both detail pages use, with a tip at its second tab.
@@ -399,6 +421,22 @@ final class TipPlacesTests: XCTestCase {
         }
         model.askSoon()
         assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
+    }
+
+    /// With the sidebar hidden its foot is not on screen: no tip comes there,
+    /// and one that is there goes.
+    func testNoTipInAHiddenSidebar() throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let shown: Shown = Shown()
+        let screen: ScreenUnderTest = show(SplitPage(shown: shown), workspace: emptyWorkspace(), model: model)
+        settle()
+        XCTAssertEqual(model.showing, [], "the sidebar is hidden")
+        shown.columns = .all
+        assertDrawnAndRead(.findAnswersInHelp, on: screen)
+        shown.columns = .detailOnly
+        screen.wait("the tip goes with the sidebar") {
+            return model.showing.isEmpty
+        }
     }
 
     /// Two windows: the tip is in one of them only.
