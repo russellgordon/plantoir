@@ -24,8 +24,8 @@
 //   keeps a hairline box with no fill on every piece (DECISIONS 30), no page
 //   holds a heading alone, the Mermaid diagram is DRAWN (#454 review B1), and
 //   the Curriculum connection is printed nowhere (#498);
-// - the statistical plot (#1093) is whole on one sheet, its Data line with it,
-//   black on white (lib/plot_on_paper.mjs);
+// - the statistical plot (#1093) is whole on one sheet, its picture alone, black
+//   on white (lib/plot_on_paper.mjs);
 //
 // then that the Print menu prints nothing until a way of printing is chosen,
 // in the contract's order, with the paper remembered, and that ⌘P on the page
@@ -38,7 +38,7 @@
 // verify.sh runs it when a Chrome for Testing is found and says SKIPPED when
 // not. No packages: Node 22's own WebSocket speaks to Chrome directly.
 //
-//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>] [<plot page url>]
+//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>] [<plot page url>] [<open plot page url>]
 //
 // The too-tall page holds a 60-line formula and a 90-line table row, which
 // cannot print whole: every way of printing it, on both papers, must be
@@ -50,9 +50,15 @@
 //
 // The plot page (#1093) opens with a statistical plot, and the check puts a
 // space before it, a little more each time, so that the end of the first sheet
-// falls between the drawing and its Data line: the plot must go whole to the
-// next sheet. On the worksheet it falls in the middle of a sheet, where nothing
-// could split it.
+// falls on the drawing's last words and then further up it: the plot must go
+// whole to the next sheet, and the page must never be refused. On the worksheet
+// it falls in the middle of a sheet, where nothing could split it.
+//
+// The open plot page (#1093) holds 60 points, and its Data line, longer than a
+// sheet, is opened by a press before a way of printing is pressed in the Print
+// menu: on both papers the plot's picture alone must print, and the page must
+// never be refused. NOT through the #plantoir-print= address: that prints as the
+// page is read, before any press, with the line closed, and would prove nothing.
 //
 // PLANTOIR_PRINT_CHECK_KEEP=<folder> keeps the PDFs there.
 
@@ -61,11 +67,11 @@ import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
-import { plotOnPaper } from "./lib/plot_on_paper.mjs"
+import { OPEN_POINTS, plotOnPaper } from "./lib/plot_on_paper.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 import { endsWith } from "./lib/verdict.mjs"
 
-const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl, plotUrl] = process.argv.slice(2)
+const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl, plotUrl, openPlotUrl] = process.argv.slice(2)
 if (!chromePath || !pageUrl) {
   console.error("usage: node print_handout.mjs <chrome> <url> [<not-opted url>]")
   process.exit(2)
@@ -104,7 +110,6 @@ const ONLY_QUESTIONS = ["plantoir-qstem-3", "plantoir-qstem-5", "plantoir-exampl
 const ONLY_ANSWERS = ["plantoir-ans-3a", "plantoir-ans-5", "Questions 1 and 2 of the practice list"]
 const RULES = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
 const INCOMPLETE = RULES.printablePages.words.incomplete
-const DATA_WORD = RULES.plotFences.dataLine.word
 const CODE_LINES = 110
 const TABLE_ROWS = 40
 const RUNS = [
@@ -112,9 +117,11 @@ const RUNS = [
   ["questionsOnly", "landscape"], ["answersOnly", "landscape"], ["withAnswersAtTheEnd", "landscape"],
 ]
 
-// How far past the last words of its sheet the plot's Data line is pushed: from
-// just over, by steps smaller than the line is high.
+// How far past the last words of its sheet the plot's foot is pushed: from just
+// over, by steps smaller than a line is high.
 const PAST = [2, 10, 18, 26, 34, 42]
+// The rows an open Data line of 60 points shows, its headings' among them.
+const OPEN_ROWS = 61
 
 const PROBE = `
 (() => {
@@ -428,7 +435,7 @@ async function connect(chunk) {
       here.push(...paperRead.problems)
       let plot = null
       if (mode !== "answersOnly") {
-        plot = plotOnPaper(file, work, DATA_WORD)
+        plot = plotOnPaper(file, work)
         here.push(...plot.problems)
       }
       report[run] = { pages: paperRead.pages, laidOut: `${printed.found}/${printed.expected}`, ...(plot ? { plot: { sheet: plot.sheet, black: plot.black, white: plot.white } } : {}) }
@@ -571,7 +578,7 @@ async function connect(chunk) {
         let from = null
         let below = 0
         const went = []
-        // First where it stands, then down so that its Data line ends PAST px
+        // First where it stands, then down so that its foot ends PAST px
         // beyond the last words of the sheet.
         for (const past of [null, ...PAST]) {
           const space = past === null ? 0 : Math.round(below + past)
@@ -585,7 +592,7 @@ async function connect(chunk) {
           }
           const file = join(keep || work, `plot-page-${paper}-${space}.pdf`)
           await toPdf(printed.html, file, plotUrl)
-          const plot = plotOnPaper(file, work, DATA_WORD)
+          const plot = plotOnPaper(file, work)
           for (const problem of plot.problems) problems.push(`${run}: ${problem}`)
           if (plot.problems.length > 0) break
           if (past === null) {
@@ -595,6 +602,37 @@ async function connect(chunk) {
         }
         report.plotAtTheEndOfASheet[paper] = went
         if (went.length === 0 && !problems.some((one) => one.startsWith(`the plot page, ${paper}`))) problems.push(`the plot page, ${paper}: the plot never came to the end of a sheet, so the check would prove nothing`)
+      }
+    }
+    if (openPlotUrl) {
+      report.openData = {}
+      for (const paper of ["portrait", "landscape"]) {
+        for (const mode of ["questionsOnly", "withAnswersAtTheEnd"]) {
+          const run = `the open plot page, ${mode}/${paper}`
+          await open(openPlotUrl)
+          for (let tries = 0; tries < 60; tries += 1) {
+            await pause(250)
+            if (await evaluate("document.readyState === 'complete' && !!document.querySelector('.plantoir-print-button')")) break
+          }
+          await pointer.press(`document.querySelector("details.pl-statplot-data > summary")`, "the Data line of 60 points")
+          const rows = await evaluate(`document.querySelector("details.pl-statplot-data")?.open ? document.querySelectorAll("details.pl-statplot-data tr").length : 0`)
+          if (rows !== OPEN_ROWS) problems.push(`${run}: its Data line shows ${rows} rows, not ${OPEN_ROWS}, so the check would prove nothing`)
+          await pointer.press("document.querySelector('.plantoir-print summary')", "Print")
+          await pointer.press(`document.querySelector('.plantoir-print input[value="${paper}"]')`, paper)
+          await pointer.press(`document.querySelector('.plantoir-print button[data-mode="${mode}"]')`, mode)
+          const printed = await waitForPrint()
+          if (printed === null) {
+            const said = await evaluate("document.querySelector('.plantoir-print-status')?.textContent || ''")
+            problems.push(`${run}: nothing was printed${said ? " - the page said: " + said : ""}`)
+            continue
+          }
+          const file = join(keep || work, `open-plot-${mode}-${paper}.pdf`)
+          await toPdf(printed.html, file, openPlotUrl)
+          const plot = plotOnPaper(file, work, OPEN_POINTS)
+          for (const problem of plot.problems) problems.push(`${run}: ${problem}`)
+          if (!poppler("pdftotext", [file, "-"]).includes("plantoir-after-open-plot")) problems.push(`${run}: the words after the plot are not on paper`)
+          report.openData[`${mode}/${paper}`] = { sheet: plot.sheet, black: plot.black, white: plot.white }
+        }
       }
     }
     const good = problems.length === 0

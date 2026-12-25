@@ -171,16 +171,24 @@ async function drive(port) {
   if (report.light.length === 0) return finish(1, "FAIL: " + problems.join("\n  "))
 
   // The Data line, by a real press.
+  // One that no pointer could make is a problem like another, and hides none.
+  const press = async (control, what) => {
+    try {
+      await pointer.press(control, what)
+    } catch (error) {
+      problems.push(error.message)
+    }
+  }
   const withData = []
   PLOTS.forEach((plot, index) => { if (plot.rows !== null) withData.push(index) })
   const summary = (index) => `document.querySelectorAll(".center article figure.pl-statplot:not(.pl-figure-failed)")[${index}]?.querySelector("details.pl-statplot-data > summary")`
   const plotNow = async (index) => (await evaluate(MEASURE)).plots[index]
   for (const index of withData) {
     const name = `“${PLOTS[index].title}”`
-    await pointer.press(summary(index), `the Data line of ${name}`)
+    await press(summary(index), `the Data line of ${name}`)
     const opened = await plotNow(index)
     if (!opened.open || opened.rows !== PLOTS[index].rows) problems.push(`a press on the Data line of ${name} shows ${opened.rows} rows, not ${PLOTS[index].rows}`)
-    await pointer.press(summary(index), `the Data line of ${name}`)
+    await press(summary(index), `the Data line of ${name}`)
     const shut = await plotNow(index)
     if (shut.open || shut.rows !== 0) problems.push(`a second press on the Data line of ${name} does not close it`)
   }
@@ -222,7 +230,7 @@ async function drive(port) {
     })
     await picture(`phone-${theme}`)
   }
-  for (const index of withData) await pointer.press(summary(index), `the Data line of “${PLOTS[index].title}” on a phone`)
+  for (const index of withData) await press(summary(index), `the Data line of “${PLOTS[index].title}” on a phone`)
   const allOpen = await evaluate(MEASURE)
   if (allOpen.pageWide > PHONE.width + 1) problems.push(`phone, every Data line open: the page is ${allOpen.pageWide} px wide on a screen ${PHONE.width} px wide`)
   allOpen.plots.forEach((plot, index) => {

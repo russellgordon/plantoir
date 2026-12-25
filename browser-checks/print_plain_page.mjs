@@ -24,16 +24,16 @@
 //    dpi, at most 200 of 255;
 // 4. no word past the paper's edge (18 pt from it);
 // 5. the page's one statistical plot (#1093) whole on one sheet and black on
-//    white (lib/plot_on_paper.mjs) - as the page falls, then moved down so
-//    that the end of a sheet comes just under the drawing, where a plot that
-//    could split would leave its Data line behind, and printed from a dark
-//    page.
+//    white, its picture alone (lib/plot_on_paper.mjs) - as the page falls,
+//    then moved down until it goes whole to the next sheet, and printed from a
+//    dark page; and, on a page of its own, a plot of 60 points whose Data line,
+//    longer than a sheet, was opened by a press before the page was printed.
 //
 // Kept OUT of scripts/ for the reason print_handout.mjs is: it needs a
 // browser on the Mac, not the image. No packages: Node 22's own WebSocket
 // speaks to Chrome, and pdftoppm's PGM is read by hand.
 //
-//   node browser-checks/print_plain_page.mjs <chrome binary> <page url>
+//   node browser-checks/print_plain_page.mjs <chrome binary> <page url> [<open plot page url>]
 //
 // PLANTOIR_PRINT_CHECK_KEEP=<folder> keeps the PDFs there.
 
@@ -42,27 +42,30 @@ import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, readdirSync } from
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
-import { plotOnPaper } from "./lib/plot_on_paper.mjs"
+import { OPEN_POINTS, plotOnPaper } from "./lib/plot_on_paper.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 import { endsWith } from "./lib/verdict.mjs"
 
-const [chromePath, pageUrl] = process.argv.slice(2)
+const [chromePath, pageUrl, openPlotUrl] = process.argv.slice(2)
 if (!chromePath || !pageUrl) {
-  console.error("usage: node print_plain_page.mjs <chrome> <url>")
+  console.error("usage: node print_plain_page.mjs <chrome> <url> [<open plot url>]")
   process.exit(2)
 }
 
 const RULES = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
 const RULE = RULES.printablePages.everyOtherPage
-const DATA_WORD = RULES.plotFences.dataLine.word
 const SENTINEL = /plantoir-plain-para-(\d\d)/
 const SENTINELS = 40
 const DPI = 100
 const INKED = 200
 const EDGE = 18
-// How the plot is moved down the paper: by less than its Data line is high,
-// so one of the steps leaves the end of a sheet between the two.
+// How the plot is moved down the paper: by little more than a line of words, so
+// that the end of a sheet falls in many places across the drawing.
 const STEP = 16
 const FARTHEST = 1200
+// The page of 60 points: a heading's row and one for each, and its last words.
+const OPEN_ROWS = 61
+const AFTER_OPEN = "plantoir-after-open-plot"
 
 const work = mkdtempSync(join(tmpdir(), "plantoir-plain-print-check-"))
 const profile = join(work, "profile")
@@ -270,11 +273,11 @@ async function connect(chunk) {
       report[paper] = read
     }
     // 5. The plot.
-    const printPlot = async (name, landscape) => {
+    const printPlot = async (name, landscape, plot) => {
       const pdf = await send("Page.printToPDF", { landscape, preferCSSPageSize: true, printBackground: false })
       const file = join(keep || work, `plot-${name.replace(/[^a-z0-9]+/g, "-")}.pdf`)
       writeFileSync(file, Buffer.from(pdf.data, "base64"))
-      return { file, read: plotOnPaper(file, work, DATA_WORD) }
+      return { file, read: plotOnPaper(file, work, plot) }
     }
     const push = (pixels) => evaluate(`(() => {
       const figure = document.querySelector("figure.pl-statplot")
@@ -320,6 +323,28 @@ async function connect(chunk) {
     const fromDark = await printPlot("from-a-dark-page", false)
     for (const problem of fromDark.read.problems) problems.push(`printed from a dark page: ${problem}`)
     report.plot.fromADarkPage = fromDark.read
+    if (openPlotUrl) {
+      await send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }] })
+      await send("Page.navigate", { url: openPlotUrl })
+      const line = `document.querySelector("figure.pl-statplot details.pl-statplot-data")`
+      let there = false
+      for (let tries = 0; tries < 60 && !there; tries += 1) {
+        await pause(250)
+        there = (await evaluate(`document.readyState === "complete" && location.href === ${JSON.stringify(openPlotUrl)} && !!${line}`)) === true
+      }
+      if (!there) return finish(1, "FAIL: there is no plot with a Data line on " + openPlotUrl)
+      await realPointer({ send, evaluate }).press(`${line}.querySelector("summary")`, "the Data line of 60 points")
+      report.plot.openData = {}
+      for (const landscape of [false, true]) {
+        const paper = landscape ? "landscape" : "portrait"
+        const rows = await evaluate(`${line}.open ? ${line}.querySelectorAll("tr").length : 0`)
+        if (rows !== OPEN_ROWS) problems.push(`the Data line of 60 points shows ${rows} rows, not ${OPEN_ROWS}: the check would prove nothing`)
+        const { file, read } = await printPlot(`open-data-${paper}`, landscape, OPEN_POINTS)
+        for (const problem of read.problems) problems.push(`${paper}, its Data line open: ${problem}`)
+        if (!poppler("pdftotext", [file, "-"]).includes(AFTER_OPEN)) problems.push(`${paper}, its Data line open: the words after the plot are not on paper`)
+        report.plot.openData[paper] = read
+      }
+    }
     const good = problems.length === 0
     finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.join("\n  ") + "\n") + JSON.stringify(report))
   }

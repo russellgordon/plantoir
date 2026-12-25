@@ -3,7 +3,8 @@
   "folder": "Rendered Check",
   "pages": {
     "Diagrams": "Rendered-Check/Diagrams",
-    "Graphs": "Rendered-Check/Graphs", "Plots": "Rendered-Check/Plots",
+    "Graphs": "Rendered-Check/Graphs",
+    "Plots": "Rendered-Check/Plots",
     "Python": "Rendered-Check/Python",
     "Swift": "Rendered-Check/Swift",
     "Quiz": "Rendered-Check/Quiz",
@@ -69,7 +70,7 @@
     { "name": "katex", "page": "Diagrams", "expect": { "formulas": 2 }, "passes": "both of the page's formulas set (.katex, no .katex-error, no TeX left in its text) and, after document.fonts.load, a KaTeX_Main face whose status is loaded; never document.fonts.check(), which answers true for a family that does not exist and, in WebKit, for a face whose file failed; and that face draws its own letters, a width that differs from the fallback's (a wrong face served under its name loads and draws nothing)" },
     { "name": "tikz", "page": "Diagrams", "passes": "the drawing's svg is on the page with a width and a height, and marks drawn inside it (a path, a line, text) that take up room themselves" },
     { "name": "graph", "page": "Graphs", "expect": { "curves": 2 }, "passes": "each of the graph's two lines drawn: two path.line elements whose d has more than one segment, each with a stroke that can be seen (not none, not transparent, not zero wide)" },
-    { "name": "statplot", "page": "Graphs", "expect": { "bars": 4, "rows": 2 }, "passes": "the statistical plot (#1093) is on the page with its size and its four bars, each with a fill that can be seen against the page (at least 3 to 1); its Data line is closed, and a real press opens it to its two rows. The other kinds, the dark page, the phone, the keys and the paper are plots_draw.mjs's and the two print checks'" },
+    { "name": "statplot", "page": "Graphs", "expect": { "bars": 4, "rows": 2 }, "passes": "the statistical plot (#1093) is on the page with its size and its four bars, each with a fill that can be seen against the page (at least 3 to 1); its Data line is closed, and a real press opens it to its two rows. Every kind, the phone and the paper are the Plots page's three rows; the dark page and the keys are plots_draw.mjs's, and what a printer makes of a plot the two print checks'" },
     { "name": "statplot kinds", "page": "Plots", "passes": "a plot of every kind and of every look (#1093), as lib/plots_on_the_page.mjs lists them, on a laptop's screen and on a phone's: every bar, box, point, dot, curve and line there and seen (at least 3 to 1), every letter at least 4.5 to 1, inside its drawing and clear of the others, the bars of a group told apart with the colours taken away, a closed Data line under each that has data, and nothing wider than the phone" },
     { "name": "statplot paper", "page": "Plots", "passes": "the same plots under the page's print styles, every Data line OPEN: each plot is its picture alone, in black and grey on white, no word Data, no numbers of its table and nothing a screen reader reads, and the bars of a group still told apart (plotFences.dataLine.onPaper). What a printer makes of it is print_handout.mjs's and print_plain_page.mjs's, in Chrome" },
     { "name": "statplot mistake", "page": "Plots", "passes": "in place of the block with a mistake in it stands the contract's one sentence alone (plotFences.errors.whatStudentsSee), and nothing typed in it is on the page or in the site's search file" },

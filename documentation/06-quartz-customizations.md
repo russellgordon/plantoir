@@ -5008,7 +5008,7 @@ browsers, on the deployed sites (#597)").
 |---|---|
 | `browser-checks/rendered_features.mjs` | the checker: `--site <folder>` serves a built site itself, `--base <url/> --host <name>` reads a deployed one; `--expect-red <sabotage>\|all` proves the rows see |
 | `browser-checks/rendered_rows.json` | the rows, what each passes on, the sabotages and what each may turn red, `thirdPartyHostsToday`, the expected console lines per host, `refusedByDesign`. Data both platforms run |
-| `browser-checks/fixtures/rendered/` | twelve Markdown pages (Diagrams, Graphs, Python, Swift, Quiz, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation) |
+| `browser-checks/fixtures/rendered/` | thirteen Markdown pages (Diagrams, Graphs, Plots, Python, Swift, Quiz, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation) |
 | `browser-checks/lib/plant_rendered.py` | plants them as `Rendered Check/` in a course, makes the sketch, PDF and picture they show (recipes, not binaries), shares the folder; `remove` takes it all out again |
 | `browser-checks/lib/site_server.mjs` | serves a folder as the hosts do: addresses without `.html`, every response with the headers the site's own `_headers` gives its path (read as Netlify reads it, the path lower-cased), on `[::1]` (GeoGebra's rule, Q) |
 | `browser-checks/lib/refused_by_design.mjs` | tells a refusal the policy makes on purpose (Netlify's badge, refused in the srcdoc frame its appended loader builds) from the site's own script refused; `test_refused_by_design.mjs` beside it |
@@ -5019,8 +5019,8 @@ browsers, on the deployed sites (#597)").
 
 **The rows** are `rendered_rows.json` → `rows`, each with the words it passes
 on: mermaid (drawn, and drawn again after the site's own dark-mode button),
-katex, tikz, graph, python (Run, then a line typed live where the host
-isolates the page), swift, quiz (the contract's words), tasks, progress,
+katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
+line typed live where the host isolates the page), swift, quiz (the contract's words), tasks, progress,
 geogebra, geogebra drag, geogebra reset, geogebra keys (#807's three: the
 drag, the reset and keys while lines run), embeds (deployed sites only),
 phet (#674), pdf, print, copy (#759), heading anchor (#604, ported from
@@ -5029,6 +5029,19 @@ cold visit (#625) in WebKit only. Presses are Playwright's own, which wait
 for the element to be visible, still and topmost at its centre and then
 send the engine's own pointer events; drags and keys are the engine's input.
 Waits are on the state asked about, with a ceiling.
+
+**The statistical plots (#1093)** have a row on the Graphs page and three on a
+page of their own, Plots: every kind and every look a group's bars have, on a
+laptop and a phone (`statplot kinds`); the same with every Data line opened by a
+press and the page's print styles on (`statplot paper`); and the one sentence in
+place of a block with a mistake (`statplot mistake`). What each plot must show,
+and how it is measured and judged, is `browser-checks/lib/plots_on_the_page.mjs`,
+which `plots_draw.mjs` uses too, on the same page planted by verify.sh as its
+Plots Fixture: a new kind of plot is added to that page and that list, once.
+WebKit prints to no file here, so its paper is the print styles, and Chrome's
+is also read back from a PDF. Everything drawn is judged
+by its fill or its outline, but the shading under a normal curve is measured and
+not judged, since the curve carries the meaning.
 
 **How each judgement is made, and why.**
 
@@ -5303,7 +5316,7 @@ whether the rendered check covers it in WebKit:
 | `geogebra_applet.mjs` | `Fetch.requestPaused` holds the engine's request mid-open (#756) | the four geogebra rows |
 | `mermaid_draws.mjs` | the #594 policy check, kept as it was | the mermaid row, under the same policy |
 | `graphs_draw.mjs` | the page-id cases (#502) need three pages in one session | the graph row |
-| `plots_draw.mjs` | light, dark and a phone, contrast measured, the Data line by press and by key, every request (#1093); on paper, `print_plain_page.mjs` and `print_handout.mjs` with `lib/plot_on_paper.mjs` | the statplot row (its bars and its Data line) |
+| `plots_draw.mjs` | light, dark and a phone, contrast measured, the Data line by press and by key, every request (#1093); on paper, `print_plain_page.mjs` and `print_handout.mjs` with `lib/plot_on_paper.mjs` | the four statplot rows |
 | `maths_offline.mjs` | refuses every other host through `Fetch` | the katex row |
 | `quiz_check.mjs` | every quiz kind, storage refused, print order | the quiz row |
 | `task_boxes.mjs` | storage refused, transclusions, the router's reuse | the tasks row |

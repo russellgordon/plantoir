@@ -3811,8 +3811,8 @@ instead of the list, and with a skip read as a pass, the matching cases fail
 (the counts are in the closing note).
 
 **The Simulation page on a deployed site (#674).** The fixture pages are
-`rendered_rows.json` → `pages`, so since #674 there are twelve, the
-Simulation page among them, and the `phet` row runs on every host the
+`rendered_rows.json` → `pages`, so since #1093 there are thirteen, the
+Simulation page (#674) and the Plots page among them, and the `phet` row runs on every host the
 section renders (it names no `hosts`). verify-deploy.sh plants no PhET copy:
 the section's build downloads the simulation from PhET the way a teacher's
 first build does, so a run with PhET unreachable stops at that build

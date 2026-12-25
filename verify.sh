@@ -2744,13 +2744,15 @@ else
   fail "statistical plots drawn in the image with no network (scripts/test_plot_drawing.py, #1093)"
   cat /tmp/verify_plot_drawing_image.log
 fi
-# And in a course page: a course built with no network, its pages read back.
+# And in a course page: a course built with no network, its pages read back. This
+# is where the test truly runs: on a Mac with no Quartz of its own it is skipped,
+# and in the image, which has one, a missing Quartz is a failure.
 # test_raw_html_pages.py is there for what it knows of the toolchain.
 if docker run --rm --network none \
   --mount "$(bind_mount_argument "$(pwd)/scripts/test_plots_on_the_site.py" /opt/scripts/test_plots_on_the_site.py),readonly" \
   --mount "$(bind_mount_argument "$(pwd)/scripts/test_raw_html_pages.py" /opt/scripts/test_raw_html_pages.py),readonly" \
   "$DEV_TEST_IMAGE" python3 -B "/opt/scripts/$(ran_by_name test_plots_on_the_site.py)" >/tmp/verify_plots_on_the_site.log 2>&1; then
-  pass "statistical plots in a built page: the drawing, the closed Data line and its table, a block that cannot be drawn left as typed with the build finished, no script and no outside address, dark and paper (scripts/test_plots_on_the_site.py in the image, #1093)"
+  pass "statistical plots in a built page: the drawing and what a screen reader is told of it, the closed Data line and its table, one sentence alone in place of a block that cannot be drawn with nothing typed in it anywhere on the site and the build finished, no script and no outside address, dark and paper (scripts/test_plots_on_the_site.py in the image, #1093)"
 else
   fail "statistical plots in a built page (scripts/test_plots_on_the_site.py in the image, #1093)"
   cat /tmp/verify_plots_on_the_site.log
@@ -4477,13 +4479,14 @@ sed 's/^title: Plots$/title: Plots Fixture/' "browser-checks/fixtures/rendered/P
 } > "$HIT_COURSE/Printable Plot.md"
 # And a plot of 60 points, printed with its Data line OPEN, 61 rows and longer
 # than a sheet: in a handout, and by ⌘P on a page that is not printable. Its
-# numbers end as no number on an axis does.
+# numbers end as no number on an axis does. The answer is there so that the page
+# can be printed with its answers too.
 {
   printf -- '---\ntitle: Printable Open Plot\nprintable: true\n---\n```plot\ntype: scatter\ntitle: plantoir-plot-title\nxLabel: plantoir-plot-foot\nyLabel: Mark\n---\n'
   for number in $(seq 1 60); do
     printf '%s.37, %s.53\n' "$number" $(( 40 + (number * 7) % 50 ))
   done
-  printf '```\n\nAfter the plot of 60 points (plantoir-after-open-plot).\n'
+  printf '```\n\nAfter the plot of 60 points (plantoir-after-open-plot).\n\n> [!answer]-\n> No pattern.\n'
 } > "$HIT_COURSE/Printable Open Plot.md"
 sed -e '/^printable: true$/d' -e 's/^title: Printable Open Plot$/title: Plain Open Plot/' \
     "$HIT_COURSE/Printable Open Plot.md" > "$HIT_COURSE/Plain Open Plot.md"
@@ -5559,11 +5562,12 @@ else
 fi
 
 # ---- 6i-p. Statistical plots (#1093), as the build left them ----
-# The planted Plots Fixture: a drawing for each of the five kinds that are
-# settled, the block with a mistake left as typed and named by the build with
-# its line; the hidden page's plot nowhere; and the engine that drew them,
-# 786,203 bytes that no student needs, in no file of the site.
-if python3 - "$SITE_PUBLIC" /tmp/verify_main_build.log "$HIT_COURSE/Plots Fixture.md" contracts/toolchain.json <<'PLOTPY'
+# The planted Plots Fixture: a drawing for every plot block but the one with a
+# mistake; a closed Data line for each that has data; in place of the mistake the
+# contract's sentence alone, nothing typed in it in any file of the site, and the
+# build naming it with its line; the hidden page's plot nowhere; and the engine
+# that drew them, 786,203 bytes that no student needs, in no file of the site.
+if python3 - "$SITE_PUBLIC" /tmp/verify_main_build.log "$HIT_COURSE/Plots Fixture.md" contracts/toolchain.json contracts/shared-rules.json <<'PLOTPY'
 import hashlib, html, json, re, sys
 from pathlib import Path
 public, log, planted = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
@@ -5573,27 +5577,41 @@ page_path = public / "Plots-Fixture.html"
 page = page_path.read_text(encoding="utf-8") if page_path.is_file() else ""
 if not page:
     problems.append("Plots-Fixture.html was not built")
-drawn = re.findall(r'<figure class="pl-figure pl-statplot"[^>]*>\s*<svg[^>]*viewBox="', page)
-if len(drawn) != 5:
-    problems.append(f"{len(drawn)} plots drawn on the page, not 5")
-if page.count('<details class="pl-statplot-data">') != 5:
-    problems.append("not every plot has its Data line, closed")
-words = re.sub(r"<[^>]+>", "", page)
-if "12, fifteen, 17" not in html.unescape(words):
-    problems.append("the block with a mistake is not on the page as it was typed")
 typed = planted.read_text(encoding="utf-8").split("\n")
-line = typed.index("12, fifteen, 17") + 1
+blocks = typed.count("```plot")
+kinds = {line.split(": ")[1] for line in typed if line.startswith("type: ")}
+rules = json.load(open(sys.argv[5], encoding="utf-8"))["plotFences"]
+missing = {kind["type"] for kind in rules["kinds"]} - kinds
+if missing:
+    problems.append(f"the fixture has no plot of these kinds: {sorted(missing)}")
+drawn = re.findall(r'<figure class="pl-figure pl-statplot"[^>]*>\s*<svg[^>]*viewBox="', page)
+if len(drawn) != blocks - 1:
+    problems.append(f"{len(drawn)} plots drawn on the page, not {blocks - 1}")
+# A normal curve is the one kind with no data.
+with_data = blocks - 1 - typed.count("type: normal")
+closed = page.count('<details class="pl-statplot-data">')
+if closed != with_data:
+    problems.append(f"{closed} closed Data lines on the page, not {with_data}")
+instead = [html.unescape(inside) for inside in re.findall(r'<figure class="pl-figure pl-statplot pl-figure-failed"[^>]*>(.*?)</figure>', page, re.S)]
+if instead != [f'<p class="pl-figure-message">{rules["errors"]["whatStudentsSee"]["words"]}</p>']:
+    problems.append(f"in place of the block with a mistake stands {instead}, not the contract's sentence alone")
+wrong = "12, plantoirfifteen, 17"
+never = ["plantoirfifteen", "plantoir-mistake-title", "plantoir-plots-hidden-7f3a"]
+line = typed.index(wrong) + 1
 said = log.read_text(encoding="utf-8", errors="ignore") if log.is_file() else ""
-if f"plantoir: error: Plots Fixture.md: plot block 6, line {line}:" not in said:
-    problems.append(f"no plantoir: error line names Plots Fixture.md, plot block 6, line {line}")
+if f"plantoir: error: Plots Fixture.md: plot block {blocks}, line {line}:" not in said:
+    problems.append(f"no plantoir: error line names Plots Fixture.md, plot block {blocks}, line {line}")
 engines = {pins["vega"]["fileSha256"], pins["vegaLite"]["fileSha256"]}
 for path in public.rglob("*"):
     if not path.is_file():
         continue
     if path.name.lower().startswith("vega") or hashlib.sha256(path.read_bytes()).hexdigest() in engines:
         problems.append(f"the site carries the plot engine: {path.relative_to(public)}")
-    if path.suffix in (".html", ".json", ".xml", ".js") and "plantoir-plots-hidden-7f3a" in path.read_text(encoding="utf-8", errors="ignore"):
-        problems.append(f"the hidden page's plot reached the site: {path.relative_to(public)}")
+    if path.suffix in (".html", ".json", ".xml", ".js"):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for word in never:
+            if word in text:
+                problems.append(f"{word}, which is in the block with a mistake or on the hidden page, reached the site: {path.relative_to(public)}")
 if (public / "Plots-Hidden.html").exists():
     problems.append("the hidden page with a plot reached the site")
 for problem in problems:
@@ -5601,7 +5619,7 @@ for problem in problems:
 sys.exit(1 if problems else 0)
 PLOTPY
 then
-  pass "statistical plots: each of the five kinds drawn in the page with a closed Data line, a block with a mistake left as typed and named with its line, a hidden page's plot nowhere, and no file of the plot engine on the site (#1093)"
+  pass "statistical plots: every kind drawn in the page, with a closed Data line under each that has data, a block with a mistake replaced by one sentence, nothing typed in it on the site, and named with its line, a hidden page's plot nowhere, and no file of the plot engine on the site (#1093)"
 else
   fail "statistical plots: one of the checks above failed (#1093)"
 fi
@@ -6988,16 +7006,17 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
        "http://127.0.0.1:$PRINT_PORT/Printable-Not-Opted.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Too-Tall.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" \
-       "http://127.0.0.1:$PRINT_PORT/Printable-Plot.html" >/tmp/verify_print_handout.log 2>&1; then
-    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print (#1070); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
+       "http://127.0.0.1:$PRINT_PORT/Printable-Plot.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Open-Plot.html" >/tmp/verify_print_handout.log 2>&1; then
+    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print (#1070); a statistical plot its picture alone, whole on one sheet, its Data line of 60 points open or closed (#1093); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
   else
     fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499)"
     cat /tmp/verify_print_handout.log
   fi
   # #501: ⌘P on a long page that is NOT printable, read back by its ink.
   if run_check node browser-checks/print_plain_page.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Plain-Long-Page.html" \
-       >/tmp/verify_print_plain_page.log 2>&1; then
-    pass "⌘P on a page that is not printable: a 40-paragraph page loaded in a laptop-sized window, printed on portrait and landscape letter paper - no sidebar's words on paper, every paragraph whole in the text, ink under every paragraph's first word, nothing past the paper's edge (#501, browser-checks/print_plain_page.mjs)"
+       "http://127.0.0.1:$PRINT_PORT/Plain-Open-Plot.html" >/tmp/verify_print_plain_page.log 2>&1; then
+    pass "⌘P on a page that is not printable: a 40-paragraph page loaded in a laptop-sized window, printed on portrait and landscape letter paper - no sidebar's words on paper, every paragraph whole in the text, ink under every paragraph's first word, nothing past the paper's edge, a statistical plot its picture alone, whole and black on white, its Data line of 60 points open or closed (#501, #1093, browser-checks/print_plain_page.mjs)"
   else
     fail "⌘P on a page that is not printable lost words under the sidebars or ran off the paper (browser-checks/print_plain_page.mjs, #501)"
     cat /tmp/verify_print_plain_page.log
@@ -7016,7 +7035,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   # #1093: the statistical plots as a student meets them. On paper they are in
   # the two print checks above.
   if run_check node browser-checks/plots_draw.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_plots_draw.log 2>&1; then
-    pass "statistical plots in a browser: the five kinds on a light page, a dark page and a phone - every bar, box, point and dot there and seen, lettering clear of the page, of its edge and of itself - the Data line closed, opened by a press and by Tab, Enter and Space, a block with a mistake left as typed, and nothing asked of another site for them (#1093, browser-checks/plots_draw.mjs)"
+    pass "statistical plots in a browser: every kind on a light page, a dark page and a phone - every bar, box, point, dot, curve and line there and seen, the bars of a group told apart with the colours taken away, lettering clear of the page, of its edge and of itself - the Data line closed, opened by a press and by Tab, Enter and Space, one sentence alone in place of a block with a mistake, and nothing asked of another site for them (#1093, browser-checks/plots_draw.mjs)"
   else
     fail "statistical plots cannot be read in a browser, or their Data line does not open (browser-checks/plots_draw.mjs, #1093)"
     cat /tmp/verify_plots_draw.log
