@@ -50,7 +50,7 @@ def tips_to_show(facts, tips, release):
             continue
         if tip["id"] in facts["seen"] or tip["id"] not in facts["placesReady"]:
             continue
-        if tip["id"] in facts["used"] and not facts["askedForAgain"]:
+        if tip["id"] in facts["used"]:
             continue
         shown = [tip["id"]]
         for other in tips:
@@ -74,7 +74,7 @@ def after_action(before, action):
         if tip_id not in after["used"]:
             after["used"] = after["used"] + [tip_id]
     if "showTipsAgain" in action:
-        after.update({"tipsAreOn": True, "seen": [], "hoursSinceLastTip": None, "askedForAgain": True})
+        after = {"tipsAreOn": True, "seen": [], "hoursSinceLastTip": None, "used": []}
     return after
 
 

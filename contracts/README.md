@@ -2118,7 +2118,7 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Rulings 220.4 and 220.5 (2026-12-24), #1160** add one list, AUTHORED: `shared-rules.json` → `undo.lockedFiles.whoseFileCases` (14): whose a file is, the teacher's own or Plantoir's, run on both platforms by `UndoAndLockedFilesTests`. `undo.wording` loses the twelve sentences about "one of this course's files" being locked or read-only, and gains six that name the teacher's own file. The count is one more than the tree it is merged on (added by hand, not re-taken with the walker).
 
-**#851, tips (2026-12-25)** adds four lists, AUTHORED: `shared-rules.json` → `tips.tips` (8), `.cases` (26), `.firstReleaseCases` (5) and `.actionCases` (13). `activityTrail.mustRecord` grows by **four**. Added by hand, not re-taken with the walker.
+**#851, tips (2026-12-25)** adds four lists, AUTHORED: `shared-rules.json` → `tips.tips` (8), `.cases` (25), `.firstReleaseCases` (5) and `.actionCases` (13). `activityTrail.mustRecord` grows by **four**. Added by hand, not re-taken with the walker.
 
 **Added 2026-12-24 for #1068 (ruling 218.4)** on `issue/1068-218-b`: one list more, AUTHORED, `publishedFreshness.filesCountedUnderRule3.cases` (12); `publishedFreshness.stampRuleCases.cases` 6 → 18. The walker reads **770** here.
 
