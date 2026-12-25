@@ -163,6 +163,17 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// <summary>What <see cref="LeftPartWayKey"/> carried, or null.</summary>
     public ChangeLeftPartWay? LeftPartWay { get; init; }
 
+    /// <summary>
+    /// The <c>_meta</c> key for one page published or hidden while another
+    /// program saved it (#1068, ruling 223.7):
+    /// <see cref="Assist.AnotherProgramChangedAPage.ToJson"/>. From the menu's
+    /// server only, beside the answer; everywhere else the text says it.
+    /// </summary>
+    public const string AnotherProgramChangedAPageKey = "plantoir.app/anotherProgramChangedAPage";
+
+    /// <summary>What <see cref="AnotherProgramChangedAPageKey"/> carried, or null.</summary>
+    public AnotherProgramChangedAPage? AnotherProgramChangedAPage { get; init; }
+
     /// <summary>How many changes the server's undo list holds after the call (<see cref="AssistWorkspace.ChangesToUndoKey"/>); null when not told.</summary>
     public int? ChangesToUndo { get; init; }
 
@@ -208,6 +219,7 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             BackupStopped = Assist.BackupStopped.FromJson(meta?[BackupStoppedKey]),
             SaveStopped = SaveThatStopped.FromJson(meta?[SaveStoppedKey]),
             LeftPartWay = ChangeLeftPartWay.FromJson(meta?[LeftPartWayKey]),
+            AnotherProgramChangedAPage = Assist.AnotherProgramChangedAPage.FromJson(meta?[AnotherProgramChangedAPageKey]),
         };
     }
 }

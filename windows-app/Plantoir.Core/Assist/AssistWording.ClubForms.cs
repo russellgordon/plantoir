@@ -140,7 +140,7 @@ public static partial class AssistWording
 
     /// <summary>And what to do about it.</summary>
     public static string LinkedOnlyFromHiddenClassesWhatToDo(ClassNoun noun = ClassNoun.Class) =>
-        $"Put each one into draft until the {One(noun)} that uses it is published, or link it from a {One(noun)} students can already see.";
+        $"Hide each one until the {One(noun)} that uses it is published, or link it from a {One(noun)} students can already see.";
     public static string LinkedOnlyFromHiddenClassesWhatToDoForAMeeting() => LinkedOnlyFromHiddenClassesWhatToDo(ClassNoun.Meeting);
 
     /// <summary>

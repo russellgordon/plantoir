@@ -338,6 +338,11 @@ nonisolated enum UndoRestoreSetAside {
             UndoLaterChange.tidyWhatOnlyDiffersByALine(of: theOpsSetAside, root: root, journal: writer.journal)
         }
         _ = UndoRecovery.tidyStagedFiles(of: theOpsSetAside, root: root, keepingOnlyCopies: true)
+        if because == UndoLaterChange.reason {
+            // The pages are the later change's now, so nothing would look
+            // beside them again.
+            UndoVersionsKept.nameEach(of: theOpsSetAside, root: root, journal: writer.journal)
+        }
         if stillJudged.isEmpty {
             UndoRefusedSwaps.forget(UndoRefusedSwaps.key(for: record, in: writer.journal))
         }

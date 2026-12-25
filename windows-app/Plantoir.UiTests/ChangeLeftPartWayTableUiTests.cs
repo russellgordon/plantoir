@@ -20,10 +20,16 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
 
     private const string Code = "UIPART";
     private const string Part = "sectionVerbLeftPartWay";
+    /// <summary><c>AssistWorkspace.AnotherProgramSavesSuffix</c>, which only a Debug build has.</summary>
+    private const string AnotherProgramSaves = ".saves";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
     private readonly string _letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
 
-    public void Dispose() => File.Delete(_letGo);
+    public void Dispose()
+    {
+        File.Delete(_letGo);
+        File.Delete(_letGo + AnotherProgramSaves);
+    }
 
     // MARK: - Functions: the way there
 
@@ -45,16 +51,22 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         Assert.True(Retry.WhileFalse(holds, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
 
     /// <summary>A unit of <paramref name="days"/> hidden classes.</summary>
-    private DrivenApp Launch(int days) => new(courses =>
+    private DrivenApp Launch(int days, params string[] more) => new(courses =>
     {
         EndToEnd.WriteCourse(courses, Code, "Part Way Course", new[] { "Concepts" });
         for (int day = 1; day <= days; day++)
             EndToEnd.WritePage(Page(courses, day),
                 $"title: Unit 1, Day {day}\npublish: false\ncreated: {new DateOnly(2026, 1, 5).AddDays(day):yyyy-MM-dd}T07:00:00.000-0500", "A class.");
-    }, extraArguments: new[] { "--menu-change-stops-part-way-for-tests", _letGo });
+    }, extraArguments: new[] { "--menu-change-stops-part-way-for-tests", _letGo }.Concat(more).ToArray());
 
     /// <summary>Ticks the whole unit, goes ahead, and waits for the table.</summary>
     private static AutomationElement PublishTheUnit(DrivenApp app)
+    {
+        GoAheadWithTheUnit(app);
+        return WaitFor(app, Part + "PageTable");
+    }
+
+    private static void GoAheadWithTheUnit(DrivenApp app)
     {
         app.SelectSection(Code, 1);
         EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");
@@ -67,7 +79,6 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         picker.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
         WaitFor(app, "sectionVerbPlanTable");
         MenuBar.Dialog(app, "the plan").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
-        return WaitFor(app, Part + "PageTable");
     }
 
     /// <summary>
@@ -144,6 +155,120 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         Keyboard.Type(VirtualKeyShort.RETURN);
         Until(() => PublishedOf(app, 3) == 3, "Return did not finish");
         Until(() => app.OpenDialog() is null, "Finish left a dialog up");
+    }
+
+    /// <summary>
+    /// Another program's version of the first <paramref name="pages"/> pages,
+    /// as a save in the same moment leaves it: beside the page, under the
+    /// hidden name of the step now left part way.
+    /// </summary>
+    private static List<string> AnotherProgramSaved(DrivenApp app, int pages)
+    {
+        string first = Page(Path.Combine(app.WorkspacePath, "courses"), 1);
+        string folder = Path.GetDirectoryName(first)!;
+        const string Marker = ".plantoir-undo-";
+        // Plantoir's own tries may have cleared its copy beside the page, so the step's number is read from the Undo list.
+        long step = 0;
+        foreach (string segment in Directory.GetFiles(app.StateDirectory, "journal-*.jsonl", SearchOption.AllDirectories))
+        {
+            using var list = new StreamReader(new FileStream(segment, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            foreach (System.Text.RegularExpressions.Match seq in System.Text.RegularExpressions.Regex.Matches(list.ReadToEnd(), "\"seq\":(\\d+)"))
+                step = Math.Max(step, long.Parse(seq.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
+        }
+        Assert.True(step > 0, "no step on the Undo list");
+        var kept = new List<string>();
+        for (int day = 1; day <= pages; day++)
+        {
+            string page = Page(Path.Combine(app.WorkspacePath, "courses"), day);
+            File.WriteAllText(Path.Combine(folder, $".{Path.GetFileName(page)}{Marker}{step}-apply-7-orig"), $"Saved in Obsidian, day {day}.\n");
+            kept.Add(Path.Combine(folder, $"Unit 1, Day {day} (kept by Undo).md"));
+        }
+        return kept;
+    }
+
+    /// <summary>Finish worked and one version was kept: said in the same dialog with its two buttons, and Show in File Explorer shows it and closes (ruling 223.9).</summary>
+    [UiFact]
+    public void AnotherProgramsVersionIsSaidOnceAndShown()
+    {
+        string shown = Path.Combine(Path.GetTempPath(), $"plantoir-shown-{Guid.NewGuid():N}.txt");
+        try
+        {
+            using var app = Launch(3, "--file-explorer-records-to-for-tests", shown);
+            PublishTheUnit(app);
+            string kept = Assert.Single(AnotherProgramSaved(app, 1));
+            LetThePagesGo(app, 3);
+            Button(app, "PrimaryButton").AsButton().Invoke();
+            string title = AnotherProgramChangedAPage.ChangedAtTheSameMoment.Replace("{page}", "Unit 1, Day 1");
+            Until(() => app.OpenDialog()?.Name == title, $"the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+            Assert.Equal((AnotherProgramChangedAPage.ShowButton, AnotherProgramChangedAPage.OkButton),
+                         (Button(app, "PrimaryButton").Name, Button(app, "CloseButton").Name));
+            Assert.Equal(3, PublishedOf(app, 3));
+            Button(app, "PrimaryButton").AsButton().Invoke();
+            Until(() => app.OpenDialog() is null, "Show in File Explorer left the dialog up");
+            Assert.Contains(kept, File.ReadAllText(shown));
+            Assert.Equal("Saved in Obsidian, day 1.\n", File.ReadAllText(kept));
+        }
+        finally { File.Delete(shown); }
+    }
+
+    /// <summary>Versions of two pages: a table with a row for each, and Return is OK (ruling 224.G1).</summary>
+    [UiFact]
+    public void VersionsOfTwoPagesAreATable_AndReturnIsOk()
+    {
+        const string Said = "sectionVerbAnotherProgram";
+        using var app = Launch(3);
+        PublishTheUnit(app);
+        List<string> kept = AnotherProgramSaved(app, 2);
+        LetThePagesGo(app, 3);
+        Button(app, "PrimaryButton").AsButton().Invoke();
+        Assert.Equal(AnotherProgramChangedAPage.AlsoKeptColumn, WaitFor(app, Said + "PageColumn").Name);
+        Assert.Equal(AnotherProgramChangedAPage.SeveralChanged.Replace("{count}", "2"), MenuBar.Dialog(app, "the versions kept").Name);
+        Assert.Equal("Unit 1, Day 1 (kept by Undo)", WaitFor(app, Said + "PageRow0").Name);
+        Assert.Equal("Unit 1, Day 2 (kept by Undo)", WaitFor(app, Said + "PageRow1").Name);
+        CopyAPageEscapeUiTests.Front(app);
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Until(() => app.OpenDialog() is null, "Return is not OK");
+        foreach (string file in kept) Assert.True(File.Exists(file), file);
+    }
+
+    /// <summary>From the banner, the version is a dialog of its own once Finish has worked, and OK closes it with the banner gone.</summary>
+    [UiFact]
+    public void TheBannersFinishSaysTheVersionInADialogOfItsOwn()
+    {
+        using var app = Launch(3);
+        PublishTheUnit(app);
+        Button(app, "CloseButton").AsButton().Invoke();
+        Until(() => app.OpenDialog() is null, "Not Now left the dialog up");
+        string kept = Assert.Single(AnotherProgramSaved(app, 1));
+        LetThePagesGo(app, 3);
+        app.Find("changeLeftPartWayFinish", "the banner's Finish").AsButton().Invoke();
+        string title = AnotherProgramChangedAPage.ChangedAtTheSameMoment.Replace("{page}", "Unit 1, Day 1");
+        Until(() => app.OpenDialog()?.Name == title, $"the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+        Assert.True(File.Exists(kept), kept);
+        Button(app, "CloseButton").AsButton().Invoke();
+        Until(() => app.OpenDialog() is null, "OK left the dialog up");
+        app.AssertAbsent("changeLeftPartWayNotice", "the banner", Patience);
+        Assert.Equal(3, PublishedOf(app, 3));
+    }
+
+    /// <summary>One page alone, saved by another program as the server publishes it: said first, and OK then shows the answer in the same dialog (ruling 223.7).</summary>
+    [UiFact]
+    public void OnePageAloneIsSaidAndThenItsAnswer()
+    {
+        File.WriteAllText(_letGo + AnotherProgramSaves, "Saved in Obsidian.\n");
+        using var app = Launch(1);
+        GoAheadWithTheUnit(app);
+        string title = AnotherProgramChangedAPage.ReachedAsPublished.Replace("{page}", "Unit 1, Day 1");
+        Until(() => app.OpenDialog()?.Name == title, $"the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+        Assert.Equal((AnotherProgramChangedAPage.ShowButton, AnotherProgramChangedAPage.OkButton),
+                     (Button(app, "PrimaryButton").Name, Button(app, "CloseButton").Name));
+        Assert.Equal(1, PublishedOf(app, 1));
+        string page = Page(Path.Combine(app.WorkspacePath, "courses"), 1);
+        Assert.Equal("Saved in Obsidian.\n", File.ReadAllText(Path.Combine(Path.GetDirectoryName(page)!, "Unit 1, Day 1 (kept by Undo).md")));
+        Button(app, "CloseButton").AsButton().Invoke();
+        WaitFor(app, "sectionVerbResult");
+        Button(app, "CloseButton").AsButton().Invoke();
+        Until(() => app.OpenDialog() is null, "Done left the dialog up");
     }
 
     [UiFact]

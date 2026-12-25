@@ -30,8 +30,11 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         /// <summary>Whether <see cref="What"/> is a unit, every class of it (drawing 25b).</summary>
         public bool IsAWholeUnit { get; init; }
 
+        /// <summary>Whether they were asked for in a sheet: one page has its own name either way, and the pages it brings along have not.</summary>
+        public bool IsFromASheet { get; init; }
+
         /// <summary>Whether the pages were ticked in a sheet, rather than named to an assistant.</summary>
-        public bool IsWhatWasTicked => What == PagesYouTicked;
+        public bool IsWhatWasTicked => IsFromASheet || What == PagesYouTicked;
     }
 
     /// <summary>What was asked for, which decides the title.</summary>
@@ -223,7 +226,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     }
 
     /// <summary>Whether a step's path is a section's own front page.</summary>
-    private static bool IsTheFrontPage(string path)
+    internal static bool IsTheFrontPage(string path)
     {
         string[] parts = PartsOf(path);
         return parts.Length > 1 && parts[^1] == "index.md" && IsASectionFolder(parts[^2]);
@@ -245,10 +248,10 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
                                                  string unitWord, bool fromASheet)
     {
         var asked = new HashSet<string>(pages, StringComparer.OrdinalIgnoreCase);
-        if (asked.Count == 1) return new WhatWasAsked(Path.GetFileNameWithoutExtension(asked.First()), false);
+        if (asked.Count == 1) return new WhatWasAsked(Path.GetFileNameWithoutExtension(asked.First()), false) { IsFromASheet = fromASheet };
         if (TheWholeUnit(asked, classes) is { } unit)
-            return new WhatWasAsked($"{unitWord} {unit.ToString(System.Globalization.CultureInfo.InvariantCulture)}", false) { IsAWholeUnit = true };
-        return new WhatWasAsked(fromASheet ? PagesYouTicked : PagesYouNamed, true);
+            return new WhatWasAsked($"{unitWord} {unit.ToString(System.Globalization.CultureInfo.InvariantCulture)}", false) { IsAWholeUnit = true, IsFromASheet = fromASheet };
+        return new WhatWasAsked(fromASheet ? PagesYouTicked : PagesYouNamed, true) { IsFromASheet = fromASheet };
     }
 
     /// <summary>The unit a class page's name carries; null in a numbered course, which has none (every page of it reads as unit 1).</summary>
@@ -361,7 +364,8 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
             }
             catch (UndoStepLeftPartWayException partWay)
             {
-                if (!EverythingIsPutBack(partWay.Left, since)) throw partWay.AfterItsTries();
+                if (!EverythingIsPutBack(partWay.Left, since, out UndoLeftPartWay? stillToTell))
+                    throw (stillToTell is null ? partWay : partWay.About(stillToTell)).AfterItsTries();
                 if (!MayPassByItself(partWay.Refusal, folder) || since.Elapsed >= TryFor)
                     throw new UndoStepRefusedException(partWay.Refusal, partWay.Reason);
                 Thread.Sleep(Between);
@@ -374,15 +378,20 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
     /// then until the time is up. False when it could not be, or may not be
     /// without telling the teacher.
     /// </summary>
-    private bool EverythingIsPutBack(UndoLeftPartWay? left, Stopwatch since)
+    /// <param name="stillToTell">The step with a version another program wrote of a page as this put it back: closed, and still to be told (ruling 223.9).</param>
+    private bool EverythingIsPutBack(UndoLeftPartWay? left, Stopwatch since, out UndoLeftPartWay? stillToTell)
     {
+        stillToTell = null;
         if (left is not { IsOnAListOfItsOwn: false, MayBePutBackSilently: true }) return false;
-        while (!left.Settle(UndoSettleWish.EverythingBack))
+        IReadOnlyList<UndoKeptVersion>? versions;
+        while ((versions = left.Settle(UndoSettleWish.EverythingBack, silently: true)) is null)
         {
             if (since.Elapsed >= TryFor) return false;
             Thread.Sleep(Between);
         }
-        return true;
+        if (versions.Count == 0) return true;
+        stillToTell = left.ToTellOf(versions);
+        return false;
     }
 
     /// <summary>Whether the same step may go in a moment later.</summary>

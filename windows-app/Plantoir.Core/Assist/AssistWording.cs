@@ -565,6 +565,21 @@ public static partial class AssistWording
     public const string MadeRoomNewPageIsHidden = "The new page is hidden until you publish it.";
     public const string MadeRoomNewPagesAreHidden = "The new pages are hidden until you publish them.";
 
+    // ---- Adding class pages: a new page is hidden (ruling 222.5) ----------
+
+    /// <summary>The line inside the note every new class page carries.</summary>
+    public const string NewClassPageNote = "This page is hidden from students. Write it, then publish it when it is ready.";
+
+    // The plan's line, before the pages are added.
+    public const string AddClassesPlanNewPageIsHidden = "It starts hidden, so students do not see it until you publish it.";
+    public const string AddClassesPlanNewPagesAreHidden = "They start hidden, so students do not see them until you publish them.";
+
+    // The same, once they are added.
+    public const string AddedClassesNewPageIsHidden =
+        "It is hidden, so nothing changed on the site. Write it, then publish it when it is ready.";
+    public const string AddedClassesNewPagesAreHidden =
+        "They are hidden, so nothing changed on the site. Write them, then publish them when they are ready.";
+
     /// <summary>The make-room reply's last line. Windows said "…before you deploy it." until #346; it says the mac's now.</summary>
     public const string LookTheSectionOverBeforePublishing = "Look the section over in Plantoir before you deploy.";
 

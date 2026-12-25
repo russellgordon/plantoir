@@ -106,7 +106,10 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     private static SaveThatStopped.Change ChangeOf(JsonNode testCase)
     {
         bool isAWholeUnit = testCase["isAWholeUnit"]?.GetValue<bool>() ?? false;
-        var asked = new SaveThatStopped.WhatWasAsked(testCase["what"]?.ToString() ?? "", !isAWholeUnit) { IsAWholeUnit = isAWholeUnit };
+        var asked = new SaveThatStopped.WhatWasAsked(testCase["what"]?.ToString() ?? "", !isAWholeUnit && testCase["what"]?.ToString() is SaveThatStopped.PagesYouTicked or SaveThatStopped.PagesYouNamed)
+        {
+            IsAWholeUnit = isAWholeUnit, IsFromASheet = testCase["fromASheet"]?.GetValue<bool>() ?? false,
+        };
         return testCase["change"]!.ToString() switch
         {
             "published" => new SaveThatStopped.Change.Published(asked),
@@ -119,6 +122,18 @@ public sealed class ChangeLeftPartWayTests : IDisposable
             string other => throw new Xunit.Sdk.XunitException($"no change called {other}"),
         };
     }
+
+    /// <summary>The pages a <c>titleCases</c> case says the step changes; when it says none, two for several pages or a unit, and none known for one.</summary>
+    private static string[] PagesChangedBy(JsonNode testCase)
+    {
+        if (testCase["pagesChanged"] is JsonArray pages) return [.. pages.Select(page => page!.ToString())];
+        return IsOnePageByName(testCase) ? [] : ["One", "Two"];
+    }
+
+    /// <summary>The case of one page asked for by its name, with nothing known of the step.</summary>
+    private static bool IsOnePageByName(JsonNode testCase) =>
+        testCase["pagesChanged"] is null && testCase["isAWholeUnit"] is null
+        && testCase["what"]?.ToString() is { } what && what != SaveThatStopped.PagesYouTicked && what != SaveThatStopped.PagesYouNamed;
 
     /// <summary>The contract's title for a change, in the course's own word.</summary>
     private static string TheTitle(string key, string noun = "class", string nouns = "classes") =>
@@ -233,11 +248,11 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         Assert.Equal(changes.Keys.Order(), Rule["saidFor"]!.AsObject().Select(pair => pair.Key).Order());
         foreach ((string key, SaveThatStopped.Change change) in changes)
         {
-            Assert.NotNull(ChangeLeftPartWay.TitleOf(change, ClassNoun.Class));
+            Assert.NotEmpty(ChangeLeftPartWay.TitleOf(change, ClassNoun.Class, ["One", "Two"]));
             var expected = Rule["rows"]![key]!.AsArray().Select(word => ChangeLeftPartWay.ByKey[word!.ToString()]);
-            Assert.Equal(expected, ChangeLeftPartWay.RowsOf(change, new UndoStanding(["a/One.md"], ["a/Two.md"])).Select(row => row.Label));
+            Assert.Equal(expected, ChangeLeftPartWay.RowsOf(change, new UndoStanding(["a/One.md"], ["a/Two.md"]), ["One", "Two"], anotherProgramWrote: false).Select(row => row.Label));
             // A row with no page is left out.
-            Assert.Equal(2, ChangeLeftPartWay.RowsOf(change, new UndoStanding(["a/One.md"], [])).Count);
+            Assert.Equal(2, ChangeLeftPartWay.RowsOf(change, new UndoStanding(["a/One.md"], []), ["One", "Two"], anotherProgramWrote: false).Count);
         }
     }
 
@@ -246,11 +261,30 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     public void EveryChangeHasItsOwnTitle()
     {
         JsonArray cases = Rule["titleCases"]!.AsArray();
-        Assert.True(cases.Count >= 16, $"only {cases.Count} titleCases");
+        Assert.True(cases.Count >= 25, $"only {cases.Count} titleCases");
         foreach (JsonNode? each in cases)
         {
             ClassNoun noun = each!["noun"]?.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class;
-            Assert.Equal(each["expect"]!.ToString(), ChangeLeftPartWay.TitleOf(ChangeOf(each), noun));
+            Assert.Equal(each["expect"]!.ToString(), ChangeLeftPartWay.TitleOf(ChangeOf(each), noun, PagesChangedBy(each)));
+        }
+    }
+
+    /// <summary>One page alone: both causes of Windows, or another program's change when its version is there (<c>onWindows.onePageCauseCases</c>, ruling 225.6), and no other row.</summary>
+    [Fact]
+    public void TheCauseOfOnePageAloneIsWindowsOwn()
+    {
+        JsonNode here = Rule["onWindows"]!;
+        Assert.Equal(here["driveDisconnectedOrPageInUse"]!.ToString(), ChangeLeftPartWay.DriveDisconnectedOrPageInUse);
+        JsonArray cases = here["onePageCauseCases"]!.AsArray();
+        Assert.Equal(4, cases.Count);
+        foreach (JsonNode? each in cases)
+        {
+            var asked = new SaveThatStopped.WhatWasAsked("Unit 3, Day 1", false);
+            SaveThatStopped.Change change = each!["change"]!.ToString() == "hidden" ? new SaveThatStopped.Change.Hidden(asked) : new SaveThatStopped.Change.Published(asked);
+            string expected = each["expect"]!.ToString() == "driveOrAnotherProgram" ? ChangeLeftPartWay.DriveOrAnotherProgram : here[each["expect"]!.ToString()]!.ToString();
+            ChangeLeftPartWay.Row row = Assert.Single(ChangeLeftPartWay.RowsOf(change, new UndoStanding(["a/Unit 3, Day 1.md"], []), ["Unit 3, Day 1"],
+                                                                              each["anotherProgramsVersion"]!.GetValue<bool>()));
+            Assert.Equal((ChangeLeftPartWay.LikelyCause, expected), (row.Label, row.Value));
         }
     }
 
@@ -275,8 +309,9 @@ public sealed class ChangeLeftPartWayTests : IDisposable
                 [.. each![key]!.AsArray().Select((page, place) => $"courses/ICS3U/{key}{place}/{page}.md")];
             SaveThatStopped.Change change = each!["change"]!.ToString() == "published"
                 ? new SaveThatStopped.Change.Published(TheUnit) : new SaveThatStopped.Change.Hidden(TheUnit);
-            var left = new UndoLeftPartWay(1, 1, _folder, Code, 1);
-            ChangeLeftPartWay said = ChangeLeftPartWay.Of(change, ClassNoun.Class, left, new UndoStanding(Paths("done"), Paths("toDo")))!;
+            var standing = new UndoStanding(Paths("done"), Paths("toDo"));
+            var left = new UndoLeftPartWay(1, 1, _folder, Code, 1) { StandingAtTheStop = standing };
+            ChangeLeftPartWay said = ChangeLeftPartWay.Of(change, ClassNoun.Class, left, standing);
             Assert.True(said.IsSaidInATable);
             Assert.Equal(each["expect"]!.AsArray().Select(row => (row![0]!.ToString(), row[1]!.ToString())),
                          said.PageRows.Select(row => (row.Page, row.Now)));
@@ -289,14 +324,17 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     [Fact]
     public void OnlyAPublishOrAHideIsATable()
     {
-        var left = new UndoLeftPartWay(1, 1, _folder, Code, 1);
         foreach (JsonNode? each in Rule["titleCases"]!.AsArray())
         {
-            ChangeLeftPartWay said = ChangeLeftPartWay.Of(ChangeOf(each!), ClassNoun.Class, left, new UndoStanding(["a/One.md"], ["a/Two.md"]))!;
-            bool isATable = each!["change"]!.ToString() is "published" or "hidden";
+            var standing = new UndoStanding(["a/One.md"], ["a/Two.md"]);
+            string[] pages = PagesChangedBy(each!);
+            var left = new UndoLeftPartWay(1, 1, _folder, Code, 1) { StandingAtTheStop = new UndoStanding([], [.. pages.Select(page => $"a/{page}.md")]) };
+            ChangeLeftPartWay said = ChangeLeftPartWay.Of(ChangeOf(each!), ClassNoun.Class, left, standing);
+            bool isPublishOrHide = each!["change"]!.ToString() is "published" or "hidden";
+            bool isATable = isPublishOrHide && pages.Length > 1;
             Assert.True(isATable == said.IsSaidInATable, said.Title);
             Assert.Equal(isATable ? 2 : 0, said.PageRows.Count);
-            Assert.Equal(isATable ? 1 : 3, said.AsQuestion.Rows.Count);
+            Assert.Equal(isPublishOrHide ? 1 : 3, said.AsQuestion.Rows.Count);
         }
     }
 
@@ -364,14 +402,6 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         Assert.Contains("window.Content?.XamlRoot, () => !window.IsClosed);\n        view.LeaveItForNow();", dialog);
     }
 
-    /// <summary>One page published or hidden by itself has no title here, and keeps the sentence it had (<c>saidForNote</c>).</summary>
-    [Fact]
-    public void OnePageByItselfHasNoTitleHere()
-    {
-        Assert.Null(ChangeLeftPartWay.TitleOf(new SaveThatStopped.Change.Published(new("Unit 3, Day 1", false)), ClassNoun.Class));
-        Assert.Null(ChangeLeftPartWay.TitleOf(new SaveThatStopped.Change.Hidden(new("Unit 3, Day 1", false)), ClassNoun.Class));
-    }
-
     /// <summary>
     /// Pages are counted, each once (<c>countCases</c>): the step is written on
     /// the list and stopped before its first file, the files are laid as the
@@ -437,9 +467,14 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     public void WhatIsSentIsWhatIsRead()
     {
         var newNames = new Dictionary<string, string> { ["a/Four.md"] = "a/Five.md" };
-        var left = new UndoLeftPartWay(7, 11, _folder, Code, 1) { NewNames = newNames, StandingAtTheStop = new UndoStanding(["a/One.md"], ["a/Two.md"]) };
+        UndoLeftPartWay Left(params string[] pages) => new(7, 11, _folder, Code, 1)
+        {
+            NewNames = newNames, StandingAtTheStop = new UndoStanding([], [.. pages.Select(page => $"a/{page}.md")]),
+            MayBePutBackSilently = true, VersionsSeen = [new UndoVersionSeen("a/One.md", "abc")], PlantoirsOwn = ["A/ONE.MD|def"],
+        };
         foreach (JsonNode? each in Rule["titleCases"]!.AsArray())
         {
+            UndoLeftPartWay left = Left(PagesChangedBy(each!));
             ClassNoun noun = each!["noun"]?.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class;
             ChangeLeftPartWay sent = ChangeLeftPartWay.Of(ChangeOf(each), noun, left, left.StandingAtTheStop)!;
             ChangeLeftPartWay read = Assert.IsType<ChangeLeftPartWay>(ChangeLeftPartWay.FromJson(JsonNode.Parse(sent.ToJson().ToJsonString())));
@@ -447,8 +482,11 @@ public sealed class ChangeLeftPartWayTests : IDisposable
             Assert.Equal(sent.AsSentences, read.AsSentences);
             Assert.Equal(sent.NotMade.Title, read.NotMade.Title);
             Assert.Equal("a/Five.md", read.Left.NewNames["a/Four.md"]);
+            Assert.True(read.Left.MayBePutBackSilently);
+            Assert.Equal(left.VersionsSeen, read.Left.VersionsSeen);
+            Assert.Equal(left.PlantoirsOwn, read.Left.PlantoirsOwn);
         }
-        ChangeLeftPartWay ready = ChangeLeftPartWay.Of(new SaveThatStopped.Change.MadeReady(Code, 1), ClassNoun.Class, left, left.StandingAtTheStop)!;
+        ChangeLeftPartWay ready = ChangeLeftPartWay.Of(new SaveThatStopped.Change.MadeReady(Code, 1), ClassNoun.Class, Left("One", "Two"), Left("One", "Two").StandingAtTheStop);
         Assert.Equal(ready.Title, ChangeLeftPartWay.FromJson(ready.ToJson())?.Title);
     }
 
@@ -577,8 +615,10 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         Assert.Equal(TheTitle("roomOnlyPartlyMade", "meeting", "meetings"), refusal.ForTheTeacher);
         Assert.Equal(TheTitle("roomOnlyPartlyMade"), refusal.Message);
         Assert.Null(refusal.LeftPartWay);
-        Assert.Null(TheWorkspace().RefusalForAChangeLeftPartWay(
+        // One page asked for: that page is named.
+        AssistRefusal onePage = Assert.IsType<AssistRefusal>(TheWorkspace().RefusalForAChangeLeftPartWay(
             error, new SaveThatStopped.Change.Published(new("Unit 1, Day 1", false)), ClassNoun.Class));
+        Assert.Equal("Plantoir could not finish publishing “Unit 1, Day 1”.", onePage.ForTheTeacher);
     }
 
     // ---- Functions: the change, the banner and the tries ---------------------------------
@@ -714,7 +754,7 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         ChangeLeftPartWay left = await TheUnitHalfDone(door);
         Assert.False(left.Left.MayBePutBackSilently);
         door.LetGo();
-        Assert.Null(await Registry().PutEverythingBack(left));
+        Assert.NotNull((await Registry().PutEverythingBack(left))?.AnotherProgramsVersion);
         Assert.Empty(PublishedDays());
         string kept = Path.Combine(ClassFolder, "Unit 1, Day 1 (kept by Undo).md");
         Assert.Equal(Theirs, File.ReadAllText(kept));
@@ -841,7 +881,7 @@ public sealed class ChangeLeftPartWayTests : IDisposable
             if (inAnotherProcess)
             {
                 list = new UndoForThisProcess(_list.Folder, line => _trail.Enqueue(line.Words));
-                list.Door().TheTeacherIsTold(left.Left.Seq, left.Left.Process);
+                list.Door().TheTeacherIsTold(left.Left.Seq, left.Left.Process, left.Left.PlantoirsOwn);
             }
             var tools = new PlantoirTools(TheWorkspace(list: list));
             var progress = new Progress<ProgressNotificationValue>(_ => { });

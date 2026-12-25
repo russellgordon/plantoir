@@ -3281,7 +3281,7 @@ nonisolated enum AssistWording {
 
     /// And what to do about it.
     static func linkedOnlyFromHiddenClassesWhatToDo(noun: ClassNoun = .class) -> String {
-        return "Put each one into draft until the \(noun.singular) that uses it is published, or link "
+        return "Hide each one until the \(noun.singular) that uses it is published, or link "
              + "it from a \(noun.singular) students can already see."
     }
 

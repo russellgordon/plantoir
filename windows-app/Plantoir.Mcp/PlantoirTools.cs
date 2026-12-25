@@ -2377,7 +2377,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // caller saying "tomorrow" would otherwise be told "Published the
             // class on tomorrow", which is not a date anybody can check
             // against their timetable a week later.
-            return result.Succeeded
+            return Saying(result.AnotherProgramChangedAPage, result.Succeeded
                 // In the course's noun (#1027 review 3, M1), counting the day's
                 // classes this published (ruling 223.13): the mac's
                 // publishedTheClassesOn(count:noun:).
@@ -2385,7 +2385,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                                 ? AssistWording.PublishedTheClassesOnForAMeeting(result.NamedPagesChanged, DateText.Iso(day))
                                 : AssistWording.PublishedTheClassesOn(result.NamedPagesChanged, DateText.Iso(day)),
                             text.ToString())
-                : Answering(text.ToString());
+                : Answering(text.ToString()));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
         catch (AssistRefusal refusal) { return Refusing(refusal); }
@@ -2619,9 +2619,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             string done = plan.Hiding ? AssistWording.PagesAreNowHidden(changing) : $"Published {changing} {word}.";
 
             var result = await workspace.Apply(plan, preview, Relay(progress), cancellation);
-            return result.Succeeded
+            return Saying(result.AnotherProgramChangedAPage, result.Succeeded
                 ? Answering(done, result.Message)
-                : Answering(result.Message);
+                : Answering(result.Message));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
         catch (AssistRefusal refusal) { return Refusing(refusal); }
@@ -2679,9 +2679,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
         var result = await workspace.ApplyWholeUnit(course, section, unit.Value, publishing, preview,
                                                     Relay(progress), cancellation);
-        return result.Succeeded
+        return Saying(result.AnotherProgramChangedAPage, result.Succeeded
             ? Answering(result.Message, result.Message)
-            : Answering(result.Message);
+            : Answering(result.Message));
     }
 
     /// <summary>
@@ -2747,6 +2747,28 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     {
         Content = [new TextContentBlock { Text = both }],
     });
+
+    /// <summary>
+    /// The answer with what it owes about another program that saved the same
+    /// page (ruling 223.7): to the menu as facts, for a message of its own;
+    /// to an assistant, which has none, as sentences after its own
+    /// (<c>whenAnotherProgramChangedAPage.asSentences</c>).
+    /// </summary>
+    private CallToolResult Saying(AnotherProgramChangedAPage? raced, CallToolResult answer)
+    {
+        if (raced is null) return answer;
+        JsonObject meta = answer.Meta ??= new JsonObject();
+        if (workspace.SpeaksFromTheMenu)
+        {
+            meta[AssistToolAnswer.AnotherProgramChangedAPageKey] = raced.ToJson();
+            return answer;
+        }
+        if (meta[AssistToolAnswer.TeacherSummaryKey]?.GetValue<string>() is { } summary)
+            meta[AssistToolAnswer.TeacherSummaryKey] = summary + " " + raced.AsSentences;
+        if (answer.Content.Count > 0 && answer.Content[0] is TextContentBlock said)
+            answer.Content[0] = new TextContentBlock { Text = said.Text + " " + raced.AsSentences };
+        return answer;
+    }
 
     /// <summary>
     /// A refusal as an answer: the teacher's copy in the course's noun when it
