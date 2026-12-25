@@ -151,7 +151,7 @@ Renaming a folder and renaming the unit word each happen when you press the butt
 - **An alert says the curriculum connections were not changed.** Its title is the one for the choice you made:
   {{say:shared-rules#curriculumRules.connectionForms.courseChange.message.titles.folded}}
   {{say:shared-rules#curriculumRules.connectionForms.courseChange.message.titles.listed}}
-  Plantoir changes every page or none. If one page cannot be changed, no page is, and the setting goes back to the choice you had. The alert says so, then says what stopped the change and names the page. Another program may have the page open, or the page may be locked. Put that right, then make the choice again. A page or a folder that could not be read is named this way:
+  Plantoir changes every page or none. If one page cannot be changed, no page is, and the setting goes back to the choice you had. The alert says so, then says what stopped the change, and names the page if one page did. Another program may have the page open, or the page may be locked. Put that right, then choose Try Again in the alert. A page or a folder that could not be read is named this way:
   {{say:shared-rules#curriculumRules.connectionForms.courseChange.message.wording.pageCouldNotBeRead ; page = Testing Conductivity}}
   {{say:shared-rules#curriculumRules.connectionForms.courseChange.message.wording.folderCouldNotBeOpened ; folder = Labs}}
 - **A heading in the {{control:myProgressHeadings}} list is marked.** The heading is already in the list, and a sentence under the list says so. The list is saved as it was before you typed. Type a different heading, or press Escape.
