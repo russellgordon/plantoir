@@ -6402,30 +6402,66 @@ public sealed partial class AssistWorkspace
     {
         init
         {
-            if (!value) return;
-            var holders = new List<FileStream>();
-            string? first = null;
-            void LetGo()
+            if (value) UndoSeams = SeamsThatStopPartWay(letGo => ChangesLeftPartWay.AButtonIsPressedForTests = letGo);
+        }
+    }
+
+    /// <summary>
+    /// The same in the window's <c>plantoir-mcp</c> (#1068, 224-B), whose
+    /// buttons are in another process: the files are held until this file
+    /// exists. Set only from <see cref="StopsPartWayVariable"/>, in a Debug build.
+    /// </summary>
+    public string? StopsPartWayForUiTestsUntil
+    {
+        init
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            string file = value;
+            UndoSeams = SeamsThatStopPartWay(letGo => _ = Task.Run(async () =>
+            {
+                while (!File.Exists(file)) await Task.Delay(50);
+                letGo();
+            }));
+        }
+    }
+
+    /// <summary>What a Debug build's window tells its own server: the file of <see cref="StopsPartWayForUiTestsUntil"/>.</summary>
+    public const string StopsPartWayVariable = "PLANTOIR_STOPS_PART_WAY_FOR_TESTS_UNTIL";
+
+    /// <param name="whenToLetGo">Given what lets the held files go, once and for all.</param>
+    private static UndoSeams SeamsThatStopPartWay(Action<Action> whenToLetGo)
+    {
+        var guard = new object();
+        var holders = new List<FileStream>();
+        string? first = null;
+        void Hold(string fullPath) => holders.Add(new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        whenToLetGo(() =>
+        {
+            lock (guard)
             {
                 foreach (FileStream holder in holders) holder.Dispose();
                 holders.Clear();
             }
-            void Hold(string fullPath) => holders.Add(new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
-            ChangesLeftPartWay.AButtonIsPressedForTests = LetGo;
-            UndoSeams = new UndoSeams
+        });
+        return new UndoSeams
+        {
+            BeforeEachSwap = (index, fullPath) =>
             {
-                BeforeEachSwap = (index, fullPath) =>
+                lock (guard)
                 {
                     if (index == 0) first = fullPath;
                     if (index == 1 && holders.Count == 0) Hold(fullPath);
-                },
-                PutBackFailsAt = index =>
+                }
+            },
+            PutBackFailsAt = index =>
+            {
+                lock (guard)
                 {
                     if (index == 0 && holders.Count == 1 && first is not null) Hold(first);
                     return index == 0;
-                },
-            };
-        }
+                }
+            },
+        };
     }
 #endif
 

@@ -5,7 +5,8 @@ import SwiftUI
 /// 219.1 and 221.1): the title, short paragraphs, the way out and Try Again.
 /// The words are the model's (`SaveThatStopped`, `BackupStopped`, `RollOverLastStep.Stop`).
 /// A change only some of which was made says that instead, with Not Now, Put
-/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b).
+/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b); a
+/// publish or a hide says it in the sheet itself (`ChangeLeftPartWayStep`).
 ///
 /// Made at the moment of the stop: two stops with the same words are two
 /// alerts, told apart by `id`.

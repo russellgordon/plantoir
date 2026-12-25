@@ -254,6 +254,116 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         }
     }
 
+    // ---- Functions: the table (ruling 224.1) ---------------------------------------------
+
+    private static string AppSource(string file) =>
+        File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", file)).Replace("\r\n", "\n");
+
+    /// <summary>A publish or a hide is a row for each page with what it is now (<c>table.cases</c>), and no fact names a page.</summary>
+    [Fact]
+    public void TheTableIsTheContracts()
+    {
+        JsonNode table = Rule["table"]!;
+        Assert.Equal(new[] { "pageColumn", "nowColumn" }, table["columns"]!.AsArray().Select(column => column!.ToString()));
+        Assert.Equal(table["mostRowsShown"]!["windows"]!.GetValue<int>(), PageTableLayout.MostListRows);
+        JsonArray cases = table["cases"]!.AsArray();
+        Assert.True(cases.Count >= 3, $"only {cases.Count} table.cases");
+        foreach (JsonNode? each in cases)
+        {
+            // Each page in a folder of its own, since two may have one name.
+            IReadOnlyList<string> Paths(string key) =>
+                [.. each![key]!.AsArray().Select((page, place) => $"courses/ICS3U/{key}{place}/{page}.md")];
+            SaveThatStopped.Change change = each!["change"]!.ToString() == "published"
+                ? new SaveThatStopped.Change.Published(TheUnit) : new SaveThatStopped.Change.Hidden(TheUnit);
+            var left = new UndoLeftPartWay(1, 1, _folder, Code, 1);
+            ChangeLeftPartWay said = ChangeLeftPartWay.Of(change, ClassNoun.Class, left, new UndoStanding(Paths("done"), Paths("toDo")))!;
+            Assert.True(said.IsSaidInATable);
+            Assert.Equal(each["expect"]!.AsArray().Select(row => (row![0]!.ToString(), row[1]!.ToString())),
+                         said.PageRows.Select(row => (row.Page, row.Now)));
+            Assert.Equal(ChangeLeftPartWay.LikelyCause, Assert.Single(said.AsQuestion.Rows).Label);
+            Assert.Equal(ChangeLeftPartWay.CanPutBackOrFinish, said.AsQuestion.Message);
+        }
+    }
+
+    /// <summary>The pages ticked or named are a table as a unit is; every other change keeps its counts and has none.</summary>
+    [Fact]
+    public void OnlyAPublishOrAHideIsATable()
+    {
+        var left = new UndoLeftPartWay(1, 1, _folder, Code, 1);
+        foreach (JsonNode? each in Rule["titleCases"]!.AsArray())
+        {
+            ChangeLeftPartWay said = ChangeLeftPartWay.Of(ChangeOf(each!), ClassNoun.Class, left, new UndoStanding(["a/One.md"], ["a/Two.md"]))!;
+            bool isATable = each!["change"]!.ToString() is "published" or "hidden";
+            Assert.True(isATable == said.IsSaidInATable, said.Title);
+            Assert.Equal(isATable ? 2 : 0, said.PageRows.Count);
+            Assert.Equal(isATable ? 1 : 3, said.AsQuestion.Rows.Count);
+        }
+    }
+
+    /// <summary>
+    /// The list's height by its rows, 32 each, and the window's: eight rows
+    /// whole, nine and forty the same with part of the ninth, and fewer in a
+    /// window too short, so that the dialog's buttons stay on it.
+    /// </summary>
+    [Theory]
+    [InlineData(3, 96)]
+    [InlineData(8, 256)]
+    [InlineData(9, 280)]
+    [InlineData(40, 280)]
+    public void EightRowsAndPartOfTheNextShow(int rows, double expected)
+    {
+        const double Taken = 190;
+        double Tall(double window, double titleAndButtons) =>
+            Math.Min(rows * PlanTableLayout.RowPitch, PageTableLayout.ListMostTall(window, titleAndButtons, Taken));
+        Assert.Equal(expected, Tall(window: 900, titleAndButtons: 0));
+        foreach (double window in new[] { 440.0, 483, 560, 600 })
+            foreach (double titleAndButtons in new[] { 0.0, 170, 190 })
+                Assert.True(Math.Max(170, titleAndButtons) + Taken + Tall(window, titleAndButtons) <= window, $"{rows} rows do not fit {window}");
+    }
+
+    /// <summary>One maker of the table, the missing pictures' too: the headings are outside the list that scrolls, and it draws no symbol. Read from source.</summary>
+    [Fact]
+    public void TheHeadingsAreOutsideTheListThatScrolls()
+    {
+        string table = AppSource("Views/PageListTable.cs");
+        Assert.Contains("table.Children.Add(Heading);\n        table.Children.Add(List);", table);
+        Assert.Contains("Grid.SetRow(Heading, 0);", table);
+        Assert.Contains("Grid.SetRow(List, 1);", table);
+        Assert.Contains("MaxHeight = PageTableLayout.MostListHeight,", table);
+        Assert.DoesNotContain("List.Header", table);
+        Assert.DoesNotContain("ScrollViewer", table);
+        Assert.DoesNotMatch(@"\b(FontIcon|SymbolIcon|ImageIcon|BitmapIcon|PathIcon|InfoBar|Image)\b|Glyphs\.", table);
+        Assert.Contains("new PageListTable(\"picturesMissing\", [report.ColumnHeading], pictures)", AppSource("Views/PicturesMissingDialog.cs"));
+        Assert.DoesNotContain("new ListView", AppSource("Views/PicturesMissingDialog.cs"));
+    }
+
+    /// <summary>The Section menu's dialog puts the table in itself, and its window closing is Not Now, a button at work or not. Read from source.</summary>
+    [Fact]
+    public void TheTableIsInTheSameDialogAndItsWindowClosingIsNotNow()
+    {
+        string dialog = AppSource("Views/SectionVerbDialog.cs");
+        Assert.Contains("ChangeLeftPartWayDialog.PutTheTableIn(body, left, \"sectionVerbLeftPartWay\") is { } table) KeepTheButtonsInView(body, table);", dialog);
+        Assert.Contains("_window.Closed += TheWindowWent;", dialog);
+        Assert.Contains("_window.Closed -= TheWindowWent;", dialog);
+        Assert.Matches(@"_windowHasGone = true;\s*if \(_stage != Stage\.Working\) LeaveItForNow\(\);", dialog);
+        Assert.Matches(@"if \(_windowHasGone\)\s*\{\s*_left = null;\s*ChangesLeftPartWay\.Current\.NotNow\(left\);\s*return;", dialog);
+    }
+
+    /// <summary>At Deploy, the hide of the classes unticked there is the table, before its sentences could be said, and nothing is deployed. Read from source.</summary>
+    [Fact]
+    public void TheHideAtDeployIsTheTableAndNothingIsDeployed()
+    {
+        string view = AppSource("Views/SectionDetailView.xaml.cs");
+        int asked = view.IndexOf("if (hid?.LeftPartWay is { } left)", StringComparison.Ordinal);
+        int said = view.IndexOf("Text = hid?.Summary ?? SectionVerbs.CouldNotBeDone", StringComparison.Ordinal);
+        Assert.True(asked >= 0 && said > asked, "the joined names are said at Deploy");
+        Assert.Matches(@"^[^}]*\}[^}]*ClassesDatedLater\.CancelledLine\([^}]*await _window\.ShowTheHideLeftPartWay\(_course, _sectionNumber, title, places, left\);\s*return LaterClassesAnswer\.Cancelled;",
+                       view[asked..said]);
+        string dialog = AppSource("Views/SectionVerbDialog.cs");
+        Assert.Contains("DialogGate.ShowInTurnAsync(() => view._dialog,", dialog);
+        Assert.Contains("window.Content?.XamlRoot, () => !window.IsClosed);\n        view.LeaveItForNow();", dialog);
+    }
+
     /// <summary>One page published or hidden by itself has no title here, and keeps the sentence it had (<c>saidForNote</c>).</summary>
     [Fact]
     public void OnePageByItselfHasNoTitleHere()
@@ -480,8 +590,8 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         using EverythingStaysInUse door = TheDoor();
         ChangeLeftPartWay left = await TheUnitHalfDone(door);
         Assert.Equal("Only some of Unit 1 was published.", left.Title);
-        Assert.Equal(new FactsQuestionRow(ChangeLeftPartWay.PublishedLabel, "Unit 1, Day 1"), left.AsQuestion.Rows[0]);
-        Assert.Equal(new FactsQuestionRow(ChangeLeftPartWay.HiddenLabel, "Unit 1, Day 2 and Day 3"), left.AsQuestion.Rows[1]);
+        Assert.Equal(new ChangeLeftPartWay.PageRow[] { new("Unit 1, Day 1", "Published"), new("Unit 1, Day 2", "Hidden"), new("Unit 1, Day 3", "Hidden") }, left.PageRows);
+        Assert.Equal(new FactsQuestionRow(ChangeLeftPartWay.LikelyCause, ChangeLeftPartWay.DriveOrAnotherProgram), Assert.Single(left.AsQuestion.Rows));
         ChangesLeftPartWay registry = Registry();
 
         // While the pages are still in use, the same message again.

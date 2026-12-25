@@ -10,8 +10,8 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     // MARK: - Types
 
     /// One row under the title. Which pages is a list of their names until it
-    /// is said: `value` is the only place that puts them into words, for the
-    /// alert (`ChangeLeftPartWayMessage`) and for an assistant alike.
+    /// is said: `value` is the only place that puts them into words, and only
+    /// for an assistant. A teacher reads them in a table (`pageRows`).
     struct Row: Equatable, Sendable {
 
         // MARK: - Types
@@ -50,6 +50,8 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         static let canPutBackOrFinish: String = "Plantoir can put everything back as it was, or finish the job."
         static let published: String = "Published"
         static let hidden: String = "Hidden"
+        static let pageColumn: String = "Page"
+        static let nowColumn: String = "Now"
         static let onlySomeTickedPublished: String = "Only some of the pages you ticked were published."
         static let onlySomeTickedHidden: String = "Only some of the pages you ticked were hidden."
         static let onlySomeNamedPublished: String = "Only some of the pages you named were published."
@@ -130,13 +132,61 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         return SaveThatStopped(title: change.title(noun: noun), row: nil)
     }
 
-    /// What the alert says under the title, a paragraph each.
+    /// What the alert says under the title, a paragraph each. Never a list of
+    /// names: those are the table's (ruling 224.1).
     var paragraphsUnderTheTitle: [String] {
         var paragraphs: [String] = [Wording.canPutBackOrFinish]
         for row in rows {
+            if case .pages = row.says {
+                continue
+            }
             paragraphs.append("\(row.label): \(row.value)")
         }
         return paragraphs
+    }
+
+    /// Whether the pages are said in a table, a step of the sheet, rather
+    /// than counted in the alert.
+    var isSaidInATable: Bool {
+        return !pageRows.isEmpty
+    }
+
+    /// The table of a publish or a hide (ruling 224.1): each page and what it
+    /// is now, in the Finder's order over the whole table. Of two pages of
+    /// one name, the finished one is first. Empty for a change that counts.
+    var pageRows: [PageListRow] {
+        // A row's label is what its pages are now: Published or Hidden.
+        var pages: [PageListRow] = []
+        for row in rows {
+            if case .pages(let names) = row.says {
+                for name in names {
+                    pages.append(PageListRow(position: pages.count, page: name, says: row.label))
+                }
+            }
+        }
+        let inOrder: [PageListRow] = pages.sorted { (first: PageListRow, second: PageListRow) -> Bool in
+            let order: ComparisonResult = first.page.localizedStandardCompare(second.page)
+            if order == .orderedSame {
+                return first.position < second.position
+            }
+            return order == .orderedAscending
+        }
+        var table: [PageListRow] = []
+        for page in inOrder {
+            table.append(PageListRow(position: table.count, page: page.page, says: page.says))
+        }
+        return table
+    }
+
+    /// The rows under that table: the likely cause.
+    var factsUnderTheTable: [FactsQuestionRow] {
+        var facts: [FactsQuestionRow] = []
+        for row in rows {
+            if case .words(let words) = row.says {
+                facts.append(FactsQuestionRow(label: row.label, value: words))
+            }
+        }
+        return facts
     }
 
     /// The same facts for an assistant. An outside one is not told that

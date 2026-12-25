@@ -3157,8 +3157,16 @@ public sealed partial class SectionDetailView : UserControl
 
             if (hiding.Count > 0)
             {
-                var hid = await _window.HideClassesForTheDeploy(_course.Code, _sectionNumber,
-                                                                 hiding.Select(page => page.Place).ToList());
+                var places = hiding.Select(page => page.Place).ToList();
+                var hid = await _window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places);
+                // Only some were hidden, whichever they are: a row for each page, and nothing is deployed (ruling 224.1).
+                if (hid?.LeftPartWay is { } left)
+                {
+                    ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
+                        ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
+                    await _window.ShowTheHideLeftPartWay(_course, _sectionNumber, title, places, left);
+                    return LaterClassesAnswer.Cancelled;
+                }
                 if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid is not null,
                         ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is { } failed)
                 {

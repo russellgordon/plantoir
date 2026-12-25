@@ -99,6 +99,10 @@ extension SectionVerbSheetModel {
             return
         }
         if let left = outcome.leftPartWay {
+            if left.isSaidInATable {
+                showInTheTable(left)
+                return
+            }
             stoppedChange = StoppedChange(left)
             stage = stageLastRead
             return
@@ -107,11 +111,12 @@ extension SectionVerbSheetModel {
         stage = .finished
     }
 
-    /// Put Everything Back or Finish, in the alert: the wheel while it works.
+    /// Put Everything Back or Finish: the wheel while it works.
     /// True once it has worked; otherwise the same is said again, as it
     /// stands now.
     func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async -> Bool {
         letGoOfTheStop()
+        waitsForAnAnswer = false
         stage = .working
         let stillLeft: ChangeLeftPartWay?
         if wish == .everythingMade {
@@ -121,6 +126,10 @@ extension SectionVerbSheetModel {
         }
         guard let stillLeft else {
             return true
+        }
+        if stillLeft.isSaidInATable && !stillLeft.wasPutBackElsewhere {
+            showInTheTable(stillLeft)
+            return false
         }
         stoppedChange = StoppedChange(stillLeft)
         if stillLeft.wasPutBackElsewhere {
