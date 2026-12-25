@@ -11,6 +11,8 @@ covers:
 - mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift
 - contracts/shared-rules.json
 - contracts/assist-wording.json
+- contracts/class-planning.json
+- mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - roll over
@@ -128,6 +130,10 @@ After a new address, schedule the deploy again once you have deployed the new we
 
 If the section's front page no longer shows the newest class students can see, Plantoir points it there again.
 
+{{mac}}
+If the front page could not be changed and still shows another class, an alert says so. See the part on the front page under If it does not work, below.
+{{/mac}}
+
 ## Take it back
 
 Choose {{menu:editUndo}}. Roll Over is one change. If the new website has not been deployed, the dates, the website and the custom domain all go back. If it has, the dates go back, and the website and the custom domain depend on your answer to the question below.
@@ -179,6 +185,22 @@ When a new address needs a short word, the assistant asks you for it. Until it h
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to leave the section as it was.
 {{/windows}}
+
+{{mac}}
+- **An alert says which class the section's front page still shows.** The section was rolled over, and it stays rolled over. Only the front page could not be changed. The alert's title names the class the front page shows.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
+  Under the title is the reason. When the front page is locked, the alert says what to do.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.locked.mac ; course = ICS3U ; section = 1}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.locked.mac}}
+  When the front page is read-only, the alert says how to change that.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.readOnly ; course = ICS3U ; section = 1}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.readOnly.mac}}
+  For any other reason, the alert says this, and then gives the likely cause.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.anyOther ; course = ICS3U ; section = 1}}
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
+  Press {{control:frontPageStillShowsTryAgain}} when the cause is dealt with. It changes the front page only. No class is moved again, and {{menu:editUndo}} still takes the whole of Roll Over back as one. If the front page still cannot be changed, the alert comes back.
+  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is. The {{sheet}} stays open, with its answer to read.
+{{/mac}}
 
 - **The new website was not deleted after Undo.** Cloudflare or Netlify did not answer. Check your internet connection, then press {{control:undoRollOverTryAgain}} in the alert. You can also delete the website yourself at Cloudflare or Netlify.
 - **{{menu:rollOverToANewYear}} is greyed.** The course is kept for reference, or the section is busy with a deploy, a backup or another command from the Section or Classes menu.
