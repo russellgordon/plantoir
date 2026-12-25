@@ -141,7 +141,7 @@ public sealed class WorkingFolderDriveTests
     [InlineData("PlanningTabView.cs", "_reload.IsEnabled = core is not null && isThere;", 1)]
     [InlineData("PlanningTabView.cs", "_browser.IsEnabled = answer.Refusal is null && isThere;", 1)]
     [InlineData("WorkspacePickerView.xaml.cs", "InitializeButton.IsEnabled = !_isSettingUp && !WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);", 1)]
-    [InlineData("PlanningTabView.cs", ".IsEnabled = isThere;", 3)]                                                                           // Plan a Unit with…
+    [InlineData("PlanningTabView.cs", ".IsEnabled = isThere;", 4)]                                                                           // Plan a Unit with…, and the list of units
     [InlineData("PlanShareBarView.cs", "WorkingFolderDrive.IsAway(_folder) || _isAsking || _share.IsUnderWay", 1)]                           // what shares a plan
     [InlineData("SidebarPane.xaml.cs", "WorkingFolderDrive.Looks.Changed += TheDriveWasLookedAt;", 1)]                                       // All Backups
     [InlineData("SidebarPane.xaml.cs", "WorkingFolderDrive.Looks.Changed -= TheDriveWasLookedAt;", 1)]
@@ -203,6 +203,39 @@ public sealed class WorkingFolderDriveTests
         string planning = Source("Views", "PlanningTabView.cs");
         string look = planning[planning.IndexOf("internal async void LookAgain(", StringComparison.Ordinal)..];
         Assert.InRange(look.IndexOf("if (WorkingFolderDrive.IsAway(_workingFolder)) return;", StringComparison.Ordinal), 0, look.IndexOf("PlanningTab.LookIn(", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Ruling 228.1: the five controls over the plan are the contract's
+    /// <c>planningBar</c>, all set in the one place that reads the drive, so they
+    /// go and come back together; and nothing is chosen from a list left open.
+    /// </summary>
+    [Fact]
+    public void TheWholeBarOverAPlanFollowsTheDrive()
+    {
+        var setBy = new Dictionary<string, string>
+        {
+            ["unitList"] = "_unitButton.IsEnabled = isThere;",
+            ["back"] = "_back.IsEnabled = core?.CanGoBack == true && isThere;",
+            ["forward"] = "_forward.IsEnabled = core?.CanGoForward == true && isThere;",
+            ["reloadPage"] = "_reload.IsEnabled = core is not null && isThere;",
+            ["openInBrowser"] = "_browser.IsEnabled = answer.Refusal is null && isThere;",
+        };
+        var greyed = SubjectMenusContractTests.Rule["whileTheFolderIsAway"]!["planningBar"]!["greyed"]!.AsArray().Select(name => name!.ToString()).ToList();
+        Assert.Equal(setBy.Keys.Order(), greyed.Order());
+        string planning = Source("Views", "PlanningTabView.cs");
+        string buttons = Method(planning, "    private void ShowWhatTheButtonsCanDo()\n");
+        Assert.Contains("bool isThere = !WorkingFolderDrive.IsAway(_workingFolder);", buttons);
+        foreach (string name in greyed) Assert.Contains(setBy[name], buttons);
+        string choose = Method(planning, "    private void Choose(PlanningTab.Choice choice)\n");
+        Assert.InRange(choose.IndexOf("if (WorkingFolderDrive.IsAway(_workingFolder))", StringComparison.Ordinal), 0, choose.IndexOf("_chosen = choice;", StringComparison.Ordinal));
+    }
+
+    /// <summary>One method of a source file, from its first line to its closing brace.</summary>
+    private static string Method(string source, string firstLine)
+    {
+        string from = source[source.IndexOf(firstLine, StringComparison.Ordinal)..];
+        return from[..from.IndexOf("\n    }\n", StringComparison.Ordinal)];
     }
 
     /// <summary>A row's menu leaves out what needs the folder, read as it opens and while it is open.</summary>

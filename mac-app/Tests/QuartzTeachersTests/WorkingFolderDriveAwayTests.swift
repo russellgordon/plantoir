@@ -579,6 +579,69 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         XCTAssertTrue(runUntil { model.look.choices.isEmpty }, "the plans were not read again once the drive was back")
     }
 
+    /// Ruling 228.1: the five controls over the plan are the contract's
+    /// `planningBar`. All are grey together while the drive is away, all come
+    /// back with it, and the plan and the unit the list names stay meanwhile.
+    func testTheWholeBarOverAPlanWaitsForTheDrive() throws {
+        let rules: [String: Any] = try SubjectMenuRulesTests.section()
+        let away: [String: Any] = try XCTUnwrap(rules["whileTheFolderIsAway"] as? [String: Any])
+        let bar: [String: Any] = try XCTUnwrap(away["planningBar"] as? [String: Any])
+        let identifiers: [String: String] = [
+            "unitList": "planningUnitPopup", "back": "planningBack", "forward": "planningForward",
+            "reloadPage": "planningReload", "openInBrowser": "planningOpenInBrowser",
+        ]
+        var controls: [String] = []
+        for name in try XCTUnwrap(bar["greyed"] as? [String]) {
+            controls.append(try XCTUnwrap(identifiers[name], "Unknown control \(name)"))
+        }
+        XCTAssertEqual(controls.count, identifiers.count)
+
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root, asking: drives)
+        let course: Course = try XCTUnwrap(workspace.courses.first)
+        let planning: URL = course.directoryURL.appendingPathComponent(UnitPlans.folderPath, isDirectory: true)
+        try FileManager.default.createDirectory(at: planning, withIntermediateDirectories: true)
+        for name in ["index.html", "second.html", "third.html"] {
+            let page: URL = planning.appendingPathComponent(name, isDirectory: false)
+            try "<html><body>\(name)</body></html>".write(to: page, atomically: true, encoding: .utf8)
+        }
+        let model: PlanningTabModel = PlanningTabModel()
+        let host: TableHost = TableHost(
+            PlanningTabView(course: course, folder: made.root, model: model).environment(workspace),
+            size: NSSize(width: 760, height: 700)
+        )
+        defer {
+            host.close()
+        }
+        XCTAssertTrue(runUntil { model.controller?.currentPage?.lastPathComponent == "index.html" }, "the plan never opened")
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        let controller: PlanWebController = try XCTUnwrap(model.controller)
+
+        // Two pages on and one back, so that Back and Forward both have a page to go to.
+        for name in ["second.html", "third.html"] {
+            controller.show(page: planning.appendingPathComponent(name, isDirectory: false), planningFolder: planning)
+            XCTAssertTrue(runUntil { controller.currentPage?.lastPathComponent == name && !controller.webView.isLoading })
+        }
+        controller.goBack()
+        XCTAssertTrue(runUntil { controller.canGoBack && controller.canGoForward }, "there is nowhere to go back or forward to")
+        for control in controls {
+            XCTAssertTrue(runUntil { isLive(control, in: host) == true }, "\(control) is not live with the drive there")
+        }
+
+        let elsewhere: URL = try unplug(made.root, of: workspace, on: drives)
+        for control in controls {
+            XCTAssertTrue(runUntil { isLive(control, in: host) == false }, "\(control) is live while the drive is away")
+        }
+        XCTAssertEqual(controller.currentPage?.lastPathComponent, "second.html", "the plan did not stay on screen")
+        XCTAssertEqual(model.choice, .allPlans, "the list no longer names its unit")
+
+        try plugIn(elsewhere, as: made.root, of: workspace, on: drives)
+        for control in controls {
+            XCTAssertTrue(runUntil { isLive(control, in: host) == true }, "\(control) is not live once the drive is back")
+        }
+    }
+
     /// A click on a code in the map while the drive is away: nothing is said,
     /// least of all that the page is no longer in the course; and the map is
     /// not read from a folder that is not there.
@@ -690,9 +753,11 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             ("Views/CourseSettings/CourseSettingsView.swift", "        if folderIsAway {\n            return\n        }\n", 1),
             // Set Up This Folder.
             ("Views/WorkspacePickerView.swift", "!workspace.isInitializingWorkspace && !workspace.folderIsAway,", 1),
-            // Plan a Unit with…, one for each assistant, and what shares a plan.
-            // and Reload.
-            ("Views/Planning/PlanningTabView.swift", ".disabled(workspace.folderIsAway)", 4),
+            // Plan a Unit with…, one for each assistant, the list of units and
+            // Reload; then Back, Forward, Open in Browser and what shares a plan.
+            ("Views/Planning/PlanningTabView.swift", ".disabled(workspace.folderIsAway)", 5),
+            ("Views/Planning/PlanningTabView.swift", ".disabled(!(model.controller?.canGoBack ?? false) || workspace.folderIsAway)", 1),
+            ("Views/Planning/PlanningTabView.swift", ".disabled(!(model.controller?.canGoForward ?? false) || workspace.folderIsAway)", 1),
             ("Views/Planning/PlanningTabView.swift", ".disabled(browserAnswer.page == nil || workspace.folderIsAway)", 1),
             ("Views/Planning/PlanningTabView.swift", "folderIsAway: workspace.folderIsAway,", 1),
             ("Views/Planning/PlanShareBar.swift", "return folderIsAway || planRunner.runner.isRunning", 1),
