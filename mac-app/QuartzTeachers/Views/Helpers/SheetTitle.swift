@@ -87,12 +87,19 @@ struct SheetTitle<Explanation: View>: View {
 
     // MARK: - Initializer
 
-    /// A title with an explanation under it — the two-line shape.
-    init(_ title: String, identifier: String? = nil, @ViewBuilder explanation: () -> Explanation) {
+    /// A title with an explanation under it — the two-line shape. A sheet
+    /// that explains itself only sometimes (Class Dates) passes
+    /// `showsExplanation`; without one its title sits in the band.
+    init(
+        _ title: String,
+        identifier: String? = nil,
+        showsExplanation: Bool = true,
+        @ViewBuilder explanation: () -> Explanation
+    ) {
         self.title = title
         self.identifier = identifier
         self.explanation = explanation()
-        self.hasExplanation = true
+        self.hasExplanation = showsExplanation
     }
 }
 
@@ -125,9 +132,12 @@ extension View {
     func sheetTitle<Explanation: View>(
         _ title: String,
         identifier: String? = nil,
+        showsExplanation: Bool = true,
         @ViewBuilder explanation: () -> Explanation
     ) -> some View {
-        let block: SheetTitle<Explanation> = SheetTitle(title, identifier: identifier, explanation: explanation)
+        let block: SheetTitle<Explanation> = SheetTitle(
+            title, identifier: identifier, showsExplanation: showsExplanation, explanation: explanation
+        )
         return VStack(alignment: .leading, spacing: 0) {
             block
             self

@@ -10812,6 +10812,10 @@ and Remember These Dates is greyed (`NothingWouldChange`). From
 follows the source box as it is typed in. The words are the mac's:
 `schedule-rules.json`, `rowsBeforeRemembering`.
 
+**Nothing explains the dialog** (ruling 225.4). Its form begins with the route
+picker, or with the line that says which command asked for the dates
+(`sectionScheduleReason`).
+
 ### Escape is never trapped (item 1)
 
 **Measured: an AutoSuggestBox in a ContentDialog TRAPS Escape.** With its list

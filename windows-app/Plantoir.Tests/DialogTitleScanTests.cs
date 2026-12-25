@@ -6,7 +6,7 @@ namespace Plantoir.Tests;
 /// One dialog title shape (#491 item 3; the mac's <c>SheetTitleScanTests</c>).
 /// Every ContentDialog's title is a plain string in WinUI's own title style —
 /// no <c>TitleTemplate</c>, no element as a title — so size and weight cannot
-/// differ. The five dialogs with an explanation under the title draw it with
+/// differ. The four dialogs with an explanation under the title draw it with
 /// <c>FormBuilders.DialogExplanation</c>, first in their content. Titles stay
 /// in sentence case (Russell, on the mac's half).
 /// </summary>
@@ -97,9 +97,8 @@ public class DialogTitleScanTests
     [Theory]
     [InlineData("Views/AddSectionDialog.cs")]
     [InlineData("Views/SidebarPane.Reference.cs")]   // Keep a Copy for Reference
-    [InlineData("Views/SectionScheduleDialog.cs")]   // Class Dates
     [InlineData("Views/SpecialFoldersHelpDialog.cs")]
     [InlineData("Views/CredentialRequestPanel.cs")]  // every credential request
-    public void TheFiveWithAnExplanation_UseTheOneShape(string file) =>
+    public void TheFourWithAnExplanation_UseTheOneShape(string file) =>
         Assert.Contains("FormBuilders.DialogExplanation(", File.ReadAllText(Path.Combine(AppFolder, file)));
 }

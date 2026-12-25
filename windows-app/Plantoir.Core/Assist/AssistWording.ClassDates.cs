@@ -22,12 +22,6 @@ public static partial class AssistWording
         _ => string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1],
     };
 
-    /// <summary>The line under the dialog's title: what giving the dates buys.</summary>
-    public static string ClassDatesPurpose(ClassNoun noun = ClassNoun.Class) =>
-        $"Give Plantoir the {DatesNoun(noun)} dates once, so it can date new {DatesNoun(noun)} pages for you. " +
-        "They are kept inside the course folder, so they travel with it through backup, archive and restore.";
-    public static string ClassDatesPurposeForAMeeting() => ClassDatesPurpose(ClassNoun.Meeting);
-
     /// <summary>Said in place of the sheet when its course is gone (the mac's sheet; no dialog here says it yet).</summary>
     public static string ClassDatesCourseMissing(string course, ClassNoun noun = ClassNoun.Class) =>
         $"{course} could not be found in this working folder, so there is nothing to record {DatesNoun(noun)} dates against.";
@@ -132,9 +126,6 @@ public static class ClassDatesDialogWords
     /// (#1027 review 3, M2).
     /// </summary>
     public static string DatesBoxName(ClassNoun noun) => noun == ClassNoun.Meeting ? "Meeting dates" : "Class dates";
-
-    /// <summary>The line under the title.</summary>
-    public static string Purpose(Course course) => AssistWording.ClassDatesPurpose(course.Configuration.ClassNoun);
 
     /// <summary>Refused before writing: a date <c>TimetableMemory.Read</c> would not believe.</summary>
     public static string CannotBeADate(IReadOnlyList<DateOnly> impossible, Course course, int section) =>

@@ -8193,7 +8193,7 @@ with `say` tokens.
 **The Class Dates sheet says meeting too** (#1027's first review, MEDIUM 1).
 Meeting Dates… opens `SectionScheduleSheet`, and every sentence it says
 itself has a `classDates…` key with its `…ForAMeeting` twin
-(`AssistWording.classDatesPurpose`, `…CourseMissing`, `…NoneGiven`,
+(`AssistWording.classDatesCourseMissing`, `…NoneGiven`,
 `…NotWrittenAsDates`, `…OnFileUnreadable`, `…TooFarFromToday`,
 `…CouldNotBeSaved`, `…AreRemembered`, `…SetAside`, `…AlreadyRecorded`,
 `…ToRemember`, `…HalfRead`). The sheet reads its course's noun
@@ -8205,7 +8205,10 @@ reads is built from, stays the class form, as #267 requires. The sheet's second
 step is `RememberTimetablePlan.rowsToCheck`, rows that name no class
 (`schedule-rules.json`, `rowsBeforeRemembering`; rulings 222.12 and 223.19), or
 `alreadyRecorded(noun:)` when nothing would change, with Remember These Dates
-greyed. An assistant's plan keeps
+greyed. Under
+the title stands only the reason, when another command asked for the dates;
+opened from the menu the sheet has its title alone, in the 52-point band
+(`showsExplanation`; ruling 225.4). An assistant's plan keeps
 its sentences: `description(noun:)` on its card and `.description` (class) in
 tool results. The trail line when remembered dates are set aside
 is said in the course's noun by the reader, which holds the course; the

@@ -468,18 +468,21 @@ public class SectionAndClassesUiTests
         MenuBar.Close();
         CaptureIfAsked(app, "Meetings", "classesClassDates", "windows-meetings-menu.png");
 
-        // #1027's review, MEDIUM 1: Meeting Dates… opens the Class Dates
-        // dialog, and its purpose line, as RENDERED, says meeting
-        // (classDatesPurposeForAMeeting). MUST FAIL with the dialog's line
-        // written in the ordinary noun.
+        // Meeting Dates… opens the Class Dates dialog on the club, with its
+        // title and no sentence that explains, as RENDERED (ruling 225.4,
+        // #886). MUST FAIL with either sentence back.
         app.SelectSection(CourseFixtures.Club, 1);
         EndToEnd.PressMenuBarItem(app, "Meetings", "classesClassDates");
         var dates = MenuBar.Dialog(app, "Meetings > Meeting Dates…");
-        string purpose = Plantoir.Core.Assist.AssistWording.ClassDatesPurposeForAMeeting();
-        Assert.True(Retry.WhileFalse(() => dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Properties.Name.ValueOrDefault == purpose),
-                                     TimeSpan.FromSeconds(10)).Result,
-                    "the Meeting Dates dialog does not show its purpose line in the club's noun: " +
-                    string.Join(" | ", dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(text => text.Properties.Name.ValueOrDefault ?? "")));
+        string[] Texts() => dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(text => text.Properties.Name.ValueOrDefault ?? "").ToArray();
+        string clubTitle = $"When does {CourseFixtures.Club} Section 1 meet?";
+        Assert.True(Retry.WhileFalse(() => Texts().Contains(clubTitle), TimeSpan.FromSeconds(10)).Result,
+                    "the Meeting Dates dialog does not show the club's title: " + string.Join(" | ", Texts()));
+        // The first line of the form is drawn, so the form is all there to read.
+        Assert.True(Retry.WhileFalse(() => Texts().Contains("One date per line. A heading row and blank lines are fine."), TimeSpan.FromSeconds(10)).Result,
+                    "the Meeting Dates dialog does not show its form: " + string.Join(" | ", Texts()));
+        Assert.DoesNotContain(Texts(), text => text.Contains("Give Plantoir the", StringComparison.Ordinal)
+                                               || text.Contains("kept inside the course folder", StringComparison.Ordinal));
         if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is { Length: > 0 } captures)
             FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(captures, "windows-meeting-dates-dialog.png"));
         MenuBar.CloseDialog(app);
