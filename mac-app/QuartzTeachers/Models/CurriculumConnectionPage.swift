@@ -10,7 +10,8 @@ import Foundation
 /// A box needs an empty line in two places a heading does not: under its
 /// title, and between it and a quote or a box above it. A line folding puts
 /// in there is marked with one space, so listing in full can take out that
-/// line and no line of the teacher's.
+/// line and no line of the teacher's. A line of one space also goes in below
+/// the box, where the mark was, when the box would take in the teacher's line.
 ///
 /// A connection may have the teacher's own words in its heading or on its box
 /// (`CurriculumConnectionForm.namesAConnection`), and they are kept as typed.
@@ -43,6 +44,14 @@ nonisolated struct CurriculumConnectionPage {
     private static let tab: UInt16 = 0x09
     private static let hash: UInt16 = 0x23
     private static let greaterThan: UInt16 = 0x3E
+    private static let backtick: UInt16 = 0x60
+    private static let tilde: UInt16 = 0x7E
+
+    /// What begins a list, a number in one, and a rule across the page.
+    private static let bullets: [UInt16] = Array("-*+".utf16)
+    private static let digits: [UInt16] = Array("0123456789".utf16)
+    private static let numberEndings: [UInt16] = Array(".)".utf16)
+    private static let ruleMarks: [UInt16] = Array("-*_".utf16)
 
     /// What stands before the words of a heading, and of a box as folding
     /// writes it.
@@ -102,7 +111,8 @@ nonisolated struct CurriculumConnectionPage {
     /// The page with every connection that is listed in full folded into a
     /// box. What stands under the heading goes inside, in its place; the
     /// empty lines at the end of it stay outside. The mark that listing in
-    /// full put at the end of it is taken out.
+    /// full put at the end of it is taken out, and a line of one space goes in
+    /// its place when the box would take in the line below.
     func foldedIntoABox() -> String {
         var result: [[UInt16]] = []
         var index: Int = 0
@@ -135,6 +145,9 @@ nonisolated struct CurriculumConnectionPage {
                     result.append([CurriculumConnectionPage.greaterThan, CurriculumConnectionPage.space] + held)
                 }
                 index += 1
+            }
+            if after > end && wouldJoinTheBox(at: after) {
+                result.append([CurriculumConnectionPage.space] + lineEnd)
             }
             index = after
         }
@@ -183,6 +196,10 @@ nonisolated struct CurriculumConnectionPage {
             }
             if needsTheMark(from: end) {
                 result.append(CurriculumConnectionPage.endMarker + lineEnd)
+                // The line of one space that folding put in the mark's place.
+                if isOneSpace(lines[end]) && wouldJoinTheBox(at: end) {
+                    index += 1
+                }
             }
         }
         return text(of: result)
@@ -321,6 +338,16 @@ nonisolated struct CurriculumConnectionPage {
         return showsSomething
     }
 
+    /// Whether a box straight above `place` would take in the teacher's line
+    /// there, passing over every line of one space (`rewrite.theLinePutIn`).
+    private func wouldJoinTheBox(at place: Int) -> Bool {
+        var index: Int = place
+        while index < lines.count && isOneSpace(lines[index]) {
+            index += 1
+        }
+        return index < lines.count && isShown[index] && !startsItsOwn(lines[index])
+    }
+
     /// Whether the line at `place` is the mark listing in full writes there,
     /// and would write again: no other end marker is ever taken out. With a
     /// quote straight under it the mark stays, or the quote would join the box.
@@ -356,6 +383,87 @@ nonisolated struct CurriculumConnectionPage {
     }
 
     // MARK: - Functions: one line
+
+    /// Whether the line begins something of its own under a box, with no
+    /// empty line between: a heading, a list, a rule, code or a quote. A
+    /// table and a tag do not.
+    private func startsItsOwn(_ line: [UInt16]) -> Bool {
+        var words: [UInt16] = withoutCarriageReturn(line)
+        var spaces: Int = 0
+        while spaces < 3 && words.first == CurriculumConnectionPage.space {
+            words.removeFirst()
+            spaces += 1
+        }
+        return words.first == CurriculumConnectionPage.greaterThan || opensAHeading(words)
+            || opensAList(words) || isARule(words) || opensCode(words)
+    }
+
+    /// One to six `#`, then a space, a tab or the end of the line.
+    private func opensAHeading(_ words: [UInt16]) -> Bool {
+        let level: Int = count(of: CurriculumConnectionPage.hash, atTheStartOf: words)
+        return level >= 1 && level <= 6 && isSpaceOrEnd(at: level, in: words)
+    }
+
+    /// `-`, `*` or `+`, or up to nine digits and `.` or `)`, then a space, a
+    /// tab or the end of the line.
+    private func opensAList(_ words: [UInt16]) -> Bool {
+        guard let first = words.first else {
+            return false
+        }
+        if CurriculumConnectionPage.bullets.contains(first) {
+            return isSpaceOrEnd(at: 1, in: words)
+        }
+        var digits: Int = 0
+        while digits < words.count && CurriculumConnectionPage.digits.contains(words[digits]) {
+            digits += 1
+        }
+        if digits < 1 || digits > 9 || digits == words.count {
+            return false
+        }
+        return CurriculumConnectionPage.numberEndings.contains(words[digits]) && isSpaceOrEnd(at: digits + 1, in: words)
+    }
+
+    /// Three or more of one of `-`, `*` and `_`, with nothing else on the
+    /// line but spaces and tabs.
+    private func isARule(_ words: [UInt16]) -> Bool {
+        guard let mark = words.first, CurriculumConnectionPage.ruleMarks.contains(mark) else {
+            return false
+        }
+        var marks: Int = 0
+        for unit in words {
+            if unit == mark {
+                marks += 1
+            } else if unit != CurriculumConnectionPage.space && unit != CurriculumConnectionPage.tab {
+                return false
+            }
+        }
+        return marks >= 3
+    }
+
+    /// Three or more backticks with none after them, or `~~~`.
+    private func opensCode(_ words: [UInt16]) -> Bool {
+        if count(of: CurriculumConnectionPage.tilde, atTheStartOf: words) >= 3 {
+            return true
+        }
+        let backticks: Int = count(of: CurriculumConnectionPage.backtick, atTheStartOf: words)
+        return backticks >= 3 && !words.dropFirst(backticks).contains(CurriculumConnectionPage.backtick)
+    }
+
+    private func count(of unit: UInt16, atTheStartOf words: [UInt16]) -> Int {
+        var found: Int = 0
+        while found < words.count && words[found] == unit {
+            found += 1
+        }
+        return found
+    }
+
+    /// Whether a space, a tab or the end of the line stands at `position`.
+    private func isSpaceOrEnd(at position: Int, in words: [UInt16]) -> Bool {
+        if position >= words.count {
+            return true
+        }
+        return words[position] == CurriculumConnectionPage.space || words[position] == CurriculumConnectionPage.tab
+    }
 
     /// Whether the line holds nothing but spaces.
     private func isEmpty(_ line: [UInt16]) -> Bool {
