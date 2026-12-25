@@ -160,6 +160,24 @@ def resolve_show_grade_in_title(cfg, section_number):
     return bool(raw)
 
 
+def grade_switch_for_an_added_section(cfg: dict, adding: int) -> bool | None:
+    """What to save about the grade for a section added to the course `cfg`
+    describes: False when every section it has is saved as off, as a new
+    club's are, and otherwise None, for nothing
+    (`contracts/shared-rules.json` -> `wizard.clubToggle.gradeInTitle.addingASection`)."""
+    switches = cfg.get("show_grade_in_title")
+    saved = switches.get("sections") if isinstance(switches, dict) else None
+    sections = cfg.get("section_numbers")
+    if not isinstance(saved, dict) or not isinstance(sections, list) or not sections:
+        return None
+    if adding in sections or f"section{adding}" in saved:
+        return None
+    for number in sections:
+        if saved.get(f"section{number}") is not False:
+            return None
+    return False
+
+
 def computed_landing_title(cfg, section_number, show_marker):
     """
     The landing page's title, computed from the CURRENT settings at build

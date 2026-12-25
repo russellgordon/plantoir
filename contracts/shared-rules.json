@@ -13120,14 +13120,26 @@
       "gradeInTitle": {
         "why": "Russell 2026-12-25, ruling 238.6 (page twenty-four, 6b): “A club's grade in its title: the switch stays, but starts OFF for a new club; a club he already has stays as it is.” The grade is guessed from the code, so a new club FRC2026 was titled “Grade 10 Robotics Club”.",
         "rule": "In the New Course window “Show the grade in the site title” is on for a course and off for a club, following “This is a club”, until the teacher sets it; after that it is theirs. What it holds is written for every section (`show_grade_in_title`). Setup, making a club with no settings saved yet, writes it off too; over saved settings it writes back what they say.",
-        "neverDone": "A section with nothing saved about the grade still shows it, as before: a club already made is not changed, and neither is its website's title.",
+        "neverDone": "A section with nothing saved about the grade still shows it, as before: a club already made is not changed, and neither is its website's title. A section added later is `addingASection`.",
         "cases": [
           {"name": "a new course", "isClub": false, "teachersChoice": null, "expect": true},
           {"name": "a new club", "isClub": true, "teachersChoice": null, "expect": false},
           {"name": "a club whose teacher turned it on", "isClub": true, "teachersChoice": true, "expect": true},
           {"name": "a course whose teacher turned it off", "isClub": false, "teachersChoice": false, "expect": false},
           {"name": "turned on, and then the box unticked", "isClub": false, "teachersChoice": true, "expect": true}
-        ]
+        ],
+        "addingASection": {
+          "rule": "A section added later starts off too when every section the course already has is saved as off: `saves` is what is then saved for it. Otherwise nothing is saved for it (`saves` null) and it is as it was. `sections` is what the course has before. A section with nothing saved shows the grade, so a club already made with nothing saved is never changed. Asked of what is saved, never of the code. Setup run again with another section number does the same.",
+          "cases": [
+            {"name": "a new club", "sections": [1], "saved": {"sections": {"section1": false}}, "adding": 2, "saves": false},
+            {"name": "a new club with two sections", "sections": [1, 3], "saved": {"sections": {"section1": false, "section3": false}}, "adding": 2, "saves": false},
+            {"name": "one section shows the grade", "sections": [1, 3], "saved": {"sections": {"section1": true, "section3": false}}, "adding": 2, "saves": null},
+            {"name": "one section has nothing saved, and shows the grade", "sections": [1, 3], "saved": {"sections": {"section3": false}}, "adding": 2, "saves": null},
+            {"name": "a club already made, with nothing saved", "sections": [1], "saved": null, "adding": 2, "saves": null},
+            {"name": "the section had a switch of its own before", "sections": [1], "saved": {"sections": {"section1": false, "section2": true}}, "adding": 2, "saves": null},
+            {"name": "an older switch for the whole course, which covers it already", "sections": [1], "saved": false, "adding": 2, "saves": null}
+          ]
+        }
       },
       "codeLabel": "Club code",
       "nameLabel": "Club name",
@@ -25405,10 +25417,14 @@
     },
     "onTheWebsite": {
       "why": "Russell 2026-12-25, ruling 237.4 (page twenty-three, 4a): “A club with a course-shaped code: its short label shows.” The website used to read FRC2026 and ROBOT12 as having a grade and show the code, so the box did nothing.",
-      "rule": "The words beside the emoji are the saved label, cleaned and trimmed, for a club (shownWhen.isAClub) whatever its code, and for any other course whose code has no grade in it: neither a digit fourth nor 09, 10, 11 or 12 at its end. Otherwise, and whenever there is no label, they are the code in capitals. The build works it out on every run, so a website already published changes at its next Deploy. The small preview in Course Settings says the same.",
+      "rule": "The words beside the emoji are the saved label, cleaned and trimmed, for a course recorded as a club (`class_page_scheme` \"numbered\") whatever its code, and for any other course whose code has no grade in it: neither a digit fourth nor 09, 10, 11 or 12 at its end. A code with a grade in it is never taken for a club's by its shape: British Columbia's list here is not the whole province, so MFR--10 or a school's own YESFL12 looks like ROBOT12, and its website must go on showing its code. Otherwise, and whenever there is no label, they are the code in capitals. The build works it out on every run, so a website already published changes at its next Deploy. The small preview in Course Settings says the same.",
       "cases": [
         {"name": "a club with a digit fourth in its code", "config": {"course_code": "FRC2026", "class_page_scheme": "numbered", "custom_short_name": "Robotics"}, "expect": "Robotics"},
-        {"name": "a club made before it was recorded, whose code ends as a grade does", "config": {"course_code": "ROBOT12", "custom_short_name": "Robotics"}, "expect": "Robotics"},
+        {"name": "a club whose code ends as a grade does", "config": {"course_code": "ROBOT12", "class_page_scheme": "numbered", "custom_short_name": "Robotics"}, "expect": "Robotics"},
+        {"name": "a club made before it was recorded, whose code ends as a grade does", "config": {"course_code": "ROBOT12", "custom_short_name": "Robotics"}, "expect": "ROBOT12"},
+        {"name": "a British Columbia course in no list here", "config": {"course_code": "MFR--10", "custom_short_name": "Core"}, "expect": "MFR--10"},
+        {"name": "a school's own British Columbia course", "config": {"course_code": "YESFL12", "custom_short_name": "French"}, "expect": "YESFL12"},
+        {"name": "a course's code with a space in it", "config": {"course_code": "CHEM 12", "custom_short_name": "Chemistry"}, "expect": "CHEM 12"},
         {"name": "a club whose code is a listed course's", "config": {"course_code": "ICS3U", "class_page_scheme": "numbered", "custom_short_name": "Coders"}, "expect": "Coders"},
         {"name": "the scheme as a hand may write it", "config": {"course_code": "FRC2026", "class_page_scheme": " Numbered ", "custom_short_name": "Robotics"}, "expect": "Robotics"},
         {"name": "a club with a course's code and no label", "config": {"course_code": "FRC2026", "class_page_scheme": "numbered", "custom_short_name": ""}, "expect": "FRC2026"},

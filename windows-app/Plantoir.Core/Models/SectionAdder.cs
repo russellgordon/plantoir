@@ -106,6 +106,10 @@ public static class SectionAdder
         var numbers = config.SectionNumbers;
         numbers.Add(number);
         numbers.Sort();
+        // Asked before the section joins the others: a club whose sections
+        // show no grade gets one that shows none (ruling 238.6, #1185).
+        if (config.GradeSwitchForAnAddedSection(number) is { } addedShowsGrade)
+            config.SetShowsGradeInTitle(number, addedShowsGrade);
         config.SetSectionNumbers(numbers);
         CourseConfiguration.PlannedSave planned;
         try
@@ -692,7 +696,8 @@ public static class SectionAdder
             }
         }
         string gradeLabel = GradeLabel(course.Code);
-        bool showsGrade = course.Configuration.ShowsGradeInTitle(sectionNumber);
+        bool showsGrade = course.Configuration.GradeSwitchForAnAddedSection(sectionNumber)
+            ?? course.Configuration.ShowsGradeInTitle(sectionNumber);
         string prefix = showsGrade && gradeLabel.Length > 0 ? gradeLabel + " " : "";
         return $"{prefix}{course.Configuration.ShownCourseName}, Section {sectionNumber}";
     }

@@ -990,6 +990,26 @@ class CourseConfiguration {
         return true
     }
 
+    /// What to save about the grade for a section about to be added: false
+    /// when every section the course has is saved as off, as a new club's are,
+    /// and otherwise nil, for nothing (`shared-rules.json` →
+    /// `wizard.clubToggle.gradeInTitle.addingASection`).
+    func gradeSwitch(forAddedSection sectionNumber: Int) -> Bool? {
+        let sectionsMap: [String: Any] = nestedDictionary(forKey: "show_grade_in_title", childKey: "sections")
+        if sectionNumbers.isEmpty || sectionNumbers.contains(sectionNumber) {
+            return nil
+        }
+        if sectionsMap["section\(sectionNumber)"] != nil {
+            return nil
+        }
+        for number in sectionNumbers {
+            guard let stored = sectionsMap["section\(number)"] as? Bool, !stored else {
+                return nil
+            }
+        }
+        return false
+    }
+
     func setShowsGradeInTitle(_ shows: Bool, forSection sectionNumber: Int) {
         // A legacy course-wide Bool would shadow the per-section map, so
         // it is replaced by the map the first time a section is set — and

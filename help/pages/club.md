@@ -48,7 +48,7 @@ The {{control:newCourseSheetMeetingsPart}} part has one more choice, which sets 
 - Its pages are numbered one after another, with no units and days.
 - It has no curriculum, and no ready-made pages or starting skeleton.
 - It starts with empty folders and one page, for its first meeting.
-- {{control:sectionSettingsShowTheGrade}} starts off, because the grade is read from the code. Turn it on if your club is for one grade.
+- {{control:sectionSettingsShowTheGrade}} starts off, because Plantoir reads the grade from the code. If your club is for one grade, type the grade in the club's name, such as Grade 9 Robotics Club.
 - While a club is selected, the menu that a course calls Classes is titled Meetings. It holds the same items, in the same order, and they say meeting in place of class: {{say:shared-rules#subjectMenus.layout.itemTitles.items.addClass.titleForAMeeting}}, {{say:shared-rules#subjectMenus.layout.itemTitles.items.classDates.titleForAMeeting}}, {{say:shared-rules#subjectMenus.layout.itemTitles.items.reDateClasses.titleForAMeeting}} and {{say:shared-rules#subjectMenus.layout.itemTitles.items.makeRoomForClasses.titleForAMeeting}}. In the Section menu, {{say:shared-rules#subjectMenus.layout.itemTitles.items.publishClassForADate.titleForAMeeting}} does the same.
 
 Everything else works as it does for a course. You write the pages in Obsidian, then preview and deploy.

@@ -312,8 +312,9 @@ class TheReaders(unittest.TestCase):
         self.assertTrue(any(f"[Default: {written['course_name']}]" in prompt for prompt in prompts), prompts)
 
     def setup_run_over(self, key: str, value: str | None, code: str, also: dict | None = None,
-                       nothing_saved: bool = False) -> tuple:
-        """Runs setup with Return at every prompt over a saved file whose
+                       nothing_saved: bool = False, replies: dict | None = None) -> tuple:
+        """Runs setup with Return at every prompt, except one holding a key of
+        `replies`, over a saved file whose
         `key` is `value` (None: absent), and `also` beside it; gives the file it writes, its
         prompts and section 1's front page."""
         import setup_course
@@ -343,6 +344,9 @@ class TheReaders(unittest.TestCase):
                 raise RuntimeError("the wizard kept asking; it is looping")
             if setup_course.COURSE_CODE_PROMPT in prompt:
                 return code
+            for words, reply in (replies or {}).items():
+                if words in prompt:
+                    return reply
             return ""
 
         kept = (toolchain_paths.COURSES_DIR, toolchain_paths.QUARTZ_DIR, builtins.input, setup_course.getch)
@@ -390,6 +394,35 @@ class TheReaders(unittest.TestCase):
         )
         self.assertEqual(switches, off)
         self.assertNotIn("Grade", title)
+
+    def test_a_section_added_to_a_new_club_has_no_grade_either(self):
+        """Ruling 238.6 (#1185): setup run again with one more section."""
+        the_rule()
+        rule = contracts.section("shared-rules", "wizard")["clubToggle"]["gradeInTitle"]["addingASection"]
+        self.assertEqual(len(rule["cases"]), 7)
+        for case in rule["cases"]:
+            with self.subTest(case=case["name"]):
+                adding = case["adding"]
+                sections = sorted(case["sections"] + [adding])
+                also = {
+                    "course_name": "Robotics Club", "num_sections": len(case["sections"]),
+                    "section_numbers": case["sections"],
+                }
+                replies = {
+                    "How many sections": str(len(sections)),
+                    f"> [Default: {','.join(str(number) for number in case['sections'])}]":
+                        ",".join(str(number) for number in sections),
+                }
+                written, _, _ = self.setup_run_over(
+                    "show_grade_in_title", case["saved"], "FRC2026", also=also, replies=replies
+                )
+                self.assertEqual(written["section_numbers"], sections)
+                expected = case["saved"]
+                if case["saves"] is not None:
+                    expected = {"sections": dict(expected["sections"], **{f"section{adding}": case["saves"]})}
+                    title = course_names.computed_landing_title(written, adding, True)
+                    self.assertEqual(title, f"Robotics Club, Section {adding}")
+                self.assertEqual(written.get("show_grade_in_title"), expected)
 
     def test_an_empty_short_label_stays_empty(self):
         """Ruling 237.5 (#1185): setup never makes a label up."""
@@ -522,7 +555,7 @@ class TheLabels(unittest.TestCase):
         """Ruling 237.4 (#1185): a club's label shows whatever its code."""
         import build_site
         cases = self.short_label_rule()["onTheWebsite"]["cases"]
-        self.assertEqual(len(cases), 13)
+        self.assertEqual(len(cases), 17)
         for case in cases:
             with self.subTest(case=case["name"]):
                 config = case["config"]

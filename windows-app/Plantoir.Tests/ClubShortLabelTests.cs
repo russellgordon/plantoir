@@ -84,7 +84,7 @@ public class ClubShortLabelTests
     public void WhatThePreviewShowsBesideTheEmojiIsTheContracts()
     {
         var cases = Rule["onTheWebsite"]!["cases"]!.AsArray();
-        Assert.Equal(13, cases.Count);
+        Assert.Equal(17, cases.Count);
         foreach (var one in cases)
         {
             string shown = SectionPreviewLook.For(Holding(one!["config"]!), 1, Array.Empty<ColourScheme>()).SiteTitle;

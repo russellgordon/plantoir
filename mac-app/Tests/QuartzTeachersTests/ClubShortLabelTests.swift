@@ -275,7 +275,7 @@ final class ClubShortLabelTests: XCTestCase {
         let rule: [String: Any] = try SharedRulesContractTests.section("clubShortLabel")
         let onTheWebsite: [String: Any] = try XCTUnwrap(rule["onTheWebsite"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(onTheWebsite["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 13)
+        XCTAssertEqual(cases.count, 17)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let values: [String: Any] = try XCTUnwrap(testCase["config"] as? [String: Any])

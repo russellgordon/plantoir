@@ -24,7 +24,7 @@ public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
     {
         bool marker = config.ShowsSectionMarker(section);
         string siteTitle = config.Emoji(section) + " " + ClubShortLabel.ShownOnTheWebsite(
-            config.CourseCode, config.Naming.IsNumbered, config.CustomShortName, CourseNameCatalog.Shared);
+            config.CourseCode, config.Naming.IsNumbered, config.CustomShortName);
         if (marker) siteTitle += $" S{section}";
 
         // A section with no scheme, or one no list knows, is built in the standard colours.

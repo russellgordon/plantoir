@@ -30,7 +30,7 @@ import class_pages
 import course_names
 # The site's own title: worked out in course_names.py, where the sharing card
 # (social_card.py) calls the same function.
-from course_names import computed_landing_title, get_grade_label, is_a_club
+from course_names import computed_landing_title, get_grade_label
 import custom_domains
 import markdown_code
 import how_i_teach
@@ -976,10 +976,12 @@ def resolve_header_label(config: dict, course_code: str) -> str:
     "Ap Calc". A teacher who wants prose in that spot has "custom_short_name",
     which is their own text and is used as typed.
     """
-    # An ordinary course whose code has a grade in it always shows the code. A
-    # club shows its label whatever its code (ruling 237.4,
-    # contracts/shared-rules.json -> clubShortLabel.onTheWebsite).
-    if get_grade_label(course_code) and not is_a_club(config, course_code):
+    # A code with a grade in it is always shown, unless the course is recorded
+    # as a club: a club shows its label whatever its code (ruling 237.4,
+    # contracts/shared-rules.json -> clubShortLabel.onTheWebsite). The record
+    # alone is asked, since MFR--10, in no list here, is shaped as ROBOT12 is.
+    recorded_as_a_club = class_pages.scheme_from_config(config) == class_pages.NUMBERED_SCHEME
+    if get_grade_label(course_code) and not recorded_as_a_club:
         return course_code.upper()
     # The teacher's own short name if
     # they set one, and otherwise the code itself — in capitals. Cleaned by

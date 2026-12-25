@@ -43,6 +43,43 @@ public class ClubWizardTests
         Assert.Contains("_teachersGradeChoice = _showsGrade;", window);
     }
 
+    /// <summary>
+    /// A section added to a new club has no grade in its title either, and one added to a club already made
+    /// is as it was (ruling 238.6, #1185).
+    /// </summary>
+    [Fact]
+    public void ASectionAddedToANewClubHasNoGradeEither()
+    {
+        var cases = ClubToggle["gradeInTitle"]!["addingASection"]!["cases"]!.AsArray();
+        Assert.Equal(7, cases.Count);
+        foreach (var one in cases)
+        {
+            string name = one!["name"]!.ToString();
+            int adding = (int)one["adding"]!;
+            bool? saves = (bool?)one["saves"];
+            var settings = JObject.Parse("""{"course_code":"FRC2026","course_name":"Robotics Club","class_page_scheme":"numbered"}""");
+            settings["section_numbers"] = JArray.Parse(one["sections"]!.ToJsonString());
+            if (one["saved"] is { } saved) settings["show_grade_in_title"] = JToken.Parse(saved.ToJsonString());
+            string root = Path.Combine(Path.GetTempPath(), "club-section-" + Guid.NewGuid());
+            try
+            {
+                var course = SectionAdderTests.MakeCourse(root, "FRC2026", settings.ToString());
+                bool shows = saves ?? course.Configuration.ShowsGradeInTitle(adding);
+
+                SectionAdder.AddSection(adding, course);
+
+                string written = File.ReadAllText(course.ConfigFilePath);
+                Assert.True(shows == CourseConfiguration.Load(course.ConfigFilePath).ShowsGradeInTitle(adding), name);
+                if (saves is null)
+                    Assert.True(JToken.DeepEquals(settings["show_grade_in_title"], JObject.Parse(written)["show_grade_in_title"]), name);
+                string frontPage = File.ReadAllText(Path.Combine(course.DirectoryPath, $"section{adding}", "index.md"));
+                Assert.True(shows == frontPage.Contains($"Grade 10 Robotics Club, Section {adding}"), name);
+                Assert.True(frontPage.Contains($"Robotics Club, Section {adding}"), name);
+            }
+            finally { try { Directory.Delete(root, recursive: true); } catch { } }
+        }
+    }
+
     [Fact]
     public void TheFillCasesAreFollowed()
     {

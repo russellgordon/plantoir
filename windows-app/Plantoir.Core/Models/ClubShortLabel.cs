@@ -22,14 +22,14 @@ public static class ClubShortLabel
 
     /// <summary>
     /// The words beside the emoji on the website, as <c>build_site.resolve_header_label</c> makes them
-    /// (<c>clubShortLabel.onTheWebsite</c>): the label, for a club whatever its code and for a course
-    /// whose code has no grade in it; else the code in capitals.
+    /// (<c>clubShortLabel.onTheWebsite</c>): the label, for a course recorded as a club whatever
+    /// its code and for any other whose code has no grade in it; else the code in capitals. A code with a
+    /// grade in it is not taken for a club's: MFR--10 is a course.
     /// </summary>
-    public static string ShownOnTheWebsite(string code, bool isRecordedAsAClub, string savedLabel, CourseNameCatalog catalog)
+    public static string ShownOnTheWebsite(string code, bool isRecordedAsAClub, string savedLabel)
     {
         string label = OneLineText.Cleaned(savedLabel).Trim();
-        bool labelShows = label.Length > 0 &&
-            (SectionAdder.GradeLabel(code).Length == 0 || IsAClub(code, isRecordedAsAClub, catalog));
+        bool labelShows = label.Length > 0 && (isRecordedAsAClub || SectionAdder.GradeLabel(code).Length == 0);
         return labelShows ? label : code.ToUpperInvariant();
     }
 

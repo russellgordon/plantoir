@@ -20,16 +20,16 @@ nonisolated enum ClubShortLabel {
 
     /// The words beside the emoji on the website, as `resolve_header_label` in
     /// `scripts/build_site.py` makes them (`clubShortLabel.onTheWebsite`): the
-    /// label, for a club whatever its code and for a course whose code has no
-    /// grade in it; else the code in capitals.
+    /// label, for a course recorded as a club whatever its code and for any
+    /// other whose code has no grade in it; else the code in capitals. A code
+    /// with a grade in it is not taken for a club's: MFR--10 is a course.
     @MainActor
     static func shownOnTheWebsite(code: String, isRecordedAsAClub: Bool, savedLabel: String) -> String {
         let trimmedLabel: String = OneLineText.cleaned(savedLabel).trimmingCharacters(in: .whitespaces)
         if trimmedLabel.isEmpty {
             return code.uppercased()
         }
-        if SectionAdder.gradeLabel(forCourseCode: code).isEmpty
-            || isAClub(code: code, isRecordedAsAClub: isRecordedAsAClub) {
+        if isRecordedAsAClub || SectionAdder.gradeLabel(forCourseCode: code).isEmpty {
             return trimmedLabel
         }
         return code.uppercased()

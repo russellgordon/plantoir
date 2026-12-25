@@ -3663,6 +3663,12 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         # wizard.clubToggle.gradeInTitle). One already made is as it was.
         if course_names.is_a_club(config, course_code):
             config["show_grade_in_title"] = {"sections": {f"section{sec}": False for sec in section_numbers}}
+    else:
+        # A section added to it starts as its others are (.addingASection).
+        for sec in section_numbers:
+            grade_switch = course_names.grade_switch_for_an_added_section(saved_config, sec)
+            if grade_switch is not None:
+                config["show_grade_in_title"]["sections"][f"section{sec}"] = grade_switch
 
     with open(config_path, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2, ensure_ascii=False)
