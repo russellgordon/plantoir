@@ -83,8 +83,9 @@ public sealed class NewClassesPlan
         lines.Add("");
         // Said plainly because it is the difference between a teacher seeing
         // their new pages in the preview and wondering where they went.
-        lines.Add("They start unpublished, so they stay off the site until you publish them — " +
-                  "write them first, publish when they are ready.");
+        lines.Add(Classes.Count == 1
+            ? AssistWording.AddClassesPlanNewPageIsHidden
+            : AssistWording.AddClassesPlanNewPagesAreHidden);
 
         if (SharingTheLastDay == 1)
         {

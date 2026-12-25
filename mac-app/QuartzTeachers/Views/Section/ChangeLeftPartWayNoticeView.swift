@@ -48,9 +48,23 @@ extension SectionDetailView {
 
     // MARK: - Computed properties
 
-    /// This section's own change left part way, or nothing.
-    @ViewBuilder
+    /// This section's own change left part way, or nothing; and what there is
+    /// to say once a button here has worked, in an alert on the window.
     var changeLeftPartWayNotice: some View {
+        VStack(spacing: 0) {
+            changeLeftPartWayBanner
+        }
+        .stoppedChangeAlert(anotherProgramsChange, leave: {
+            anotherProgramsChange = nil
+            // What waited for this alert to go (`showAnythingWaiting`).
+            showAnythingWaiting()
+            showAVerbResultIfWaiting()
+        }, tryAgain: {
+        })
+    }
+
+    @ViewBuilder
+    private var changeLeftPartWayBanner: some View {
         if let folder = workspace.workspaceURL?.path,
            let change = ChangesLeftPartWay.shared.change(
                folderPath: folder, courseCode: course.code, sectionNumber: sectionNumber
@@ -60,15 +74,23 @@ extension SectionDetailView {
                 canPress: ChangesLeftPartWay.shared.canBeSettledNow(change) && !workspace.folderIsAway,
                 putEverythingBack: {
                     Task { @MainActor in
-                        _ = await ChangesLeftPartWay.shared.putEverythingBack(change)
+                        sayWhatWasKept(await ChangesLeftPartWay.shared.putEverythingBack(change))
                     }
                 },
                 finish: {
                     Task { @MainActor in
-                        _ = await ChangesLeftPartWay.shared.finish(change)
+                        sayWhatWasKept(await ChangesLeftPartWay.shared.finish(change))
                     }
                 }
             )
+        }
+    }
+
+    // MARK: - Functions
+
+    private func sayWhatWasKept(_ change: ChangeLeftPartWay?) {
+        if let kept = change?.anotherProgramsVersion {
+            anotherProgramsChange = StoppedChange(kept)
         }
     }
 }

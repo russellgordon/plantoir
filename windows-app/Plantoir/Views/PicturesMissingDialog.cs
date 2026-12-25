@@ -2,7 +2,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -20,8 +19,8 @@ namespace Plantoir.Views;
 /// dialog open) and OK, the default, at the bottom right. Escape closes it as
 /// OK does. When another program holds the clipboard, Copy List is greyed
 /// while it tries again for a moment and then shows nothing (#912 n7w2;
-/// Russell, round 11 M4: "Just make this one dialog … SHOW NOTHING"). The list's look is the Section menu's plan table's
-/// (<see cref="SectionVerbDialog"/>: its border, corner and row padding).
+/// Russell, round 11 M4: "Just make this one dialog … SHOW NOTHING"). The list is the house's one table
+/// for names (<see cref="PageListTable"/>).
 /// No sentence in it names a picture.
 /// </summary>
 internal static class PicturesMissingDialog
@@ -36,64 +35,9 @@ internal static class PicturesMissingDialog
         if (report.KeptFiles is { } kept)
             panel.Children.Add(Words(kept, "picturesMissingKept"));
 
-        var heading = new TextBlock
-        {
-            Text = report.ColumnHeading,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Padding = new Thickness(PageTableLayout.RowPadding, 6, PageTableLayout.RowPadding, 6),
-        };
-        Grid.SetRow(heading, 0);
-        AutomationProperties.SetAutomationId(heading, "picturesMissingColumn");
-
-        // Only the rows scroll: the heading sits above the list, inside the table's one border, so it
-        // stays in view as the Mac's table heading does (the review's LOW 2).
-        var list = new ListView
-        {
-            SelectionMode = ListViewSelectionMode.None,
-            IsItemClickEnabled = false,
-            MaxHeight = 280,
-        };
-        Grid.SetRow(list, 1);
-        var table = new Grid();
-        table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        table.Children.Add(heading);
-        table.Children.Add(list);
-        var border = new Border
-        {
-            Child = table,
-            BorderThickness = new Thickness(PageTableLayout.TableBorder),
-            CornerRadius = new CornerRadius(4),
-        };
-        if (Application.Current.Resources.TryGetValue("CardStrokeColorDefaultBrush", out var stroke) && stroke is Brush brush)
-            border.BorderBrush = brush;
-        AutomationProperties.SetAutomationId(list, "picturesMissingTable");
-        AutomationProperties.SetName(list, report.ColumnHeading);
-
-        int position = 0;
-        foreach (string picture in report.Pictures)
-        {
-            var cell = new TextBlock
-            {
-                Text = picture,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                TextWrapping = TextWrapping.NoWrap,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            // A row's tooltip carries its whole text, as the plan table's cells do.
-            ToolTipService.SetToolTip(cell, picture);
-            var row = new ListViewItem
-            {
-                Content = cell,
-                MinHeight = PlanTableLayout.RowPitch,
-                Padding = new Thickness(PageTableLayout.RowPadding, 0, PageTableLayout.RowPadding, 0),
-            };
-            AutomationProperties.SetAutomationId(row, $"picturesMissingRow{position}");
-            AutomationProperties.SetName(row, picture);
-            list.Items.Add(row);
-            position += 1;
-        }
-        panel.Children.Add(border);
+        var pictures = new List<IReadOnlyList<string>>();
+        foreach (string picture in report.Pictures) pictures.Add([picture]);
+        panel.Children.Add(new PageListTable("picturesMissing", [report.ColumnHeading], pictures).Table);
 
         var dialog = new ContentDialog
         {

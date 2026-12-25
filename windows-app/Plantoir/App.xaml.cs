@@ -286,6 +286,13 @@ public partial class App : Application
         if (Environment.GetCommandLineArgs().Contains("--start-of-year-stops-part-way-for-tests")
             || (args.Arguments ?? "").Contains("--start-of-year-stops-part-way-for-tests", StringComparison.Ordinal))
             Views.StartOfYearDialog.StopsPartWayForUiTests = true;
+        // #1068, 224-B: a change from the menus stops part way in the window's own server, until a button of the dialog is pressed.
+        string stopsUntil = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--menu-change-stops-part-way-for-tests");
+        if (stopsUntil.Length > 0)
+        {
+            Environment.SetEnvironmentVariable(Plantoir.Core.Assist.AssistWorkspace.StopsPartWayVariable, stopsUntil);
+            Plantoir.Core.Assist.ChangesLeftPartWay.AButtonIsPressedForTests = () => System.IO.File.WriteAllText(stopsUntil, "");
+        }
         // #912 C: Get Ready's Go holds once marked, before it changes anything, until this file exists.
         string goRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--start-of-year-go-holds-for-tests");
         if (goRelease.Length > 0) Plantoir.Core.Models.StartOfYearGoing.HoldsForTestsUntil = goRelease;

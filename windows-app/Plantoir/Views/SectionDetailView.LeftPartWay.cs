@@ -48,11 +48,17 @@ public sealed partial class SectionDetailView
 
     private async void ChangeLeftPartWayFinish_Click(object sender, RoutedEventArgs e)
     {
-        if (_changeLeftPartWay is { } change) await ChangesLeftPartWay.Current.Finish(change);
+        if (_changeLeftPartWay is { } change) await SayWhatAnotherProgramChanged(await ChangesLeftPartWay.Current.Finish(change));
     }
 
     private async void ChangeLeftPartWayPutBack_Click(object sender, RoutedEventArgs e)
     {
-        if (_changeLeftPartWay is { } change) await ChangesLeftPartWay.Current.PutEverythingBack(change);
+        if (_changeLeftPartWay is { } change) await SayWhatAnotherProgramChanged(await ChangesLeftPartWay.Current.PutEverythingBack(change));
+    }
+
+    /// <summary>A button of the banner has worked, and another program's version of a page was kept: said once, in a dialog of its own (ruling 223.9).</summary>
+    private async Task SayWhatAnotherProgramChanged(ChangeLeftPartWay? now)
+    {
+        if (now is { AnotherProgramsVersion: { } kept }) await AnotherProgramChangedAPageDialog.SayInTurn(_window, kept);
     }
 }

@@ -334,6 +334,38 @@ final class NextClassTests: XCTestCase {
         XCTAssertTrue(text(ofClass: "Unit 1, Day 2", in: made.course).contains("started in Obsidian just now"))
     }
 
+    /// Ruling 222.5: once an assistant has added classes, its answer says the
+    /// new pages are hidden once, in the sentence for afterwards, and never
+    /// "unpublished". The plan is read out again without its own sentence.
+    /// MUST FAIL with the plan's sentence printed after the event, or with "an
+    /// unpublished page" back in the line about the preview.
+    @MainActor
+    func testTheAnswerAfterAddingClassesSaysHiddenOnce() async throws {
+        for count in [1, 2] {
+            let made = try makeWorkspace()
+            defer { try? FileManager.default.removeItem(at: made.root) }
+            try writeClass("Unit 1, Day 1", on: "2026-09-08", body: "one", in: made.course)
+
+            let tool: String = count == 1 ? "add_next_class" : "add_classes"
+            var arguments: [String: Any] = ["course": "ICS3U", "section": 1]
+            if count > 1 {
+                arguments["unit"] = 1
+                arguments["howMany"] = count
+            }
+            let answered: AssistToolOutcome = await made.runner.run(call: call(tool, arguments: arguments))
+            XCTAssertEqual(pageCount(in: made.course), 1 + count, answered.detail)
+
+            func times(_ sentence: String) -> Int {
+                return answered.detail.components(separatedBy: sentence).count - 1
+            }
+            XCTAssertTrue(answered.detail.contains("Unit 1, Day 2  (2026-09-10 Thursday)"), answered.detail)
+            XCTAssertEqual(times(AssistWording.addClassesPlanNewPagesAreHidden(count: count)), 0, answered.detail)
+            XCTAssertEqual(times(AssistWording.addedClassesNewPagesAreHidden(count: count)), 1, answered.detail)
+            XCTAssertEqual(times("unpublished"), 0, answered.detail)
+            XCTAssertEqual(times("because a hidden page does not appear on the site."), 1, answered.detail)
+        }
+    }
+
     /// The plan twin changes nothing on disk — which is the whole promise a
     /// teacher is being asked to read a plan on the strength of.
     @MainActor
@@ -348,7 +380,7 @@ final class NextClassTests: XCTestCase {
         ))
         XCTAssertTrue(planned.shouldContinue, "A plan is a read.")
         XCTAssertTrue(planned.detail.contains("Unit 1, Day 2  (2026-09-10 Thursday)"))
-        XCTAssertTrue(planned.detail.contains("unpublished"))
+        XCTAssertTrue(planned.detail.contains(AssistWording.addClassesPlanNewPagesAreHidden(count: 1)))
         XCTAssertTrue(planned.detail.contains("Nothing has been changed."))
 
         XCTAssertEqual(pageCount(in: made.course), 1, "Planning wrote no page")

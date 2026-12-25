@@ -398,6 +398,17 @@ public sealed class UndoRecoveryContractTests
             // U4b3 kept-original-named: the removed Day 3 page, a FILE under its visible name, byte for byte.
             Assert.Equal("Three.\n"u8.ToArray(), scribe.Page("A", keptVisibleAs.GetString()!));
         }
+        else if (raced is not null && recoveryCase.TryGetProperty("keptVisibleAs", out JsonElement keptEdit))
+        {
+            // Another program's version of a page (#1068, ruling 223.9): the edit itself, where the teacher can see it.
+            // The contract's page is "A"; this replay's first page has a name of its own.
+            Assert.EndsWith("/A (kept by Undo).md", keptEdit.GetString()!);
+            string named = raced[..^".md".Length] + " (kept by Undo).md";
+            byte[] edited = Before(raced).Concat(Encoding.UTF8.GetBytes("Edited in Obsidian.\n")).ToArray();
+            Assert.Equal(edited, scribe.Page("A", named));
+            Assert.Empty(scribe.StagedLeftovers("A"));
+            Assert.False(File.GetAttributes(scribe.FullPath("A", named)).HasFlag(FileAttributes.Hidden), "File Explorer would not show the kept page");
+        }
         else if (recoveryCase.TryGetProperty("keptVisibleAs", out JsonElement keptFolderAs))
             Assert.True(File.Exists(Path.Combine(scribe.FullPath("A", keptFolderAs.GetString()!), "a.md")), "the folder is not kept as " + keptFolderAs.GetString());
         if (Flag(recoveryCase, "visibleNameTaken") && plainPageMove)
