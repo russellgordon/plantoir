@@ -25,7 +25,8 @@ network.
   (figures.scss).
 
 A plot handed over without a part its picture needs (a stem-and-leaf plot
-without its key) stops the code, so no page is given half a picture.
+without its key), or with more bars in a group than can be told apart, stops
+the code, so no page is given half a picture.
 """
 
 import hashlib
@@ -192,17 +193,17 @@ def _hidden(field: str, high, reverse=False) -> dict:
             "scale": {"domain": [0, high], "nice": False, "zero": False, "reverse": reverse}}
 
 
-def _steps(at_least: Fraction):
+def _steps(at_least: Fraction, leads=(1, 2, 5)):
     """1, 2, 5, 10, 20, 50 and so on, and their tenths, from `at_least` up."""
     power = Fraction(10) ** (math.floor(math.log10(at_least)) - 1)
     while True:
-        for lead in (1, 2, 5):
+        for lead in leads:
             if lead * power >= at_least:
                 yield lead * power
         power *= 10
 
 
-def _axis(low, high, fewer_than=5, whole=False, room=None, below=False) -> _Axis:
+def _axis(low, high, fewer_than=5, whole=False, room=None, below=False, leads=(1, 2, 5)) -> _Axis:
     """
     An axis that holds `low` to `high`: the smallest step with fewer than
     `fewer_than` of them between the two. A number nearer than a quarter of a
@@ -213,7 +214,7 @@ def _axis(low, high, fewer_than=5, whole=False, room=None, below=False) -> _Axis
     span = high - low
     if span == 0:
         span = max(Fraction(1), Fraction(10) ** (len(str(int(abs(high)))) - 4)) * (fewer_than - 1)
-    for step in _steps(span / fewer_than):
+    for step in _steps(span / fewer_than, leads):
         if span / step >= fewer_than or (whole and step < 1):
             continue
         first = math.floor(low / step)
@@ -267,15 +268,21 @@ class _Frame:
         self.left = max(self.left, half)
         self.right = max(self.right, half)
 
-    def finish(self, layers: list, numbered: bool = True, key=None) -> dict:
-        """`key` is a line of words between the plot and the label below it."""
+    def finish(self, layers: list, numbered: bool = True, key=None, called: int = 1, bars=None) -> dict:
+        """`key` is a line of words between the plot and the label below it.
+        `called` is how many lines the names under the plot take, and `bars`
+        the names of the bars of a group, for a key above the plot."""
         whole = self.left + self.width + self.right
         above = _lines(self.plot["title"], whole - 4, TITLE * 1.05)
         below = _lines(self.plot["xLabel"], self.width)
         top = 10 + (TITLE_LINE * len(above) + 4 if above else 0)
-        under = 24 if numbered else 8
+        under = 24 + LINE * (called - 1) if numbered else 8
         meaning = _lines(key, self.width)
         words = []
+        if bars is not None:
+            named, tall = _key_of_bars(bars, 2 - self.left, whole - 4)
+            words += named
+            top += tall
         if meaning:
             words.append(_words("key", meaning, 0, self.height + under + 14, align="left", color=SOFT))
             under += LINE * len(meaning) + 7
@@ -369,6 +376,193 @@ def _stroke(kind: str) -> dict:
     if kind == "line":
         look["strokeJoin"] = "round"
     return look
+
+
+# How the bars of a group are told apart, with no need of the colour: solid,
+# slanted lines, pale. In the order of `bars:`, and [name, fill, outline].
+LOOKS = [("Solid", COLOUR, PAPER), ("Lined", PAPER, COLOUR), ("Pale", WASH, COLOUR)]
+SLANT = 6 * math.sqrt(2)
+SWATCH = 12
+
+
+def _pixels(field: str) -> dict:
+    """A place counted from the plot's top left corner, one for each row."""
+    return {"field": field, "type": "quantitative", "scale": None, "axis": None}
+
+
+def _slants(left: float, right: float, top: float, bottom: float) -> list:
+    """The slanted lines inside one bar, as finished lines. An SVG pattern has
+    an id, and two plots on one page would share it."""
+    rows = []
+    at = left + top + SLANT / 2
+    while at < right + bottom:
+        # The line on which the place across and the place down add to `at`.
+        start, end = max(left, at - bottom), min(right, at - top)
+        if end - start > 0.01:
+            rows.append({"x": round(start, 3), "y": round(at - start, 3),
+                         "toX": round(end, 3), "toY": round(at - end, 3)})
+        at += SLANT
+    return rows
+
+
+def _looked(name: str, look: tuple, rows: list, encoding: dict, places: list, edge: float = 1.5) -> list:
+    """The bars of one look: `encoding` places them, and `places` are the same
+    bars as [left, right, top, bottom] in the drawing's own places."""
+    called, fill, outline = look
+    layers = [_layer(name + called, rows, {"type": "rect", "color": fill, "stroke": outline, "strokeWidth": edge},
+                     encoding)]
+    if called == "Lined":
+        lines = []
+        for place in places:
+            lines += _slants(*place)
+        layers.append(_layer(name + "Lines", lines, {"type": "rule", "color": COLOUR, "strokeWidth": 2}, {
+            "x": _pixels("x"), "x2": {"field": "toX"}, "y": _pixels("y"), "y2": {"field": "toY"}}))
+    return layers
+
+
+def _key_of_bars(names: list, left: float, room: float) -> tuple:
+    """(layers, how tall): a small bar of each look and its name, side by side,
+    and on another line when they do not fit. Its last line stands 27 above the plot."""
+    across, down, tallest = 0, 0, 1
+    items = []
+    for name in names:
+        lines = _lines(name, room - SWATCH - 6)
+        wide = SWATCH + 6
+        for line in lines:
+            wide = max(wide, SWATCH + 6 + _wide(line))
+        if across and across + wide > room:
+            across, down, tallest = 0, down + LINE * tallest + 4, 1
+        items.append((across, down, lines))
+        across += wide + 16
+        tallest = max(tallest, len(lines))
+    tall = down + LINE * tallest + 14
+    layers, words = [], []
+    for look, (across, down, lines) in zip(LOOKS, items):
+        x, y = left + across, down - tall + 3
+        place = [x, x + SWATCH, y - 10.5, y - 10.5 + SWATCH]
+        row = dict(zip(("x", "toX", "y", "toY"), place))
+        layers += _looked("key", look, [row], {"x": _pixels("x"), "x2": {"field": "toX"},
+                                               "y": _pixels("y"), "y2": {"field": "toY"}}, [place])
+        words.append({"words": lines, "x": x + SWATCH + 6, "y": y})
+    layers.append(_layer("barNames", words, {
+        "type": "text", "font": FONT, "fontSize": LETTERING, "lineHeight": LINE,
+        "baseline": "alphabetic", "align": "left", "color": INK,
+    }, {"text": {"field": "words", "type": "nominal"}, "x": _pixels("x"), "y": _pixels("y")}))
+    return layers, tall
+
+
+def _bar(plot: dict) -> dict:
+    drawn = plot["drawn"]
+    names, groups = drawn["names"], drawn["groups"]
+    in_a_group = 1 if names is None else len(names)
+    if in_a_group > len(LOOKS):
+        raise plots.NotBuilt(f"{in_a_group} bars in a group, and {len(LOOKS)} can be told apart")
+    if drawn["stacked"]:
+        up = _Axis([Fraction(0), Fraction(25), Fraction(50), Fraction(75), Fraction(100)], Fraction(25))
+        wide = 0.5
+    else:
+        highest, whole = 0, True
+        for group in groups:
+            for height in group["heights"]:
+                highest = max(highest, height)
+                whole = whole and _exact(height).denominator == 1
+        # By fours too: 0, 4, 8, 12.
+        up = _axis(0, highest, whole=whole, leads=(1, 2, 4, 5))
+        wide = 0.62 if names is None else 0.72 / in_a_group
+    frame = _Frame(plot, HEIGHT, side=up.widest(), smallest_left=46)
+    slot = frame.width / len(groups)
+    tall = float(up.high)
+
+    rows, places = [], []
+    for _ in range(in_a_group):
+        rows.append([])
+        places.append([])
+    called, middles = [], []
+    most = 1
+    for index, group in enumerate(groups):
+        reached = Fraction(0)
+        first = index + 0.5 - wide / 2 if drawn["stacked"] else index + 0.5 - wide * in_a_group / 2
+        for place, height in enumerate(group["heights"]):
+            left = first if drawn["stacked"] else first + wide * place
+            low, high = reached, reached + _exact(height)
+            if drawn["stacked"]:
+                reached = high
+            if height == 0:
+                continue
+            rows[place].append({"left": left, "right": left + wide, "from": _plain(low), "to": _plain(high)})
+            places[place].append([left * slot, (left + wide) * slot, frame.height * (1 - float(high) / tall),
+                                  frame.height * (1 - float(low) / tall)])
+        lines = _lines(group["name"], slot - 6)
+        most = max(most, len(lines))
+        called.append({"words": lines, "at": index + 0.5})
+        middles.append({"at": index + 0.5})
+
+    encoding = {"x": _hidden("left", len(groups)), "x2": {"field": "right"},
+                "y": up.channel("to", grid=True, line=False), "y2": {"field": "from"}}
+    edge = min(1.5, wide * slot / 6)
+    layers = []
+    for look, of_look, their_places in zip(LOOKS, rows, places):
+        layers += _looked("bars", look, of_look, encoding, their_places, edge)
+    middle = _hidden("at", len(groups))
+    line = {"type": "rule", "color": AXIS, "strokeWidth": 1}
+    return frame.finish(layers + [
+        _layer("axisLine", [{"at": 0, "to": len(groups)}], line,
+               {"x": middle, "x2": {"field": "to"}, "y": {"value": frame.height + 0.5}}),
+        _layer("axisMarks", middles, line,
+               {"x": middle, "y": {"value": frame.height}, "y2": {"value": frame.height + 4}}),
+        _layer("names", called, {
+            "type": "text", "font": FONT, "fontSize": LETTERING, "lineHeight": LINE,
+            "baseline": "alphabetic", "align": "center", "color": INK,
+        }, {"text": {"field": "words", "type": "nominal"}, "x": middle, "y": {"value": frame.height + 19}}),
+    ], called=most, bars=names)
+
+
+def _probability(plot: dict) -> dict:
+    values, rows = set(), []
+    highest = 0
+    ends = []
+    for bar in plot["drawn"]["bars"]:
+        values.add(_exact(bar["value"]))
+        ends += [_exact(bar["from"]), _exact(bar["to"])]
+        highest = max(highest, bar["height"])
+        if bar["height"] > 0:
+            rows.append({"from": bar["from"], "to": bar["to"], "height": bar["height"], "floor": 0})
+    up = _axis(0, highest)
+    frame = _Frame(plot, HEIGHT, side=up.widest(), smallest_left=46)
+    # 0 and 0.1, never 0.0.
+    up.format = up.format.replace("f", "~f")
+    interval = _exact(plot["drawn"]["bars"][0]["to"]) - _exact(plot["drawn"]["bars"][0]["from"])
+    across = _values(sorted(values), interval, min(ends), max(ends), frame.width)
+    frame.room_for(across)
+    each = float(interval / (across.high - across.low)) * frame.width
+    return frame.finish([_layer("bars", rows, {
+        "type": "rect", "color": COLOUR, "stroke": PAPER, "strokeWidth": min(1.5, each / 6),
+    }, {
+        "x": across.channel("from", grid=False, line=True), "x2": {"field": "to"},
+        "y": up.channel("height", grid=True, line=False), "y2": {"field": "floor"},
+    })])
+
+
+def _values(values: list, interval: Fraction, low: Fraction, high: Fraction, room: float) -> _Axis:
+    """The axis of a probability histogram, numbered under the middle of its
+    bars: every one, or every 2nd, 5th, 10th and so on when they would touch."""
+    places = 0
+    for value in values:
+        places = max(places, _places(value))
+    # Counted from 0 when 0 would be one of them, so 10, 20, 30 and not 1, 11, 21.
+    start = Fraction(0) if values[0] % interval == 0 else values[0]
+    for step in _steps(Fraction(1)):
+        ticks = []
+        for value in values:
+            if (value - start) / interval % step == 0:
+                ticks.append(value)
+        if len(ticks) < 2:
+            ticks = [values[0], values[-1]] if len(values) > 1 else values
+            return _Axis(ticks, Fraction(1, 10 ** places), low, high)
+        axis = _Axis(ticks, Fraction(1, 10 ** places), low, high)
+        nearest = min(after - before for before, after in zip(ticks, ticks[1:]))
+        if axis.widest() + 8 <= float(nearest / (high - low)) * room:
+            return axis
 
 
 def _edges(edges: list, interval: Fraction, room: float) -> _Axis:
@@ -629,6 +823,8 @@ _DESCRIBE = {
     "dotplot": _dotplot,
     "stemleaf": _stemleaf,
     "normal": _normal,
+    "bar": _bar,
+    "probability": _probability,
 }
 
 

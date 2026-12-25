@@ -58,6 +58,13 @@ PAGE = {
                 "polygon: yes\n---\n" + BUS),
     "normal": ("type: normal\ntitle: Seedlings\nxLabel: Height of a seedling (cm)\nmean: 32\n"
                "standard deviation: 10.2\nshade: 24 to 38"),
+    "bar": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nBus: 11\nWalk: 9\nCar: 5\nBike: 3",
+    "sidebyside": ("type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car\n---\n"
+                   "Grade 9: 11, 9, 5\nGrade 12: 6, 4, 10"),
+    "stacked": ("type: bar\ntitle: Getting to school\nyLabel: Percent\nbars: Bus, Walk, Car\nstacked: yes\n---\n"
+                "Grade 9: 11, 9, 5\nGrade 12: 6, 4, 10"),
+    "probability": ("type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n"
+                    "0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16"),
 }
 
 # Awkward numbers: tenths, below 0, one value, wide values, many bars.
@@ -82,6 +89,13 @@ AWKWARD = {
     "shaded below": "type: normal\nmean: 100\nstandard deviation: 15\nshade: below 85",
     "shaded above": "type: normal\nmean: -4.5\nstandard deviation: 0.25\nshade: above -4.25",
     "shaded past the end of the curve": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: 38 to 500",
+    "one bar in tenths": "type: bar\n---\nBus: 2.5",
+    "a bar of nothing": "type: bar\n---\nBus: 11\nWalk: 0\nCar: 5",
+    "three groups in thirds": "type: bar\nbars: Yes, No\nstacked: yes\n---\nA: 1, 2\nB: 0, 3\nC: 5, 5",
+    "thousands of students": "type: bar\nbars: Bus, Walk, Car\n---\nLakefield: 1200, 850, 1\nNorwood: 90, 3, 1640",
+    "chances out of order": "type: probability\n---\n2: 1/3\n0: 1/6\n1: 0\n-1: 0.5",
+    "chances by halves": "type: probability\n---\n0.5: 1/2\n1: 1/4\n1.5: 1/4",
+    "one chance": "type: probability\n---\n3: 1",
 }
 
 
@@ -140,16 +154,26 @@ def worked_out(body: str) -> dict:
     return answer
 
 
+def in_a_name(words: str) -> str:
+    """`words` as the name of one bar in `bars:`, where a comma ends a name."""
+    return words.replace(",", "")
+
+
 def with_words(body: str, words: str) -> str:
-    """`body` with its title and both labels, a box plot's names and the unit of
-    a stem-and-leaf plot, `words`."""
+    """`body` with its title and both labels, a box plot's names, a bar chart's
+    names and the unit of a stem-and-leaf plot, `words`."""
     settings, _, data = body.partition("---\n")
     kept = [line for line in settings.splitlines()
-            if line.split(":")[0] not in ("title", "xLabel", "yLabel", "unit")]
+            if line.split(":")[0] not in ("title", "xLabel", "yLabel", "unit", "bars")]
     for name in ("title", "xLabel", "yLabel"):
         kept.append(f"{name}: {words}")
     if "type: boxplot" in kept:
         data = f"{words}: {BUS}\nB {words}: 1, 2, 3"
+    if "type: bar" in kept and "bars: " in settings:
+        kept.append(f"bars: {in_a_name(words)}, B {in_a_name(words)}, Car")
+        data = f"{words}: 11, 9, 5\nB {words}: 6, 4, 10"
+    elif "type: bar" in kept:
+        data = f"{words}: 11\nB {words}: 9"
     if "type: stemleaf" in kept:
         kept.append(f"unit: {words}")
     return "\n".join(kept) + ("\n---\n" + data if data else "")
@@ -162,17 +186,22 @@ def squeezed(text: str) -> str:
 class HandedOverTests(unittest.TestCase):
 
     def test_what_plots_works_out_can_be_drawn(self):
-        """Every case the contract gives of what is handed to the drawing."""
+        """Every case the contract gives of what is handed to the drawing, and
+        every kind it has."""
         use_the_repository()
-        seen = 0
         for case in contracts.section("shared-rules", "plotFences", "workedOut", "cases"):
-            kind = case["body"].split("\n")[0].split(": ")[1]
-            if kind not in plot_drawing._DESCRIBE:
-                continue
-            seen += 1
             with self.subTest(case["name"]):
                 self.assertTrue(plot_drawing.job(worked_out(case["body"]), 1)["key"])
-        self.assertGreaterEqual(seen, 9)
+        kinds = [kind["type"] for kind in contracts.section("shared-rules", "plotFences", "kinds")]
+        self.assertEqual(sorted(kinds), sorted(plot_drawing._DESCRIBE))
+
+    def test_a_bar_chart_from_a_file_is_the_one_typed(self):
+        use_the_repository()
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "Survey.csv").write_text("How\nBus\nWalking\nBus\n\nBus\n", encoding="utf-8")
+            read = plots.work_out("type: bar\nfile: Survey.csv\ncolumn: How\nyLabel: Students", "Lesson.md", folder)
+        self.assertEqual(plot_drawing.describe(read),
+                         plot_drawing.describe(worked_out("type: bar\nyLabel: Students\n---\nBus: 3\nWalking: 1")))
 
 
 # ---- The description ------------------------------------------------------------
@@ -218,7 +247,10 @@ class DescriptionTests(unittest.TestCase):
                             held.append(thing)
                         elif isinstance(thing, str):
                             self.assertNotIn(words, thing)
-                    typed = {"boxplot": 5, "stemleaf": 4}.get(kind, 3)
+                    typed = {"boxplot": 5, "stemleaf": 4, "bar": 5, "sidebyside": 7, "stacked": 7}.get(kind, 3)
+                    if typed == 7 and "," in words:
+                        self.assertEqual(squeezed("".join(held)).count(squeezed(in_a_name(words))), 2)
+                        typed = 5
                     self.assertEqual(squeezed("".join(held)).count(squeezed(words)), typed)
 
     def test_every_colour_is_one_of_the_sites_names(self):
@@ -245,6 +277,10 @@ class DescriptionTests(unittest.TestCase):
             "bestfit": ([0, 2, 4, 6, 8, 10], [40, 50, 60, 70, 80, 90]),
             "polygon": ([0, 10, 20, 30, 40, 50, 60, 70], [0, 2, 4, 6]),
             "normal": ([12, 22, 32, 42, 52], None),
+            "bar": (None, [0, 4, 8, 12]),
+            "sidebyside": (None, [0, 4, 8, 12]),
+            "stacked": (None, [0, 25, 50, 75, 100]),
+            "probability": ([0, 1, 2, 3, 4], [0, 0.1, 0.2, 0.3, 0.4]),
         }
         self.assertEqual(list(expected), list(PAGE))
         for kind, (across, up) in expected.items():
@@ -297,6 +333,90 @@ class DescriptionTests(unittest.TestCase):
                     for one, other in zip(lines, lines[1:]):
                         self.assertLessEqual(one[1], other[0] + 0.01)
 
+    def test_the_words_of_a_bar_chart_stand_clear_of_one_another(self):
+        """The key is under the title and above the plot, on more lines when the
+        names are long; the names of the groups are under the plot and above the
+        label, each within its own place."""
+        for kind in ("bar", "sidebyside", "stacked"):
+            for words in ("Bus", "By the number 12 bus from Lakefield", LONG):
+                with self.subTest(kind=kind, words=words[:10]):
+                    description = plot_drawing.describe(worked_out(with_words(PAGE[kind], words)))
+                    room = description["padding"]
+                    lines, across = [], []
+                    parts = {}
+                    for layer in description["layer"]:
+                        parts[layer["name"]] = layer
+                        size = layer["mark"].get("fontSize")
+                        if layer["name"] == "title":
+                            count = len(layer["data"]["values"][0]["words"])
+                            for index in range(count):
+                                lines.append(layer["encoding"]["y"]["value"] + index * layer["mark"]["lineHeight"])
+                        if layer["name"] == "barNames":
+                            for row in layer["data"]["values"]:
+                                for index, line in enumerate(row["words"]):
+                                    across.append((row["y"] + index * plot_drawing.LINE, row["x"],
+                                                   row["x"] + plot_drawing._wide(line, size)))
+                    self.assertEqual("barNames" in parts, kind != "bar")
+                    if across:
+                        self.assertGreaterEqual(min(across)[0] - 13, max(lines) + 3, "the title is above the key")
+                        self.assertLessEqual(max(across)[0] + 4, -8, "the key is above the plot")
+                        for down, left, right in across:
+                            self.assertGreaterEqual(left, -room["left"])
+                            self.assertLessEqual(right, description["width"] + room["right"])
+                        for one in across:
+                            for other in across:
+                                if one < other and abs(one[0] - other[0]) < plot_drawing.LINE:
+                                    self.assertTrue(one[2] < other[1] or other[2] < one[1], (one, other))
+                    names = parts["names"]
+                    slot = description["width"] / len(names["data"]["values"])
+                    most = 0
+                    for row in names["data"]["values"]:
+                        most = max(most, len(row["words"]))
+                        for line in row["words"]:
+                            self.assertLess(plot_drawing._wide(line), slot)
+                    first = names["encoding"]["y"]["value"]
+                    self.assertGreaterEqual(first - 13, description["height"] + 4, "the marks under the axis")
+                    last = first + (most - 1) * plot_drawing.LINE
+                    self.assertLessEqual(last + 4, parts["xLabel"]["encoding"]["y"]["value"] - 11)
+
+    def test_the_bars_of_a_group_differ_with_no_colour(self):
+        """Solid, slanted lines, pale: in every group, and in the key in the
+        same order. On paper --secondary is black, so no two may be one look."""
+        self.assertEqual(len({plot_drawing.COLOUR, plot_drawing.PAPER, plot_drawing.WASH}), 3)
+        for kind in ("sidebyside", "stacked"):
+            with self.subTest(kind):
+                looks = {}
+                for layer in plot_drawing.describe(worked_out(PAGE[kind]))["layer"]:
+                    looks[layer["name"]] = layer
+                for start, each in (("key", 1), ("bars", 2)):
+                    for look, fill, edge in (("Solid", plot_drawing.COLOUR, plot_drawing.PAPER),
+                                             ("Lined", plot_drawing.PAPER, plot_drawing.COLOUR),
+                                             ("Pale", plot_drawing.WASH, plot_drawing.COLOUR)):
+                        layer = looks[start + look]
+                        self.assertEqual((layer["mark"]["color"], layer["mark"]["stroke"]), (fill, edge))
+                        self.assertEqual(len(layer["data"]["values"]), each)
+                    self.assertEqual(looks[start + "Lines"]["mark"]["color"], plot_drawing.COLOUR)
+                    names = list(looks)
+                    self.assertLess(names.index(start + "Lined"), names.index(start + "Lines"))
+
+    def test_more_bars_than_can_be_told_apart_are_not_drawn(self):
+        with self.assertRaises(plots.NotBuilt):
+            plot_drawing.describe(worked_out("type: bar\nbars: A, B, C, D\n---\nGrade 9: 1, 2, 3, 4"))
+
+    def test_the_numbers_under_a_probability_histogram(self):
+        """Each value while they fit, then every 2nd, 5th, 10th and so on."""
+        for values, expected in ((range(2, 13), list(range(2, 13))), (range(0, 41), list(range(0, 41, 5))),
+                                 (range(1, 61), list(range(5, 61, 5))), ([0.5, 1.5, 2.5], [0.5, 1.5, 2.5]),
+                                 ([3], [3]), ([1234567, 1234568, 1234569, 1234570, 1234571, 1234572, 1234573],
+                                              [1234568, 1234570, 1234572]), ([7, 6, 5], [5, 6, 7])):
+            with self.subTest(values=values):
+                rows = "\n".join(f"{value}: 0.1" for value in values)
+                description = plot_drawing.describe(worked_out("type: probability\n---\n" + rows))
+                axis = description["layer"][-1]["encoding"]["x"]
+                self.assertEqual(axis["axis"]["values"], expected)
+                low, high = axis["scale"]["domain"]
+                self.assertEqual((low, high), (min(values) - 0.5, max(values) + 0.5))
+
     def test_the_numbers_under_a_curve(self):
         """The mean is in the middle, with round steps to each side of it, and
         fewer of them when they are wide."""
@@ -348,7 +468,7 @@ class DescriptionTests(unittest.TestCase):
             with self.subTest(kind), self.assertRaises(KeyError):
                 plot_drawing.job(lacking, 1)
         with self.assertRaises(plots.NotBuilt):
-            plot_drawing.describe({"type": "bar"})
+            plot_drawing.describe({"type": "pie"})
         for kind, body in PAGE.items():
             self.assertEqual(plot_drawing.job(worked_out(body), 4)["id"], 4, kind)
 
@@ -578,6 +698,21 @@ class DrawingTests(unittest.TestCase):
             self.assertEqual(drawing.marks("bars"), [], "the polygon is in place of the bars")
         elif kind == "normal":
             self.check_curve(numbers, drawing, why)
+        elif kind == "bar":
+            self.check_bars(numbers, drawing, why)
+        elif kind == "probability":
+            expected = []
+            for bar in numbers["bars"]:
+                if bar["height"]:
+                    expected.append((bar["from"], bar["to"], bar["height"], 0))
+            found = []
+            for left, right, top, bottom in drawing.rectangles("bars"):
+                if len(numbers["bars"]) > 1:
+                    left, right = drawing.x(left), drawing.x(right)
+                else:
+                    left, right = numbers["bars"][0]["from"], numbers["bars"][0]["to"]
+                found.append((left, right, drawing.y(top), drawing.y(bottom)))
+            self.near(found, expected, why)
         elif kind == "histogram":
             expected = []
             for bar in numbers["bars"]:
@@ -647,6 +782,56 @@ class DrawingTests(unittest.TestCase):
         low = mean - 3 * deviation if low is None else max(low, mean - 3 * deviation)
         high = mean + 3 * deviation if high is None else min(high, mean + 3 * deviation)
         self.near_on_a_path([drawing.x(top[0][0]), drawing.x(top[-1][0])], [low, high], drawing.x, why)
+
+    def check_bars(self, numbers: dict, drawing: Drawing, why: str) -> None:
+        """Each look holds the bars of its own place in every group, and shows
+        its height; the lines are inside their own bars; the name of a group is
+        under the middle of it."""
+        groups = numbers["groups"]
+        middles = [x for x, _ in drawing.places("names")]
+        slot = middles[1] - middles[0] if len(groups) > 1 else 10 ** 6
+        reached = [0] * len(groups)
+        edges = [[] for _ in groups]
+        looks = ["barsSolid", "barsLined", "barsPale"]
+        for place, look in enumerate(looks):
+            drawn = drawing.rectangles(look)
+            for index, group in enumerate(groups):
+                height = group["heights"][place] if place < len(group["heights"]) else 0
+                if height == 0:
+                    continue
+                left, right, top, bottom = drawn.pop(0)
+                self.assertTrue(abs((left + right) / 2 - middles[index]) < slot / 2, why)
+                self.near([(drawing.y(top), drawing.y(bottom))],
+                          [(reached[index] + height, reached[index])], why)
+                edges[index].append((left, right))
+                if numbers["stacked"]:
+                    reached[index] += height
+            self.assertEqual(drawn, [], why)
+        for index, group in enumerate(groups):
+            if numbers["stacked"]:
+                self.assertEqual(len(set(edges[index])), 1, "one bar for each group")
+                self.assertAlmostEqual(reached[index], 100, delta=1e-6)
+            for one, other in zip(edges[index], edges[index][1:]):
+                if not numbers["stacked"]:
+                    self.assertAlmostEqual(one[1], other[0], delta=0.001, msg="they touch, in the order typed")
+            if 0 not in group["heights"]:
+                self.assertAlmostEqual((edges[index][0][0] + edges[index][-1][1]) / 2, middles[index], delta=0.001)
+        lined = drawing.rectangles("barsLined")
+        crossed = set()
+        for start, end, one, other in drawing.rules("barsLines"):
+            inside = []
+            for index, (left, right, top, bottom) in enumerate(lined):
+                if left - 0.01 <= start < end <= right + 0.01 and top - 0.01 <= other < one <= bottom + 0.01:
+                    inside.append(index)
+            self.assertEqual(len(inside), 1, why)
+            self.assertAlmostEqual(end - start, one - other, delta=0.003, msg="at 45 degrees")
+            crossed.update(inside)
+        for index, (left, right, top, bottom) in enumerate(lined):
+            if bottom - top > 10:
+                self.assertIn(index, crossed, "a bar with no lines in it")
+        self.assertEqual([squeezed(name) for name in drawing.words("names")],
+                         [squeezed(group["name"]) for group in groups], why)
+        self.assertEqual(drawing.words("barNames"), numbers["names"] or [], why)
 
     def check_boxes(self, boxes: list, drawing: Drawing, why: str) -> None:
         expected, middles, lines, ends, outliers = [], [], [], [], []
@@ -779,6 +964,12 @@ class DrawingTests(unittest.TestCase):
                     self.assertEqual(squeezed("".join(drawing.words(name))), squeezed(words))
                 if kind == "stemleaf":
                     self.assertEqual(squeezed("".join(drawing.words("key"))), squeezed("1 | 2 means 12" + words))
+                if kind in ("bar", "sidebyside", "stacked"):
+                    self.assertEqual([squeezed(name) for name in drawing.words("names")],
+                                     [squeezed(words), squeezed("B " + words)])
+                if kind in ("sidebyside", "stacked"):
+                    self.assertEqual([squeezed(name) for name in drawing.words("barNames")],
+                                     [squeezed(in_a_name(words)), squeezed("B " + in_a_name(words)), "Car"])
                 if kind == "boxplot":
                     self.assertEqual([squeezed(name) for name in drawing.words("names")],
                                      [squeezed(words), squeezed("B " + words)])

@@ -467,13 +467,12 @@ class PlotPagesTests(unittest.TestCase):
                 self.assertEqual(plot_words.description(worked, plot_drawing.axes(worked)), expected)
 
     def test_a_bar_charts_rows_are_named_and_a_list_of_numbers_is_not(self):
-        with mock.patch.object(plot_drawing, "job", lambda worked, number: {"key": "k"}):
-            for body, named in (("type: bar\n---\nBus: 3", True), ("type: boxplot\n---\nBus: 3", True),
-                                ("type: boxplot\n---\n3", False), ("type: scatter\n---\n1, 2", False)):
-                plot = {"body": body, "path": "Lesson.md"}
-                plot_pages.work_out(plot, self.content)
-                self.assertIsNone(plot["problem"])
-                self.assertEqual(plot["rowsAreNamed"], named, body)
+        for body, named in (("type: bar\n---\nBus: 3", True), ("type: boxplot\n---\nBus: 3", True),
+                            ("type: boxplot\n---\n3", False), ("type: scatter\n---\n1, 2", False)):
+            plot = {"body": body, "path": "Lesson.md"}
+            plot_pages.work_out(plot, self.content)
+            self.assertIsNone(plot["problem"])
+            self.assertEqual(plot["rowsAreNamed"], named, body)
 
     def test_the_words_are_read_from_one_table_and_said_as_soon_as_it_has_them(self):
         contract = json.loads((contracts.contracts_dir() / "shared-rules.json").read_text(encoding="utf-8"))
