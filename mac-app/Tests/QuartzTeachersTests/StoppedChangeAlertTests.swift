@@ -380,7 +380,7 @@ final class StoppedChangeAlertTests: XCTestCase {
     func testAFrontPageLeftBehindIsSaidOverTheAnswer() async throws {
         let model: SectionVerbSheetModel = try publishPagesAtItsPlan()
         let behind: FrontPageStillShows = FrontPageStillShows(
-            change: .published(isSeveral: true), stillShows: "Unit 3, Day 1", problem: .locked,
+            change: .severalPublished, stillShows: "Unit 3, Day 1", problem: .locked,
             courseCode: "ICS3U", sectionNumber: 1
         )
         let presses: Presses = Presses()

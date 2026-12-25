@@ -1687,9 +1687,15 @@ final class AssistToolRunner {
             if publishing {
                 already = AssistWording.unitAlreadyPublished(unitWord: unitWord, unit: unit)
             }
-            let isSeveral: Bool = pages.count != 1
+            var pagesAsked: [String] = []
+            for page in pages {
+                let text: String = (try? String(contentsOf: page.fileURL, encoding: .utf8)) ?? ""
+                pagesAsked.append(AssistSectionGraph.displayName(forPageAt: page.fileURL, in: text))
+            }
             return await everythingIsAsAsked(
-                already, change: publishing ? .published(isSeveral: isSeveral) : .hidden(isSeveral: isSeveral),
+                already,
+                change: publishing
+                    ? FrontPageStillShows.publishing(pagesAsked) : .hidden(isSeveral: pagesAsked.count != 1),
                 forSection: located.sectionNumber, in: located.course
             )
         }
@@ -1712,10 +1718,11 @@ final class AssistToolRunner {
             for: located.course, sectionNumber: located.sectionNumber
         ))
 
-        let isSeveral: Bool = movedTitles.count != 1
         return saying(
             FrontPageStillShows.from(
-                frontPage, change: publishing ? .published(isSeveral: isSeveral) : .hidden(isSeveral: isSeveral),
+                frontPage,
+                change: publishing
+                    ? FrontPageStillShows.publishing(Array(movedTitles)) : .hidden(isSeveral: movedTitles.count != 1),
                 course: located.course, sectionNumber: located.sectionNumber
             ),
             after: telling(raced, publishes: publishing, in: AssistToolOutcome.wrote(said, detail: detail))
@@ -2262,9 +2269,14 @@ final class AssistToolRunner {
             // a plan with a heading, a count, and a note that nothing was
             // changed because nothing needed to be.
             if let already = plan.nothingToDoSentence {
-                let isSeveral: Bool = plan.namedPages.count != 1
+                var pagesAsked: [String] = []
+                for page in plan.namedPages {
+                    pagesAsked.append(page.displayTitle)
+                }
                 return await everythingIsAsAsked(
-                    already, change: plan.publishes ? .published(isSeveral: isSeveral) : .hidden(isSeveral: isSeveral),
+                    already,
+                    change: plan.publishes
+                        ? FrontPageStillShows.publishing(pagesAsked) : .hidden(isSeveral: pagesAsked.count != 1),
                     forSection: sectionNumber, in: course
                 )
             }
@@ -2397,14 +2409,15 @@ final class AssistToolRunner {
             detail += "\n\n" + AssistToolRunner.changedTheirFiles
         }
 
-        var pagesWritten: Int = 0
+        var pagesWritten: [String] = []
         for pageChange in plan.changes where !declinedNow.contains(pageChange.page.displayTitle) {
-            pagesWritten += 1
+            pagesWritten.append(pageChange.page.displayTitle)
         }
-        let isSeveral: Bool = pagesWritten != 1
         return saying(
             FrontPageStillShows.from(
-                frontPage, change: plan.publishes ? .published(isSeveral: isSeveral) : .hidden(isSeveral: isSeveral),
+                frontPage,
+                change: plan.publishes
+                    ? FrontPageStillShows.publishing(pagesWritten) : .hidden(isSeveral: pagesWritten.count != 1),
                 course: course, sectionNumber: sectionNumber
             ),
             after: telling(raced, publishes: plan.publishes, in: AssistToolOutcome.wrote(

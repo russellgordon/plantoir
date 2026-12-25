@@ -66,7 +66,9 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
 
     /// The change that moved the pages.
     enum Change: Equatable, Sendable {
-        case published(isSeveral: Bool)
+        /// One page, by the name Plantoir gives it everywhere else.
+        case onePublished(page: String)
+        case severalPublished
         case hidden(isSeveral: Bool)
         case reDated(noun: ClassNoun)
 
@@ -98,12 +100,18 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     /// What was done, and why the front page did not follow.
     private var whatWasDone: String {
         switch (change, problem) {
-        case (.published(let isSeveral), .locked):
-            return isSeveral ? Wording.severalPublishedLocked : Wording.onePublishedLocked
-        case (.published(let isSeveral), .readOnly):
-            return isSeveral ? Wording.severalPublishedReadOnly : Wording.onePublishedReadOnly
-        case (.published(let isSeveral), .notTold):
-            return isSeveral ? Wording.severalPublishedAnyOther : Wording.onePublishedAnyOther
+        case (.onePublished, .locked):
+            return Wording.onePublishedLocked
+        case (.onePublished, .readOnly):
+            return Wording.onePublishedReadOnly
+        case (.onePublished, .notTold):
+            return Wording.onePublishedAnyOther
+        case (.severalPublished, .locked):
+            return Wording.severalPublishedLocked
+        case (.severalPublished, .readOnly):
+            return Wording.severalPublishedReadOnly
+        case (.severalPublished, .notTold):
+            return Wording.severalPublishedAnyOther
         case (.hidden(let isSeveral), .locked):
             return isSeveral ? Wording.severalHiddenLocked : Wording.oneHiddenLocked
         case (.hidden(let isSeveral), .readOnly):
@@ -148,6 +156,15 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     }
 
     // MARK: - Functions
+
+    /// The change that published these pages: the ones whose place on the
+    /// site moved, so one page alone is named.
+    static func publishing(_ pages: [String]) -> Change {
+        if pages.count == 1 {
+            return .onePublished(page: pages[0])
+        }
+        return .severalPublished
+    }
 
     /// What to say for how the front page followed, or nil when it did, or
     /// when it shows the right class already and only its date is behind.
