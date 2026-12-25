@@ -105,3 +105,24 @@ Done in `pages/visualizations.html` (the interactive page): `#by-subject` (the g
 ## Anchors kept
 
 `features/`: `#ready-made`, `#two-curricula`, `#last-year`, `#bring-your-own`, `#what-a-page-carries`, `#clubs`. `visualizations/`: `#printing`, `#code`, `#diagrams-and-graphs` (the `/math` shortcut), `#tikz`, `#graphs`, `#geogebra`, `#geogebra-file`, `#geogebra-commands`, `#geogebra-material`, `#ask`. `printing/`: `#handouts`, `#settings`, `#ask`. `quizzes/`: `#as-learning`, `#two-ways`, `#mathematics`, `#chemistry`, `#english`, `#computer-science`, `#what-it-accepts`, `#ask`. `code/`: `#python`, `#swift`, `#quizzes`, `#ask`. `day-to-day/`: `#before-school`, `#sunday-evening`. `deploying/`: `#on-a-schedule`. `support/`: `#last-year`, `#page-could-not-be-read`, `#second-curriculum`, `#what-you-need`, `#updates`, `#school-managed-mac`.
+
+## The Help switch (ruling 12): what was built
+
+**Two sets of pages, and a link between them.** `help/build_help.py --web` now writes the Mac's pages where they were (`/help/<id>.html`, addresses the apps open) and the PC's pages in `/help/pc/<id>.html`. A PC page is rendered by the renderer the Windows app's Help uses, so it has Windows' menus, control names, keys, "PC" and Windows' own pictures on the whole page, not only inside a `{{windows}}` run. Each page's top bar has the two words Mac and PC: the one being read is marked, the other is a link to the same page for the other computer. Files: `help/helpbook/webswitch.py` (new), `help/helpbook/render.py`, `help/helpbook/web.py`, `help/build_help.py`, `help/assets/help.css`, `help/interface-words.json`, tests `help/tests/test_web_switch.py`; documented in `help/README.md`.
+
+**Why not one page that swaps its runs** (the first answer on #886): a page's words outside its runs differ by platform too (a menu path, a control's label, a shortcut), and so can its step numbers. One set with swapped runs would show a PC reader the Mac's menus around the PC's steps.
+
+**Help is now part of the site.** `website/build.py` asks for the web copy at every build and puts it in `site/help/` (`help_problems`); `--deploy` asks for the release form, which refuses a stub, a placeholder picture and whatever Windows' form of a page still owes. Home and Support link to `/help/`.
+
+**Changed on purpose, for the reviewer:** `--release-web` used to pass with names that had no Windows words ("a gap here is no reason to stop the website"). It now refuses them, because the website shows the PC pages and such a name would go live empty. `--web` still counts them and goes on. Two tests were changed to say so (`help/tests/test_windows_form.py`, `help/tests/test_web_search.py`).
+
+**Not built, because each is the owner's to rule:**
+
+1. Whether a visitor on a PC who opens a Mac page (the Windows app's own Help links go to `/help/<id>.html`) is taken to the PC page without asking. Today the page shows the Mac's steps with the PC link in its top bar.
+2. Whether the site remembers the choice.
+3. The switch's words: "Mac" and "PC", and "Mac or PC" as its name for a screen reader.
+
+**Set aside:** a page that only Windows has, and that the outline keeps off the web, is in neither set (none exists today).
+
+**Left for the release cut:** `site/` was not rebuilt or committed here; the first build at the cut adds `site/help/` (about 190 pages, 2.4 MB today) to the committed site.
+

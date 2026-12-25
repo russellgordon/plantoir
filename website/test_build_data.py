@@ -515,6 +515,58 @@ class DeployWordTests(unittest.TestCase):
         self.assertEqual(len(found), 1)
 
 
+class HelpOnTheSiteTests(unittest.TestCase):
+    """#840: Plantoir Help is part of the site, at /help/, with the PC's
+    pages at /help/pc/ (help/README.md, "The website's Mac and PC switch")."""
+
+    class Finished:
+        def __init__(self, returncode: int, stdout: str = "") -> None:
+            self.returncode = returncode
+            self.stdout = stdout
+
+    def test_each_kind_of_build_asks_help_for_its_own_form(self):
+        out = Path("/somewhere/site")
+        self.assertEqual(build.help_command(True, False, out)[4:], ["--check"])
+        self.assertEqual(build.help_command(False, False, out)[4:], ["--web", str(out / "help")])
+        # A deploy asks for the release form, which refuses a stub, a
+        # placeholder picture and what Windows' form of a page still owes.
+        self.assertEqual(build.help_command(False, True, out)[4:], ["--release-web", str(out / "help")])
+        self.assertEqual(build.help_command(False, True, out)[1:3], ["-I", "-B"])
+
+    def test_a_help_build_that_fails_is_a_problem_with_its_last_lines(self):
+        def refused(command, **_keywords):
+            return self.Finished(1, "Help: 3 pages written\nFAILED: the web copy is not ready to go live (2 refusals):\n  a is still a stub\n")
+        found = build.help_problems(False, True, Path("/nowhere"), run=refused)
+        self.assertEqual(len(found), 1)
+        self.assertIn("Help did not build for the site (--release-web", found[0])
+        self.assertIn("a is still a stub", found[0])
+
+    def test_an_address_the_apps_open_must_be_written(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            out = Path(scratch)
+            (out / "help").mkdir()
+            (out / "help" / "publish-and-deploy.html").write_text("x", encoding="utf-8")
+
+            def fine(command, **_keywords):
+                return self.Finished(0)
+            found = build.help_problems(False, False, out, run=fine)
+            self.assertEqual(found, ["/help/deploy-tokens.html is an address the apps open, and the Help build did not write it"])
+            # --check writes nothing, so it looks for no file.
+            self.assertEqual(build.help_problems(True, False, out, run=fine), [])
+
+    def test_the_addresses_the_apps_open_are_pages_of_help(self):
+        outline = json.loads((build.REPO / "help" / "outline.json").read_text(encoding="utf-8"))
+        ids = set()
+        for section in outline["sections"]:
+            for entry in section["pages"]:
+                ids.add(entry["id"])
+        for page_id in build.HELP_PAGES_THE_APPS_OPEN:
+            self.assertIn(page_id, ids)
+
+    def test_the_real_help_checks_out(self):
+        self.assertEqual(build.help_problems(True, False), [])
+
+
 class ReleaseReadinessTests(unittest.TestCase):
 
     def test_a_missing_awaited_picture_is_not_deployed(self):

@@ -930,6 +930,56 @@ def release_readiness_refusal(site: dict, shots: dict) -> str | None:
     return None
 
 
+# Plantoir Help on the site, at /help/ (#840's P6; help/README.md, "The web
+# copy" and "The website's Mac and PC switch"). help/build_help.py writes the
+# whole folder: the Mac's pages at /help/<id>.html, addresses that never
+# move, and the PC's at /help/pc/<id>.html, each with the switch to the
+# other. Nothing here reads or rewrites a Help page.
+HELP_BUILDER = REPO / "help" / "build_help.py"
+HELP_FOLDER = "help"
+# Addresses the released apps open (grep both apps for plantoir.app/help/):
+# each must be a page of the web copy, or a teacher's Help button lands on
+# nothing.
+HELP_PAGES_THE_APPS_OPEN: list[str] = ["publish-and-deploy", "deploy-tokens"]
+
+
+def help_command(check_only: bool, deploying: bool, output: Path) -> list[str]:
+    """The Help build this kind of site build runs. A deploy asks for the
+    release form, which refuses a stub, a placeholder picture, and anything
+    Windows' form of a page still owes."""
+    command = [sys.executable, "-I", "-B", str(HELP_BUILDER)]
+    if check_only:
+        return command + ["--check"]
+    if deploying:
+        return command + ["--release-web", str(output / HELP_FOLDER)]
+    return command + ["--web", str(output / HELP_FOLDER)]
+
+
+def help_problems(check_only: bool, deploying: bool, output: Path | None = None, run=None) -> list[str]:
+    """Builds /help/ (or, for --check, checks Help and writes nothing) and
+    says what stopped it. `run` is subprocess.run, replaced by the tests."""
+    import subprocess
+
+    output = OUTPUT if output is None else output
+    runner = subprocess.run if run is None else run
+    command = help_command(check_only, deploying, output)
+    finished = runner(command, capture_output=True, text=True, encoding="utf-8")
+    problems: list[str] = []
+    if finished.returncode != 0:
+        shown = [line for line in (finished.stdout or "").splitlines() if line.strip()][-12:]
+        problems.append(
+            "Help did not build for the site (" + " ".join(command[4:]) + "):\n      " + "\n      ".join(shown)
+        )
+        return problems
+    if not check_only:
+        for page_id in HELP_PAGES_THE_APPS_OPEN:
+            if not (output / HELP_FOLDER / (page_id + ".html")).is_file():
+                problems.append(
+                    f"/help/{page_id}.html is an address the apps open, and the Help build did not write it"
+                )
+    return problems
+
+
 def site_slugs(pages: list[dict]) -> list[str]:
     slugs: list[str] = []
     for page in pages:
@@ -1070,6 +1120,10 @@ def build(check_only: bool, deploying: bool = False) -> int:
         attempts = mirror.ATTEMPTS if deploying else 1
         for line in mirror.fill(site, OUTPUT, attempts=attempts):
             print(line)
+
+    if HELP_FOLDER in site_slugs(pages):
+        problems.append(f"pages/{HELP_FOLDER}.html would be written over Plantoir Help, which the site serves at /{HELP_FOLDER}/")
+    problems.extend(help_problems(check_only, deploying))
 
     problems.extend(broken_fragment_problems(rendered))
     problems.extend(redirect_problems(site, site_slugs(pages), rendered))

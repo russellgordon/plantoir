@@ -14,7 +14,7 @@ The owner, 2026-12-24: "the website gets expanded to show more things once more 
 | | | `pages/features.html` | One item in `#what-a-page-carries`. |
 | #669, #511, #691, #1093 | as numbered | `pages/features.html` | A new `<section>` each, or one item in `#what-a-page-carries`, by what the issue turns out to be. Nothing on the site refers to them now. |
 | Tips | #851 | `pages/support.html` | A new section before `#report`, or a link from `#contact`. |
-| Help on the site | #840 ruling 12 | `pages/support.html`, `pages/index.html` | A "Help" row in each page's list of links, once `/help/` is built into the site (see the plan's last section). |
+| Help on the site | #840 ruling 12 | `site/help/` | Built by every `build.py` run now; the release cut's build is the first to commit it under `site/`. `--deploy` refuses until Help's stubs, placeholder pictures and Windows words are finished. |
 | The carousel's order when all are in | #840 rulings 9 to 11 | `pages/index.html` | The present trio, Music, Technological education, Science, Physics, Mathematics, English, Computer science. |
 
 ## Pictures (taken last, #804 and #797)
