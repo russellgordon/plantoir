@@ -20,3 +20,7 @@ What it does and where is in `documentation/09-mac-app.md`, after "the deploy wa
 ## Replaced
 
 The message after the deploy (`SectionDeployRun.keepTheFrontPage` and all it needed) is gone, with its six tests.
+
+## Proof (2026-12-25, this Mac, Debug, four classes)
+
+Run 1: 114 tests, 2 failed, both faults of the new tests. Run 2: 115 tests with 0 failures. Run 3: rows 5, 6, 8, 9 and 11 to 16 of `vm-tools/guest/1068-e-mac-mustfail.json` broken together, each red on its named test. The tests were not run before the product code was in. Rows 1 to 4, 7 and 10, `StoppedChangeAlertTests` and the whole suite are not run, and no built app was driven by hand.
