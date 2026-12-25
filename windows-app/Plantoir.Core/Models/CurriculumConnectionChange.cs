@@ -22,13 +22,11 @@ internal sealed class CurriculumPageNotReadException(string page, string systemW
 /// <summary>
 /// A folder of the course whose pages the change would read cannot be opened
 /// (#1070, ruling 238): the whole change stops and nothing is changed. Passed
-/// over, its pages would keep the old form and nobody would be told.
+/// over, its pages would keep the old form and nobody would be told. Its words
+/// are <c>courseChange.message.wording.folderCouldNotBeOpened</c>.
 /// </summary>
 internal sealed class CurriculumFolderNotOpenedException(string folder, string systemWords) : IOException(systemWords)
 {
-    /// <summary>What a teacher reads of it, by its key in <c>connectionForms.courseChange.message.wording</c>.</summary>
-    internal const string WordingKey = "folderCouldNotBeOpened";
-
     /// <summary>The folder, by its full path.</summary>
     internal string Folder { get; } = folder;
 }
@@ -69,8 +67,6 @@ internal static class CurriculumConnectionChange
     /// </summary>
     /// <param name="lists">This process's lists by default; a test's own in a test.</param>
     /// <param name="programs">Who holds a file; Windows' own answer when null.</param>
-    /// <exception cref="CurriculumPageNotReadException">A page cannot be read though no program holds it: nothing was changed.</exception>
-    /// <exception cref="CurriculumFolderNotOpenedException">A folder among those read cannot be opened: nothing was changed.</exception>
     /// <exception cref="ChangeOutsideUndoNotPutBackException">This change or an earlier one stopped part way and cannot be put back yet: the
     /// next opening, launch or press tries again. Some pages have the new form, so "Nothing was changed." is never said of it; what is said is not
     /// ruled (<c>connectionForms.owed</c>, <c>aChangeLeftPartWay</c>).</exception>

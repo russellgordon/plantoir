@@ -57,6 +57,18 @@ public static class CourseSettingsWording
     /// <summary>The name of one section, in "Settings for" and under its preview.</summary>
     public static string SectionName(int section) => $"Section {section}";
 
+    // ---- Curriculum connections (#1070) ----
+
+    /// <summary>A course's two forms of a Curriculum connection (#1070; <c>curriculumRules.connectionForms.courseSettings</c>).</summary>
+    public const string ConnectionsLabel = "Curriculum connections";
+    public const string ConnectionsListed = "Listed in full";
+    public const string ConnectionsFolded = "Folded into a box";
+    public const string ConnectionsInformation = "Each page's curriculum connection lists the expectations it addresses. Plantoir builds the course's curriculum map from these, so the section stays on every page. This setting changes only how it looks.";
+
+    /// <summary>The button that gives a course this form.</summary>
+    public static string ConnectionsButton(CurriculumConnectionForm form) =>
+        form == CurriculumConnectionForm.Folded ? ConnectionsFolded : ConnectionsListed;
+
     // ---- My progress (#595), and a custom domain that cannot be one (#1154) ----
 
     public const string MyProgressHeader = "My progress";

@@ -35,13 +35,31 @@ public sealed class CurriculumConnectionsChoice
 
     /// <summary>
     /// False while the course is busy: a preview, a deploy, a change being
-    /// made, here or in another program. The buttons are then greyed. Asked
-    /// again on <see cref="Changed"/>, on <see cref="CourseActivity"/>'s events
-    /// and on the lease watcher's (another program's work).
+    /// made, here or in another program; always in a course kept for
+    /// reference. The buttons are then greyed. Asked again on
+    /// <see cref="Changed"/>, on <see cref="CourseActivity"/>'s events and on
+    /// the lease watcher's (another program's work).
     /// </summary>
     public bool MayChoose => _beingMade is null
+        && !ReferenceCourse.IsKeptForReference(_course)
         && HowITeachSettingsRow.WorkingFolderOf(_course.DirectoryPath) is { } workingFolder
         && !ChangeOutsideUndo.SomethingElseHasTheCourse(workingFolder, _course.Code);
+
+    /// <summary>
+    /// The one line under the buttons while they are greyed (ruling 238.5;
+    /// <c>courseSettings.whyGreyed</c>); null while they are not, and for what
+    /// no line is ruled for: this change itself, an Undo, a course kept for
+    /// reference, and any other work of another program.
+    /// </summary>
+    public string? WhyGreyed
+    {
+        get
+        {
+            if (_beingMade is not null || ReferenceCourse.IsKeptForReference(_course)) return null;
+            return HowITeachSettingsRow.WorkingFolderOf(_course.DirectoryPath) is { } workingFolder
+                ? CourseActivity.WhyAWholeCourseChangeWaits(workingFolder, _course.Code) : null;
+        }
+    }
 
     // ---- Events ----------------------------------------------------------------------
 

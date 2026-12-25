@@ -147,9 +147,8 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
     /// <summary>
     /// Every row of <c>courseChange.cases</c> that Windows can meet: the pages
     /// written, every other file as it was to the byte, the setting, and the
-    /// button. One that is stopped says the contract's message, or is thrown
-    /// with the page or the folder that could not be read, and the same button
-    /// pressed again once nothing is in the way changes the course.
+    /// button. One that is stopped says the contract's message, and the same
+    /// button pressed again once nothing is in the way changes the course.
     /// </summary>
     [Fact]
     public async Task EveryCourseChangeCase()
@@ -178,16 +177,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             CurriculumConnectionsChoice choice = Choice(course);
 
             SaveThatStopped? said = null;
-            using (InTheWay(stoppedBy))
-            {
-                if (because == "cannotBeRead")
-                    Assert.Equal(FileOf(stoppedBy!["path"]!.ToString()),
-                        (await Assert.ThrowsAsync<CurriculumPageNotReadException>(() => choice.ChooseAsync(chosen))).Page, ignoreCase: true);
-                else if (because == "cannotBeOpened")
-                    Assert.Equal(FileOf(stoppedBy!["folder"]!.ToString()),
-                        (await Assert.ThrowsAsync<CurriculumFolderNotOpenedException>(() => choice.ChooseAsync(chosen))).Folder, ignoreCase: true);
-                else said = await choice.ChooseAsync(chosen);
-            }
+            using (InTheWay(stoppedBy)) said = await choice.ChooseAsync(chosen);
 
             var expected = new SortedDictionary<string, string>(before, StringComparer.Ordinal);
             foreach ((string page, JsonNode? text) in one["written"]!.AsObject())
@@ -210,10 +200,12 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             }
 
             stoppedHere++;
-            if (because is not ("cannotBeRead" or "cannotBeOpened"))
+            Assert.True(said is not null, name + ": nothing was said");
+            Assert.Equal(Contract["message"]!["titles"]![one["chosen"]!.ToString()]!.ToString(), said!.Title);
+            if (because == "cannotBeRead") Assert.Equal(PageNotRead(stoppedBy["path"]!.ToString()), said.HowToPutItRight);
+            else if (because == "cannotBeOpened") Assert.Equal(FolderNotOpened(stoppedBy["folder"]!.ToString()), said.HowToPutItRight);
+            else
             {
-                Assert.NotNull(said);
-                Assert.Equal(Contract["message"]!["titles"]![one["chosen"]!.ToString()]!.ToString(), said!.Title);
                 Assert.Equal(Path.GetFileNameWithoutExtension(stoppedBy["path"]!.ToString()), said.Row?.Value.Replace(", by " + Program, ""));
                 Assert.Equal(because == "readOnly", said.PageIsReadOnly);
             }
@@ -224,6 +216,12 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         Assert.True(run >= 12, $"only {run} of the contract's courses were run");
         Assert.Equal(DenyBitesFactAttribute.Bites ? 5 : 4, stoppedHere);
     }
+
+    private static string PageNotRead(string page) =>
+        Contract["message"]!["wording"]!["pageCouldNotBeRead"]!.ToString().Replace("{page}", Path.GetFileNameWithoutExtension(page));
+
+    private static string FolderNotOpened(string folder) =>
+        Contract["message"]!["wording"]!["folderCouldNotBeOpened"]!.ToString().Replace("{folder}", folder.Split('/')[^1]);
 
     private sealed class Ending(Action end) : IDisposable
     {
@@ -294,15 +292,17 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             run++;
             string because = one["because"]!.ToString();
             if (one["page"] is { } named) Assert.Equal(page, named.ToString());
-            UndoRefusal refusal = because switch
+            Exception error = because switch
             {
-                "readOnly" => new UndoRefusal(UndoRefusalKind.CouldNotWrite, path),
-                "inUse" => new UndoRefusal(UndoRefusalKind.FileIsInUse, path),
-                "diskIsFull" => new UndoRefusal(UndoRefusalKind.CouldNotWrite, path) { DiskIsFull = true },
+                "readOnly" => Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path)),
+                "inUse" => Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, path)),
+                "diskIsFull" => Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path) { DiskIsFull = true }),
+                "cannotBeRead" => new CurriculumPageNotReadException(FileOf($"Tasks/{page}.md"), "Access is denied."),
+                "cannotBeOpened" => new CurriculumFolderNotOpenedException(FileOf(one["folder"]!.ToString()), "Access is denied."),
                 _ => throw new InvalidOperationException("a cause this test does not know: " + because),
             };
             File.SetAttributes(FileOf($"Tasks/{page}.md"), because == "readOnly" ? FileAttributes.ReadOnly : FileAttributes.Normal);
-            SaveThatStopped said = SaveThatStopped.For(new UndoStepRefusedException(refusal, "refused"),
+            SaveThatStopped said = SaveThatStopped.For(error,
                 new SaveThatStopped.Change.CurriculumConnections(FormNamed(one["chosen"])), ClassNoun.Class, Code, _folder,
                 new Says(one["program"]?.ToString()))!;
 
@@ -317,7 +317,19 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             JsonArray buttons = Contract["message"]!["buttons"]!.AsArray();
             Assert.Equal((buttons[0]!.ToString(), buttons[1]!.ToString()), (shown.Cancel, shown.Action));
         }
-        Assert.True(run >= 4, $"only {run} of the contract's messages were run");
+        Assert.True(run >= 6, $"only {run} of the contract's messages were run");
+
+        static Exception Refused(UndoRefusal refusal) => new UndoStepRefusedException(refusal, "refused");
+    }
+
+    /// <summary>A section's own front page that cannot be read is named as everywhere else, never "index".</summary>
+    [Fact]
+    public void AFrontPageThatCannotBeReadIsCalledTheFrontPage()
+    {
+        AnOrdinaryCourse();
+        SaveThatStopped? said = SaveThatStopped.For(new CurriculumPageNotReadException(FileOf("section1/index.md"), "Access is denied."),
+            new SaveThatStopped.Change.CurriculumConnections(CurriculumConnectionForm.Folded), ClassNoun.Class, Code, _folder);
+        Assert.Equal(PageNotRead(SaveThatStopped.FrontPage), said?.HowToPutItRight);
     }
 
     /// <summary>Another change of the course began after the buttons were drawn: Course Settings' own sentence, and no page is read.</summary>
@@ -452,7 +464,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
 
     /// <summary>
     /// A page that cannot be read though no program holds it: nothing is
-    /// changed, and it is thrown with its page (ruling 234.6).
+    /// changed, and the page is named (ruling 234.6).
     /// </summary>
     [DenyBitesFact]
     public async Task APageThatCannotBeReadStopsTheChange()
@@ -462,8 +474,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         var page = new FileInfo(FileOf("Tasks/Testing Conductivity.md"));
         using (Denied(page))
         {
-            var stopped = await Assert.ThrowsAsync<CurriculumPageNotReadException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
-            Assert.Equal(page.FullName, stopped.Page, ignoreCase: true);
+            Assert.Equal(PageNotRead("Testing Conductivity.md"), (await choice.ChooseAsync(CurriculumConnectionForm.Folded))?.HowToPutItRight);
         }
         Assert.Equal(before, Files());
         Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
@@ -520,8 +531,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         folder.SetAccessControl(rights);
         try
         {
-            var stopped = await Assert.ThrowsAsync<CurriculumFolderNotOpenedException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
-            Assert.Equal(folder.FullName, stopped.Folder, ignoreCase: true);
+            Assert.Equal(FolderNotOpened("Tasks"), (await choice.ChooseAsync(CurriculumConnectionForm.Folded))?.HowToPutItRight);
         }
         finally
         {
@@ -558,11 +568,6 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             Assert.Equal(new[] { FileOf("Concepts/Loops.md") }, PagePaths.MarkdownPages(CourseFolder, descendsIntoLinks: false));
         }
     }
-
-    /// <summary>The contract has the words the folder's problem names.</summary>
-    [Fact]
-    public void TheContractHasTheFoldersWords() =>
-        Assert.Contains("{folder}", Contract["message"]!["wording"]![CurriculumFolderNotOpenedException.WordingKey]!.ToString());
 
     // ---- Tests: the choice -------------------------------------------------------------
 
@@ -613,15 +618,118 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         using (CourseActivity.BeginChangeOutsideUndo(_folder, Code)) Assert.False(choice.MayChoose, "another window's own press");
         using (CourseActivity.BeginPublish(_folder, "TST2O", 1)) Assert.True(choice.MayChoose, "another course's deploy");
 
+        using (AnotherPrograms(WorkLease.Previewing)) Assert.False(choice.MayChoose, "another program's preview");
+        Assert.True(choice.MayChoose);
+    }
+
+    /// <summary>What another program on this computer does in the course, by its lease, until it is let go.</summary>
+    private Ending AnotherPrograms(string kind)
+    {
         Process owner = StrangerProcess.Start();
         _children.Add(owner);
         string activity = Path.Combine(_folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(activity);
-        string lease = Path.Combine(activity, $"{Code}.{WorkLease.Previewing}.{owner.Id}.lease");
+        string lease = Path.Combine(activity, $"{Code}.{kind}.{owner.Id}.lease");
         File.WriteAllText(lease, $"{owner.Id}\n{owner.ProcessName}\n2026-12-17T00:00:00.0000000Z\n");
-        Assert.False(choice.MayChoose, "another program's preview");
-        File.Delete(lease);
+        return new Ending(() => File.Delete(lease));
+    }
+
+    // ---- Tests: the line under the buttons (ruling 238.5) ----------------------------------
+
+    /// <summary>What a row's <c>inTheWay</c> names, really under way until it is let go.</summary>
+    private IDisposable UnderWay(string what)
+    {
+        switch (what)
+        {
+            case "preview":
+                PreviewLeases.Lease lease = PreviewLeases.Take(_folder, Code, 1);
+                return new Ending(() => PreviewLeases.Release(lease));
+            case "deploy": return CourseActivity.BeginPublish(_folder, Code, 1);
+            case "copy": return CourseActivity.BeginCopy(_folder, Code);
+            case "renameUnitWord": return CourseActivity.BeginUnitWordRename(_folder, Code);
+            case "renameFolder": return CourseActivity.BeginFolderRename(_folder, Code)!;
+            case "renameCourse": return CourseActivity.BeginCourseRename(_folder, Code, "TST3O")!;
+            case "restoreCourse": return CourseActivity.BeginRestore(_folder, Code);
+            case "undo":
+                var step = new UndoStepLease(_folder, Code, null);
+                CourseActivity.BeginUndoMove(step);
+                return new Ending(() => CourseActivity.EndUndoMove(step));
+            default: throw new InvalidOperationException("something in the way this test does not know: " + what);
+        }
+    }
+
+    /// <summary>
+    /// Every row of <c>courseSettings.whyGreyed.cases</c> for Windows: the one
+    /// line, or none, and the buttons greyed by all of them but nothing at all.
+    /// </summary>
+    [Fact]
+    public async Task EveryLineUnderTheGreyedButtons()
+    {
+        Course course = AnOrdinaryCourse();
+        int run = 0;
+        foreach (JsonNode? one in ContractLoader.LoadJson("shared-rules.json")["curriculumRules"]!["connectionForms"]!["courseSettings"]!["whyGreyed"]!["cases"]!.AsArray())
+        {
+            string name = one!["name"]!.ToString();
+            if (one["platform"]?.ToString() == "mac") continue;
+            run++;
+            var written = new TaskCompletionSource();
+            CurriculumConnectionsChoice choice = Choice(course, () => written.Task);
+            var inTheWay = new List<IDisposable>();
+            Task<SaveThatStopped?>? press = null;
+            try
+            {
+                foreach (JsonNode? what in one["inTheWay"]!.AsArray())
+                {
+                    if (what!.ToString() == "thisChange") press = choice.ChooseAsync(CurriculumConnectionForm.Folded);
+                    else if (what.ToString() == "keptForReference") choice = Choice(KeptForReference(course));
+                    else inTheWay.Add(UnderWay(what.ToString()));
+                }
+                Assert.True(one["line"]?.ToString() == choice.WhyGreyed, $"{name}: the line is {choice.WhyGreyed ?? "absent"}");
+                Assert.True(choice.MayChoose == (one["inTheWay"]!.AsArray().Count == 0), $"{name}: the buttons are {(choice.MayChoose ? "" : "not ")}enabled");
+            }
+            finally
+            {
+                foreach (IDisposable thing in inTheWay) thing.Dispose();
+                written.SetResult();
+                if (press is not null) await press;
+            }
+        }
+        Assert.True(run >= 14, $"only {run} of the contract's lines were run");
+    }
+
+    /// <summary>The same course, read again after it was kept for reference.</summary>
+    private Course KeptForReference(Course course)
+    {
+        JObject settings = JObject.Parse(File.ReadAllText(SettingsFile));
+        settings["kept_for_reference"] = true;
+        string copy = Path.Combine(_root, "kept.json");
+        File.WriteAllText(copy, settings.ToString());
+        return new Course(Code, course.DirectoryPath, CourseConfiguration.Load(copy));
+    }
+
+    /// <summary>A preview, a deploy or a copy counts whichever program makes it; any other work of another program greys the buttons with no line; an assistant's open session greys nothing.</summary>
+    [Fact]
+    public void AnotherProgramsWorkIsSaidAsThisOnes()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        foreach ((string kind, string? line, bool mayChoose) in new (string, string?, bool)[]
+        {
+            (WorkLease.Copying, CourseActivity.AvailableOnceTheCopyIsSaved, false),
+            (WorkLease.Previewing, CourseActivity.AvailableOncePreviewCompleted, false),
+            (WorkLease.Publishing, CourseActivity.AvailableOnceDeployCompleted, false),
+            (WorkLease.Building, null, false),
+            (WorkLease.Assisting, null, true),
+        })
+        {
+            using (AnotherPrograms(kind))
+            {
+                Assert.True(line == choice.WhyGreyed, $"{kind}: the line is {choice.WhyGreyed ?? "absent"}");
+                Assert.True(mayChoose == choice.MayChoose, $"{kind}: the buttons are {(choice.MayChoose ? "" : "not ")}enabled");
+            }
+        }
         Assert.True(choice.MayChoose);
+        // A preview being built here is a preview.
+        using (CourseActivity.BeginPreviewBuild(_folder, Code, 1)) Assert.Equal(CourseActivity.AvailableOncePreviewCompleted, choice.WhyGreyed);
     }
 
     // ---- Tests: Undo -------------------------------------------------------------------

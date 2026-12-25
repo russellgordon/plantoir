@@ -217,6 +217,34 @@ public static partial class CourseActivity
         }
     }
 
+    /// <summary>
+    /// The one line that says why Course Settings' two Curriculum connections
+    /// choices are greyed (#1070, ruling 238.5;
+    /// <c>connectionForms.courseSettings.whyGreyed</c>): of what is in the way,
+    /// the first in the contract's order. A preview, a deploy or a copy counts
+    /// whichever program makes it. Null for anything else, an Undo and any
+    /// other work of another program among it: nothing is said of those. Not
+    /// <see cref="BusyReason"/>, which knows nothing of a copy and names an
+    /// assistant's open session, which greys nothing here.
+    /// </summary>
+    internal static string? WhyAWholeCourseChangeWaits(string folderPath, string courseCode)
+    {
+        if (LongChangeMenuReason(folderPath, courseCode) is { } longChange) return longChange;
+        bool copying, buildingAPreview;
+        lock (_gate)
+        {
+            copying = _copies.Any(copy => IsTheCourse(copy.FolderPath, copy.CourseCode, folderPath, courseCode));
+            buildingAPreview = _previewBuilds.Any(build => IsTheCourse(build.FolderPath, build.CourseCode, folderPath, courseCode));
+        }
+        IReadOnlyList<string> elsewhere = Assist.WorkLease.HeldBy(folderPath, courseCode);
+        if (copying || elsewhere.Contains(Assist.WorkLease.Copying)) return AvailableOnceTheCopyIsSaved;
+        bool previewing = buildingAPreview || IsPreviewing(folderPath, courseCode) || elsewhere.Contains(Assist.WorkLease.Previewing);
+        bool deploying = IsPublishing(folderPath, courseCode) || elsewhere.Contains(Assist.WorkLease.Publishing);
+        if (previewing && deploying) return AvailableOncePreviewAndDeployComplete;
+        if (previewing) return AvailableOncePreviewCompleted;
+        return deploying ? AvailableOnceDeployCompleted : null;
+    }
+
     /// <summary>True while a Rename Unit Word of the course is under way, in any window (the mac's <c>courseIsRenamingItsUnitWord</c>).</summary>
     public static bool CourseIsRenamingItsUnitWord(string folderPath, string courseCode)
     {
