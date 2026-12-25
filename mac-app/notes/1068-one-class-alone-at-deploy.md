@@ -12,7 +12,7 @@ The Help reviewer was right (`2026-12-25-review-help-deploy.md`). The sheet show
 
 ## What a teacher sees
 
-"Plantoir could not finish hiding “Unit 3, Day 1”.", "Plantoir can put everything back as it was, or finish the job.", "Likely cause: The drive was disconnected", and Finish (Return), Put Everything Back, Not Now (Escape). The deploy is cancelled, as before.
+"Plantoir could not finish hiding “Unit 3, Day 1”.", "Plantoir can put everything back as it was, or finish the job.", "Likely cause: The drive was disconnected", and Finish (Return), Put Everything Back, Not Now (Escape). The deploy is cancelled, as before (since ruling 228.2 it waits, and Finish goes on with it: `1068-the-deploy-waits.md`).
 
 - Finish hides the class: one change on Edit > Undo. Nothing is deployed.
 - Put Everything Back leaves it published, with nothing to undo.

@@ -1,0 +1,22 @@
+**Invariant: once a class is unticked at Deploy, nothing is deployed until every unticked class is hidden and the front page has followed; Finish and Try Again go on with the deploy, and every other way out deploys nothing.**
+
+# #1068, piece E, Mac: the deploy waits (rulings 227.2 and 228.2)
+
+What it does and where is in `documentation/09-mac-app.md`, after "the deploy waits". The words are `class-planning.json` → `sectionIndexPointer.whenItCannotFollow.atDeploy` and `shared-rules.json` → `classesDatedLater.leftPartWay`; no word is new.
+
+## The HIG, read live 2026-12-25
+
+- Alerts, Buttons: "Always use the title “Cancel” for a button that cancels an alert’s action." So Cancel, not Done.
+- Alerts, Buttons: "Always place the default button on the trailing side of a row or at the top of a stack. Cancel buttons are typically on the leading side of a row or at the bottom of a stack." Try Again is the default.
+- Sheets, Best practices: "Display only one sheet at a time from the main interface." The message is the system's alert over the question, never a second sheet.
+
+## Decisions
+
+- **Whoever asked for the deploy is told once the pages are as they were.** Cancel closes the sheet at once and publishes the classes again behind it; the answer comes after. So the in-app assistant is never told "cancelled" while a class is still hidden, and Deploy stays grey until then.
+- **The step is taken back by its number, not as "the newest".** Another section's deploy that ends meanwhile adds a step. `UndoTakenBack.answer` is the one rule for both places the move asks.
+- **The front page is tried once more after a hide or a Finish that made a step**, since the hide's own answer says nothing of a page it could not read. A hide that moved nothing writes nothing there.
+- **No preview is built beside the deploy** by Finish or by either look at the front page. A preview the hide stopped is started again after a Cancel.
+
+## Replaced
+
+The message after the deploy (`SectionDeployRun.keepTheFrontPage` and all it needed) is gone, with its six tests.

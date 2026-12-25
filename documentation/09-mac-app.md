@@ -9539,8 +9539,25 @@ keeping after the hide on the Undo list. Whether an unticked class still shows
 is judged by the day the question was put (`dayAsked`). At Deploy the titles
 say "you unticked" ("The classes you unticked were not hidden."), "meetings" in
 a club; Hide Pages… keeps "ticked" (`hidesWhatWasUntickedAtDeploy`, on only
-while that hide runs). A hide left part way is not tried again here: it shows
-the table below and the deploy is cancelled. Every pre-populated course ships its whole term published and dated
+while that hide runs).
+
+**The deploy waits for a hide left part way and for the front page too (#1068,
+rulings 227.2 and 228.2).** A hide left part way shows the table below, or the
+alert for one class alone. Finish goes on with the deploy; Put Everything Back
+and Not Now deploy nothing. Once every unticked class is hidden, a front page
+that could not follow is said over the question, with Cancel and Try Again
+(`class-planning.json` → `sectionIndexPointer.whenItCannotFollow.atDeploy`),
+after a Finish as well. Try Again changes the front page alone and the deploy
+goes on. Cancel, or the window closing, publishes the classes again
+(`UndoTakenBack`): the hide is undone by the path every Undo takes, under later
+steps too when none of them writes one of its files, and its step is dropped. A
+refused taking back never clears the Undo list. `lookBeforeTheDeployGoesOn` is
+the one way to the deploy after a hide: the folder is there, no unticked class
+can be seen, and the front page has followed. A front page that cannot be read
+has not followed, unless it showed the right class before the hide; not known
+either way, nothing is deployed and the classes are published again. Nothing is
+said after the deploy any more, and Deploy is grey in the section's other
+windows while its question is up (`SectionDeployRun.waitsForAnAnswer`). Every pre-populated course ships its whole term published and dated
 (61 classes flagged in 33 of the 39 payloads on 2026-10-08), and Return with
 every row ticked keeps them all, so such a course is asked once — the job
 Keep All and Deploy did from the fixes round until #694 (measured then on a
