@@ -95,7 +95,7 @@ def plots_on_page(text: str) -> list:
 
 def number(text: str):
     """The number `text` is, or None (plotFences.numbers)."""
-    if _NUMBER.fullmatch(text) is None:
+    if len(text) > rules("numbers", "longest") or _NUMBER.fullmatch(text) is None:
         return None
     return Fraction(text.replace(TRUE_MINUS, "-"))
 
@@ -152,6 +152,8 @@ def read_block(body: str) -> dict:
                 problems.append({"reason": "dataAndFile", "line": rows[0][0]})
             if "column" not in settings:
                 problems.append({"reason": "settingMissing", "line": lines_of["file"], "name": "column"})
+        elif "column" in settings:
+            problems.append({"reason": "settingMissing", "line": lines_of["column"], "name": "file"})
         elif not rows:
             problems.append({"reason": "noData", "line": None})
         else:
@@ -346,7 +348,19 @@ def read_column(raw: bytes, column: str, kind: str = "dotplot") -> dict:
         return answer
     names = []
     found = []
-    for row_number, row in enumerate(csv.reader(io.StringIO(text, newline="")), start=1):
+    # Strict: otherwise a quotation mark that is never closed takes every row
+    # after it into one cell, and the plot is drawn without them.
+    reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+    row_number = 0
+    while True:
+        row_number += 1
+        try:
+            row = next(reader)
+        except StopIteration:
+            break
+        except csv.Error:
+            answer["problem"] = {"reason": "quotationMarkInFile", "fileRow": row_number}
+            return answer
         cells = []
         for cell in row:
             cells.append(figures.js_trim(cell))
@@ -593,7 +607,7 @@ def _left_out(kind: str, settings: dict, table) -> list:
     if kind == "scatter" and _needs_a_line(kind, settings):
         return [_awaited("bestFit", "ends")]
     if kind == "residuals" and table is not None:
-        return ["residualHeading"]
+        return [_awaited("dataLine", "residualHeading")]
     return []
 
 

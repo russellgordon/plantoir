@@ -80,6 +80,7 @@ WAITING = {
     "file.cases.Windows-1252": "csvEncoding",
     "file.cases.a cell left empty in a row that holds others": "emptyCell",
     "dataLine.onPaper": "dataOnPaper",
+    "dataLine.residualHeading": "residualHeading",
     "dataLine.cases.a residual plot: the points typed, and never \u201cResidual\u201d over them": "residualHeading",
     "description": "descriptionWords",
 }

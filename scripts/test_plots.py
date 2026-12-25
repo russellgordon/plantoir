@@ -175,6 +175,17 @@ class ReadingABlock(PlotsTestCase):
             with self.subTest(text=text):
                 self.problem(f"type: dotplot\n---\n{text}", {"reason": "notANumber", "line": 3, "value": text})
 
+    def test_a_number_nobody_types_is_a_mistake_and_no_error(self):
+        for text in ("9" * 400, "9" * 5000, "0." + "1" * 5000):
+            with self.subTest(length=len(text)):
+                self.problem(f"type: dotplot\n---\n{text}", {"reason": "notANumber", "line": 3, "value": text})
+                self.problem(f"type: histogram\ninterval: {text}\n---\n1",
+                             {"reason": "badValue", "line": 2, "name": "interval", "value": text})
+        self.assertEqual(typed("type: dotplot\n---\n" + "9" * 50)["state"], "plot")
+
+    def test_a_column_and_an_empty_file(self):
+        self.problem("type: dotplot\nfile:\ncolumn: Mark\n---\n1", {"reason": "settingMissing", "line": 3, "name": "file"})
+
     def test_a_group_with_no_numbers(self):
         self.problem("type: boxplot\n---\nBus:", {"reason": "notANumber", "line": 3, "value": ""})
 
@@ -230,6 +241,11 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         with self.assertRaises(plots.NotBuilt):
             typed("type: histogram\n---\n1")
 
+    def test_the_heading_of_a_residual_plot_stops_when_it_is_settled(self):
+        del contracts.section("shared-rules", "plotFences", "dataLine", "residualHeading")["awaits"]
+        with self.assertRaises(plots.NotBuilt):
+            typed("type: residuals\n---\n0, 1\n1, 3")
+
 
 class ReadingAFile(PlotsTestCase):
 
@@ -243,6 +259,24 @@ class ReadingAFile(PlotsTestCase):
         self.assertEqual(result["drawn"]["stacks"], [[4.5, 1], [12, 1]])
         self.assertEqual(result["table"], {"header": [None], "rows": [["12, 4.50"]]})
         self.assertEqual(result["file"], "Survey.csv")
+
+    def test_a_byte_order_mark_before_a_name_in_quotation_marks(self):
+        result = self.from_file(b'\xef\xbb\xbf"Minutes","How"\r\n"12","Bus, then ""walk"""\r\n')
+        self.assertEqual(result["drawn"]["stacks"], [[12, 1]])
+
+    def test_ordinary_quotation_marks_are_read(self):
+        raw = b'How,Minutes\n"Bus,\nthen walk",12\n6" step,15\n"",18\n'
+        self.assertEqual(self.from_file(raw)["drawn"]["stacks"], [[12, 1], [15, 1], [18, 1]])
+
+    def test_a_quotation_mark_never_closed(self):
+        for rest in (b"15,Walk\n", b"15,Walk\n" * 30000):
+            with self.subTest(length=len(rest)):
+                self.assertEqual(self.from_file(b'Minutes,How\n12,"Bus\n' + rest)["problem"],
+                                 {"reason": "quotationMarkInFile", "line": None, "fileRow": 2})
+        self.assertEqual(self.from_file(b'"Minutes,How\n12,Bus\n')["problem"],
+                         {"reason": "quotationMarkInFile", "line": None, "fileRow": 1})
+        # The word on row 2 comes first.
+        self.assertEqual(self.from_file(b'Minutes,How\nten,Bus\n12,"Bus\n')["problem"]["reason"], "notANumber")
 
     def test_a_box_plot_is_one_box_with_no_name(self):
         result = self.from_file(b"Minutes\n1\n2\n3\n", kind="boxplot")

@@ -35655,7 +35655,8 @@
       "writersPart": "Trimming, empty lines, any order, exact capitals, the first colon, an empty setting."
     },
     "numbers": {
-      "rule": "A number is digits, with a decimal point or not, and a minus sign or not (the hyphen or the true minus sign). Nothing else is: no thousands commas, no units, no per cent sign. All arithmetic is exact (fractions, not binary decimals), so 0.3 with an interval of 0.1 falls in the bar that starts at 0.3.",
+      "rule": "A number is digits, with a decimal point or not, and a minus sign or not (the hyphen or the true minus sign). Nothing else is: no thousands commas, no units, no per cent sign, and nothing longer than `longest` characters. All arithmetic is exact (fractions, not binary decimals), so 0.3 with an interval of 0.1 falls in the bar that starts at 0.3.",
+      "longest": 50,
       "source": "writer"
     },
     "kinds": [
@@ -35725,6 +35726,9 @@
       {"name": "two mistakes: the first is said", "source": "writer", "body": "type: scatter\nline: yes\n---\n1, x", "problem": {"reason": "badValue", "line": 2, "name": "line", "value": "yes"}},
       {"name": "typed data and a file", "source": "writer", "body": "type: dotplot\nfile: a.csv\ncolumn: Mark\n---\n1, 2", "problem": {"reason": "dataAndFile", "line": 5}},
       {"name": "a file and no column", "source": "writer", "body": "type: dotplot\nfile: a.csv", "problem": {"reason": "settingMissing", "line": 2, "name": "column"}},
+      {"name": "a number too long to be one", "source": "writer", "body": "type: dotplot\n---\n1, 111111111111111111111111111111111111111111111111111", "problem": {"reason": "notANumber", "line": 3, "value": "111111111111111111111111111111111111111111111111111"}},
+      {"name": "a column and no file", "source": "writer", "body": "type: dotplot\ncolumn: Mark", "problem": {"reason": "settingMissing", "line": 2, "name": "file"}},
+      {"name": "a column, typed data and no file", "source": "writer", "body": "type: dotplot\ncolumn: Mark\n---\n1, 2", "problem": {"reason": "settingMissing", "line": 2, "name": "file"}},
       {"name": "a normal curve with no mean", "source": "writer", "body": "type: normal\nsd: 2", "problem": {"reason": "settingMissing", "line": null, "name": "mean"}, "awaits": "normalSettings"},
       {"name": "a normal curve shaded backwards", "source": "writer", "body": "type: normal\nmean: 5\nsd: 2\nshade: 8 to 4", "problem": {"reason": "badValue", "line": 4, "name": "shade", "value": "8 to 4"}, "awaits": "normalSettings"},
       {"name": "a normal curve with data", "source": "writer", "body": "type: normal\nmean: 5\nsd: 2\n---\n1, 2", "problem": {"reason": "dataNotUsed", "line": 5}, "awaits": "normalSettings"}
@@ -35735,7 +35739,7 @@
       "writersPart": "Which mistakes there are, that only the first is said, and in which order.",
       "wordsWhy": "The page drew no message. Each `words` stays null until the owner has seen the sentence. `like` names a sentence Plantoir already says for the same mistake in another block.",
       "reasons": [
-        {"reason": "settingMissing", "when": "`name` must be there and is not: `type` for every plot; `column` with `file` (the line is the file's).", "words": null, "awaits": "messages"},
+        {"reason": "settingMissing", "when": "`name` must be there and is not: `type` for every plot; `column` with `file` (the line is the file's); `file` with `column` (the line is the column's).", "words": null, "awaits": "messages"},
         {"reason": "unknownKind", "when": "`value` is not a kind of plot.", "words": null, "awaits": "messages"},
         {"reason": "notASetting", "when": "a line above the dashes with no colon.", "words": null, "awaits": "messages"},
         {"reason": "unknownSetting", "when": "`name` is not a setting. Not left out quietly, as a graph's is: `outlier: no` would then draw the outliers the teacher meant to leave out.", "words": null, "awaits": "messages", "like": "figureFences.words.reasons.unknownSetting"},
@@ -35751,6 +35755,7 @@
         {"reason": "negativeInStemAndLeaf", "when": "a number below 0 in a stem-and-leaf plot.", "words": null, "awaits": "messages"},
         {"reason": "fileNotFound", "when": "`file` was not found.", "words": null, "awaits": "messages", "like": "geogebraFences.words.reasons.fileNotFound"},
         {"reason": "columnNotFound", "when": "the file has no column with `value` at the top.", "words": null, "awaits": "messages"},
+        {"reason": "quotationMarkInFile", "when": "a cell of the file opens with a quotation mark that is never closed, or has more after the closing one. `fileRow` is the row the cell is in. Without this the rows after it would be left out and nothing said.", "words": null, "awaits": "messages"},
         {"reason": "engineMissing", "when": "this copy of Plantoir is missing what draws plots.", "words": null, "awaits": "messages", "fromTheEngine": true, "like": "figureFences.words.reasons.engineMissing"},
         {"reason": "tookTooLong", "when": "figureFences.timing's clock ran out.", "words": null, "awaits": "messages", "fromTheEngine": true, "like": "figureFences.words.reasons.tookTooLong"},
         {"reason": "drawingStopped", "when": "the drawing step failed on this plot.", "words": null, "awaits": "messages", "fromTheEngine": true, "like": "figureFences.words.reasons.drawingStopped"}
@@ -35866,7 +35871,7 @@
       },
       "onTheWebsite": "The file itself does not go on the website unless a page links to it (siteFiles decides, as for any file). A `file:` line is not a link.",
       "keptAndDrawnAgain": "A plot from a file is kept by its fence AND the file's bytes, so a changed file is drawn again at the next preview or deploy. The site looks a plot up by PAGE and then by fence (as geogebraFences.manifest), because the same block on two pages can name two different files beside them.",
-      "fileColumns": {"source": "writer", "awaits": "fileColumns", "note": "How a file gives the two numbers of a point, or a name and its number, was not drawn. Until it is ruled, `file` with scatter or residuals is settingNotForThisKind, and a box plot from a file is one box."},
+      "fileColumns": {"source": "writer", "awaits": "fileColumns", "note": "How a file gives the two numbers of a point, or a name and its number, was not drawn. Until it is ruled, `file` or `column` with scatter or residuals waits for this line and is not called a mistake, and a box plot from a file is one box."},
       "cases": [
         {"name": "the page's file", "source": "page", "text": "Student,Minutes,How\n1,12,Bus\n2,15,Bus\n3,15,Bus\n", "column": "Minutes", "numbers": ["12", "15", "15"], "problem": null},
         {"name": "Windows line endings, spaces, an empty last row", "source": "writer", "text": "Student, Minutes \r\n1, 12 \r\n2,15.5\r\n,\r\n", "column": "Minutes", "numbers": ["12", "15.5"], "problem": null},
@@ -35877,6 +35882,7 @@
         {"name": "an empty file", "source": "writer", "text": "", "column": "Minutes", "numbers": null, "problem": {"reason": "columnNotFound", "value": "Minutes"}},
         {"name": "a word in the column", "source": "writer", "text": "Student,Minutes\n1,12\n2,absent\n", "column": "Minutes", "numbers": null, "problem": {"reason": "notANumber", "fileRow": 3, "value": "absent"}},
         {"name": "a cell left empty in a row that holds others", "source": "writer", "text": "Student,Minutes\n1,12\n2,\n", "column": "Minutes", "numbers": null, "problem": {"reason": "notANumber", "fileRow": 3, "value": ""}, "awaits": "emptyCell"},
+        {"name": "a quotation mark never closed", "source": "writer", "text": "Minutes,How\n12,\"Bus\n15,Walk\n18,Car\n", "column": "Minutes", "numbers": null, "problem": {"reason": "quotationMarkInFile", "fileRow": 2}},
         {"name": "names and no numbers", "source": "writer", "text": "Student,Minutes\n", "column": "Minutes", "numbers": null, "problem": {"reason": "noData"}}
       ],
       "whereCases": [
@@ -35895,6 +35901,7 @@
       "word": "Data",
       "openAtFirst": false,
       "onPaper": {"awaits": "dataOnPaper"},
+      "residualHeading": {"awaits": "residualHeading"},
       "cases": [
         {"name": "the page's histogram", "source": "page", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "table": {"header": ["Minutes"], "rows": [["12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52"]]}},
         {"name": "hidden", "source": "page", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\ndata: hide\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "table": null},
@@ -35926,7 +35933,7 @@
       "measured": "2026-12-25, Node 22.6, a bare script context holding only the two files (528,249 and 257,954 bytes): a histogram and two box plots drawn from finished numbers, with no fixed black in them; a description naming an outside address was handed to our loader, which refused it, and nothing was fetched."
     },
     "owed": [
-      {"id": "messages", "line": "The sentence for each mistake in a plot (sixteen, and three when the drawing itself fails): the page promised that Plantoir says which line to fix, and drew none of them."},
+      {"id": "messages", "line": "The sentence for each mistake in a plot (seventeen, and three when the drawing itself fails): the page promised that Plantoir says which line to fix, and drew none of them."},
       {"id": "failedPlotWords", "line": "What students see where a plot could not be drawn, and what the Problems tab calls a plot (it says “diagram” or “graph” today)."},
       {"id": "descriptionWords", "line": "What a screen reader says for a plot with no alt: line, and whether it may give the lowest and highest numbers when data: hide is there."},
       {"id": "normalSettings", "line": "The three lines for a normal curve, which the page did not show: the recommendation has mean: 32, sd: 10.2 and shade: 24 to 38."},
