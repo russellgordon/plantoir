@@ -149,6 +149,31 @@ public sealed class WorkingFolderDriveTests
     public void EachCommandButtonFollowsTheDrive(string file, string text, int times) =>
         Assert.Equal(times, Source("Views", file).Split(text).Length - 1);
 
+    /// <summary>
+    /// Rename… on a folder in Course Settings' two lists: the button on the row,
+    /// the menu's item, a double-click and F2. Greyed, left out, and nothing;
+    /// all back with the drive, without the rows being drawn again.
+    /// </summary>
+    [Fact]
+    public void RenameInTheListsOfFoldersFollowsTheDrive()
+    {
+        string lists = Source("Views", "FormBuilders.cs");
+        // Every way goes through the one question, a double-click and F2 with them.
+        Assert.Contains("bool CanRename() => renameCanBeUsed?.Invoke() ?? true;", lists);
+        Assert.Contains("onRenameRequested = folder => { if (CanRename()) begin(folder); };", lists);
+        Assert.Contains("rename.IsEnabled = CanRename();\n                    pencils.Add(rename);", lists);
+        Assert.Contains("bool canRename = onRenameRequested is not null && CanRename();", lists);
+        Assert.Contains("            if (canRename)\n            {\n", lists);
+        Assert.Contains("if (onRenameRequested is null || !CanRename() || args.KeyStatus.WasKeyDown) return;", lists);
+        Assert.Contains("foreach (Button pencil in pencils) pencil.IsEnabled = CanRename();", lists);
+        Assert.Contains("entry.ContextFlyout = RowMenu(item, Display(item));", lists);
+        Assert.Contains("givesRenameLook?.Invoke(ShowWhetherRenameCanBeUsed);", lists);
+        string settings = Source("Views", "CourseSettingsView.xaml.cs");
+        foreach (string list in new[] { "SharedFolders", "PerSectionFolders" })
+            Assert.Contains($"renameCanBeUsed: () => !TheFolderIsAway,\n            givesRenameLook: look => _look{list} = look));", settings);
+        Assert.Contains("_lookSharedFolders?.Invoke();\n        _lookPerSectionFolders?.Invoke();\n", settings);
+    }
+
     /// <summary>The page of a reference course, and the page of an empty folder, hear it from the window.</summary>
     [Fact]
     public void TheReferenceCoursesPageIsToldByTheWindow()

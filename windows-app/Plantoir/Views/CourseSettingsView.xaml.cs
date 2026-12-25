@@ -126,13 +126,18 @@ public sealed partial class CourseSettingsView : UserControl
 
     private Button? _howITeachButton;
 
-    /// <summary>The page's commands: greyed while the drive is not connected. Its fields, switches and lists are not commands.</summary>
+    /// <summary>Greys or brings back Rename… in the two lists of folders, as last drawn.</summary>
+    private Action? _lookSharedFolders, _lookPerSectionFolders;
+
+    /// <summary>The page's commands: greyed while the drive is not connected. Its fields, switches and lists are not commands; Rename… on a folder in a list is.</summary>
     private void ShowWhetherTheFolderIsThere()
     {
         RefreshObsidianButton();
         RefreshUnitWordButton();
         if (_howITeachButton is not null) _howITeachButton.IsEnabled = !TheFolderIsAway;
         PreviewAgainButton.IsEnabled = !TheFolderIsAway;
+        _lookSharedFolders?.Invoke();
+        _lookPerSectionFolders?.Invoke();
         _planning?.ShowWhetherTheFolderIsThere();
     }
 
@@ -1654,7 +1659,9 @@ public sealed partial class CourseSettingsView : UserControl
             name => ItemProtectionRule.For(name, ItemList.SharedFolders, Protection()),
             (name, reason) => RecordRemovalBlocked("the shared folders", name, reason),
             name => _ = OpenRenameFolderDialog(name, FolderScope.Shared),
-            name => ItemProtectionRule.For(name, ItemList.SharedFolders, ProtectionWhenActedOn())));
+            name => ItemProtectionRule.For(name, ItemList.SharedFolders, ProtectionWhenActedOn()),
+            renameCanBeUsed: () => !TheFolderIsAway,
+            givesRenameLook: look => _lookSharedFolders = look));
         Form.Children.Add(FormBuilders.StringListEditor("Shared files (all sections)", true,
             () => Config.SharedFiles, v => Config.SharedFiles = v, ChangedAndRedraw,
             name => RecordExclusion(CourseConfiguration.SharedScope, "file", name),
@@ -1668,7 +1675,9 @@ public sealed partial class CourseSettingsView : UserControl
             name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, Protection()),
             (name, reason) => RecordRemovalBlocked("the per-section folders", name, reason),
             name => _ = OpenRenameFolderDialog(name, FolderScope.PerSection),
-            name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, ProtectionWhenActedOn())));
+            name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, ProtectionWhenActedOn()),
+            renameCanBeUsed: () => !TheFolderIsAway,
+            givesRenameLook: look => _lookPerSectionFolders = look));
         Form.Children.Add(FormBuilders.StringListEditor("Per-section files", true,
             () => Config.PerSectionFiles, v => Config.PerSectionFiles = v, ChangedAndRedraw,
             name => RecordExclusion(CourseConfiguration.PerSectionScope, "file", name),
