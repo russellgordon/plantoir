@@ -10,9 +10,9 @@ namespace Plantoir.Tests;
 /// #1187: a page saved by an old editor, not in UTF-8, is never written back
 /// without the letters that cannot be read. An action that would change such
 /// a page leaves every byte of it alone, as the mac does
-/// (<c>JournaledStep.readText</c> gives nil): Make Room names the class, an
-/// action of all or none is refused, a page only followed for its links is
-/// passed over.
+/// (<c>JournaledStep.textAsPlanned</c> gives nil): a plan leaves the page out
+/// and does the rest, Make Room names the class, and a page only followed for
+/// its links is passed over.
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed class PagesThatAreNotUtf8Tests : IDisposable
@@ -139,20 +139,193 @@ public sealed class PagesThatAreNotUtf8Tests : IDisposable
         Assert.DoesNotContain(AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 2, Day 1" }), result.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>A hide is all or none: refused with the page named, and the other page asked for is not hidden either.</summary>
+    /// <summary>A hide leaves the old page out, as a name that finds no page, and hides the other one asked for.</summary>
     [Fact]
-    public async Task HidingPagesIsRefusedAndTheOldPageNamed()
+    public async Task HidingPagesLeavesAnOldPageOutAndHidesTheRest()
     {
         byte[] before = InAnOldEncoding(ClassPath("Unit 1, Day 2"));
-        string other = File.ReadAllText(ClassPath("Unit 1, Day 1"));
         var workspace = Open();
         PublishPlan plan = workspace.PlanPublish("ICS3U", 1, new[] { "Unit 1, Day 1", "Unit 1, Day 2" }, draft: true, publishes: false);
 
-        AssistRefusal refusal = await Assert.ThrowsAsync<AssistRefusal>(() => workspace.Apply(plan, preview: false));
+        await workspace.Apply(plan, preview: false);
 
         Assert.Equal(before, File.ReadAllBytes(ClassPath("Unit 1, Day 2")));
-        Assert.Equal(other, File.ReadAllText(ClassPath("Unit 1, Day 1")));
-        Assert.Contains(SaveThatStopped.CouldNotBeSaved + ": Unit 1, Day 2", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(new[] { "Unit 1, Day 2" }, plan.UnknownNames);
+        Assert.Contains("publish: false", File.ReadAllText(ClassPath("Unit 1, Day 1")), StringComparison.Ordinal);
+    }
+
+    /// <summary>A place names its own page only: never another page that has the same name.</summary>
+    [Fact]
+    public void AnOldPageNamedByItsPlaceIsNotAnotherPageOfTheSameName()
+    {
+        InAnOldEncoding(Loops);
+        File.WriteAllText(Path.Combine(CourseFolder, "section1", "Loops.md"), "---\ntitle: Loops\npublish: true\n---\nBody.\n");
+
+        PublishPlan plan = Open().PlanPublish("ICS3U", 1, new[] { "Concepts/Loops", "Unit 1, Day 1" }, draft: true, publishes: false);
+
+        Assert.Equal(new[] { "Concepts/Loops" }, plan.UnknownNames);
+        Assert.DoesNotContain(plan.Changing, page => page.Title == "Loops");
+    }
+
+    /// <summary>A class that is published goes up, though a hidden page it links to is not UTF-8.</summary>
+    [Fact]
+    public async Task PublishingAClassLeavesOutAnOldPageItLinksTo()
+    {
+        byte[] before = AHiddenOldPageThatAHiddenClassLinksTo();
+        var workspace = Open();
+        PublishPlan plan = workspace.PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 1" });
+
+        await workspace.Apply(plan, preview: false);
+
+        Assert.DoesNotContain(plan.Changing, page => page.Title == "Loops");
+        Assert.Equal(before, File.ReadAllBytes(Loops));
+        Assert.Contains("publish: true", File.ReadAllText(ClassPath("Unit 2, Day 1")), StringComparison.Ordinal);
+    }
+
+    /// <summary>Unit 2, Day 1 hidden, linking to Loops, which is hidden and in the old encoding; Loops' bytes.</summary>
+    private byte[] AHiddenOldPageThatAHiddenClassLinksTo()
+    {
+        File.WriteAllText(ClassPath("Unit 2, Day 1"), "---\ntitle: Unit 2, Day 1\npublish: false\ncreated: 2026-09-12T07:00:00.000-0400\n---\nSee [[Loops]].\n");
+        File.WriteAllText(Loops, "---\ntitle: Loops\npublishForSection1: false\ncreatedSection1: 2025-09-08T07:00:00.000-0400\n---\nBody.\n");
+        return InAnOldEncoding(Loops);
+    }
+
+    /// <summary>The pages the menu's sheet lists to tick: never one that ticking would not change.</summary>
+    [Fact]
+    public void AnOldPageIsNotListedToTick()
+    {
+        InAnOldEncoding(ClassPath("Unit 1, Day 2"));
+
+        MenuPages listed = Open().PagesToTick("ICS3U", 1, publishing: false);
+
+        Assert.DoesNotContain(listed.Offered, page => page.Title == "Unit 1, Day 2");
+        Assert.Contains(listed.Offered, page => page.Title == "Unit 1, Day 1");
+    }
+
+    private static Timetable TheNextYearsDates() =>
+        Timetable.FromDates(Enumerable.Range(0, 12).Select(index => new DateOnly(2027, 9, 7).AddDays(index * 2)).ToList(), "block H");
+
+    /// <summary>The old class still holds its place in the count, so the class after it gets its own day and not the old one's.</summary>
+    [Fact]
+    public void ReDatingLeavesAnOldClassAndAnOldPageOutAndDatesTheRest()
+    {
+        byte[] loops = AHiddenOldPageThatAHiddenClassLinksTo();
+        byte[] dayTwo = InAnOldEncoding(ClassPath("Unit 1, Day 2"));
+        var workspace = Open();
+        ReDatePlan plan = workspace.PlanReDate("ICS3U", 1, TheNextYearsDates(), Array.Empty<string>(), Array.Empty<int>());
+
+        workspace.ApplyReDate(plan);
+
+        Assert.Equal(dayTwo, File.ReadAllBytes(ClassPath("Unit 1, Day 2")));
+        Assert.Equal(loops, File.ReadAllBytes(Loops));
+        Assert.Contains("created: 2027-09-07", File.ReadAllText(ClassPath("Unit 1, Day 1")), StringComparison.Ordinal);
+        Assert.Contains("created: 2027-09-11", File.ReadAllText(ClassPath("Unit 2, Day 1")), StringComparison.Ordinal);
+        Assert.Equal(3, plan.ClassCount);
+        Assert.DoesNotContain(plan.Problems, problem => problem.Contains("Unit 1, Day 2", StringComparison.Ordinal));
+    }
+
+    /// <summary>The year begins on the first date, though the class on that day is left out.</summary>
+    [Fact]
+    public void ReDatingPastAnOldFirstClassStillBeginsOnTheFirstDay()
+    {
+        InAnOldEncoding(ClassPath("Unit 1, Day 1"));
+        string keyLinks = Path.Combine(CourseFolder, "section1", "Key Links.md");
+        File.WriteAllText(keyLinks, "---\ntitle: Key Links\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\nBody.\n");
+        var workspace = Open();
+        ReDatePlan plan = workspace.PlanReDate("ICS3U", 1, TheNextYearsDates(), Array.Empty<string>(), Array.Empty<int>());
+
+        workspace.ApplyReDate(plan);
+
+        Assert.Equal(new DateOnly(2027, 9, 7), plan.FirstDay);
+        Assert.Contains("created: 2027-09-07", File.ReadAllText(keyLinks), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GettingReadyForTheStartOfTheYearLeavesAnOldClassOutAndHidesTheRest()
+    {
+        byte[] before = InAnOldEncoding(ClassPath("Unit 1, Day 2"));
+        var workspace = Open();
+
+        StartOfYearOutcome outcome = workspace.PrepareForStartOfYear("ICS3U", 1, workspace.PlanStartOfYear("ICS3U", 1).Code, StartOfYearAskedFrom.TheAssistant);
+
+        Assert.True(outcome.Changed, outcome.Message);
+        Assert.Equal(before, File.ReadAllBytes(ClassPath("Unit 1, Day 2")));
+        Assert.True(PageFrontmatter.IsDraft(File.ReadAllText(ClassPath("Unit 2, Day 1")), 1), "the class after the old one was not hidden");
+    }
+
+    private static LinksChecklistRow Row(string place, string group) =>
+        new(place, group, true, Array.Empty<string>(), Path.GetFileName(place));
+
+    /// <summary>The sheet has no row for the old page, a ticked class goes without it, and the other page ticked goes.</summary>
+    [Fact]
+    public void TheLinksChecklistLeavesAnOldPageOutAndPublishesTheRest()
+    {
+        byte[] before = AHiddenOldPageThatAHiddenClassLinksTo();
+        string arrays = Path.Combine(CourseFolder, "Concepts", "Arrays.md");
+        File.WriteAllText(arrays, "---\ntitle: Arrays\npublishForSection1: false\n---\nBody.\n");
+        var workspace = Open();
+        LinksChecklistSheet sheet = workspace.OpenLinksChecklist(new LinksChecklistOffer("ICS3U", 1, "build-1", new[]
+        {
+            Row("section1/All Classes/Unit 2, Day 1", LinksChecklist.ClassGroup),
+            Row("Concepts/Loops", LinksChecklist.NotReachedGroup),
+            Row("Concepts/Arrays", LinksChecklist.NotReachedGroup),
+        }));
+
+        workspace.PublishAndRemember(sheet);
+
+        Assert.DoesNotContain(sheet.Rows, row => row.Place == "Concepts/Loops");
+        Assert.Equal(before, File.ReadAllBytes(Loops));
+        Assert.Contains("publish: true", File.ReadAllText(ClassPath("Unit 2, Day 1")), StringComparison.Ordinal);
+        Assert.Contains("publishForSection1: true", File.ReadAllText(arrays), StringComparison.Ordinal);
+    }
+
+    /// <summary>Refused at the plan, before a copy of the course is saved.</summary>
+    [Fact]
+    public void CurriculumMentionsForAnOldPageAreRefusedAtThePlan()
+    {
+        InAnOldEncoding(Loops);
+
+        AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => Open().PlanCurriculumMentions("ICS3U", 1, "Loops", new[] { "A1.1" }));
+
+        Assert.Equal("“Loops” could not be read, so nothing was changed.", refusal.Message);
+    }
+
+    /// <summary>UTF-16, which Windows' Notepad once called Unicode, is not UTF-8 either.</summary>
+    [Fact]
+    public void APageInUtf16IsLeftAlone()
+    {
+        string page = ClassPath("Unit 2, Day 1");
+        File.WriteAllText(page, File.ReadAllText(page), Encoding.Unicode);
+        byte[] before = File.ReadAllBytes(page);
+
+        MakeRoomAtDayTwo();
+
+        Assert.Equal(before, File.ReadAllBytes(page));
+    }
+
+    /// <summary>A new section's copy of an old page keeps every byte of it.</summary>
+    [Fact]
+    public void AddingASectionCopiesAnOldPageAsItIs()
+    {
+        byte[] before = InAnOldEncoding(FrontPage);
+
+        Assert.Equal(before, SectionAdder.ReplicatedMarkdown(FrontPage, "index.md", TheCourse(), 2, "2026-09-09T07:00:00.000-0400"));
+    }
+
+    [Fact]
+    public void RestoringACourseLeavesAnOldPagesLinkToARenamedPicture()
+    {
+        File.WriteAllText(Loops, "---\ntitle: Loops\n---\n![[graph: unit 2.png]]\n");
+        byte[] before = InAnOldEncoding(Loops);
+        string other = Path.Combine(CourseFolder, "Concepts", "Arrays.md");
+        File.WriteAllText(other, "---\ntitle: Arrays\n---\n![[graph: unit 2.png]]\n");
+        var pictureNames = new PictureNamesWindowsAllows();
+        pictureNames.Landed("Media/graph: unit 2.png", CourseFolder, isFolder: false);
+
+        pictureNames.ChangeThePagesAndNote(CourseFolder, "ICS3U");
+
+        Assert.Equal(before, File.ReadAllBytes(Loops));
+        Assert.Contains("graph- unit 2.png", File.ReadAllText(other), StringComparison.Ordinal);
     }
 
     /// <summary>A page a plan only looks at stops nothing: the whole unit is hidden, though a page elsewhere is not UTF-8.</summary>
@@ -238,8 +411,16 @@ public sealed class PagesThatAreNotUtf8Tests : IDisposable
         File.WriteAllText(madeSince, "---\ntitle: Arrays\npublishForSection1: true\n---\nBody.\n");
         InAnOldEncoding(madeSince);
 
+        byte[] loops = File.ReadAllBytes(Loops);
+        byte[] arrays = File.ReadAllBytes(madeSince);
+
         Assert.Empty(CourseRestorer.PlanPerSectionKeysFromTheMenu(1, "ICS3U", CourseFolder, payload).Pages);
         Assert.Empty(CourseRestorer.PlanPerSectionKeysForTheAssistant(1, CourseFolder, payload).Pages);
+        CourseRestorer.RestorePerSectionKeysFromTheMenu(1, CourseFolder, payload);
+        Assert.Equal(loops, File.ReadAllBytes(Loops));
+        Assert.Equal(arrays, File.ReadAllBytes(madeSince));
+        CourseRestorer.RestorePerSectionKeys(1, CourseFolder, payload);
+        Assert.Equal(loops, File.ReadAllBytes(Loops));
     }
 }
 
@@ -258,26 +439,28 @@ public sealed class AnOldFrontPageIsNotRewrittenTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
+    /// <summary>No question about a front page that could not be changed; one already asked is answered as no longer there.</summary>
     [Fact]
-    public void ShowOnFrontPageSaysItCouldNotSaveAndLeavesThePageAlone()
+    public void ShowOnFrontPageIsNotOfferedAndLeavesThePageAlone()
     {
         string folder = Path.Combine(_root, "wf");
         WindowsActionsOnTheMacFixture.Lay(folder, WindowsActionsOnTheMacFixture.Recorded("showTodaysClassOnTheFrontPage"));
         string frontPage = UndoDoor.FullPath(folder, "courses/ICS3U/section1/index.md");
-        byte[] before = [.. File.ReadAllBytes(frontPage), (byte)'C', (byte)'a', (byte)'f', 0xE9, (byte)'\n'];
-        File.WriteAllBytes(frontPage, before);
         var workspace = new AssistWorkspace(folder, new FakeLauncher())
         {
             Surface = AssistSurface.Menu,
             UndoList = new UndoForThisProcess(Path.Combine(_root, "state", "undo"), null),
         };
         var morning = new DateOnly(2026, 9, 30);
-        TodaysClassOnTheFrontPage.Offering offer = workspace.TodaysClassOffer("ICS3U", 1, morning)
+        TodaysClassOnTheFrontPage.Offering asked = workspace.TodaysClassOffer("ICS3U", 1, morning)
             ?? throw new InvalidOperationException("the morning offers nothing");
+        byte[] before = [.. File.ReadAllBytes(frontPage), (byte)'C', (byte)'a', (byte)'f', 0xE9, (byte)'\n'];
+        File.WriteAllBytes(frontPage, before);
 
-        var outcome = workspace.ShowTodaysClass("ICS3U", 1, morning, offer);
+        Assert.Null(workspace.TodaysClassOffer("ICS3U", 1, morning));
+        var outcome = workspace.ShowTodaysClass("ICS3U", 1, morning, asked);
 
-        Assert.IsType<TodaysClassOnTheFrontPage.Outcome.CouldNotSave>(outcome);
+        Assert.IsType<TodaysClassOnTheFrontPage.Outcome.NoLongerOffered>(outcome);
         Assert.Equal(before, File.ReadAllBytes(frontPage));
     }
 }

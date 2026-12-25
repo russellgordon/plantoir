@@ -316,7 +316,7 @@ public static class SectionAdder
     }
 
     /// <summary>The page's bytes in the new section: rewritten as text, or its own bytes when it cannot be read as text (today's fallback copy).</summary>
-    private static byte[] ReplicatedMarkdown(string sourcePath, string normalizedRelative, Course course, int sectionNumber, string created)
+    internal static byte[] ReplicatedMarkdown(string sourcePath, string normalizedRelative, Course course, int sectionNumber, string created)
     {
         string text;
         try { text = File.ReadAllText(sourcePath); }

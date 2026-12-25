@@ -1425,7 +1425,7 @@ public static class CourseRestorer
     /// publish), and a page whose rewrite fails is counted, not passed over.
     /// Identity is the path, so a page renamed since counts as made since.
     /// </summary>
-    private static (int NotPutBack, int NotSaved, int MadeSinceHidden) RestorePerSectionKeysFromTheMenu(int sectionNumber, string courseDir, string payload)
+    internal static (int NotPutBack, int NotSaved, int MadeSinceHidden) RestorePerSectionKeysFromTheMenu(int sectionNumber, string courseDir, string payload)
     {
         int notPutBack = 0, notSaved = 0, madeSinceHidden = 0;
         foreach (string page in SharedMarkdownPages(courseDir))
@@ -2180,7 +2180,7 @@ public static class CourseRestorer
     /// Every shared page of the course gets this section's per-section keys
     /// back as the backup had them, and nothing else about it changes.
     /// </summary>
-    private static int RestorePerSectionKeys(int sectionNumber, string courseDir, string payload)
+    internal static int RestorePerSectionKeys(int sectionNumber, string courseDir, string payload)
     {
         int notPutBack = 0;
         foreach (string page in SharedMarkdownPages(courseDir))
