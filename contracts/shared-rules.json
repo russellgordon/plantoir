@@ -57799,7 +57799,7 @@
         ]
       },
       "anotherChange": {
-        "note": "Ruling 220.2 (Russell, 2026-12-24). When another change to the course is still being made, the same message says the change's own sentence from undo.wording.refusedForAnotherChange (publishPages, hidePages, duplicatePage, getReadyForTheStartOfTheYear) in place of the title, then its waitAMoment, with Cancel and Try Again: never the title and never wording.nothingChanged. {what} is the pages asked for, as fill names them for the title. Which ending is refusedForAnotherChange.whenTheListIsBusy's rule: a list whose lock is held names no course, told by type and never by text. An assistant reads the same two, a blank line between them. Add Class, Re-date and Make Room say theirs (addClass, redateClasses, makeRoomForClasses). Each case is a change to ICS3U Section 1: the sentence expected.",
+        "note": "Ruling 220.2 (Russell, 2026-12-24). When another change to the course is still being made, the same message says the change's own sentence from undo.wording.refusedForAnotherChange (publishPages, hidePages, duplicatePage, getReadyForTheStartOfTheYear, and since ruling 223.10 addClass, redateClasses and makeRoomForClasses) in place of the title, then its waitAMoment, with Cancel and Try Again: never the title and never wording.nothingChanged. {what} is the pages asked for, as fill names them for the title. Which ending is refusedForAnotherChange.whenTheListIsBusy's rule: a list whose lock is held names no course, told by type and never by text. An assistant reads the same two, a blank line between them. addClass, redateClasses and makeRoomForClasses are said in the course's own word to the teacher and in the class form to a model; addClass has one form however many classes were asked for ({count}). Ruling 223.10 (Russell, 2026-12-24): Add Class, Re-date Classes and Make Room have the same Cancel and Try Again as Publish Pages, with what was filled in kept behind them. Add Class says it as well when it is refused before anything is planned or backed up, because the course's Unit word is being renamed: that attempt saved no copy of the course, so its Try Again saves one afresh, and a copy of a class, whose plan was not shown yet, has its plan shown first. Try Again is the teacher's press: nothing waits for the other change by itself. Roll Over keeps its own words. Each case is a change to ICS3U Section 1: the sentence expected; {noun} is class where a case has none.",
         "sheet": ["sentence", "waitAMoment"],
         "cases": [
           {"change": "published", "what": "Unit 3", "several": false, "listIsBusy": false, "expect": "Unit 3 could not be published because another change to ICS3U is still being made."},
@@ -57812,7 +57812,17 @@
           {"change": "duplicated", "listIsBusy": false, "expect": "The page could not be duplicated because another change to ICS3U is still being made."},
           {"change": "duplicated", "listIsBusy": true, "expect": "The page could not be duplicated because another change is still being made."},
           {"change": "madeReady", "listIsBusy": false, "expect": "ICS3U Section 1 could not be made ready for the start of the year because another change to ICS3U is still being made."},
-          {"change": "madeReady", "listIsBusy": true, "expect": "ICS3U Section 1 could not be made ready for the start of the year because another change is still being made."}
+          {"change": "madeReady", "listIsBusy": true, "expect": "ICS3U Section 1 could not be made ready for the start of the year because another change is still being made."},
+          {"change": "added", "count": 1, "noun": "class", "listIsBusy": false, "expect": "The class could not be added because another change to ICS3U is still being made."},
+          {"change": "added", "count": 1, "noun": "class", "listIsBusy": true, "expect": "The class could not be added because another change is still being made."},
+          {"change": "added", "count": 3, "noun": "class", "listIsBusy": false, "expect": "The class could not be added because another change to ICS3U is still being made."},
+          {"change": "added", "count": 1, "noun": "meeting", "listIsBusy": false, "expect": "The meeting could not be added because another change to ICS3U is still being made."},
+          {"change": "reDated", "noun": "class", "listIsBusy": false, "expect": "The classes in Section 1 could not be re-dated because another change to ICS3U is still being made."},
+          {"change": "reDated", "noun": "class", "listIsBusy": true, "expect": "The classes in Section 1 could not be re-dated because another change is still being made."},
+          {"change": "reDated", "noun": "meeting", "listIsBusy": false, "expect": "The meetings in Section 1 could not be re-dated because another change to ICS3U is still being made."},
+          {"change": "madeRoom", "noun": "class", "listIsBusy": false, "expect": "Room for new classes could not be made in Section 1 because another change to ICS3U is still being made."},
+          {"change": "madeRoom", "noun": "class", "listIsBusy": true, "expect": "Room for new classes could not be made in Section 1 because another change is still being made."},
+          {"change": "madeRoom", "noun": "meeting", "listIsBusy": false, "expect": "Room for new meetings could not be made in Section 1 because another change to ICS3U is still being made."}
         ]
       },
       "whenPuttingBackFails": {
