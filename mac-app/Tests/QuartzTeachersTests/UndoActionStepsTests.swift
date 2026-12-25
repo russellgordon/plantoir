@@ -1402,12 +1402,11 @@ final class UndoActionStepsTests: XCTestCase {
         XCTAssertEqual(remembered.keptFiles, [folder.appendingPathComponent(keptOnDisk.first ?? "?")])
     }
 
-    /// A press that went in part way (a page could not be put back after the
-    /// step was refused) says so, `publishStoppedPartWay`, naming where the
-    /// page's earlier content is kept, never "Nothing was changed" (the
-    /// second review of U3a, MEDIUM a). MUST FAIL without the part-way case
-    /// in `LinksChecklistPublisher.refusal(for:)`.
-    func testAChecklistPressLeftPartWaySaysOnlyPartWasChanged() throws {
+    /// A press that went in part way, whose step cannot be found again to be
+    /// put right: the title alone (#1184), naming one page alone, and never
+    /// "Nothing was changed" (the second review of U3a, MEDIUM a) or the name
+    /// of a hidden file.
+    func testAChecklistPressLeftPartWayThatIsLostSaysItsTitleAlone() throws {
         let pressed = try checklistToPress()
         let course: Course = pressed.made.course
         let graph: AssistSectionGraph = AssistSectionGraph.read(
@@ -1416,22 +1415,21 @@ final class UndoActionStepsTests: XCTestCase {
         let step: JournaledStep = JournaledStep(
             course: course, section: 1, maker: UndoStepMaker.sheet("answerTheLinksChecklist")
         )
-        let kept: String = ".Unit 2, Day 5.md" + UndoSwap.stagedMarker + "1-apply-orig"
         let error: JournaledStepError = JournaledStepError.leftPartWay(
             .fileIsInUse(path: "courses/ICS3U/section1/All Classes/Unit 2, Day 6.md"),
-            fileName: "Unit 2, Day 6.md", keptOriginals: [kept]
+            fileName: "Unit 2, Day 6.md", keptOriginals: [".Unit 2, Day 5.md" + UndoSwap.stagedMarker + "1-apply-orig"]
         )
-        let answered: LinksChecklistPublisher.Result = LinksChecklistPublisher.refusal(
-            for: error, of: step, graph: graph, offer: pressed.offer, in: course
-        )
-        guard case .refused(let said) = answered else {
-            return XCTFail("a press left part way was said as nothing changed: \(answered)")
+        let onePage: String = "section1/All Classes/Unit 2, Day 5"
+        let expected: [(places: [String], says: String)] = [
+            (places: [onePage], says: ChangeLeftPartWay.Wording.couldNotFinishPublishing("Unit 2, Day 5")),
+            (places: [onePage, "Concepts/Class Notes"], says: ChangeLeftPartWay.Wording.onlySomeTickedPublished),
+        ]
+        for one in expected {
+            let answered: LinksChecklistPublisher.Result = LinksChecklistPublisher.refusal(
+                for: error, of: step, graph: graph, offer: pressed.offer, in: course, publishing: one.places
+            )
+            XCTAssertEqual(answered, .refused(one.says))
         }
-        XCTAssertEqual(
-            said, AssistWording.publishStoppedPartWay(what: "the pages you ticked", problem: error.localizedDescription)
-        )
-        XCTAssertTrue(said.contains(kept), said)
-        XCTAssertFalse(said.hasPrefix("Nothing was changed"), said)
     }
 
     /// A press the door could not check (`cannotTellNow`) says "could not

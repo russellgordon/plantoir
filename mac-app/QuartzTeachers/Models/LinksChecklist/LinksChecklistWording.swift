@@ -173,9 +173,8 @@ nonisolated enum LinksChecklistWording {
         return "\(name) changed since it was checked, so it was left as it is."
     }
 
-    /// The `{what}` of `AssistWording.publishStoppedPartWay` when a Publish
-    /// from the list stopped part way (`linksChecklist.wording.pagesYouTicked`,
-    /// #899 U4b2-9).
+    /// `linksChecklist.wording.pagesYouTicked`. Said nowhere on a Mac since
+    /// ruling 225.G2: a Publish left part way has Publish Pages' own title.
     static let pagesYouTicked: String = "the pages you ticked"
 
     static func published(count: String, pages: String) -> String {

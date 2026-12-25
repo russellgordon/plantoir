@@ -1141,7 +1141,7 @@ struct SectionVerbSheet: View {
             )
             // The table of pages left part way, gone without an answer, is
             // Not Now.
-            .modifier(ToldWhenItsSheetGoes(model: model))
+            .modifier(ToldWhenItsSheetGoes(stage: model.stage, theSheetWentAway: model.theSheetWentAway))
             // #475's question at Deploy, gone without an answer — the window
             // closed under it, say — is a Cancel: nothing deploys.
             .onDisappear {

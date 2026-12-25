@@ -86,6 +86,9 @@ enum LinksChecklistPublisher {
         /// The safety copy could not be saved, so nothing was changed
         /// (ruling 222.2).
         case backupStopped(BackupStopped)
+        /// Only some of the pages were published, and they could not be put
+        /// back (ruling 225.G2).
+        case leftPartWay(ChangeLeftPartWay)
     }
 
     // MARK: - Stored properties
@@ -95,6 +98,13 @@ enum LinksChecklistPublisher {
     /// replaces it to refuse or hold the copy.
     static var copyMaker: @MainActor (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
         return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
+    }
+
+    // MARK: - Computed properties
+
+    /// What the press was asked to publish, as a message about it says.
+    private static var theTickedPages: SaveThatStopped.WhatWasAsked {
+        return SaveThatStopped.WhatWasAsked(what: SaveThatStopped.Wording.pagesYouTicked, isSeveral: true)
     }
 
     // MARK: - Functions
@@ -562,7 +572,9 @@ enum LinksChecklistPublisher {
         do {
             try await step.makeTryingAgain()
         } catch {
-            return refusal(for: error, of: step, graph: graph, offer: offer, in: course)
+            return refusal(
+                for: error, of: step, graph: graph, offer: offer, in: course, publishing: outcome.publishedPlaces
+            )
         }
         ActivityTrail.note(
             .pagesPublishedFromLinksChecklist, publishedLine(outcome, noun: course.configuration.classNoun),
@@ -592,19 +604,26 @@ enum LinksChecklistPublisher {
     /// `linksChecklist.wording.pageChangedSince`, named as the sheet names a
     /// page; a file that really cannot be read just now is the
     /// unreadable-page sentence, as before; a file that could not be put
-    /// back is said as part way; anything else (a full disk, a file in use, a
+    /// back is Publish Pages' own table and buttons (ruling 225.G2); anything else (a full disk, a file in use, a
     /// list that could not take the step) names the page that could not be
-    /// saved, with Try Again (#1068, `SaveThatStopped`).
+    /// saved, with Try Again (#1068, `SaveThatStopped`). `places` are the
+    /// pages the press was publishing.
     static func refusal(
         for error: Error, of step: JournaledStep, graph: AssistSectionGraph,
-        offer: LinksChecklistOffer, in course: Course
+        offer: LinksChecklistOffer, in course: Course, publishing places: [String] = []
     ) -> Result {
-        if case JournaledStepError.leftPartWay = error {
-            // A file could not be put back: some of the press went in, and
-            // the earlier content is kept beside its page (the second review
-            // of U3a, MEDIUM a).
-            return .refused(AssistWording.publishStoppedPartWay(
-                what: LinksChecklistWording.pagesYouTicked, problem: error.localizedDescription
+        let change: SaveThatStopped.Change = .published(theTickedPages)
+        if let left = ChangeLeftPartWay.from(error, change: change, course: course, section: offer.section) {
+            return .leftPartWay(left)
+        }
+        if ChangeLeftPartWay.isSomeOfItMade(error) {
+            // The step cannot be found again to be put right: the title alone.
+            var pages: [String] = []
+            for place in places {
+                pages.append(LinksChecklistOffer.name(ofPlace: place))
+            }
+            return .refused(ChangeLeftPartWay.title(
+                of: change, noun: course.configuration.classNoun, pagesChanged: pages
             ))
         }
         guard case JournaledStepError.refused(let refusal, _) = error else {
@@ -632,11 +651,8 @@ enum LinksChecklistPublisher {
     /// The press's own title over the page that could not be saved, or why: always
     /// "The pages you ticked" (page four, row 5).
     private static func theSaveStopped(_ error: Error, in course: Course) -> Result {
-        let ticked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
-            what: SaveThatStopped.Wording.pagesYouTicked, isSeveral: true
-        )
         guard let stopped = SaveThatStopped.from(
-            error, change: .published(ticked), course: course.displayCode, workingFolder: course.workingFolderURL
+            error, change: .published(theTickedPages), course: course.displayCode, workingFolder: course.workingFolderURL
         ) else {
             return .refused(nothingWasChanged(error.localizedDescription))
         }

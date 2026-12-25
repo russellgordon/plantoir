@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// The step of the Section menu's sheet that says only some of the pages were
-/// published or hidden (#1068, ruling 224.1): the ways out, a row for each
+/// The step of a sheet, the Section menu's or Links to Hidden Pages, that says
+/// only some of the pages were published or hidden (#1068, rulings 224.1 and
+/// 225.G2): the ways out, a row for each
 /// page with what it is now, and the likely cause. The sheet's title is the
 /// change's. `shared-rules.json` →
 /// `undo.savesOfSeveralPages.whenPuttingBackFails.table`.
@@ -33,6 +34,10 @@ struct ChangeLeftPartWayButtons: View {
 
     // MARK: - Stored properties
 
+    /// One of the two others is at work, where the table stays in sight
+    /// meanwhile: all three are greyed, with a wheel beside them.
+    var isWorking: Bool = false
+
     let notNow: () -> Void
     let putEverythingBack: () -> Void
     let finish: () -> Void
@@ -42,48 +47,46 @@ struct ChangeLeftPartWayButtons: View {
     var body: some View {
         HStack {
             Spacer()
+            if isWorking {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("changeLeftPartWaySheetSpinner")
+            }
             Button(ChangeLeftPartWay.Wording.notNowButton, role: .cancel) {
                 notNow()
             }
             .keyboardShortcut(.cancelAction)
+            .disabled(isWorking)
             .accessibilityIdentifier("changeLeftPartWaySheetNotNow")
             Button(ChangeLeftPartWay.Wording.putEverythingBackButton) {
                 putEverythingBack()
             }
+            .disabled(isWorking)
             .accessibilityIdentifier("changeLeftPartWaySheetPutBack")
             Button(ChangeLeftPartWay.Wording.finishButton) {
                 finish()
             }
-            .defaultButton(isEnabled: true)
+            .defaultButton(isEnabled: !isWorking)
             .accessibilityIdentifier("changeLeftPartWaySheetFinish")
         }
     }
 }
 
-/// Tells the model when its sheet has gone, from AppKit's own events: the
+/// Tells a sheet's model when the sheet has gone, from AppKit's own events: the
 /// sheet has ended, or the window it hangs from closes. `onDisappear` alone
 /// is not enough: MEASURED (macOS 26.6, `ChangeLeftPartWayTests`), it is told
 /// of neither within five seconds.
-struct ToldWhenItsSheetGoes: ViewModifier {
-
-    // MARK: - Types
-
-    /// The sheet's window and the one it hangs from, held weakly: the sheet
-    /// holds this view.
-    @MainActor
-    final class Windows {
-
-        // MARK: - Stored properties
-
-        weak var sheet: NSWindow? = nil
-        weak var parent: NSWindow? = nil
-    }
+struct ToldWhenItsSheetGoes<Stage: Equatable>: ViewModifier {
 
     // MARK: - Stored properties
 
-    let model: SectionVerbSheetModel
+    /// The step the sheet is at.
+    let stage: Stage
 
-    @State var windows: Windows = Windows()
+    let theSheetWentAway: () -> Void
+
+    @State var windows: WindowsOfASheet = WindowsOfASheet()
 
     // MARK: - Body
 
@@ -92,7 +95,7 @@ struct ToldWhenItsSheetGoes: ViewModifier {
             .background(WindowAccessor { (window: NSWindow) in
                 windows.sheet = window
             })
-            .onChange(of: model.stage) {
+            .onChange(of: stage) {
                 // The sheet is up by the time it moves to another step.
                 if let parent = windows.sheet?.sheetParent {
                     windows.parent = parent
@@ -105,7 +108,7 @@ struct ToldWhenItsSheetGoes: ViewModifier {
                 lookAt(notification)
             }
             .onDisappear {
-                model.theSheetWentAway()
+                theSheetWentAway()
             }
     }
 
@@ -114,9 +117,20 @@ struct ToldWhenItsSheetGoes: ViewModifier {
     /// One sheet at a time hangs from a window, so its end is this one's.
     private func lookAt(_ notification: Notification) {
         if let window = notification.object as? NSWindow, window === windows.parent {
-            model.theSheetWentAway()
+            theSheetWentAway()
         }
     }
+}
+
+/// The sheet's window and the one it hangs from, held weakly: the sheet
+/// holds the view that keeps them.
+@MainActor
+final class WindowsOfASheet {
+
+    // MARK: - Stored properties
+
+    weak var sheet: NSWindow? = nil
+    weak var parent: NSWindow? = nil
 }
 
 extension SectionVerbSheetModel {
