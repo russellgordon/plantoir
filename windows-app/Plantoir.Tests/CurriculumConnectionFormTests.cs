@@ -229,7 +229,7 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     public void EveryRewriteCaseBothWaysAndTwiceOver()
     {
         var cases = Forms["rewrite"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 55, $"rewrite.cases has shrunk to {cases.Count} cases");
+        Assert.True(cases.Count >= 58, $"rewrite.cases has shrunk to {cases.Count} cases");
         foreach (JsonNode? one in cases)
             AssertBothWays(one!["name"]!.ToString(), one["listed"]!.ToString(), one["folded"]!.ToString());
     }
@@ -297,7 +297,7 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     public void EveryOneWayCase()
     {
         var cases = Forms["rewrite"]!["oneWayCases"]!.AsArray();
-        Assert.True(cases.Count >= 13, $"rewrite.oneWayCases has shrunk to {cases.Count} cases");
+        Assert.True(cases.Count >= 15, $"rewrite.oneWayCases has shrunk to {cases.Count} cases");
         foreach (JsonNode? one in cases)
         {
             string name = one!["name"]!.ToString(), after = one["after"]!.ToString();
@@ -310,8 +310,9 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     /// <summary>
     /// Where the end is marked and where it is not (<c>rewrite.theMark</c>),
     /// as the rule written out in Python gives each: code is something the
-    /// website shows; so are words straight under the box; an end marker with nothing under it is the teacher's own; and
-    /// one that is there already ends his words too.
+    /// website shows; so are words straight under the box, which stay outside
+    /// it when the page is folded again, with a line of one space above them; an
+    /// end marker with nothing under it is the teacher's own; and one that is there already ends his words too.
     /// </summary>
     [Fact]
     public void TheEndIsMarkedOnlyWhereTheRuleSays()
@@ -319,7 +320,8 @@ public sealed class CurriculumConnectionFormTests : IDisposable
         const string box = "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", heading = "## Curriculum connection\n\n![[A1.1]]\n";
         const string end = FolderScaffold.CurriculumBlockEnd + "\n", code = "\n```\nprint(1)\n```\n";
         AssertBothWays("code under a box", heading + end + code, box + code);
-        AssertBothWays("words straight under a box", heading + end + "Words.\n", box + "Words.\n");
+        AssertRewritten("words straight under a box", heading + end + "Words.\n", Page(CurriculumConnectionForm.Listed, box + "Words.\n"));
+        AssertBothWays("words straight under the mark", heading + end + "Words.\n", box + " \nWords.\n");
         AssertRewritten("an end marker with nothing under it", box + end, Page(CurriculumConnectionForm.Folded, heading + end));
         AssertRewritten("words with an end marker under them", heading + "\nWords.\n" + end,
             Page(CurriculumConnectionForm.Listed, box + "\nWords.\n" + end));

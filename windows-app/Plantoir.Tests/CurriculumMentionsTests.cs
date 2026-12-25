@@ -279,7 +279,7 @@ public sealed class CurriculumMentionsTests : IDisposable
     public void EveryAssistantCaseIsWrittenUndoneAndRedoneToTheByte()
     {
         JsonArray cases = Assistant["cases"]!.AsArray();
-        Assert.True(cases.Count >= 14, $"assistant.cases has shrunk to {cases.Count} cases");
+        Assert.True(cases.Count >= 15, $"assistant.cases has shrunk to {cases.Count} cases");
         foreach (string code in new[] { "B1.1", "B1.2" }) Expectation(code, "share findings clearly");
         var list = new UndoForThisProcess(Path.Combine(_folder, "state-undo"), null);
         var workspace = new AssistWorkspace(_folder, _launcher) { UndoList = list };

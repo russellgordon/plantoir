@@ -14,6 +14,6 @@
 - Every other window's copy of the course reads the setting again once it is changed.
 - "Available once preview and deploy complete" is Windows' own wording, as elsewhere.
 
-**The end mark, widened (ruling 234.3).** Listing in full now marks the end whatever follows the box, an empty line first or not. Folding leaves a mark with a quote straight under it.
+**The end mark, widened (ruling 234.3).** Listing in full now marks the end whatever follows the box, an empty line first or not. Folding leaves a mark with a quote straight under it. When folding takes the mark out and a line the box would take in stands straight after it, a line of one space is left in its place, and listing in full takes that out again.
 
 **Owed:** the message for a change left part way (no title yet; `connectionForms.owed`). The button goes back and the support log has the line.

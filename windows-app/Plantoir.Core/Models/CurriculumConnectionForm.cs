@@ -219,6 +219,8 @@ public static class CurriculumConnectionForms
                 string held = page.Lines[index];
                 result.Add((WithoutLineEnd(held).Length == 0 ? ">" : "> ") + held);
             }
+            // Without a line between them, the box would take in the teacher's own line under the mark.
+            if (after > end && page.WouldJoinTheBox(after)) result.Add(" " + carriageReturn);
             index = after;
         }
         return string.Join("\n", result);
@@ -237,7 +239,7 @@ public static class CurriculumConnectionForms
                 index++;
                 continue;
             }
-            // The two lines folding puts in, each known by its one space.
+            // The lines folding puts in, each known by its one space: this one above the box, one under its title, one below it.
             if (index > 0 && WithoutLineEnd(page.Lines[index - 1]) == " " && StandsUnderAQuote(page.Lines, index))
                 result.RemoveAt(result.Count - 1);
             result.Add(HeadingOpening + line[opening.Length..]);
@@ -249,7 +251,9 @@ public static class CurriculumConnectionForms
                 string held = page.Lines[index];
                 result.Add(held.StartsWith("> ", StringComparison.Ordinal) ? held[2..] : held[1..]);
             }
-            if (page.NeedsTheMark(end)) result.Add(FolderScaffold.CurriculumBlockEnd + (line.EndsWith('\r') ? "\r" : ""));
+            if (!page.NeedsTheMark(end)) continue;
+            result.Add(FolderScaffold.CurriculumBlockEnd + (line.EndsWith('\r') ? "\r" : ""));
+            if (WithoutLineEnd(page.Lines[end]) == " " && page.WouldJoinTheBox(end)) index++;
         }
         return string.Join("\n", result);
     }
@@ -275,6 +279,15 @@ public static class CurriculumConnectionForms
         /// <summary>What opens a box: a teacher's may be in any capitals, and may start open.</summary>
         private static readonly Regex AnyBoxOpening =
             new(@"^> \[!info\][-+]? ", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// What begins something of its own under a box, with no empty line
+        /// between: a heading, a list, a rule, code, a quote. Anything else the
+        /// box takes in, a table and a tag among it (<c>rewrite.theLinePutIn</c>).
+        /// </summary>
+        private static readonly Regex StartsItsOwn = new(
+            @"^ {0,3}(?:#{1,6}(?:[ \t]|\z)|(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\z)|(?<rule>[-*_])(?:[ \t]*\k<rule>){2,}[ \t]*\z|`{3,}[^`]*\z|~~~|>)",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         private readonly int[] _start;
         private readonly List<(int Start, int End)> _comments;
@@ -346,6 +359,17 @@ public static class CurriculumConnectionForms
             bool isShown = false;
             for (; index < Lines.Length && !EndsAConnection(index); index++) isShown = isShown || IsShown(index);
             return isShown && !(index < Lines.Length && IsMarker(index, FolderScaffold.CurriculumBlockEnd));
+        }
+
+        /// <summary>
+        /// Whether the line at <paramref name="index"/>, passing over every line
+        /// of one space, is one that a box straight above it would take in
+        /// (<c>rewrite.theLinePutIn</c>).
+        /// </summary>
+        internal bool WouldJoinTheBox(int index)
+        {
+            while (index < Lines.Length && WithoutLineEnd(Lines[index]) == " ") index++;
+            return index < Lines.Length && IsShown(index) && !StartsItsOwn.IsMatch(WithoutLineEnd(Lines[index]));
         }
 
         /// <summary>
