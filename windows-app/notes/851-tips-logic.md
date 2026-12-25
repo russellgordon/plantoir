@@ -13,6 +13,11 @@
 - Call `ToShow`, put the tips on screen and call `Shown`, in one turn of the window's thread.
 - Take a tip off the screen when tips are turned off; ask `ToShow` again after Show Tips Again.
 - When the switch gets its pane it becomes a Settings step (`undo.settingsSteps.steps`): `TurnedOffInSettings` then goes through `AppSettings`' one writer of steps, and does not write `TipsAreOn` itself.
+- Take a tip away, and call `Closed`, when its place goes too: another tab, a closed window.
+- Call `Closed` once, and only for a tip that is showing. It writes a trail line every time; the Mac's writes none for a tip that is not showing.
+- Decide which runs are held: nothing on Windows does yet. Owed: the rule, the test argument that asks for tips, and a test like the Mac's `testOnlyARunMadeByATestOrForPicturesIsHeld`.
+- "Revise pages with an assistant" is not ready until #903: its words name "Set Up an Assistant…", which Windows does not have yet.
+- Show Tips Again also writes `TipsAreOn`. Once the switch is a Settings step, `undo.settingsSteps.rule` makes the step the only writer of its key: square the two then, on both platforms.
 
 ## Not ruled, not built
 

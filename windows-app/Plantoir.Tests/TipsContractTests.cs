@@ -265,16 +265,20 @@ public sealed class TipsContractTests : IDisposable
 
     /// <summary>
     /// The questions still open are exactly those <see cref="TipsOwed"/> names.
-    /// Red when one is answered in the contract: build the answer then.
+    /// Red when one is answered in the contract, in part or whole, or another
+    /// tip loses its place: build the answer then. The two tips about menus are
+    /// owed a place on the Mac alone, whose menu bar is not in a window.
     /// </summary>
     [Fact]
     public void WhatIsNotRuledIsStillMarkedOwed()
     {
         Assert.NotNull(Contract[TipsOwed.FeatureAlreadyUsed]);
         string[] switchPath = TipsOwed.TheSwitchInSettings.Split('.');
-        Assert.NotNull(Contract[switchPath[0]]![switchPath[1]]);
-        JsonNode handout = Contract["tips"]!.AsArray().Single(tip => (string?)tip!["id"] == TipsOwed.TipWithNoPlaceOnWindows)!;
-        Assert.NotNull(handout["placeOwed"]);
-        Assert.Null(handout["pointsAt"]);
+        Assert.Equal(new[] { "rule", switchPath[1] }, Contract[switchPath[0]]!.AsObject().Select(entry => entry.Key));
+
+        JsonArray tips = Contract["tips"]!.AsArray();
+        Assert.Equal(new[] { "findAnswersInHelp", "revisePagesWithAnAssistant", TipsOwed.TipWithNoPlaceOnWindows },
+                     tips.Where(tip => tip!["placeOwed"] is not null).Select(tip => (string)tip!["id"]!));
+        Assert.Null(tips.Single(tip => (string?)tip!["id"] == TipsOwed.TipWithNoPlaceOnWindows)!["pointsAt"]);
     }
 }
