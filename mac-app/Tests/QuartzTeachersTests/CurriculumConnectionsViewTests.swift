@@ -211,8 +211,31 @@ final class CurriculumConnectionsViewTests: XCTestCase {
         XCTAssertEqual(tree.elements(withRole: "AXRadioGroup").count, 1, tree.described())
         XCTAssertEqual(tree.elements(withRole: "AXRadioButton").count, 2, tree.described())
         XCTAssertNotNil(tree.element(identifiedAs: "curriculumConnectionsInformation"))
-        XCTAssertNotNil(tree.element(identifiedAs: "curriculumConnectionsWait"))
+        let group: AccessibilityTree.Element = try XCTUnwrap(tree.elements(withRole: "AXRadioGroup").first)
+        let line: AccessibilityTree.Element = try XCTUnwrap(tree.element(identifiedAs: "curriculumConnectionsWait"))
+        let gap: CGFloat = line.frame.minY - group.frame.maxY
+        XCTAssertTrue(gap >= 0 && gap < 20, "the line is not directly under the buttons: \(gap)")
         XCTAssertFalse(tree.described().contains("explain how a key idea"), "the pictures are read out")
+    }
+
+    /// The line is on screen while the buttons are greyed. Measured by the
+    /// room the view asks for, so it never skips where
+    /// `testWhatVoiceOverIsHanded` has to.
+    func testTheLineIsShownWhileTheButtonsAreGreyed() throws {
+        let course: Course = try course()
+        let choice: CurriculumConnectionChoice = CourseSettingsSession().connectionChoice(for: course)
+        let room: CGSize = CGSize(width: 620, height: 2000)
+        XCTAssertNil(choice.whyGreyed)
+        let without: CGFloat = NSHostingController(
+            rootView: CurriculumConnectionsView(choice: choice, timesComeBackTo: 0)
+        ).sizeThatFits(in: room).height
+        _ = try PreviewLeases.lease(folderPath: course.workingFolderPath, courseCode: course.code, sectionNumber: 1)
+        XCTAssertNotNil(choice.whyGreyed)
+        let with: CGFloat = NSHostingController(
+            rootView: CurriculumConnectionsView(choice: choice, timesComeBackTo: 0)
+        ).sizeThatFits(in: room).height
+        XCTAssertLessThan(without, 1000, "the view took all the room it was offered")
+        XCTAssertGreaterThan(with, without + 10, "the line that says why is not shown")
     }
 
     /// Each button stands over its own picture: the same width, side by side.
@@ -304,6 +327,32 @@ final class CurriculumConnectionsViewTests: XCTestCase {
         // The settings' own autosave has nothing left to write of it.
         await session.autosave(for: course).untilEverythingIsWritten()
         XCTAssertFalse(course.configuration.hasUnsavedChanges)
+    }
+
+    /// A change can stop after Planning is chosen, when the settings are gone
+    /// from the page: it is said there too.
+    func testAStopIsSaidWhilePlanningIsShown() async throws {
+        let course: Course = try course()
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let choice: CurriculumConnectionChoice = session.connectionChoice(for: course)
+        let shown: TableHost = host(
+            CourseDetailContent(course: course, session: session, showsPlanning: true) {
+                Color.white
+            }
+        )
+        XCTAssertEqual(radioButtons(in: shown).count, 0, "the settings are on the page")
+        pageToOpen = course.directoryURL.appendingPathComponent("Concepts/Loops.md")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: try XCTUnwrap(pageToOpen).path)
+        let brief: JournaledStep.Patience = JournaledStep.Patience(tryFor: .milliseconds(60), between: .milliseconds(10))
+        try await JournaledStep.$patience.withValue(brief) {
+            try await choice.choose(.folded)
+        }
+        XCTAssertNotNil(choice.stopped)
+        let isSaid: Bool = await until(shown) { shown.window.attachedSheet != nil }
+        XCTAssertTrue(isSaid, "the stop was not said over Planning")
+        let words: String = StoppedChangeAlertTests.words(in: try XCTUnwrap(shown.window.attachedSheet)).joined(separator: "\n")
+        XCTAssertTrue(words.contains(SaveThatStopped.Wording.connectionsNotFolded), words)
+        XCTAssertTrue(words.contains(SaveThatStopped.Wording.pageCouldNotBeRead("Loops")), words)
     }
 
     /// A course read again while a change is being made, or before its stop is

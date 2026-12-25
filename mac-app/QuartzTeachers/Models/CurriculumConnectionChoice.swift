@@ -133,9 +133,10 @@ final class CurriculumConnectionChoice {
     // MARK: - Functions
 
     /// A press on a button: the whole course changed at once, or nothing.
-    /// Nothing is said when it has worked. A stop the contract has words for
-    /// is in `stopped`; one whose words are owed (`connectionForms.owed`,
-    /// aChangeLeftPartWay) is thrown.
+    /// Nothing is said when it has worked. What stopped it is in
+    /// `stopped`, a page that cannot be read included. Only a change left
+    /// part way is thrown: it has no title yet (`connectionForms.owed`,
+    /// aChangeLeftPartWay).
     func choose(_ form: CurriculumConnectionForm) async throws {
         if formBeingMade != nil || form == course.configuration.curriculumConnections {
             return

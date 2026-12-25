@@ -22033,8 +22033,9 @@ thrown, leaves its trail line, and the button goes back.
 
 **The two choices on screen (#1070, piece R, rulings 92 to 94, 234 and
 238.5)** are `CurriculumConnectionsView`, last in Course Settings' Content
-Structure: the label and its ⓘ, two radio buttons, a picture under each, and
-under those the one line that says why the buttons are greyed. The buttons are
+Structure: the label and its ⓘ, two radio buttons, directly under them the
+one line that says why they are greyed, and a picture for each, which looks the
+same while they are greyed. The buttons are
 AppKit's, one group in an `NSStackView`: SwiftUI's radio group cannot give each
 button the width of its picture, and two groups of one would be read by
 VoiceOver as two choices. The pictures take no click and are not read out.

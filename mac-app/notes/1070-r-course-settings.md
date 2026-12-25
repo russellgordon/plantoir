@@ -9,9 +9,9 @@ What it does and why it is built this way: `documentation/09-mac-app.md`, "The t
 - Alerts, Buttons: "Always place the default button on the trailing side of a row or at the top of a stack. Cancel buttons are typically on the leading side of a row or at the bottom of a stack." The tree's own `stoppedChangeAlert`, unchanged.
 - Settings has nothing on greyed settings or on pictures of a setting.
 
+**Where the line stands**: directly under the two buttons, over the pictures, as page twenty-four drew it and as the Unit word's line stands under its button (review 15, LOW 40). The pictures look the same while the buttons are greyed (LOW 41).
+
 **Chosen here, nowhere drawn**
-- The line stands under the pictures: a picture belongs to the button over it.
-- While the buttons are greyed the pictures are at half strength, the blue edge with them.
 - The information button is named "Curriculum connections", the row's own label: no name for it is in the contract.
 - Until the expectations are read, a moment, the picture on the left has its heading alone.
 - Two curriculum folders: the primary map's expectations first, then the other's, three in all.

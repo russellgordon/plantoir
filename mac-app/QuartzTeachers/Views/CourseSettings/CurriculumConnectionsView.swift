@@ -2,9 +2,9 @@ import AppKit
 import SwiftUI
 
 /// Course Settings' "Curriculum connections" (#1070, rulings 92, 93, 94 and
-/// 238.5): two radio buttons, a picture of what each gives under it, and
-/// while the buttons are greyed the one line that says why. Pressing the
-/// other button changes the whole course at once.
+/// 238.5): two radio buttons, under them while they are greyed the one line
+/// that says why, and a picture of what each gives. Pressing the other button
+/// changes the whole course at once.
 /// `contracts/shared-rules.json` →
 /// `curriculumRules.connectionForms.courseSettings`.
 struct CurriculumConnectionsView: View {
@@ -73,6 +73,14 @@ struct CurriculumConnectionsView: View {
             CurriculumConnectionButtons(chosen: choice.chosen, choose: choose)
                 .disabled(choice.isGreyed)
 
+            // Beside what it is about, as under the Unit word's button.
+            if let whyGreyed = choice.whyGreyed {
+                Text(whyGreyed)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("curriculumConnectionsWait")
+            }
+
             // Only to look at: the buttons say the same in words.
             HStack(alignment: .top, spacing: CurriculumConnectionsView.spaceBetween) {
                 CurriculumConnectionPicture(
@@ -82,16 +90,8 @@ struct CurriculumConnectionsView: View {
                     form: .folded, isChosen: choice.chosen == .folded, expectations: expectations
                 )
             }
-            .opacity(choice.isGreyed ? 0.5 : 1)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-
-            if let whyGreyed = choice.whyGreyed {
-                Text(whyGreyed)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("curriculumConnectionsWait")
-            }
         }
         .padding(.vertical, 4)
         .task(id: readFrom) {
