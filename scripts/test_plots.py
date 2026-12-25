@@ -141,6 +141,26 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
         self.assertEqual(result["table"], {"header": ["How", "Students"],
                                            "rows": [["The 9:00 bus", "11"], ["Walk", "4.50"]]})
 
+    def test_groups_of_bars(self):
+        body = "type: bar\nxLabel: Grade\nyLabel: Students\nbars: Bus, Walk\n---\nNine: 1, 2\nTen: 0.30, 0,"
+        result = typed(body)
+        self.assertEqual(result["drawn"], {"names": ["Bus", "Walk"], "stacked": False, "groups": [
+            {"name": "Nine", "heights": [1, 2]}, {"name": "Ten", "heights": [0.3, 0]}]})
+        self.assertEqual(result["table"], {"header": ["Grade", "Bus", "Walk"],
+                                           "rows": [["Nine", "1", "2"], ["Ten", "0.30", "0"]]})
+        stacked = typed(body.replace("bars:", "stacked: Yes\nbars:"))
+        self.assertEqual(stacked["table"], result["table"])
+        self.assertIs(stacked["drawn"]["stacked"], True)
+        self.assertEqual(stacked["drawn"]["groups"][1]["heights"], [100, 0])
+        self.assertIs(typed(body.replace("bars:", "stacked: no\nbars:"))["drawn"]["stacked"], False)
+
+    def test_percents_are_exact_and_reach_100(self):
+        settings = {"bars": "A, B, C", "stacked": "yes"}
+        data = {"heights": [{"name": "Nine", "numbers": ["11", "9", "5"]}, {"name": "Ten", "numbers": ["0.1", "0.1", "0.1"]}]}
+        nine, ten = plots._draw_bar(settings, data)["groups"]
+        self.assertEqual(nine["heights"], [44, 36, 20])
+        self.assertEqual(ten["heights"], [Fraction(100, 3)] * 3)
+
     def test_a_probability_histogram(self):
         """The bars are as wide as the two nearest values are apart, and stand
         in the order typed."""
@@ -253,6 +273,16 @@ class ReadingABlock(PlotsTestCase):
             for text in ("Bus", "Bus:", ": 11", "11", ":"):
                 with self.subTest(kind=kind, text=text):
                     self.problem(f"type: {kind}\n---\n1: 1\n{text}", {"reason": "notABar", "line": 4})
+
+    def test_the_bars_of_a_group(self):
+        self.problem("type: bar\n---\nBus: 1\nNine: 1, 2",
+                     {"reason": "barsNotNamed", "line": 4, "name": "Nine", "value": "2"})
+        self.problem("type: bar\nbars: A, B\n---\nNine: 1, 2\nTen: 1, 2, 3",
+                     {"reason": "barsDoNotMatch", "line": 5, "name": "Ten", "value": "3"})
+        # What cannot be read as a number is said before how many there are.
+        self.problem("type: bar\n---\nNine: 1, two", {"reason": "notANumber", "line": 3, "value": "two"})
+        self.problem("type: bar\nbars: A, B, C\n---\nNine: 1, , 2, 4", {"reason": "notANumber", "line": 4, "value": ""})
+        self.problem("type: dotplot\nbars: A\n---\n1", {"reason": "settingNotForThisKind", "line": 2, "name": "bars"})
 
     def test_a_fraction_is_two_whole_numbers_and_only_a_probability(self):
         for text in ("1.5/4", "1/4.5", "-1/4", "1/", "/4", "1/2/3", "50%", "1, 2", "1/" + "9" * 49):

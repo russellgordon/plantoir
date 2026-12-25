@@ -183,7 +183,7 @@ def read_block(body: str) -> dict:
         elif not rows:
             problems.append({"reason": "noData", "line": None})
         else:
-            data, wrong = _typed_data(kind, kinds[kind]["data"], rows)
+            data, wrong = _typed_data(kind, kinds[kind]["data"], rows, _names_of_bars(settings))
             problems.extend(wrong)
     if not problems and data is not None and _needs_a_line(kind, settings):
         if best_fit(_points(data["pairs"])) is None:
@@ -285,7 +285,7 @@ def _is_a_value(allowed, text: str) -> bool:
     """`allowed` is the contract's: a list of words, or what it must be."""
     if isinstance(allowed, list):
         return text.lower() in allowed
-    if allowed == "text":
+    if allowed in ("text", "names with commas between them"):
         return True
     if allowed == "number":
         return number(text) is not None
@@ -346,7 +346,12 @@ def _too_many_parts(kind: str, settings: dict, data: dict) -> list:
     return [{"reason": "tooManyParts", "line": None, "value": str(how_many)}]
 
 
-def _typed_data(kind: str, shape: str, rows: list):
+def _names_of_bars(settings: dict):
+    """What `bars:` names, or None for one set of bars (plotFences.twoGroups)."""
+    return _cells(settings["bars"]) if "bars" in settings else None
+
+
+def _typed_data(kind: str, shape: str, rows: list, names_of_bars=None):
     """(data, problems) of what is under the dashes (plotFences.dataShapes)."""
     problems = []
     if shape == "numbers":
@@ -377,8 +382,16 @@ def _typed_data(kind: str, shape: str, rows: list):
         heights = []
         for line, text in rows:
             named = _name_and_rest(text, line, problems)
-            if named is not None:
-                heights.append({"name": named[0], "numbers": _list_of_numbers(named[1], line, kind, problems)})
+            if named is None:
+                continue
+            name, rest = named
+            numbers = _list_of_numbers(rest, line, kind, problems)
+            mistake = {"line": line, "name": name, "value": str(len(numbers))}
+            if names_of_bars is None and len(numbers) > 1:
+                problems.append(dict(mistake, reason="barsNotNamed"))
+            elif names_of_bars is not None and len(numbers) != len(names_of_bars):
+                problems.append(dict(mistake, reason="barsDoNotMatch"))
+            heights.append({"name": name, "numbers": numbers})
         return {"heights": heights}, problems
     if shape == "chances":
         chances = []
@@ -696,11 +709,17 @@ def _draw_stemleaf(settings: dict, data: dict) -> dict:
 
 def _draw_bar(settings: dict, data: dict) -> dict:
     """{"names", "stacked", "groups": [{"name", "heights"}]}, in the order
-    typed. `names` is None for one set of bars, where each group is a bar."""
+    typed. `names` is None for one set of bars, where each group is a bar.
+    Stacked, the heights are percents of the group's own total."""
+    stacked = _word(settings, "stacked") == "yes"
     groups = []
     for group in data["heights"]:
-        groups.append({"name": group["name"], "heights": _numbers(group["numbers"])})
-    return {"names": None, "stacked": False, "groups": groups}
+        heights = _numbers(group["numbers"])
+        if stacked:
+            total = sum(heights)
+            heights = [100 * height / total for height in heights]
+        groups.append({"name": group["name"], "heights": heights})
+    return {"names": _names_of_bars(settings), "stacked": stacked, "groups": groups}
 
 
 def _draw_probability(settings: dict, data: dict) -> dict:
@@ -767,7 +786,7 @@ def _table(kind: str, settings: dict, data):
         rows = []
         for bar in data["heights"]:
             rows.append([bar["name"], *bar["numbers"]])
-        return {"header": [across, settings.get("yLabel")], "rows": rows}
+        return {"header": [across, *(_names_of_bars(settings) or [settings.get("yLabel")])], "rows": rows}
     has_names = False
     for group in data["groups"]:
         if group["name"] is not None:
