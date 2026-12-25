@@ -277,6 +277,11 @@ struct SectionDetailView: View {
     /// its run, which outlives this view (`folderNotOpenedToShow()`).
     @State var folderThePreviewCouldNotOpen: CourseFolderNotOpened?
 
+    /// The front page left behind by the classes hidden at Deploy, while its
+    /// alert is up (#1175). Until then it waits in the section's run
+    /// (`frontPageToShow`), which outlives this view.
+    @State var frontPageLeftAtDeploy: StoppedChange?
+
     /// What runs once the sheet in front has gone: the function the class
     /// dates were asked for (#457's plan review, blocker 1).
     @State var afterTheVerbSheet: (() -> Void)?
@@ -820,6 +825,11 @@ struct SectionDetailView: View {
                 // to hidden pages, or the list opened from the menu answered
                 // them (#991).
                 reloadTheHiddenPages()
+                // A front page that could not be read when its deploy ended is
+                // looked at again (#1175).
+                if (notification.object as? NSWindow) === workspace.window, deployRun.frontPageToShow != nil {
+                    showAVerbResultIfWaiting()
+                }
             }
             // The SAVED destinations: what a deploy pressed now would use
             // (#335).
@@ -1265,6 +1275,11 @@ struct SectionDetailView: View {
                     found: found, courseName: course.displayCode, courseDirectory: course.directoryURL
                 )
             })
+            // Classes hidden first at Deploy, with a front page that could
+            // not follow (#1175).
+            .stoppedChangeAlert(
+                frontPageLeftAtDeploy, leave: leaveTheFrontPageLeftAtDeploy, tryAgain: tryTheFrontPageLeftAtDeployAgain
+            )
     }
 
     /// A request from the Section menu, a deploy refusal answered, and a
@@ -1296,6 +1311,13 @@ struct SectionDetailView: View {
             .onChange(of: deployRun.endings) { _, _ in
                 takeWhatTheDeployLeft()
             }
+            // Over, or refused before it began: the front page left behind by
+            // the classes hidden for it can be said (#1175).
+            .onChange(of: deployRun.frontPageToShow != nil) { _, mayBeSaid in
+                if mayBeSaid {
+                    showAVerbResultIfWaiting()
+                }
+            }
     }
 
     /// Takes what this section's deploy left for the view showing it
@@ -1305,7 +1327,7 @@ struct SectionDetailView: View {
         if !run.isBusy {
             reloadTheFindings()
         }
-        if run.folderNotOpenedToShow() != nil {
+        if run.folderNotOpenedToShow() != nil || run.frontPageToShow != nil {
             showAVerbResultIfWaiting()
         }
         // This view is showing how it ended — live, or on appearing — so the
@@ -1359,7 +1381,8 @@ struct SectionDetailView: View {
         // Waits while the Coverage tab shows (#793), and is asked again when
         // the teacher leaves it.
         if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil
-            || folderNotOpened != nil || anotherProgramsChange != nil || versionsKept != nil {
+            || folderNotOpened != nil || frontPageLeftAtDeploy != nil || anotherProgramsChange != nil
+            || versionsKept != nil {
             return
         }
         if let waiting = pendingRepairOutcome {
@@ -2658,6 +2681,11 @@ struct SectionDetailView: View {
         let run: SectionDeployRun = SectionRuns.shared.deploy(
             folder: workspaceURL, courseCode: course.code, sectionNumber: sectionNumber
         )
+        // On every way out, a refusal's too: what the classes hidden for this
+        // deploy left behind can be said now (#1175).
+        defer {
+            run.noteTheDeployIsOver()
+        }
         // The toolbar button disables itself while the section deploys, but
         // the assistant reaches this function directly, with no button to
         // have disabled — guard here too, or two overlapping deploys can run

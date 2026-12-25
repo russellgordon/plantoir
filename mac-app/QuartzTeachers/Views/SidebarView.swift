@@ -634,7 +634,8 @@ struct SidebarView: View {
                 StartOfYearSheet(model: StartOfYearSheetModel(
                     course: request.course,
                     sectionNumber: request.sectionNumber,
-                    workspaceURL: workspaceURL
+                    workspaceURL: workspaceURL,
+                    windowsVerbs: { return workspace.sectionVerbs() }
                 ))
             }
         }

@@ -4834,6 +4834,17 @@
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
    }
   },
+  "hideStoppedTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.wording.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "shared-rules#undo.savesOfSeveralPages.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/SaveThatStopped.cs"
+   }
+  },
   "rollOverTryAgain": {
    "label": "Try Again",
    "mac": {
@@ -4876,6 +4887,28 @@
     "label": "OK",
     "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.okButton",
     "file": "windows-app/Plantoir.Core/Assist/AnotherProgramChangedAPage.cs"
+   }
+  },
+  "frontPageStillShowsTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
+   }
+  },
+  "frontPageStillShowsDone": {
+   "label": "Done",
+   "mac": {
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.doneButton"
+   },
+   "windows": {
+    "label": "Done",
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.doneButton",
+    "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
    }
   },
   "undoRollOverKeepWebsite": {

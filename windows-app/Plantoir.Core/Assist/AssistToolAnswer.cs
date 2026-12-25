@@ -144,6 +144,12 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// </summary>
     public const string SaveStoppedKey = "plantoir.app/saveStopped";
 
+    /// <summary>
+    /// The <c>_meta</c> key for a copy of the course that the one just saved took
+    /// the place of (#1068): the menus' server deletes no backup, so the app does.
+    /// </summary>
+    public const string ReplacedCopyKey = "plantoir.app/replacedCopy";
+
     /// <summary>What <see cref="SaveStoppedKey"/> carried, or null.</summary>
     public SaveThatStopped? SaveStopped { get; init; }
 
@@ -156,6 +162,16 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
 
     /// <summary>What <see cref="LeftPartWayKey"/> carried, or null.</summary>
     public ChangeLeftPartWay? LeftPartWay { get; init; }
+
+    /// <summary>
+    /// The <c>_meta</c> key for a publish or a hide from the menu whose front
+    /// page could not follow (#1175): <see cref="Assist.FrontPageStillShows.ToJson"/>.
+    /// The answer beside it is the change's own; from an assistant the text says it instead.
+    /// </summary>
+    public const string FrontPageStillShowsKey = "plantoir.app/frontPageStillShows";
+
+    /// <summary>What <see cref="FrontPageStillShowsKey"/> carried, or null.</summary>
+    public FrontPageStillShows? FrontPageStillShows { get; init; }
 
     /// <summary>
     /// The <c>_meta</c> key for one page published or hidden while another
@@ -213,6 +229,7 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             BackupStopped = Assist.BackupStopped.FromJson(meta?[BackupStoppedKey]),
             SaveStopped = SaveThatStopped.FromJson(meta?[SaveStoppedKey]),
             LeftPartWay = ChangeLeftPartWay.FromJson(meta?[LeftPartWayKey]),
+            FrontPageStillShows = Assist.FrontPageStillShows.FromJson(meta?[FrontPageStillShowsKey]),
             AnotherProgramChangedAPage = Assist.AnotherProgramChangedAPage.FromJson(meta?[AnotherProgramChangedAPageKey]),
         };
     }

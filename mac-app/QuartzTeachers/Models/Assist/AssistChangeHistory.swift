@@ -356,6 +356,47 @@ final class AssistChangeHistory {
         changes.append(change)
     }
 
+    /// Fold a step's files into what earlier steps touched.
+    ///
+    /// A page written more than once keeps the EARLIEST before and the LATEST
+    /// after, so undoing the merged change puts it back the way it was before
+    /// the whole unit was touched — not the way it was one step ago.
+    static func merging(
+        _ soFar: [AssistSavedFile], with newer: [AssistSavedFile]
+    ) -> [AssistSavedFile] {
+        var merged: [AssistSavedFile] = soFar
+        for file in newer {
+            var replaced: Bool = false
+            for index in merged.indices where merged[index].fileURL == file.fileURL {
+                merged[index] = AssistSavedFile(
+                    fileURL: file.fileURL, before: merged[index].before, after: file.after
+                )
+                replaced = true
+            }
+            if !replaced {
+                merged.append(file)
+            }
+        }
+        return merged
+    }
+
+    /// The front page followed the newest change a moment late (#1175), once
+    /// it could be written: it joins that change, so taking it back takes
+    /// the front page back with the pages. Nothing when the newest change is
+    /// another section's.
+    func addToTheNewestChange(_ file: AssistSavedFile, courseCode: String, sectionNumber: Int) {
+        guard let newest = changes.last, newest.courseCode == courseCode, newest.sectionNumber == sectionNumber else {
+            return
+        }
+        changes[changes.count - 1] = AssistChange(
+            whatHappened: newest.whatHappened, whatHappenedForTheTeacher: newest.whatHappenedForTheTeacher,
+            courseCode: newest.courseCode, sectionNumber: newest.sectionNumber,
+            rebuildsThePreview: newest.rebuildsThePreview,
+            files: AssistChangeHistory.merging(newest.files, with: [file]),
+            appliesToTheWholeCourse: newest.appliesToTheWholeCourse, kind: newest.kind
+        )
+    }
+
     /// Put the most recent change back.
     func undo() -> AssistUndoResult {
         guard let change = changes.last else {

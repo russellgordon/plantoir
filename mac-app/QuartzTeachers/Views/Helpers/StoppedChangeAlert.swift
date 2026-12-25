@@ -7,6 +7,8 @@ import SwiftUI
 /// A change only some of which was made says that instead, with Not Now, Put
 /// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b); a
 /// publish or a hide says it in the sheet itself (`ChangeLeftPartWayStep`).
+/// A front page that could not follow a change that was made says which class
+/// it still shows (`FrontPageStillShows`, ruling 222.3).
 /// A page another program changed at the same moment is said here too, with
 /// Show in Finder and OK (`AnotherProgramChangedAPage`).
 ///
@@ -30,6 +32,11 @@ struct StoppedChange: Identifiable, Equatable {
     /// The change only some of which was made, which has a third button.
     var leftPartWay: ChangeLeftPartWay?
 
+    /// The front page that could not follow a change that WAS made: Done
+    /// leaves the change's answer to be read, and Try Again is the front
+    /// page's alone.
+    var frontPage: FrontPageStillShows?
+
     /// The page another program changed: nothing stopped, and there is
     /// nothing to try again.
     var anotherProgram: AnotherProgramChangedAPage?
@@ -37,8 +44,12 @@ struct StoppedChange: Identifiable, Equatable {
     // MARK: - Computed properties
 
     /// Whether the sheet goes with the alert. It stays for one page published
-    /// or hidden, whose sheet has its own answer to read.
+    /// or hidden, and for a front page left behind, whose sheet has its own
+    /// answer to read.
     var closesItsSheet: Bool {
+        if frontPage != nil {
+            return false
+        }
         guard let anotherProgram else {
             return true
         }
@@ -92,6 +103,15 @@ struct StoppedChange: Identifiable, Equatable {
         leaveButton = ChangeLeftPartWay.Wording.notNowButton
         tryAgainButton = ChangeLeftPartWay.Wording.finishButton
         leftPartWay = change
+    }
+
+    /// The change was made, and the front page is behind.
+    init(_ behind: FrontPageStillShows) {
+        title = behind.title
+        paragraphs = behind.paragraphsUnderTheTitle
+        leaveButton = FrontPageStillShows.Wording.doneButton
+        tryAgainButton = FrontPageStillShows.Wording.tryAgainButton
+        frontPage = behind
     }
 
     /// Roll Over, at the record or the page that stopped it.
@@ -198,7 +218,8 @@ struct StoppedChangeAlert: ViewModifier {
             }
             .alertLook(
                 .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,
-                .sectionNotRolledOver, .unitWordNotRenamed, .anotherChangeReachedAPage, .anotherProgramsVersionWasKept
+                .sectionNotRolledOver, .unitWordNotRenamed, .frontPageStillShows, .anotherChangeReachedAPage,
+                .anotherProgramsVersionWasKept
             )
             .onChange(of: stopped, initial: true) {
                 if let stopped {

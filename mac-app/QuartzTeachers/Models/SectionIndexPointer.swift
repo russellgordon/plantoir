@@ -61,6 +61,58 @@ enum SectionIndexPointer {
         let usedToPointAt: String?
     }
 
+    /// How the front page followed a change of the section's pages.
+    enum Following: Equatable {
+        case changed(AssistSavedFile)
+        case nothingToChange
+
+        /// It could not be written. `stillShows` is the class its line
+        /// names, or nil when that is the right one already and only the
+        /// page's date could not follow.
+        case refused(UndoWriteProblem, stillShows: String?)
+
+        // MARK: - Computed properties
+
+        /// The front page as written, when it was.
+        var savedFile: AssistSavedFile? {
+            guard case .changed(let file) = self else {
+                return nil
+            }
+            return file
+        }
+    }
+
+    /// What a second look at a front page left behind finds.
+    enum LookedAtAgain: Equatable {
+        case stillBehind
+
+        /// It shows the right class, or another one somebody chose since.
+        case noLongerBehind
+
+        /// It could not be read just now, which tells nothing either way.
+        case couldNotBeRead
+    }
+
+    /// What the front page needs, worked out and not written.
+    private struct WhatIsDue {
+
+        // MARK: - Stored properties
+
+        let indexURL: URL
+        let before: String
+        let result: Result
+
+        // MARK: - Computed properties
+
+        /// The class the page shows, when it is not the one it should.
+        var anotherClassShown: String? {
+            guard let shown = result.usedToPointAt, shown.lowercased() != result.nowPointsAt.lowercased() else {
+                return nil
+            }
+            return shown
+        }
+    }
+
     /// The front page's class line, as found (`sectionIndexPointer.found`).
     struct ClassLine: Equatable {
 
@@ -369,23 +421,65 @@ enum SectionIndexPointer {
             .appendingPathComponent("index.md")
     }
 
-    /// Repoints the section landing page at its newest visible class, returning
-    /// the saved file record when modified.
-    static func repointIndex(
-        forSection sectionNumber: Int,
-        in course: Course
-    ) -> AssistSavedFile? {
+    /// Repoints the section landing page at its newest visible class, and
+    /// says how that went.
+    static func repointIndex(forSection sectionNumber: Int, in course: Course) -> Following {
+        guard let due = whatIsDue(forSection: sectionNumber, in: course) else {
+            return .nothingToChange
+        }
+        // The rule's write, never content of a step (`UndoKeptFiles`): the
+        // step that set it off names it as a `recompute` op.
+        do {
+            try UndoKeptFiles.write(due.result.text, to: due.indexURL)
+        } catch {
+            let refusal: UndoRefusal = UndoSwap.refusal(
+                forAFailedChangeOf: due.indexURL.lastPathComponent, failure: UndoSwap.errorNumber(of: error)
+            )
+            return .refused(refusal.problemOfTheFileItself(at: due.indexURL), stillShows: due.anotherClassShown)
+        }
+        return .changed(AssistSavedFile(fileURL: due.indexURL, before: due.before, after: due.result.text))
+    }
+
+    /// The class the front page shows when it should show a newer one, or
+    /// nil. Nothing is written.
+    static func classShownInstead(forSection sectionNumber: Int, in course: Course) -> String? {
+        return whatIsDue(forSection: sectionNumber, in: course)?.anotherClassShown
+    }
+
+    /// Whether the front page still shows the class `behind` names in place
+    /// of the right one. Nothing is written.
+    static func lookAgain(at behind: FrontPageStillShows, in course: Course) -> LookedAtAgain {
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: behind.sectionNumber, in: course)
+        guard let text = try? String(contentsOf: indexURL, encoding: .utf8) else {
+            return .couldNotBeRead
+        }
+        let due: WhatIsDue? = whatIsDue(forSection: behind.sectionNumber, in: course, frontPage: text)
+        guard let shown = due?.anotherClassShown, shown.lowercased() == behind.stillShows.lowercased() else {
+            return .noLongerBehind
+        }
+        return .stillBehind
+    }
+
+    /// Nil when the front page is as it should be, shows no class at all, or
+    /// cannot be read.
+    private static func whatIsDue(forSection sectionNumber: Int, in course: Course) -> WhatIsDue? {
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: sectionNumber, in: course)
+        guard let before = try? String(contentsOf: indexURL, encoding: .utf8) else {
+            return nil
+        }
+        return whatIsDue(forSection: sectionNumber, in: course, frontPage: before)
+    }
+
+    /// The same, for a front page already read as `before`.
+    private static func whatIsDue(
+        forSection sectionNumber: Int, in course: Course, frontPage before: String
+    ) -> WhatIsDue? {
         let graph: AssistSectionGraph = AssistSectionGraph.read(
             forSection: sectionNumber, in: course, workspaceURL: nil
         )
         guard let newest = SectionIndexPointer.mostRecentVisibleClass(
             in: graph, naming: course.configuration.classPageNaming
         ) else {
-            return nil
-        }
-
-        let indexURL: URL = SectionIndexPointer.indexURL(forSection: sectionNumber, in: course)
-        guard let before = try? String(contentsOf: indexURL, encoding: .utf8) else {
             return nil
         }
 
@@ -404,11 +498,8 @@ enum SectionIndexPointer {
         ) else {
             return nil
         }
-        // The rule's write, never content of a step (`UndoKeptFiles`): the
-        // step that set it off names it as a `recompute` op.
-        guard (try? UndoKeptFiles.write(result.text, to: indexURL)) != nil else {
-            return nil
-        }
-        return AssistSavedFile(fileURL: indexURL, before: before, after: result.text)
+        return WhatIsDue(
+            indexURL: SectionIndexPointer.indexURL(forSection: sectionNumber, in: course), before: before, result: result
+        )
     }
 }

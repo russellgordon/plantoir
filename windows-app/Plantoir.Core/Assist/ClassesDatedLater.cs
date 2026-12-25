@@ -108,6 +108,42 @@ public static class ClassesDatedLater
     }
 
     /// <summary>
+    /// Hides the unticked classes, and while that was stopped with nothing
+    /// changed (the backup, a page, or another change still being made) asks
+    /// what to do: the deploy waits, and Try Again hides the same classes
+    /// (ruling 225.10; <c>classesDatedLater.answers</c>).
+    /// </summary>
+    /// <remarks>
+    /// One copy of the course belongs to the whole chain (<c>theCopyOfTheCourse</c>),
+    /// as in Hide Pages' own dialog: after a page, the copy already saved; after
+    /// another change, which that copy does not hold, a new one in its place,
+    /// asked for until it is saved.
+    /// </remarks>
+    /// <param name="hide">The hide, told how it is a Try Again: <see cref="AssistWorkspace.TryingAgainWithItsCopy"/>, <see cref="AssistWorkspace.TryingAgainWithANewCopy"/>, or null when it is none, or no copy has been saved.</param>
+    /// <param name="triesAgain">Says why it stopped. True for Try Again; anything else, its window closed among them, is Cancel.</param>
+    /// <returns>The last answer, null when there was none, and whether the teacher cancelled.</returns>
+    public static async Task<(AssistToolAnswer? Answer, bool Cancelled)> HideUntilAnswered(
+        Func<string?, Task<AssistToolAnswer?>> hide, Func<FactsQuestion, Task<bool>> triesAgain)
+    {
+        string? tryingAgain = null;
+        bool hasSavedACopy = false;
+        bool stoppedForAnotherChange = false;
+        while (true)
+        {
+            AssistToolAnswer? answer = await hide(tryingAgain);
+            FactsQuestion? stopped = answer?.BackupStopped?.AsQuestion ?? answer?.SaveStopped?.AsQuestion;
+            if (stopped is null) return (answer, false);
+            if (!await triesAgain(stopped)) return (answer, true);
+            // The server names the copy it saved. A stopped backup saved none, and leaves the one there is waiting to be replaced.
+            if (answer is { ConversationBackupPath: not null, BackupStopped: null }) hasSavedACopy = true;
+            if (answer?.SaveStopped is { } save) stoppedForAnotherChange = save.IsForAnotherChange;
+            tryingAgain = !hasSavedACopy ? null
+                : stoppedForAnotherChange ? AssistWorkspace.TryingAgainWithANewCopy
+                : answer?.SaveStopped is not null ? AssistWorkspace.TryingAgainWithItsCopy : null;
+        }
+    }
+
+    /// <summary>
     /// The counts the "ran from a menu" line of the hide at Deploy carries —
     /// the mac's words (<c>SectionDetailVerbs.swift</c>), not the contract's.
     /// </summary>

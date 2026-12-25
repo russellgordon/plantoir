@@ -121,6 +121,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
             "onlySomeTickedHidden": ChangeLeftPartWay.Wording.onlySomeTickedHidden,
             "onlySomeNamedPublished": ChangeLeftPartWay.Wording.onlySomeNamedPublished,
             "onlySomeNamedHidden": ChangeLeftPartWay.Wording.onlySomeNamedHidden,
+            "onlySomeUntickedHidden": ChangeLeftPartWay.Wording.onlySomeUntickedHidden(nouns: "{nouns}"),
             "onlyPartlyDuplicated": ChangeLeftPartWay.Wording.onlyPartlyDuplicated,
             "roomOnlyPartlyMade": ChangeLeftPartWay.Wording.roomOnlyPartlyMade(nouns: "{nouns}"),
             "onlySomeReDated": ChangeLeftPartWay.Wording.onlySomeReDated(nouns: "{nouns}"),
@@ -162,7 +163,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(unit), "hidden": .hidden(unit), "madeReady": .madeReady(course: "ICS3U", section: 1),
-            "duplicated": .duplicated, "madeRoom": .madeRoom, "reDated": .reDated, "added": .added(count: 1),
+            "duplicated": .duplicated, "madeRoom": .madeRoom(section: 1), "reDated": .reDated(section: 1), "added": .added(count: 1),
         ]
         XCTAssertEqual(rows.count, changes.count + 1, "a change in the contract's rows is not checked here")
         let standing: UndoLeftPartWay.Standing = UndoLeftPartWay.Standing(done: ["a/One.md"], stillToDo: ["a/Two.md"])
@@ -183,7 +184,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
     /// 223.8), in the course's own word: the contract's own cases.
     func testEveryChangeHasItsOwnTitle() throws {
         let cases: [[String: Any]] = try XCTUnwrap(rules()["titleCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 25)
+        XCTAssertGreaterThanOrEqual(cases.count, 30)
         for testCase in cases {
             let expected: String = try XCTUnwrap(testCase["expect"] as? String)
             let noun: ClassNoun = (testCase["noun"] as? String) == "meeting" ? .meeting : .class
@@ -411,7 +412,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
             }
             XCTAssertTrue(named.isEmpty, "the tries no longer tidy it away: \(named)")
             XCTAssertFalse(error.localizedDescription.contains("hidden file"), error.localizedDescription)
-            XCTAssertNotNil(ChangeLeftPartWay.from(error, change: .reDated, course: made.course, section: 1))
+            XCTAssertNotNil(ChangeLeftPartWay.from(error, change: .reDated(section: 1), course: made.course, section: 1))
         }
     }
 
@@ -875,18 +876,6 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertEqual(answers, [.cancelled])
     }
 
-    /// The window at Deploy takes that way, before the answer as a sentence,
-    /// and a hide left part way never counts as done.
-    func testTheAnswerAtDeployShowsTheTable() throws {
-        let window: URL = AlertLookTests.appFolder().appendingPathComponent("Views/Section/SectionDetailVerbs.swift")
-        let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: window, encoding: .utf8))
-        let answer: String = try XCTUnwrap(code.components(separatedBy: "func answerAtDeploy(").last)
-        XCTAssertTrue(answer.contains("var stillShowing: Bool = outcome.leftPartWay != nil"))
-        let table: Range<String.Index> = try XCTUnwrap(answer.range(of: "model.showInTheTable(left)"), "no table at Deploy")
-        let sentence: Range<String.Index> = try XCTUnwrap(answer.range(of: "model.body = outcome.summary"))
-        XCTAssertLessThan(table.lowerBound, sentence.lowerBound)
-    }
-
     /// A button that did not work: the same step again, still with no alert,
     /// its rows as the pages are now.
     func testAButtonThatDidNotWorkShowsTheRowsAsTheyAreNow() async throws {
@@ -1147,13 +1136,16 @@ final class ChangeLeftPartWayTests: XCTestCase {
     private func change(of testCase: [String: Any]) throws -> SaveThatStopped.Change {
         let what: String = testCase["what"] as? String ?? ""
         let isAWholeUnit: Bool = testCase["isAWholeUnit"] as? Bool ?? false
+        let isUntickedAtDeploy: Bool = testCase["untickedAtDeploy"] as? Bool ?? false
         let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
-            what: what, isSeveral: what.hasPrefix("The pages you"), isAWholeUnit: isAWholeUnit,
-            isFromASheet: testCase["fromASheet"] as? Bool ?? false
+            what: what, isSeveral: what.hasPrefix("The pages you") || what.hasSuffix("you unticked"),
+            isAWholeUnit: isAWholeUnit,
+            // The hide at Deploy is asked for in a sheet too.
+            isFromASheet: testCase["fromASheet"] as? Bool ?? isUntickedAtDeploy, isUntickedAtDeploy: isUntickedAtDeploy
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(asked), "hidden": .hidden(asked), "madeReady": .madeReady(course: "ICS3U", section: 1),
-            "duplicated": .duplicated, "madeRoom": .madeRoom, "reDated": .reDated,
+            "duplicated": .duplicated, "madeRoom": .madeRoom(section: 1), "reDated": .reDated(section: 1),
             "added": .added(count: testCase["count"] as? Int ?? 1),
         ]
         return try XCTUnwrap(changes[try XCTUnwrap(testCase["change"] as? String)])

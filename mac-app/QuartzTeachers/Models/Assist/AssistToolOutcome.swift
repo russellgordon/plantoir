@@ -97,6 +97,10 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// sheet shows it with Put Everything Back and Finish.
     let leftPartWay: ChangeLeftPartWay?
 
+    /// The pages were published or hidden, and the front page could not
+    /// follow (#1175): the menu's sheet shows it with Try Again.
+    let frontPageStillShows: FrontPageStillShows?
+
     /// The one page published or hidden, which another program saved at the
     /// same moment (#1068, ruling 223.7): the change is made, and the menu's
     /// sheet says this over its answer. An assistant reads it in its answer.
@@ -122,6 +126,7 @@ struct AssistToolOutcome: Sendable, Equatable {
          saveStopped: SaveThatStopped? = nil,
          backupStopped: BackupStopped? = nil,
          leftPartWay: ChangeLeftPartWay? = nil,
+         frontPageStillShows: FrontPageStillShows? = nil,
          isShownInTheWindow: Bool = false) {
         self.summary = summary
         self.detail = detail
@@ -136,6 +141,7 @@ struct AssistToolOutcome: Sendable, Equatable {
         self.saveStopped = saveStopped
         self.backupStopped = backupStopped
         self.leftPartWay = leftPartWay
+        self.frontPageStillShows = frontPageStillShows
         self.isShownInTheWindow = isShownInTheWindow
     }
 

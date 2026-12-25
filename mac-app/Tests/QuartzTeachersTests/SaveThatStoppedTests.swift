@@ -94,6 +94,7 @@ final class SaveThatStoppedTests: XCTestCase {
             "severalHidden": SaveThatStopped.Wording.hidden("{what}", several: true),
             "pagesYouTicked": SaveThatStopped.Wording.pagesYouTicked,
             "pagesYouNamed": SaveThatStopped.Wording.pagesYouNamed,
+            "classesYouUnticked": SaveThatStopped.Wording.classesYouUnticked(nouns: "{nouns}"),
             "duplicated": SaveThatStopped.Wording.duplicated,
             "madeRoom": SaveThatStopped.Wording.madeRoom(nouns: "{nouns}"),
             "reDated": SaveThatStopped.Wording.reDated(nouns: "{nouns}"),
@@ -122,7 +123,7 @@ final class SaveThatStoppedTests: XCTestCase {
         let classes: [ClassPageSummary] = ClassPages.list(forSection: 1, in: made.course)
         XCTAssertEqual(classes.count, 4)
         let cases: [[String: Any]] = try XCTUnwrap(rules()["whatCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 8)
+        XCTAssertGreaterThanOrEqual(cases.count, 13)
         // A numbered course: every page of it reads as unit 1 inside Plantoir.
         let numbered: ClassPageNaming = ClassPageNaming(word: "Meeting", scheme: .numbered)
         var meetings: [ClassPageSummary] = []
@@ -143,9 +144,11 @@ final class SaveThatStoppedTests: XCTestCase {
             for title in try XCTUnwrap(each["pages"] as? [String]) {
                 files.append(AssistFixture.pageURL(of: title, in: made.course))
             }
+            let from: String = try XCTUnwrap(each["from"] as? String)
             let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.whatWasAsked(
                 for: files, classes: isNumbered ? meetings : classes, unitWord: isNumbered ? "Meeting" : "Unit",
-                fromASheet: each["from"] as? String == "sheet"
+                fromASheet: from != "assistant", untickedAtDeploy: from == "deploy",
+                noun: each["noun"] as? String == "meeting" ? .meeting : .class
             )
             XCTAssertEqual(asked.what, each["expect"] as? String, name)
             XCTAssertEqual(asked.isSeveral, each["several"] as? Bool, name)
@@ -380,7 +383,7 @@ final class SaveThatStoppedTests: XCTestCase {
     func testAnotherChangeStillBeingMadeSaysItsOwnSentence() throws {
         let rule: [String: Any] = try XCTUnwrap(rules()["anotherChange"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 11)
+        XCTAssertGreaterThanOrEqual(cases.count, 24)
         for each in cases {
             let expected: String = try XCTUnwrap(each["expect"] as? String)
             let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
@@ -396,12 +399,19 @@ final class SaveThatStoppedTests: XCTestCase {
                 change = .duplicated
             case "madeReady":
                 change = .madeReady(course: "ICS3U", section: 1)
+            case "madeRoom":
+                change = .madeRoom(section: 1)
+            case "reDated":
+                change = .reDated(section: 1)
+            case "added":
+                change = .added(count: try XCTUnwrap(each["count"] as? Int))
             default:
                 return XCTFail("a change this test does not know: \(expected)")
             }
             let error: JournaledStepError = each["listIsBusy"] as? Bool == true ? .theListIsBusy : .anotherChangeIsUnderWay
             let stopped: SaveThatStopped = try XCTUnwrap(SaveThatStopped.from(
-                error, change: change, course: "ICS3U", workingFolder: URL(fileURLWithPath: "/")
+                error, change: change, noun: each["noun"] as? String == "meeting" ? .meeting : .class,
+                course: "ICS3U", workingFolder: URL(fileURLWithPath: "/")
             ))
             XCTAssertTrue(stopped.isForAnotherChange, expected)
             XCTAssertEqual(stopped.title, expected)
@@ -739,8 +749,8 @@ final class SaveThatStoppedTests: XCTestCase {
     func testAClubSaysItsOwnWord() {
         let error: JournaledStepError = JournaledStepError.refused(.fileIsInUse(path: "a.md"), fileName: "a.md")
         let titles: [(change: SaveThatStopped.Change, title: String)] = [
-            (.madeRoom, "Room was not made for meetings."),
-            (.reDated, "The meetings were not re-dated."),
+            (.madeRoom(section: 1), "Room was not made for meetings."),
+            (.reDated(section: 1), "The meetings were not re-dated."),
             (.added(count: 1), "The meeting was not added."),
         ]
         for each in titles {

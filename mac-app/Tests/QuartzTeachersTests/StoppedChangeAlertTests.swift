@@ -29,6 +29,22 @@ final class StoppedChangeAlertTests: XCTestCase {
         }
     }
 
+    /// A section being deployed, its Unit 1, Day 2 hidden first and its front
+    /// page, locked, still showing it.
+    struct LeftAtDeploy {
+
+        // MARK: - Stored properties
+
+        let workspace: WorkspaceModel
+        let run: SectionDeployRun
+        let behind: FrontPageStillShows
+        let frontPage: URL
+        let hiddenPage: URL
+
+        /// What the hidden page held before it was hidden.
+        let hiddenPageBefore: Data
+    }
+
     // MARK: - Stored properties
 
     private var roots: [URL] = []
@@ -73,6 +89,53 @@ final class StoppedChangeAlertTests: XCTestCase {
     private func lock(_ page: URL) throws {
         lockedPages.append(page)
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: page.path)
+    }
+
+    private func aFrontPageLeftAtDeploy() async throws -> LeftAtDeploy {
+        let made: AssistFixture.Made = try made()
+        for number in 1...2 {
+            try AssistFixture.write(
+                page: "Unit 1, Day \(number)", publish: "true", date: "2026-09-1\(number)", body: "Body.", in: made.course
+            )
+        }
+        let page: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-12T07:00:00.000-0400\n---\n\n![[Unit 1, Day 2]]\n"
+            .write(to: page, atomically: true, encoding: .utf8)
+        try lock(page)
+        let hiddenPage: URL = AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course)
+        let hiddenPageBefore: Data = try Data(contentsOf: hiddenPage)
+        let hidden: AssistToolOutcome = await AssistFixture.run(
+            "unpublish_pages", with: ["pages": ["Unit 1, Day 2"]], on: made.runner
+        )
+        let behind: FrontPageStillShows = try XCTUnwrap(hidden.frontPageStillShows, hidden.summary)
+
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = made.root
+        workspace.reloadCourses(keepingUnsavedEdits: true)
+        workspace.selection = SidebarSelection.section("ICS3U", 1)
+        let run: SectionDeployRun = SectionRuns.shared.deploy(folder: made.root, courseCode: "ICS3U", sectionNumber: 1)
+        run.isPreparing = true
+        run.keepTheFrontPage(leftBehind: behind, aDeployFollows: true)
+        return LeftAtDeploy(
+            workspace: workspace, run: run, behind: behind, frontPage: page,
+            hiddenPage: hiddenPage, hiddenPageBefore: hiddenPageBefore
+        )
+    }
+
+    /// A front page left at Deploy that cannot be read as the deploy ends,
+    /// over the page of its section: nothing is said, and it is kept.
+    private func aDeployEndsWithAFrontPageThatCannotBeRead(_ left: LeftAtDeploy) async throws -> SheetHost {
+        try RollOverLastStepTests.putRight(left.frontPage)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: left.frontPage.path)
+        let shown: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: left.workspace, previewRunner: ScriptRunner()))
+        left.workspace.window = shown.window
+        await shown.settle()
+        left.run.isPreparing = false
+        left.run.noteTheDeployIsOver()
+        await shown.settle()
+        XCTAssertNil(shown.sheet?.attachedSheet, "said of a front page that could not be read")
+        XCTAssertEqual(left.run.frontPageToShow, left.behind, "dropped, though the front page could not be read")
+        return shown
     }
 
     /// Turns the run loop, and lets the main actor's own work run, until
@@ -303,6 +366,190 @@ final class StoppedChangeAlertTests: XCTestCase {
         XCTAssertEqual(presses.leaves, 1)
     }
 
+    /// The pages were published and the front page is locked (#1175): the
+    /// alert is over the publish's own answer; Return tries the front page
+    /// again; Escape is Done, which leaves the answer to be read.
+    func testAFrontPageLeftBehindIsSaidOverTheAnswer() async throws {
+        let model: SectionVerbSheetModel = try publishPagesAtItsPlan()
+        let behind: FrontPageStillShows = FrontPageStillShows(
+            change: .published(isSeveral: true), stillShows: "Unit 3, Day 1", problem: .locked,
+            courseCode: "ICS3U", sectionNumber: 1
+        )
+        let presses: Presses = Presses()
+        let shown: SheetHost = host(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+                presses.leaves += 1
+            },
+            tryAgain: {
+                presses.tries += 1
+                Task { @MainActor in
+                    await model.tryTheFrontPageAgain {
+                        return behind
+                    }
+                }
+            }
+        ))
+        model.stage = .working
+        model.show(finished: AssistToolOutcome(
+            summary: "Published 3 pages.", detail: "", shouldContinue: false, frontPageStillShows: behind
+        ))
+        let first: NSWindow = try await alert(over: shown, "the front page")
+        XCTAssertEqual(model.stage, .finished)
+        XCTAssertEqual(model.body, "Published 3 pages.")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Done": "\u{1b}", "Try Again": "\r"])
+        let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
+        XCTAssertTrue(words.contains("The section’s front page still shows “Unit 3, Day 1”."), words)
+        XCTAssertTrue(words.contains(behind.paragraphsUnderTheTitle.joined(separator: "\n\n")), words)
+        XCTAssertFalse(words.contains("Nothing was changed."), words)
+        XCTAssertNotNil(AlertIconShownTests.icon(in: first), "no icon")
+
+        try pressReturn(in: first)
+        let triedAgain: Bool = await until(shown) { return presses.tries == 1 && model.stoppedChange != nil }
+        XCTAssertTrue(triedAgain, "Return did not try again")
+        let second: NSWindow = try await alert(over: shown, "the front page again")
+        try pressEscape(in: second)
+        let gone: Bool = await until(shown) { return model.stoppedChange == nil && shown.sheet?.attachedSheet == nil }
+        XCTAssertTrue(gone, "Done did not put the alert away")
+        XCTAssertNotNil(shown.sheet, "Done closed the answer")
+        XCTAssertEqual(presses.leaves, 0)
+        XCTAssertEqual(model.stage, .finished)
+        XCTAssertEqual(model.body, "Published 3 pages.")
+    }
+
+    /// Get Ready is done and the front page is locked (ruling 223.4): the
+    /// alert is over its answer; Return tries the front page again; Escape is
+    /// Done, which leaves the answer to be read.
+    func testGetReadysAnswerStaysUnderTheFrontPagesAlert() async throws {
+        let year: [String: Any] = try XCTUnwrap((StartOfYearTests.rules("startOfYear")["cases"] as? [[String: Any]])?.first)
+        let made: AssistFixture.Made = try made(surface: .mcp)
+        _ = try StartOfYearTests.layOut(try XCTUnwrap(year["pages"] as? [[String: Any]]), in: made.course)
+        let last: String = try XCTUnwrap((year["expectDraft"] as? [String])?.first)
+        let page: URL = SectionIndexPointer.indexURL(forSection: 1, in: made.course)
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-20T07:00:00.000-0400\n---\n![[\(last)]]\n"
+            .write(to: page, atomically: true, encoding: .utf8)
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            scheduledDeploy: { (_: Course, _: Int, _: URL) in return nil }
+        )
+        let shown: SheetHost = host(StartOfYearSheet(model: model))
+        try lock(page)
+        await model.goAhead()
+        let first: NSWindow = try await alert(over: shown, "Get Ready's front page")
+        let firstStop: StoppedChange = try XCTUnwrap(model.stoppedChange)
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Done": "\u{1b}", "Try Again": "\r"])
+        let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
+        XCTAssertTrue(words.contains("The section’s front page still shows “\(last)”."), words)
+        XCTAssertTrue(words.contains(firstStop.paragraphs.joined(separator: "\n\n")), words)
+
+        try pressReturn(in: first)
+        let stoppedAgain: Bool = await until(shown) { return model.stoppedChange != nil && model.stoppedChange != firstStop }
+        XCTAssertTrue(stoppedAgain, "Return did not try again")
+        try pressEscape(in: try await alert(over: shown, "the front page again"))
+        let gone: Bool = await until(shown) { return model.stoppedChange == nil && shown.sheet?.attachedSheet == nil }
+        XCTAssertTrue(gone, "Done did not put the alert away")
+        XCTAssertNotNil(shown.sheet, "Done closed the answer")
+        guard case .done = model.stage else {
+            return XCTFail("the answer is gone: \(model.stage)")
+        }
+    }
+
+    /// Classes unticked at Deploy were hidden and the front page is locked
+    /// (#1175): said over the section once its deploy is over, never while it
+    /// runs; Try Again with the page still locked says it again; Done puts it
+    /// away for good.
+    func testTheFrontPageLeftBehindAtDeployIsSaidOnceTheDeployIsOver() async throws {
+        let left: LeftAtDeploy = try await aFrontPageLeftAtDeploy()
+        let workspace: WorkspaceModel = left.workspace
+        let run: SectionDeployRun = left.run
+        let shown: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: workspace, previewRunner: ScriptRunner()))
+        await shown.settle()
+        XCTAssertNil(shown.sheet?.attachedSheet, "said while the section is being deployed")
+
+        run.isPreparing = false
+        run.noteTheDeployIsOver()
+        let first: NSWindow = try await alert(over: shown, "after the deploy")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Done": "\u{1b}", "Try Again": "\r"])
+        let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
+        XCTAssertTrue(words.contains("The section’s front page still shows “Unit 1, Day 2”."), words)
+        XCTAssertTrue(words.contains("The page was hidden, but the front page is locked."), words)
+        XCTAssertNil(run.frontPageToShow, "it would be said twice")
+
+        try pressReturn(in: first)
+        let saidAgain: Bool = await until(shown) {
+            guard let now = shown.sheet?.attachedSheet else {
+                return false
+            }
+            return now !== first
+        }
+        XCTAssertTrue(saidAgain, "still locked, and Try Again said nothing")
+        let second: NSWindow = try await alert(over: shown, "after Try Again")
+        try pressEscape(in: second)
+        let gone: Bool = await until(shown) { return shown.sheet?.attachedSheet == nil }
+        XCTAssertTrue(gone, "Done did not put the alert away")
+        await shown.settle()
+        XCTAssertNil(shown.sheet?.attachedSheet, "said again after Done")
+    }
+
+    /// The two questions the window asks before it puts anything else up know
+    /// of both: a front page left behind at Deploy (#1175), and the versions
+    /// of several pages another program saved (#1068). MUST FAIL with either
+    /// taken out of either.
+    func testNothingGoesOverTheFrontPagesAlertOrTheVersionsKept() throws {
+        let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
+        ))
+        let view: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
+        ))
+        let isUp: String = try DeployAsksAboutLaterClassesTests.body(of: "    var somethingIsUpOnThisWindow: Bool", in: verbs)
+        let waits: String = try DeployAsksAboutLaterClassesTests.body(of: "    func showAnythingWaiting(", in: view)
+        for (name, question) in [("somethingIsUpOnThisWindow", isUp), ("showAnythingWaiting", waits)] {
+            for shown in ["frontPageLeftAtDeploy != nil", "versionsKept != nil", "anotherProgramsChange != nil"] {
+                XCTAssertTrue(question.contains("|| " + shown), name + " does not ask: " + shown)
+            }
+        }
+    }
+
+    /// The hide was undone before the message could be said: the front page
+    /// shows the right class again, so nothing is said, then or later.
+    func testAFrontPageLeftAtDeployIsNotSaidOnceTheHideIsUndone() async throws {
+        let left: LeftAtDeploy = try await aFrontPageLeftAtDeploy()
+        let shown: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: left.workspace, previewRunner: ScriptRunner()))
+        await shown.settle()
+        try left.hiddenPageBefore.write(to: left.hiddenPage)
+        left.run.isPreparing = false
+        left.run.noteTheDeployIsOver()
+        let looked: Bool = await until(shown) { return left.run.frontPageLeftBehind == nil }
+        XCTAssertTrue(looked, "still kept, though it is no longer true")
+        await shown.settle()
+        XCTAssertNil(shown.sheet?.attachedSheet, "said, though the hide was undone")
+    }
+
+    /// The front page could not be read as the deploy ended: the message is
+    /// kept, and said when the window next comes to the front.
+    func testAFrontPageThatCannotBeReadIsSaidWhenTheWindowComesToTheFront() async throws {
+        let left: LeftAtDeploy = try await aFrontPageLeftAtDeploy()
+        let shown: SheetHost = try await aDeployEndsWithAFrontPageThatCannotBeRead(left)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: left.frontPage.path)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: shown.window)
+        _ = try await alert(over: shown, "the window in front again")
+        XCTAssertNil(left.run.frontPageToShow, "it would be said twice")
+    }
+
+    /// The same, said when the section is next shown.
+    func testAFrontPageThatCannotBeReadIsSaidWhenTheSectionIsShownAgain() async throws {
+        let left: LeftAtDeploy = try await aFrontPageLeftAtDeploy()
+        let first: SheetHost = try await aDeployEndsWithAFrontPageThatCannotBeRead(left)
+        first.close()
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: left.frontPage.path)
+        let again: SheetHost = host(CourseFolderNotOpenedTests.Page(workspace: left.workspace, previewRunner: ScriptRunner()))
+        _ = try await alert(over: again, "the section shown again")
+        XCTAssertNil(left.run.frontPageToShow, "it would be said twice")
+    }
+
     /// Another change still being made: its own sentence is the title, and
     /// nothing says that nothing was changed.
     func testAnotherChangeIsSaidByTheAlertToo() async throws {
@@ -524,6 +771,54 @@ final class StoppedChangeAlertTests: XCTestCase {
         let triedAgain: Bool = await until(shown) { return presses.tries == 1 }
         XCTAssertTrue(triedAgain, "Return did not try again")
         try pressEscape(in: try await alert(over: shown, "Add Class's second stop"))
+        let left: Bool = await until(shown) { return presses.leaves == 1 && shown.sheet == nil }
+        XCTAssertTrue(left, "Escape did not leave")
+    }
+
+    /// Another change still being made stops Add Class (ruling 223.10): its
+    /// sentence, the wait and nothing else; the choice is behind the alert
+    /// after Try Again too, and Escape leaves.
+    func testAddClassKeepsItsChoiceWhenAnotherChangeStopsIt() async throws {
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .addClass, course: try made().course, sectionNumber: 1, title: "Add Class", item: .addClass
+        )
+        model.way = .inANewUnit
+        let sentence: String = "The class could not be added because another change to ICS3U is still being made."
+        let stopped: SaveThatStopped = try XCTUnwrap(SaveThatStopped.from(
+            JournaledStepError.anotherChangeIsUnderWay, change: .added(count: 1), course: "ICS3U",
+            workingFolder: URL(fileURLWithPath: "/")
+        ))
+        let presses: Presses = Presses()
+        let shown: SheetHost = host(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+                presses.leaves += 1
+                presses.closeTheSheet()
+            },
+            tryAgain: {
+                presses.tries += 1
+                model.show(finished: StoppedChangeAlertTests.stopped(outcome: stopped))
+            }
+        ))
+        presses.closeTheSheet = { shown.presentation.isShown = false }
+        model.stage = .working
+        model.show(finished: StoppedChangeAlertTests.stopped(outcome: stopped))
+        let first: NSWindow = try await alert(over: shown, "Add Class")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Cancel": "\u{1b}", "Try Again": "\r"])
+        let words: [String] = StoppedChangeAlertTests.words(in: first)
+        XCTAssertTrue(words.contains(sentence), "\(words)")
+        XCTAssertTrue(words.contains(RefusedForAnotherChange.waitAMoment), "\(words)")
+        XCTAssertFalse(words.joined().contains("Nothing was changed."), "\(words)")
+        XCTAssertFalse(words.joined().contains("was not added"), "\(words)")
+        XCTAssertEqual(model.stage, .choosing)
+        try pressReturn(in: first)
+        let triedAgain: Bool = await until(shown) { return presses.tries == 1 }
+        XCTAssertTrue(triedAgain, "Return did not try again")
+        let second: NSWindow = try await alert(over: shown, "Add Class's second stop")
+        XCTAssertEqual(model.way, .inANewUnit, "the choice is not behind the alert")
+        try pressEscape(in: second)
         let left: Bool = await until(shown) { return presses.leaves == 1 && shown.sheet == nil }
         XCTAssertTrue(left, "Escape did not leave")
     }

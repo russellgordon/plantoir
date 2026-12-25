@@ -1542,7 +1542,7 @@ public sealed partial class AssistWorkspace
 
         string indexPath = SectionIndex.PathFor(course, section);
         string indexText;
-        try { indexText = ReadPlanned(indexPath); }
+        try { indexText = ReadTheFrontPage(indexPath); }
         catch { return null; }
 
         var pointer = PointerFor(course, section, newest);
@@ -2195,11 +2195,18 @@ public sealed partial class AssistWorkspace
             $"{PublishPlan.WhatYouDid(publishing: !plan.Hiding)} " +
             $"{Humanize((labelled.Count > 0 ? labelled : plan.Named.ToList()).Select(p => "“" + p.Title + "”"))} " +
             $"in {course.Code} Section {section}");
+        recording.IsAbout(course.Code, section);
 
         var changed = new List<string>();
         // The pages the teacher named, for the answer that counts them (ruling 223.13).
         var named = new HashSet<string>(plan.Named.Select(p => p.RelativePath), StringComparer.OrdinalIgnoreCase);
         int namedPagesChanged = 0;
+        // How the front page followed, on every answer below (#1175).
+        FrontPageStillShows? behind = null;
+        // One page alone that another program saved at that moment, once the step is made (ruling 223.7).
+        AnotherProgramChangedAPage? raced = null;
+        string? frontPageShows = null;
+        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced };
         var declined = plan.CannotBeAddedTo.Select(p => p.DisplayTitle).ToList();
         // ONE step for the whole action, made once through the door (#899
         // W7a): every page planned first, nothing written until the step is
@@ -2264,6 +2271,9 @@ public sealed partial class AssistWorkspace
             bool makesAStep = step.ChangesAnything;
             MakeTheUndoStep(step, tryingAgain: true);
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
+            // Said of pages that were moved, never of a call that moved none.
+            (behind, frontPageShows) = TheFrontPageAfterTheStep(
+                changed.Count == 0 ? null : new FrontPageStillShows.After(plan.Hiding, IsSeveral: changed.Count != 1), course, section);
             if (changed.Count > 0)
                 progress?.Report($"Changed {changed.Count} page{(changed.Count == 1 ? "" : "s")}.");
             NoteSettingsLeftAsTheyWere(act, declined.Count, course.Code, section);
@@ -2284,7 +2294,7 @@ public sealed partial class AssistWorkspace
         }
 
         // One page alone that another program saved at that moment: made, and said (ruling 223.7).
-        AnotherProgramChangedAPage? raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishes: !plan.Hiding) : null;
+        raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishes: !plan.Hiding) : null;
 
         // Publishing AND hiding build a PREVIEW, and stop there (#479).
         //
@@ -2321,8 +2331,8 @@ public sealed partial class AssistWorkspace
         // So when told not to build, this returns the plain summary and
         // leaves the one visible build to the app.
         if (!preview)
-            return new AssistResult(true, Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined), backup)
-                { NamedPagesChanged = namedPagesChanged, AnotherProgramChangedAPage = raced };
+            return Said(new AssistResult(true, Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined), backup)
+                { NamedPagesChanged = namedPagesChanged });
 
         // The entry is closed, so the next change need not wait for this build (#1096).
         TurnOfTheCall?.TheEntryIsClosed();
@@ -2335,9 +2345,9 @@ public sealed partial class AssistWorkspace
         var (claim, note) = ClaimTheRebuildAfterAWrite(course, section);
         using var claimHeld = claim;
         if (claim is null)
-            return new AssistResult(true,
+            return Said(new AssistResult(true,
                 Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined) + " " + note,
-                backup) { NamedPagesChanged = namedPagesChanged, AnotherProgramChangedAPage = raced };
+                backup) { NamedPagesChanged = namedPagesChanged });
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
         string declinedTail = declined.Count > 0 ? " " + SettingsCannotBeAddedTo(declined) : "";
@@ -2345,19 +2355,19 @@ public sealed partial class AssistWorkspace
         // exit 3 under --non-interactive): said as that, as RebuildPreview
         // and Deploy say it, never as a broken build.
         if (build.NeededAnAnswer)
-            return new AssistResult(false,
+            return Said(new AssistResult(false,
                 $"{WhatSurvived(changed)}. {AssistWording.PreviewBuildNeedsAnAnswer(course.Code, section.ToString(System.Globalization.CultureInfo.InvariantCulture))}" +
-                declinedTail, backup) { AnotherProgramChangedAPage = raced };
+                declinedTail, backup));
         if (!build.Succeeded)
-            return new AssistResult(false,
+            return Said(new AssistResult(false,
                 // One clean sentence, never the raw log, and no pointer at a
                 // window this caller does not have (#481); the reason when
                 // the output has one, the launcher's own line among them
                 // when the section is being deployed (#471).
-                $"{WhatSurvived(changed)}. {PreviewDidNotBuildHere(course, section, build)}" + declinedTail, backup) { AnotherProgramChangedAPage = raced };
+                $"{WhatSurvived(changed)}. {PreviewDidNotBuildHere(course, section, build)}" + declinedTail, backup));
 
-        return new AssistResult(true, Summary(changed, previewed: true, course.Code, section, plan.Hiding, declined), backup)
-            { NamedPagesChanged = namedPagesChanged, AnotherProgramChangedAPage = raced };
+        return Said(new AssistResult(true, Summary(changed, previewed: true, course.Code, section, plan.Hiding, declined), backup)
+            { NamedPagesChanged = namedPagesChanged });
     }
 
     /// <summary>
@@ -2439,7 +2449,7 @@ public sealed partial class AssistWorkspace
                 PlanText: null,
                 Summary: null,
                 AlreadyDoneSentence: already,
-                ErrorMessage: null);
+                ErrorMessage: null) { EverythingIsAsAsked = true };
         }
 
         string number = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -2521,7 +2531,13 @@ public sealed partial class AssistWorkspace
         string done = publishing ? "published" : "hidden";
         using var recording = UndoHistory.Record(_undo,
             $"{PublishPlan.WhatYouDid(publishing)} {course.Configuration.UnitWord} {unit} in {course.Code} Section {section}");
+        recording.IsAbout(course.Code, section);
 
+        // How the front page followed, on every answer below (#1175).
+        FrontPageStillShows? behind = null;
+        // One page alone that another program saved at that moment, once the step is made (ruling 223.7).
+        AnotherProgramChangedAPage? raced = null;
+        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, AnotherProgramChangedAPage = raced };
         bool changedAnything;
         var changed = new List<string>();
         var declined = new List<string>();
@@ -2594,6 +2610,8 @@ public sealed partial class AssistWorkspace
             bool makesAStep = step.ChangesAnything;
             changedAnything = MakeTheUndoStep(step, tryingAgain: true);
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
+            if (changed.Count > 0)
+                (behind, _) = TheFrontPageAfterTheStep(new FrontPageStillShows.After(Hidden: !publishing, IsSeveral: changed.Count != 1), course, section);
             recording.Done();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -2625,17 +2643,21 @@ public sealed partial class AssistWorkspace
             string already = declinedSentence ?? (publishing
                 ? AssistWording.UnitAlreadyPublished(course.Configuration.UnitWord, unit)
                 : AssistWording.UnitAlreadyHidden(course.Configuration.UnitWord, unit));
-            return new AssistResult(true, already, backup);
+            return new AssistResult(true, already, backup)
+            {
+                EverythingWasAsAsked = declinedSentence is null
+                    ? new FrontPageStillShows.After(Hidden: !publishing, IsSeveral: unitPages.Count != 1) : null,
+            };
         }
 
         // As in Apply: the rest of the unit was right already, and one page of it was saved by another program too (ruling 223.7).
-        AnotherProgramChangedAPage? raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishing) : null;
+        raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishing) : null;
 
         string summary = $"{course.Configuration.UnitWord} {unit} was {done}." +
                          (declinedSentence is null ? "" : " " + declinedSentence);
 
         if (!preview)
-            return new AssistResult(true, summary, backup) { AnotherProgramChangedAPage = raced };
+            return Said(new AssistResult(true, summary, backup));
 
         // As in Apply: the next change need not wait for this build (#1096).
         TurnOfTheCall?.TheEntryIsClosed();
@@ -2644,16 +2666,16 @@ public sealed partial class AssistWorkspace
         var (claim, note) = ClaimTheRebuildAfterAWrite(course, section);
         using var claimHeld = claim;
         if (claim is null)
-            return new AssistResult(true, summary + " " + note, backup) { AnotherProgramChangedAPage = raced };
+            return Said(new AssistResult(true, summary + " " + note, backup));
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
-        if (build.Succeeded) return new AssistResult(true, summary, backup) { AnotherProgramChangedAPage = raced };
+        if (build.Succeeded) return Said(new AssistResult(true, summary, backup));
         // As in Apply: a question (#478), then one clean sentence (#481, #471).
         if (build.NeededAnAnswer)
-            return new AssistResult(false,
+            return Said(new AssistResult(false,
                 $"{summary} {AssistWording.PreviewBuildNeedsAnAnswer(course.Code, section.ToString(System.Globalization.CultureInfo.InvariantCulture))}",
-                backup) { AnotherProgramChangedAPage = raced };
-        return new AssistResult(false, $"{summary} {PreviewDidNotBuildHere(course, section, build)}", backup) { AnotherProgramChangedAPage = raced };
+                backup));
+        return Said(new AssistResult(false, $"{summary} {PreviewDidNotBuildHere(course, section, build)}", backup));
     }
 
     /// <summary>
@@ -2705,17 +2727,26 @@ public sealed partial class AssistWorkspace
     /// as the frontmatter ones: change the one line, leave every other byte
     /// alone. The teacher may have this file open in Obsidian.
     /// </summary>
-    private void ApplyIndexChange(IndexChange index, string tail)
+    /// <returns>Whether it was written, had nothing to change, or was refused (#1175): falling behind never fails the publish.</returns>
+    private FrontPageFollowing ApplyIndexChange(IndexChange index, string tail)
     {
+        string path, text;
+        string? withDate;
         try
         {
-            string path = PagePaths.ResolveInside(_folder, index.RelativePath);
-            string text = File.ReadAllText(path);
-            if (index.Pointer is null
-                || SectionIndex.PointedAndDated(text, index.Pointer, index.ToDate, tail) is not { } withDate) return;
-            Save(path, withDate);
+            path = PagePaths.ResolveInside(_folder, index.RelativePath);
+            text = ReadTheFrontPage(path);
+            withDate = index.Pointer is null ? null : SectionIndex.PointedAndDated(text, index.Pointer, index.ToDate, tail);
         }
-        catch { /* the front page falling behind must not fail the publish */ }
+        catch { return new FrontPageFollowing.NothingToChange(); }
+        if (withDate is null || withDate == text) return new FrontPageFollowing.NothingToChange();
+        try { Save(path, withDate); }
+        catch (Exception error)
+        {
+            _undo?.Wrote(path, text);   // as it still is: no part of today's undo
+            return new FrontPageFollowing.Refused(IsStoppedByBeingReadOnly(error, path), ClassShownInstead(index));
+        }
+        return new FrontPageFollowing.Changed(path, text, withDate);
     }
 
     /// <summary>
@@ -4247,16 +4278,17 @@ public sealed partial class AssistWorkspace
             // ruling 223.8), a rollover's apart: that names each kept file.
             // An AssistRefusal, so re_date_classes and
             // roll_over_section both ANSWER it, each through its own catch.
-            // Re-date refused for another change: Round 27 item 2's two
-            // paragraphs, the course's own class word (#899 Win-36).
-            if (error is UndoStepAnotherChangeException another && !isARollover)
-                throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
             // Every page put back: the classes' dates are as they were (#1068).
             if (!isARollover)
-                throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.ReDated(), course);
+                throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.ReDated(section), course);
             // A rollover puts its bring-in back first (#949 S7b3b).
             throw RefusalForARolloverThatStopped(error, PartWayWhat.TheSectionsClassDates, course.Code, section, released, plan.Changing);
         }
+
+        // Said of pages whose dates were written, as a publish says it. Before
+        // today's undo closes, so a page let go meanwhile is one of its files (#1175).
+        var (behind, _) = TheFrontPageAfterTheStep(
+            isARollover || classesGivenADate + materialsGivenADate > 0 ? AReDateOf(course, isARollover) : null, course, section);
 
         // Onto a new website from the window, today's undo keeps the mac's
         // TWO entries, in its order: the re-date's, then the website's own
@@ -4297,6 +4329,7 @@ public sealed partial class AssistWorkspace
         return new AssistResult(true, detail, backup)
         {
             ForTheTeacher = noun == ClassNoun.Meeting ? teacherSummary : null,
+            FrontPageStillShows = behind,
         };
     }
 
@@ -4492,20 +4525,48 @@ public sealed partial class AssistWorkspace
     /// <remarks>
     /// Try Again after a change that was put back (<see cref="IsTryingAgain"/>,
     /// #1068) uses the copy that attempt saved: it still holds the course as it
-    /// is, so none is added. A copy that has gone is saved again.
+    /// is, so none is added. A copy that has gone is saved again. One stopped by
+    /// another change does not hold that change
+    /// (<see cref="TheStoppedCopyMissesAChange"/>), so a new one is saved in its
+    /// place, and it is remembered until then, for a new one that cannot be saved.
     /// </remarks>
     private string MenuCopy(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
     {
+        string? replaced = null;
         if (IsTryingAgain && _copyOfTheLastMenuChange is { } last && last.CourseCode == course.Code && File.Exists(last.Path))
-            return last.Path;
-        _copyOfTheLastMenuChange = null;
-        string made = MenuBackup(course, sectionNumber, menu);
-        _copyOfTheLastMenuChange = (course.Code, made);
+        {
+            if (!last.MissesAChange) return last.Path;
+            replaced = last.Path;
+        }
+        else _copyOfTheLastMenuChange = null;
+        string made = MenuBackup(course, sectionNumber, menu, replaced);
+        _copyOfTheLastMenuChange = (course.Code, made, false);
+        // The menus' server deletes no backup: its answer names this one, and the app does.
+        if (replaced is not null && BackupSpaceKeeper.ServesAnAssistant) Volatile.Write(ref _copyTheAppIsToRemove, replaced);
         return made;
     }
 
-    /// <summary>The copy the last change from a menu or the links checklist saved, which its Try Again uses.</summary>
-    private (string CourseCode, string Path)? _copyOfTheLastMenuChange;
+    /// <summary>
+    /// The copy the last change from a menu or the links checklist saved, which
+    /// its Try Again uses, or replaces when it was saved before another change finished.
+    /// </summary>
+    private (string CourseCode, string Path, bool MissesAChange)? _copyOfTheLastMenuChange;
+
+    /// <summary>A copy a new one took the place of, until an answer has named it.</summary>
+    private string? _copyTheAppIsToRemove;
+
+    /// <summary>The copy a new one took the place of, for the answer's <c>_meta</c> (<see cref="AssistToolAnswer.ReplacedCopyKey"/>); once.</summary>
+    public string? TakeTheCopyTheAppIsToRemove() => Interlocked.Exchange(ref _copyTheAppIsToRemove, null);
+
+    /// <summary>
+    /// Another change stopped the change that saved the last copy, so that copy
+    /// does not hold the other one (<c>theCopyOfTheCourse</c>): Try Again saves a
+    /// new one in its place.
+    /// </summary>
+    public void TheStoppedCopyMissesAChange()
+    {
+        if (_copyOfTheLastMenuChange is { } last) _copyOfTheLastMenuChange = (last.CourseCode, last.Path, true);
+    }
 
     /// <summary>
     /// Whether the running change is a Try Again of the one just put back
@@ -4528,8 +4589,31 @@ public sealed partial class AssistWorkspace
     /// <summary>The key in a tools/call request's <c>_meta</c> that says it is a Try Again: "yes".</summary>
     public const string TryingAgainMetaKey = "plantoirTryingAgain";
 
+    /// <summary><see cref="TryingAgainMetaKey"/>'s value for a Try Again that uses the copy the stopped change saved.</summary>
+    public const string TryingAgainWithItsCopy = "yes";
+
+    /// <summary><see cref="TryingAgainMetaKey"/>'s value after another change stopped it: a new copy takes the place of the one saved.</summary>
+    public const string TryingAgainWithANewCopy = "newCopy";
+
+    /// <summary>
+    /// On the menu's server: whether the running hide is of the classes a
+    /// teacher unticked at Deploy, so that what could not be hidden is called
+    /// that, never the pages ticked (ruling 226.1). From the call's
+    /// <c>_meta</c> (<see cref="UntickedAtDeployMetaKey"/>), set for one call.
+    /// </summary>
+    public bool HidesWhatWasUntickedAtDeploy
+    {
+        get => _hidesWhatWasUntickedAtDeployHere.Value;
+        set => _hidesWhatWasUntickedAtDeployHere.Value = value;
+    }
+
+    private readonly AsyncLocal<bool> _hidesWhatWasUntickedAtDeployHere = new();
+
+    /// <summary>The key in a tools/call request's <c>_meta</c> that says it hides the classes unticked at Deploy: "yes".</summary>
+    public const string UntickedAtDeployMetaKey = "plantoirUntickedAtDeploy";
+
     /// <summary>The same copy, named for <paramref name="menu"/>: the links checklist's Publish names the Section menu, as the mac's does (#1079).</summary>
-    internal string MenuBackup(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
+    internal string MenuBackup(Course course, int sectionNumber, SubjectMenuLayout.Menu menu, string? replacing = null)
     {
         using var copying = WorkLease.Take(_folder, course.Code, WorkLease.Copying);
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -4537,7 +4621,7 @@ public sealed partial class AssistWorkspace
         try
         {
             made = CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder),
-                                               new BackupOccasion.Menu(sectionNumber, menu));
+                                               new BackupOccasion.Menu(sectionNumber, menu), replacing);
         }
         catch (Exception error)
         {
@@ -5312,10 +5396,7 @@ public sealed partial class AssistWorkspace
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // All or none, or only some of it made and not put back (#1068, ruling 223.8).
-            // Refused for another change: Round 27 item 2's two paragraphs (#899 Win-36).
-            if (error is UndoStepAnotherChangeException another)
-                throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.MakeRoomForClasses(nouns, section, course.Code, another.ListIsBusy));
-            throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.MadeRoom(), course);
+            throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.MadeRoom(section), course);
         }
         return room.Reply(this, plan, course, section, backup);
     }
@@ -6073,15 +6154,6 @@ public sealed partial class AssistWorkspace
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // All or none, or only some of it made and not put back (#1068, ruling 223.8).
-            // Refused for another change: Add Class's own ruled sentence, the
-            // model reading the class form, the teacher the course's own word.
-            if (error is UndoStepAnotherChangeException another)
-            {
-                string forTheModel = RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, course.Code, another.ListIsBusy));
-                string forTheTeacher = RefusedForAnotherChange.Said(
-                    RefusedForAnotherChange.AddClass(course.Configuration.ClassNoun, course.Code, another.ListIsBusy));
-                throw new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
-            }
             throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.Added(plan.Classes.Count), course);
         }
         recording.Done();
@@ -6340,18 +6412,6 @@ public sealed partial class AssistWorkspace
 
     /// <summary>A step for one daily action, made by this workspace's surface (#899 W7a): <c>madeBy</c> is <c>menu</c>, <c>builtInAssistant:&lt;id&gt;</c> or <c>outsideAssistant::&lt;id&gt;</c>.</summary>
     /// <param name="madeBy">Who makes it when that is not this workspace's surface: <c>sheet</c> for a sheet's own button (#899 W7b2-5, the start of the year's Go, as the mac's <c>UndoStepMaker.sheet</c>).</param>
-    /// <summary>
-    /// A refusal for another change still being made (#899 Win-36): the
-    /// sentence in the class form for the model, and in the course's own class
-    /// word for the teacher, each followed by <c>waitAMoment</c>.
-    /// </summary>
-    private static AssistRefusal RefusedForAnotherChangeOf(Course course, Func<string, string> sentence)
-    {
-        string forTheModel = RefusedForAnotherChange.Said(sentence("classes"));
-        string forTheTeacher = RefusedForAnotherChange.Said(sentence(course.Configuration.ClassNoun == ClassNoun.Meeting ? "meetings" : "classes"));
-        return new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
-    }
-
     internal UndoActionStep NewUndoStep(string actionKey, string courseCode, int section, string? madeBy = null)
     {
         UndoForThisProcess? list = UndoList;
@@ -6677,6 +6737,15 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
     /// </summary>
     public int NamedPagesChanged { get; init; }
 
+    /// <summary>The pages were moved and the front page could not follow (#1175); null when it did.</summary>
+    public FrontPageStillShows? FrontPageStillShows { get; init; }
+
+    /// <summary>The class the front page's own line names once a publish or hide is done, read from the page; null when it names none.</summary>
+    public string? FrontPageShows { get; init; }
+
+    /// <summary>Every page of a whole unit was as asked already: what was asked, for a front page left behind earlier (#1175). Null for any other answer.</summary>
+    public FrontPageStillShows.After? EverythingWasAsAsked { get; init; }
+
     /// <summary>One page published or hidden while another program saved it (ruling 223.7); null otherwise. Its caller says it.</summary>
     public AnotherProgramChangedAPage? AnotherProgramChangedAPage { get; init; }
 }
@@ -6739,5 +6808,9 @@ public sealed record WholeUnitPlanResult(
     string? PlanText,
     string? Summary,
     string? AlreadyDoneSentence,
-    string? ErrorMessage);
+    string? ErrorMessage)
+{
+    /// <summary>With <see cref="AlreadyDoneSentence"/>: every page is as asked, rather than one whose settings could not be added to.</summary>
+    public bool EverythingIsAsAsked { get; init; }
+}
 

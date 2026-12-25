@@ -215,6 +215,10 @@ final class SectionVerbSheetModel: Identifiable {
     var laterTicked: Set<String> = []
     var nextClassDay: String = ""
 
+    /// The day the question was put, which decides it to the end: a Try Again
+    /// after midnight is still about the classes listed then.
+    var dayAsked: CalendarDay = CalendarDay.today()
+
     /// The plan's card, or the tool's answer.
     var body: String = ""
 
@@ -235,6 +239,11 @@ final class SectionVerbSheetModel: Identifiable {
     /// A change of several pages that could not be saved, with every page put
     /// back (#1068): the alert over the sheet then offers Try Again.
     var saveStopped: SaveThatStopped?
+
+    /// Whether another change still being made is what stopped this sheet's
+    /// change last: the copy it saved is then replaced by the next one, a
+    /// changed plan shown first or not (`theCopyOfTheCourse`).
+    var wasStoppedForAnotherChange: Bool = false
 
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
@@ -1127,29 +1136,30 @@ struct SectionVerbSheet: View {
             .presentationSizing(.fitted)
             .stoppedChangeAlert(
                 model.stoppedChange,
-                leave: {
-                    if model.stoppedChange?.closesItsSheet == false {
-                        model.letGoOfTheStop()
-                    } else {
-                        cancel()
-                    }
-                },
+                leave: leaveTheStop,
                 tryAgain: tryAgain,
                 settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
                     settle(left, wish)
                 }
             )
             // The table of pages left part way, gone without an answer, is
-            // Not Now.
+            // Not Now. #475's question at Deploy, gone without one — the
+            // window closed under it, say — is a Cancel: nothing deploys.
             .modifier(ToldWhenItsSheetGoes(model: model))
-            // #475's question at Deploy, gone without an answer — the window
-            // closed under it, say — is a Cancel: nothing deploys.
-            .onDisappear {
-                if model.kind == .laterClassesAtDeploy {
-                    model.answerAtDeploy?(.cancelled)
-                }
-            }
         }
+    }
+
+    // MARK: - Functions
+
+    /// The alert's Cancel, Done or Not Now closes the sheet with it, except
+    /// where the change was made and its answer is there to be read: Done on
+    /// a front page left behind, or one page another program saved as well.
+    private func leaveTheStop() {
+        if model.stoppedChange?.closesItsSheet == false {
+            model.letGoOfTheStop()
+            return
+        }
+        cancel()
     }
 
     // MARK: - Parts

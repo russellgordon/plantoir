@@ -96,7 +96,12 @@ final class SectionVerbs {
     /// The plan twin's answer: what the change WOULD do, with nothing
     /// written — the sheet's plan: `planTable` for the three page plans
     /// (#524), the card's text, `forTheCard`, for the rest.
-    func plan(_ call: AssistToolCall) async -> AssistToolOutcome {
+    /// `isTryingAgain` is the plan Try Again makes first (#1068).
+    func plan(_ call: AssistToolCall, isTryingAgain: Bool = false) async -> AssistToolOutcome {
+        toolRunner.isTryingAgain = isTryingAgain
+        defer {
+            toolRunner.isTryingAgain = false
+        }
         return await toolRunner.run(call: call)
     }
 
@@ -107,7 +112,8 @@ final class SectionVerbs {
     /// ticked" — and never a page's title.
     ///
     /// `isTryingAgain` is Try Again after a change that was put back, with
-    /// the plan the teacher already read (#1068): it uses that attempt's copy.
+    /// the plan the teacher already read, or after another change stopped it
+    /// (#1068): it uses that attempt's copy, or saves one in its place.
     func perform(
         _ call: AssistToolCall,
         item: SubjectMenuRules.Item,
@@ -158,6 +164,36 @@ final class SectionVerbs {
         SectionVerbs.noteRan(item, ending: ending, counts: counts, courseCode: courseCode, sectionNumber: sectionNumber,
                              noun: toolRunner.classNoun(ofCourse: courseCode))
         return outcome
+    }
+
+    /// Try Again on a front page that could not follow a publish or a hide
+    /// (#1175), with the claim on the section held as `perform` holds it.
+    /// Nil once the front page is right.
+    func tryTheFrontPageAgain(
+        _ behind: FrontPageStillShows, item: SubjectMenuRules.Item
+    ) async -> FrontPageStillShows? {
+        running = item
+        SectionMenuActivity.begin(
+            folderPath: folderPath, courseCode: behind.courseCode, sectionNumber: behind.sectionNumber
+        )
+        let writesBefore: Int = toolRunner.writesWithNoNewUndoEntry
+        let stillBehind: FrontPageStillShows? = await toolRunner.tryTheFrontPageAgain(behind)
+        let ending: String = toolRunner.writesWithNoNewUndoEntry == writesBefore ? "changed nothing" : "carried out"
+        SectionMenuActivity.end(
+            folderPath: folderPath, courseCode: behind.courseCode, sectionNumber: behind.sectionNumber
+        )
+        running = nil
+        SectionVerbs.noteRan(item, ending: ending, counts: "the front page only", courseCode: behind.courseCode,
+                             sectionNumber: behind.sectionNumber,
+                             noun: toolRunner.classNoun(ofCourse: behind.courseCode))
+        return stillBehind
+    }
+
+    /// How the front page followed Get Ready, whose sheet runs apart from
+    /// these commands: left behind, or nil once it is right. The window's
+    /// next command then tries it, as after any other of them (#1175).
+    func rememberTheFrontPage(leftBehind behind: FrontPageStillShows?, forSection sectionNumber: Int, in course: Course) {
+        toolRunner.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
     }
 
     /// A plan the teacher cancelled, or a sheet closed before anything ran.
