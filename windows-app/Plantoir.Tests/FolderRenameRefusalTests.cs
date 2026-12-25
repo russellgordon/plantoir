@@ -29,7 +29,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
     /// </summary>
     private static readonly (string File, string Method, string Call, string Before)[] EntryPoints =
     [
-        ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog(", One, "IsPreviewingOrPublishing("),
+        ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task<bool> SaidWhyItCannotBeRenamedNow(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenAddSectionDialog(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task Remove(", One, "new ContentDialog"),
         // Both of its questions are made by the shared FactsQuestionDialog; the zip is read for the first of them

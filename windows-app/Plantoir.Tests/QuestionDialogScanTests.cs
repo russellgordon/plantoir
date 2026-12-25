@@ -305,10 +305,10 @@ public class QuestionDialogScanTests
         ["codexDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["copilotDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["reviseWithCannotStart"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
-        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),   // with Try Again it is drawn by AskToTryAgain, as earlierRestoreNotTidied is (#1031, rulings 227.6 and 227.7)
         ["referenceGroupsNotChanged"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
-        ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
-        ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
+        ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "private async Task<CourseRenameStopped?> RenameTheCourse("),
+        ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "private async Task<CourseRenameStopped?> RenameTheCourse("),
         ["folderCouldNotBeOpened"] = ("MainWindow.Menus.cs", "private async Task OpenRecentChosen("),   // Open Recent; a folder outside the home folder is the mac's alone
         ["coursePagesAreLocked"] = ("Views/SidebarPane.Reference.cs", "private async Task OpenReferenceInObsidian("),
         ["obsidianAddOnsOffer"] = ("Views/ObsidianWorld.cs", "AskOfferAsync(ObsidianAddOnsRequest request)"),

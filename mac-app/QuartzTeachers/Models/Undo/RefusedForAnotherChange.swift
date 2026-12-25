@@ -68,7 +68,7 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
         return firstParagraph + "\n\n" + waitAMoment
     }
 
-    /// How every first paragraph but New Course's ends: naming the course
+    /// How every first paragraph but New Course's and Rename Course's ends: naming the course
     /// when the other change is to it, naming none when the list was busy
     /// (`endingForTheCourse`, `endingWhenTheListIsBusy`).
     static func ending(course: String, listIsBusy: Bool) -> String {
@@ -103,8 +103,13 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
         return "\(course) could not be restored " + ending(course: course, listIsBusy: listIsBusy)
     }
 
+    /// Only the reason, since the title above it has said what could not be
+    /// done (ruling 227.6; `renameCourse`, `renameCourseWhenTheListIsBusy`).
     static func renameCourse(course: String, listIsBusy: Bool) -> String {
-        return "\(course) could not be renamed " + ending(course: course, listIsBusy: listIsBusy)
+        if listIsBusy {
+            return "Another change is still being made."
+        }
+        return "Another change to \(course) is still being made."
     }
 
     static func removeCourse(course: String, listIsBusy: Bool) -> String {

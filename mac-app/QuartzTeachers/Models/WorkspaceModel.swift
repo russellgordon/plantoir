@@ -783,6 +783,11 @@ class WorkspaceModel {
     /// this course's vault is open in it right now.
     var obsidianRenameRequest: CourseRenamer.ObsidianRequest?
 
+    /// Which vaults Obsidian has open, asked by a rename. A test gives its
+    /// own answer, so it never depends on the teacher's Obsidian.
+    @ObservationIgnored
+    var lookForOpenVaults: () -> [String] = { () -> [String] in FolderActions.openVaultPathsNow }
+
     /// What a rename that SUCCEEDED has to tell the teacher about — turning
     /// off a scheduled publish, so far. Nil in the ordinary case, which gets
     /// no interruption.
@@ -3602,9 +3607,10 @@ class WorkspaceModel {
         // the grey, since the course rename moves the folder its swaps name.
         if isRenamingItsUnitWord(course.code) {
             renamingCourseCode = nil
-            renameProblem = CourseRenamer.CouldNotRename(course: course, message: RefusedForAnotherChange.said(
-                RefusedForAnotherChange.renameCourse(course: course.displayCode, listIsBusy: false)
-            ))
+            renameProblem = CourseRenamer.CouldNotRename(
+                course: course, requestedCode: requestedCode,
+                stopped: CourseRenameStopped(course: course, cause: .anotherChange(listIsBusy: false))
+            )
             return nil
         }
         // A Claude, Codex or GitHub Copilot session open on the course elsewhere holds it too (#458):
@@ -3624,7 +3630,7 @@ class WorkspaceModel {
         // code changes nothing on disk, so it has nothing to ask about.
         let newCode: String = CourseCodeRule.normalized(requestedCode)
         if !newCode.isEmpty && newCode != course.code {
-            let openVaultPaths: [String] = FolderActions.openVaultPathsNow
+            let openVaultPaths: [String] = lookForOpenVaults()
             if FolderActions.openVaultWouldBeStranded(
                 byMoving: course.directoryURL.path, openVaultPaths: openVaultPaths
             ) {
@@ -3639,8 +3645,28 @@ class WorkspaceModel {
         }
 
         return Task {
-            await performRename(course, to: requestedCode)
+            if let problem = await performRename(course, to: requestedCode) {
+                renameProblem = problem
+            }
         }
+    }
+
+    /// Try Again, on a rename that was stopped: the same rename from the
+    /// start, with the name already typed (ruling 227.6). Whatever can stand
+    /// in its way is looked at again, so Obsidian may be asked about again.
+    @discardableResult
+    func tryTheRenameAgain() -> Task<Void, Never>? {
+        guard let problem = renameProblem, let requestedCode = problem.requestedCode else {
+            return nil
+        }
+        renameProblem = nil
+        // The course as the list has it now, which may have been read again
+        // while the message was up.
+        var course: Course = problem.course
+        for listedCourse in courses where listedCourse.code == problem.course.code {
+            course = listedCourse
+        }
+        return rename(course, to: requestedCode)
     }
 
     /// Why what has been typed into a course's rename field cannot be used,
@@ -3692,14 +3718,20 @@ class WorkspaceModel {
             newPath = coursesDirectoryURL
                 .appendingPathComponent(CourseCodeRule.normalized(request.requestedCode)).path
         }
+        var problem: CourseRenamer.CouldNotRename?
         await WorkspaceModel.closingObsidian(
             from: oldPath,
             after: .movedTo(newPath),
             openVaultPaths: request.openVaultPaths,
             calls: calls
         ) {
-            await performRename(request.course, to: request.requestedCode)
-            return renameProblem == nil && coursesDirectoryURL != nil
+            problem = await performRename(request.course, to: request.requestedCode)
+            return problem == nil && coursesDirectoryURL != nil
+        }
+        // Said once the vaults are open again, so Try Again finds Obsidian as
+        // the teacher had it.
+        if let problem {
+            renameProblem = problem
         }
     }
 
@@ -3809,10 +3841,11 @@ class WorkspaceModel {
     /// on the main actor (#899 pm-5): the field gives way in the same turn
     /// as `CourseRenamer.rename` claims the course, so the line goes from
     /// the field straight to the typed code with its wheel, and back to the
-    /// course under its new code on the rename's own answer.
-    private func performRename(_ course: Course, to requestedCode: String) async {
+    /// course under its new code on the rename's own answer. Answers why it
+    /// could not go ahead, for the caller to say; nil when it did.
+    private func performRename(_ course: Course, to requestedCode: String) async -> CourseRenamer.CouldNotRename? {
         guard let coursesDirectoryURL else {
-            return
+            return nil
         }
         renamingCourseCode = nil
 
@@ -3835,9 +3868,13 @@ class WorkspaceModel {
             }
             reloadCourses()
             renameNotice = CourseRenamer.noticeAfterRenaming(outcome)
+            return nil
+        } catch let stopped as CourseRenameStopped {
+            renamingCourseCode = nil
+            return CourseRenamer.CouldNotRename(course: course, requestedCode: requestedCode, stopped: stopped)
         } catch {
             renamingCourseCode = nil
-            renameProblem = CourseRenamer.CouldNotRename(course: course, message: error.localizedDescription)
+            return CourseRenamer.CouldNotRename(course: course, message: error.localizedDescription)
         }
     }
 

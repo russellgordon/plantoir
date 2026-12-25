@@ -154,12 +154,13 @@ public static class CourseRenamer
     /// <summary>
     /// Rename Course's refusal while the course's Unit word is being renamed
     /// in any window, or null (#949 E7 review, MEDIUM 2): Round 15's
-    /// <c>refusedForAnotherChange.renameCourse</c>, then the wait. Asked at
-    /// the click, before the dialog, and again when the rename begins.
+    /// <c>refusedForAnotherChange.renameCourse</c>, then the wait, with Try
+    /// Again (ruling 227.6). Asked at the click, before the dialog, and again
+    /// when the rename begins.
     /// </summary>
-    public static string? UnitWordRenameRefusal(string workingFolder, string courseCode) =>
+    public static CourseRenameStopped? UnitWordRenameRefusal(string workingFolder, string courseCode) =>
         CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)
-            ? RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameCourse(courseCode, listIsBusy: false))
+            ? new CourseRenameStopped(courseCode, courseCode, CourseRenameCause.AnotherChange)
             : null;
 
     internal static async Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory,
@@ -178,8 +179,7 @@ public static class CourseRenamer
         // MEDIUM 2; the mac's rename, u7-19c, Round 19 number 1): greyed first,
         // refused here when the click beat the grey, since the course rename
         // moves the folder its swaps name.
-        if (UnitWordRenameRefusal(workingFolder, course.Code) is { } unitWord)
-            throw new InvalidOperationException(unitWord);
+        if (UnitWordRenameRefusal(workingFolder, course.Code) is { } unitWord) throw unitWord;
         CourseActivity.CourseRenameClaim claim = CourseActivity.BeginCourseRename(workingFolder, course.Code, newCode)
             ?? throw new InvalidOperationException(CourseActivity.FolderRenameRefusal(workingFolder, course.Code)
                                                    ?? CourseActivity.FolderRenameRefusal(workingFolder, newCode)
@@ -279,7 +279,7 @@ public static class CourseRenamer
         }
         catch (UndoStepRefusedException refused)
         {
-            throw new InvalidOperationException($"The course's folder could not be renamed: {refused.Message}", refused);
+            throw CourseRenameStopped.For(refused, previousCode, course.DirectoryPath);
         }
 
         // `course_code` from the bytes read now, named at its NEW place (the
@@ -347,13 +347,6 @@ public static class CourseRenamer
                 step.ForgetExternal(target);
                 notTurnedOff.Add(target);
             }
-            catch (UndoStepAnotherChangeException another)
-            {
-                // Another change still being made: Rename Course's own two
-                // paragraphs, never the door's clause (#899 Win-36).
-                throw new InvalidOperationException(RefusedForAnotherChange.Said(
-                    RefusedForAnotherChange.RenameCourse(previousCode, another.ListIsBusy)), another);
-            }
             catch (UndoStepStoppedByATestException)
             {
                 // A test's stop is a process that died there: no sentence is made of it.
@@ -361,7 +354,8 @@ public static class CourseRenamer
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                throw new InvalidOperationException($"The course's folder could not be renamed: {ex.Message}", ex);
+                // Another change, a full disk, a folder in use, or any other (rulings 227.6 and 227.7).
+                throw CourseRenameStopped.For(ex, previousCode, course.DirectoryPath);
             }
         }
         course.Configuration.FinishRecord(plannedCode, changeTheCode, newConfigPath);
