@@ -809,6 +809,12 @@ public sealed class FrontPageStillShowsTests : IDisposable
         ReadyFor("reDated");
         string before = File.ReadAllText(FrontPage);
         (string website, string rollover) = rollsOver ? ("same", "yes") : ("", "");
+        if (rollsOver)   // a record to release, so that today's undo keeps two entries
+        {
+            string answered = LinksChecklist.AnsweredPathFor(CourseFolder, 1);
+            Directory.CreateDirectory(Path.GetDirectoryName(answered)!);
+            File.WriteAllText(answered, """{"offered": [], "leftUnticked": []}""");
+        }
         var history = new UndoHistory();
         var tools = new PlantoirTools(Open(AssistSurface.Outside, history));
         ReadOnly(true);
@@ -819,6 +825,24 @@ public sealed class FrontPageStillShowsTests : IDisposable
         await tools.ReDateClasses(Code, 1, website: website, rollover: rollover);
         Assert.Equal(entries, history.Entries.Count);
         Assert.Equal(before, history.Entries[^1].Files[FrontPage].Before);
+    }
+
+    /// <summary>The same for Get Ready. MUST FAIL with the late page not joined.</summary>
+    [Fact]
+    public void TodaysUndoTakesALateFrontPageBackWithGetReady()
+    {
+        ReadyFor("madeReady");
+        string before = File.ReadAllText(FrontPage);
+        var history = new UndoHistory();
+        AssistWorkspace workspace = Open(AssistSurface.Outside, history);
+        ReadOnly(true);
+        for (int time = 1; time <= 2; time++)
+        {
+            workspace.PrepareForStartOfYear(Code, 1, workspace.PlanStartOfYear(Code, 1).Code, StartOfYearAskedFrom.AnOutsideAssistant);
+            ReadOnly(false);
+        }
+        Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage));
+        Assert.Equal(before, Assert.Single(history.Entries).Files[FrontPage].Before);
     }
 
     /// <summary>What crossed from the server naming a change this window does not know, or no course, is nothing: never a publish.</summary>
