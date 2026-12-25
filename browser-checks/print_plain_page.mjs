@@ -38,11 +38,12 @@
 // PLANTOIR_PRINT_CHECK_KEEP=<folder> keeps the PDFs there.
 
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs"
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
 import { plotOnPaper } from "./lib/plot_on_paper.mjs"
+import { endsWith } from "./lib/verdict.mjs"
 
 const [chromePath, pageUrl] = process.argv.slice(2)
 if (!chromePath || !pageUrl) {
@@ -79,22 +80,7 @@ const chrome = spawnBrowser(chromePath, [
   "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] })
 
-function finish(code, message) {
-  console.log(message)
-  chrome.kill()
-  setTimeout(() => {
-    // Chrome may still be letting go of its profile folder: a folder left
-    // behind must never change the verdict.
-    try {
-      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-    } catch (error) {
-      console.log(`(the check's own folder could not be removed: ${error.code ?? error})`)
-    }
-    process.exit(code)
-  }, 300)
-}
-
-const timer = setTimeout(() => finish(1, "FAIL: the plain page was not printed within 300 s"), 300000)
+const finish = endsWith({ browser: chrome, folder: work, ceiling: 300000, late: "the plain page was not printed" })
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 const poppler = (tool, args) => execFileSync(tool, args, { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] })
@@ -334,7 +320,6 @@ async function connect(chunk) {
     const fromDark = await printPlot("from-a-dark-page", false)
     for (const problem of fromDark.read.problems) problems.push(`printed from a dark page: ${problem}`)
     report.plot.fromADarkPage = fromDark.read
-    clearTimeout(timer)
     const good = problems.length === 0
     finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.join("\n  ") + "\n") + JSON.stringify(report))
   }

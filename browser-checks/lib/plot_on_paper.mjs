@@ -46,13 +46,20 @@ export function plotOnPaper(file, folder, dataWord) {
       if (Object.hasOwn(found, match[5])) found[match[5]].push({ sheet: index + 1, left: Number(match[1]), top: Number(match[2]), right: Number(match[3]), bottom: Number(match[4]) })
     }
   })
-  const answer = { sheet: null, problems: [] }
+  // `end` is where the Data line ends and `lastWords` where the sheet's last
+  // line does, its footer aside (the bottom inch), in points from the top.
+  const answer = { sheet: null, end: null, lastWords: null, problems: [] }
   for (const [word, places] of Object.entries(found)) {
     if (places.length !== 1) answer.problems.push(`the plot's “${word}” is on paper ${places.length} times, not once`)
   }
   if (answer.problems.length > 0) return answer
   const [title, foot, data] = [found[TITLE][0], found[FOOT][0], found[dataWord][0]]
   answer.sheet = title.sheet
+  answer.end = data.bottom
+  const sheet = sheets[title.sheet - 1]
+  const floor = Number(/height="([\d.]+)"/.exec(sheet)[1]) - 72
+  answer.lastWords = data.bottom
+  for (const match of sheet.matchAll(/yMax="([\d.-]+)">/g)) if (Number(match[1]) <= floor) answer.lastWords = Math.max(answer.lastWords, Number(match[1]))
   if (foot.sheet !== title.sheet || data.sheet !== title.sheet) {
     answer.problems.push(`the plot is split over sheets: its title on ${title.sheet}, its foot on ${foot.sheet}, its Data line on ${data.sheet}`)
     return answer

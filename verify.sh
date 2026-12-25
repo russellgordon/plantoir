@@ -3444,7 +3444,7 @@ restore_hit_fixture() {
         "$HIT_COURSE/Printable Too Tall.md" "$HIT_COURSE/Printable Folded.md" \
         "$HIT_COURSE/Figures Fixture.md" "$HIT_COURSE/Figures Hidden.md" \
         "$HIT_COURSE/Figures Math Heading.md" "$HIT_COURSE/Figures Exports Heading.md" \
-        "$HIT_COURSE/Plots Fixture.md" "$HIT_COURSE/Plots Hidden.md" \
+        "$HIT_COURSE/Plots Fixture.md" "$HIT_COURSE/Plots Hidden.md" "$HIT_COURSE/Printable Plot.md" \
         "$HIT_COURSE/Investigations/GeoGebra Fixture.md" "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
         "$HIT_COURSE/Investigations/GeoGebra Missing.md" "$HIT_COURSE/Investigations/GeoGebra Hidden.md" \
         "$HIT_COURSE/Discussions/GeoGebra Second.md" "$HIT_COURSE/Discussions/GeoGebra Same Fence.md" \
@@ -4535,6 +4535,14 @@ interval: 10
 
 After it (plantoir-after-mistake).
 PLOTSFIXTURE
+# The handout's own: a printable page that opens with a plot, which print_handout.mjs
+# moves down to the end of a sheet.
+{
+  printf -- '---\ntitle: Printable Plot\nprintable: true\n---\n```plot\ntype: histogram\ntitle: plantoir-plot-title\nxLabel: plantoir-plot-foot\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\n```\n'
+  for number in $(seq 1 60); do
+    printf '\nLine %s after the plot.\n' "$number"
+  done
+} > "$HIT_COURSE/Printable Plot.md"
 printf -- '---\ntitle: Plots Hidden\npublish: false\n---\nA hidden plot (plantoir-plots-hidden-7f3a).\n\n```plot\ntype: dotplot\ntitle: plantoir-plots-hidden-7f3a\n---\n1, 2, 2, 3\n```\n' \
   > "$HIT_COURSE/Plots Hidden.md"
 
@@ -7008,6 +7016,18 @@ if command -v node >/dev/null 2>&1; then
 else
   skip "a browser check ended from outside ends what it started and nothing else: no node on this Mac (browser-checks/lib/test_own_processes.mjs, #906)"
 fi
+# And a check whose browser dies, or never starts, must FAIL by its exit code,
+# which is all this run reads (#1093).
+if node -e 'process.exit(typeof WebSocket === "function" ? 0 : 1)' >/dev/null 2>&1; then
+  if run_check node browser-checks/lib/test_verdict.mjs >/tmp/verify_verdict.log 2>&1; then
+    pass "a browser check whose browser is missing, dies, answers nobody or hangs says FAIL and exits 1 (#1093, browser-checks/lib/test_verdict.mjs)"
+  else
+    fail "a browser check can exit as if it had passed when its browser is no use to it (#1093, browser-checks/lib/test_verdict.mjs)"
+    cat /tmp/verify_verdict.log
+  fi
+else
+  skip "a browser check whose browser dies exits 1: no Node 22 on this Mac (browser-checks/lib/test_verdict.mjs, #1093)"
+fi
 if [[ -z "$PRINT_CHROME" ]]; then
   for candidate in "$HOME"/Library/Caches/Plantoir-dev/browsers/chrome/*/chrome-mac-*/"Google Chrome for Testing.app"/Contents/MacOS/"Google Chrome for Testing"; do
     [[ -x "$candidate" ]] && PRINT_CHROME="$candidate"
@@ -7023,7 +7043,8 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   if run_check node browser-checks/print_handout.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Printable-Fixture.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Not-Opted.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Too-Tall.html" \
-       "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" >/tmp/verify_print_handout.log 2>&1; then
+       "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Plot.html" >/tmp/verify_print_handout.log 2>&1; then
     pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print (#1070); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
   else
     fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499)"

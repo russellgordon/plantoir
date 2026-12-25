@@ -7,11 +7,13 @@
 // engine. What only a browser can say is checked, on verify.sh's Plots Fixture:
 //
 // 1. every plot is on the page with its size and every bar, box, point or dot
-//    it should have, each of which can be seen;
+//    it should have, each of which can be seen and is what a pointer at its
+//    middle meets, so nothing lies over it (but something that lets the
+//    pointer through would not be noticed);
 // 2. COLOURS as the browser works them out, on a light page and on a dark one:
 //    every letter and number stands out from the page by at least 4.5 to 1,
 //    and every bar, box, median, whisker, point and dot, by its fill or its
-//    outline, by at least 3 to 1 (WCAG 2.2, 1.4.3 and 1.4.11). The grid and the axis lines
+//    outline, by at least 3 to 1 (plotFences.look.contrast, from WCAG 2.2). The grid and the axis lines
 //    are measured and reported, not judged: the numbers carry the meaning;
 // 3. no lettering outside its drawing, where the browser would cut it off,
 //    and no two pieces of lettering on top of each other, at a laptop's
@@ -23,7 +25,10 @@
 //    contract's sentence for students once there is one and nothing till then;
 // 6. every request the page made: none to another site but the ones every
 //    page of a site still makes (rendered_rows.json -> thirdPartyHostsToday,
-//    which #566 empties), and none for the plot engine's files.
+//    which #566 empties), and none for the plot engine's files. NOT seen: a
+//    request a worker makes, a WebSocket, and a beacon sent as the page is left.
+//    A plot has no script to make one, and the rendered check's "own host" row
+//    watches the page that holds its plot for the first two.
 //
 // The page is served by site_server.mjs, as a host serves it. Kept OUT of
 // scripts/ for the reason print_handout.mjs is: it needs a browser on the
@@ -33,13 +38,14 @@
 //
 // PLANTOIR_PLOTS_CHECK_KEEP=<folder> keeps a picture of the page in each look.
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { outsidePins } from "./lib/expected_failures.mjs"
 import { spawnBrowser } from "./lib/own_processes.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
+import { endsWith } from "./lib/verdict.mjs"
 
 const [chromePath, siteFolder, pageAddress = "/Plots-Fixture"] = process.argv.slice(2)
 if (!chromePath || !siteFolder) {
@@ -58,16 +64,17 @@ const PLOTS = [
   { title: "Friday’s quiz", marks: { dots: 6 }, rows: 2 },
 ]
 const MISTAKE = "type: histogram\ntitle: A plot with a mistake\ninterval: 10\n---\n12, fifteen, 17"
-const LETTERING = 4.5
-const DRAWING = 3
+// The writer's own floor, not a rule: Apple's least on an iPhone is 11 pt, and
+// a plot's smallest lettering there measures 10.3 px (mac-app/notes/1093-e).
 const SMALLEST = 10
 // A laptop's window and a phone's.
 const LAPTOP = { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false }
 const PHONE = { width: 375, height: 812, deviceScaleFactor: 2, mobile: true }
 const MOST_TABS = 300
 
-const failedPlotWords = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
-  .plotFences.errors.whatStudentsSee.words
+const plotRules = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8")).plotFences
+const failedPlotWords = plotRules.errors.whatStudentsSee.words
+const { lettering: LETTERING, drawing: DRAWING } = plotRules.look.contrast
 const pins = JSON.parse(readFileSync(new URL("rendered_rows.json", import.meta.url), "utf-8")).thirdPartyHostsToday.pinned
 
 const keep = process.env.PLANTOIR_PLOTS_CHECK_KEEP || ""
@@ -83,26 +90,7 @@ const chrome = spawnBrowser(chromePath, [
   "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] })
 
-let finished = false
-function finish(code, message) {
-  if (finished) return
-  finished = true
-  console.log(message)
-  chrome.once("exit", () => {
-    // Chrome may still be letting go of its profile folder: a folder left
-    // behind must never change the verdict.
-    try {
-      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-    } catch (error) {
-      console.log(`(the check's own folder could not be removed: ${error.code ?? error})`)
-    }
-    process.exit(code)
-  })
-  chrome.kill()
-  void server.close()
-}
-// Only for a check that never ends.
-setTimeout(() => finish(1, "FAIL: the plots were not checked within 180 s"), 180000).unref()
+const finish = endsWith({ browser: chrome, folder: work, ceiling: 180000, late: "the plots were not checked", close: () => server.close() })
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 
@@ -161,6 +149,7 @@ const MEASURE = `
   const plots = []
   Array.from(document.querySelectorAll(".center article figure.pl-statplot:not(.pl-figure-failed)")).forEach((figure, index) => {
     const svg = figure.querySelector(":scope > svg")
+    svg.scrollIntoView({ block: "center", behavior: "instant" })
     const details = figure.querySelector("details.pl-statplot-data")
     const table = details ? details.querySelector("table") : null
     const over = background(figure)
@@ -170,13 +159,16 @@ const MEASURE = `
     for (const kind of Object.keys(wanted[index]?.marks ?? {})) {
       const every = Array.from(svg.querySelectorAll("." + kind + "_marks > :is(path, line)"))
       let drawn = 0
+      let covered = null
       for (const mark of every) {
         const size = mark.getBoundingClientRect()
         if (Math.max(size.width, size.height) >= 2) drawn += 1
+        const met = document.elementFromPoint((size.left + size.right) / 2, (size.top + size.bottom) / 2)
+        if (!svg.contains(met)) covered = met ? met.tagName.toLowerCase() + (met.id ? "#" + met.id : "") : "nothing"
       }
       // A box's median lies on the box, not on the page.
       const under = kind === "medians" ? painted(getComputedStyle(svg.querySelector(".boxes_marks > path")).fill, 1, over) : over
-      marks[kind] = { drawn, contrast: least(every, under) }
+      marks[kind] = { drawn, covered, contrast: least(every, under) }
     }
     const letters = Array.from(svg.querySelectorAll("text")).filter((text) => text.textContent.trim() !== "")
     const outside = []
@@ -321,6 +313,7 @@ async function drive(port) {
       if (plot.left < -0.5 || plot.right > wide + 0.5) say(`${name} runs from ${plot.left} to ${plot.right} px on a screen ${wide} px wide`)
       for (const [kind, count] of Object.entries(wanted.marks)) {
         if (plot.marks[kind].drawn !== count) say(`${name} has ${plot.marks[kind].drawn} of its ${count} ${kind} drawn`)
+        else if (plot.marks[kind].covered !== null) say(`${name}: one of its ${kind} is covered by ${plot.marks[kind].covered}`)
         else if (plot.marks[kind].contrast < DRAWING) say(`${name}: one of its ${kind} stands out by only ${plot.marks[kind].contrast} to 1`)
       }
       if (plot.letters === 0) say(`${name} has no lettering`)

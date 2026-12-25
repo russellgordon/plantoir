@@ -821,7 +821,7 @@ ROW_CHECKS.statplot = async ({ page }) => {
   if (!seen) return { fail: "the plot's drawing is not on the page" }
   if (seen.width < 200 || seen.height < 60) return { fail: `the plot has no size to read (${seen.width} by ${seen.height} px)` }
   if (seen.bars !== wanted.bars) return { fail: `${seen.bars} of the plot's ${wanted.bars} bars drawn` }
-  if (seen.faintest < 3) return { fail: `the plot's bars cannot be seen: they stand out from the page by ${seen.faintest} to 1` }
+  if (seen.faintest < CONTRACT.plotFences.look.contrast.drawing) return { fail: `the plot's bars cannot be seen: they stand out from the page by ${seen.faintest} to 1` }
   if (seen.open !== false) return { fail: `the plot's Data line is ${seen.open === null ? "missing" : "open before any press"}` }
   const details = page.locator("figure.pl-statplot details.pl-statplot-data").first()
   await details.locator("summary").click({ timeout: 15000 })

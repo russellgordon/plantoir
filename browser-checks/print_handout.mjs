@@ -38,7 +38,7 @@
 // verify.sh runs it when a Chrome for Testing is found and says SKIPPED when
 // not. No packages: Node 22's own WebSocket speaks to Chrome directly.
 //
-//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>]
+//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>] [<plot page url>]
 //
 // The too-tall page holds a 60-line formula and a 90-line table row, which
 // cannot print whole: every way of printing it, on both papers, must be
@@ -48,17 +48,24 @@
 // neither a handout nor ⌘P may print it, and the words before and after it,
 // with no heading between, must both print.
 //
+// The plot page (#1093) opens with a statistical plot, and the check puts a
+// space before it, a little more each time, so that the end of the first sheet
+// falls between the drawing and its Data line: the plot must go whole to the
+// next sheet. On the worksheet it falls in the middle of a sheet, where nothing
+// could split it.
+//
 // PLANTOIR_PRINT_CHECK_KEEP=<folder> keeps the PDFs there.
 
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
 import { plotOnPaper } from "./lib/plot_on_paper.mjs"
 import { realPointer } from "./lib/real_press.mjs"
+import { endsWith } from "./lib/verdict.mjs"
 
-const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl] = process.argv.slice(2)
+const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl, plotUrl] = process.argv.slice(2)
 if (!chromePath || !pageUrl) {
   console.error("usage: node print_handout.mjs <chrome> <url> [<not-opted url>]")
   process.exit(2)
@@ -105,8 +112,27 @@ const RUNS = [
   ["questionsOnly", "landscape"], ["answersOnly", "landscape"], ["withAnswersAtTheEnd", "landscape"],
 ]
 
+// How far past the last words of its sheet the plot's Data line is pushed: from
+// just over, by steps smaller than the line is high.
+const PAST = [2, 10, 18, 26, 34, 42]
+
 const PROBE = `
 (() => {
+  // The space the plot page is given before its plot, from the address, put
+  // in as the page is read: the page prints before DOMContentLoaded.
+  const space = Number(new URLSearchParams(location.search).get("plantoir-check-space"))
+  if (space > 0) new MutationObserver((changes, reading) => {
+    const figure = document.querySelector("figure.pl-statplot")
+    if (!figure) return
+    reading.disconnect()
+    // Short lines, as a teacher's page has, not one tall box.
+    for (let left = space; left > 0; left -= 20) {
+      const line = document.createElement("p")
+      line.textContent = "plantoir-check-space"
+      line.style.cssText = "margin: 0; line-height: 16px; height: " + Math.min(20, left) + "px"
+      figure.before(line)
+    }
+  }).observe(document, { childList: true, subtree: true })
   const watch = new MutationObserver((changes) => {
     for (const change of changes) {
       for (const node of change.addedNodes) {
@@ -212,22 +238,7 @@ const chrome = spawnBrowser(chromePath, [
   "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] })
 
-function finish(code, message) {
-  console.log(message)
-  chrome.kill()
-  setTimeout(() => {
-    // Chrome may still be letting go of its profile folder: a folder left
-    // behind must never change the verdict.
-    try {
-      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-    } catch (error) {
-      console.log(`(the check's own folder could not be removed: ${error.code ?? error})`)
-    }
-    process.exit(code)
-  }, 300)
-}
-
-const timer = setTimeout(() => finish(1, "FAIL: the handouts and ⌘P were not all printed within 600 s"), 600000)
+const finish = endsWith({ browser: chrome, folder: work, ceiling: 600000, late: "the handouts and ⌘P were not all printed" })
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 const poppler = (tool, args) => execFileSync(tool, args, { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] })
@@ -344,11 +355,11 @@ async function connect(chunk) {
   }
   // The handout as the browser printed it, printed again by Chrome's own
   // printer into a PDF: the frame's document, laid out pages and all.
-  const toPdf = async (html, file) => {
-    await open(pageUrl)
+  const toPdf = async (html, file, from = pageUrl) => {
+    await open(from)
     await pause(500)
     const tree = await send("Page.getFrameTree")
-    const page = html.replace("<head>", `<head><base href="${pageUrl}">`).replace(/<script[^>]*paged[^>]*><\/script>/g, "")
+    const page = html.replace("<head>", `<head><base href="${from}">`).replace(/<script[^>]*paged[^>]*><\/script>/g, "")
     await send("Page.setDocumentContent", { frameId: tree.frameTree.frame.id, html: page })
     await evaluate("document.fonts.ready.then(() => true)")
     await evaluate("Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => null))).then(() => true)")
@@ -554,7 +565,38 @@ async function connect(chunk) {
         if (!report.folded[way].around) problems.push(`${way}: words beside the folded Curriculum connection are not printed (#1070)`)
       }
     }
-    clearTimeout(timer)
+    if (plotUrl) {
+      report.plotAtTheEndOfASheet = {}
+      for (const paper of ["portrait", "landscape"]) {
+        let from = null
+        let below = 0
+        const went = []
+        // First where it stands, then down so that its Data line ends PAST px
+        // beyond the last words of the sheet.
+        for (const past of [null, ...PAST]) {
+          const space = past === null ? 0 : Math.round(below + past)
+          await open(`${plotUrl}?plantoir-check-space=${space}#plantoir-print=questionsOnly&paper=${paper}`)
+          const printed = await waitForPrint()
+          const run = `the plot page, ${paper}, ${space} px further down`
+          if (printed === null) {
+            const said = await evaluate("document.querySelector('.plantoir-print-status')?.textContent || ''")
+            problems.push(`${run}: nothing was printed${said ? " - the page said: " + said : ""}`)
+            break
+          }
+          const file = join(keep || work, `plot-page-${paper}-${space}.pdf`)
+          await toPdf(printed.html, file, plotUrl)
+          const plot = plotOnPaper(file, work, DATA_WORD)
+          for (const problem of plot.problems) problems.push(`${run}: ${problem}`)
+          if (plot.problems.length > 0) break
+          if (past === null) {
+            from = plot.sheet
+            below = ((plot.lastWords - plot.end) * 96) / 72
+          } else if (plot.sheet > from) went.push(space)
+        }
+        report.plotAtTheEndOfASheet[paper] = went
+        if (went.length === 0 && !problems.some((one) => one.startsWith(`the plot page, ${paper}`))) problems.push(`the plot page, ${paper}: the plot never came to the end of a sheet, so the check would prove nothing`)
+      }
+    }
     const good = problems.length === 0
     finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
   }

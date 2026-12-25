@@ -11,4 +11,17 @@
 
 **A fault found, not mended here:** the bars, points and dots are the scheme's `secondary`, and in 16 of the 88 looks of `support/colour_schemes.json` that is under 3 to 1 against the page; in seven it is under 1.2, so a dark page shows no bars at all (New York Yankees, dark: 1.07). Links and the sidebar's folder names use the same colour and vanish there too. The gate builds one scheme, so it does not see this.
 
-Must-fail rows: `vm-tools/guest/1093-e-mustfail.json`. `classes` names a browser check, so each row needs a site built after the change; `mustFail` is part of the line it must print.
+**After the review of 7598916a5:**
+
+- A check's exit code follows its verdict (`browser-checks/lib/verdict.mjs`, used by `plots_draw.mjs` and the two print checks): a browser that is missing, dies, answers nobody or hangs is a FAIL and exit 1. `lib/test_verdict.mjs` gives each check six stand-in browsers; it was red on the old `plots_draw.mjs`. It runs in verify.sh.
+- The handout has a page of its own, Printable Plot: the plot is moved down until the end of a sheet falls between the drawing and its Data line, on both papers.
+- **That page found a fault, mended here:** a handout was REFUSED ("Part of this page would have been cut off on paper") when a plot fell near the end of a sheet, over a stretch of about 60 px of position. The table a closed Data line hides, and the title for a screen reader, still have boxes, which `checkComplete` counted as pieces cut off. One rule in `figures.scss`, for paper only, gives them none.
+- A plot covered by something is seen, at each mark's middle. What the request check does not see is in its header.
+- The contrast limits are `plotFences.look.contrast` in the contract, from WCAG 2.2.
+
+**FINDINGS for the owner, no style changed:**
+
+- A plot's smallest lettering is 10.3 px on a 375 px phone. Apple's least on an iPhone is 11 pt. The check's floor of 10 px is the writer's own, so it does not see this.
+- The grid (1.19 light, 1.41 dark) and the axis lines (1.99, 3.2) are under WCAG's 3 to 1, whose own example counts a graph's background lines. Every number is also in the Data line, unless the block says `data: hide`.
+
+Must-fail rows: `vm-tools/guest/1093-e-mustfail.json`, run by `vm-tools/guest/1093-e-rows.py` (its header says how); `mac-proof.py` cannot take them.

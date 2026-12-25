@@ -35625,7 +35625,7 @@
   "plotFences": {
     "rule": "#1093 (v2.0.0). A ```plot fence on a page students can see is a statistical plot: the teacher types what kind of plot it is and the data, in the short form below, and Plantoir does the counting and the arithmetic. Vega-Lite draws the picture WHILE THE SITE IS MADE and it is placed in the page as an SVG, so students download nothing, no browser is needed, and no other website is asked, when the site is made or when it is read. A plot with a mistake in it is not drawn at all: Plantoir never draws a plot that leaves out or guesses at something the teacher typed. No Vega-Lite of the teacher's own, no Python and no R (ruling 232.3). Only pages students can see count; the fence is the opt-in, so there is no page setting, no course setting and no new window, button or setting in either app.",
     "ruled": "Ruling 232.3 to 232.8 (2026-12-25, page seventeen, questions 3 to 8, choice a of each).",
-    "sources": {"page": "drawn on page seventeen, or in the words of its questions, and ruled", "facts": "in the page's facts file", "recommendation": "in the recommendation of 2026-12-25 and not drawn on the page", "existing": "a rule Plantoir already has for its other blocks", "writer": "decided by the contract's writer, not by the owner and not on the page; where the owner should settle it, it is on his list too (`awaits`)"},
+    "sources": {"page": "drawn on page seventeen, or in the words of its questions, and ruled", "facts": "in the page's facts file", "recommendation": "in the recommendation of 2026-12-25 and not drawn on the page", "existing": "a rule Plantoir already has for its other blocks", "WCAG": "from the Web Content Accessibility Guidelines 2.2, in the `section` named", "writer": "decided by the contract's writer, not by the owner and not on the page; where the owner should settle it, it is on his list too (`awaits`)"},
     "howToReadAwaits": "Anything with `awaits` waits for the owner's word on that line of `owed`: a kind, a setting, a rule or a single case. It is NOT built, not even as written here, until he has answered. `source` says who decided a rule, and `writersPart` names what the writer added to a rule that comes from the page. A test holds every place that waits, by name.",
     "tenPlots": [
       {"name": "Histogram", "type": "histogram", "source": "page"},
@@ -35937,7 +35937,14 @@
     },
     "look": {
       "rule": "Lines and lettering take the page's own colours, light and dark, through the site's colour names, so a plot changes with the page and is drawn once. No colour in the drawing may be a fixed black or white: Vega-Lite draws a box plot's lines black unless each part is given a colour. On paper the whole plot is black on white and never split (figureFences.darkMode and printablePages.figures, which key on the figure's wrapper). Drawn about 400 wide and made smaller, never wider than the page.",
-      "source": "facts"
+      "source": "facts",
+      "contrast": {
+        "rule": "How far a plot stands out from the page behind it, as a contrast ratio to 1, on a light page and on a dark one. `lettering` is every letter and number: WCAG 2.2, 1.4.3 Contrast (Minimum), “a contrast ratio of at least 4.5:1”. `drawing` is every bar, box, median, whisker, point and dot, by its fill or its outline: WCAG 2.2, 1.4.11 Non-text Contrast, “at least 3:1 against adjacent color(s)”, for “parts of graphics required to understand the content”. Measured in a browser (browser-checks/plots_draw.mjs, and the statplot row of rendered_features.mjs). The grid and the axis lines are measured there and not judged.",
+        "source": "WCAG",
+        "section": "1.4.3 and 1.4.11",
+        "lettering": 4.5,
+        "drawing": 3
+      }
     },
     "placing": {
       "rule": "`<figure class=\"pl-figure pl-statplot\">` holding the SVG, then the Data line, then the caption. NOT `pl-plot`: that class is the box a ```functionplot graph is drawn in (figures.scss, figures.inline.ts), whose styles and script would take hold of it. The engine's name in the cache and the manifest is `statplot` for the same reason; the teacher's word is `plot`. Everything figureFences says about callouts, lists, quizzes, several on a page, the cache and its clock holds for a plot. When the build could not prepare plots at all, the block stays plain text. The Data line is a <details>, its word the <summary>; in its table a label the teacher gave is a <th scope=\"col\">, a group's name a <th scope=\"row\">, and the plot's title its <caption>, hidden on screen. The figure's caption is the plot's title until its description has words (`description`), and there is none without a title. The site is handed the plots by page and then by block, because the same block on two pages can name two CSV files. Search reads the title alone.",

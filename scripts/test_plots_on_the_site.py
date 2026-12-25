@@ -370,6 +370,10 @@ class PlotsOnTheSiteTests(WithQuartz):
         paper = re.findall(r"@media print\{(?:[^{}]*\{[^{}]*\})*?[^{}]*\.pl-figure\.pl-statplot\{([^}]*)\}", css)
         self.assertTrue(paper, "no style for a plot on paper")
         self.assertIn("--secondary:var(--dark)", "".join(paper))
+        # What nobody sees has no box on paper, or a handout is refused when a
+        # plot falls at the end of a sheet (print_handout.mjs prints one there).
+        self.assertRegex(css, r"@media print\{(?:[^{}]*\{[^{}]*\})*?\.pl-figure\.pl-statplot\s*>\s*\.pl-sr-only,"
+                              r"\s*\.pl-statplot-data:not\(\[open\]\)\s*>\s*:not\(summary\)\{display:none\}")
         # The Data line is as wide as the drawing, so it begins under it, on
         # paper too.
         self.assertRegex(css, r"\.pl-statplot-data\{[^}]*max-width:min\(100%, ?400px\)")

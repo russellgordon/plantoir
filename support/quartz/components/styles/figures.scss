@@ -185,6 +185,16 @@
     --secondary: var(--dark);
   }
 
+  // What nobody sees of a plot takes no room on paper: the table a closed Data
+  // line hides, and the title for a screen reader (the drawing holds it as
+  // words too). A browser still gives both a box, which the handout's own check
+  // (print.inline.ts, checkComplete) took for a piece cut off at the end of a
+  // sheet, and refused to print the page.
+  .pl-figure.pl-statplot > .pl-sr-only,
+  .pl-statplot-data:not([open]) > :not(summary) {
+    display: none;
+  }
+
   // Never split and never taller than a page (review B3: a tall figure was
   // split over four pages with the text after it printed twice).
   // figureFences.darkMode.printMaxHeightIn / printMaxHeightLandscapeIn.

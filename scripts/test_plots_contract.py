@@ -31,7 +31,7 @@ import contracts
 import plots
 import toolchain_paths
 
-SOURCES = ("page", "facts", "recommendation", "existing", "writer")
+SOURCES = ("page", "facts", "recommendation", "existing", "writer", "WCAG")
 
 
 def use_the_repository_contract():
@@ -191,6 +191,12 @@ class PlotContractTests(unittest.TestCase):
                 self.assertIn("source", item, place)
             if "source" in item:
                 self.assertIn(item["source"], SOURCES, place)
+
+    def test_the_contrast_a_plot_owes_the_page_is_wcags(self):
+        """What the browser checks measure against, and where it comes from."""
+        contrast = rules("look", "contrast")
+        self.assertEqual((contrast["source"], contrast["section"]), ("WCAG", "1.4.3 and 1.4.11"))
+        self.assertEqual((contrast["lettering"], contrast["drawing"]), (4.5, 3))
 
     def test_what_waits_for_the_owner_waits_in_its_place(self):
         waiting = {}
