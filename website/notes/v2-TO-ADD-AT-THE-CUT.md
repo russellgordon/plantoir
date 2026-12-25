@@ -61,6 +61,8 @@ Read each against the app's final words at the cut. Each is written with the wor
 **Schedule a Deploy on a PC:**
 
 - Day to day `#scheduled` and Deployment `#on-a-schedule` name the command "Schedule Deploy" and say "a notification says how the deploy went, and clicking it opens that section in Plantoir". Help's Windows steps differ from the Mac's here (`help/pages/schedule-deploy.md`, the `{{windows}}` runs), and the sheet is titled "Schedule a deploy" in the Windows picture's alt. Confirm the command's name and the notification sentence for a PC.
+- Deployment `#on-a-schedule`: "If the computer was asleep or switched off, the deploy runs when it is next awake." Ruling 223.16 gives a PC its own words ("the deploy runs the next time the PC is on and you are signed in"), not to be used until a deploy on a switched-off PC has been tried. Read the sentence against the trial's result. Rulings 222.11 and 223.15 title the PC's sheet "Schedule a deploy of ICS3U Section 1".
+- Day to day `#before-school`: the paragraph "Nothing changes until you agree, and a backup is made first. Undo, in the Edit menu, takes it all back in one step. The backup is another way back. Nothing reaches students until you deploy." is ruling 223.20's, word for word: do not reword it.
 - `shots.json` → `schedule`: caption "The Schedule Deploy sheet, and the notification after the deploy has run."
 
 **Other words to read at the cut:**

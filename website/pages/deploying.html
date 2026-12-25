@@ -18,7 +18,7 @@ nav_label: Deployment
   <div class="note">
     <h3>Cloudflare Pages</h3>
     <p>A new course deploys here unless you choose otherwise. It is free. Each section gets a project of its own, at an address like <code>ics3u-s1-2025-gordon.pages.dev</code>. Cloudflare's free plan sets no limit on visitors or on how much students download.</p>
-    <p>It needs a Cloudflare account, an API token, and your Cloudflare Account ID, which Plantoir keeps in Settings, in the Deploying pane, for every course. You can make a course and preview it without them. The first deploy stops and offers to open Settings.</p>
+    <p>It needs a Cloudflare account, an API token, and your Cloudflare Account ID, which Plantoir keeps in Settings, in the Deploying pane, for every course. You can make a course and preview it without them. Until they are entered, Deploy is greyed, and a banner above the section's website says what is missing, with a button that opens Settings.</p>
     {{availability:cloudflare-default}}
   </div>
 
@@ -37,7 +37,7 @@ nav_label: Deployment
 
   <div class="note">
     <h3>A folder on your computer</h3>
-    <p>This needs no account. Plantoir copies the built website into a folder you choose, with one <code>sectionN</code> subfolder for each section. Later deploys copy only the files that changed, and remove a page there that you removed from the course. You then upload the folder to the web space your board or university gives you.</p>
+    <p>This needs no account. Plantoir copies the built website into a folder you choose, with one <code>sectionN</code> subfolder for each section. Later deploys copy only the files that changed, and take out a page that you have hidden. You then upload the folder to the web space your board or university gives you.</p>
     <p>A page opened straight from that folder does not look right, because the website is made to be read from a web server. Open in Browser, in Plantoir, shows it as students will see it.</p>
   </div>
 
@@ -63,7 +63,8 @@ nav_label: Deployment
 
 <section id="netlify">
   <h2>Setting up Netlify</h2>
-  <p>There is nothing to set up before the first deploy. The first deploy of a section asks for your last name, which is used once to make the site's address, and takes you through connecting a Netlify account. Each later deploy of that section goes to the same site.</p>
+  <p>It needs a Netlify account and an access token. You add the token once, in Settings, in the Deploying pane, and every course that deploys to Netlify uses it.</p>
+  <p>The first deploy of a section asks for a name for the website, and may ask for your surname, which is used in the website's address. Each later deploy of that section goes to the same site.</p>
 </section>
 
 <hr class="rule">

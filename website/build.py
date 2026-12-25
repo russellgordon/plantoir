@@ -586,7 +586,6 @@ PUBLISH_MEANS_MARKING_A_PAGE: list[str] = [
     # day-to-day.html: its description, then the page in order.
     "publishing a class, moving dates",
     "still has every page published",
-    "left unpublished until you have written it",
     "with the pages that are published for that section",
     "Publishing and deploying are two different acts. Publishing marks a page",
     "Publishing and deploying",
