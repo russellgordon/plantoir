@@ -43,6 +43,11 @@ struct CopyPageChecklist: View {
     /// What the course the page is in calls a class (#1031).
     let sourceNoun: ClassNoun
 
+    /// The tallest the scroll area may be here: `tallestList`, or
+    /// `tallestListAboveAStoppedCopy` while the sheet says under it what a
+    /// full disk stopped.
+    var cap: CGFloat = CopyPageChecklist.tallestList
+
     /// The linked pages still ticked, by lowercased page name.
     @Binding var kept: Set<String>
 
@@ -67,6 +72,14 @@ struct CopyPageChecklist: View {
         return 380
     }
 
+    /// The same while `CopyPageStoppedView` is under the checklist: its table
+    /// (at most 126 pt), its sentence and the spaces round them take what this
+    /// gives up, so the sheet stays within `tallestSheet` with room for a
+    /// long page name in the sentence.
+    static var tallestListAboveAStoppedCopy: CGFloat {
+        return 200
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -80,7 +93,7 @@ struct CopyPageChecklist: View {
             // skip sentences under them — about seventy for a well-linked
             // lesson — pushed Cancel and Copy off the bottom of the screen.
             // The heading above and "Copies start hidden" below stay put.
-            CappedScrollArea(cap: CopyPageChecklist.tallestList) {
+            CappedScrollArea(cap: cap) {
                 VStack(alignment: .leading, spacing: 2) {
                     row(named: chosenPage, second: CopyPageWording.thePageYouChose,
                         isOn: .constant(true), isLocked: true, identifier: "chosen")
@@ -243,7 +256,7 @@ struct CopyPageChecklist: View {
             return CopyPageWording.thePicturesCouldNotBePointedAtTheirNewNames(page: skip.name)
         case .theCopyCouldNotBeMadeHidden, .theCopyIsStillThereAndMustBeRemoved,
              .thePageIsWrittenInAWayPlantoirCannotBeSureOf, .thePageCouldNotBeWritten,
-             .aPictureCouldNotBeCopied, .anotherChangeIsStillBeingMade:
+             .thePageCouldNotBeWrittenTheDiskIsFull, .aPictureCouldNotBeCopied, .anotherChangeIsStillBeingMade:
             // Reached only by the executor, so a plan never carries one; the
             // result screen's own sentence is the right one if it ever does.
             return CopyPageSheet.plainSentence(for: skip, noun: noun)

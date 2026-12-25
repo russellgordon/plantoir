@@ -854,11 +854,14 @@ public sealed partial class SidebarPane : UserControl
         dialog.Resources["ContentDialogMaxWidth"] = 780.0;
         // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
+        void ShowWhetherTheChosenCanGo() =>
+            DialogButtons.EnablePrimary(dialog, list.SelectedItems.Count > 0 && TheFoldersDriveIsThere, PrimaryKind.NotTheDefault);
         list.SelectionChanged += (_, _) =>
         {
             dialog.PrimaryButtonText = DeleteBackupsLabel(list.SelectedItems.Count);
-            DialogButtons.EnablePrimary(dialog, list.SelectedItems.Count > 0, PrimaryKind.NotTheDefault);
+            ShowWhetherTheChosenCanGo();
         };
+        void TheDriveWasLookedAt() => DispatcherQueue.TryEnqueue(ShowWhetherTheChosenCanGo);   // #1068
 
         List<BackupItem> Chosen() => list.SelectedItems.OfType<ListViewItem>().Select(r => (BackupItem)r.Tag).ToList();
 
@@ -873,7 +876,7 @@ public sealed partial class SidebarPane : UserControl
         void DeleteChosen()
         {
             var chosen = Chosen();
-            if (chosen.Count > 0) AskAfterClosing(() => DeleteBackups(chosen, askedIn));
+            if (chosen.Count > 0 && TheFoldersDriveIsThere) AskAfterClosing(() => DeleteBackups(chosen, askedIn));
         }
 
         var restoreItem = new MenuFlyoutItem { Text = "Restore…", Icon = new FontIcon { Glyph = RestoreGlyph } };
@@ -915,8 +918,8 @@ public sealed partial class SidebarPane : UserControl
         {
             int count = list.SelectedItems.Count;
             restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
-            showItem.IsEnabled = count > 0;
-            deleteItem.IsEnabled = count > 0;
+            showItem.IsEnabled = count > 0 && TheFoldersDriveIsThere;
+            deleteItem.IsEnabled = count > 0 && TheFoldersDriveIsThere;
         });
         list.KeyDown += (_, args) =>
         {
@@ -925,7 +928,10 @@ public sealed partial class SidebarPane : UserControl
             DeleteChosen();
         };
 
-        var result = await ShowDialogSafelyAsync(dialog);
+        ContentDialogResult? result;   // null: the dialog could not be shown, so nothing was pressed
+        WorkingFolderDrive.Looks.Changed += TheDriveWasLookedAt;
+        try { result = await ShowDialogSafelyAsync(dialog); }
+        finally { WorkingFolderDrive.Looks.Changed -= TheDriveWasLookedAt; }
         if (pending is null && result == ContentDialogResult.Primary && Chosen() is { Count: > 0 } pressed)
             pending = () => DeleteBackups(pressed, askedIn);
         if (pending is not { } ask) return;
@@ -1348,7 +1354,9 @@ public sealed partial class SidebarPane : UserControl
         var row = new SidebarSelection.CourseItem(course.Code);
         var menu = new MenuFlyout();
         var ruled = new List<RuledItem>();
-        menu.Items.Add(ObsidianItem(course, null, row));
+        var obsidian = ObsidianItem(course, null, row);
+        menu.Items.Add(obsidian);
+        ObsidianNeedsTheFolder(menu, obsidian);
         menu.Items.Add(new MenuFlyoutSeparator());
         // "Rename", no "Course" and no ellipsis: the menu bar's own word (#488, mac #491 item 8).
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.Rename,
@@ -1383,8 +1391,11 @@ public sealed partial class SidebarPane : UserControl
         // (#1067 B). No grey line says why (#1014): a menu holds commands.
         ReadsTheRuleWhileOpen(menu, row, ruled);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
-        menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath)));
+        var terminal = MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath)));
+        menu.Items.Add(show);
+        menu.Items.Add(terminal);
+        NeedOnlyTheFolder(menu, show, terminal);
         AddRemoval(menu, row, SubjectMenuRules.Item.RemoveCourse, "Remove Course");
         return menu;
     }
@@ -1432,10 +1443,14 @@ public sealed partial class SidebarPane : UserControl
         // Read as the menu opens (row 104's lesson): greyed while a Restore… question is being asked or the course is being zipped.
         // And while a Rename folder of the course is under way (#899 W8b-19b1, the mac's restoreOfABackupWaits).
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode));
-        menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
+        var import = MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath)));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath)));
+        var delete = MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item)));
+        menu.Items.Add(import);
+        menu.Items.Add(show);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item))));
+        menu.Items.Add(delete);
+        NeedOnlyTheFolder(menu, import, show, delete);
         return menu;
     }
 
@@ -1469,15 +1484,20 @@ public sealed partial class SidebarPane : UserControl
         {
             // #525: the same dialog, already holding the time that was set,
             // and the menu bar's own words.
-            menu.Items.Add(MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.ChangeDeployTime, course.Configuration.ClassNoun)!, Glyphs.Clock,
-                                     Selecting(row, () => AskWhenToDeploy(course, number, existing: when))));
-            menu.Items.Add(MenuItem(ScheduledDeployRemovalWording.MenuItem, Glyphs.Remove,
-                                     Selecting(row, () => RemoveScheduledDeploy(course, number))));
+            var change = MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.ChangeDeployTime, course.Configuration.ClassNoun)!, Glyphs.Clock,
+                                  Selecting(row, () => AskWhenToDeploy(course, number, existing: when)));
+            var remove = MenuItem(ScheduledDeployRemovalWording.MenuItem, Glyphs.Remove,
+                                  Selecting(row, () => RemoveScheduledDeploy(course, number)));
+            menu.Items.Add(change);
+            menu.Items.Add(remove);
+            NeedOnlyTheFolder(menu, change, remove);
         }
         else
         {
-            menu.Items.Add(MenuItem("Schedule Deploy…", Glyphs.Clock,
-                                     Selecting(row, () => AskWhenToDeploy(course, number, existing: null))));
+            var schedule = MenuItem("Schedule Deploy…", Glyphs.Clock,
+                                    Selecting(row, () => AskWhenToDeploy(course, number, existing: null)));
+            menu.Items.Add(schedule);
+            NeedOnlyTheFolder(menu, schedule);
         }
 
         // #1067 W3: the two below wait together, while a Rename folder of the
@@ -1521,11 +1541,16 @@ public sealed partial class SidebarPane : UserControl
 
         // The vault is the COURSE folder even for a section — the section is
         // a subfolder within it, and Obsidian reveals the SECTION's folder.
-        menu.Items.Add(ObsidianItem(course, number, row));
+        var obsidian = ObsidianItem(course, number, row);
+        menu.Items.Add(obsidian);
+        ObsidianNeedsTheFolder(menu, obsidian);
         AddDeployedFolderItems(menu, course, number, row);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir))));
-        menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir))));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir)));
+        var terminal = MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir)));
+        menu.Items.Add(show);
+        menu.Items.Add(terminal);
+        NeedOnlyTheFolder(menu, show, terminal);
         AddRemoval(menu, row, SubjectMenuRules.Item.RemoveSection, "Remove Section");
 
         // Read when the menu OPENS, never captured at render — the staleness
@@ -1795,10 +1820,17 @@ public sealed partial class SidebarPane : UserControl
             && !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses));
         // A section's archive holds no course.
         if (item.SectionNumber is null)
-            menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
+        {
+            var import = MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath)));
+            menu.Items.Add(import);
+            NeedOnlyTheFolder(menu, import);
+        }
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath)));
+        var delete = MenuItem(BackupDeleteWording.DeleteArchiveTitle, Glyphs.Remove, Selecting(row, () => DeleteArchive(item)));
+        menu.Items.Add(show);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem(BackupDeleteWording.DeleteArchiveTitle, Glyphs.Remove, Selecting(row, () => DeleteArchive(item))));
+        menu.Items.Add(delete);
+        NeedOnlyTheFolder(menu, show, delete);
         return menu;
     }
 
@@ -2132,6 +2164,8 @@ public sealed partial class SidebarPane : UserControl
     {
         if (IsAskingWhichRestore) return true;
         if (Workspace.WorkspacePath is not { } folder) return false;
+        // Nor from a drive that is not connected (#1068, ruling 225.5).
+        if (!TheFoldersDriveIsThere) return true;
         return WorkLease.IsHeld(folder, courseCode, WorkLease.Copying) || IsZipping(folder, courseCode);
     }
 
@@ -3035,8 +3069,9 @@ public sealed partial class SidebarPane : UserControl
     /// </summary>
     public void ShowWhetherCoursesCanBeAdded(string? refusal)
     {
-        AddCourseButton.IsEnabled = refusal is null;
-        if (_newReferenceCourseItem is not null) _newReferenceCourseItem.IsEnabled = refusal is null;
+        // Nor while the folder's drive is not connected (#1068), with its ordinary help.
+        AddCourseButton.IsEnabled = refusal is null && TheFoldersDriveIsThere;
+        if (_newReferenceCourseItem is not null) _newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;
         ToolTipService.SetToolTip(AddCourseButton, refusal ?? "Add a course or club");
         AutomationProperties.SetHelpText(AddCourseButton, refusal ?? "");   // read aloud, unlike a tooltip
     }

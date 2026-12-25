@@ -302,9 +302,8 @@ public sealed class SectionScheduleDialog : ContentDialog
         // keeps the scroll bar off the boxes.
         var form = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 16, 0) };
 
-        // #1027: in the course's noun, "meeting" in a club.
-        form.Children.Add(FormBuilders.DialogExplanation(ClassDatesDialogWords.Purpose(_course)));
-
+        // No sentence explains the dialog (ruling 225.4, #886): only the line
+        // that says which command asked for the dates, when one did.
         if (!string.IsNullOrWhiteSpace(reason))
         {
             var reasonBlock = new TextBlock
@@ -314,6 +313,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 Opacity = 0.7,
                 TextWrapping = TextWrapping.Wrap,
             };
+            AutomationProperties.SetAutomationId(reasonBlock, "sectionScheduleReason");
             form.Children.Add(reasonBlock);
         }
 

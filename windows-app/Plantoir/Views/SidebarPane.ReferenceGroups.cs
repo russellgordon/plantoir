@@ -52,8 +52,9 @@ public sealed partial class SidebarPane
             menu.Items.Add(_newReferenceCourseItem);
             ReferenceShelf.Reading shelf = ShelfNow();
             var newGroup = MenuItem(Said("newGroupMenuItem"), "", () => _ = AskForAGroupsName(renaming: null, moving: null));
-            newGroup.IsEnabled = shelf.Refusal is null;
+            newGroup.IsEnabled = shelf.Refusal is null && TheFoldersDriveIsThere;
             menu.Items.Add(newGroup);
+            if (!TheFoldersDriveIsThere) return;   // #1068: nothing is known of the groups meanwhile
             if (shelf.Refusal is not { } refusal) return;
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(new MenuFlyoutItem { Text = refusal, IsEnabled = false });

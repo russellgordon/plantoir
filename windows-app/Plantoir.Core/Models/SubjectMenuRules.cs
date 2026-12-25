@@ -129,6 +129,8 @@ public static class SubjectMenuRules
     {
         /// <summary>A Plantoir window is in front with a working folder open.</summary>
         public bool HasFolder { get; init; }
+        /// <summary>That folder is on a drive that is not connected, as the last look found it (#1068, ruling 225.5; <see cref="WorkingFolderDrive"/>).</summary>
+        public bool FolderIsAway { get; init; }
         /// <summary>The folder's tools are still being copied, or the copy failed (#473 here, #476 on the mac).</summary>
         public bool FolderGettingReady { get; init; }
         /// <summary>A ContentDialog is up on the window.</summary>
@@ -368,7 +370,31 @@ public static class SubjectMenuRules
             if (situation.CanGoBack) enabled.Add(Item.Back);
             if (situation.CanGoForward) enabled.Add(Item.Forward);
         }
-        return enabled;
+        return situation.FolderIsAway ? KeepWhatNeedsNoFolder(enabled, situation.PreviewIsRunning) : enabled;
+    }
+
+    /// <summary>The items that need nothing from the working folder (<c>subjectMenus.whileTheFolderIsAway.staysLive</c>).</summary>
+    public static readonly IReadOnlySet<Item> NeedNoFolder = new HashSet<Item>
+    {
+        Item.OpenWorkingFolder, Item.OpenRecent, Item.Preview, Item.OpenInBrowser,
+        Item.StopShowingDeployedFolder, Item.Back, Item.Forward, Item.ReloadPage,
+    };
+
+    /// <summary>
+    /// The enabled items that stay enabled while the working folder's drive is
+    /// not connected (#1068, ruling 225.5). Preview stays only as Stop Preview:
+    /// starting one reads the folder.
+    /// </summary>
+    private static HashSet<Item> KeepWhatNeedsNoFolder(HashSet<Item> enabled, bool previewIsRunning)
+    {
+        var kept = new HashSet<Item>();
+        foreach (var item in enabled)
+        {
+            if (!NeedNoFolder.Contains(item)) continue;
+            if (item == Item.Preview && !previewIsRunning) continue;
+            kept.Add(item);
+        }
+        return kept;
     }
 
     // ---- Add Class…'s dialog (#927, the mac's #897 piece A) ----------------------

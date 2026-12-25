@@ -35,6 +35,7 @@ extension SectionDetailView {
             problemsLine: problemsLine,
             hiddenPagesLine: hiddenPagesLine,
             canReview: !workspace.startOfYearGroupWaits(course.code),
+            canDismissHiddenPages: !workspace.folderIsAway,
             showProblems: showTheNewProblems,
             dismissProblems: {
                 answerTheProblemsLine("Dismiss")
@@ -53,6 +54,13 @@ extension SectionDetailView {
         .onChange(of: workspace.undoResultsShown) { (_: Int, _: Int) in
             reloadTheHiddenPages()
         }
+        // Back again: what was not read while the drive was away.
+        .onChange(of: workspace.folderIsAway) { _, isAway in
+            if !isAway {
+                reloadTheFindings()
+                reloadTheCoverage(afterThisRunsMarker: false)
+            }
+        }
     }
 
     // MARK: - Functions
@@ -65,8 +73,9 @@ extension SectionDetailView {
     }
 
     /// The hidden pages' line alone, for every window showing the section.
+    /// Left as it is while the folder's drive is not connected (#1068).
     func reloadTheHiddenPages() {
-        guard let folder = workspace.workspaceURL else {
+        guard let folder = workspace.workspaceURL, !workspace.folderIsAway else {
             return
         }
         SectionProblems.shared.reloadTheHiddenPages(folder: folder, course: course, sectionNumber: sectionNumber)

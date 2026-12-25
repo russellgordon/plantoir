@@ -1344,7 +1344,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             contentsOf: views.appendingPathComponent("CourseSettings/CourseSettingsView.swift"), encoding: .utf8
         )
         XCTAssertTrue(
-            settings.contains(".disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil)"), "greyed"
+            settings.contains(".disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil || folderIsAway)"), "greyed"
         )
         XCTAssertTrue(settings.contains("Text(unitWordRenameWaits)"), "and says why")
     }

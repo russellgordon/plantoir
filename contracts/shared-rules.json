@@ -23181,6 +23181,21 @@
       "thePageCouldNotBeWritten": "“{page}” could not be copied.",
       "aPictureCouldNotBeCopied": "“{name}” could not be copied, so the page that shows it will not find it."
     },
+    "whenTheDiskIsFull": {
+      "note": "Ruling 222.1 (Russell, 2026-12-24). The copy is one step, so a full disk stops the whole of it and nothing is created, wherever it filled: at a page, at a picture, or at the Undo list, which is written before any page. Told by the system's error, never by its words, and carried with each skipped page as data (reason thePageCouldNotBeWrittenTheDiskIsFull). The sheet goes back to where Copy was pressed, with the page, the course, the folder and the ticks as they were, and says it in red above Cancel and Copy (savingSettings.refusedEntry.notMarked); Copy then tries again, with no second backup. With several pages each has wording.thePageCouldNotBeWritten on a line of its own, and only the last says the rest, once. The full disk is said only of a page it stopped: a page whose place was taken meanwhile keeps aPageOfThatNameIsAlreadyHere, and that line comes first. A page the checklist already says is left out (leftOutOnTheChecklist) is not said again: the checklist is still on the sheet. Every line but the last is a row, one page to a row, of a table with the column Page, which shows at most rowsBeforeItScrolls rows and then scrolls; the last line stands under it, in red, always in sight with Cancel and Copy, and the checklist gives up height for them, so the sheet is never taller than it may be (#365). With one page there is no table. The pictures of a copy it stopped are not listed: no page was copied that would show them. A backup saved first that could not be saved keeps wording.theCopyOfTheCourseCouldNotBeSaved. cases: what became of each page, and the lines said, in order, each a key and its page; sentence is sentences for the platform, every other key is of wording.",
+      "sentences": {
+        "mac": "“{page}” could not be copied. This Mac’s disk is full. Make some room, then try again.",
+        "windows": "“{page}” could not be copied. Your PC’s disk is full. Make some room, then try again."
+      },
+      "rowsBeforeItScrolls": 4,
+      "cases": [
+        {"why": "One page.", "skipped": [["Lab safety", "thePageCouldNotBeWrittenTheDiskIsFull"]], "lines": [["sentence", "Lab safety"]]},
+        {"why": "Two pages: the disk is said once, after the last.", "skipped": [["Lab safety", "thePageCouldNotBeWrittenTheDiskIsFull"], ["Glassware", "thePageCouldNotBeWrittenTheDiskIsFull"]], "lines": [["thePageCouldNotBeWritten", "Lab safety"], ["sentence", "Glassware"]]},
+        {"why": "A page whose place was taken meanwhile keeps its reason, and comes first.", "skipped": [["Lab safety", "thePageCouldNotBeWrittenTheDiskIsFull"], ["Glassware", "aPageOfThatNameIsAlreadyHere"]], "lines": [["aPageOfThatNameIsAlreadyHere", "Glassware"], ["sentence", "Lab safety"]]},
+        {"why": "A page left out on the checklist is not said again.", "leftOutOnTheChecklist": [["Glassware", "aPageOfThatNameIsAlreadyHere"]], "skipped": [["Glassware", "aPageOfThatNameIsAlreadyHere"], ["Lab safety", "thePageCouldNotBeWrittenTheDiskIsFull"]], "lines": [["sentence", "Lab safety"]]},
+        {"why": "Refused for any other cause.", "skipped": [["Lab safety", "thePageCouldNotBeWritten"]], "lines": [["thePageCouldNotBeWritten", "Lab safety"]]}
+      ]
+    },
     "theTrail": {
       "event": "pages copied from another course",
       "carries": "the course the pages came FROM by its folder name, the course and folder they landed in, how many pages and pictures were created, reused, brought in under a new name and left alone, and the backup's file name",
@@ -31141,6 +31156,7 @@
     "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses and classDates - are live on a live SECTION row when the course is neither deploying nor being copied, no long change holds it (folderRenameUnderWay) and none of them is running on it (verbIsRunning). ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live, on a reference course too, where the section's preview is running and the Preview button is enabled, unless one of these holds: this section is being deployed (sectionDeploying), the course is being copied (copying), a long change holds it (folderRenameUnderWay), or one of the functions is running on the section (verbIsRunning) (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule. A RENAME FOLDER (#1067, Russell 2026-12-07: grey them too) greys Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… while it holds the selected course, or the selected section's course (folderRenameUnderWay), and each is live again the moment the rename ends; structuralHold cannot carry it, because a preview and an open outside assistant set it too, and those leave the three live. The refusal at the click stays as the backstop. THE ASSISTANT'S EIGHT FUNCTIONS wait for it too (Russell, ruling 209.18, 2026-12-24: 'Make all eight grey until the rename has finished, on both the Mac and Windows'): until then they looked ready and only beeped. A DEPLOY BY ANY PROGRAM (#1152, ruling 209.19): Rename and Add Section… wait while any section of the course is being deployed, by this app or another program; Rebuild Preview waits for a deploy of ITS section only, as Preview does. THE GROUPS OF THE SHELF (#1014, rulings 209.17 and 210): renameGroup and removeGroup act on the group whose own row is selected, never on the group of a selected course; every item that acts on a course, a section, a backup or an archive is greyed on a group's row, moveToGroup and setSchoolYear included. Rename Group… is live on a made group and the no-year group, Remove Group on a made group that nothing holds. In the Course menu the two are a group of their own, after Move to Group and Keep a Copy for Reference….",
     "situationDefaults": {
       "hasFolder": false,
+      "folderIsAway": false,
       "folderGettingReady": false,
       "sheetIsUp": false,
       "row": "none",
@@ -31170,6 +31186,7 @@
     },
     "situationKeys": {
       "hasFolder": "A Plantoir window is in front with a working folder open. False with no window, or with the assistant, Settings or About in front.",
+      "folderIsAway": "The working folder is on a drive that is not connected, as the last look found it (ruling 225.5): whileTheFolderIsAway. False for a folder gone for any other reason, and before the first look has answered.",
       "folderGettingReady": "The folder's tools are still being copied after an update, or the copy failed (#476).",
       "sheetIsUp": "A sheet or alert is attached to the window in front, or the app is in a modal session. Greys EVERY item here, Open Working Folder… and Open Recent included: with a sheet up they would open a second window behind it.",
       "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups, referenceGroup (a group's own row on the Reference Courses shelf).",
@@ -31196,6 +31213,24 @@
       "groupKind": "Which kind of group the selected group is (row referenceGroup): year, noYear or made; none for every other row, a course inside a group included.",
       "groupsCannotChange": "Row referenceGroup only: the arrangement of the groups is there and cannot be read, or was written by a newer Plantoir (referenceCourses.groups), so no group can be changed.",
       "groupHeld": "Row referenceGroup only: a course of the selected made group is previewing, deploying, being copied, held by a long change or open in Obsidian, or the group is already being removed. Always false for an empty group."
+    },
+    "whileTheFolderIsAway": {
+      "note": "Ruling 225.5 (Russell, 2026-12-24, page eleven, 5a): \"Grey these commands as soon as Plantoir sees that the drive is gone.\" On both computers, for every command that needs the working folder. The message for a command chosen before Plantoir has seen it, or for a folder gone for another reason, is another rule.",
+      "rule": "While folderIsAway is true an item is live only if it would be live anyway AND staysLive names it: all the others need the folder. They are live again by themselves when the drive is back. preview stays only as Stop Preview (previewIsRunning): a preview or a deploy under way keeps its Stop. New Window, Settings and Help are not items of this rule and are never greyed by it.",
+      "staysLive": [
+        "openWorkingFolder",
+        "openRecent",
+        "preview",
+        "openInBrowser",
+        "stopShowingDeployedFolder",
+        "back",
+        "forward",
+        "reloadPage"
+      ],
+      "staysLiveWhy": "Open Working Folder… and Open Recent are the way to another folder. The built website is kept outside the working folder (buildOutputLocation), so a preview that is showing goes on, with Open in Browser and the View items; a deployed folder is a place of its own, and stopping its show writes nothing. Change Deploy Time… and Remove Scheduled Deploy are greyed: each is a step on the working folder's Undo list, which is known by a file in the folder.",
+      "whenItIsSeen": "The folder's drive is looked at when a drive is connected or disconnected, when a window comes to the front and when the window's folder changes; never on a timer, and never on the window's thread, because a drive may be slow to answer. The last answer stands until the next one, and an answer about a folder the window no longer has is not used. A folder that opens is never away, whatever is said of the drive or the share it is on. While the folder is away its list of courses is kept, never read again; when the drive is back, a window whose list was not read, or could not be, reads it again by itself.",
+      "rowMenus": "A right-click menu LEAVES OUT what this greys in the menu bar, as it does everything that cannot be used. When nothing is left, no menu opens on a Mac; Windows shows its items greyed, as it does for any menu with nothing left.",
+      "buttons": "Greyed with their commands: Preview (never Stop Preview), Deploy and Open in Obsidian on the toolbar, the sidebar's + and −, Restore… and Delete on a backup's and an archive's page, Review… and Dismiss on the line about hidden pages, Finish and Put Everything Back on the line about a change left part way, Make the Map and Make the Map Again, Fix with… and a row's repair on the Problems tab, Set School Year… on a reference course's page, Open in Obsidian, the unit word's Rename…, Rename… in the two lists of folders (the button on a row, the item in its right-click menu, a double-click, and F2 on Windows), How I Teach and the Preview offered after a change is saved in Course Settings, Plan a Unit with…, Reload, Open in Browser and everything that shares a plan on the Planning tab, Set Up This Folder on the page of an empty folder, and Edit ▸ Undo and Redo, which are judged again when the drive goes and when it is back. The fields and switches of Course Settings, and its lists with their + and −, are not commands and stay as they are: a change that cannot be saved says so. Rename… on a folder in a list is a command, because it moves the folder. The line about hidden pages stays as it was: a folder that cannot be read says nothing about it. Dismiss on the line about new problems stays live: its answer is kept outside the working folder. A click on a code on the Coverage tab opens nothing and says nothing, as a greyed Open in Obsidian does; the map and the plans on screen stay as they were, and are read again once the drive is back."
     },
     "items": [
       "openWorkingFolder",
@@ -32363,6 +32398,76 @@
           "sectionReviseWithLocalAssistant",
           "sectionShowInFinder"
         ]
+      },
+      {
+        "why": "Ruling 225.5: a live course row while the working folder's drive is not connected. Every command that needs the folder is greyed, New Course…, Import and Reload Courses included; the two that open another folder are not.",
+        "situation": {
+          "hasFolder": true,
+          "folderIsAway": true,
+          "obsidianInstalled": true,
+          "row": "course"
+        },
+        "enabled": [
+          "openRecent",
+          "openWorkingFolder"
+        ]
+      },
+      {
+        "why": "Ruling 225.5: a live section row, nothing running, with a deploy scheduled and a links checklist waiting, while the drive is not connected.",
+        "situation": {
+          "hasFolder": true,
+          "folderIsAway": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": true,
+          "hasSchedule": true,
+          "hasLinksOffer": true
+        },
+        "enabled": [
+          "openRecent",
+          "openWorkingFolder"
+        ]
+      },
+      {
+        "why": "Ruling 225.5: the same section with its preview running and its deployed folder shown when the drive goes. Stop Preview, Open in Browser, Stop Showing Deployed Folder and the View items need nothing from the folder.",
+        "situation": {
+          "hasFolder": true,
+          "folderIsAway": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "previewIsShowing": true,
+          "previewIsRunning": true,
+          "canGoBack": true,
+          "canGoForward": true,
+          "deployedFolderShown": true
+        },
+        "enabled": [
+          "back",
+          "forward",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "reloadPage",
+          "stopShowingDeployedFolder"
+        ]
+      },
+      {
+        "why": "Ruling 225.5: a backup row while the drive is not connected: the backup is in the folder too.",
+        "situation": {
+          "hasFolder": true,
+          "folderIsAway": true,
+          "obsidianInstalled": true,
+          "row": "backup"
+        },
+        "enabled": [
+          "openRecent",
+          "openWorkingFolder"
+        ]
       }
     ],
     "addClassSheet": {
@@ -32989,7 +33094,7 @@
         ]
       },
       "whenItCannotFinish": {
-        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221): on a Mac the system's own alert over the sheet, which stays at its last step behind it; on Windows the dialog's own title, the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. Nor is a backup saved first that could not be saved for a reason that names none of these (ruling 223.1): course-management.json backups.stoppedByTheBackup says it, with Cancel and Try Again. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
+        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221): on a Mac the system's own alert over the sheet, which stays at its last step behind it; on Windows the dialog's own title, the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. A full disk is this sheet too, with no record (aFullDisk). Any other file is not: it says what an assistant says, with OK. Nor is a backup saved first that could not be saved for a reason that names none of these (ruling 223.1): course-management.json backups.stoppedByTheBackup says it, with Cancel and Try Again. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
         "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"], "aPage": ["rollOverStoppedAtAPage", "rollOverMayBeUsingIt"]},
         "cases": [
           {"why": "The record of the website the section deploys to.", "held": "theWebsiteRecord", "record": "theOldWebsite"},
@@ -33007,6 +33112,15 @@
             {"why": "An access list denies this account writing or replacing the page.", "platform": "mac", "page": "deniedByItsAccessList", "cause": "readOnly"},
             {"why": "Only its own permissions say Read only, in a folder that can be written. A Mac lets the page be replaced, so nothing stops.", "platform": "mac", "page": "readOnlyPermissions", "cause": null},
             {"why": "The Read-only checkbox in Properties.", "platform": "windows", "page": "readOnlyAttribute", "cause": "readOnly"}
+          ]
+        },
+        "aFullDisk": {
+          "note": "Ruling 222.1 (Russell, 2026-12-24). When the rollover stopped because the disk is full, the one paragraph under wording.rollOverStoppedTitle is undo.savesOfSeveralPages.aFullDisk.sentences, each platform's own, with Done and Try Again as for every other stop. Said wherever the disk filled (stoppedBy): at a page, at one of Plantoir's own records, or at the Undo list, which is written before any of them. It names no record and no page, and never says that another program may be using one. Told by the system's error, never by its words, and carried as data (on Windows through _meta too). A step left part way is not this. An older website record moved first and not put back keeps undo.wording.rolloverDidNotHappen as it is.",
+          "says": "undo.savesOfSeveralPages.aFullDisk.sentences",
+          "cases": [
+            {"stoppedBy": "page"},
+            {"stoppedBy": "aRecord"},
+            {"stoppedBy": "theList"}
           ]
         }
       },
@@ -57906,7 +58020,7 @@
         ]
       },
       "aFileWithNoPermission": {
-        "note": "Ruling 221.12 (Russell, 2026-12-24), Windows only. The reason said after “Nothing was changed: ”, or in place of the system's own words, when Windows refuses a change for want of permission and the change has no sheet of its own: Roll Over from an assistant, How I Teach, curriculum mentions, and every other step or write that stops so. It replaces “change one of them”, which named nothing.",
+        "note": "Ruling 221.12 (Russell, 2026-12-24), Windows only. The reason said after “Nothing was changed: ”, or in place of the system's own words, when Windows refuses a change for want of permission, the file is not a page of the teacher's, and the change has no sheet of its own: Roll Over from an assistant, How I Teach, curriculum mentions, and every other step or write that stops so. When it is a page of the teacher's, those three name it and say what to do (anAssistantsOtherChanges, ruling 222.15). It replaces “change one of them”, which named nothing.",
         "sentences": {
           "windows": "Plantoir doesn’t have permission to change one of this course’s files."
         }
@@ -57925,6 +58039,22 @@
         "cases": [
           {"stoppedBy": "page", "row": true},
           {"stoppedBy": "theList", "row": false}
+        ]
+      },
+      "anAssistantsOtherChanges": {
+        "note": "Rulings 222.1 and 222.15 (Russell, 2026-12-24): Roll Over, adding curriculum mentions and writing How I Teach. Stopped by a page of the teacher's that is itself locked or read-only, or by a full disk, each says its opening, a space, then the sentence of aPageLockedOrReadOnly.asAnAssistant (the page's, or the section's front page's) or of aFullDisk.asAnAssistant, for the model and for the teacher alike. rollOver's opening is the start of undo.wording.rolloverDidNotHappen, whose {said} is that sentence. The menu's sheet for Roll Over shows subjectMenus.rollOverSheet.whenItCannotFinish instead. A full disk is said wherever it filled: at a page, at one of Plantoir's own records or at the Undo list. A page is named only when it is a page of the teacher's (rowCases). Everything else keeps what is said today: a record of published pages that cannot be changed, any other file (on Windows aFileWithNoPermission, for want of permission), any other cause, a step left part way, and an older website record moved first and not put back.",
+        "openings": {
+          "rollOver": "{course} Section {section} was not rolled over, and your pages are as they were.",
+          "addCurriculumMentions": "Nothing was changed.",
+          "writeHowITeach": "Nothing was saved."
+        },
+        "cases": [
+          {"change": "rollOver", "stoppedBy": "aPage", "says": "aPageLockedOrReadOnly"},
+          {"change": "rollOver", "stoppedBy": "aFullDisk", "says": "aFullDisk"},
+          {"change": "addCurriculumMentions", "stoppedBy": "aPage", "says": "aPageLockedOrReadOnly"},
+          {"change": "addCurriculumMentions", "stoppedBy": "aFullDisk", "says": "aFullDisk"},
+          {"change": "writeHowITeach", "stoppedBy": "aPage", "says": "aPageLockedOrReadOnly"},
+          {"change": "writeHowITeach", "stoppedBy": "aFullDisk", "says": "aFullDisk"}
         ]
       },
       "anotherChange": {

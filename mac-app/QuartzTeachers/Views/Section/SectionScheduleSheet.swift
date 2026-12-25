@@ -124,11 +124,6 @@ struct SectionScheduleSheet: View {
         return course.configuration.classNoun
     }
 
-    /// The line under the title: what giving the dates buys.
-    var purposeLine: String {
-        return AssistWording.classDatesPurpose(noun: noun)
-    }
-
     /// The types the file picker offers. A `.ics` has no built-in type on
     /// every Mac, so it is named by its extension as well.
     var readableFileTypes: [UTType] {
@@ -185,6 +180,7 @@ struct SectionScheduleSheet: View {
         .sheetTitle(
             "When does \(course.displayCode) section \(sectionNumber) meet?",
             identifier: "sectionScheduleTitle",
+            showsExplanation: !reason.isEmpty,
             explanation: { header }
         )
         .frame(width: 560)
@@ -242,26 +238,16 @@ struct SectionScheduleSheet: View {
 
     // MARK: - Computed properties — the parts of the sheet
 
-    /// What sits under the title (`SheetTitle`'s two-line shape): why the
-    /// dates are asked for, and the reason this time when there is one.
+    /// What sits under the title when another command asked for the dates:
+    /// the line that says which (`SheetTitle`'s two-line shape). Opened by a
+    /// teacher, the sheet has its title alone, in the band; no sentence
+    /// explains it (ruling 225.4, #886).
     var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // The one sentence that has to be here: a teacher being asked
-            // for a column of dates deserves to know what it buys them.
-            Text(purposeLine)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sectionSchedulePurpose")
-
-            if !reason.isEmpty {
-                Text(reason)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("sectionScheduleReason")
-            }
-        }
+        Text(reason)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("sectionScheduleReason")
     }
 
     var routePicker: some View {

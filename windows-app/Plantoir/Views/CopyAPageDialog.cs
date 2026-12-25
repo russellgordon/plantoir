@@ -14,7 +14,8 @@ namespace Plantoir.Views;
 /// Copy a Page from This Course… (#247, #384; mac <c>CopyPageSheet</c>). Three
 /// questions — which page, into which course, which folder — then, when the
 /// page links to others, a checklist in the FUTURE tense whose numbers follow
-/// the ticks, then the result. Every rule is <see cref="CoursePageCopy"/>'s and
+/// the ticks, then the result; a full disk leaves it where Copy was pressed,
+/// to be tried again (ruling 222.1). Every rule is <see cref="CoursePageCopy"/>'s and
 /// every sentence <see cref="CopyPageWording"/>'s; this file is the drawing.
 /// </summary>
 /// <remarks>
@@ -91,6 +92,11 @@ public sealed class CopyAPageDialog
     private readonly Dictionary<string, CheckBox> _rowBoxes = new(StringComparer.Ordinal);
     private StackPanel _sentences = new();
     private StackPanel? _askPanel;
+
+    // What a full disk stopped (ruling 222.1), at the stage where Copy was pressed.
+    private readonly CopyPageStoppedPanel _askStopped = new();
+    private CopyPageStoppedPanel _checklistStopped = new();
+    private ScrollViewer? _checklistScroll;
     private bool _painting;
     private TextBlock _header = new();
 
@@ -176,7 +182,14 @@ public sealed class CopyAPageDialog
         _destination.SelectionChanged += (_, _) => { FillFolders(); RefreshAsk(); };
         _folder.SelectionChanged += (_, _) => RefreshAsk();
         if (_destinations.Count > 0) _destination.SelectedIndex = 0;
+        _askStopped.ReturnPressed += ReturnOnTheStoppedPages;
         ShowAsk();
+    }
+
+    /// <summary>Return on the table of pages is Copy, the default button, as anywhere else in the dialog.</summary>
+    private async void ReturnOnTheStoppedPages()
+    {
+        if (_dialog.IsPrimaryButtonEnabled && !_copyIsRunning) await PrimaryPressed();
     }
 
     private void FolderRenameChanged() => _dialog.DispatcherQueue.TryEnqueue(RefreshAsk);
@@ -224,14 +237,21 @@ public sealed class CopyAPageDialog
         // Built once and shown again on "Copy another": a control can have only one parent.
         if (_askPanel is null)
         {
-            _askPanel = new StackPanel { Spacing = 10, MinWidth = 440 };
-            _askPanel.Children.Add(_picker);
-            _askPanel.Children.Add(_destination);
-            _askPanel.Children.Add(_folder);
-            _askPanel.Children.Add(_alsoLinked);
-            _askPanel.Children.Add(_askNote);
+            var questions = new StackPanel { Spacing = 10 };
+            questions.Children.Add(_picker);
+            questions.Children.Add(_destination);
+            questions.Children.Add(_folder);
+            questions.Children.Add(_alsoLinked);
+            questions.Children.Add(_askNote);
             foreach (string key in new[] { "copiesStartHidden", "datesAreKept", "nothingIsWrittenOver" })
-                _askPanel.Children.Add(new TextBlock { Text = Say(key), TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+                questions.Children.Add(new TextBlock { Text = Say(key), TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+            // In a window too short for all of it, the questions scroll and
+            // what a full disk stopped stays above the buttons.
+            ScrollViewer scroll = Scroll(questions, double.PositiveInfinity, "copyPageQuestionsScroll");
+            _askPanel = new StackPanel { Spacing = 10, MinWidth = 440 };
+            _askPanel.Children.Add(scroll);
+            _askPanel.Children.Add(_askStopped);
+            DialogScroller.KeepTheRestOnScreen(_dialog, _askPanel, scroll);
         }
         _dialog.Content = _askPanel;
         RefreshAsk();
@@ -268,9 +288,18 @@ public sealed class CopyAPageDialog
         foreach (string name in _firstPlan.LinkedPageRows) inside.Children.Add(Row(name, name, enabled: true));
         _sentences = new StackPanel { Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
         inside.Children.Add(_sentences);
-        outer.Children.Add(Scroll(inside, ChecklistMaxHeight));
+        ScrollViewer scroll = Scroll(inside, ChecklistMaxHeight, ScrollAutomationId);
+        _checklistScroll = scroll;
+        outer.Children.Add(scroll);
 
         outer.Children.Add(new TextBlock { Text = Say("copiesStartHidden"), TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+        var stopped = new CopyPageStoppedPanel();
+        stopped.ReturnPressed += ReturnOnTheStoppedPages;
+        _checklistStopped = stopped;
+        outer.Children.Add(stopped);
+        // The checklist gives up height for what a full disk stopped, so that the sentence and the buttons stay in sight.
+        DialogScroller.KeepTheRestOnScreen(_dialog, outer, scroll,
+            () => stopped.IsShown ? CopyStoppedByAFullDisk.ChecklistMostTall : ChecklistMaxHeight);
         _dialog.Content = outer;
         RepaintChecklist();
     }
@@ -285,7 +314,7 @@ public sealed class CopyAPageDialog
         return box;
     }
 
-    private static ScrollViewer Scroll(UIElement content, double maxHeight)
+    private static ScrollViewer Scroll(UIElement content, double maxHeight, string automationId)
     {
         var scroll = new ScrollViewer
         {
@@ -294,7 +323,7 @@ public sealed class CopyAPageDialog
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
-        AutomationProperties.SetAutomationId(scroll, ScrollAutomationId);
+        AutomationProperties.SetAutomationId(scroll, automationId);
         return scroll;
     }
 
@@ -344,6 +373,8 @@ public sealed class CopyAPageDialog
 
     private async Task PrimaryPressed()
     {
+        _askStopped.Show(null);
+        _checklistStopped.Show(null);
         switch (_stage)
         {
             case Stage.Ask:
@@ -382,7 +413,12 @@ public sealed class CopyAPageDialog
         if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
         if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
         string course = ReferenceCourse.ShownCode(destination);
+        // Read now: "Saving a copy…" takes the checklist off the dialog.
+        object pressedAt = _dialog.Content;
+        IReadOnlyList<CoursePageCopy.Skip> leftOutOnTheChecklist = _stage == Stage.Checklist ? plan.Skipped : [];
         _copyIsRunning = true;
+        // The checklist may stay up while it copies: no tick changes under a copy.
+        if (_checklistScroll is not null) _checklistScroll.IsEnabled = false;
         DialogButtons.EnablePrimary(_dialog, false);
         DialogButtons.EnableClose(_dialog, false);
         if (_session.BackupName is null)
@@ -400,13 +436,31 @@ public sealed class CopyAPageDialog
             await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(CopyHoldsForTestsUntil));
 #endif
             var outcome = await Task.Run(() => CoursePageCopy.Copy(plan, request, _session, () => deploying));
-            ShowResult(outcome, request);
+            if (CopyStoppedByAFullDisk.Of(outcome, leftOutOnTheChecklist, request.Source.Configuration.ClassNoun, destination.Code) is { } stopped)
+                ShowThatTheDiskIsFull(stopped, pressedAt);
+            else ShowResult(outcome, request);
         }
         finally
         {
             _copyIsRunning = false;
             DialogButtons.EnableClose(_dialog, true);
+            if (_checklistScroll is not null) _checklistScroll.IsEnabled = true;
+            // Back at the questions, Copy is as they say now: a deploy may have begun meanwhile.
+            RefreshAsk();
         }
+    }
+
+    /// <summary>
+    /// A full disk stopped the copy and nothing was created (ruling 222.1):
+    /// back where Copy was pressed, the answers and the ticks as they were,
+    /// with what was not copied above the buttons. Copy tries again, with no
+    /// second backup (<see cref="CoursePageCopy.Session"/>).
+    /// </summary>
+    private void ShowThatTheDiskIsFull(CopyStoppedByAFullDisk stopped, object pressedAt)
+    {
+        _dialog.Content = pressedAt;
+        (_stage == Stage.Checklist ? _checklistStopped : _askStopped).Show(stopped);
+        DialogButtons.EnablePrimary(_dialog, true);
     }
 
     // ---- Stage 3: the result, in the past tense -----------------------------
@@ -438,26 +492,10 @@ public sealed class CopyAPageDialog
         if (outcome.MediaRenamed.Count > 0) Add(inside, Say("picturesBroughtInUnderANewName", ("count", outcome.MediaRenamed.Count.ToString())));
         // Round 23 number 1, in the mac's order (#949 E7): the pages refused for
         // another change as a list, the wait once straight after them, then the other skips.
-        foreach (var said in CoursePageCopy.SkipsInTheOrderSaid(outcome.Skipped))
-        {
-            if (said is not { } skip)
-            {
-                Add(inside, Plantoir.Core.Undo.RefusedForAnotherChange.WaitAMoment);
-                continue;
-            }
-            string sentence = skip.Reason switch
-            {
-                "aPictureCouldNotBeCopied" => Say(skip.Reason, ("name", skip.Name)),
-                CoursePageCopy.RefusedForAnotherChangeReason =>
-                    Plantoir.Core.Undo.RefusedForAnotherChange.CopyPage(skip.Name, request.Destination.Code, outcome.AnotherChangeListIsBusy == true),
-                "theCopyIsStillThereAndMustBeRemoved" => Say(skip.Reason, ("page", skip.Name),
-                    ("path", outcome.MustBeRemoved.FirstOrDefault(p => p.Contains(skip.Name, StringComparison.Ordinal)) ?? "")),
-                _ => Say(CopyPageWording.KeyFor(skip.Reason, request.Source.Configuration.ClassNoun), ("page", skip.Name)),
-            };
-            Add(inside, sentence);
-        }
+        foreach (string line in CopyPageWording.SkipLines(outcome.Skipped, outcome, request.Source.Configuration.ClassNoun, request.Destination.Code))
+            Add(inside, line);
         if (outcome.LinksLeadingNowhere.Count > 0) Add(inside, CopyPageWording.Names(outcome.LinksLeadingNowhere));
-        if (inside.Children.Count > 0) outer.Children.Add(Scroll(inside, ResultMaxHeight));
+        if (inside.Children.Count > 0) outer.Children.Add(Scroll(inside, ResultMaxHeight, ScrollAutomationId));
 
         if (outcome.BackupName is { } named)
             outer.Children.Add(new TextBlock { Text = Say("theBackupTaken", ("course", course), ("when", named)), TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });

@@ -635,7 +635,8 @@ public sealed class FrontPageStillShowsTests : IDisposable
         string code = workspace.PlanStartOfYear(Code, 1).Code;
         Assert.True(Read(plan).IsPlan);
         Assert.Equal(title, Read(plan).Summary);
-        Assert.Equal(title + "\n\nPlan code: " + code, plan.Detail());
+        // Every plan's copy for the model ends by asking it to ask the teacher.
+        Assert.Equal(title + "\n\nPlan code: " + code + "\n\n" + PlantoirTools.AskBeforeGoingAhead, plan.Detail());
         Assert.Equal(behind, tools.PrepareForStartOfYear(Code, 1, code).Detail());
 
         ReadOnly(false);

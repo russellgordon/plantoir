@@ -407,6 +407,8 @@ nonisolated struct CopySkip: Sendable, Equatable {
         case thePageIsWrittenInAWayPlantoirCannotBeSureOf
         case thePicturesCouldNotBePointedAtTheirNewNames
         case thePageCouldNotBeWritten
+        /// The disk was full, which stops the whole copy (ruling 222.1).
+        case thePageCouldNotBeWrittenTheDiskIsFull
         case aPictureCouldNotBeCopied
         /// Not written because the Undo list is held by another change to
         /// the destination course (#899 u7-22, Round 18).

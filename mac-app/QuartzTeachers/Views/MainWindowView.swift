@@ -200,7 +200,9 @@ struct MainWindowView: View {
                 // Save for ever, and let every other setting be changed on a
                 // course the app has called frozen.
                 if course.isKeptForReference {
-                    ReferenceCourseSummaryView(course: course, groupName: workspace.madeGroupName(of: course)) {
+                    ReferenceCourseSummaryView(
+                        course: course, groupName: workspace.madeGroupName(of: course), folderIsAway: workspace.folderIsAway
+                    ) {
                         workspace.schoolYearRequestCode = course.code
                     }
                     .id(code)
@@ -247,6 +249,7 @@ struct MainWindowView: View {
                     Button("Delete Archive") {
                         workspace.deleteArchive(item)
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteArchivedButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -275,6 +278,7 @@ struct MainWindowView: View {
                     Button("Delete Backup") {
                         workspace.requestDeleteBackup(item)
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteBackupButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -309,7 +313,7 @@ struct MainWindowView: View {
                 Button("New Course…") {
                     workspace.isShowingNewCourseWizard = true
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButton(isEnabled: !workspace.folderIsAway)
                 .accessibilityIdentifier("emptyStateAddCourseButton")
             }
             .navigationTitle(noneSelectedTitle)

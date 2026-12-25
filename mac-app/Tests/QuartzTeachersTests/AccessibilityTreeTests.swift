@@ -124,6 +124,68 @@ final class AccessibilityTreeTests: XCTestCase {
         assertEveryControlIsNamedOnce(in: read)
     }
 
+    /// Class Dates opens with its title and no sentence that explains, on
+    /// both steps, in a course and in a club; the line that says which
+    /// command asked for the dates stays (ruling 225.4).
+    func testClassDatesHasNoSentenceThatExplains() throws {
+        for noun in [ClassNoun.class, ClassNoun.meeting] {
+            let made: AssistFixture.Made = try AssistFixture.makeClub(noun: noun)
+            defer {
+                try? FileManager.default.removeItem(at: made.root)
+            }
+            let plan: RememberTimetablePlan = try SectionTimetableStore.planRememberTimetable(
+                dates: ["2026-09-08", "2026-09-10"], source: "block H", forSection: 1, in: made.course
+            )
+            let steps: [RememberTimetablePlan?] = [nil, plan]
+            for step in steps {
+                for reason in ["", AssistWording.datesForTheNextPage(noun: noun)] {
+                    let name: String = "\(noun), \(step == nil ? "first" : "second") step, reason [\(reason)]"
+                    let read: AccessibilityTree = try tree(
+                        of: SectionScheduleSheet(course: made.course, sectionNumber: 1, reason: reason, plan: step)
+                    )
+                    XCTAssertEqual(
+                        read.element(identifiedAs: "sectionScheduleTitle")?.names,
+                        ["When does \(made.course.displayCode) section 1 meet?"], name
+                    )
+                    let everything: String = read.described()
+                    for sentence in ["Give Plantoir the", "kept inside the course folder", "backup, archive and restore"] {
+                        XCTAssertFalse(everything.contains(sentence), "\(name): \(everything)")
+                    }
+                    var reasonsRead: [String] = []
+                    for element in read.elements(identifiedAs: "sectionScheduleReason") {
+                        reasonsRead.append(element.value)
+                    }
+                    XCTAssertEqual(reasonsRead, reason.isEmpty ? [] : [reason], name)
+                }
+            }
+        }
+    }
+
+    /// With no line under it the title sits in the band every other sheet's
+    /// title has, so nothing is left where the sentence was; with a reason
+    /// the sheet is taller by that line's block and by nothing else.
+    func testClassDatesLeavesNoGapWhereTheSentenceWas() throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let plain: SectionScheduleSheet = SectionScheduleSheet(course: made.course, sectionNumber: 1)
+        let asked: SectionScheduleSheet = SectionScheduleSheet(
+            course: made.course, sectionNumber: 1, reason: AssistWording.datesForTheNextPage()
+        )
+        let title: String = "When does \(made.course.displayCode) section 1 meet?"
+        let band: CGFloat = PageTablesSheetTests.fittingSize(of: SheetTitle(title).frame(width: 560)).height
+        let titleAndReason: CGFloat = PageTablesSheetTests.fittingSize(
+            of: SheetTitle(title, explanation: { asked.header }).frame(width: 560)
+        ).height
+        XCTAssertEqual(band, 52)
+        XCTAssertEqual(
+            PageTablesSheetTests.fittingSize(of: plain).height - band,
+            PageTablesSheetTests.fittingSize(of: asked).height - titleAndReason,
+            accuracy: 0.5
+        )
+    }
+
     /// The Class Dates sheet's second step is rows, each read out with its
     /// label, and none of an assistant's sentences (ruling 222.12). With
     /// nothing to change it is one sentence and no rows.

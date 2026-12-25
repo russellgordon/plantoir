@@ -403,7 +403,7 @@ struct SectionDetailView: View {
         }
         return !(isBusy || sectionIsBeingDeployedElsewhere || workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
             || workspace.isBeingUndone(course.code, section: sectionNumber)
-            || workspace.folderIsGettingReady)
+            || workspace.folderIsGettingReady || workspace.folderIsAway)
     }
 
     /// The Deploy button's enablement — read by the button and by Section ▸
@@ -420,7 +420,9 @@ struct SectionDetailView: View {
             // An Undo or Redo moving this section (#899 u7-12b) greys it too,
             // for the moment it lasts, with no line of its own.
             isBeingCopied: workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
-                || workspace.isBeingUndone(course.code, section: sectionNumber),
+                || workspace.isBeingUndone(course.code, section: sectionNumber)
+                // Nor while the folder's drive is not connected (#1068).
+                || workspace.folderIsAway,
             folderIsGettingReady: workspace.folderIsGettingReady,
             heldElsewhere: courseIsHeldElsewhere,
             deployFoldersAreUsable: deployFolderWatch.foldersAreUsable,
@@ -888,7 +890,7 @@ struct SectionDetailView: View {
                         // #518: the page the preview shows, while it shows one.
                         workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: true)
                     }
-                    .disabled(!FolderActions.obsidianIsInstalled)
+                    .disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)
                     .help("Edit this section's pages in Obsidian")
                     .accessibilityIdentifier("openInObsidianButton")
 
@@ -1354,7 +1356,7 @@ struct SectionDetailView: View {
     /// Reads this course's records again — every section's, because one
     /// section's build decides what another's rows say (`rowState`).
     func reloadTheProblems() {
-        guard let folder = workspace.workspaceURL else {
+        guard let folder = workspace.workspaceURL, !workspace.folderIsAway else {
             return
         }
         SectionProblems.shared.reload(folder: folder, course: course)

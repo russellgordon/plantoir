@@ -333,6 +333,20 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         )
     }
 
+    /// What an assistant says after its own opening when Roll Over, curriculum
+    /// mentions or How I Teach was stopped by a full disk or by a page of the
+    /// teacher's that is itself locked or read-only (rulings 222.1 and 222.15,
+    /// `anAssistantsOtherChanges`). Nil for anything else, which keeps what is
+    /// said of it: a file that is not a page, any other cause, and a step left
+    /// part way.
+    static func whatToDoAndAskAgain(_ error: Error, workingFolder: URL) -> String? {
+        // Which change it was decides the title alone, which is not said here.
+        let stopped: SaveThatStopped? = SaveThatStopped.from(
+            error, change: .duplicated, course: "", workingFolder: workingFolder
+        )
+        return stopped?.howToPutItRightAndAskAgain
+    }
+
     /// The row for the page at `path`, a step's path. `program` is the one
     /// program holding it: nothing on a Mac holds a page against a save, so
     /// the Mac always passes nil; Windows can name one.
@@ -525,6 +539,16 @@ nonisolated extension JournaledStep {
             }
             try? await Task.sleep(for: patience.between)
         }
+    }
+
+    /// `error`, or `NoRoomToRecordTheStep` when the list could not take this
+    /// step because the disk was full, so what is said can say so. For a
+    /// caller that makes the step once; `makeTryingAgain()` does it itself.
+    func sayingWhenTheListHadNoRoom(_ error: Error) -> Error {
+        if case JournaledStepError.couldNotRecordTheStep = error, theListHadNoRoom {
+            return NoRoomToRecordTheStep()
+        }
+        return error
     }
 
     /// Puts back what this step left part way, trying once at least and then

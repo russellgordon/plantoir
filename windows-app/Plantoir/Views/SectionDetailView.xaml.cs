@@ -265,7 +265,7 @@ public sealed partial class SectionDetailView : UserControl
         // On the interface thread, so a run made here binds its runner to it.
         _deployRun = SectionRuns.Deploy(_folderThisSectionRegisteredIn, course.Code, sectionNumber);
         SectionTitle.Text = TitleText;
-        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
+        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !TheFolderIsAway;
 
         // #734: Website | Problems, and the Problems tab over the content.
         WebsiteTab.Text = SectionProblemsWording.TabWebsite;
@@ -459,6 +459,10 @@ public sealed partial class SectionDetailView : UserControl
         AppSettings.CloudflareAccountIdChanged += OnDeployAccountsChanged;
         Services.DriveChanges.Changed -= LookAtTheDeployFolders;
         Services.DriveChanges.Changed += LookAtTheDeployFolders;
+        // #1068: and the working folder's own drive, which the window has looked at.
+        WorkingFolderDrive.Looks.Changed -= OnTheFoldersDriveLookedAt;
+        WorkingFolderDrive.Looks.Changed += OnTheFoldersDriveLookedAt;
+        _folderWasAway = TheFolderIsAway;
         LookAtTheDeployFolders();
         ReadTheOfferAgain();   // #889 offeredWhen: the section shows
         FollowTheCoverage(true);
@@ -511,6 +515,7 @@ public sealed partial class SectionDetailView : UserControl
         DeployTokenStates.Shared.Changed -= OnDeployAccountsChanged;
         AppSettings.CloudflareAccountIdChanged -= OnDeployAccountsChanged;
         Services.DriveChanges.Changed -= LookAtTheDeployFolders;
+        WorkingFolderDrive.Looks.Changed -= OnTheFoldersDriveLookedAt;
         // A preview being built still stops when its section is left
         // (#706 kept it so: its port, its web view and the quit record are the
         // window's). The DEPLOY goes on — it is the run's, claims and all.
@@ -534,6 +539,27 @@ public sealed partial class SectionDetailView : UserControl
     private void OnDeployFoldersLookedAt() => DispatcherQueue.TryEnqueue(() =>
     {
         if (!_isTornDown) RefreshChrome();
+    });
+
+    // ---- The working folder's drive (#1068, ruling 225.5) -------------------
+
+    /// <summary>The working folder is on a drive that is not connected, as last found: what needs the folder is greyed, a running preview's Stop is not.</summary>
+    private bool TheFolderIsAway => WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);
+
+    private bool _folderWasAway;
+
+    /// <summary>An answer that is news, on a thread of its own. Once the drive is back, the hidden pages' line is read again.</summary>
+    private void OnTheFoldersDriveLookedAt() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_isTornDown || TheFolderIsAway == _folderWasAway) return;
+        _folderWasAway = TheFolderIsAway;
+        RefreshChrome();
+        ShowTheChangeLeftPartWay();
+        _problemsView.ShowWhetherTheFolderIsThere();
+        if (_coverageView is { Visibility: Visibility.Visible } coverage) coverage.Draw();
+        if (_folderWasAway) return;
+        ReadTheHiddenPages();
+        ReadTheCoverage();
     });
 
     // ---- What a deploy needs from Settings (#1129) --------------------------
@@ -994,13 +1020,16 @@ public sealed partial class SectionDetailView : UserControl
         // #949 E2b: an Undo moving this section greys both the same way, with
         // no reason added (no sentence names an Undo under way).
         bool undoing = ThisSectionIsBeingUndone;
+        // Ruling 225.5: and a drive that is not connected, with their ordinary help.
+        bool away = TheFolderIsAway;
+        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !away;
         // A press is seen at once: asking the token store starts a program.
         DeployRing.IsActive = _isReadingTheTokens;
         DeployRing.Visibility = _isReadingTheTokens ? Visibility.Visible : Visibility.Collapsed;
         DeployIcon.Visibility = _isReadingTheTokens ? Visibility.Collapsed : Visibility.Visible;
         var accountNeed = AccountNeedOf(_course, _window.Workspace.Settings);
         ShowWhatADeployNeeds(accountNeed);
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing || away, _course.Code, held,
                                            DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations), accountNeed, _sectionNumber);
         DeployButton.IsEnabled = deploy.Enabled;
         SetTheTip(DeployFrame, deploy.Tip);
@@ -1013,7 +1042,7 @@ public sealed partial class SectionDetailView : UserControl
         AutomationProperties.SetName(PreviewButton, PreviewLabel.Text);
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
         // Stopping a preview already under way is always allowed.
-        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held, deployingElsewhere);
+        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing || away, _course.Code, held, deployingElsewhere);
         SetTheTip(PreviewButton, preview.Tip);
         PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).
@@ -1393,9 +1422,13 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>Review… is greyed in every case its menu item is: one rule (<see cref="CourseActivity.TheHiddenPagesListWaits"/>).</summary>
-    private void RefreshReview() =>
-        HiddenPagesReview.IsEnabled = _window.Workspace.WorkspacePath is { } folder
+    private void RefreshReview()
+    {
+        HiddenPagesReview.IsEnabled = _window.Workspace.WorkspacePath is { } folder && !TheFolderIsAway
                                       && !CourseActivity.TheHiddenPagesListWaits(folder, _course.Code, _sectionNumber);
+        // Its answer is kept in the folder (#1068, ruling 225.5).
+        HiddenPagesDismiss.IsEnabled = !TheFolderIsAway;
+    }
 
     /// <summary>Raised on any thread: a deploy of this course can have begun or ended, from any window or the assistant.</summary>
     private void OnPublishChanged() =>
@@ -1410,7 +1443,8 @@ public sealed partial class SectionDetailView : UserControl
     private void ReadTheHiddenPages()
     {
         if (_isTornDown || _window.Workspace.WorkspacePath is not { } folder) return;
-        SectionProblems.ReloadTheHiddenPages(folder, _course, _sectionNumber);
+        // Left as it is while the drive is not connected (#1068).
+        if (!TheFolderIsAway) SectionProblems.ReloadTheHiddenPages(folder, _course, _sectionNumber);
         ShowTheFindingsBand();
     }
 
@@ -1432,7 +1466,7 @@ public sealed partial class SectionDetailView : UserControl
     /// <summary>Dismiss on the hidden pages' line: one step on the Undo list, "Undo Dismiss" (ruling 152).</summary>
     private void HiddenPagesDismiss_Click(object sender, RoutedEventArgs e)
     {
-        if (_window.Workspace.WorkspacePath is not { } folder) return;
+        if (_window.Workspace.WorkspacePath is not { } folder || TheFolderIsAway) return;
         try
         {
             new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.LocalWindow }
@@ -1531,7 +1565,7 @@ public sealed partial class SectionDetailView : UserControl
     /// </summary>
     private async void HiddenPagesReview_Click(object sender, RoutedEventArgs e)
     {
-        if (_reviewIsUp || _window.Workspace.WorkspacePath is not { } folder) return;
+        if (_reviewIsUp || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
         _reviewIsUp = true;
         try
         {

@@ -108,6 +108,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public const string SeveralNotAdded = "The {nouns} were not added.";
     public const string NotMadeReady = "{course} Section {section} was not made ready for the start of the year.";
     public const string NothingChanged = "Nothing was changed.";
+    /// <summary><c>anAssistantsOtherChanges.openings.writeHowITeach</c>.</summary>
+    public const string NothingSaved = "Nothing was saved.";
     public const string InUse = "In use";
     public const string InUseBy = "{page}, by {program}";
     public const string CouldNotBeSaved = "Could not be saved";
@@ -201,11 +203,30 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         {
             program = (programs ?? ProgramUsingAFileByRestartManager.ForTheApp).WhoHolds(full).Name;
         }
-        return new SaveThatStopped(change.TitleFor(noun), RowFor(path, program))
+        return Described(change.TitleFor(noun), refused, folder, program);
+    }
+
+    /// <summary>
+    /// What an assistant's Roll Over, curriculum mentions and How I Teach say
+    /// after their opening when a full disk, or a page of the teacher's that is
+    /// read-only, stopped them with nothing written (<c>anAssistantsOtherChanges</c>,
+    /// rulings 222.1 and 222.15); null for anything else, which keeps its own words.
+    /// </summary>
+    /// <param name="folder">The working folder a step's path is counted from.</param>
+    internal static string? WhatToDoAndAskAgain(Exception error, string folder) =>
+        error is UndoStepRefusedException refused and not UndoStepAnotherChangeException
+            ? Described("", refused, folder, program: null).HowToPutItRightAndAskAgain
+            : null;
+
+    /// <summary>The facts of a refused step: the page, and why when Plantoir knows.</summary>
+    private static SaveThatStopped Described(string title, UndoStepRefusedException refused, string folder, string? program)
+    {
+        string path = refused.Refusal.Path ?? "";
+        return new SaveThatStopped(title, RowFor(path, program))
         {
-            PageIsReadOnly = PageName(path) is not null && UndoSwap.IsRefusedForBeingReadOnly(refused.Refusal, full),
+            PageIsReadOnly = PageName(path) is not null && UndoSwap.IsRefusedForBeingReadOnly(refused.Refusal, SavePatience.FullPath(folder, path)),
             PageIsTheFrontPage = IsTheFrontPage(path),
-            DiskIsFull = refused.TheListHadNoRoom || refused.Refusal.DiskIsFull,
+            DiskIsFull = refused.IsForAFullDisk,
         };
     }
 

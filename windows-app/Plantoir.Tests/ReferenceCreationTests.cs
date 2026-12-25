@@ -418,7 +418,8 @@ public sealed class ReferenceCreationTests : IDisposable
         Assert.Contains("ReferenceCreation.Wording[\"newReferenceCourseMenuItem\"]", shelf, StringComparison.Ordinal);
         Assert.Contains("OpenNewCourseWizard(forReference: true)", shelf, StringComparison.Ordinal);
         Assert.Contains("_newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;", shelf, StringComparison.Ordinal);   // each time the menu opens
-        Assert.Contains("_newReferenceCourseItem.IsEnabled = refusal is null;", pane, StringComparison.Ordinal);
+        Assert.Contains("AddCourseButton.IsEnabled = refusal is null && TheFoldersDriveIsThere;", pane, StringComparison.Ordinal);   // #1068
+        Assert.Contains("_newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;", pane, StringComparison.Ordinal);
         Assert.Contains("new NewCourseDialog(_window, forReference)", pane, StringComparison.Ordinal);
     }
 }
