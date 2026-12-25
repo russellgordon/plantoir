@@ -81,7 +81,7 @@ The table has been measured, not looked at.
 
 No test holds that the sheet goes back to where Copy was pressed: `CopyPageSheet.copy()` does it in one `if`, on what `whatAFullDiskStopped` answers, which is tested.
 
-Must-fail rows, 14: `vm-tools/guest/222-k-mustfail.json`. All 14 were seen red: 9, 10 and 12 to 14 on this version, the others before the review.
+Must-fail rows, 16: `vm-tools/guest/222-k-mustfail.json`. Rows 1 to 14 were seen red: 9, 10 and 12 to 14 on this version, the others before the review. Rows 15 and 16 are the code as it was before the fix of W-M1: at 8ceba7286 `testACopyStoppedByAFullDiskSaysSoAndCanBeTriedAgain` and `testAFolderThatCouldNotBeMadeSaysTheDiskIsFull` were seen red. `testANewFolderOnADiskThatIsReallyFullSaysSo` was red there for a fault of its own (the working folder had no identity file), since mended, so it has not been seen red for the right reason. The fix has not been built or run yet.
 
 | Row | Broken so that |
 |---|---|
@@ -99,6 +99,8 @@ Must-fail rows, 14: `vm-tools/guest/222-k-mustfail.json`. All 14 were seen red: 
 | 12 | a page left out on the checklist is said again |
 | 13 | the table of pages has no greatest height |
 | 14 | the checklist keeps its full height above the table |
+| 15 | a full disk met while a whole new folder is staged is not said (W-M1) |
+| 16 | a full disk met making the folder something moves to is said as a file in use |
 
 ## Set aside (not built)
 
