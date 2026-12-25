@@ -61,7 +61,9 @@ Must fail: "the list of changes could not be written" back; a full disk told to 
 
 `StoppedByAFullDiskOrAPageTests` (new). The disk that fills is a real 16 MB one, filled as the Undo list writes its line. `RollOverLastStepTests` changed in three places: a full disk is now a stop, and an assistant names the locked class page.
 
-Must-fail rows, 11: `vm-tools/guest/222-k-mustfail.json`.
+No test holds that the sheet goes back to where Copy was pressed: `CopyPageSheet.copy()` does it in one `if`, on what `whatAFullDiskStopped` answers, which is tested.
+
+Must-fail rows, 11: `vm-tools/guest/222-k-mustfail.json`. All 11 were seen red.
 
 | Row | Broken so that |
 |---|---|
