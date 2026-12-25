@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 using Item = Plantoir.Core.Models.SubjectMenuRules.Item;
 
 namespace Plantoir.Tests;
@@ -162,6 +163,18 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         new FolderThatIsAway(LastWorkingFolder.Gone, _folder).NoteThatItWasSaid();
         // The trail never holds the name of the teacher's own home folder (problemReportRedaction).
         Assert.Contains(LogRedactor.Redacting($"working folder not reopened (gone) — a command that needs it, {_folder}"), Trail);
+    }
+
+    /// <summary>The Edit menu reads the folder's Undo list each time a window comes to the front: an empty folder made there would hide that the real one was moved.</summary>
+    [Fact]
+    public void ReadingTheUndoListDoesNotMakeAFolderThatHasGoneAnew()
+    {
+        var lists = new UndoLists(Path.Combine(_root, "undo"), trail: null);
+        Assert.NotNull(lists.ForWorkingFolder(_folder));
+        MoveTheFolder();
+        Assert.Throws<UndoJournalException>(() => lists.ForWorkingFolder(_folder));
+        Assert.False(Directory.Exists(_folder), "the folder was made anew");
+        Assert.Equal(LastWorkingFolder.Gone, FolderThatIsAway.Look(_folder)?.Reason);
     }
 
     /// <summary>What never asks: the contract's <c>staysLive</c>, and the two that say it in their own words.</summary>

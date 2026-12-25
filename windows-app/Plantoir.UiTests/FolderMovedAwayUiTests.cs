@@ -77,8 +77,14 @@ public sealed class FolderMovedAwayUiTests : IDisposable
         app.WaitUntilReady(DrivenApp.ReadyPatience);
         app.SelectSection(Code, 1);
         app.Find("hiddenPagesDismiss", "Dismiss on the hidden pages' line");
+        WaitUntilDeployIsLive(app);
         return app;
     }
+
+    /// <summary>Greyed while the folder chosen is being got ready, and for the moment the drive letter stands for nothing.</summary>
+    private static void WaitUntilDeployIsLive(DrivenApp app) =>
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("deployButton")?.IsEnabled == true, Patience, TimeSpan.FromMilliseconds(250)).Result,
+                    "Deploy stayed greyed");
 
     private void TheFolderIsMoved()
     {
@@ -156,6 +162,7 @@ public sealed class FolderMovedAwayUiTests : IDisposable
     {
         using var app = Launch();
         TheFolderIsMoved();
+        WaitUntilDeployIsLive(app);
         EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");
         MeetTheMovedFolderAndPressOk(app);
         app.Find("hiddenPagesDismiss", "Dismiss on the hidden pages' line").AsButton().Invoke();
