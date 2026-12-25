@@ -19,3 +19,31 @@ Started 00:05, 2026-12-25, hard stop 02:05. Branch from `origin/issue/1068-anoth
 | `….whenPuttingBackFails.titleCases` (5 new, `untickedAtDeploy`) | The table's title at Deploy; the banner's too |
 
 Red on Windows until 225-L: `SaveThatStoppedTests` (the wording's keys, `whatCases`) and `ChangeLeftPartWayTests` (the wording's keys, `titleCases`). Hide Pages keeps "ticked" on both.
+
+## What the Mac does
+
+Before: a hide that stopped at Deploy cancelled the deploy at once, and the sheet said so with Done. Now the question stays, with its ticks, under the system's alert (Cancel, Try Again), and the deploy (the window's or the in-app assistant's) has no answer yet. `LaterClassesAtDeployAnswer.swift` holds all of it, on the sheet's model; `SectionDetailVerbs.swift` keeps the window's few lines.
+
+- One answer, once: `letTheDeployGoAhead()` or `cancelTheDeploy()`. They alone keep the ticked classes and write the activity line. The window closing under the alert is a Cancel.
+- Try Again sends the places unticked in the question, never a list worked out again; `dayAsked` judges what still shows.
+- `previewFollowsAChange` and `hidesWhatWasUntickedAtDeploy` go back at every way out of the hide.
+- A hide left part way is not tried again here: 224-A's table, the deploy cancelled, with 226.1's title.
+- Two small spots in `ChangeLeftPartWay.swift` were needed (the wording's key and the hidden title). `rows`, `list(of:)` and `pageRows`, 225-H's, are untouched.
+
+HIG, read live 2026-12-25. Alerts: "Always use the title "Cancel" for a button that cancels an alert's action."; "Always place the default button on the trailing side of a row or at the top of a stack."; "As much as possible, describe what happened, the context in which it happened, and why." Sheets: "Display only one sheet at a time from the main interface."
+
+## Tests
+
+`DeployOffersTryAgainTests` (new: real sheet, the menu's real runner, real pages). `SaveThatStoppedTests`, `ChangeLeftPartWayTests` (contract cases), `DeployAsksAboutLaterClassesTests` (the window's lines), `ClubNounTests` (the count moved file). `ChangeLeftPartWayTests.testTheAnswerAtDeployShowsTheTable` read the old code's text and is gone; `testOnlySomeHiddenSaysTheClassesUnticked` runs it. Must-fail rows: `vm-tools/guest/225-k-mustfail.json` (15).
+
+## For the owner
+
+1. One class unticked, with a page only it links to, left part way: "Only some of the classes you unticked were hidden." though one class was unticked (Hide Pages' own rule).
+2. Another change still being made: "The classes you unticked could not be hidden because another change to ICS3U is still being made." is the ruled words in the existing template.
+3. After a deploy, the keeping of the ticked classes is now the newer of the two steps on Edit > Undo, the hide the older. It was the other way round.
+
+## Set aside
+
+- A class unticked, then renamed or changed by hand before Try Again.
+- A front page that could not follow the hide, at Deploy.
+- The table at Deploy "put back elsewhere": the alert's Try Again only closes the sheet (from 224-A).
