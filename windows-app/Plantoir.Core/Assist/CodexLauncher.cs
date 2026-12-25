@@ -57,6 +57,12 @@ public static class CodexLauncher
     public static bool IsAvailable => FindCodex() is not null && ClaudeCodeLauncher.FindServer() is not null;
 
     /// <summary>
+    /// Where OpenAI's own Windows set-up puts Codex, under the home folder. It
+    /// adds it to the search path too, which a Plantoir already open does not see.
+    /// </summary>
+    internal const string InstallersFolder = "AppData/Local/Programs/OpenAI/Codex/bin";
+
+    /// <summary>
     /// Where Codex is, or null: PATH first, then where its installers put it
     /// (<c>outsideAgents.searchedForInOrder</c>, the Windows half of it).
     /// </summary>
@@ -68,6 +74,7 @@ public static class CodexLauncher
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         foreach (string candidate in new[]
                  {
+                     Path.Combine(home, InstallersFolder.Replace('/', Path.DirectorySeparatorChar), "codex.exe"),
                      Path.Combine(home, ".local", "bin", "codex.exe"),
                      Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "codex.cmd"),
                      Path.Combine(home, ".bun", "bin", "codex.exe"),

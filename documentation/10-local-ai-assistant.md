@@ -9941,6 +9941,42 @@ only), `outside assistant removed` (counts). No path, account or output.
 **The local assistant and the MCP surface are unchanged**: no tool, schema,
 description or prompt byte moved, and no tool can set up or sign in.
 
+### On Windows (#903): the engine
+
+`windows-app/Plantoir.Core/Models/SetUp/` is the same engine, without a pane
+yet: `SetUpRunner` (the contract's steps, in order), `SetUpRecord`,
+`AssistantSetUp` (the catalogue and the state rule), `AssistantSetUpWording`
+and `AssistantSetUpCentre` (what a pane shows and presses). Everything outside
+the home folder is behind `ISetUpWorld`, so the tests run no program and touch
+no network. What differs from the mac, all under `onWindows` in the contract:
+
+- **The makers' Windows set-ups** are PowerShell files (`claude.ai/install.ps1`,
+  `chatgpt.com/codex/install.ps1`), saved as they came and run by Windows
+  PowerShell with a console that has no window, an empty input, and an
+  environment built from the account and Windows. `irm … | iex` is not used:
+  Plantoir fetches the file itself, so the redirect rule holds.
+- **One job object holds the set-up and all it starts** (`LauncherTree.Hold`).
+  .NET cannot start a program inside a job, so the command waits for a line on
+  its input, sent once it is held. A hidden program hears no request to end:
+  Stop, the time limit and a quit end the job at once.
+- **There are no start-up files.** OpenAI's set-up adds its folder to the
+  account's own search path instead; the record holds that one part, and Remove
+  takes it out and leaves the rest as written (`%NAME%` included).
+- **The identity is the Authenticode signer's organisation**, by the Copilot
+  door's own check: `Anthropic, PBC` and `OpenAI OpCo, LLC`, read from the
+  released x64 programs on 2026-12-25.
+- **The Codex door also looks in `AppData/Local/Programs/OpenAI/Codex/bin`**,
+  where OpenAI's set-up puts it: a Plantoir already open does not see a search
+  path changed after it started.
+- **GitHub Copilot has no set-up here yet.** GitHub documents WinGet for
+  Windows, and its WinGet package requires PowerShell 7 or later as a second
+  package (manifest 1.0.129, read 2026-12-25); GitHub also publishes the program
+  itself. Which one Plantoir uses is not decided, so its recipe is empty and Set
+  Up cannot start for it.
+
+**Not measured:** no maker's set-up has been run on a PC, and
+`LiveSetUpWorld.RunAsync` (the hidden run itself) has no test.
+
 ## "Undo that" is Edit ▸ Undo, "redo that" is Edit ▸ Redo (#899 u7-16)
 
 Russell, 2026-11-13: "If the assistant receives an undo that, it should be like pressing undo in the menu. Same with redo." On the Mac, `undo_last_change` in the built-in assistant's window goes through `AssistToolRunner.editUndoFromThisWindow`, which `AssistSession` sets to `EditUndoCommandsModel.chooseFromTheAssistantWindow`. That call reads the list of the window's own working folder (Round 24), never the front window's, and never the window's own text field. It acts on the newest step, whoever made it, and goes through the same path as the menu (`moveTheJudgedStep`). The window shows the menu item's title when the step moves. When the menu refuses, the window shows the menu's own words in its chat line, with no alert on top. The preview is neither stopped nor rebuilt, as with the menu (Round 26).

@@ -45,6 +45,13 @@ internal sealed class LauncherTree : IDisposable
     /// <summary>The job itself, for the start that puts the launcher in it.</summary>
     internal nint HandleForTheStart => _job.DangerousGetHandle();
 
+    /// <summary>
+    /// Puts a program that has started into the tree, with everything it starts
+    /// from now on (#903). What it had started before is not held, so its caller
+    /// lets it start nothing until this has answered.
+    /// </summary>
+    public bool Hold(SafeProcessHandle program) => AssignProcessToJobObject(_job, program);
+
     /// <summary>Ends every program of the tree, and waits for none.</summary>
     public void End()
     {
@@ -170,6 +177,9 @@ internal sealed class LauncherTree : IDisposable
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool TerminateJobObject(SafeFileHandle job, uint exitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AssignProcessToJobObject(SafeFileHandle job, SafeProcessHandle process);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool IsProcessInJob(SafeProcessHandle process, SafeFileHandle job, out bool isInIt);
