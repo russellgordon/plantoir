@@ -46,9 +46,8 @@ picture cannot show.
    being released, with no other Plantoir open and nothing building on that
    Mac. It must read passed, not skipped; no gate runs it.
 3. The bundle(s) to attach:
-   - `mac-app/dist/Plantoir-macOS.dmg` (freshly built & notarized by `DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer mac-app/publish.sh -Sign`
-     — name the Xcode: `xcode-select` points at 27.0 here, and releases are built with 26.6.
-     Check the `Xcode:` line publish.sh prints in its step 3 says 26.6; `RELEASING.md` step 4, #613)
+   - `mac-app/dist/Plantoir-macOS.dmg` (freshly built & notarized by `mac-app/publish.sh -Sign`, with Xcode 27.2, the only one installed.
+     Check the `Xcode:` line publish.sh prints in its step 3 says 27.2; `RELEASING.md` step 4, #745)
    - `windows-app/dist/PlantoirSetup.exe` (freshly built & signed by `publish.ps1 -Sign`,
      which refuses while any named-gap ledger entry is owed by this version or an
      earlier one, #862; never build the installer another way)
@@ -109,6 +108,8 @@ picture cannot show.
      that issue: if it is closed, the pictures should be there; if open, say
      in the release hand-over that the site ships without them (v1.4.0:
      #367, schedule and how-i-teach);
+   - run `python3 help/build_help.py --release-web <scratch folder>`; it must
+     succeed before the tag;
    - dry-run the refusal itself with the new version, from `website/`:
      `python3 -c 'import json,build; s=json.load(open("site.json"));
      s["version"]="<version>"; print(build.release_readiness_refusal(s,

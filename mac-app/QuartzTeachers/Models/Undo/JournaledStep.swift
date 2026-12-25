@@ -541,6 +541,15 @@ nonisolated final class JournaledStep: Sendable {
         plan(nil, at: url, throughALink: false)
     }
 
+    /// `remove`, for a page this step writes at `newURL` under a new name.
+    func remove(_ url: URL, nowAt newURL: URL) {
+        plan(nil, at: url, throughALink: false)
+        let key: String = JournaledStep.key(of: url)
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.newPlaces[key] = newURL
+        }
+    }
+
     /// Plans the file at `from` to be MOVED to `to` (one rename that never
     /// replaces, made with the rest of the step), judged as a pair by its
     /// bytes now. False, planning nothing, when it cannot be read now. A
@@ -955,6 +964,27 @@ nonisolated final class JournaledStep: Sendable {
         }
     }
 
+    /// A page the action was asked for that is as it asked already, so
+    /// nothing is planned for it: once the step is made, or
+    /// `setAsideWhatIsRightAlready()` is called for want of one, an earlier
+    /// change left part way no longer takes it back (`UndoLaterChange`).
+    func isRightAlready(_ url: URL) {
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.foundRight.append(url)
+        }
+    }
+
+    /// For an action that had nothing to change, and so makes no step. An
+    /// outside assistant's has no place on the list, and does nothing.
+    @concurrent
+    func setAsideWhatIsRightAlready() async {
+        let plan: Planned = copyOfThePlan()
+        guard !maker.appendsNothing, let root = workingFolderURL else {
+            return
+        }
+        UndoLaterChange.setAsideWhatIsRightAlready(plan.foundRightPaths(under: root), workingFolder: root)
+    }
+
     // MARK: - Functions: reading through the plan
 
     /// The file's bytes as the step will leave them: planned, or on the disk.
@@ -1173,7 +1203,8 @@ nonisolated final class JournaledStep: Sendable {
             actionClass: "A",
             holds: holds,
             changes: changes,
-            recomputes: recomputes
+            recomputes: recomputes,
+            foundRight: plan.foundRightPaths(under: root)
         )
         // The step's own working folder's list (#899 M1), or, for a change
         // that appends nothing, a list of its own that is gone once it is
@@ -1206,6 +1237,15 @@ nonisolated final class JournaledStep: Sendable {
         case .refused(let refusal):
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         case .leftPartWay(let refusal, let keptOriginals):
+            let left: UndoLeftPartWay? = UndoLeftPartWay(
+                in: journal, root: root, course: courseCode, section: section,
+                changes: changes, keptOriginals: keptOriginals, isOnAListOfItsOwn: maker.appendsNothing
+            )
+            if maker.appendsNothing, let left, left.mayBePutBackSilently, left.settle(.everythingBack) {
+                // Its list goes with this call, so now is the only time.
+                throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+            }
+            left?.remember()
             throw JournaledStepError.leftPartWay(
                 refusal, fileName: JournaledStep.fileName(in: refusal), keptOriginals: keptOriginals
             )
@@ -1409,6 +1449,9 @@ nonisolated final class JournaledStep: Sendable {
             opsAlreadyMade: plan.alreadyMade
         )
         draft.scheduledDeployThatRan = plan.scheduledDeployThatRan
+        if let root {
+            draft.foundRight = plan.foundRightPaths(under: root)
+        }
         // The step's own working folder's list, or the no-folder list for a
         // step with none (#899 M1).
         // A change that appends nothing: a list of its own (#899 M7).
@@ -1590,9 +1633,17 @@ extension JournaledStep {
         /// door refuses rather than replaces one that is there.
         var mustBeNew: Set<String> = []
 
+        /// Where the page of a file the step removes is written under its new
+        /// name (`remove(_:nowAt:)`).
+        var newPlaces: [String: URL] = [:]
+
         /// Files kept true by a rule, re-derived after the step
         /// (`undoJournal.opKinds.recompute`).
         var recomputeURLs: [(url: URL, maintainer: String, section: Int?)] = []
+
+        /// Pages asked for and right already (`isRightAlready`): no part of
+        /// the change, so they never make a plan one that holds something.
+        var foundRight: [URL] = []
 
         /// Each file planned to be MOVED (U3b: the rollover's record fragments
         /// and markers), in the order planned: where it is, where it goes, the
@@ -1621,7 +1672,7 @@ extension JournaledStep {
         /// Where the step's `external` ops read and write: the app's
         /// preferences and, given the action's launchd runner, its deploys set
         /// for later (`UndoAppPlaces`).
-        var places: any UndoExternalPlaces = UndoAppPreferences()
+        var places: any UndoExternalPlaces = UndoAppPlaces()
 
         /// Each JSON file planned MEMBER BY MEMBER (U4a: `course_config.json`),
         /// by its key: the `editJSON` ops' key paths and values, in order. The
@@ -1787,6 +1838,17 @@ extension JournaledStep {
                 return url
             }
             return CourseConfiguration.fileALinkLeadsTo(url)
+        }
+
+        /// The pages right already, each named as its op would name it.
+        func foundRightPaths(under root: URL) -> [String] {
+            var paths: [String] = []
+            for url in foundRight {
+                if let path = namedPath(of: placeALinkLeadsTo(url), under: root), !paths.contains(path) {
+                    paths.append(path)
+                }
+            }
+            return paths
         }
 
         /// The key a read finds a planned file by: `url`'s own when it is
@@ -1972,9 +2034,14 @@ extension JournaledStep {
                 case .absent:
                     result.append(UndoFileChange(relativePath: relative, before: nil, after: after))
                 case .file(let data):
-                    result.append(UndoFileChange(
+                    var change: UndoFileChange = UndoFileChange(
                         relativePath: relative, before: data, after: after, permissions: plannedPermissions[key]
-                    ))
+                    )
+                    // A name another page took since is that page's file now.
+                    if after == nil, let newURL = newPlaces[key] {
+                        change.newPlace = namedPath(of: newURL, under: root)
+                    }
+                    result.append(change)
                 case .notAFile, .unreadable:
                     return nil
                 }

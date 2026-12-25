@@ -256,6 +256,7 @@ public sealed partial class TaskProgressView : UserControl
         TitleText.Text = title;
         DestinationChecklist.Visibility = Visibility.Collapsed;
         OutcomeIcon.Visibility = Visibility.Collapsed;
+        OutcomeMark.Visibility = Visibility.Collapsed;
         PhaseText.Text = "Preparing to deploy…";
         PhaseText.Foreground = Secondary();
         Bar.IsIndeterminate = true;
@@ -332,6 +333,7 @@ public sealed partial class TaskProgressView : UserControl
         if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner))
         {
             OutcomeIcon.Visibility = Visibility.Collapsed;
+            OutcomeMark.Visibility = Visibility.Collapsed;
             PhaseText.Text = hasMilestones ? _runner.StepDescription : "Working…";
             Bar.IsIndeterminate = !hasMilestones;
             if (hasMilestones) Bar.Value = _runner.ProgressFraction * 100;
@@ -376,10 +378,10 @@ public sealed partial class TaskProgressView : UserControl
                 else if (outcome.AnySucceeded)
                 {
                     var failedNames = outcome.FailedDestinations.Select(DeployCommand.DestinationDescription).ToList();
-                    Outcome("Some destinations failed", Glyphs.Cancel, Critical(),
+                    OutcomeWentWrong("Some destinations failed",
                         $"Deployed to some destinations, but not {MultiDestinationDeployRunner.JoinedWithAnd(failedNames)}.");
                 }
-                else Outcome("Something went wrong", Glyphs.Cancel, Critical(), _runner.FailureExplanation);
+                else OutcomeWentWrong("Something went wrong", _runner.FailureExplanation);
 
                 LiveLink.Visibility = Visibility.Collapsed;
                 FolderResult.Visibility = Visibility.Collapsed;
@@ -394,7 +396,7 @@ public sealed partial class TaskProgressView : UserControl
                 // teacher asked for that deploy, so it is not a fault.
                 else if (_runner.WasClosedForADeploy) Outcome(ScriptRunner.ClosedForADeployOutcome, Glyphs.Stop, Secondary(), null);
                 else if (exitCode == 0) Outcome("Done", Glyphs.CheckMark, Success(), null);
-                else Outcome("Something went wrong", Glyphs.Cancel, Critical(), _runner.FailureExplanation);
+                else OutcomeWentWrong("Something went wrong", _runner.FailureExplanation);
 
                 DestinationLinks.Visibility = Visibility.Collapsed;
 
@@ -563,10 +565,21 @@ public sealed partial class TaskProgressView : UserControl
         OutcomeIcon.Glyph = glyph;
         OutcomeIcon.Foreground = brush;
         OutcomeIcon.Visibility = Visibility.Visible;
+        OutcomeMark.Visibility = Visibility.Collapsed;
         PhaseText.Text = label;
         PhaseText.Foreground = brush;
         OutcomeDetail.Text = detail ?? "";
         OutcomeDetail.Visibility = detail is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 222.8). Made afresh each time, as the words' colour is read afresh, so a failure after a change from light to dark has both in the new colours.</summary>
+    private void OutcomeWentWrong(string label, string? detail)
+    {
+        Outcome(label, "", Critical(), detail);
+        OutcomeIcon.Visibility = Visibility.Collapsed;
+        OutcomeMark.Children.Clear();
+        OutcomeMark.Children.Add(RefusedEntry.Mark(OutcomeIcon.FontSize));
+        OutcomeMark.Visibility = Visibility.Visible;
     }
 
     private Brush Caution() => (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];

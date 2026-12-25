@@ -83,6 +83,9 @@ enum LinksChecklistPublisher {
         case refused(String)
         /// A page could not be saved and every page was put back (#1068).
         case saveStopped(SaveThatStopped)
+        /// The safety copy could not be saved, so nothing was changed
+        /// (ruling 222.2).
+        case backupStopped(BackupStopped)
     }
 
     // MARK: - Stored properties
@@ -371,6 +374,7 @@ enum LinksChecklistPublisher {
         var classChanges: [AssistPublishChange] = []
         var classMoves: [AssistPublishDateMove] = []
         var classNoRoom: [AssistSectionPage] = []
+        var classFoundRight: [AssistSectionPage] = []
         // By FILE (#425's review, stack 1 item 1), as `classBrings` does.
         if !classFiles.isEmpty {
             let classPlan: AssistPublishPlan = AssistPublishPlanner.planPublishing(
@@ -380,6 +384,7 @@ enum LinksChecklistPublisher {
             classChanges = classPlan.changes
             classMoves = classPlan.dateMoves
             classNoRoom = classPlan.noRoomForAKey
+            classFoundRight = classPlan.pagesFoundRight
             for change in classPlan.changes {
                 if change.becauseLinked {
                     outcome.broughtByClasses += 1
@@ -453,7 +458,7 @@ enum LinksChecklistPublisher {
             outcome.declined.append(page.displayTitle)
         }
 
-        let merged: AssistPublishPlan = AssistPublishPlan(
+        var merged: AssistPublishPlan = AssistPublishPlan(
             courseCode: course.code,
             sectionNumber: sectionNumber,
             publishes: true,
@@ -466,6 +471,7 @@ enum LinksChecklistPublisher {
             linkedClassesLeftAlone: [],
             dateMoves: moves
         )
+        merged.pagesFoundRight = rowPlan.pagesFoundRight + classFoundRight
         return (plan: merged, outcome: outcome)
     }
 
@@ -523,7 +529,7 @@ enum LinksChecklistPublisher {
                     of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
                 )
             } catch {
-                return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))
+                return .backupStopped(BackupStopped(course: course.displayCode, notDone: .nothingChanged, error: error))
             }
         }
         whenTheCopyIsSaved(safetyCopy)
@@ -641,18 +647,6 @@ enum LinksChecklistPublisher {
     /// checklist's refusals put it (#912 pm-8).
     static func nothingWasChanged(_ problem: String) -> String {
         return "Nothing was changed: " + problem
-    }
-
-    /// What went wrong with the safety copy, in the copy's own words: the
-    /// store's sentence for a reason it names, and its plain could-not-save
-    /// sentence for anything else, never the system's words (#912 pm-8, as
-    /// `CourseArchiver.isAPlainBackUpFailure` tells the two apart). The
-    /// system's words go to the trail, on the Section menu's line.
-    static func sentence(forAFailedCopy error: Error) -> String {
-        if let problem = error as? SharedMediaStore.Problem, let said = problem.errorDescription {
-            return said
-        }
-        return SharedMediaWording.couldNotSave
     }
 
     /// Saves the safety copy Publish makes before it changes any page: the

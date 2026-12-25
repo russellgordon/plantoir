@@ -50,9 +50,9 @@ Plantoir never shows a saved token.
 ## Add a token
 
 1. Make a token on the service's website. [Put your site online with Cloudflare Pages](page:cloudflare) and [Set up Netlify](page:netlify) say how.
-2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensAddToken}} in that service's part. A sheet opens with the steps for making a token, and a field.
-3. Paste the token into the field, and press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service. The sheet's Cancel button is greyed while it checks.
-4. When the token is accepted, it is saved and the sheet closes. The status line says the service is connected.
+2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensAddToken}} in that service's part. A {{sheet}} opens with the steps for making a token, and a field.
+3. Paste the token into the field, and press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service. The {{sheet}}'s Cancel button is greyed while it checks.
+4. When the token is accepted, it is saved and the {{sheet}} closes. The status line says the service is connected.
 
 When the token is not saved, the reason shows under the field. Correct what the reason names, and press {{control:deployTokensCheckAndSave}} again.
 
@@ -75,9 +75,9 @@ Plantoir remembers that a token was refused until you change it, or until the se
 ## Change a token
 
 1. Make a new token on the service's website.
-2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensChangeToken}} in that service's part. The same sheet opens.
+2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensChangeToken}} in that service's part. The same {{sheet}} opens.
 3. Paste the new token into the field, and press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service. It then checks it against every class website this working folder has deployed.
-4. When the token is accepted, it is saved and the sheet closes.
+4. When the token is accepted, it is saved and the {{sheet}} closes.
 
 When the new token is not saved, your old token stays as it was.
 
@@ -135,7 +135,7 @@ Make a new token at Cloudflare, with an end date after the end of your school ye
 
 - **{{control:deployTokensAddToken}} is greyed, and the status line says to open a working folder.** No window with a working folder is open. Open one, then press {{control:deployTokensCheckAgain}}.
 - **The reason under the field says what was pasted has a space, a line break, or a character no token has.** More than the token was copied, or it was copied from a document that changed it. Copy the token again from the service's own page.
-- **Cloudflare did not accept the token.** Check that the token has the permission the sheet's steps name, and that the {{control:plantoirSettingsCloudflareAccountID}} above is your own.
+- **Cloudflare did not accept the token.** Check that the token has the permission the {{sheet}}'s steps name, and that the {{control:plantoirSettingsCloudflareAccountID}} above is your own.
 - **The reason says the Account ID is not a whole ID.** Correct the {{control:plantoirSettingsCloudflareAccountID}} first. See [Put your site online with Cloudflare Pages](page:cloudflare).
 - **The reason says the token could not be saved on this {{machine}}.** The service accepted the token, but the place where this {{machine}} keeps passwords may be locked. Restart the {{machine}}, then add the token again.
 - **{{control:deployButton}} is greyed after a token was refused.** A banner above the section's website says why. See [A deploy did not work](page:deploy-failed).

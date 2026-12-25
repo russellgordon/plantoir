@@ -153,6 +153,8 @@ every page, caption and alt text is written by Fable from a fact sheet
     where the word is allowed; leave the Windows half to Windows' writers.
     "macOS" and "MacBook" pass. Keywords are not read, and a label or
     sentence the app shows is a token, so it is never typed.
+    "Sheet" and "dialog" go the same way (ruling 222.17): write `{{sheet}}`
+    or `{{sheets}}`, a sheet on a Mac and a dialog on a PC (check 8).
 
 24. **A sentence with a `{placeholder}` (#1007).** Say what stands in it, after
     a `;`: `{{say:assist-wording#wording.scheduleReplaces ; moment = Monday,
@@ -293,6 +295,7 @@ horizontal rules and other quote blocks are refused with the file and line.
 | `{{key:<id>}}` | the shortcut | a menu id's key in the golden, or `controls.json` → `keys` |
 | `{{count:<name>}}` | a number | counted from `support/` by `helpbook/counts.py` |
 | `{{machine}}` | the reader's computer: "Mac" in the Mac book and the web copy, "PC" inside a `{{windows}}` run or on a Windows page | `helpbook/tokens.py` → `MACHINE_WORDS` |
+| `{{sheet}}`, `{{sheets}}` | what opens over the window: "sheet" / "sheets" in the Mac book and the web copy, "dialog" / "dialogs" inside a `{{windows}}` run or on a Windows page (ruling 222.17) | `helpbook/tokens.py` → `SHEET_WORDS` |
 | `{{picture:<scene>}}` + `alt:` line | a picture or its placeholder | the page's outline `sceneIds` and `scenes.json` |
 | `{{mac}}…{{/mac}}`, `{{windows}}…{{/windows}}` | a run for one platform | may not nest |
 | `{{assistant}}…{{/assistant}}` | lines that name an assistant: kept in the Mac book, left out of the web copy while `assistantOnTheWeb` is false | may not nest |
@@ -423,6 +426,15 @@ header.
    and questions, and `scenes.json`. Rejected: rewording every page to "this
    computer", which loses the word the app itself shows beside it ("A folder
    on this Mac").
+
+   **A sheet or a dialog** (`check_sheet_word`, ruling 222.17). A PC's Help
+   says dialog everywhere and a Mac's says sheet, from one text: a page
+   writes `{{sheet}}` (or `{{sheets}}`), also in a `description:` and an
+   `alt:` line, and never types either word. A `{{mac}}` run may say "sheet"
+   and a `{{windows}}` run "dialog"; the other word in a run is refused. A
+   sheet of another kind (a Google Sheet, a sheet of paper, a page's name)
+   is an exemption in `tone.json`: the exact phrase, its pages and the
+   reason. Read and not read as for `{{machine}}`.
 
 9. **A sentence named by its position carries a pin** (`pin_problem` in
    `helpbook/tokens.py`, #952). A `{{say:}}` token whose key path holds a
@@ -580,9 +592,46 @@ common words kept dozens of pages), and counting every matching keyword
 phrase (a page listing "answer key" and "answer keys" scored twice). Fuzzy matching of misspellings was not built: it is a
 product choice for Russell. The assistant section, its pages and its contents heading are
 left out, and absent from the search index, while `facts.json` →
-`assistantOnTheWeb` is false. The site's integration (`website/build.py`
-writing `site/help/` and calling `--release-web` before `--deploy`) is #840's
-P6, not this folder's.
+`assistantOnTheWeb` is false. The site's integration is in
+`website/build.py` (`help_problems`, #840): every site build writes
+`site/help/` from here, `--check` and `--deploy` ask for `--release-web`.
+
+## The website's Mac and Windows switch
+
+Ruled on 2026-11-14 (#840): "plantoir.app/help gets a Mac/Windows switch in
+v2.0.0, so Windows teachers see their own steps on the website too."
+
+`--web` and `--release-web` write two sets of pages (`helpbook/webswitch.py`).
+The Mac's are where they always were, `<id>.html`. The PC's are in
+`windows/<id>.html`, with their own `assets/` (and their own search index) and
+`pictures/`. Each page's top bar holds the switch: the two words Mac and
+Windows (the ruling's words; a page's own text goes on saying PC, which is
+Help's word for the computer, `{{machine}}`),
+the one being read marked `aria-current`, the other a link to the same page
+of the other set, or to that set's contents when it has no such page. It is a
+link, so it works with scripts turned off. It does not choose for the
+visitor and does not remember a choice: both are Russell's to rule.
+
+- **A PC page is rendered as the Windows app's Help renders it**
+  (`PageRenderer(source, "windows", …, on_the_web=True)`): Windows' words on
+  every page, `{{windows}}` runs shown and `{{mac}}` runs left out, steps
+  counted as a PC shows them, Windows' own picture or none. What differs is
+  what the web copy differs in: the search form on each page, the switch, and
+  the withheld check with the assistant section left out while
+  `assistantOnTheWeb` is false.
+- **Two sets, not one page that swaps its runs.** A page's words outside its
+  runs differ by platform as well (a menu path, a control's label, a
+  shortcut, `{{machine}}`), and so can its step numbers. This replaces the
+  first answer on #886 (one rendered set, switched in the page).
+- **The PC set holds the pages that are both on the web and in Windows'
+  form.** A page whose `platforms` leave out `web` is in neither set.
+- **`--release-web` now refuses what Windows' form still owes** (each line
+  begins "the PC pages:"), because a name with no Windows words would go live
+  empty. `--web`, a developer's build, counts them and goes on. The Mac
+  pages still carry their hidden `{{windows}}` runs, as before.
+- `help/interface-words.json` → `platformSwitchLabel` is the switch's name
+  for a screen reader. Its styles are `assets/switch.css`, which only the
+  web copy carries: the apps' own Help is byte for byte what it was.
 
 ## The Windows form
 

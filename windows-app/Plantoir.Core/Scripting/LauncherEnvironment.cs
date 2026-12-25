@@ -25,6 +25,10 @@ namespace Plantoir.Core.Scripting;
 /// <c>workLeases.launcherLeases</c>): this program's process id, ALWAYS. It
 /// decides only whether <c>deploy.ps1</c> writes its own two trail lines, which
 /// it leaves out while the program that started it is running.</item>
+/// <item><c>PLANTOIR_RUN_BY_APP</c> (#1019, <c>app-rules.json</c> →
+/// <c>scriptQuestions</c>): <c>1</c>, ALWAYS. A script then names each question
+/// on a line of its own before asking it, and stops with exit 3 at one the app
+/// has no answer for instead of waiting.</item>
 /// </list>
 /// Setting the trail always means a run with no runtime now builds an
 /// explicit environment block too; that is harmless (ConPTY merges it over
@@ -37,6 +41,9 @@ public static class LauncherEnvironment
 
     public const string LeasesHeldByVariable = "PLANTOIR_LEASES_HELD_BY";
 
+    public const string RunByAppVariable = "PLANTOIR_RUN_BY_APP";
+    public const string RunByAppValue = "1";
+
     /// <summary>The variables for a runtime folder (or none) and a trail folder.</summary>
     public static IReadOnlyDictionary<string, string> Variables(string? runtime, string trailFolder)
     {
@@ -44,6 +51,7 @@ public static class LauncherEnvironment
         if (runtime is not null) variables[RuntimeVariable] = runtime;
         variables[TrailVariable] = trailFolder;
         variables[LeasesHeldByVariable] = Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        variables[RunByAppVariable] = RunByAppValue;
         return variables;
     }
 

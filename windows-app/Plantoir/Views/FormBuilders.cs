@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Automation;
@@ -117,6 +118,71 @@ public static class FormBuilders
         return panel;
     }
 
+    // ---- The keyboard when a form is drawn again ---------------------------
+
+    /// <summary>What a list's panel carries as its Tag: the list's title, and what gives the list the keyboard.</summary>
+    private sealed record KeyboardOfAList(string Title, Action Take);
+
+    /// <summary>The title of the folder or file list with the keyboard, or null: asked before the form is drawn again.</summary>
+    public static string? ListWithTheKeyboard(Panel form)
+    {
+        if (form.XamlRoot is not { } root) return null;
+        for (var at = FocusManager.GetFocusedElement(root) as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is StackPanel { Tag: KeyboardOfAList list }) return list.Title;
+        }
+        return null;
+    }
+
+    /// <summary>After the form was drawn again: the keyboard goes to the list now in that one's place.</summary>
+    public static void GiveTheKeyboardToTheList(Panel form, string title)
+    {
+        foreach (UIElement drawn in form.Children)
+        {
+            if (drawn is StackPanel { Tag: KeyboardOfAList list } && list.Title == title)
+            {
+                list.Take();
+                return;
+            }
+        }
+    }
+
+    // ---- F2 in a list (ruling 222.10) ------------------------------------
+
+    /// <summary>F2 where nothing can be renamed: spent, or the Course menu's F2 would rename the COURSE.</summary>
+    internal static void SpendF2(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key == Windows.System.VirtualKey.F2) args.Handled = true;
+    }
+
+    /// <summary>
+    /// Gives <paramref name="heard"/> the keys pressed in an open menu or note,
+    /// which is drawn outside the list it belongs to. Asked each time it opens,
+    /// with something drawn in it. On its presenter, and on the popup round
+    /// that: a note with nothing in it to press leaves the keyboard on the
+    /// popup itself.
+    /// </summary>
+    internal static void HearKeysIn(UIElement inside, KeyEventHandler heard)
+    {
+        void Hear(UIElement element)
+        {
+            // The same presenter comes back at the next opening: heard once.
+            element.PreviewKeyDown -= heard;
+            element.PreviewKeyDown += heard;
+        }
+        for (DependencyObject? at = inside; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is not (FlyoutPresenter or MenuFlyoutPresenter)) continue;
+            var presenter = (UIElement)at;
+            Hear(presenter);
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(inside.XamlRoot))
+            {
+                if (popup.Child == presenter) Hear(popup);
+            }
+            return;
+        }
+    }
+
     // ---- Protected rows -------------------------------------------------
 
     /// <summary>
@@ -166,6 +232,7 @@ public static class FormBuilders
         AutomationProperties.SetAutomationId(text, "blockedReasonText");
         var flyout = new Flyout { Content = text };
         button.Flyout = flyout;
+        flyout.Opened += (_, _) => HearKeysIn(text, SpendF2);
         if (onShown is not null) flyout.Opened += (_, _) => onShown();
         return button;
     }
@@ -261,7 +328,9 @@ public static class FormBuilders
             var menu = new MenuFlyout();
             if (onRenameRequested is not null)
             {
+                // The key is the lists' own, below; the menu shows it (ruling 222.10).
                 var rename = new MenuFlyoutItem { Text = "Rename…" };
+                rename.KeyboardAcceleratorTextOverride = "F2";
                 AutomationProperties.SetAutomationId(rename, $"rowMenuRename:{title}:{display}");
                 rename.Click += (_, _) => onRenameRequested(item);
                 menu.Items.Add(rename);
@@ -271,12 +340,31 @@ public static class FormBuilders
                 if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
                 var remove = new MenuFlyoutItem { Text = "Remove" };
                 AutomationProperties.SetAutomationId(remove, $"rowMenuRemove:{title}:{display}");
-                bool removed = false;
-                remove.Click += (_, _) => { removed = true; Remove(item); };
-                // Closed comes last, after the menu has given the keyboard back to a row that is gone.
-                menu.Closed += (_, _) => { if (removed) KeepTheKeyboardHere(); };
+                bool chosen = false;
+                remove.Click += (_, _) => chosen = true;
+                // Carried out once the menu has closed and given the keyboard
+                // back. Before that the form could be drawn again while the
+                // menu still had it, and no list would have it afterwards.
+                menu.Closed += (_, _) =>
+                {
+                    if (!chosen) return;
+                    chosen = false;
+                    Remove(item);
+                    KeepTheKeyboardHere();
+                };
                 menu.Items.Add(remove);
             }
+            // F2 here is what the menu shows beside "Rename…": the folder the
+            // menu is for, as if that item were pressed. Without it, nothing.
+            KeyEventHandler heard = (_, args) =>
+            {
+                if (args.Key != Windows.System.VirtualKey.F2) return;
+                args.Handled = true;
+                if (onRenameRequested is null || args.KeyStatus.WasKeyDown) return;
+                menu.Hide();
+                onRenameRequested(item);
+            };
+            menu.Opened += (_, _) => HearKeysIn(menu.Items[0], heard);
             return menu;
         }
 
@@ -418,6 +506,29 @@ public static class FormBuilders
         addButton.Flyout = addFlyout;
         addFlyout.Opened += (_, _) => { field.Text = ""; field.Focus(FocusState.Programmatic); };
 
+        // F2 renames the selected folder, and does nothing where there is none
+        // to rename: a list of files, an empty list, no row selected (ruling
+        // 222.10). It is spent every time, or the Course menu's F2 would open
+        // Rename for the whole COURSE. On its way DOWN: Microsoft's order of
+        // events puts PreviewKeyDown before every keyboard accelerator, and one
+        // that is handled stops them. On the whole panel, so + and − are in it too.
+        panel.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.F2) return;
+            args.Handled = true;
+            if (onRenameRequested is null || !list.IsEnabled) return;
+            // A key held down asks once; the + flyout has the keyboard to itself.
+            if (args.KeyStatus.WasKeyDown || addFlyout.IsOpen) return;
+            if (Selected() is not { } item || DialogGate.Holds(list.XamlRoot, "F2")) return;
+            onRenameRequested(item);
+        };
+        // The + flyout is drawn outside the panel: F2 on its field or its Add
+        // button renames neither the folder nor the course.
+        addPanel.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == Windows.System.VirtualKey.F2) args.Handled = true;
+        };
+
         void Add()
         {
             string name = field.Text.Trim();
@@ -447,6 +558,7 @@ public static class FormBuilders
         panel.Children.Add(buttons);
         Rebuild();
         givesRedraw?.Invoke(Rebuild);
+        panel.Tag = new KeyboardOfAList(title, KeepTheKeyboardHere);
         return panel;
     }
 
@@ -470,6 +582,8 @@ public static class FormBuilders
     {
         protectionWhenActedOn ??= protectionFor;
         var panel = new StackPanel { Spacing = 4, Margin = new Thickness(0, 8, 0, 0) };
+        // Its rows cannot be renamed (ruling 222.10).
+        panel.PreviewKeyDown += SpendF2;
         panel.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 13 });
         if (allItems.Count == 0)
         {
@@ -581,6 +695,8 @@ public static class FormBuilders
     {
         var panel = new StackPanel { Spacing = 2, Margin = new Thickness(0, 8, 0, 0) };
         AutomationProperties.SetAutomationId(panel, "sidebarVisibilityTable");
+        // Its rows cannot be renamed (ruling 222.10).
+        panel.PreviewKeyDown += SpendF2;
         var items = allItems.Distinct(StringComparer.Ordinal).ToList();
         if (items.Count == 0)
         {
@@ -644,6 +760,7 @@ public static class FormBuilders
             menu.Items.Add(hideItem);
             menu.Items.Add(expandItem);
             menu.Opening += (_, _) => { hideItem.IsChecked = hide.IsChecked == true; expandItem.IsChecked = expand.IsChecked == true; };
+            menu.Opened += (_, _) => HearKeysIn(hideItem, SpendF2);
             row.ContextFlyout = menu;
             row.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);   // so a right-click anywhere on the row lands
             panel.Children.Add(row);

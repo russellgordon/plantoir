@@ -4,7 +4,9 @@ using System.Linq;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Newtonsoft.Json.Linq;
@@ -49,6 +51,14 @@ public sealed class NewCourseDialog : ContentDialog
     private string _province = "ON";
 
     private readonly RefusedEntry _codeEntry;
+
+    // "Did you mean ICS2O, with the letter O?" and its button, directly under
+    // the code box while the code typed looks like a slip (#1019).
+    private readonly Grid _codeOffer = new() { ColumnSpacing = 12, Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _codeOfferSentence = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _useTheCodeMeant = new() { MinWidth = 120, HorizontalAlignment = HorizontalAlignment.Right };
+    private CourseCodeSlip? _codeSlip;
+
     private readonly TextBox _nameBox = new();
     private readonly TextBox _shortBox = FormBuilders.ClubShortLabelBox("");
     private readonly StackPanel _shortRow;
@@ -351,6 +361,7 @@ public sealed class NewCourseDialog : ContentDialog
         _sectionsCaption = FormBuilders.ExampleCaption("e.g. 1,3 — comma-separated");
         // What is refused in a box is marked in it, one way everywhere (#1154).
         _codeEntry = new RefusedEntry(_codeBox, "newCourseCodeWarning");
+        _codeEntry.PutUnderTheBox(BuildCodeOffer());
         _sectionsEntry = new RefusedEntry(_sectionsBox, "newCourseSectionsProblem");
         _unitWordEntry = new RefusedEntry(_unitWordBox, "newCourseUnitWordProblem");
         _classFolderEntry = new RefusedEntry(_classFolderBox, "clubClassFolderProblem");
@@ -369,6 +380,7 @@ public sealed class NewCourseDialog : ContentDialog
         // Nothing a teacher sees changes — an automation id is not a label,
         // and every one of these controls already has its own.
         AutomationProperties.SetAutomationId(this, "newCourseDialog");
+        AutomationProperties.SetAutomationId(_provinceBox, "newCourseProvinceBox");
         AutomationProperties.SetAutomationId(_codeBox, "newCourseCodeBox");
         AutomationProperties.SetAutomationId(_nameBox, "newCourseNameBox");
         AutomationProperties.SetAutomationId(_sectionsBox, "newCourseSectionsBox");
@@ -501,6 +513,7 @@ public sealed class NewCourseDialog : ContentDialog
     {
         _codeBox.Text = code;
         RefreshBelowTheCode();
+        RefreshCodeOffer();
         FollowTheCodeInTheName();
         RefreshClubRow();
         // "This is a club" ticked as a teacher ticks it, when the code alone
@@ -567,6 +580,53 @@ public sealed class NewCourseDialog : ContentDialog
         if (_saysWhyNotReplaced && (!MakesAReferenceCourse || _notReplaced != NameAskedFor)) ClearValidation();
     }
 
+    // ---- A code that looks like a slip (#1019) ---------------------------
+
+    private Grid BuildCodeOffer()
+    {
+        AutomationProperties.SetAutomationId(_codeOfferSentence, "courseCodeDidYouMean");
+        AutomationProperties.SetLiveSetting(_codeOfferSentence, AutomationLiveSetting.Polite);
+        AutomationProperties.SetAutomationId(_useTheCodeMeant, "useTheCodeMeantButton");
+        _useTheCodeMeant.Click += (_, _) => UseTheCodeMeant();
+        _codeOffer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _codeOffer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _codeOffer.Children.Add(_codeOfferSentence);
+        Grid.SetColumn(_useTheCodeMeant, 1);
+        _codeOffer.Children.Add(_useTheCodeMeant);
+        return _codeOffer;
+    }
+
+    /// <summary>Offers the course that was likely meant, by the code typed now and the province chosen now; or puts the offer away.</summary>
+    private void RefreshCodeOffer()
+    {
+        CourseCodeSlip? slip = CourseCodeSlip.Found(_codeBox.Text, _province, CourseNameCatalogs.ForProvince(_province));
+        if (slip == _codeSlip) return;
+        _codeSlip = slip;
+        _codeOffer.Visibility = slip is null ? Visibility.Collapsed : Visibility.Visible;
+        if (slip is null) return;
+        _codeOfferSentence.Inlines.Clear();
+        _codeOfferSentence.Inlines.Add(new Run { Text = slip.BeforeTheCode });
+        _codeOfferSentence.Inlines.Add(new Run { Text = slip.Code, FontWeight = FontWeights.Bold });
+        _codeOfferSentence.Inlines.Add(new Run { Text = slip.AfterTheCode });
+        AutomationProperties.SetName(_codeOfferSentence, slip.Sentence);
+        _useTheCodeMeant.Content = slip.ButtonTitle;
+        if (_codeOfferSentence.IsLoaded)
+            FrameworkElementAutomationPeer.CreatePeerForElement(_codeOfferSentence)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    /// <summary>
+    /// "Use ICS2O" pressed: the code goes in the box as one chosen from the
+    /// list does, and everything that follows the code follows it. The box
+    /// takes the keyboard first, since the button is about to go.
+    /// </summary>
+    private void UseTheCodeMeant()
+    {
+        if (_codeSlip is not { } slip) return;
+        _codeBox.ItemsSource = null;   // what the list offered was for the code typed wrong
+        _codeBox.Focus(FocusState.Programmatic);
+        _codeBox.Text = slip.Code;
+    }
+
     // ---- Form ------------------------------------------------------------
 
     private StackPanel BuildForm()
@@ -604,6 +664,7 @@ public sealed class NewCourseDialog : ContentDialog
         {
             _province = _provinceBox.SelectedIndex == 1 ? "BC" : "ON";
             RefreshCodeSuggestions();
+            RefreshCodeOffer();
         };
         var provinceRow = FormBuilders.LabeledRow("Province", _provinceBox);
         provinceRow.Children.Add(FormBuilders.ExampleCaption("Narrows the course-code search below — typing a code straight through still works either way"));
@@ -652,6 +713,7 @@ public sealed class NewCourseDialog : ContentDialog
         {
             if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) RefreshCodeSuggestions();
             RefreshBelowTheCode();
+            RefreshCodeOffer();
             FollowTheCodeInTheName(); RefreshClubRow(); PreTickTheClubBox(); RefreshGradeWarning(); RefreshReferenceChoice(); RefreshCodeValidation(); RefreshCreateEnabled();
             RefreshStartingContent(); AdoptSkeletonStructure(); RefreshStructureArea(); RefreshFontSample();
         };

@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// The banner on a section only some of whose last change was made (#1068,
+/// page four, drawing 25c): it stays until Put Everything Back or Finish has
+/// worked. No `fixedSize` on the sentence, as for every notice in this column
+/// (`DeployedFolderNoticeView`).
+struct ChangeLeftPartWayNoticeView: View {
+
+    // MARK: - Stored properties
+
+    let title: String
+
+    /// False while the course is being deployed or a button is at work.
+    let canPress: Bool
+
+    let putEverythingBack: () -> Void
+    let finish: () -> Void
+
+    // MARK: - Body
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.callout)
+                    .accessibilityIdentifier("changeLeftPartWayNotice")
+                Spacer()
+                Button(ChangeLeftPartWay.Wording.putEverythingBackButton) {
+                    putEverythingBack()
+                }
+                .disabled(!canPress)
+                .accessibilityIdentifier("changeLeftPartWayPutBack")
+                Button(ChangeLeftPartWay.Wording.finishButton) {
+                    finish()
+                }
+                .prominentButton(isEnabled: canPress)
+                .accessibilityIdentifier("changeLeftPartWayFinish")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            Divider()
+        }
+    }
+}
+
+extension SectionDetailView {
+
+    // MARK: - Computed properties
+
+    /// This section's own change left part way, or nothing.
+    @ViewBuilder
+    var changeLeftPartWayNotice: some View {
+        if let folder = workspace.workspaceURL?.path,
+           let change = ChangesLeftPartWay.shared.change(
+               folderPath: folder, courseCode: course.code, sectionNumber: sectionNumber
+           ) {
+            ChangeLeftPartWayNoticeView(
+                title: change.title,
+                canPress: ChangesLeftPartWay.shared.canBeSettledNow(change),
+                putEverythingBack: {
+                    Task { @MainActor in
+                        _ = await ChangesLeftPartWay.shared.putEverythingBack(change)
+                    }
+                },
+                finish: {
+                    Task { @MainActor in
+                        _ = await ChangesLeftPartWay.shared.finish(change)
+                    }
+                }
+            )
+        }
+    }
+}

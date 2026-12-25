@@ -71,6 +71,10 @@
 # may leave a deployed site's own host; what the site still asks today is
 # printed and counted as the expected failures #566 removes.
 #
+# The LAST line of the Result block says "SHARING LEG: RAN" or "SHARING LEG:
+# DID NOT RUN" and why; a run whose sharing leg did not run exits 1, whatever
+# else passed.
+#
 # It uses ONE course throughout, on purpose: a Netlify site and a Cloudflare
 # project are created once and reused, rather than littering the accounts with
 # one per case. The names are printed at the end so they can be deleted.
@@ -113,6 +117,19 @@ ok()   { echo "  ✅ $1"; PASS=$((PASS+1)); }
 no()   { echo "  ❌ $1"; FAIL=$((FAIL+1)); }
 skip() { echo "  ⏭️  $1"; SKIP=$((SKIP+1)); }
 hdr()  { echo; echo "──────── $1"; }
+# BEGIN plans_leg_line
+# Whether the unit plans were really shared, set by that leg itself: RAN only
+# once it has gone through to Stop Sharing. Printed as the LAST line of the
+# Result block, so that a tail of the log keeps it; 0 only when it ran.
+# verify-deploy.ps1's Write-PlansLeg is its twin, word for word, and vm-tools'
+# mac-verify-deploy.sh reads the line.
+PLANS_LEG="DID NOT RUN (the run never reached it)"
+print_plans_leg() {
+  if [ "$PLANS_LEG" = RAN ]; then echo "  SHARING LEG: RAN"; return 0; fi
+  echo "  SHARING LEG: $PLANS_LEG, so this run is not a pass"
+  return 1
+}
+# END plans_leg_line
 
 CONFIG="$WORKING_FOLDER/courses/$COURSE/course_config.json"
 PUBLIC_DIR="$WORKING_FOLDER/courses/$COURSE/.merged_output/section$SECTION/public"
@@ -3005,6 +3022,7 @@ plan_answer() {  # plan_answer <url> <header name> -> "<HTTP status, or 000> <th
 # after it went live (#869). What the four were was not written down, so each
 # answer that was not the wanted one now goes into the Result block with its
 # status. A worker that does not name itself never does, and still fails.
+# verify-deploy.ps1's Expect-PlansHeader is its twin.
 plans_expect_header() {  # plans_expect_header <pass> <fail> <header> <want> <url>...
   # <want>: the value itself; "" for any value, the same from every url; or
   # "!<value>" for any but that one. The value is left in PLANS_SEEN.
@@ -3039,6 +3057,38 @@ plans_share() {  # plans_share <logfile> <flags...>
   : >"$log"
   run_deploy "$log" "$COURSE" --plans --year "$PLANS_YEAR" --non-interactive "$@"
 }
+
+# BEGIN plans_facts
+# What a just-published share says other than in a header (plans_expect_header
+# asks for those): robots.txt, fail_open and how many deployments are left. A
+# single fetch has failed a good share on robots.txt. Each is asked until it is
+# so, at most PLANS_FACT_ASKS times PLANS_FACT_PAUSE s apart (28 s of waiting,
+# and the asking itself), and one that is never so is still the failure. One
+# that needed asking again is counted in the Result block. verify-deploy.ps1's
+# Test-PlansFact is its twin.
+PLANS_FACT_ASKS=15
+PLANS_FACT_PAUSE=2
+plans_fact() {  # plans_fact <label> <command...> -> 0 as soon as the command succeeds, 1 if it never does
+  local label="$1" ask; shift
+  for ask in $(seq 1 "$PLANS_FACT_ASKS"); do
+    if "$@"; then
+      [ "$ask" = 1 ] || MEASURED+=("unit plans, $label: so at ask $ask, not the first")
+      return 0
+    fi
+    [ "$ask" = "$PLANS_FACT_ASKS" ] || sleep "$PLANS_FACT_PAUSE"
+  done
+  return 1
+}
+plans_robots_two_lines() {
+  [ "$(curl -s --max-time 20 "${PLANS_URL}robots.txt" | tr -d '\r')" = "$(printf 'User-agent: *\nDisallow: /')" ]
+}
+plans_fail_closed() {
+  plans_api "$PLANS_NAME" | python3 -c 'import json,sys; c=json.load(sys.stdin)["result"]["deployment_configs"]; sys.exit(0 if c["production"]["fail_open"] is False and c["preview"]["fail_open"] is False else 1)' 2>/dev/null
+}
+plans_one_deployment() {
+  [ "$(plans_api "$PLANS_NAME/deployments" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]))' 2>/dev/null)" = "1" ]
+}
+# END plans_facts
 
 # BEGIN plans_stop_leg
 # Stop Sharing, held to what it says (#709 M5, #1087). It watches the main
@@ -3168,12 +3218,28 @@ plans_stop_leg() {
 # values are on no command line either (#922).
 eval "$(sed -n '/^# BEGIN keychain_save$/,/^# END keychain_save$/p' "$REPO/deploy.sh")"
 
+# BEGIN plans_leg
+# Whether one is kept, without reading it out: kept, none (44 is the store
+# tool's "could not be found"), or "no answer", which is never none: the leg
+# would replace, then remove, a password it promised not to touch.
+plans_credential() {
+  security find-generic-password -s containerized-quartz-unit-plan -a "$PLANS_ACCOUNT" >/dev/null 2>&1
+  case $? in 0) echo "kept" ;; 44) echo "none" ;; *) echo "no answer" ;; esac
+}
 hdr "Sharing unit plans — Cloudflare Pages (#709)"
+PLANS_KEPT=""
+[ "$HAVE_CLOUDFLARE" = true ] && PLANS_KEPT=$(plans_credential)
 if [ "$HAVE_CLOUDFLARE" != true ]; then
+  PLANS_LEG="DID NOT RUN (no Cloudflare credentials)"
   skip "unit plans (no Cloudflare credentials)"
-elif security find-generic-password -s containerized-quartz-unit-plan -a "$PLANS_ACCOUNT" >/dev/null 2>&1; then
+elif [ "$PLANS_KEPT" = "no answer" ]; then
+  PLANS_LEG="DID NOT RUN (the Keychain did not say whether a username and password are kept already)"
+  no "unit plans: the Keychain did not say whether this folder already keeps a username and password for $COURSE's plans, so nothing was shared"
+elif [ "$PLANS_KEPT" != none ]; then
+  PLANS_LEG="DID NOT RUN (this folder already keeps a username and password for the plans)"
   skip "unit plans: this folder already keeps a username and password for $COURSE's plans, which this run will not read or replace"
 else
+  PLANS_LEG="DID NOT RUN to its end (its failures say why)"
   # Borrowed and put back exactly: a fresh course has no .internal yet, a
   # taught one may hold a plan of the teacher's own, and either may have
   # sites already recorded.
@@ -3209,9 +3275,9 @@ else
     # share's own proof tells its deployment from the one before (#709 M1).
     plans_expect_header "open: every answer carries the share's own id" "open: an answer without the share's own id" x-plantoir-share "" "$PLANS_URL" "${PLANS_URL}no-such-page"
     PLANS_SHARE_OPEN="$PLANS_SEEN"
-    [ "$(curl -s --max-time 20 "${PLANS_URL}robots.txt" | tr -d '\r')" = "$(printf 'User-agent: *\nDisallow: /')" ] \
+    plans_fact "robots.txt" plans_robots_two_lines \
       && ok "open: robots.txt is the two lines" || no "open: robots.txt is not the two lines"
-    plans_api "$PLANS_NAME" | python3 -c 'import json,sys; c=json.load(sys.stdin)["result"]["deployment_configs"]; sys.exit(0 if c["production"]["fail_open"] is False and c["preview"]["fail_open"] is False else 1)' \
+    plans_fact "fail_open" plans_fail_closed \
       && ok "fail_open is false on both environments" || no "fail_open is not false on both environments"
     # The deployment's OWN address (eight hex characters before the
     # project), not the main one the share line prints after it.
@@ -3233,9 +3299,11 @@ else
     plans_expect "protected: the list of plans with the password" 200 "$PLANS_URL" "$PLANS_USER:$PLANS_PASS"
     plans_expect "protected: the answer key, included" 200 "${PLANS_URL}unit/pdfs/Quiz%201%20-%20Solutions.pdf" "$PLANS_USER:$PLANS_PASS"
     plans_expect "protected: /_worker.js with the password" 404 "${PLANS_URL}_worker.js" "$PLANS_USER:$PLANS_PASS"
+    # Asked once, on purpose: the share has said the old copies are closed, and
+    # waiting here would hide one that was still open.
     [ "$(plan_status "$PLANS_FIRST/")" != "200" ] && ok "the old open deployment's own address no longer answers 200" \
       || no "the OLD OPEN DEPLOYMENT still answers 200 without a password"
-    [ "$(plans_api "$PLANS_NAME/deployments" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]))')" = "1" ] \
+    plans_fact "one deployment left" plans_one_deployment \
       && ok "exactly one deployment is left" || no "older deployments were left"
 
     # 3. Sticky.
@@ -3252,16 +3320,17 @@ else
     plans_share "$WORK/plans-open-again.log" --remove-password && ok "Remove Password exited 0" || no "Remove Password failed"
     plans_expect "open again: the list of plans" 200 "$PLANS_URL"
     plans_expect "open again: the answer key colleagues opened with the password" 404 "${PLANS_URL}unit/pdfs/Quiz%201%20-%20Solutions.pdf"
-    if security find-generic-password -s containerized-quartz-unit-plan -a "$PLANS_ACCOUNT" >/dev/null 2>&1; then
-      no "Remove Password left the Keychain item"
-    else
-      ok "Remove Password removed the Keychain item"; PLANS_STORED=false
-    fi
+    case "$(plans_credential)" in
+      kept) no "Remove Password left the Keychain item" ;;
+      none) ok "Remove Password removed the Keychain item"; PLANS_STORED=false ;;
+      *)    no "the Keychain did not say whether Remove Password removed its item" ;;
+    esac
     [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["address"])' "$PLANS_MARKER" 2>/dev/null)" = "$PLANS_URL" ] \
       && ok "the address did not change" || no "the address changed"
 
     # 6. Stop sharing.
     plans_stop_leg
+    PLANS_LEG=RAN
     if [ "$_stopped" = true ]; then
       # Gone already: only this leg's own entry leaves the list.
       _kept=()
@@ -3273,6 +3342,7 @@ else
   fi
   restore_the_plans_leg
 fi
+# END plans_leg
 
 # --------------------------------------------------------- the three pairings
 # Run as the app runs them: the primary first, then each additional, one
@@ -3454,4 +3524,6 @@ else
   echo "    Folder:     $FOLDER_TARGET"
 fi
 echo "  Logs: $WORK"
+# BEGIN the last line
+print_plans_leg || exit 1
 [ "$FAIL" -eq 0 ] || exit 1

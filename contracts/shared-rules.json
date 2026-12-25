@@ -175,7 +175,7 @@
         "event": "task finished",
         "launcherLineWhenItLetsItsSectionGo": "{course}/{section} · the deploy running outside Plantoir has ended, and this section is free again",
         "launcherLineWhenItLetsItsSectionGoWhy": "GitHub #829, the other half of task started's launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection: written by deploy.sh when it gives its leases back, on every way out a trap sees (a normal end, a failure, ^C, SIGTERM, SIGHUP), once, by a run that wrote the first line, or by one the app started whose app has ended since (#962: it left the first line out, and the app's 'started deploy.sh' line has no finish). kill -9 runs no trap and writes nothing, and its lease reads as gone at once (workLeases.liveness), so a first line with no second one means the deploy is still running or was killed. Course code and section number only.",
-        "why": "The outcome distinguishes a failure from a task stopped on purpose and from one backed out of at a question - all three exit non-zero, and only one is a fault. Since #378 a fourth: exit 3, a launcher run with --non-interactive that reached a question and refused rather than wait for an answer nobody could give ('stopped at a question nobody was there to answer (exit 3)'). The headless assistant path (an assistant working from another app, or the in-app assistant with no section window) runs its launchers that way, so a deploy that needs a site name, a surname or a token says so on this line instead of 'failed (exit 3)' — or, before #378, instead of never finishing at all."
+        "why": "The outcome distinguishes a failure from a task stopped on purpose and from one backed out of at a question - all three exit non-zero, and only one is a fault. Since #378 a fourth: exit 3, a launcher run with --non-interactive, or since #1019 one the app runs that reaches a question the app has no answer for (app-rules.json → scriptQuestions, answeredBy nobody), that reached a question and refused rather than wait for an answer nobody could give ('stopped at a question nobody was there to answer (exit 3)'). The headless assistant path (an assistant working from another app, or the in-app assistant with no section window) runs its launchers that way, so a deploy that needs a site name, a surname or a token says so on this line instead of 'failed (exit 3)' — or, before #378, instead of never finishing at all."
       },
       {
         "carries": "which credential was asked for, never the answer",
@@ -1662,8 +1662,8 @@
       {
         "carries": "the course and the section, whether a change, an undo or a redo had stopped part way, and how many files the step names; or, when the list could not be reached, the course and that any change left part way in it is still open",
         "event": "undo set aside a change a restore replaced",
-        "line": "ICS3U/1 · the undo list set aside a change that stopped part way (3 files), because a restore is replacing the course; it is not judged again (or: ICS3U · the undo list could not be reached before a restore replaced the course, so any change left part way in it is still open)",
-        "why": "#899, ahead of U5 (the director's decision of 2026-11-27). A step that stopped part way (Get Ready for the Start of the Year, say) stayed in flight over a course a restore then replaced; the next recovery judged the RESTORED files against it, so after a second Get Ready it closed the old step as made (two on the list for one change) or put back part of the second run's files, with nothing said. A restore (whole course or one section) now sets aside, per file, every step in flight that names a file it replaced, ONLY once it has replaced them (every move made, or stopped part way with some not put back), inside the list's lock held across its swap (fix round one, M1 and L1): a restore that moves nothing or puts every file back leaves each step as it was. A step whose every file was replaced is closed `interrupted` with reason setAsideByARestore and every file it names, and NO clearing (as pruning closes a step it can never settle); a step with other files gets a `filesReplacedByARestore` line naming the replaced ones, stays in flight, and is judged by its other files alone (file-formats.json -> undoJournal.events.filesReplacedByARestore, M2). Other courses' steps are never touched. Nothing is shown to the teacher, so this line is the only place it is said: once per step, saying how many files were set aside and, for a step only partly set aside, how many are still settled as before."
+        "line": "ICS3U/1 · the undo list set aside a change that stopped part way (3 files), because a restore is replacing the course; it is not judged again (or: … set aside a change that stopped part way (3 files), because a later change took its place; it is not judged again) (or: ICS3U · the undo list could not be reached before a restore replaced the course, so any change left part way in it is still open)",
+        "why": "#899, ahead of U5 (the director's decision of 2026-11-27). A step that stopped part way (Get Ready for the Start of the Year, say) stayed in flight over a course a restore then replaced; the next recovery judged the RESTORED files against it, so after a second Get Ready it closed the old step as made (two on the list for one change) or put back part of the second run's files, with nothing said. A restore (whole course or one section) now sets aside, per file, every step in flight that names a file it replaced, ONLY once it has replaced them (every move made, or stopped part way with some not put back), inside the list's lock held across its swap (fix round one, M1 and L1): a restore that moves nothing or puts every file back leaves each step as it was. A step whose every file was replaced is closed `interrupted` with reason setAsideByARestore and every file it names, and NO clearing (as pruning closes a step it can never settle); a step with other files gets a `filesReplacedByARestore` line naming the replaced ones, stays in flight, and is judged by its other files alone (file-formats.json -> undoJournal.events.filesReplacedByARestore, M2). Other courses' steps are never touched. Nothing is shown to the teacher, so this line is the only place it is said: once per step, saying how many files were set aside and, for a step only partly set aside, how many are still settled as before. A later change of the same pages sets a step left part way aside the same way (#1068, undo.savesOfSeveralPages.whenPuttingBackFails.aLaterChange), with its own reason on the line."
       },
       {
         "carries": "the course and the section, whether it was a change, an undo or a redo that stopped part way, how many files were left part way, that the list was cleared, and the hidden name of each kept original (`-orig`) still beside its page with that page's name, read from the disk after the tidy",
@@ -14460,9 +14460,9 @@
       "why": "Explains why the last graded folder cannot be removed or un-ticked in the New Course Wizard while the coverage map is enabled, preventing an empty marks pool."
     },
     "classFolderBlocked": {
-      "reason": "“All Classes” holds your class pages and lessons — the pages the next-class button and the schedule write to. It cannot be removed; other per-section folders can.",
+      "reason": "“{folder}” holds your class pages. Add Class and the schedule put new pages in it. It cannot be removed; other per-section folders can.",
       "reasonForAMeeting": "“{folder}” holds your meeting pages. Add Meeting and the schedule put new pages in it. It cannot be removed; other per-section folders can.",
-      "folder": "{folder}, in a club's sentence only, is the name on the row the teacher pressed, as it is written there, whatever it is: All Meetings unless the club's folder has another name (#1031, ruling 221.13). An ordinary course's sentence names All Classes, as it always has.",
+      "folder": "{folder}, in both sentences, is the name on the row the teacher pressed, as it is written there, capitals and all: All Classes, or All Meetings in a club, unless the folder has another name (#1031, rulings 221.13 and 222.14). A club that calls its meetings classes reads `reason`; Add Class and Add Meeting are the menu's own words.",
       "why": "Explains why the folder named All Classes can never be removed, in Course Settings or the New Course Wizard. Russell's decision, 2026-08-24: exactly that folder is never removable; every other per-section folder can be added or removed as before. The name is compared case-insensitively and is ClassFolder.fallbackName."
     },
     "lastPerSectionFolderBlocked": {
@@ -15610,6 +15610,42 @@
         "pageUnreadableWhy": "Every planned page is read into memory BEFORE anything moves, and one that cannot be read refuses everything. Skipping it — the insertion planner's habit — would write unit_word: Module while that page still said Unit, recognised by nothing: the exact silent failure unit_word exists to prevent.",
         "recordNotWritten": "Nothing was renamed, because the working folder could not be written to. Check that it is available, then try again.",
         "recordNotWrittenWhy": "The note under courses/.internal/renames/ is written after the backup and before the first page moves, and a failure to write it is a refusal with its own sentence — a rename with no note cannot be recognised if it stops, and 'renamed 0 of 3 and could not rename Unit 1, Day 1' would blame a page nothing had touched. On the Mac no record is written since M0 (#899 u7-19, Round 25 number 2): the list's recovery settles a stopped rename, and that a rename is running is its CourseActivity claim (#899 u7-19b); a record an older version left is still read. Both apps say this sentence when the step is refused because a place could not be written to: the Mac in an alert whose title is its first sentence, with Cancel and Try Again, Windows in its dialog. The computer's own report goes in the activity record on both platforms (ruling 211.25E). Windows writes it until W0.",
+        "aFullDisk": {
+          "note": "Ruling 224.3 (Russell, 2026-12-24). When the word could not be changed because the disk is full, a message of its own says so, in place of recordNotWritten, which stays for every other cause. It is said wherever the disk filled (cases): at the backup made first, at the Undo list, at a page, and on Windows at the rename's own record. Told by the system's error (referenceCourses.importing.whenTheDiskFills has the codes), never by its words, and carried as data in the rename's problem. The title is the platform's own, then the sentence. Try Again renames with the word typed. On Windows the message takes the place of the red line in the Rename dialog, and Cancel goes back to that dialog with the word still there. The computer's own report goes in the activity record, as for recordNotWritten; a backup that could not be saved has a line of its own there already.",
+          "title": {
+            "mac": "Nothing was renamed, because this Mac’s disk is full.",
+            "windows": "Nothing was renamed, because your PC’s disk is full."
+          },
+          "sentence": "Make some room, then choose Try Again.",
+          "buttons": {
+            "mac": ["Cancel", "Try Again"],
+            "windows": ["Try Again", "Cancel"]
+          },
+          "cases": [
+            {"stoppedAt": "theBackup", "diskIsFull": true, "says": "aFullDisk"},
+            {"stoppedAt": "theUndoList", "diskIsFull": true, "says": "aFullDisk"},
+            {"stoppedAt": "aPage", "diskIsFull": true, "says": "aFullDisk"},
+            {"stoppedAt": "theRecord", "onlyOn": "windows", "diskIsFull": true, "says": "aFullDisk"},
+            {"stoppedAt": "theUndoList", "diskIsFull": false, "says": "recordNotWritten"},
+            {"stoppedAt": "aPage", "diskIsFull": false, "says": "recordNotWritten"},
+            {"stoppedAt": "theRecord", "onlyOn": "windows", "diskIsFull": false, "says": "recordNotWritten"}
+          ]
+        },
+        "aPageInUse": {
+          "note": "Windows only: macOS does not refuse a change because another program has a file open. Ruling 224.G5 (Russell, 2026-12-24). A page another program holds is asked again for a moment first, as the backup is (course-management.json, backups.stoppedByTheBackup). Then a message of its own takes the place of the red line in the Rename dialog: the title, with the page named without .md and by the name it still has, never the new one; the sentence; and one row, the program, left out unless Windows names exactly one that is not Plantoir. sentence and row are keys of course-management.json, backups.stoppedByTheBackup.wording. It is said wherever the page was met: as the pages are read, at the backup, or as they are renamed. Try Again renames with the word typed; Cancel goes back to the Rename dialog with the word still there. pageUnreadable stays for a page that cannot be read for another reason. A held file that is not a page keeps the line it had, until the owner answers (the cases whose title is null).",
+          "appliesOn": ["windows"],
+          "title": "Nothing was renamed, because “{page}” is in use.",
+          "sentence": "closeThatFile",
+          "row": "inUseBy",
+          "buttons": ["Try Again", "Cancel"],
+          "cases": [
+            {"file": "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md", "program": "Microsoft OneDrive", "title": "Nothing was renamed, because “Unit 1, Day 3” is in use.", "row": {"label": "In use by", "value": "Microsoft OneDrive"}},
+            {"file": "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md", "program": null, "title": "Nothing was renamed, because “Unit 1, Day 3” is in use.", "row": null},
+            {"file": "courses/ICS3U/Concepts/Loops.md", "why": "a page whose links would change", "program": null, "title": "Nothing was renamed, because “Loops” is in use.", "row": null},
+            {"file": "courses/ICS3U/course_config.json", "why": "not a page", "program": "Microsoft OneDrive", "title": null, "row": null},
+            {"file": "courses/ICS3U/.obsidian/Notes.md", "why": "in a folder the teacher does not see", "program": null, "title": null, "row": null}
+          ]
+        },
         "busy": "{code} is previewing or deploying right now. Stop that first, then rename.",
         "busyWhy": "The same sentence shape restoring a backup uses, for the same reason: a build copies the course's pages, and copying half of a rename builds a site with two numbering schemes. Checked against the preview and deploy leases before anything is touched.",
         "digitAndComma": "Not here: the two refusals for a word containing a digit or a comma are the wizard's own, ClassPageTerm.problem(with:), and the sheet reuses them."
@@ -19090,7 +19126,7 @@
         "why": "Ruling 217.4 (Russell, 2026-12-24, #595). Plantoir checks for room before an import, but some disks will not say how much room they have. The system's own reason said what went wrong and not what to do.",
         "howItIsTold": "By the error's kind, never by its words, asked of the error and of every error inside it. The reason is said as it stands: Windows does not put it after 'The copy could not be made:'.",
         "withReplace": {
-          "rule": "When the teacher answered Replace, the same cause has a message of its own instead of the finished sheet: wording.diskIsFullTitle in bold, then wording.diskIsFull and wording.theOldOneIsAsItWas as two paragraphs, and one button, OK. Wherever in the replace the disk filled: making the hidden folder, the copy, the backup of the old course, or the swap. The sheet headed 'Imported' is not shown as well. For this cause alone: every other reason a replace stopped, and an import nobody answered Replace to, keeps the finished sheet and its words. On a Mac the message is over the sheet, which afterwards shows the choices again, so Import can be pressed once there is room.",
+          "rule": "When the teacher answered Replace, the same cause has a message of its own instead of the finished sheet: wording.diskIsFullTitle in bold, then wording.diskIsFull and wording.theOldOneIsAsItWas as two paragraphs, and one button, OK. Wherever in the replace the disk filled: making the hidden folder, the copy, the backup of the old course, or the swap. The sheet headed 'Imported' is not shown as well. For this cause alone: every other reason a replace stopped, and an import nobody answered Replace to, keeps the finished sheet and its words. After OK the sheet is there again with every tick and school year as the teacher left them (ruling 223.18), so Import can be pressed once there is room: it starts as if pressed for the first time, with the courses folder read again and the question about the name asked again. On a Mac the message is over the sheet; on Windows, which shows one dialog at a time, the sheet comes back after it.",
           "why": "Ruling 221.11 (Russell, 2026-12-24, #595). A sheet headed 'Imported' that says a course was not imported reads wrongly, and a teacher who pressed Replace wants to know first that the old course is still there.",
           "asItWas": "The old course is where it was, every file as it was and locked as it was, with no Undo step made. Where the old course could not be put back at once, the message is not this one: replacing.wording.couldNotPutBackYet stands.",
           "howTheReasonIsCarried": "As data. A backup and a swap that fail are said by the replacer in a sentence that does not say why, so its problem carries whether the disk was full, set where the error is caught, by howItIsTold. A program that made the backup (zip, on a Mac) leaves only what it printed: that is read once, where the program ended, by the rule every program here has (course-management.json, diskFullCases). No sentence a teacher reads is ever asked.",
@@ -25712,7 +25748,7 @@
         "Pasting a token, and the other answers that sheet asks for",
         "Settings, Deploying: Cloudflare Account ID"
       ],
-      "notMarked": "Trouble that no change to the box would put right marks no box, and in a sheet still being filled in its sentence stays where it is, in the same red, with NO sign before it (ruling 221.2): a rename, a copy, a group or a new section that failed when it was tried, a course that is busy, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. A caution about something that CAN be used keeps the caution's sign. On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16), and the Mac draws no sign with a cross for one anywhere. This rule does not say what Windows draws in those two places."
+      "notMarked": "Trouble that no change to the box would put right marks no box, and in a sheet still being filled in its sentence stays where it is, in the same red, with NO sign before it (ruling 221.2): a rename, a copy, a group or a new section that failed when it was tried, a course that is busy, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. A caution about something that CAN be used keeps the caution's sign. On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16), and the Mac draws no sign with a cross for one, with one exception. On Windows a status line has the same circle (ruling 222.8). The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14)."
     },
     "customDomainAtTheEndOfAnEdit": {
       "rule": "When an edit of a section's custom domain ends (Return, or the field is left) with something that cannot be an address, the field keeps what was typed and is marked (savingSettings.refusedEntry), with courseSettingsWording.customDomainNotPossible under it, and the SETTING goes back to its last good value: what it held when the last edit of it ended, or empty when that cannot be an address either (released versions saved one with only a warning). Until it is corrected everything else uses that value. A stored value that cannot be an address is shown as it is and is marked from the start, with the same sentence, before anything is typed; left as it was found it stays marked, and nothing is written until the teacher changes that field (ruling 209.4; advancedOpens). A value can be an address when it has no space in it and at least one dot, judged after a pasted scheme (in capitals or not), anything from the first slash on, and the spaces around it are dropped (app-rules.json configurationRules.customDomain). Empty is good: it means the host's own address. While typing, only a space marks the box, at once (markedCases); once marked, the mark stays until the value can be an address and goes at that keystroke. What was typed is dropped, with nothing said, when the field goes away: Course Settings closes or shows another section or course, or Advanced, which holds the field, is closed (ruling 209.24D). Opened again, the field shows the setting. Going back to a good value writes nothing and is no Undo step, and leaves custom_domains exactly as it was stored: absent if it was absent, the older bare string if it was that. The same rule for each section's field and each destination's. While the field is still being edited it may hold anything.",
@@ -27479,7 +27515,7 @@
       "notRequired": "planCode is NOT in the MCP schema's required list: a call without it must be reachable, because its answer is the plan.",
       "honestLimit": "It proves a plan was made, not that a person read it. The tool's description asks the client to show the teacher the plan and wait."
     },
-    "backup": "A FRESH backup of the course for this act, and if it cannot be made nothing is written (wording.backupFailed; over MCP AssistWording.startOfYearNeedsABackup). From the app it is the teacher's (they pressed the button); over MCP it is the assistant's. Backup file names are unchanged (course-management.json).",
+    "backup": "A FRESH backup of the course for this act, and if it cannot be made nothing is written (in the app course-management.json backups.stoppedByTheBackup, with Try Again; over MCP AssistWording.startOfYearNeedsABackup). From the app it is the teacher's (they pressed the button); over MCP it is the assistant's. Backup file names are unchanged (course-management.json).",
     "undo": {
       "whole": "Whole-file copies, and the assistant's skip rule: a file changed since is left as it is and named.",
       "mcp": "undo_last_change, for as long as that MCP session lasts.",
@@ -28137,11 +28173,13 @@
         "why": "#614. Curriculum pages are never drafted (the never set, as for kind curriculum), and a folder the course declares in curriculum_folders is a curriculum folder whatever it is called (curriculumRules.isCurriculumPage). Before #614 a curriculum folder renamed 'Expectations' lost that protection, so getting ready for the year drafted every expectation page first linked after Day 1, and every visible class that embeds one."
       }
     ],
-    "howToRunAStoppedPartWayCase": "#899, Russell's ruling of 2026-11-26. Lay out the course of the first of startOfYear.cases (`the plain year`): its plan puts Unit 1, Day 2 and Watt into draft (Joule is already hidden, Unit 1, Day 3 already in draft). Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there, and `putBackFailsAt` the file that then cannot be put back, so it keeps what the step wrote and what it held before is kept beside it under a hidden name. `expect` is the sheet's outcome: `stoppedPartWay` (some pages in draft, some as they were: the sheet says wording.stoppedPartWay, then wording.restoreOffer, and has exactly two buttons, wording.leaveAsItIsButton on the leading side answering Escape and wording.restoreCourseButton on the trailing side answering Return, the default) or `saveStopped` (nothing written: undo.savesOfSeveralPages with wording.madeReady, and Cancel and Try Again; #1068, drawing 26). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. Neither outcome's sentences name a hidden file. `then`: `leaveAsItIs` changes nothing (every file of the course, and the backup, byte for byte as they were after Go) and restores nothing; `restoreCourse` hands the backup Go made, and only it, to the app's whole-course restore (the one Restore from Backup... runs; there is no second restore), with no second confirmation.",
-    "stoppedPartWayCases": [
-      {"name": "the second page is held open and the first cannot be put back", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "leaveAsItIs", "why": "The ruling's case: one page went into draft and stays there, the other is as it was. The teacher is offered the backup and may decline it; it stays in Backups."},
-      {"name": "the same stop, and the teacher restores", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "restoreCourse", "why": "Restore Course runs the existing whole-course restore from the backup Go made, with no second confirmation: Archived holds the course as it was, so it can be got back."},
-      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: no offer to restore, and Try Again (#1068)."}
+    "howToRunALeftPartWayCase": "#1068, page four drawings 26 and 26b (rulings 129 and 132; this replaces the offer to restore the course, ruled 2026-11-26). Lay out the course of the first of startOfYear.cases (`the plain year`): its plan hides the three pages of that case's expectDraft. Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there; `putBackFailsAt` the file that then cannot be put back; and with `everythingStaysInUse` every later swap, Plantoir's own put-back included, is refused too, until the case's `then` is pressed. `expect` is the sheet's outcome: `leftPartWay` (undo.savesOfSeveralPages.whenPuttingBackFails, its title onlyPartlyReady) or `saveStopped` (every page as it was: undo.savesOfSeveralPages with wording.madeReady). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. `then` is the button pressed, with nothing in use any more, and `expectInDraftAfter` the count once it has worked: putEverythingBack leaves every page byte for byte as it was before Go and no step on the Undo list; finish leaves the whole plan carried out, as one step that Edit > Undo takes back; notNow changes nothing and leaves the banner.",
+    "leftPartWayCases": [
+      {"name": "a page cannot be put back, and Not Now", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true}, "expect": "leftPartWay", "expectInDraft": 1, "then": "notNow", "expectInDraftAfter": 1, "why": "Nothing is changed; the banner on the section keeps both ways out."},
+      {"name": "a page cannot be put back, and Put Everything Back", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true}, "expect": "leftPartWay", "expectInDraft": 1, "then": "putEverythingBack", "expectInDraftAfter": 0, "why": "From what the Undo list kept of each page: no backup is chosen and nothing is archived."},
+      {"name": "a page cannot be put back, and Finish", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true}, "expect": "leftPartWay", "expectInDraft": 1, "then": "finish", "expectInDraftAfter": 3, "why": "The same change, completed: one step."},
+      {"name": "a page cannot be put back at first, and can a moment later", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "Plantoir tries by itself before it says anything, so nothing was changed is true."},
+      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: Try Again (#1068)."}
     ],
     "wordingNote": "Every sentence the app's sheet says, and the plan an outside assistant is shown. Placeholders: {course} {section} {first} (the first class's name) {noun} {nouns} (\"class\"/\"classes\", or \"meeting\"/\"meetings\" in a club) {page} {pages} (a number with its word: \"1 page\", \"12 pages\") {classes} (the same, with the noun) {links} (\"1 link\", \"3 links\") {name} (a page as named by pageName or pageNameInFolder) {folder} (the folder a page is in, within the course: its segments joined with \"/\", or the course code for a page at the top of the course folder) {reason} (one of the reason clauses) {moment} {when} (when the backup was made, as the Backups list shows it: ruling 211.23, 2026-12-24) {backup} (a backup's file name, in writeFailed) {code}. The mac pins StartOfYearWording to these key by key (StartOfYearPlannerTests); the two refusals only an outside assistant meets are AssistWording's, in assist-wording.json (startOfYearNeedsItsPlan, startOfYearPlanHasChanged, startOfYearNeedsABackup).",
     "wording": {
@@ -28177,12 +28215,6 @@
       "takeThisBack": "To take this back, choose Edit > Undo. After that, the backup of {course} made {when} is the way back.",
       "changedSinceShown": "The section changed after this list was made, so nothing was changed. This is the list as it stands now.",
       "deployUnderWay": "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.",
-      "backupFailed": "Plantoir could not save a copy of {course} first, so nothing was changed.",
-      "writeFailed": "Plantoir could not finish hiding the pages. The backup “{backup}” holds the course as it was before you pressed the button.",
-      "stoppedPartWay": "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.",
-      "restoreOffer": "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup of {course} made {when}. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.",
-      "leaveAsItIsButton": "Leave As It Is",
-      "restoreCourseButton": "Restore Course",
       "noFirstClass": "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed."
     },
     "rejected": [
@@ -32879,7 +32911,7 @@
         ]
       },
       "whenItCannotFinish": {
-        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221): on a Mac the system's own alert over the sheet, which stays at its last step behind it; on Windows the dialog's own title, the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
+        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221): on a Mac the system's own alert over the sheet, which stays at its last step behind it; on Windows the dialog's own title, the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. Nor is a backup saved first that could not be saved for a reason that names none of these (ruling 223.1): course-management.json backups.stoppedByTheBackup says it, with Cancel and Try Again. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
         "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"], "aPage": ["rollOverStoppedAtAPage", "rollOverMayBeUsingIt"]},
         "cases": [
           {"why": "The record of the website the section deploys to.", "held": "theWebsiteRecord", "record": "theOldWebsite"},
@@ -32997,7 +33029,7 @@
         "Offering 'new' on a Cloudflare section whose new website would reuse its address, with a warning beside it (the implementation review's W1): an answer whose result is the opposite of its words is not an answer. Since #915 the word makes the address a new one.",
         "A number or the month in place of the word (Russell, 2026-12-23, ruling 114: ask the teacher).",
         "Recording both halves of each marker's move in the menu's undo entry (the implementation review's I1, measured there): a deploy between the rollover and Undo Last Change left the new marker alone and DELETED the kept copy, last year's website's only record. The menu records the half that left the marker's place only, so an undo never deletes a kept copy.",
-        "Going on with a rollover from the menu when the copy of the course saved first could not be made (the director's ruling on the implementation review's I2): it is refused before anything is written, with wording.startOfYearNeedsABackup.",
+        "Going on with a rollover from the menu when the copy of the course saved first could not be made (the director's ruling on the implementation review's I2): it is refused before anything is written, with course-management.json backups.stoppedByTheBackup (ruling 223.1).",
         "Turning a scheduled deploy back on when the rollover is undone (the plan review's amendment 15, a SHOULD): left to #899's journal, which needs an operation for it; until then Edit > Undo puts the markers back and the schedule stays off, as the finished sheet already says."
       ]
     },
@@ -47032,6 +47064,11 @@
         "beforeFile": {
           "path": "courses/<CODE>/.cloudflare_sites/plans-<year>.before",
           "rule": "Written (mode 600; Windows has no such mode, and the file holds no secret) before the share asks its question, removed when the share ends. `phase` says how far the share had got; `marker` is the marker's exact text, null when there was none; `share` this share's id; `asked` protected or open; `staging` the staged folder; and once Cloudflare is about to be asked for anything `name`, `projectWasThere` and `live` (the copy that was live, null for none). Never a username, a password, a token or an account id.",
+          "inAReferenceCopy": {
+            "rule": "However a reference course is made, neither this file nor one waiting as .before-kept (otherPlanWork.keptRecord) is in it, for any school year (#1181): the share they belong to is the live course's, which keeps both as they are. Removed, not renamed aside as the marker is: they say only what is still to be done to the live course's plans. `left` is what stays of `found`: a name of any other shape is not this rule's.",
+            "found": ["plans-2025.before-kept", "plans-2026.before", "plans-2026.before-kept", "plans-26.before", "section1.json"],
+            "left": ["plans-26.before", "section1.json"]
+          },
           "phases": {
             "asking": "Nothing has been asked of Cloudflare: the marker's text is put back and that is all. The app says nothing of it. A Change Password's too (otherPlanWork), until its password is saved.",
             "stopping": "A Stop Sharing whose delete is on its way (otherPlanWork): --put-back finishes the stop, saying steps.tooLateToCancel first. Not due for a later try, and says nothing in the Planning tab, whose words are the marker's.",
@@ -47135,7 +47172,18 @@
             {"phase": "closing", "lookOnceMore": false, "atTheOpening": true, "later": true},
             {"phase": "putBack", "lookOnceMore": true, "atTheOpening": true, "later": false},
             {"phase": "putBack", "lookOnceMore": false, "atTheOpening": false, "later": false}
-          ]
+          ],
+          "referenceCourses": {
+            "rule": "A reference course never has a share waiting to be put back (#1181): the launcher refuses one before it asks Cloudflare anything, so a try could never succeed. No school year of a course with kept_for_reference is due, whatever its file says, a copy made before beforeFile.inAReferenceCopy held included. `due` is whether the year of a file that says `phase` is among those a round tries.",
+            "cases": [
+              {"keptForReference": false, "phase": "sending", "lookOnceMore": false, "isTheOpening": true, "due": true},
+              {"keptForReference": false, "phase": "putBack", "lookOnceMore": true, "isTheOpening": true, "due": true},
+              {"keptForReference": true, "phase": "sending", "lookOnceMore": false, "isTheOpening": true, "due": false},
+              {"keptForReference": true, "phase": "sending", "lookOnceMore": false, "isTheOpening": false, "due": false},
+              {"keptForReference": true, "phase": "closing", "lookOnceMore": false, "isTheOpening": true, "due": false},
+              {"keptForReference": true, "phase": "putBack", "lookOnceMore": true, "isTheOpening": true, "due": false}
+            ]
+          }
         }
       },
       "interruptionCases": {
@@ -49980,11 +50028,13 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174); what follows the # (#page=3) stays in the address and is never part of the name. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174). Both forms read a video's and a PDF's ending in any capitals (IMG_1234.MOV, ruling 222.6). What follows the # of a PDF (#page=3) stays in the address in both forms, so the PDF opens at that page (ruling 222.7), and is never part of the name; a PDF with nothing after a # has no # in its address. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
       "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
       "Russell, 2026-12-24 (ruling 220.9, #1174), of a PDF or a sound file written the way a picture is: \"Make both work, as a video does. A screen reader says the words you typed.\"",
+      "Russell, 2026-12-24 (ruling 222.6), of a video whose name ends in capitals, ![Our experiment](Media/IMG_1234.MOV): \"Make it work.\"",
+      "Russell, 2026-12-24 (ruling 222.7): \"Open the PDF at the page you typed, and add the line to Help.\"",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -50533,7 +50583,8 @@
         "page": "![[Media/Unit 1 Handout.pdf]]",
         "expect": {
           "pdf": {
-            "label": "Unit 1 Handout.pdf"
+            "label": "Unit 1 Handout.pdf",
+            "src": "Media/Unit-1-Handout.pdf"
           }
         }
       },
@@ -50646,20 +50697,22 @@
         }
       },
       {
-        "name": "a PDF shown at a page, with no words typed, is named by the file's name",
+        "name": "a PDF shown at a page, with no words typed, is named by the file's name and opens at the page (ruling 222.7)",
         "page": "![[Media/handout.pdf#page=3]]",
         "expect": {
           "pdf": {
-            "label": "handout.pdf"
+            "label": "handout.pdf",
+            "src": "Media/handout.pdf#page=3"
           }
         }
       },
       {
-        "name": "a PDF shown at a page is named by the words typed",
+        "name": "a PDF shown at a page is named by the words typed and opens at the page",
         "page": "![[handout.pdf#page=3|The third page]]",
         "expect": {
           "pdf": {
-            "label": "The third page"
+            "label": "The third page",
+            "src": "handout.pdf#page=3"
           }
         }
       },
@@ -50668,7 +50721,8 @@
         "page": "| Cell |\n|---|\n| ![[handout.pdf#page=3]] |\n",
         "expect": {
           "pdf": {
-            "label": "handout.pdf"
+            "label": "handout.pdf",
+            "src": "handout.pdf#page=3"
           }
         }
       },
@@ -50889,9 +50943,69 @@
             "src": "Media/handout.pdf"
           }
         }
+      },
+      {
+        "name": "a video whose name ends in capitals, written the way a picture is, is shown in its player (ruling 222.6)",
+        "page": "![Our experiment](Media/IMG_1234.MOV)",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/IMG_1234.MOV"
+          }
+        }
+      },
+      {
+        "name": "the same for an .MP4, with no words typed",
+        "page": "![](Media/IMG_1234.MP4)",
+        "expect": {
+          "video": {
+            "label": "IMG_1234.MP4",
+            "src": "Media/IMG_1234.MP4"
+          }
+        }
+      },
+      {
+        "name": "a video whose name ends in capitals, in Obsidian's own form",
+        "page": "![[IMG_1234.MOV|Our experiment]]",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "IMG_1234.MOV"
+          }
+        }
+      },
+      {
+        "name": "the same for an .MP4, with no words typed, in Obsidian's own form",
+        "page": "![[Media/IMG_1234.MP4]]",
+        "expect": {
+          "video": {
+            "label": "IMG_1234.MP4",
+            "src": "Media/IMG_1234.MP4"
+          }
+        }
+      },
+      {
+        "name": "a PDF whose name ends in capitals opens at the page typed",
+        "page": "![[HANDOUT.PDF#page=3]]",
+        "expect": {
+          "pdf": {
+            "label": "HANDOUT.PDF",
+            "src": "HANDOUT.PDF#page=3"
+          }
+        }
+      },
+      {
+        "name": "the same, written the way a picture is",
+        "page": "![The third page](Media/HANDOUT.PDF#page=3)",
+        "expect": {
+          "pdf": {
+            "label": "The third page",
+            "src": "Media/HANDOUT.PDF#page=3"
+          }
+        }
       }
     ],
-    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title), with `src`, where a case gives it, the address in the tag before Quartz makes it the site's own; `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
+    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title), with `src`, where a case gives it (a video's too), the address in the tag before Quartz makes it the site's own, after which a PDF's must still end in the same # part; `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",
@@ -57571,7 +57685,7 @@
       ]
     },
     "savesOfSeveralPages": {
-      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the teacher reads this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. On a Mac it is the system's own alert over the sheet the change was asked from (rulings 219.1 and 221.1; problemMessages has its rows): the title is the alert's bold sentence, each of the others a paragraph under it, and the row one line, “{label}: {value}”. The sheet behind it stays as it was, with the pages ticked or the plan the teacher last read. On Windows it is the dialog itself, with no icon and no symbol (ruling 219.4). Cancel, or Escape, closes the message and the sheet; Try Again closes the message alone, and a try that stops again says so again. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences), and for a page locked or read-only and a full disk the reason and what to do, ending “ask again” (asAnAssistant in both blocks below; ruling 221.7). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
+      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the teacher reads this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. On a Mac it is the system's own alert over the sheet the change was asked from (rulings 219.1 and 221.1; problemMessages has its rows): the title is the alert's bold sentence, each of the others a paragraph under it, and the row one line, “{label}: {value}”. The sheet behind it stays as it was, with the pages ticked or the plan the teacher last read. On Windows it is the dialog itself, with no icon and no symbol (ruling 219.4). Cancel, or Escape, closes the message and the sheet; Try Again closes the message alone, and a try that stops again says so again. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences), and for a page locked or read-only and a full disk the reason and what to do, ending “ask again” (asAnAssistant in both blocks below; ruling 221.7). NOT said for a step left part way (whenPuttingBackFails), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
       "retry": {
         "forSeconds": 3,
         "everyMilliseconds": 250,
@@ -57699,6 +57813,219 @@
           {"change": "duplicated", "listIsBusy": true, "expect": "The page could not be duplicated because another change is still being made."},
           {"change": "madeReady", "listIsBusy": false, "expect": "ICS3U Section 1 could not be made ready for the start of the year because another change to ICS3U is still being made."},
           {"change": "madeReady", "listIsBusy": true, "expect": "ICS3U Section 1 could not be made ready for the start of the year because another change is still being made."}
+        ]
+      },
+      "whenPuttingBackFails": {
+        "note": "#1068, page four, drawings 25b, 25c and 26b (accepted by ruling 132; the vocabulary is ruling 131's, published and hidden; the full stop is ruling 211.F4). A step left part way: a page could not be saved, and a page already changed could not be put back. Before anything is said the app puts everything back by itself, trying for retry.forSeconds; when that works, the stop is the ordinary one above (nothingChanged). It does so only when nothing another program wrote is beside a page (mayPutBackSilently): then, what the teacher reads is this. On a Mac it is the system's own alert over the sheet (rulings 219.1 and 221.1): the title, wording.canPutBackOrFinish, then the rows, each a line “{label}: {value}”, and three buttons, notNowButton (Escape), putEverythingBackButton, finishButton (Return). On Windows the dialog itself, the same words and buttons. A row with no page is left out.",
+        "wording": {
+          "onlySomePublished": "Only some of {what} was published.",
+          "onlySomeHidden": "Only some of {what} was hidden.",
+          "onlyPartlyReady": "{course} Section {section} is only partly ready for the start of the year.",
+          "onlySomeTickedPublished": "Only some of the pages you ticked were published.",
+          "onlySomeTickedHidden": "Only some of the pages you ticked were hidden.",
+          "onlySomeNamedPublished": "Only some of the pages you named were published.",
+          "onlySomeNamedHidden": "Only some of the pages you named were hidden.",
+          "onlyPartlyDuplicated": "The page was only partly duplicated.",
+          "roomOnlyPartlyMade": "Room was only partly made for {nouns}.",
+          "onlySomeReDated": "Only some of the {nouns} were re-dated.",
+          "onlyPartlyAdded": "The {noun} was only partly added.",
+          "severalOnlyPartlyAdded": "The {nouns} were only partly added.",
+          "canPutBackOrFinish": "Plantoir can put everything back as it was, or finish the job.",
+          "published": "Published",
+          "hidden": "Hidden",
+          "done": "Done",
+          "stillToDo": "Still to do",
+          "likelyCause": "Likely cause",
+          "driveOrAnotherProgram": "The drive was disconnected, or another program changed a page",
+          "notNowButton": "Not Now",
+          "putEverythingBackButton": "Put Everything Back",
+          "finishButton": "Finish"
+        },
+        "saidFor": {
+          "published": "a whole unit (onlySomePublished), and the pages ticked or named (onlySomeTickedPublished, onlySomeNamedPublished)",
+          "hidden": "a whole unit (onlySomeHidden), and the pages ticked or named (onlySomeTickedHidden, onlySomeNamedHidden)",
+          "madeReady": "always",
+          "duplicated": "always",
+          "madeRoom": "always",
+          "reDated": "always",
+          "added": "always; severalOnlyPartlyAdded when more than one was to be added"
+        },
+        "saidForNote": "Rulings 223.6 and 223.8. Ticked is a sheet's list, named an assistant, as undo.savesOfSeveralPages.wording pagesYouTicked and pagesYouNamed tell them apart; {noun} and {nouns} are the course's word, class or meeting. The banner has the same titles. When the step cannot be found again on its list, so that it can be neither put back nor finished from here, the title is said alone, and never that nothing was changed. One page published or hidden by itself is not said here: it is ruling 223.7's. Roll Over is not either (subjectMenus.rollOverSheet.whenItCannotFinish). The silent put-back is for every change.",
+        "titleCases": [
+          { "change": "published", "what": "Unit 3", "isAWholeUnit": true, "expect": "Only some of Unit 3 was published." },
+          { "change": "hidden", "what": "Unit 3", "isAWholeUnit": true, "expect": "Only some of Unit 3 was hidden." },
+          { "change": "published", "what": "The pages you ticked", "expect": "Only some of the pages you ticked were published." },
+          { "change": "hidden", "what": "The pages you ticked", "expect": "Only some of the pages you ticked were hidden." },
+          { "change": "published", "what": "The pages you named", "expect": "Only some of the pages you named were published." },
+          { "change": "hidden", "what": "The pages you named", "expect": "Only some of the pages you named were hidden." },
+          { "change": "duplicated", "noun": "class", "expect": "The page was only partly duplicated." },
+          { "change": "duplicated", "noun": "meeting", "expect": "The page was only partly duplicated." },
+          { "change": "madeRoom", "noun": "class", "expect": "Room was only partly made for classes." },
+          { "change": "madeRoom", "noun": "meeting", "expect": "Room was only partly made for meetings." },
+          { "change": "reDated", "noun": "class", "expect": "Only some of the classes were re-dated." },
+          { "change": "reDated", "noun": "meeting", "expect": "Only some of the meetings were re-dated." },
+          { "change": "added", "count": 1, "noun": "class", "expect": "The class was only partly added." },
+          { "change": "added", "count": 1, "noun": "meeting", "expect": "The meeting was only partly added." },
+          { "change": "added", "count": 3, "noun": "class", "expect": "The classes were only partly added." },
+          { "change": "added", "count": 3, "noun": "meeting", "expect": "The meetings were only partly added." }
+        ],
+        "rows": {
+          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden a row names its pages, in the order the Finder sorts them, as pageListCases; for every other change it counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted.",
+          "published": [
+            "published",
+            "hidden",
+            "likelyCause"
+          ],
+          "hidden": [
+            "hidden",
+            "published",
+            "likelyCause"
+          ],
+          "madeReady": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "duplicated": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "madeRoom": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "reDated": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "added": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ]
+        },
+        "countCasesHow": "Each file of the step: its name, what it held before (null: it was not there), what the step writes (null: it is taken away), what it holds now, and for one taken away because its page has a new name, newName. The expected counts are of pages.",
+        "countCases": [
+          { "name": "a page has its new name, and the old one is gone", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": "five" },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": null, "newName": "Unit 1, Day 5.md" }
+          ], "done": 1, "stillToDo": 0 },
+          { "name": "a page is under both names", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": "five" },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": "four", "newName": "Unit 1, Day 5.md" }
+          ], "done": 0, "stillToDo": 1 },
+          { "name": "a page still has its old name", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": null },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": "four", "newName": "Unit 1, Day 5.md" }
+          ], "done": 0, "stillToDo": 1 },
+          { "name": "each class takes the next one's name, and a new page the first one's", "files": [
+            { "file": "Unit 1, Day 4.md", "before": null, "after": "was three", "now": "was three" },
+            { "file": "Unit 1, Day 3.md", "before": "three", "after": "was two", "now": "three" },
+            { "file": "Unit 1, Day 2.md", "before": "two", "after": "new", "now": "two" }
+          ], "done": 1, "stillToDo": 2 },
+          { "name": "of two pages made, one is there, and a page that links to a class is changed", "files": [
+            { "file": "Unit 2, Day 1.md", "before": null, "after": "new", "now": "new" },
+            { "file": "Unit 2, Day 2.md", "before": null, "after": "new", "now": null },
+            { "file": "Watt.md", "before": "see Day 2", "after": "see Day 3", "now": "see Day 3" }
+          ], "done": 2, "stillToDo": 1 }
+        ],
+        "pageListCases": [
+          {
+            "pages": [
+              "Unit 3, Day 1"
+            ],
+            "expect": "Unit 3, Day 1"
+          },
+          {
+            "pages": [
+              "Unit 3, Day 3",
+              "Unit 3, Day 2"
+            ],
+            "expect": "Unit 3, Day 2 and Day 3"
+          },
+          {
+            "pages": [
+              "Unit 3, Day 10",
+              "Unit 3, Day 2",
+              "Unit 3, Day 3"
+            ],
+            "expect": "Unit 3, Day 2, Day 3 and Day 10"
+          },
+          {
+            "pages": [
+              "Unit 3, Day 2",
+              "Ohm's Law"
+            ],
+            "expect": "Ohm's Law and Unit 3, Day 2"
+          }
+        ],
+        "buttons": {
+          "putEverythingBack": "Every page the step changed gets back exactly what it held before the command, from what the Undo list kept, and the step is off the list. Never the backup.",
+          "finish": "The pages still to do get what the step was to write, and the step is made: one step on Edit > Undo, as if it had never stopped.",
+          "notNow": "Changes nothing. The banner stays on the section.",
+          "whenItCannot": "The same message again, its rows as they are now.",
+          "anotherProgramsVersion": "What another program had written into a page at the moment of the stop is given the visible name of undo.rule.aRaceOnOneFile, “{page} (kept by Undo)”, beside its page, by either button."
+        },
+        "banner": {
+          "note": "Drawing 25c. On the section's own page, above everything it shows: the title, putEverythingBackButton and finishButton, until one of them has worked. While it stands, and never while the message is up, the app puts everything back by itself every keepsTryingEverySeconds, and the banner goes when that works. Its two buttons are grey while the course is being deployed or one of them is at work; no try is made then. An assistant's change shows the banner at once, since it has no buttons.",
+          "keepsTryingEverySeconds": 30
+        },
+        "aLaterChange": {
+          "note": "A change of the same pages that goes in while the banner stands, the unit published again say, is the teacher's newer wish, and is never taken back: not by the app's own try, not by putEverythingBack, not by a recovery at a launch. As a restore does (undo.wording has no words for it: nothing is said), and in the lock that writes the later step's `applied`, each file the later step wrote is set aside from the step left part way (file-formats.json undoJournal.events.filesReplacedByARestore, reason setAsideByALaterChange), and only its other files are still put back or finished. When, with the later change, every file of the step stands where the step was taking it, or every one where it began, nothing is part way any more: the whole step is closed at once (interrupted, setAsideByALaterChange, every file, no clearing), so a page published by the first attempt and by no other step stays published. A page the later command was asked for (named, or brought by a link) and found right already is set aside in the same way, though it is in no op: in the lock that writes the later step's `applied` (file-formats.json undoJournal.stepKeys.foundRight), or, when the command has nothing to change and makes no step, in a lock of its own as it says so (\"It's already been published.\"). So asking for only some of the pages keeps the ones the first attempt had done. A page found right when the command was planned, and no longer so when it is written, is written like the others. A file the later step only keeps true by a rule is not one it wrote. A later step refused, or put back, sets nothing aside. While a later step of the same files is itself in flight, the earlier one waits.",
+          "howToRun": "Unit 1 has three hidden pages, Day 1 to Day 3. Publish the unit with the door of startOfYear.leftPartWayCases, so Day 1 alone is published, then notNow. With the door open, `then` is the change made next and goes in. Then `press`: aTry is the app's own try, the others the banner's buttons. `expectPublished` is the days published afterwards, `steps` how many done steps the Undo list has, none in flight. The banner is gone each time.",
+          "cases": [
+            {"name": "the unit is published again, and the app tries", "then": {"publish": [1, 2, 3]}, "press": "aTry", "expectPublished": [1, 2, 3], "steps": 1},
+            {"name": "the unit is published again, and Put Everything Back", "then": {"publish": [1, 2, 3]}, "press": "putEverythingBack", "expectPublished": [1, 2, 3], "steps": 1},
+            {"name": "the unit is published again, and Finish", "then": {"publish": [1, 2, 3]}, "press": "finish", "expectPublished": [1, 2, 3], "steps": 1},
+            {"name": "the unit is hidden, and the app tries", "then": {"hide": [1, 2, 3]}, "press": "aTry", "expectPublished": [], "steps": 1},
+            {"name": "another page of it is published alone, and Put Everything Back", "then": {"publish": [2]}, "press": "putEverythingBack", "expectPublished": [2], "steps": 1, "why": "Day 1 is still the first change's, and goes back; Day 2 is the later one's."},
+            {"name": "only some are published again, a page the first change did among them, and the app tries", "then": {"publish": [1, 2]}, "press": "aTry", "expectPublished": [1, 2], "steps": 1, "why": "Day 1 was right already, so the later step does not write it; it was asked for all the same."},
+            {"name": "the page the first change did is published again alone, and the app tries", "then": {"publish": [1]}, "press": "aTry", "expectPublished": [1], "steps": 0, "why": "Nothing to change, so no step; the page is no longer the first change's."}
+          ]
+        },
+        "asSentences": {
+          "note": "An assistant says the same facts as sentences: the title, canPutBackOrFinish, then each row as “{label}: {value}.”, a space between them. The model reads the class form, the teacher the course's own word. An outside assistant has no Undo list, so nothing could be put back later: its stop is put back once, at once, and when that fails it says the same without canPutBackOrFinish.",
+          "cases": [
+            {
+              "change": "madeRoom",
+              "done": 9,
+              "toDo": 4,
+              "outside": false,
+              "expect": "Room was only partly made for classes. Plantoir can put everything back as it was, or finish the job. Done: 9 pages. Still to do: 4 pages. Likely cause: The drive was disconnected, or another program changed a page."
+            },
+            {
+              "change": "madeReady",
+              "done": 41,
+              "toDo": 12,
+              "outside": false,
+              "expect": "ICS3U Section 1 is only partly ready for the start of the year. Plantoir can put everything back as it was, or finish the job. Done: 41 pages. Still to do: 12 pages. Likely cause: The drive was disconnected, or another program changed a page."
+            },
+            {
+              "change": "madeReady",
+              "done": 41,
+              "toDo": 12,
+              "outside": true,
+              "expect": "ICS3U Section 1 is only partly ready for the start of the year. Done: 41 pages. Still to do: 12 pages. Likely cause: The drive was disconnected, or another program changed a page."
+            }
+          ]
+        },
+        "mayPutBackSilently": [
+          {
+            "keptBesideAPage": "nothing",
+            "expect": true
+          },
+          {
+            "keptBesideAPage": "whatThePageHeldBefore",
+            "expect": true
+          },
+          {
+            "keptBesideAPage": "somethingElse",
+            "expect": false,
+            "why": "another program changed the page: the teacher is told"
+          }
         ]
       },
       "theCopyOfTheCourse": "Try Again uses the copy of the course the stopped attempt saved, for the menus, the links checklist and Get Ready alike: nothing was changed, so one copy serves the whole chain of attempts and none is left over. A new one is saved when that copy is gone, or when the plan is no longer the one the teacher read. A change begun afresh saves its own, as ever.",
@@ -62108,7 +62435,7 @@
     "rule": "Rulings 219 and 221.1 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's large icon, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The system draws the icon by itself only on an alert that stands alone, so on a Mac Plantoir sets it on every alert: on a window, over a sheet or alone. Where the icon and the words stand is the system's own layout, and is left alone. The caution triangle, the system's critical alert, always comes with the icon, and is shown only where `critical` below is true: something of the teacher's could be lost, and no ruling says otherwise. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
     "appliesTo": "Every alert the system draws for Plantoir. Marks beside a row, banners and status lines in a window, a task's outcome line and the question sheets are not alerts and are not here.",
     "onWindows": "No icon and no symbol in any of these dialogs, critical or not: the standard look there.",
-    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet, ruling 220.16; reportCouldNotBeSaved) are the row's own, letter for letter, and each app's tests read them here. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
+    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet, ruling 220.16; reportCouldNotBeSaved) are the row's own, letter for letter, and each app's tests read them here. `saysForAClub`, on couldNotRename alone, is the title when what is being renamed is a club (ruling 222.13): a club is known by its CODE as it was before the rename, by course-management.json courseCode.clubDetection, never by the word it uses for its meetings, so a club that calls them classes reads it too. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
     "aTitleThatIsASentence": "An alert's or dialog's title that is a whole sentence has small letters and a full stop (ruling 211.F4). A question keeps its question mark. A title that is not a whole sentence (\"Could not rename course\", \"Cannot Deploy Yet\", a sheet's name) has neither. Each app has a test that looks in its source for one without its full stop.",
     "afterRenamingACourse": {
       "note": "The title of the alert after a course is renamed: every scheduled deploy of it was turned off, or one could not be. Both apps held the words in code alone until #1001; only the full stop is new (ruling 211.F4).",
@@ -62167,7 +62494,7 @@
       { "id": "reviseWithCannotStart", "says": "Why Revise With cannot start on this course, from the sidebar", "couldBeLost": null, "critical": false },
       { "id": "sectionNotAdded", "says": "Could not add a section", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianAndRename", "says": "course-management.json renamingWhileOpenInObsidian.wording.title", "couldBeLost": null, "critical": false },
-      { "id": "couldNotRename", "says": "Could not rename course", "couldBeLost": null, "critical": false },
+      { "id": "couldNotRename", "says": "Could not rename course", "saysForAClub": "Could not rename club", "couldBeLost": null, "critical": false },
       { "id": "renameChangedAScheduledDeploy", "says": "shared-rules.json problemMessages.afterRenamingACourse", "couldBeLost": null, "critical": false },
       { "id": "folderCouldNotBeOpened", "says": "shared-rules.json workingFolderReach.wording.headline", "couldBeLost": null, "critical": false },
       { "id": "coursePagesAreLocked", "says": "About this course's pages", "couldBeLost": null, "critical": false },
@@ -62185,8 +62512,9 @@
       { "id": "cannotDeployYet", "says": "Cannot Deploy Yet", "couldBeLost": null, "critical": false },
       { "id": "whatARepairDid", "says": "What a repair pressed on the Problems tab did", "couldBeLost": null, "critical": false },
       { "id": "deployedFolderNotOpened", "says": "shared-rules.json deployedFolderInBrowser.wording.couldNotOpenTitle", "couldBeLost": null, "critical": false },
-      { "id": "restoreHeldBackInGetReady", "says": "Could not restore {course}, over the Get Ready for the Year sheet", "couldBeLost": null, "critical": false },
+      { "id": "changeOnlyPartlyMade", "says": "shared-rules.json undo.savesOfSeveralPages.whenPuttingBackFails.wording", "couldBeLost": null, "critical": false },
       { "id": "changeNotSaved", "says": "shared-rules.json undo.savesOfSeveralPages.wording", "couldBeLost": null, "critical": false },
+      { "id": "backupStoppedAChange", "says": "course-management.json backups.stoppedByTheBackup.wording.title", "couldBeLost": null, "critical": false },
       { "id": "anotherChangeIsStillBeingMade", "says": "shared-rules.json undo.savesOfSeveralPages.anotherChange", "couldBeLost": null, "critical": false },
       { "id": "sectionNotRolledOver", "says": "assist-wording.json wording.rollOverStoppedTitle", "couldBeLost": null, "critical": false },
       { "id": "unitWordNotRenamed", "says": "shared-rules.json specialNames.renameUnitWord.problems.recordNotWritten", "couldBeLost": null, "critical": false },

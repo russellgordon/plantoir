@@ -592,7 +592,7 @@ nonisolated enum ObsidianFigureAddOns {
             maker: UndoStepMaker.sheet("addFigureAddOns"), holds: "course"
         )
         if let choice, choice.claim.takeForTheStep() {
-            step.places = choice.places
+            step.places = UndoAppPlaces(preferences: choice.places)
             step.setExternal(choice.target, from: choice.before, to: choice.after)
         }
         var listText: String?

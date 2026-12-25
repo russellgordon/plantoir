@@ -80,7 +80,7 @@ nonisolated enum UndoStoppedStep {
     static func judgeAtOnce(
         seq: Int,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) -> UndoStoppedStepVerdict {
         do {
             return try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer -> UndoStoppedStepVerdict in
@@ -140,7 +140,7 @@ nonisolated enum UndoStoppedStep {
     static func putBackAtOnce(
         seq: Int,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) -> UndoPutBackVerdict {
         do {
             return try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer -> UndoPutBackVerdict in

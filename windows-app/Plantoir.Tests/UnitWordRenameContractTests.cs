@@ -111,6 +111,9 @@ public sealed class UnitWordRenameContractTests : IDisposable
         Assert.Equal(problems["pageInTheWay"]!.ToString().Replace("{n}", "7"), UnitWordRenameWording.ProblemPageInTheWay("{code}", 7, "{name}"));
         Assert.Equal(problems["pageUnreadable"]!.ToString().Replace("{n}", "7"), UnitWordRenameWording.ProblemPageUnreadable("{code}", 7, "{name}"));
         Assert.Equal(problems["recordNotWritten"]!.ToString(), UnitWordRenameWording.ProblemRecordNotWritten);
+        Assert.Equal(problems["aFullDisk"]!["title"]!["windows"]!.ToString(), UnitWordRenameWording.DiskIsFullTitle);
+        Assert.Equal(problems["aFullDisk"]!["sentence"]!.ToString(), UnitWordRenameWording.DiskIsFullSentence);
+        Assert.Equal(problems["aPageInUse"]!["title"]!.ToString(), UnitWordRenameWording.PageInUseTitle("{page}"));
         Assert.Equal(problems["busy"]!.ToString(), UnitWordRenameWording.ProblemBusy("{code}"));
         Assert.Equal(preview["pagesNone"]!.ToString(), UnitWordRenameWording.Pages(0, new[] { 1 }, "{code}", "{old}", "{new}"));
         Assert.Equal(preview["pagesOne"]!.ToString().Replace("{sections}", "Section 1"),

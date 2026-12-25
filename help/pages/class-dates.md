@@ -31,7 +31,7 @@ Plantoir dates class pages from a list of the days a section meets. You give tha
 ## Steps
 
 1. In the sidebar, select the section.
-2. Choose {{menu:classDates}} from the menu bar. A sheet opens that asks when the section meets.
+2. Choose {{menu:classDates}} from the menu bar. A {{sheet}} opens that asks when the section meets.
 3. Choose where the dates are:
    - {{control:typeOrPaste}}: type or paste the dates into the box, one date on each line. A heading row and blank lines do no harm.
    - {{control:aFile}}: press {{control:chooseAFile}} and choose a .csv file with one column of dates, or a .ics calendar export.
@@ -39,7 +39,7 @@ Plantoir dates class pages from a list of the days a section meets. You give tha
 4. In the {{control:whereTheseCameFrom}} field, say where the dates came from, in your own words. The name of your timetable file and the block is enough. It is what you will read months later. Choosing a file fills the field with the file's name if it is empty.
 
 {{picture:class-dates-1}}
-alt: The class dates sheet with dates pasted in, the field that says where they came from, and the Read the Dates button.
+alt: The class dates {{sheet}} with dates pasted in, the field that says where they came from, and the Read the Dates button.
 
 {{mac}}
 5. Press {{control:readTheDates}}. While you type dates, the Return key makes a new line and does not press the button.
@@ -98,11 +98,11 @@ A date written the first way, year then month then day, is always read correctly
 
 ## A Google Sheet
 
-Reading a Google Sheet sends the sheet's link to Google over the internet. Plantoir's sheet carries a notice that says so. Typing, pasting and choosing a file all stay on this {{machine}}.
+Reading a Google Sheet sends the sheet's link to Google over the internet. Plantoir's {{sheet}} carries a notice that says so. Typing, pasting and choosing a file all stay on this {{machine}}.
 
 The Google Sheet must be shared. In Google Sheets, choose Share, and under General access choose **Anyone with the link**. A link to one tab of the sheet reads that tab.
 
-## When the sheet opens by itself
+## When the {{sheet}} opens by itself
 
 Four commands need the class dates:
 
@@ -111,14 +111,14 @@ Four commands need the class dates:
 - {{menu:makeRoomForClasses}}
 - {{menu:rollOverToANewYear}}
 
-If you choose one for a section with no dates on file, this sheet opens first, with a line that says why. After you press {{control:rememberTheseDates}}, the command you chose carries on.
+If you choose one for a section with no dates on file, this {{sheet}} opens first, with a line that says why. After you press {{control:rememberTheseDates}}, the command you chose carries on.
 
 ## If it does not work
 
-- **Some lines cannot be read.** The sheet names them and refuses the whole list. Correct those lines and read the dates again.
+- **Some lines cannot be read.** The {{sheet}} names them and refuses the whole list. Correct those lines and read the dates again.
 - **No dates were found.** There is nothing to remember.
 - **The dates are written both ways round.** Write them all one way.
-- **The address is not a Google Sheet's.** Copy it from the browser's address bar while the sheet is open. A link that Google makes for showing a sheet as a web page of its own does not work, and the sheet says so. Use the address of the sheet itself, which ends in `/edit`.
+- **The address is not a Google Sheet's.** Copy it from the browser's address bar while the sheet is open. A link that Google makes for showing a sheet as a web page of its own does not work, and the {{sheet}} says so. Use the address of the sheet itself, which ends in `/edit`.
 - **Google sent a sign-in page.** The sheet is not shared. Share it as described above.
 - **The file is refused.** It is not a .csv or .ics file, or it is a calendar file with no events in it.
 - **{{menu:classDates}} is greyed.** The course is kept for reference, or the section is busy with a deploy, a backup or another command from the Section or Classes menu.

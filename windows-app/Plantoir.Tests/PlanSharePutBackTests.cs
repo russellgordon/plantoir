@@ -131,6 +131,57 @@ public sealed class PlanSharePutBackTests
         Assert.False(PlanShareBefore.From("{\"phase\": \"stopping\"}")!.IsDue(atTheOpening: true));
     }
 
+    /// <summary>A reference course is never shared, so nothing of one is due, whatever a record in it says (#1181; the mac's testNoYearOfAReferenceCourseIsDue).</summary>
+    [Fact]
+    public void NoYearOfAReferenceCourseIsDue()
+    {
+        JsonArray cases = PutsBack["laterTries"]!["referenceCourses"]!["cases"]!.AsArray();
+        Assert.Equal(6, cases.Count);
+        string folder = Directory.CreateTempSubdirectory("plantoir-1181").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(folder, PlanSharing.MarkerFolderName));
+            foreach (JsonNode? row in cases)
+            {
+                string settings = new JsonObject { ["kept_for_reference"] = row!["keptForReference"]!.GetValue<bool>() }.ToJsonString();
+                var course = new Course("SNC2D", folder, CourseConfiguration.FromBytes(System.Text.Encoding.UTF8.GetBytes(settings)));
+                File.WriteAllText(PlanShareBefore.PathFor(folder, 2026), new JsonObject
+                {
+                    ["phase"] = row["phase"]!.ToString(), ["lookOnceMore"] = row["lookOnceMore"]!.GetValue<bool>(),
+                }.ToJsonString());
+                int[] expected = row["due"]!.GetValue<bool>() ? new[] { 2026 } : Array.Empty<int>();
+                IReadOnlyList<int> due = Plantoir.Core.Scripting.PlanShareLaterTries.YearsDue(course, row["isTheOpening"]!.GetValue<bool>());
+                Assert.True(expected.SequenceEqual(due), row.ToJsonString());
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>The record and one waiting are not in a reference copy, for any year; a name of another shape is left alone (#1181; the mac's testAReferenceCopyHasNoShareWaiting).</summary>
+    [Fact]
+    public void AReferenceCopyHasNoShareWaiting()
+    {
+        JsonNode rule = PutsBack["beforeFile"]!["inAReferenceCopy"]!;
+        string[] found = Words(rule["found"]!);
+        Assert.Equal(5, found.Length);
+        string course = Directory.CreateTempSubdirectory("plantoir-1181").FullName;
+        try
+        {
+            string sites = Directory.CreateDirectory(Path.Combine(course, PlanSharing.MarkerFolderName)).FullName;
+            foreach (string name in found) File.WriteAllText(Path.Combine(sites, name), "{\"phase\": \"sending\"}");
+            PlanSharing.ReleasePlanMarkers(course, "2025-09-01_080000");
+            string[] left = Directory.GetFiles(sites).Select(file => Path.GetFileName(file)).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            Assert.Equal(Words(rule["left"]!), left);
+        }
+        finally
+        {
+            Directory.Delete(course, recursive: true);
+        }
+    }
+
     [Fact]
     public void ARecordIsReadByItsYearAndAKeptOneIsNot()
     {

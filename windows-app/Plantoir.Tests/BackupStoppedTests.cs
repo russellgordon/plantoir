@@ -63,6 +63,7 @@ public sealed class BackupStoppedTests : IDisposable
 
     public void Dispose()
     {
+        CourseArchiver.StoreForTesting.Value = null;
         CourseActivity.Reset();
         try { Directory.Delete(_folder, recursive: true); } catch { }
     }
@@ -206,15 +207,19 @@ public sealed class BackupStoppedTests : IDisposable
             case "publish":
                 PublishPlan hiding = workspace.PlanPublish(Code, 1, ["Unit 1, Day 2"], draft: true);
                 return () => workspace.Apply(hiding, preview: false);
+            case "publishAHiddenPage":
+                PublishPlan showing = workspace.PlanPublish(Code, 1, [HiddenPage], draft: false);
+                return () => workspace.Apply(showing, preview: false);
             case "wholeUnit":
                 return () => workspace.ApplyWholeUnit(Code, 1, unit: 1, publishing: false, preview: false);
             case "reDate":
+            case "rollOver":
                 var dates = new ReDatePlan
                 {
                     CourseCode = Code, SectionNumber = 1, Block = "", Dates = [moved], Materials = [], Problems = [],
                     NonTeachingDays = [], UnusedMeetings = 0,
                 };
-                return () => Task.Run(() => workspace.ApplyReDate(dates));
+                return () => Task.Run(() => workspace.ApplyReDate(dates, isARollover: action == "rollOver"));
             case "syncDates":
                 var sync = new SyncPlan { CourseCode = Code, SectionNumber = 1, Anchors = ["Unit 1, Day 1"], Dates = [moved], Problems = [] };
                 return () => Task.Run(() => workspace.ApplySyncDates(sync));
@@ -240,6 +245,140 @@ public sealed class BackupStoppedTests : IDisposable
                 return () => Task.Run(() => workspace.ApplyMenuDuplicate(request));
         }
     }
+
+    // ---- Functions: the contract's places (rulings 222.2, 223.1, 223.2 and 224.G4) ---------
+
+    /// <summary>The one row of <c>places</c> that is the Mac's alone, until an assistant's Duplicate on a PC is ruled.</summary>
+    private const string TheMacsPlace = "duplicateAClassFromAnAssistant";
+
+    /// <summary>A page students cannot see yet, for the change that publishes it.</summary>
+    private const string HiddenPage = "Unit 1, Day 3";
+
+    /// <summary>
+    /// The changes that stand for one of the contract's places, each with who
+    /// asks for it. A whole unit is Publish Pages or Hide Pages too.
+    /// </summary>
+    private static (string Action, AssistSurface Surface)[] WaysOfAsking(string place) => place switch
+    {
+        "rollOverFromTheMenu" => [("rollOverWithTheDatesRight", AssistSurface.Menu), ("rollOver", AssistSurface.Menu)],
+        "getReadyForTheStartOfTheYear" => [("getReady", AssistSurface.LocalWindow)],
+        "linksToHiddenPages" => [("links", AssistSurface.LocalWindow)],
+        "publishPages" => FromTheMenuAndFromAnAssistant("publishAHiddenPage"),
+        "hidePages" => [.. FromTheMenuAndFromAnAssistant("publish"), .. FromTheMenuAndFromAnAssistant("wholeUnit")],
+        "reDateClasses" => FromTheMenuAndFromAnAssistant("reDate"),
+        "makeRoom" => FromTheMenuAndFromAnAssistant("makeRoom"),
+        "addClass" => FromTheMenuAndFromAnAssistant("addClass"),
+        "duplicateAClassFromTheMenu" => [("menuCopy", AssistSurface.Menu)],
+        "addCurriculumMentions" => [("curriculum", AssistSurface.LocalWindow), ("curriculum", AssistSurface.Outside)],
+        "rollOverFromAnAssistant" => [("rollOver", AssistSurface.LocalWindow), ("rollOver", AssistSurface.Outside)],
+        _ => throw new Xunit.Sdk.XunitException($"no such place here: {place}"),
+    };
+
+    private static (string Action, AssistSurface Surface)[] FromTheMenuAndFromAnAssistant(string action) =>
+        [(action, AssistSurface.Menu), (action, AssistSurface.LocalWindow)];
+
+    /// <summary>
+    /// Every one of the contract's <c>places</c> that applies to Windows, its
+    /// copy refused by the store: the ruled title and sentence, and not one
+    /// file changed. The one row left out is named, so its mark cannot
+    /// outlive its reason. MUST FAIL with any place's old sentence back.
+    /// </summary>
+    [Fact]
+    public async Task EachPlaceSaysTheRuledMessage()
+    {
+        Write(Path.Combine(CourseFolder, "section1", "All Classes", HiddenPage + ".md"),
+              "---\ndraft: true\ncreated: 2026-09-10T07:00:00.000-0400\n---\nBody.\n");
+        JsonArray places = Rule["places"]!.AsArray();
+        Assert.True(places.Count >= 12, $"Only {places.Count} places");
+        var notOnWindows = new List<string>();
+        foreach (JsonNode? each in places)
+        {
+            string place = each!["place"]!.ToString();
+            if (each["appliesOn"] is JsonArray only && !only.Any(platform => platform!.ToString() == "windows"))
+            {
+                notOnWindows.Add(place);
+                continue;
+            }
+            string ending = Wording["notDone"]![each["notDone"]!.ToString()]!.ToString();
+            foreach ((string action, AssistSurface surface) in WaysOfAsking(place))
+            {
+                string asked = $"{place}, {action}, {surface}";
+                var workspace = new AssistWorkspace(_folder, new FakeLauncher(), undo: new UndoHistory()) { Surface = surface };
+                Func<Task<BackupStopped?>> stopped = Stopped(workspace, action);
+                var before = SectionSwapFixture.Snapshot(CourseFolder);
+                BackupStopped? said;
+                CourseArchiver.StoreForTesting.Value = _ => throw new IOException(SystemMessage);
+                try { said = await stopped(); }
+                finally { CourseArchiver.StoreForTesting.Value = null; }
+
+                Assert.True(said is not null, $"{asked}: not the ruled message");
+                string title = Wording["title"]!.ToString().Replace("{CODE}", Code).Replace("{NOT_DONE}", ending);
+                Assert.True(title == said.Title, $"{asked}: {said.Title}");
+                Assert.Equal(Wording["anyOther"]!.ToString(), said.Sentence);
+                Assert.Empty(said.Rows);
+                NothingOfWindows(said.AsText);
+                Assert.Equal(before, SectionSwapFixture.Snapshot(CourseFolder));
+            }
+        }
+        Assert.Equal(TheMacsPlace, Assert.Single(notOnWindows));
+    }
+
+    /// <summary>The change, ready to be asked for once the store refuses, and what it then says; null when that is not the ruled message.</summary>
+    private static Func<Task<BackupStopped?>> Stopped(AssistWorkspace workspace, string action)
+    {
+        switch (action)
+        {
+            case "rollOverWithTheDatesRight":
+                return () => Task.FromResult(
+                    Assert.Throws<AssistRefusal>(() => workspace.BackUpBeforeARolloverFromTheMenu(Code, 1)).BackupStopped);
+            case "getReady":
+                StartOfYearProposal ready = workspace.PlanStartOfYear(Code, 1);
+                return () => Task.FromResult(
+                    workspace.PrepareForStartOfYear(Code, 1, ready.Code, StartOfYearAskedFrom.TheApp,
+                                                    new BackupOccasion.BeforeAnAction()).BackupStopped);
+            case "links":
+                var row = new LinksChecklistRow("section1/All Classes/Unit 1, Day 2", "class", true, [], "Unit 1, Day 2", "2026-09-08", null, null);
+                LinksChecklistSheet links = workspace.OpenLinksChecklist(new LinksChecklistOffer(Code, 1, "build-1", [row]));
+                return () => Task.FromResult(Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(links)).BackupStopped);
+            default:
+                Func<Task> change = Change(workspace, action);
+                return async () => (await Assert.ThrowsAsync<AssistRefusal>(change)).BackupStopped;
+        }
+    }
+
+    /// <summary>
+    /// Get Ready and the links checklist say it in the sheet that is up, with
+    /// Try Again and Cancel, so no second dialog is asked for; the ticks are
+    /// kept behind it; and a list shown again because the section changed
+    /// waits its turn. Read from source: the app cannot be loaded here.
+    /// </summary>
+    [Fact]
+    public void TheTwoSheetsSayItThemselvesWithTryAgain()
+    {
+        string links = View("LinksChecklistDialog.cs"), ready = View("StartOfYearDialog.cs");
+        Assert.Contains("ui.ShowThatTheBackupStopped(notBackedUp);", links);
+        Assert.Contains("else if (backupStopped is not null) ShowThatTheBackupStopped(dialog, backupStopped);", ready);
+        foreach (string dialog in new[] { links, ready })
+        {
+            int start = dialog.IndexOf("void ShowThatTheBackupStopped(", StringComparison.Ordinal);
+            Assert.True(start >= 0, "the sheet does not say that the backup stopped");
+            string drawn = dialog[start..dialog.IndexOf("\n    }", start, StringComparison.Ordinal)];
+            Assert.Contains("FactsQuestionDialog.Body(stopped.AsQuestion, ", drawn);
+            Assert.Contains("PrimaryButtonText = BackupStopped.TryAgainButton;", drawn);
+            Assert.Contains("CloseButtonText = BackupStopped.CancelButton;", drawn);
+            Assert.DoesNotContain("ShowAsync", drawn);
+            if (dialog == links) Assert.Contains("_beforeItStopped ??= (_dialog.Title, _dialog.Content);", drawn);
+        }
+        // A section changed before Try Again shows its list as it stands now, at its turn.
+        Assert.Contains("if (copyForTryAgain is not null || backupStopped is not null)", ready);
+        Assert.Contains("OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile,", ready);
+        Assert.Contains("showInTurn: ShowWhenTheSlotIsFree);", View("SidebarPane.xaml.cs"));
+        // Roll Over's Try Again looks at the website and its domains again, as its own stop does.
+        Assert.Contains("if (_rollOver is not null && _planCall is not null) await TryAgain(_planCall);", View("SectionVerbDialog.cs"));
+    }
+
+    private static string View(string file) =>
+        File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file)).Replace("\r\n", "\n");
 
     // ---- Functions: from the menu's server to the window ---------------------------------
 

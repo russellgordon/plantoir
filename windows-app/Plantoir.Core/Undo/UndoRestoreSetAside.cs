@@ -242,18 +242,19 @@ internal static class UndoRestoreSetAside
     /// A step with files set aside never goes back on the list and never
     /// stays where it began: its other files settled (made, nothing took
     /// effect, or put back), it is closed <c>interrupted</c>, reason
-    /// <c>setAsideByARestore</c>, naming the files set aside, with no
+    /// <c>setAsideByARestore</c> (or a later change's, <paramref name="because"/>), naming the files set aside, with no
     /// clearing. Any other closing (changed by hand, could not put back) is
     /// kept as it is, its clearing with it (the mac's <c>closingWithFilesSetAside</c>).
     /// </summary>
-    internal static List<JsonObject> ClosingWithFilesSetAside(List<JsonObject> events, string phaseWord, IReadOnlyList<string> setAside)
+    internal static List<JsonObject> ClosingWithFilesSetAside(List<JsonObject> events, string phaseWord, IReadOnlyList<string> setAside,
+                                                              string because)
     {
         var result = new List<JsonObject>();
         foreach (JsonObject line in events)
         {
             string? name = (string?)line["event"];
             bool settles = name is "applied" or "undone" or "redone" or "failed" or "rolledBack";
-            if (settles) result.Add(UndoRecovery.Interrupted((long)line["seq"]!, phaseWord, Reason, setAside));
+            if (settles) result.Add(UndoRecovery.Interrupted((long)line["seq"]!, phaseWord, because, setAside));
             else result.Add(line);
         }
         return result;
@@ -280,7 +281,6 @@ internal static class UndoRestoreSetAside
                                                       UndoJournalWriter writer, Action<UndoTrailLine>? trail = null, long? exceptStep = null)
     {
         var touched = new List<long>();
-        UndoJournal journal = writer.Journal;
         var inFlight = new List<UndoFoldedStep>();
         foreach (UndoFoldedStep record in writer.Folded.Steps.Values)
         {
@@ -293,70 +293,85 @@ internal static class UndoRestoreSetAside
             if (!record.Readable) continue;
             if (record.Seq == exceptStep) continue;
             if (!IsMade(record.Step, workingFolder)) continue;
-            UndoPhase phase = record.State switch
-            {
-                UndoStepState.Undoing => UndoPhase.Undoing,
-                UndoStepState.Redoing => UndoPhase.Redoing,
-                _ => UndoPhase.Begin,
-            };
-            UndoStep step = record.Step;
-            (List<string> inside, List<string> outside) = PathsInside(step, replacedPlaces);
-            // Read before the line is written: the fold of this writer moves
-            // the record as each line is appended.
-            var setAsideBefore = new List<string>(record.SetAsidePaths);
-            string key = UndoRecovery.KeyOf(record, journal);
-            var newlyInside = new List<string>();
-            foreach (string path in inside)
-            {
-                if (!setAsideBefore.Contains(path, StringComparer.Ordinal)) newlyInside.Add(path);
-            }
-            if (newlyInside.Count == 0) continue;
-            var stillJudged = new List<string>();
-            foreach (string path in outside)
-            {
-                if (!setAsideBefore.Contains(path, StringComparer.Ordinal)) stillJudged.Add(path);
-            }
-            string phaseWord = phase.ToString().ToLowerInvariant();
-            bool closed = stillJudged.Count == 0;
-            if (closed)
-            {
-                writer.Append(UndoRecovery.Interrupted(step.Seq, phaseWord, Reason, step.Paths.ToList()));
-            }
-            else
-            {
-                var paths = new JsonArray();
-                foreach (string path in newlyInside) paths.Add(path);
-                writer.Append(new JsonObject
-                {
-                    ["seq"] = step.Seq, ["event"] = "filesReplacedByARestore", ["reason"] = Reason, ["paths"] = paths,
-                });
-            }
-            // Durable before anything beside the pages goes.
-            writer.Sync();
-            touched.Add(step.Seq);
-            if (workingFolder.PathAtTheTime is { Length: > 0 } root)
-            {
-                // The ops set aside now: none naming a file still judged or
-                // one an earlier restore set aside.
-                var notNow = new List<string>(stillJudged);
-                foreach (string path in setAsideBefore)
-                {
-                    if (!notNow.Contains(path, StringComparer.Ordinal)) notNow.Add(path);
-                }
-                UndoStep theOpsSetAside = StepWithout(notNow, step);
-                try
-                {
-                    UndoSwap.TidyLeftovers(theOpsSetAside.Seq, theOpsSetAside.PathsToTidy, root, UndoRecovery.AsideListings(theOpsSetAside, root),
-                                           found => UndoRecovery.NoteAnAsideFolder(found, theOpsSetAside, root, journal, trail),
-                                           keepingOnlyCopies: true);
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-            }
-            if (closed) journal.Memory.ForgetTheRefusedSwap(key);
-            trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoSetAsideByARestore, step.Course, step.Section,
-                                            UndoTrail.SetAsideByARestoreWords(phase, newlyInside.Count, stillJudged.Count)));
+            if (SetAside(record, replacedPlaces, Reason, workingFolder.PathAtTheTime, writer, trail)) touched.Add(record.Seq);
         }
         return touched;
+    }
+
+    /// <summary>
+    /// The same for one step in flight, whatever took its files' place (the
+    /// mac's <c>setAside(_:inside:because:)</c>, #1068): <paramref name="because"/>
+    /// is the reason word on the line. False when it names no file newly inside
+    /// <paramref name="replacedPlaces"/>.
+    /// </summary>
+    /// <param name="root">Where the working folder is now; null or empty: nothing is tidied.</param>
+    internal static bool SetAside(UndoFoldedStep record, IReadOnlyList<string> replacedPlaces, string because, string? root,
+                                  UndoJournalWriter writer, Action<UndoTrailLine>? trail)
+    {
+        UndoJournal journal = writer.Journal;
+        UndoPhase phase = record.State switch
+        {
+            UndoStepState.Undoing => UndoPhase.Undoing,
+            UndoStepState.Redoing => UndoPhase.Redoing,
+            _ => UndoPhase.Begin,
+        };
+        UndoStep step = record.Step;
+        (List<string> inside, List<string> outside) = PathsInside(step, replacedPlaces);
+        // Read before the line is written: the fold of this writer moves
+        // the record as each line is appended.
+        var setAsideBefore = new List<string>(record.SetAsidePaths);
+        string key = UndoRecovery.KeyOf(record, journal);
+        var newlyInside = new List<string>();
+        foreach (string path in inside)
+        {
+            if (!setAsideBefore.Contains(path, StringComparer.Ordinal)) newlyInside.Add(path);
+        }
+        if (newlyInside.Count == 0) return false;
+        var stillJudged = new List<string>();
+        foreach (string path in outside)
+        {
+            if (!setAsideBefore.Contains(path, StringComparer.Ordinal)) stillJudged.Add(path);
+        }
+        string phaseWord = phase.ToString().ToLowerInvariant();
+        bool closed = stillJudged.Count == 0;
+        if (closed)
+        {
+            writer.Append(UndoRecovery.Interrupted(step.Seq, phaseWord, because, step.Paths.ToList()));
+        }
+        else
+        {
+            var paths = new JsonArray();
+            foreach (string path in newlyInside) paths.Add(path);
+            writer.Append(new JsonObject
+            {
+                ["seq"] = step.Seq, ["event"] = "filesReplacedByARestore", ["reason"] = because, ["paths"] = paths,
+            });
+        }
+        // Durable before anything beside the pages goes.
+        writer.Sync();
+        if (root is { Length: > 0 })
+        {
+            // The ops set aside now: none naming a file still judged or
+            // one an earlier restore set aside.
+            var notNow = new List<string>(stillJudged);
+            foreach (string path in setAsideBefore)
+            {
+                if (!notNow.Contains(path, StringComparer.Ordinal)) notNow.Add(path);
+            }
+            UndoStep theOpsSetAside = StepWithout(notNow, step);
+            if (because == UndoLaterChange.Reason) UndoLaterChange.TidyWhatOnlyDiffersByALine(theOpsSetAside, root, journal);
+            try
+            {
+                UndoSwap.TidyLeftovers(theOpsSetAside.Seq, theOpsSetAside.PathsToTidy, root, UndoRecovery.AsideListings(theOpsSetAside, root),
+                                       found => UndoRecovery.NoteAnAsideFolder(found, theOpsSetAside, root, journal, trail),
+                                       keepingOnlyCopies: true);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+        if (closed) journal.Memory.ForgetTheRefusedSwap(key);
+        trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoSetAsideByARestore, step.Course, step.Section,
+                                        UndoTrail.SetAsideByARestoreWords(phase, newlyInside.Count, stillJudged.Count, because)));
+        return true;
     }
 }
 

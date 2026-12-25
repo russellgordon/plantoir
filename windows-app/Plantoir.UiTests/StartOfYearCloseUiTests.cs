@@ -71,7 +71,7 @@ public sealed class StartOfYearCloseUiTests : IDisposable
         catch (System.Runtime.InteropServices.COMException) { return false; }
     }
 
-    /// <summary>Two classes and two concepts: Day 2 and Watt go into draft (StartOfYearRestoreOfferUiTests' course).</summary>
+    /// <summary>Two classes and two concepts: Day 2 and Watt are hidden (StartOfYearLeftPartWayUiTests' course).</summary>
     private static void WriteTheCourse(string coursesDir)
     {
         string dir = Path.Combine(coursesDir, Code);

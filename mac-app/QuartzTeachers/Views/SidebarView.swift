@@ -397,6 +397,9 @@ struct SidebarView: View {
                 // Here rather than on the stack, whose modifier chain is
                 // already as long as the type checker will take.
                 .focusedSceneValue(\.sidebarMenu, menuCommands)
+                .onChange(of: workspace.sidebarCommandRequest) { _, _ in
+                    takeASidebarCommand()
+                }
         }
         .alert(
             workspace.removalRequest?.title ?? "",
@@ -614,10 +617,7 @@ struct SidebarView: View {
                 StartOfYearSheet(model: StartOfYearSheetModel(
                     course: request.course,
                     sectionNumber: request.sectionNumber,
-                    workspaceURL: workspaceURL,
-                    restoreWholeCourse: { (item: BackupItem) async in
-                        await workspace.restoreBackup(item)
-                    }
+                    workspaceURL: workspaceURL
                 ))
             }
         }
@@ -2194,9 +2194,21 @@ struct SidebarView: View {
         return SidebarMenuCommands(
             situation: situation,
             scheduledFor: scheduledFor,
-            classNoun: workspace.selectedCourse?.configuration.classNoun ?? .class,
-            perform: performMenuItem
+            classNoun: workspace.selectedCourse?.configuration.classNoun ?? .class
         )
+    }
+
+    /// Runs a command the menu bar asked of this window's sidebar (#523),
+    /// unless the row it was chosen for is no longer the selected one.
+    func takeASidebarCommand() {
+        guard let request = workspace.sidebarCommandRequest else {
+            return
+        }
+        workspace.sidebarCommandRequest = nil
+        if request.selection != workspace.selection {
+            return
+        }
+        performMenuItem(request.item)
     }
 
     /// Runs a Course or Section menu item on whatever is selected NOW — the
@@ -2937,7 +2949,7 @@ private struct OutsideSessionHolds: ViewModifier {
 /// and it keeps the rename's three answers side by side.
 ///
 /// Adding a modifier to `SidebarView.body`? Put it in a group like this one
-/// rather than in the chain, and build under both Xcodes before calling it done.
+/// rather than in the chain, and build before calling it done.
 private struct CourseRenameAlerts: ViewModifier {
 
     // MARK: - Stored properties
@@ -3005,12 +3017,12 @@ private struct CourseRenameAlerts: ViewModifier {
                 Text(CourseRenamer.obsidianQuestion(openVaultCount: request.openVaultPaths.count))
             }
             .alertLook(.closeObsidianAndRename)
-            .alert(CourseRenamer.couldNotRenameTitle, isPresented: renameProblemBinding) {
+            .alert(workspace.renameProblem?.title ?? "", isPresented: renameProblemBinding) {
                 Button("OK") {
                     workspace.renameProblem = nil
                 }
             } message: {
-                Text(workspace.renameProblem ?? "")
+                Text(workspace.renameProblem?.message ?? "")
             }
             .alertLook(.couldNotRename)
             // Shown only when the rename had a consequence beyond itself. An

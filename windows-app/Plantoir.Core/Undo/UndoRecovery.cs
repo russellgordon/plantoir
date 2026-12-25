@@ -109,11 +109,11 @@ internal static class UndoTrail
     /// <c>setAsideByARestoreLine</c>; "undo set aside a change a restore
     /// replaced"). Counts only, never page text.
     /// </summary>
-    internal static string SetAsideByARestoreWords(UndoPhase phase, int files, int stillJudged) =>
+    internal static string SetAsideByARestoreWords(UndoPhase phase, int files, int stillJudged, string because = UndoRestoreSetAside.Reason) =>
         stillJudged > 0
-            ? $"the undo list set aside {Files(files)} of {What(phase)} that stopped part way, because a restore replaced them; "
+            ? $"the undo list set aside {Files(files)} of {What(phase)} that stopped part way, because {(because == UndoLaterChange.Reason ? "a later change wrote them" : "a restore replaced them")}; "
               + (stillJudged == 1 ? "1 other file" : $"{stillJudged} other files") + " of it will be settled as before"
-            : $"the undo list set aside {What(phase)} that stopped part way ({Files(files)}), because a restore replaced its files; it is not judged again";
+            : $"the undo list set aside {What(phase)} that stopped part way ({Files(files)}), because {(because == UndoLaterChange.Reason ? "a later change took its place" : "a restore replaced its files")}; it is not judged again";
 
     /// <summary>When a restore replaced files and the list could not be had (the mac's <c>setAsideByARestoreLine</c> with <c>closed: false</c>).</summary>
     internal const string ListNotReachedByARestoreWords =
@@ -355,6 +355,19 @@ internal static class UndoTrail
     }
 }
 
+/// <summary>Which way a settle takes a step that stopped part way (the mac's <c>UndoSettleWish</c>, #1068).</summary>
+internal enum UndoSettleWish
+{
+    /// <summary>Recovery's own rule: made when every file went in, else put back.</summary>
+    WhatItStoodAt,
+
+    /// <summary>Put Everything Back: back, even when every file went in.</summary>
+    EverythingBack,
+
+    /// <summary>Finish: the files still to do are made, and the step with them.</summary>
+    EverythingMade,
+}
+
 /// <summary>
 /// Settles steps whose work stopped part way (#899 W3; <c>undo.rule.recovery</c>,
 /// the mac's <c>UndoRecovery</c>). Run inside the lock: in the door's begin
@@ -428,6 +441,9 @@ internal static class UndoRecovery
             if (!MaySettle(record, journal) || RootOf(record.Step, journal) is not { } itsRoot) continue;
             UndoReplaceContents.SettleTheCourses(record.Step, itsRoot, writer, trail);
         }
+        // What a later change was asked for is never taken back by an earlier
+        // one left part way (#1068): set aside before any step is judged.
+        UndoLaterChange.SetAsideWhatLaterStepsWrote(writer, trail);
         // Asked again: a restore finished just now sets aside the steps in flight in its course.
         inFlight = writer.Folded.Steps.Values.Where(step => step.IsInFlight).ToList();
         foreach (UndoFoldedStep record in inFlight)
@@ -525,6 +541,8 @@ internal static class UndoRecovery
     internal static bool MaySettle(UndoFoldedStep record, UndoJournal journal)
     {
         if (record.Process is not { } process || process.Pid is <= 0 or > int.MaxValue) return false;
+        // The teacher has been told of it and has its two buttons (#1068).
+        if (journal.Memory.IsLeftToTheTeacher(AbandonedKeyOf(journal, record.Seq, record.State, process.Pid))) return false;
         if (journal.Memory.IsAbandoned(AbandonedKeyOf(journal, record.Seq, record.State, process.Pid))) return true;
         return !journal.IsAlive(process);
     }
@@ -1239,11 +1257,12 @@ internal static class UndoRecovery
     /// cannot go in now, a closing not written, a test's stop).
     /// </summary>
     internal static UndoRecoveryResult? SettleAtOnce(UndoFoldedStep record, string root, UndoJournalWriter writer, UndoJournal journal,
-                                                     Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places)
+                                                     Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places,
+                                                     UndoSettleWish wish = UndoSettleWish.WhatItStoodAt)
     {
         string key = KeyOf(record, journal);
         string abandoned = AbandonedKeyOf(journal, record.Seq, record.State, record.Process?.Pid ?? 0);
-        SettleAnswer answer = Settle(record, root, writer, journal, trail, seams, places);
+        SettleAnswer answer = Settle(record, root, writer, journal, trail, seams, places, wish);
         if (answer.Result is not { } result) return null;
         journal.Memory.ForgetTheRefusedSwap(key);
         journal.Memory.ForgetAbandoned(abandoned);
@@ -1263,12 +1282,13 @@ internal static class UndoRecovery
     }
 
     private static SettleAnswer Settle(UndoFoldedStep record, string root, UndoJournalWriter writer, UndoJournal journal,
-                                       Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places)
+                                       Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places,
+                                       UndoSettleWish wish = UndoSettleWish.WhatItStoodAt)
     {
         // A settle's own line is folded into recovery's closing line when
         // there is one; otherwise (left in flight, nothing written) it is said.
         var notes = new SettleNotes();
-        SettleAnswer answer = Settle(record, root, writer, journal, trail, seams, places, notes);
+        SettleAnswer answer = Settle(record, root, writer, journal, trail, seams, places, notes, wish);
         if (!notes.RecoveryWroteItsLine && UndoDoor.NoteFor(record.Step, trail) is { } note)
         {
             foreach (string words in notes.Words) note(words);
@@ -1277,7 +1297,8 @@ internal static class UndoRecovery
     }
 
     private static SettleAnswer Settle(UndoFoldedStep record, string root, UndoJournalWriter writer, UndoJournal journal,
-                                       Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places, SettleNotes notes)
+                                       Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places, SettleNotes notes,
+                                       UndoSettleWish wish)
     {
         // Files a restore replaced while the step was in flight are never
         // judged, written or re-derived (#899, the director's ruling on M2):
@@ -1405,11 +1426,22 @@ internal static class UndoRecovery
         int atStart = 0, atEnd = 0;
         var inTheWay = new List<string>();
         var endPaths = new List<string>();
+        var startPaths = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string path, UndoOpState state) in files)
         {
             if (state == UndoOpState.Neither) inTheWay.Add(path);
-            else if (state == startState) atStart++;
+            else if (state == startState) { atStart++; startPaths.Add(path); }
             else { atEnd++; endPaths.Add(path); }
+        }
+        // Finish (#1068): the files still to do get what the step was to
+        // write, and it is then judged as one that went in whole. A file
+        // another program changed cannot be finished: left in flight.
+        if (wish == UndoSettleWish.EverythingMade)
+        {
+            if (inTheWay.Count > 0 || phase != UndoPhase.Begin) return SettleAnswer.Nothing;
+            if (MakeTheRest(step, startPaths, label, root, journal, places) is { } notMade) return SettleAnswer.AgainFor(notMade);
+            atEnd += atStart;
+            atStart = 0;
         }
 
         var events = new List<JsonObject>();
@@ -1428,7 +1460,7 @@ internal static class UndoRecovery
             outcome = UndoRecoveryOutcome.NothingTookEffect;
             events.Add(new JsonObject { ["seq"] = step.Seq, ["event"] = "failed", ["phase"] = phaseWord, ["reason"] = "nothingTookEffect" });
         }
-        else if (inTheWay.Count == 0 && atStart == 0)
+        else if (inTheWay.Count == 0 && atStart == 0 && wish != UndoSettleWish.EverythingBack)
         {
             outcome = UndoRecoveryOutcome.Completed;
             string finishing = phase switch { UndoPhase.Undoing => "undone", UndoPhase.Redoing => "redone", _ => "applied" };
@@ -1529,6 +1561,8 @@ internal static class UndoRecovery
                         {
                             StopsHere = (point, index) => seams.Stops(point == "beforeSwap" ? "recoveryBeforeSwap" : point, index),
                             FolderExchangeStopsAt = seams.FolderExchangeStopsAt,
+                            // A test that holds a file by its name holds it for recovery's own try too.
+                            RenameAnswers = seams.RenameAnswers,
                         };
                         // A course's contents that took effect (#949 S4a's leftover, the mac's
                         // UndoRecovery 1246) are put back first, and only by the same staged
@@ -1621,7 +1655,7 @@ internal static class UndoRecovery
         // Finished, not put back: a renamed course's built site goes with its folder, as the door carries it (#1156).
         if (outcome == UndoRecoveryOutcome.Completed)
             Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(step.Ops, backward: phase == UndoPhase.Undoing, root);
-        if (setAside.Count > 0) events = UndoRestoreSetAside.ClosingWithFilesSetAside(events, phaseWord, setAside);
+        if (setAside.Count > 0) events = UndoRestoreSetAside.ClosingWithFilesSetAside(events, phaseWord, setAside, record.SetAsideReason);
         if (outcome == UndoRecoveryOutcome.Completed && phase == UndoPhase.Begin && setAside.Count == 0)
         {
             try { writer.DropTheRedoBranch(below: step.Seq); }
@@ -1662,6 +1696,37 @@ internal static class UndoRecovery
             }
         }
         return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, outcome, step, root, putBack, inTheWay.Count), false, false);
+    }
+
+    /// <summary>
+    /// Swaps in what <paramref name="step"/> was to write to each file in
+    /// <paramref name="stillToDo"/>, from what the list kept (the mac's
+    /// <c>makeTheRest</c>, #1068): null when every one went in, else what stood
+    /// in the way, every file of this swap put back as far as it could be.
+    /// </summary>
+    private static UndoRefusal? MakeTheRest(UndoStep step, IReadOnlySet<string> stillToDo, string label, string root, UndoJournal journal,
+                                            IUndoExternalPlaces places)
+    {
+        var opsToMake = new List<UndoOp>();
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind != UndoOp.Recompute && stillToDo.Contains(op.PlaceName)) opsToMake.Add(op);
+        }
+        if (opsToMake.Count == 0) return null;
+        UndoCheck.PlanResult plan;
+        try
+        {
+            plan = UndoCheck.Plan(opsToMake, backward: false, relative => UndoCurrent.Read(UndoDoor.FullPath(root, relative)), journal.Blob,
+                                  whole: new UndoWholeReads(root, places), ownSeq: step.Seq);
+        }
+        catch (UndoListUnreadableException) { return new UndoRefusal(UndoRefusalKind.CannotTellNow); }
+        if (plan is not UndoCheck.PlanResult.Ready ready) return UndoDoor.RefusalOf(plan);
+        return UndoSwap.Swap(UndoDoor.TargetsOf(ready, root), label + "-recover", root.Length == 0 ? null : root, null, places) switch
+        {
+            UndoSwapResult.Swapped => null,
+            UndoSwapResult.Refused refused => refused.Refusal,
+            _ => new UndoRefusal(UndoRefusalKind.CannotTellNow, opsToMake[0].PlaceName),
+        };
     }
 
     /// <summary>The action every recovery error is said under (#1083).</summary>

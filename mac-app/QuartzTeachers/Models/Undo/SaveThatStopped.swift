@@ -148,6 +148,17 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
         /// "were" rather than "was".
         let isSeveral: Bool
+
+        /// Whether `what` is a unit, every class of it (drawing 25b).
+        var isAWholeUnit: Bool = false
+
+        // MARK: - Computed properties
+
+        /// Whether the pages are those ticked in a sheet, not those an
+        /// assistant named.
+        var isWhatWasTicked: Bool {
+            return what == Wording.pagesYouTicked
+        }
     }
 
     // MARK: - Stored properties
@@ -299,7 +310,7 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
     /// A page as Obsidian shows it, without `.md`; nil for anything else and
     /// for a page in a hidden folder.
-    private static func pageName(atPath path: String) -> String? {
+    static func pageName(atPath path: String) -> String? {
         let parts: [String] = partsOf(path)
         guard let fileName = parts.last, fileName.lowercased().hasSuffix(".md") else {
             return nil
@@ -352,7 +363,7 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             return WhatWasAsked(what: only.deletingPathExtension().lastPathComponent, isSeveral: false)
         }
         if let unit = theWholeUnit(asked, classes: classes) {
-            return WhatWasAsked(what: "\(unitWord) \(unit)", isSeveral: false)
+            return WhatWasAsked(what: "\(unitWord) \(unit)", isSeveral: false, isAWholeUnit: true)
         }
         return WhatWasAsked(what: fromASheet ? Wording.pagesYouTicked : Wording.pagesYouNamed, isSeveral: true)
     }
@@ -387,6 +398,16 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
 nonisolated extension JournaledStep {
 
+    // MARK: - Computed properties
+
+    /// The last change left part way in this step's section.
+    private var newestLeftPartWay: UndoLeftPartWay? {
+        guard let courseCode, let root = workingFolderURL else {
+            return nil
+        }
+        return UndoLeftPartWay.newest(course: courseCode, section: section, inWorkingFolderAt: root)
+    }
+
     // MARK: - Types
 
     /// How long a refused step is made again by itself before the teacher is
@@ -414,11 +435,15 @@ nonisolated extension JournaledStep {
     /// each of them again. The pause is the point here, not a wait for
     /// something to settle: another program lets go of a page when it is done.
     /// A list with no room for the step throws `NoRoomToRecordTheStep`, so
-    /// what the teacher reads can say so.
+    /// what the teacher reads can say so. A step left part way is put back in
+    /// the same way before anything is said, and is then a refused one; when
+    /// it cannot be, or another program's version of a page is beside it, it
+    /// is thrown as left part way (`whenPuttingBackFails`).
     func makeTryingAgain() async throws {
         let clock: ContinuousClock = ContinuousClock()
         let patience: Patience = JournaledStep.patience
         let giveUpAt: ContinuousClock.Instant = clock.now.advanced(by: patience.tryFor)
+        let leftBefore: String? = newestLeftPartWay?.key
         while true {
             do {
                 try await makeOffTheMainActor()
@@ -427,8 +452,47 @@ nonisolated extension JournaledStep {
                 guard JournaledStep.mayPassByItself(refusal), clock.now < giveUpAt, !Task.isCancelled else {
                     throw JournaledStepError.refused(refusal, fileName: fileName)
                 }
+            } catch JournaledStepError.leftPartWay(let refusal, let fileName, let keptOriginals) {
+                guard await everythingIsPutBack(otherThan: leftBefore, before: giveUpAt, patience: patience) else {
+                    // The tries tidy away a hidden file the list holds, so the
+                    // error names only those still there.
+                    guard let left = newestLeftPartWay, left.key != leftBefore else {
+                        throw JournaledStepError.leftPartWay(refusal, fileName: fileName, keptOriginals: keptOriginals)
+                    }
+                    let named: UndoLeftPartWay = left.namingOnlyWhatIsThere()
+                    named.remember()
+                    throw JournaledStepError.leftPartWay(
+                        refusal, fileName: fileName, keptOriginals: named.keptOriginalsNamed
+                    )
+                }
+                guard JournaledStep.mayPassByItself(refusal), clock.now < giveUpAt, !Task.isCancelled else {
+                    throw JournaledStepError.refused(refusal, fileName: fileName)
+                }
             } catch JournaledStepError.couldNotRecordTheStep where theListHadNoRoom {
                 throw NoRoomToRecordTheStep()
+            }
+            try? await Task.sleep(for: patience.between)
+        }
+    }
+
+    /// Puts back what this step left part way, trying once at least and then
+    /// until `giveUpAt`. False when it could not be, or may not be silently.
+    /// `leftBefore` is an earlier change's, still standing on its banner.
+    private func everythingIsPutBack(
+        otherThan leftBefore: String?, before giveUpAt: ContinuousClock.Instant, patience: Patience
+    ) async -> Bool {
+        guard let left = newestLeftPartWay, left.key != leftBefore,
+              !left.isOnAListOfItsOwn, left.mayBePutBackSilently else {
+            return false
+        }
+        let clock: ContinuousClock = ContinuousClock()
+        while true {
+            if await left.settleOffTheMainActor(.everythingBack) {
+                left.forget()
+                return true
+            }
+            if clock.now >= giveUpAt || Task.isCancelled {
+                return false
             }
             try? await Task.sleep(for: patience.between)
         }

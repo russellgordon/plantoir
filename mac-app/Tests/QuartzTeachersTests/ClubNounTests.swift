@@ -179,6 +179,23 @@ final class ClubNounTests: XCTestCase {
         }
     }
 
+    /// Two meetings on one day: the answer says how many, in the club's word,
+    /// and the model's copy never does (ruling 223.13). MUST FAIL with
+    /// "classes" in a club.
+    func testTwoMeetingsOnOneDayAreCountedInTheClubsWord() async throws {
+        let club = try makeClub(noun: .meeting)
+        defer { try? FileManager.default.removeItem(at: club.root) }
+        for week in ["Week 7", "Week 8"] {
+            try AssistFixture.write(page: week, publish: "false", date: "2026-10-20", body: "\(week).", in: club.course)
+        }
+
+        let done: AssistToolOutcome = await run(
+            club.runner, "publish_class_on", ["course": "ICS3U", "section": 1, "date": "2026-10-20"]
+        )
+        XCTAssertEqual(done.summary, "Published the 2 meetings on 2026-10-20.")
+        XCTAssertFalse(done.detail.contains("meeting"), done.detail)
+    }
+
     /// Rolling a club over asks about the new club's address (ruling 201):
     /// never a class or a year. The model's copy is the ordinary question
     /// (#267). Asked by the change, by the change again with the dates
@@ -389,7 +406,8 @@ final class ClubNounTests: XCTestCase {
             try contractSentence("classDatesAreRememberedForAMeeting", course: code, section: 1)
         )
 
-        // The proposal, as the sheet draws it: a fresh list, then the same one.
+        // The proposal, as an assistant's card says it and as the sheet draws
+        // it in rows: a fresh list, then the same one.
         var tuesdays: [String] = []
         for day in ["09-08", "09-15", "09-22", "09-29", "10-06", "10-13", "10-20", "10-27",
                     "11-03", "11-10", "11-17", "11-24"] {
@@ -404,12 +422,20 @@ final class ClubNounTests: XCTestCase {
         XCTAssertEqual(freshLine, expectedFresh)
         XCTAssertFalse(saysClass(fresh.description(noun: sheet.noun)), fresh.description(noun: sheet.noun))
         XCTAssertTrue(saysClass(fresh.description), fresh.description)
+        for row in fresh.rowsToCheck {
+            XCTAssertFalse(saysClass(row.label + " " + row.value), row.value)
+        }
 
         try SectionTimetableStore.applyRememberTimetable(fresh)
         let same: RememberTimetablePlan = try SectionTimetableStore.planRememberTimetable(
             dates: tuesdays, source: "block H", forSection: 1, in: club.course
         )
         XCTAssertTrue(same.changesNothing)
+        XCTAssertTrue(same.rowsToCheck.isEmpty)
+        XCTAssertEqual(
+            same.alreadyRecorded(noun: sheet.noun),
+            try contractSentence("classDatesAlreadyRecordedForAMeeting", course: code, section: 1)
+        )
         XCTAssertEqual(
             same.description(noun: sheet.noun),
             try contractSentence("classDatesAlreadyRecordedForAMeeting", course: code, section: 1)

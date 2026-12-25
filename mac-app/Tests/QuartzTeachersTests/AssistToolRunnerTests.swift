@@ -2890,6 +2890,84 @@ final class AssistToolRunnerTests: XCTestCase {
         XCTAssertEqual(declinedClass, AssistPublishPlan.sayingPagesWithNoRoomForAKey(named: ["Unit 4, Day 1"]))
     }
 
+    /// A plan says published and hidden (ruling 223.12): a whole unit's three
+    /// lines, a plan of pages, and a plan with nothing to do. MUST FAIL with
+    /// any of the old sentences back, and with "hideing".
+    @MainActor
+    func testAPlanSaysPublishedAndHidden() async throws {
+        let made = try makeRunner()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        for day in 1...5 {
+            try write(page: "Unit 4, Day \(day)", publish: day < 3 ? "true" : "false",
+                      date: "2026-09-0\(day)", body: "Day \(day).", in: made.course)
+        }
+        try write(page: "Unit 5, Day 1", publish: "false", date: "2026-09-08", body: "Alone.", in: made.course)
+
+        let expected: [(tool: String, pages: String, plan: String)] = [
+            (tool: "plan_publish_pages", pages: "Unit 4",
+             plan: "ICS3U Section 1: publishing Unit 4.\n\n"
+                 + "3 classes would be published, starting at “Unit 4, Day 3”.\n"
+                 + "Everything they link to is published with them."),
+            (tool: "plan_publish_pages", pages: "Unit 5",
+             plan: "ICS3U Section 1: publishing Unit 5.\n\n"
+                 + "1 class would be published, starting at “Unit 5, Day 1”.\n"),
+            (tool: "plan_unpublish_pages", pages: "Unit 4",
+             plan: "ICS3U Section 1: hiding Unit 4.\n\n"
+                 + "2 classes would be hidden, starting from “Unit 4, Day 2”.\n"),
+            (tool: "plan_unpublish_pages", pages: "Unit 4, Day 1",
+             plan: "ICS3U Section 1: hiding.\n\n1 page would change:"),
+        ]
+        for one in expected {
+            let planned: AssistToolOutcome = await made.runner.run(call: call(
+                one.tool, arguments: ["course": "ICS3U", "section": 1, "pages": one.pages]
+            ))
+            XCTAssertTrue(planned.detail.contains(one.plan), "\(one.tool) \(one.pages): \(planned.detail)")
+            XCTAssertFalse(planned.detail.contains("visible"), planned.detail)
+        }
+
+        let nothing: AssistPublishPlan = AssistPublishPlan(
+            courseCode: "ICS3U", sectionNumber: 1, publishes: false, unknownNames: ["Bananas"],
+            namedPages: [], changes: [], alreadyRight: [], noRoomForAKey: [], kept: [],
+            linkedClassesLeftAlone: [], dateMoves: []
+        )
+        XCTAssertTrue(
+            nothing.describe().hasPrefix("ICS3U Section 1: hiding.\n\nNo page would change."), nothing.describe()
+        )
+        XCTAssertEqual(
+            AssistWording.menuPlanSummary(changing: 0, already: 5, publishing: false), "No page would change."
+        )
+    }
+
+    /// The answer to Publish Class for a Date counts the classes it published
+    /// (ruling 223.13): not a page they link to, and not a class of that day
+    /// that was already published. MUST FAIL with today's sentence for two,
+    /// with "the 1 classes", and with every page written counted.
+    @MainActor
+    func testTheAnswerSaysHowManyOfTheDaysClassesWerePublished() async throws {
+        let days: [(published: [String], said: String)] = [
+            (published: ["false", "false"], said: "Published the 2 classes on 2026-09-14."),
+            (published: ["false", "true"], said: "Published the class on 2026-09-14."),
+            (published: ["false"], said: "Published the class on 2026-09-14."),
+        ]
+        for day in days {
+            let made = try makeRunner()
+            defer { try? FileManager.default.removeItem(at: made.root) }
+            var number: Int = 1
+            for publish in day.published {
+                try write(page: "Unit 1, Day \(number)", publish: publish, date: "2026-09-14",
+                          body: "See [[Loops]].", in: made.course)
+                number += 1
+            }
+            try write(courseLevelPage: "Loops", publishForSection1: "false", body: "Loops.", in: made.course)
+
+            let done: AssistToolOutcome = await made.runner.run(call: call(
+                "publish_class_on", arguments: ["course": "ICS3U", "section": 1, "date": "2026-09-14"]
+            ))
+            XCTAssertEqual(done.summary, day.said)
+            XCTAssertTrue(text(ofCourseLevelPage: "Loops", in: made.course).contains("publishForSection1: true"))
+        }
+    }
+
     /// Every "already the way you asked" reply is the contract's own sentence,
     /// on the PLAN path as well as the path that writes, for publishing and
     /// hiding alike (#174). Only the executing hide of a whole unit used to be

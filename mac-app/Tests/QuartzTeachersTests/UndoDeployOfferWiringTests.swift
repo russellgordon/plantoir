@@ -126,7 +126,7 @@ final class UndoDeployOfferWiringTests: XCTestCase {
 
     /// (1) With no seam, Deploy hands the section's own window the Section
     /// menu's Deploy for that section, the row selected first (the button's
-    /// own call, `performSiteMenuItem(.deploy)`). MUST FAIL with nothing
+    /// own call, `performSiteMenuItem`). MUST FAIL with nothing
     /// asked of the section's window.
     func testDeployAsksTheSectionsOwnDeployOfTheSelectedRow() throws {
         let root: URL = try workingFolder(sections: [1], pagePath: UndoDeployOfferWiringTests.dayOne, place: "section1/Day 1")

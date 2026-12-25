@@ -544,6 +544,13 @@ final class RolloverWebsiteTests: XCTestCase {
             try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: marker.path)
             try? FileManager.default.removeItem(at: root)
         }
+        // A backup holds the record too, so one made now would fail and stop
+        // the rollover (ruling 223.2): this conversation has its backup.
+        runner.backUpACourse = { (_: Course, folder: URL, _: BackupOccasion) in
+            let copy: URL = folder.appendingPathComponent("made earlier.zip")
+            try Data("a copy".utf8).write(to: copy)
+            return copy
+        }
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: marker.path)
         let said: String = await reDate(
             runner, course: course, arguments: ["rollover": "yes", "website": "new"]

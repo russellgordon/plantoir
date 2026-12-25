@@ -114,7 +114,7 @@ Choose {{menu:rebuildPreview}} to see the section's website with the assistant's
 
 Plantoir keeps guidance for assistants in your working folder: two files at its top, named `AGENTS.md` and `CLAUDE.md`, and its guides for writing pages. It writes them when it gets the working folder ready, not when you choose Revise With.
 
-If you already have a file of your own by one of those names, Plantoir asks before it touches it. A sheet asks whether to add a section to the file, and says that your own text stays as it is.
+If you already have a file of your own by one of those names, Plantoir asks before it touches it. A {{sheet}} asks whether to add a section to the file, and says that your own text stays as it is.
 
 - {{control:agentGuidanceSheetShowWhatWouldBeAdded}} folds down the section Plantoir would add at the end of the file.
 - {{control:agentGuidanceSheetAddButton}} puts the section in the file.

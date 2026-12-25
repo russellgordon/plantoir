@@ -97,6 +97,132 @@ final class ScheduleRulesContractTests: XCTestCase {
         }
     }
 
+    // MARK: - What a teacher checks before the dates are remembered
+
+    /// Every case of `rowsBeforeRemembering`, and beside each one an
+    /// assistant's plan, which keeps its sentences (rulings 222.12, 223.19).
+    func testTheRowsBeforeRememberingAreTheContracts() throws {
+        let section: [String: Any] = try ScheduleRulesContractTests.section("rowsBeforeRemembering")
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 10)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let plan: RememberTimetablePlan = try ScheduleRulesContractTests.plan(in: testCase)
+            var drawn: [[String: String]] = []
+            for row in plan.rowsToCheck {
+                drawn.append(["label": row.label, "value": row.value])
+            }
+            let expected: [[String: String]]? = testCase["expectRows"] as? [[String: String]]
+            XCTAssertEqual(drawn, expected ?? [], name)
+            XCTAssertEqual(plan.changesNothing, expected == nil, name)
+
+            // What an assistant reads is still said in sentences.
+            if expected == nil {
+                XCTAssertEqual(plan.description, plan.alreadyRecorded(noun: .class), name)
+            } else {
+                XCTAssertTrue(plan.description.hasPrefix("Remember \(plan.dates.count) class date"), plan.description)
+                XCTAssertTrue(plan.description.contains(AssistWording.classDatesCameFrom(plan.source)), plan.description)
+                XCTAssertEqual(plan.description.contains("This replaces the "), plan.replacing != nil, plan.description)
+            }
+        }
+    }
+
+    /// The contract's own `labels`, `values` and `days` make the rows its
+    /// cases expect, so none of them can say something else.
+    func testTheRowsFormsMakeTheRowsOfTheCases() throws {
+        let section: [String: Any] = try ScheduleRulesContractTests.section("rowsBeforeRemembering")
+        let labels: [String: String] = try XCTUnwrap(section["labels"] as? [String: String])
+        let values: [String: String] = try XCTUnwrap(section["values"] as? [String: String])
+        let days: [String: String] = try XCTUnwrap(section["days"] as? [String: String])
+        var used: Set<String> = []
+        for testCase in try XCTUnwrap(section["cases"] as? [[String: Any]]) {
+            guard let expected = testCase["expectRows"] as? [[String: String]] else {
+                continue
+            }
+            let plan: RememberTimetablePlan = try ScheduleRulesContractTests.plan(in: testCase)
+            let first: CalendarDay = plan.dates[0]
+            let last: CalendarDay = plan.dates[plan.dates.count - 1]
+            var form: String = "datesInTwoYears"
+            if plan.dates.count == 1 {
+                form = "oneDate"
+            } else if first.year == last.year {
+                form = "datesInOneYear"
+            }
+            used.insert(form)
+            let datesValue: String = try XCTUnwrap(values[form])
+                .replacingOccurrences(of: "{count}", with: String(plan.dates.count))
+                .replacingOccurrences(of: "{firstWithoutItsYear}", with: try Self.written(first, as: days["withoutItsYear"]))
+                .replacingOccurrences(of: "{first}", with: try Self.written(first, as: days["withItsYear"]))
+                .replacingOccurrences(of: "{last}", with: try Self.written(last, as: days["withItsYear"]))
+            var made: [[String: String]] = [
+                ["label": try XCTUnwrap(labels["dates"]), "value": datesValue],
+                ["label": try XCTUnwrap(labels["from"]), "value": plan.source],
+            ]
+            if let replacing = plan.replacing {
+                var replacesForm: String = "replaces"
+                if replacing.dates.count == 1 {
+                    replacesForm = replacing.recorded == nil ? "replacesOneWithNoDay" : "replacesNamingOne"
+                } else if replacing.recorded == nil {
+                    replacesForm = "replacesWithNoDay"
+                }
+                used.insert(replacesForm)
+                var value: String = try XCTUnwrap(values[replacesForm])
+                    .replacingOccurrences(of: "{count}", with: String(replacing.dates.count))
+                    .replacingOccurrences(of: "{source}", with: replacing.source)
+                if let recorded = replacing.recorded {
+                    value = value.replacingOccurrences(of: "{recorded}", with: try Self.written(recorded, as: days["recorded"]))
+                }
+                made.append(["label": try XCTUnwrap(labels["replaces"]), "value": value])
+            }
+            XCTAssertEqual(made, expected)
+        }
+        XCTAssertEqual(used, Set(values.keys), "a form no case uses")
+    }
+
+    /// A day in one of the contract's forms, each an example in September 2026.
+    private static func written(_ day: CalendarDay, as example: String?) throws -> String {
+        let monthAndDay: String = "\(day.day) \(SectionScheduleSource.monthName(day.month))"
+        return try XCTUnwrap(example)
+            .replacingOccurrences(of: "Tuesday", with: day.weekdayName)
+            .replacingOccurrences(of: "8 September", with: monthAndDay)
+            .replacingOccurrences(of: "1 September", with: monthAndDay)
+            .replacingOccurrences(of: "2026", with: String(day.year))
+    }
+
+    /// The plan a case of `rowsBeforeRemembering` describes.
+    static func plan(in testCase: [String: Any]) throws -> RememberTimetablePlan {
+        var replacing: SectionTimetable?
+        if let old = testCase["replacing"] as? [String: Any] {
+            var recorded: CalendarDay?
+            if let recordedText = old["recorded"] as? String {
+                recorded = try XCTUnwrap(CalendarDay(text: recordedText))
+            }
+            replacing = SectionTimetable(
+                sectionNumber: 1,
+                dates: try ScheduleRulesContractTests.days(old["dates"]),
+                source: try XCTUnwrap(old["source"] as? String),
+                recorded: recorded
+            )
+        }
+        return RememberTimetablePlan(
+            courseCode: "ICS3U",
+            sectionNumber: 1,
+            dates: try ScheduleRulesContractTests.days(testCase["dates"]),
+            source: try XCTUnwrap(testCase["source"] as? String),
+            recorded: try XCTUnwrap(CalendarDay(text: "2026-12-24")),
+            replacing: replacing,
+            fileURL: URL(fileURLWithPath: "/nowhere/section1.json")
+        )
+    }
+
+    private static func days(_ written: Any?) throws -> [CalendarDay] {
+        var days: [CalendarDay] = []
+        for text in try XCTUnwrap(written as? [String]) {
+            days.append(try XCTUnwrap(CalendarDay(text: text)))
+        }
+        return days
+    }
+
     // MARK: - The address a teacher pastes
 
     func testGoogleSheetLinksBecomeTheirCSVAddress() throws {

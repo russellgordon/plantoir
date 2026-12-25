@@ -32,7 +32,7 @@ To deploy a section is to send its website to where students read it. A deploy c
 
 1. In the sidebar, select the section.
 2. Press {{control:deployButton}} in the toolbar, or choose {{menu:deploy}} ({{key:deploy}}).
-3. If a sheet titled {{control:laterClassesTitle}} opens, answer it. Plantoir asks only when published classes are dated after the next class. [Classes dated after the next class, at Deploy](page:later-classes) says what the ticks mean.
+3. If a {{sheet}} titled {{control:laterClassesTitle}} opens, answer it. Plantoir asks only when published classes are dated after the next class. [Classes dated after the next class, at Deploy](page:later-classes) says what the ticks mean.
 4. Wait while Plantoir makes the website and sends it. The section's window says what is happening. If the section's preview was running, it is stopped. To stop the deploy, press {{control:cancel}} in the window.
 
 {{picture:deploy-2}}
@@ -118,6 +118,6 @@ A banner is a line above the website in the section's window, with a button that
 - **An alert titled {{control:cannotDeployYet}} appears.** The deploy could not start, and the alert says why. One example is a deploy folder that cannot be used.
 - **There is no {{control:deployButton}} button.** The course is kept for reference, and {{menu:deploy}} is greyed for it too. A course kept for reference is never deployed.
 - **You pressed {{control:cancel}} on the question about later classes.** Nothing was deployed.
-- **A sheet says the section was not deployed, and names a folder.** Plantoir could not open that folder of the course, so the website was left as it was. [A deploy did not work](page:deploy-failed) says how to give yourself permission to open it. Then deploy again.
+- **A {{sheet}} says the section was not deployed, and names a folder.** Plantoir could not open that folder of the course, so the website was left as it was. [A deploy did not work](page:deploy-failed) says how to give yourself permission to open it. Then deploy again.
 - **The window says something went wrong.** It gives an explanation. See [A deploy did not work](page:deploy-failed).
 - **A change to the course's settings did not go out.** A deploy uses the settings as they are when it starts. Deploy again.

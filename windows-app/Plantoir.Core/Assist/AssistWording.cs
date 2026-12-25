@@ -186,6 +186,13 @@ public static partial class AssistWording
         "from it puts the whole course back as it is right now.";
 
     /// <summary>
+    /// A section could not be put back, because the backup could not be read.
+    /// The backup is named by when it was made (ruling 223.3).
+    /// </summary>
+    public static string BackupCouldNotBeRead(string fileName) =>
+        Plantoir.Core.SharedMedia.SharedMediaWording.WithBackup("The backup of {CODE} made {WHEN} could not be read.", fileName);
+
+    /// <summary>
     /// Said instead of the briefing when this section has already had it, in
     /// this conversation.
     /// </summary>
@@ -240,7 +247,10 @@ public static partial class AssistWording
         "This working folder has no courses in it yet. Add one in Plantoir, and it will appear here.";
 
     /// <summary>What hiding pages did (ruling 132): the state they are in now, the word the plan the teacher agreed to uses.</summary>
-    public static string PagesAreNowHidden(int count) => $"{count} {(count == 1 ? "page is" : "pages are")} now hidden.";
+    public static string PagesAreNowHidden(int count) => count == 1 ? PageIsNowHidden : $"{count} pages are now hidden.";
+
+    /// <summary>The same for one page.</summary>
+    public const string PageIsNowHidden = "1 page is now hidden.";
 
     /// <summary>The section check's answer when no page students can see links to one they cannot (ruling 132).</summary>
     public const string EveryLinkWorks =
@@ -775,6 +785,14 @@ public static partial class AssistWording
         $"“{page}” moves to {day} and is hidden from students because it has no class date.";
 
     public static string PublishedTheClassOn(string day) => $"Published the class on {day}.";
+
+    /// <summary>
+    /// The same line when a day has more than one class (ruling 223.13).
+    /// <paramref name="count"/> is how many of them this answer published; for
+    /// one, or none (only a page they link to needed it), today's sentence stays.
+    /// </summary>
+    public static string PublishedTheClassesOn(int count, string day) =>
+        count < 2 ? PublishedTheClassOn(day) : $"Published the {count} classes on {day}.";
 
     public static string ReDatingOntoTheDatesOnFile(string course, string section) =>
         $"{course} Section {section}: re-dating onto the class dates on file.";

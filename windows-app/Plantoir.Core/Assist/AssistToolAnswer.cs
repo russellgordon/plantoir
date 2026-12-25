@@ -147,6 +147,16 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// <summary>What <see cref="SaveStoppedKey"/> carried, or null.</summary>
     public SaveThatStopped? SaveStopped { get; init; }
 
+    /// <summary>
+    /// The <c>_meta</c> key for a change only some of which was made, and which
+    /// Plantoir could not put back (#1068): <see cref="ChangeLeftPartWay.ToJson"/>.
+    /// From the servers of Plantoir's own windows; the text says the same words.
+    /// </summary>
+    public const string LeftPartWayKey = "plantoir.app/leftPartWay";
+
+    /// <summary>What <see cref="LeftPartWayKey"/> carried, or null.</summary>
+    public ChangeLeftPartWay? LeftPartWay { get; init; }
+
     /// <summary>How many changes the server's undo list holds after the call (<see cref="AssistWorkspace.ChangesToUndoKey"/>); null when not told.</summary>
     public int? ChangesToUndo { get; init; }
 
@@ -191,6 +201,7 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             RollOverStoppedAt = RollOverLastStep.StopFromJson(meta?[RollOverStoppedAtKey]),
             BackupStopped = Assist.BackupStopped.FromJson(meta?[BackupStoppedKey]),
             SaveStopped = SaveThatStopped.FromJson(meta?[SaveStoppedKey]),
+            LeftPartWay = ChangeLeftPartWay.FromJson(meta?[LeftPartWayKey]),
         };
     }
 }

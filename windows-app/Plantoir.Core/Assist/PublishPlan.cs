@@ -43,6 +43,14 @@ public sealed class PublishPlan
     /// <summary>Pages already in the requested state.</summary>
     public IReadOnlyList<PlannedPage> AlreadyRight { get; init; } = Array.Empty<PlannedPage>();
 
+    /// <summary>
+    /// Every page the command was asked for, by name or by a link, that was
+    /// already right, the curriculum pages <see cref="AlreadyRight"/> leaves
+    /// out included: once the command is answered, an earlier change left part
+    /// way no longer takes one of them back (#1068, <c>UndoLaterChange</c>).
+    /// </summary>
+    public IReadOnlyList<PlannedPage> PagesFoundRight { get; init; } = Array.Empty<PlannedPage>();
+
     /// <summary>Pages kept visible during unpublish, each with its reason.</summary>
     public IReadOnlyList<PlannedKept> Kept { get; init; } = Array.Empty<PlannedKept>();
 
@@ -216,8 +224,10 @@ public sealed class PublishPlan
     public string Describe(ClassNoun noun, int mostListed = 15)
     {
         var lines = new List<string>();
-        string verb = Publishes ? "publishing" : "unpublishing";
-        lines.Add($"{CourseCode} Section {SectionNumber}: {verb}.");
+        string number = SectionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        lines.Add(Publishes
+            ? AssistWording.PlanPublishingPages(CourseCode, number)
+            : AssistWording.PlanHidingPages(CourseCode, number));
         lines.Add("");
 
         if (Changes.Count == 0 && CannotBeAddedTo.Count > 0)

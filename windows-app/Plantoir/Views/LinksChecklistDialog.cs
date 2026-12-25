@@ -34,7 +34,7 @@ public sealed class LinksChecklistDialog
     private readonly LinksChecklistSheet _sheet;
     private readonly ContentDialog _dialog;
 
-    /// <summary>The checklist's own title and content while the sheet says a page could not be saved (#1068); null otherwise.</summary>
+    /// <summary>The checklist's own title and content while the sheet says a page, or the backup, could not be saved (#1068); null otherwise.</summary>
     private (object Title, object Content)? _beforeItStopped;
     private readonly Dictionary<string, (CheckBox Box, TextBlock Second)> _rows = new(StringComparer.Ordinal);
     private bool _painting;
@@ -195,6 +195,25 @@ public sealed class LinksChecklistDialog
         if (DialogButtons.TemplatePart(_dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
     }
 
+    /// <summary>
+    /// The course could not be backed up first, so nothing was changed (ruling
+    /// 222.2), said in the sheet itself, the ticks kept behind it: Try Again is
+    /// the default button, and Cancel closes with the ticks answered by nothing.
+    /// </summary>
+    private void ShowThatTheBackupStopped(BackupStopped stopped)
+    {
+        _beforeItStopped ??= (_dialog.Title, _dialog.Content);
+        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "linksChecklistBackupStopped", reportsAProblem: true);
+        body.MinWidth = 420;
+        _dialog.Title = stopped.Title;
+        _dialog.Content = body;
+        _dialog.PrimaryButtonText = BackupStopped.TryAgainButton;
+        _dialog.CloseButtonText = BackupStopped.CancelButton;
+        DialogButtons.EnablePrimary(_dialog, true);
+        // Enter goes to the focused button before the default, and the focus was in the list.
+        if (DialogButtons.TemplatePart(_dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+    }
+
     /// <summary>Try Again: the checklist is back, its ticks as they were, while the pages are published.</summary>
     private void ShowTheChecklistAgain()
     {
@@ -314,7 +333,8 @@ public sealed class LinksChecklistDialog
             if (ui._saving || pressed) return;
             pressed = true;
             SaveThatStopped? stopped = null;
-            // Try Again uses the safety copy the stopped press saved.
+            BackupStopped? notBackedUp = null;
+            // Try Again uses the safety copy the stopped press saved; when that copy is what failed, it is saved afresh.
             workspace.IsTryingAgain = ui._beforeItStopped is not null;
             ui.ShowTheChecklistAgain();
             // Answered after the window moved to another folder: act on nothing.
@@ -323,7 +343,7 @@ public sealed class LinksChecklistDialog
                 ui.ShowSavingACopy(true);
                 // Anything but a refusal reaches the caller as it did before the press kept the
                 // sheet up: thrown once the sheet has closed, never inside the click.
-                try { (said, stopped) = await PressPublish(workspacePath, course, workspace, sheet); }
+                try { (said, stopped, notBackedUp) = await PressPublish(workspacePath, course, workspace, sheet); }
                 catch (Exception error) { failed = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error); }
                 finally { ui.ShowSavingACopy(false); }
             }
@@ -333,12 +353,18 @@ public sealed class LinksChecklistDialog
                 ui.ShowThatTheSaveStopped(stopped);
                 return;
             }
+            if (notBackedUp is not null)
+            {
+                pressed = false;
+                ui.ShowThatTheBackupStopped(notBackedUp);
+                return;
+            }
             ui._dialog.Hide();
         };
         var choice = await show(ui._dialog);
         failed?.Throw();
         if (pressed) return said;
-        // Cancel after a page could not be saved: nothing was changed, and Not Now was not pressed.
+        // Cancel after a page, or the backup, could not be saved: nothing was changed, and Not Now was not pressed.
         if (ui._beforeItStopped is not null) return null;
         if (choice is null) return null;
         // Answered after the window moved to another folder: act on nothing.
@@ -352,14 +378,14 @@ public sealed class LinksChecklistDialog
     /// window, or a deploy, while the checklist was up; nothing is published), then the
     /// safety copy and ONE step, off the UI thread.
     /// </summary>
-    /// <returns>What is said once the sheet has closed; or what the sheet says when a page could not be saved (#1068).</returns>
-    private static async Task<(string? Said, SaveThatStopped? Stopped)> PressPublish(string workspacePath, Course course, AssistWorkspace workspace, LinksChecklistSheet sheet)
+    /// <returns>What is said once the sheet has closed; or what the sheet says when a page, or the backup, could not be saved (#1068).</returns>
+    private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp)> PressPublish(string workspacePath, Course course, AssistWorkspace workspace, LinksChecklistSheet sheet)
     {
         if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renamingNow)
-            return (renamingNow, null);
+            return (renamingNow, null, null);
         if (CourseActivity.IsBeingDeployed(workspacePath, course.Code))
             return (LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
-                new Dictionary<string, string> { ["course"] = course.Code }), null);
+                new Dictionary<string, string> { ["course"] = course.Code }), null, null);
 #if DEBUG
         await Task.Run(() => HoldForTestsUntil(CopyHoldsForTestsUntil));
 #endif
@@ -368,8 +394,8 @@ public sealed class LinksChecklistDialog
         // checklist's part-way sentence. Either is told, never dropped.
         // Off the UI thread (#912 W13b): the press saves the Section menu's copy
         // of the course first (#1079's rider), which can take a while.
-        try { return (await Task.Run(() => workspace.PublishAndRemember(sheet).Reply(sheet)), null); }
-        catch (AssistRefusal refusal) { return refusal.SaveStopped is { } stopped ? (null, stopped) : (refusal.ForTheTeacher, null); }
+        try { return (await Task.Run(() => workspace.PublishAndRemember(sheet).Reply(sheet)), null, null); }
+        catch (AssistRefusal refusal) { return (refusal.SaveStopped is null && refusal.BackupStopped is null ? refusal.ForTheTeacher : null, refusal.SaveStopped, refusal.BackupStopped); }
     }
 
 #if DEBUG

@@ -182,6 +182,28 @@ public sealed class ReferenceZipSourceTests : IDisposable
         }
     }
 
+    /// <summary>#824: a course brought in from a backup never reaches the plans the live course still shares.</summary>
+    [Fact]
+    public void ACourseFromAZipLetsGoOfEveryYearsSharedPlans()
+    {
+        string zip = AZip("sharedPlans", made =>
+        {
+            PutACourse(made);
+            foreach (string place in PlanMarkerChecks.Places) Put(made, "ICS3U/" + place, PlanMarkerChecks.Marker(Path.GetFileName(place)));
+        });
+        ReferenceZipSource.Outcome opened = Open(zip);
+        Assert.True(opened.Refusal is null, opened.Refusal);
+        (ReferenceImport.Source? source, string? refusal) = ReferenceImport.Resolve(opened.CourseFolder!, Path.GetDirectoryName(Courses), Today);
+        Assert.True(refusal is null, refusal);
+        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_root, "state-sharedPlans", "undo"), null);
+
+        ReferenceImport.Outcome outcome = Assert.Single(ReferenceImport.ImportCourses(
+            [new ReferenceImport.Request(Assert.Single(source!.Courses), 2025)], Courses, [], [], "sharedPlans.zip", null, default, list));
+
+        PlanMarkerChecks.AssertLetGo(Path.Combine(Courses, outcome.Made!.FolderName));
+        ReferenceZipSource.Remove(opened.OpenedInto);
+    }
+
     /// <summary>An offered zip is the one course, landing beside the live one, with what the case says left behind and kept.</summary>
     private void ImportAndCheck(JsonNode one, ReferenceZipSource.Outcome opened, string zipName)
     {

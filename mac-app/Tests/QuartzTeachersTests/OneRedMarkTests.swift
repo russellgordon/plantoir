@@ -4,7 +4,8 @@ import XCTest
 
 /// The one red mark (rulings 221.2, 221.3 and 221.16): a sheet's sentence and
 /// a task's panel have no sign, and a row or a line has the red circle with an
-/// exclamation mark. The sign with a cross is nowhere.
+/// exclamation mark. The sign with a cross is nowhere. A place a deploy could
+/// not reach is the one row without the circle: it wears a cross (223.14).
 @MainActor
 final class OneRedMarkTests: XCTestCase {
 
@@ -29,6 +30,29 @@ final class OneRedMarkTests: XCTestCase {
             let source: String = try String(contentsOf: file, encoding: .utf8)
             XCTAssertFalse(source.contains("octagon"), file.lastPathComponent)
         }
+    }
+
+    /// A cross for something that failed is in one place, the list of places
+    /// a deploy goes to (ruling 223.14). The others are "Cancelled",
+    /// "Cancelling…" and the menu's clock for a scheduled deploy taken away.
+    func testACrossForAFailureIsInTheListOfPlacesAlone() throws {
+        let expected: [String: Int] = [
+            "DeployDestinationChecklist.swift": 1,
+            "TaskProgressView.swift": 2,
+            "ScheduledDeployRemovalWording.swift": 1,
+        ]
+        var found: [String: Int] = [:]
+        for file in ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL()) {
+            let source: String = try String(contentsOf: file, encoding: .utf8)
+            let count: Int = source.components(separatedBy: "xmark").count - 1
+            if count > 0 {
+                found[file.lastPathComponent] = count
+            }
+        }
+        XCTAssertEqual(found, expected)
+        let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
+        XCTAssertTrue(panel.contains("Label(\"Cancelled\", systemImage: \"xmark.circle.fill\")"))
+        XCTAssertTrue(panel.contains("Label(\"Cancelling…\", systemImage: \"xmark.circle\")"))
     }
 
     /// Only a row of a list and a status line lead a red sentence with the
@@ -88,14 +112,42 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertNil(addable.entryProblemKind)
     }
 
-    /// The outcome of a task and of one destination keep their mark.
+    /// The outcome of a task keeps its mark.
     func testAnOutcomeThatWentWrongWearsTheMark() throws {
         let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
         XCTAssertTrue(panel.contains("Label(\"Something went wrong\", systemImage: StatusColour.blocking.filledSymbolName)"))
         let console: String = try AccessibilityNamesTests.source("Views/Console/TaskConsoleView.swift")
         XCTAssertTrue(console.contains("Label(\"Failed (exit \\(exitCode))\", systemImage: StatusColour.blocking.filledSymbolName)"))
-        let destinations: String = try AccessibilityNamesTests.source("Views/Section/DeployDestinationChecklist.swift")
-        XCTAssertTrue(destinations.contains("StatusColour.blocking.filledSymbolName"))
+    }
+
+    /// In the list of places a deploy goes to, a place that failed wears a
+    /// plain cross in the colour of ordinary words, as on Windows; the red
+    /// circle is the outcome line's alone (ruling 223.14). The place that
+    /// worked keeps its tick.
+    func testAPlaceThatFailedWearsACrossAndNotTheRedMark() throws {
+        let failed: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("cloudflare_pages", succeeded: false)
+        let worked: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("netlify", succeeded: true)
+        XCTAssertEqual(DeployDestinationChecklist.symbolName(for: failed), "xmark")
+        XCTAssertNotNil(NSImage(systemSymbolName: "xmark", accessibilityDescription: nil))
+        XCTAssertEqual(DeployDestinationChecklist.symbolName(for: worked), "checkmark.circle.fill")
+        XCTAssertEqual(try colouredPixels(in: AnyView(DeployDestinationChecklist(legs: [failed]))), 0, "red in the list of places")
+        // VoiceOver hears the state, never the symbol's name.
+        XCTAssertEqual(
+            DeployDestinationChecklist.stateName(isFinished: failed.isFinished, succeeded: failed.succeeded, isRunning: false),
+            "Failed"
+        )
+        let list: String = try AccessibilityNamesTests.source("Views/Section/DeployDestinationChecklist.swift")
+        XCTAssertTrue(list.contains(".accessibilityLabel(Text(DeployDestinationChecklist.stateName("))
+    }
+
+    /// One place of a deploy that has ended.
+    static func leg(_ type: String, succeeded: Bool) -> MultiDestinationDeployRunner.Leg {
+        var leg: MultiDestinationDeployRunner.Leg = MultiDestinationDeployRunner.Leg(
+            destination: CourseConfiguration.DeployDestination(type: type, path: "")
+        )
+        leg.isFinished = true
+        leg.succeeded = succeeded
+        return leg
     }
 
     /// `savingSettings.refusedEntry.notMarked` says the same.
@@ -111,7 +163,8 @@ final class OneRedMarkTests: XCTestCase {
         let notMarked: String = try XCTUnwrap(refusedEntry["notMarked"] as? String)
         XCTAssertTrue(notMarked.contains("in the same red, with NO sign before it (ruling 221.2)"), notMarked)
         XCTAssertTrue(notMarked.contains("On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16)"), notMarked)
-        XCTAssertTrue(notMarked.contains("the Mac draws no sign with a cross for one anywhere"), notMarked)
+        XCTAssertTrue(notMarked.contains("the Mac draws no sign with a cross for one, with one exception"), notMarked)
+        XCTAssertTrue(notMarked.contains("The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14)."), notMarked)
     }
 
     /// The builder that could not start, a share not put back, and plans that

@@ -57,6 +57,7 @@ from pathlib import Path
 import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy  # noqa: E402
+import machine_line  # noqa: E402
 import reference_course  # noqa: E402
 import stop_preview  # noqa: E402
 import toolchain_paths  # noqa: E402
@@ -818,7 +819,9 @@ def confirm_the_share(course: str, year: int, listing, settled: dict, protected:
         print(words["nonInteractive"], flush=True)
         return True
     try:
-        answer = input(words["questionProtected"] if protected else words["question"])
+        answer = machine_line.ask(
+            "unitPlanLists", words["questionProtected"] if protected else words["question"],
+            protected=protected)
     except (EOFError, OSError):
         answer = ""
     return answer.strip().lower() in ("y", "yes")

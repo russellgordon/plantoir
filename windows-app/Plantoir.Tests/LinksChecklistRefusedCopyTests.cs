@@ -10,10 +10,8 @@ namespace Plantoir.Tests;
 /// <summary>
 /// #912 G (Russell's ruling of 2026-12-12, round 9): when the links checklist's Publish cannot
 /// save its safety copy, it publishes nothing, writes no page, record or Undo step, and the
-/// teacher reads one refusal: "Nothing was changed: " followed by the copy's own sentence (the
-/// store's <see cref="SharedMediaProblem"/> sentence), or the store's <c>couldNotSave</c>
-/// sentence for any other cause; never the system's words. Every expected sentence is read
-/// from <c>backups.sharedMedia.wording</c>, never a copy of it. A copy is refused through the
+/// teacher reads the one ruled message (222.2, <see cref="BackupStopped"/>), with the file in
+/// use when there is one; never the system's words. A copy is refused through the
 /// real door with #912 W13a's store seam (<see cref="CourseArchiver.StoreForTesting"/>),
 /// cleared in tear-down. Laid out on <c>shared-rules.json</c> → <c>linksChecklist.publishCases</c>'
 /// case iv-b, as <see cref="UndoLinksChecklistStepTests"/> lays it out.
@@ -26,7 +24,8 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
     private const string Course = "ICS3U";
     private const string AnsweredPath = "courses/ICS3U/.publish_state/section1.links-checklist-answered.json";
     private const string KeptPath = "courses/ICS3U/.publish_state/section1.later-classes-kept.json";
-    private const string Prefix = "Nothing was changed: ";
+    private const string Title = "ICS3U could not be backed up, so nothing was changed.";
+    private const string WhatToDo = "Make sure your working folder is available and has free space, then try again.";
 
     /// <summary>The words the refusing store's system error carries: they must reach the trail only.</summary>
     private const string SystemWords = "disk said no";
@@ -49,10 +48,6 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
     private string Kept => UndoDoor.FullPath(Folder, KeptPath);
     private string Picture => Path.Combine(CourseDirectory, "Media", "graph.png");
     private string BackupsOfTheCourse => CourseArchiver.BackupsDirectory(Path.Combine(Folder, "courses"), Course);
-
-    private static JsonNode Wording => ContractLoader.LoadJson("course-management.json")["backups"]!["sharedMedia"]!["wording"]!;
-
-    private static string StoresSentence => Wording["couldNotSave"]!.GetValue<string>();
 
     // MARK: - Initializer
 
@@ -94,9 +89,9 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
 
     // MARK: - Functions: the tests
 
-    /// <summary>Test 1 (red on the base: the store's problem escapes): a refused copy says "Nothing was changed: " and the store's plain sentence, never the system's words.</summary>
+    /// <summary>Test 1 (red on the base: the store's problem escapes): a refused copy says the ruled message, never the system's words. MUST FAIL with "Nothing was changed: The backup could not be saved. Try again."</summary>
     [Fact]
-    public void APublishWhoseCopyIsRefusedSaysNothingWasChanged()
+    public void APublishWhoseCopyIsRefusedSaysTheRuledMessage()
     {
         var history = new UndoHistory();
         AssistWorkspace workspace = Open(history);
@@ -105,7 +100,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
 
         AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
 
-        Assert.Equal(Prefix + StoresSentence, refusal.ForTheTeacher);
+        TheRuledMessage(refusal);
         Assert.DoesNotContain(SystemWords, refusal.ForTheTeacher, StringComparison.Ordinal);
     }
 
@@ -156,13 +151,13 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
     }
 
     /// <summary>
-    /// Test 3 (red on the base): a failure that is not the store's own says the store's plain
-    /// sentence, and its words appear nowhere. The store turns every error inside its copy into
+    /// Test 3 (red on the base): a failure that is not the store's own says the same message,
+    /// and its words appear nowhere. The store turns every error inside its copy into
     /// its own problem, so this reaches <c>PublishAndRemember</c> another real way: making the
     /// store itself fails (the seam's factory throws), before the store's own catch can see it.
     /// </summary>
     [Fact]
-    public void AnUnrecognisedFailureSaysTheStoresPlainSentence()
+    public void AnUnrecognisedFailureSaysTheRuledMessage()
     {
         AssistWorkspace workspace = Open(new UndoHistory());
         LinksChecklistSheet sheet = Sheet(workspace);
@@ -171,30 +166,33 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
 
         AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
 
-        Assert.Equal(Prefix + StoresSentence, refusal.ForTheTeacher);
+        TheRuledMessage(refusal);
         Assert.DoesNotContain(RawWords, refusal.ForTheTeacher, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// Test 6 (red on the base; the rider): a picture that cannot be read says "Nothing was
-    /// changed: " followed by the shared <c>mediaUnreadable</c> sentence, its blank line and
-    /// second paragraph unchanged.
+    /// Test 6: a picture another program holds is named in the "In use" row, with what to do
+    /// about it. MUST FAIL with the row left out.
     /// </summary>
     [Fact]
-    public void AnUnreadablePictureSaysTheSharedSentenceWithItsBlankLine()
+    public void APictureInUseIsNamedInTheRow()
     {
-        AssistWorkspace workspace = Open(new UndoHistory());
+        AssistWorkspace workspace = Open(new UndoHistory(), new Photos());
         LinksChecklistSheet sheet = Sheet(workspace);
         _held = new FileStream(Picture, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
+        AssistRefusal refusal;
+        using (HeldFiles.PausingWith(_ => { }))
+            refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
 
-        string sentence = Wording["mediaUnreadable"]!.GetValue<string>().Replace("{PATH}", "graph.png", StringComparison.Ordinal); // its path inside Media (#912 eve-2b)
-        Assert.Contains("\n\n", sentence, StringComparison.Ordinal);
-        Assert.Equal(Prefix + sentence, refusal.ForTheTeacher);
+        BackupStopped stopped = Assert.IsType<BackupStopped>(refusal.BackupStopped);
+        Assert.Equal(Title, stopped.Title);
+        FactsQuestionRow row = Assert.Single(stopped.Rows);
+        Assert.Equal(("In use", "graph.png, by Photos"), (row.Label, row.Value));
+        Assert.Equal(BackupStopped.CloseThatFile, stopped.Sentence);
     }
 
-    /// <summary>Test 4 (a guard): a refused copy is not remembered, so once the refusal is cleared the next Publish on the same workspace saves a copy and publishes.</summary>
+    /// <summary>Test 4 (a guard): a refused copy is not remembered, so once the refusal is cleared Try Again on the same workspace saves a copy and publishes.</summary>
     [Fact]
     public void ThePublishAfterARefusedCopyCopiesAgain()
     {
@@ -204,6 +202,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.ThrowsAny<Exception>(() => workspace.PublishAndRemember(sheet));
         CourseArchiver.StoreForTesting.Value = null;
 
+        workspace.IsTryingAgain = true;   // as the sheet's Try Again says
         workspace.PublishAndRemember(Sheet(workspace));
 
         Assert.Single(ZipsOfTheCourse());
@@ -233,7 +232,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.DoesNotContain("assistant backed up the course", trail, StringComparison.Ordinal);
     }
 
-    /// <summary>Test 5 (a guard): the checklist's Publish runs inside the <c>try</c> whose <c>catch (AssistRefusal refusal)</c> returns <c>refusal.ForTheTeacher</c>, which the caller shows.</summary>
+    /// <summary>Test 5 (a guard): the checklist's Publish runs inside the <c>try</c> whose <c>catch (AssistRefusal refusal)</c> returns what stopped it, or <c>refusal.ForTheTeacher</c>, which the caller shows.</summary>
     [Fact]
     public void TheChecklistShowsTheRefusal()
     {
@@ -245,7 +244,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.True(tryAt >= 0, "no try before the checklist's Publish");
         string between = code.Substring(tryAt, publish - tryAt);
         Assert.DoesNotContain("}", between, StringComparison.Ordinal);
-        string catchLine = "catch (AssistRefusal refusal) { return refusal.SaveStopped is { } stopped ? (null, stopped) : (refusal.ForTheTeacher, null); }";
+        string catchLine = "catch (AssistRefusal refusal) { return (refusal.SaveStopped is null && refusal.BackupStopped is null ? refusal.ForTheTeacher : null, refusal.SaveStopped, refusal.BackupStopped); }";
         int caught = code.IndexOf(catchLine, publish, StringComparison.Ordinal);
         Assert.True(caught > publish, "no catch of the refusal after the checklist's Publish");
         string afterPublish = code.Substring(publish, caught - publish);
@@ -258,6 +257,23 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
     }
 
     // MARK: - Functions: helpers
+
+    /// <summary>The message of ruling 222.2, with no row, and no file of it called a page that could not be saved.</summary>
+    private static void TheRuledMessage(AssistRefusal refusal)
+    {
+        BackupStopped stopped = Assert.IsType<BackupStopped>(refusal.BackupStopped);
+        Assert.Equal(Title, stopped.Title);
+        Assert.Equal(WhatToDo, stopped.Sentence);
+        Assert.Empty(stopped.Rows);
+        Assert.Null(refusal.SaveStopped);
+        Assert.Equal(Title + "\n\n" + WhatToDo, refusal.ForTheTeacher);
+    }
+
+    /// <summary>Windows names Photos as the program holding any file.</summary>
+    private sealed class Photos : IProgramUsingAFile
+    {
+        public FileHolders WhoHolds(string fullPath) => new(FileHoldersKind.OneName, "Photos");
+    }
 
     /// <summary>Every copy through the door is refused by the store, as the system ending a copy part way does.</summary>
     private static void RefuseEveryCopy()
@@ -275,11 +291,12 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
     private UndoForThisProcess List() => new(ListFolder, null);
 
     /// <summary>The window's workspace for the sheet, as the checklist makes it; today is before both classes.</summary>
-    private AssistWorkspace Open(UndoHistory history) =>
+    private AssistWorkspace Open(UndoHistory history, IProgramUsingAFile? programs = null) =>
         new(Folder, new FakeLauncher(), undo: history)
         {
             Surface = AssistSurface.LocalWindow,
             UndoList = List(),
+            ProgramsOfATest = programs,
             Today = () => new DateOnly(2026, 9, 1),
         };
 

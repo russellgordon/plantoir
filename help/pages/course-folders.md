@@ -30,7 +30,7 @@ In the {{control:courseSettingsContentStructurePart}} part of a course's setting
 - {{control:courseSettingsSharedFoldersAllSections}} and {{control:courseSettingsSharedFilesAllSections}}: written once, and included in every section's website.
 - {{control:perSectionFoldersList}} and {{control:perSectionFilesList}}: each section has one of its own by that name.
 
-[Shared pages and section pages](page:shared-and-section) explains the two kinds. The same four lists are in the {{control:newCourseOrClub}} sheet, under {{control:newCourseSheetFoldersAndFiles}}.
+[Shared pages and section pages](page:shared-and-section) explains the two kinds. The same four lists are in the {{control:newCourseOrClub}} {{sheet}}, under {{control:newCourseSheetFoldersAndFiles}}.
 
 {{picture:course-folders-1}}
 alt: The Content Structure part of a course's settings, with the four lists and the buttons under a list that add and remove a row.
@@ -46,12 +46,16 @@ If the folder is not on this {{machine}} yet, Plantoir makes it at once, and tel
 
 ## Rename a folder
 
-1. In the list, double-click the folder, or press the pencil button on its row. You can also right-click it and choose {{control:folderListRenameMenuItem}} from the menu that opens. A sheet opens, with the folder's name in its title.
+1. In the list, double-click the folder, or press the pencil button on its row. You can also right-click it and choose {{control:folderListRenameMenuItem}} from the menu that opens. A {{sheet}} opens, with the folder's name in its title.
 2. Type the name in the {{control:folderRenameSheetNewName}} field.
 3. Press {{control:folderRenameSheetRenameButton}}.
 
+{{windows}}
+Pressing F2 with the folder selected opens the same dialog.
+{{/windows}}
+
 {{picture:course-folders-2}}
-alt: The sheet that renames a folder, with its explanation, the New name field and the Rename button.
+alt: The {{sheet}} that renames a folder, with its explanation, the New name field and the Rename button.
 
 {{mac}}
 The sheet explains what happens:
@@ -85,7 +89,7 @@ Some rows cannot be removed. An info button on the row says why.
 
 ## If it does not work
 
-- **The rename sheet refuses the name.** The sheet says why. The name is empty or unchanged, or has a / or a : in it. It begins with a dot, is Media, or is already used by another folder. A name that looks like a section's folder, such as `section1`, is refused too.
+- **The rename {{sheet}} refuses the name.** The {{sheet}} says why. The name is empty or unchanged, or has a / or a : in it. It begins with a dot, is Media, or is already used by another folder. A name that looks like a section's folder, such as `section1`, is refused too.
 - **A rename did not finish.** Plantoir offers it again. Press {{control:folderRenameSheetRenameButton}} to finish it.
 - **A rename found no folder.** No folder by that name was on this {{machine}}, so only the course's settings changed. Make the folder in Obsidian when you need it.
 - **A renamed folder still has its old name on the students' website.** Deploy each section.

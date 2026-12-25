@@ -106,6 +106,41 @@ public sealed class ClubNounTests : IDisposable
     }
 
     /// <summary>
+    /// Two meetings on one day (ruling 222.4), the first linking to the second
+    /// and to a hidden third: the card lists both, leaves only the third as it
+    /// is, and never says class to the club's teacher. The answer is the
+    /// club's own. MUST FAIL with the third said in the class form.
+    /// </summary>
+    [Fact]
+    public async Task TwoMeetingsOnOneDayAreBothPlannedInTheClubsWord()
+    {
+        var tools = Club("meeting");
+        string meetings = Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes");
+        void Meeting(string title, string date, string body) => File.WriteAllText(Path.Combine(meetings, title + ".md"),
+            $"---\ntitle: {title}\npublish: false\ncreated: {date}T07:00:00.000-0400\n---\n\n{body}\n");
+        Meeting("Week 1", "2025-09-18", "Today: [[Week 2]] and [[Week 3]]");
+        Meeting("Week 2", "2025-09-18", "Later that day");
+        Meeting("Week 3", "2025-10-02", "Next");
+
+        var plan = tools.PlanPublishClassOn("ICS3U", 1, "2025-09-18");
+
+        Assert.True(plan.Meta?[AssistToolAnswer.IsPlanKey]?.GetValue<bool>());
+        Assert.Contains("“Week 1” ", TeacherCopy(plan));
+        Assert.Contains("“Week 2” ", TeacherCopy(plan));
+        Assert.Contains(AssistWording.LinkedClassWasLeftAloneForAMeeting(new[] { "Week 3" }), TeacherCopy(plan));
+        Assert.DoesNotMatch(SaysClass, TeacherCopy(plan));
+
+        var published = await tools.PublishClassOn("ICS3U", 1, "2025-09-18",
+            new Progress<ModelContextProtocol.ProgressNotificationValue>(_ => { }), default, preview: false);
+
+        // How many, in the club's word (ruling 223.13).
+        Assert.Equal("Published the 2 meetings on 2025-09-18.", TeacherCopy(published));
+        Assert.Contains("publish: true", File.ReadAllText(Path.Combine(meetings, "Week 1.md")));
+        Assert.Contains("publish: true", File.ReadAllText(Path.Combine(meetings, "Week 2.md")));
+        Assert.Contains("publish: false", File.ReadAllText(Path.Combine(meetings, "Week 3.md")));
+    }
+
+    /// <summary>
     /// #1031: the dates read back and recorded, and a day with no page, in a
     /// club's own word on the teacher's copy; the model's is the ordinary
     /// course's, byte for byte.
@@ -367,10 +402,18 @@ public sealed class ClubNounTests : IDisposable
     [Fact]
     public void MakingRoomAfterGoSaysMeetingOnlyToTheTeacher()
     {
+        // The backup is named by when it was made, never by its file (ruling
+        // 211.23), and the two are made a moment apart: that time is left out.
+        static string WithoutWhenTheBackupWasMade(string said)
+        {
+            var when = new System.Text.RegularExpressions.Regex(@"(the backup of ICS3U made ).+?(, in Plantoir's Backups list)");
+            Assert.Matches(when, said);
+            return when.Replace(said, "$1$2");
+        }
         var asAClass = Club(null).MakeRoomForClasses("ICS3U", 1, 1, 2);
-        string classModel = ModelCopy(asAClass).Replace(System.Text.RegularExpressions.Regex.Match(ModelCopy(asAClass), @"[^ ]*\.zip").Value, "");
+        string classModel = WithoutWhenTheBackupWasMade(ModelCopy(asAClass));
         var meeting = Club("meeting").MakeRoomForClasses("ICS3U", 1, 1, 2);
-        string meetingModel = ModelCopy(meeting).Replace(System.Text.RegularExpressions.Regex.Match(ModelCopy(meeting), @"[^ ]*\.zip").Value, "");
+        string meetingModel = WithoutWhenTheBackupWasMade(ModelCopy(meeting));
         Assert.Equal(classModel, meetingModel);
         Assert.DoesNotContain("meeting", meetingModel, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(AssistWording.MadeRoomForAMeeting(1, "Week 2"), TeacherCopy(meeting));
@@ -553,26 +596,20 @@ public sealed class ClubNounTests : IDisposable
                      ClassDatesDialogWords.CannotBeADate(new[] { new DateOnly(2569, 9, 8) }, club, 1));
 
         var tuesdays = Enumerable.Range(0, 12).Select(week => new DateOnly(2026, 9, 8).AddDays(7 * week)).ToList();
-        Assert.Equal(Said("classDatesToRememberForAMeeting").Replace("2026-12-15 (Tuesday)", "2026-11-24 (Tuesday)"),
-                     ClassDatesDialogWords.Found(tuesdays, club, 1));
-
-        // The dialog's plan, its sentences held to the contract by ContractTests.
-        string found = ClassDatesDialogWords.Found(tuesdays, club, 1);
+        // The dialog's rows, held to the contract by ScheduleRulesContractTests, say neither noun.
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionScheduleDialog.cs"));
         Assert.Contains("_replacing = TimetableMemory.Read(_workspacePath, _course.Code, _sectionNumber);", dialog);
-        Assert.Contains("ClassDatesDialogWords.Plan(dates, WhereTheyCameFrom, _replacing, _course, _sectionNumber);", dialog);
-        // The form is the part that scrolls: the plan under it is never cut off in a small window.
+        Assert.Contains("ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing);", dialog);
+        // The form is the part that scrolls: the rows under it are never cut off in a small window.
         Assert.Contains("DialogScroller.KeepTheRestOnScreen(this, main, formScroller);", dialog);
         Assert.DoesNotContain("form.Children.Add(_statusBlock)", dialog);
         Assert.DoesNotContain("form.Children.Add(_orderingPanel)", dialog);
         TimetableMemory Held(IReadOnlyList<DateOnly> dates, DateOnly recorded) => new() { Dates = dates, Source = "timetable.xlsx, block H", Recorded = recorded };
-        Assert.Equal(found + "\n\nWhere they came from: typed in by hand.", ClassDatesDialogWords.Plan(tuesdays, "typed in by hand", null, club, 1));
-        Assert.Equal(found + "\n\nWhere they came from: typed in by hand.\n\nThis replaces the 2 dates already remembered, recorded 2026-09-01 — from timetable.xlsx, block H.",
-                     ClassDatesDialogWords.Plan(tuesdays, "typed in by hand", Held(tuesdays.Take(2).ToList(), new DateOnly(2026, 9, 1)), club, 1));
-        Assert.EndsWith("\n\nThis replaces the 1 date already remembered — from timetable.xlsx, block H.",
-                        ClassDatesDialogWords.Plan(tuesdays, "typed in by hand", Held(tuesdays.Take(1).ToList(), default), club, 1));
+        foreach (var row in ClassDatesDialogWords.Rows(tuesdays, "typed in by hand", Held(tuesdays.Take(2).ToList(), new DateOnly(2026, 9, 1))))
+            Assert.DoesNotContain("class", row.Spoken, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(ClassDatesDialogWords.Rows(tuesdays, "timetable.xlsx, block H", Held(tuesdays, default)));
         Assert.Equal(AssistWording.ClassDatesAlreadyRecordedForAMeeting(12, "ICS3U", "1"),
-                     ClassDatesDialogWords.Plan(tuesdays, "timetable.xlsx, block H", Held(tuesdays, default), club, 1));
+                     ClassDatesDialogWords.AlreadyRecorded(tuesdays.Count, club, 1));
 
         const string Typed = "2026-09-08\nbanana\n2026-09-10";
         var asTheDialogReads = Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadTypedText(Typed, null, club.Configuration.ClassNoun));
@@ -761,12 +798,13 @@ public sealed class ClubNounTests : IDisposable
             Club("meeting");
             var club = TheClub;
             var dates = new[] { new DateOnly(2025, 9, 18), new DateOnly(2025, 9, 25) };
+            var replaced = new TimetableMemory { Dates = new[] { dates[0] }, Source = "timetable.xlsx", Recorded = new DateOnly(2025, 9, 1) };
             IReadOnlyList<string> lines = new[]
             {
                 ClassDatesDialogWords.DatesBoxName(club.Configuration.ClassNoun),
                 ClassDatesDialogWords.Purpose(club),
-                ClassDatesDialogWords.Plan(dates, "typed in by hand", new TimetableMemory { Dates = new[] { dates[0] }, Source = "timetable.xlsx", Recorded = new DateOnly(2025, 9, 1) }, club, 1),
-                ClassDatesDialogWords.Plan(dates, "typed in by hand", new TimetableMemory { Dates = dates, Source = "typed in by hand", Recorded = default }, club, 1),
+                string.Join("\n", ClassDatesDialogWords.Rows(dates, "typed in by hand", replaced).Select(row => row.Spoken)),
+                ClassDatesDialogWords.AlreadyRecorded(dates.Length, club, 1),
                 ClassDatesDialogWords.Remembered(dates.Length, club, 1),
                 ClassDatesDialogWords.NotGivenYet(club),
                 ClassDatesDialogWords.NoneRecorded(club),

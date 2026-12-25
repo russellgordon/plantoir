@@ -37,7 +37,7 @@ alt: The menu on the Reference Courses heading, open, with New Reference Course 
 
 ## Make a group
 
-1. Open the menu on the {{control:referenceCourses}} heading and choose {{control:referenceShelfNewGroupMenuItem}}. A sheet titled {{control:referenceGroupSheetNewGroupTitle}} opens.
+1. Open the menu on the {{control:referenceCourses}} heading and choose {{control:referenceShelfNewGroupMenuItem}}. A {{sheet}} titled {{control:referenceGroupSheetNewGroupTitle}} opens.
 2. Type the group's name in the {{control:referenceGroupSheetNameField}} field.
 3. Press {{control:referenceGroupSheetCreateButton}}.
 
@@ -61,7 +61,7 @@ With a group selected, the window asks you to select a course or section, as whe
 ## Rename a group
 
 1. In the sidebar, select the group.
-2. Choose {{menu:courseRenameGroup}}, or right-click the group and choose {{control:referenceShelfRenameGroupMenuItem}}. A sheet titled {{control:referenceGroupSheetRenameGroupTitle}} opens.
+2. Choose {{menu:courseRenameGroup}}, or right-click the group and choose {{control:referenceShelfRenameGroupMenuItem}}. A {{sheet}} titled {{control:referenceGroupSheetRenameGroupTitle}} opens.
 
 {{mac}}
 Pressing Return with the group selected does the same.

@@ -23,7 +23,7 @@ keywords:
 - take back
 description: When published classes are dated after the next class, Deploy asks about them. A ticked class goes to students, and an unticked class is hidden.
 ---
-When you deploy a section, Plantoir may first show a sheet titled {{control:laterClassesTitle}}. This page says why it appears and what each answer does.
+When you deploy a section, Plantoir may first show a {{sheet}} titled {{control:laterClassesTitle}}. This page says why it appears and what each answer does.
 
 ## Why Deploy asks
 
@@ -31,12 +31,12 @@ A deploy sends every published page. That includes a class page you published ah
 
 It does not ask about the next class itself. Tomorrow's class, published the evening before, goes out without a question.
 
-## What the sheet shows
+## What the {{sheet}} shows
 
-The sheet names the next class day, and lists each published class that is dated after it. The table has a {{control:pageColumn}} column, with a tick box for each class, and a {{control:dateColumn}} column. Every class starts ticked.
+The {{sheet}} names the next class day, and lists each published class that is dated after it. The table has a {{control:pageColumn}} column, with a tick box for each class, and a {{control:dateColumn}} column. Every class starts ticked.
 
 {{picture:later-classes-1}}
-alt: The sheet that asks about classes dated later, listing published classes with their dates, every one ticked, and the Deploy Ticked button.
+alt: The {{sheet}} that asks about classes dated later, listing published classes with their dates, every one ticked, and the Deploy Ticked button.
 
 For a club, the title speaks of meetings in place of classes.
 
@@ -47,11 +47,11 @@ For a club, the title speaks of meetings in place of classes.
 
 Unticking makes the same change that {{menu:hidePages}} makes. Plantoir saves a copy of the course first. Because the class is hidden in your course, a preview shows what students see.
 
-Under the table, the sheet says:
+Under the table, the {{sheet}} says:
 
 {{say:assist-wording#wording.laterClassesKeptNote}}
 
-## Answer the sheet
+## Answer the {{sheet}}
 
 1. Untick any class that should not go to students yet.
 2. Press {{control:deployTicked}}. Plantoir hides the unticked classes, and then deploys the section.

@@ -544,11 +544,40 @@ final class SharedMediaContractTests: XCTestCase {
         }
     }
 
+    /// The two sentences of ruling 223.3 are the contract's own, and one
+    /// about a file whose name holds no date is still a sentence that names
+    /// no file. MUST FAIL with either old sentence back.
+    @MainActor
+    func testTheTwoSentencesOfRuling223NameNoFile() throws {
+        let wording: [String: String] = try MenuVoiceTests.contractWording()
+        let unreadable: String = try XCTUnwrap(wording["backupCouldNotBeRead"])
+        let wayBack: String = try XCTUnwrap(wording["backedUpFirstThenTheWayBack"])
+        let read: String = "ICS3U_backup_2026-09-08_190000.zip"
+        let names: [(file: String, when: String)] = [
+            (file: read, when: SharedMediaWording.shownInBackups(read).when),
+            (file: "ICS3U_backup_not-a-time.zip", when: SharedMediaWording.whenNotRead),
+        ]
+        for name in names {
+            let said: String = AssistSectionRestore.Problem.unreadableBackup(name.file).localizedDescription
+            XCTAssertEqual(
+                said,
+                unreadable.replacingOccurrences(of: "{course}", with: "ICS3U")
+                    .replacingOccurrences(of: "{when}", with: name.when)
+            )
+            XCTAssertEqual(
+                AssistWording.backedUpFirstThenTheWayBack(name.file),
+                wayBack.replacingOccurrences(of: "{course}", with: "ICS3U")
+                    .replacingOccurrences(of: "{when}", with: name.when)
+            )
+            XCTAssertFalse(said.contains("_backup_"), said)
+        }
+    }
+
     // MARK: - A backup named as today (785b-5a-2)
 
     /// Every sentence that names a backup names a small one exactly as its
     /// whole twin (THE MODEL, lines 1 and 4), by when it was made and never
-    /// by its file (ruling 211.23), but for `buildersThatNameTheFile`.
+    /// by its file (rulings 211.23 and 223.3).
     @MainActor
     func testEverySentenceNamesASmallBackupAsItsWholeTwin() {
         let small: String = "ICS3U_backup_2026-12-06_101500_menu-section2_shared-media.zip"
@@ -560,12 +589,8 @@ final class SharedMediaContractTests: XCTestCase {
         XCTAssertEqual(sentencesForSmall.count, sentencesForWhole.count)
         var index: Int = 0
         for built in sentencesForSmall {
-            if SharedMediaContractTests.buildersThatNameTheFile.contains(built.builder) {
-                XCTAssertTrue(built.sentence.contains(whole), "\(built.builder): \(built.sentence)")
-            } else {
-                XCTAssertTrue(built.sentence.contains("made \(madeWhen)"), "\(built.builder): \(built.sentence)")
-                XCTAssertFalse(built.sentence.contains("_backup_"), "\(built.builder): \(built.sentence)")
-            }
+            XCTAssertTrue(built.sentence.contains("made \(madeWhen)"), "\(built.builder): \(built.sentence)")
+            XCTAssertFalse(built.sentence.contains("_backup_"), "\(built.builder): \(built.sentence)")
             XCTAssertFalse(built.sentence.contains("shared-media"), "\(built.builder): \(built.sentence)")
             XCTAssertEqual(built.sentence, sentencesForWhole[index].sentence, built.builder)
             index += 1
@@ -585,8 +610,8 @@ final class SharedMediaContractTests: XCTestCase {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let shownAs: String = try XCTUnwrap(testCase["shownAs"] as? String)
             XCTAssertEqual(BackupItem.nameAsShown(name), shownAs, name)
-            let sentence: String = StartOfYearWording.writeFailed(backup: name)
-            XCTAssertEqual(sentence, StartOfYearWording.writeFailed(backup: shownAs), name)
+            let sentence: String = ReferenceImportWording.zipCouldNotBeOpened(zip: name)
+            XCTAssertEqual(sentence, ReferenceImportWording.zipCouldNotBeOpened(zip: shownAs), name)
             XCTAssertTrue(sentence.contains(shownAs), "\(name): \(sentence)")
             XCTAssertFalse(sentence.contains(SharedMediaStore.smallBackupEnding), "\(name): \(sentence)")
         }
@@ -705,12 +730,6 @@ final class SharedMediaContractTests: XCTestCase {
         return sentences
     }
 
-    /// The sentences that still name the file: ruling 211.23 does not list
-    /// them.
-    static let buildersThatNameTheFile: [String] = [
-        "StartOfYearWording.writeFailed", "AssistSectionRestore.Problem.unreadableBackup",
-    ]
-
     /// Every sentence a teacher (or an assistant speaking for one) reads
     /// that names a backup, filled with `fileName`, each with
     /// the builder's name for a failing line (785b-5a-2).
@@ -719,10 +738,6 @@ final class SharedMediaContractTests: XCTestCase {
         var sentences: [(builder: String, sentence: String)] = []
         sentences.append((builder: "StartOfYearWording.takeThisBack",
                           sentence: StartOfYearWording.takeThisBack(backup: fileName)))
-        sentences.append((builder: "StartOfYearWording.writeFailed",
-                          sentence: StartOfYearWording.writeFailed(backup: fileName)))
-        sentences.append((builder: "StartOfYearWording.restoreOffer",
-                          sentence: StartOfYearWording.restoreOffer(course: "ICS3U", backup: fileName)))
         sentences.append((builder: "CopyPageWording.theBackupTaken",
                           sentence: CopyPageWording.theBackupTaken(course: "ICS3U", named: fileName)))
         sentences.append((builder: "AssistWording.thePlaceForTheCopyIsStillTaken",
@@ -735,6 +750,8 @@ final class SharedMediaContractTests: XCTestCase {
                           sentence: AssistWording.backedUpCourse(course: "ICS3U", to: fileName)))
         sentences.append((builder: "AssistSectionRestore.Problem.unreadableBackup",
                           sentence: AssistSectionRestore.Problem.unreadableBackup(fileName).errorDescription ?? ""))
+        sentences.append((builder: "AssistWording.backedUpFirstThenTheWayBack",
+                          sentence: AssistWording.backedUpFirstThenTheWayBack(fileName)))
         return sentences
     }
 

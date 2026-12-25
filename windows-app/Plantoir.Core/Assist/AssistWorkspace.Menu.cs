@@ -1,5 +1,4 @@
 using Plantoir.Core.Models;
-using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Assist;
@@ -218,16 +217,6 @@ public sealed partial class AssistWorkspace
     internal static string NothingWasChanged(string sentence) => "Nothing was changed: " + sentence;
 
     /// <summary>
-    /// A safety copy that could not be saved, before anything was written (#912 G): the
-    /// store's own sentence for a <see cref="SharedMediaProblem"/>, which names a picture or a
-    /// count and never the system's words; <see cref="SharedMediaWording.CouldNotSave"/> for
-    /// any other cause, whose words reach only the trail.
-    /// </summary>
-    internal static string NothingWasChangedForACopy(Exception error) => error is SharedMediaProblem problem
-        ? NothingWasChanged(problem.Message)
-        : NothingWasChanged(SharedMediaWording.CouldNotSave);
-
-    /// <summary>
     /// A copy whose new page could not be made: nothing was created — the
     /// mac's "Nothing was created: {error}" (its <c>saidWhenTheStepStopped</c>
     /// with <c>nothing:</c>), the reason said as <see cref="ReasonItStopped"/>
@@ -292,10 +281,15 @@ public sealed partial class AssistWorkspace
     internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, string what, Course course, int section) =>
         RefusalForASaveThatStopped(error, change, course) ?? RefusalForAStepThatStopped(error, what, section);
 
-    /// <summary>The same for words that name classes (#1031).</summary>
-    internal AssistRefusal RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, PartWayWhat what, Course course, int section) =>
+    /// <summary>
+    /// The refusal of a change with its own words for a stop part of the way
+    /// (ruling 223.8: Duplicate, Make Room, Re-date Classes, Add Class): every
+    /// page put back, only some of it made, or stopped before the step.
+    /// </summary>
+    internal AssistRefusal RefusalForAChangeThatStopped(Exception error, SaveThatStopped.Change change, Course course) =>
         RefusalForASaveThatStopped(error, change, course)
-        ?? RefusalForAStepThatStopped(error, what, course.Configuration.ClassNoun, section);
+        ?? RefusalForAChangeLeftPartWay(error, change, course.Configuration.ClassNoun)
+        ?? new AssistRefusal(NothingWasChanged(error));
 
     /// <summary>The refusal naming the page in the way, or null when what stopped it is anything else.</summary>
     private AssistRefusal? RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, Course course)
@@ -305,6 +299,70 @@ public sealed partial class AssistWorkspace
         // Another change still being made says its own sentence, which has no class word.
         string forTheModel = stopped.IsForAnotherChange ? stopped.AsSentences : (stopped with { Title = change.TitleFor(ClassNoun.Class) }).AsSentences;
         return new AssistRefusal(forTheModel, stopped.AsSentences) { SaveStopped = stopped };
+    }
+
+    /// <summary>
+    /// The refusal of a change only some of which was made, and which Plantoir
+    /// could not put back (#1068, <c>whenPuttingBackFails</c>): its title alone
+    /// when the step cannot be found again to be put right (<c>saidForNote</c>).
+    /// The model reads the class form. Null for any other error, and for one
+    /// page published or hidden by itself, which keeps its own sentence.
+    /// </summary>
+    internal AssistRefusal? RefusalForAChangeLeftPartWay(Exception error, SaveThatStopped.Change change, ClassNoun noun)
+    {
+        if (!ChangeLeftPartWay.IsSomeOfItMade(error) || ChangeLeftPartWay.TitleOf(change, ClassNoun.Class) is not { } forTheModel) return null;
+        NoteAChangeWithNoUndoEntry();
+        return ChangeLeftPartWay.For(error, change, noun) is { } left
+            ? new AssistRefusal(left.InTheClassForm.AsSentences, left.AsSentences) { LeftPartWay = left }
+            : new AssistRefusal(forTheModel, ChangeLeftPartWay.TitleOf(change, noun));
+    }
+
+    /// <summary>
+    /// The pages <paramref name="plan"/> found right already, told to
+    /// <paramref name="step"/>; one that is no longer as it was asked for is
+    /// written after all and given back: put back by Plantoir's own try, say,
+    /// while a copy of the course was saved (#1068, <c>aLaterChange</c>).
+    /// </summary>
+    private List<PlannedPage> WrittenAfterAll(PublishPlan plan, UndoActionStep step, Course course, int section)
+    {
+        var written = new List<PlannedPage>();
+        foreach (PlannedPage page in plan.PagesFoundRight)
+        {
+            string full = PagePaths.ResolveInside(_folder, page.RelativePath);
+            string text;
+            try { text = step.ReadText(full); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                step.IsRightAlready(full);
+                continue;
+            }
+            if (PageFrontmatter.IsDraft(text, section) != plan.Hiding)
+            {
+                var (updated, edit) = PageFrontmatter.SetDraft(text, page.FrontmatterKey, plan.Hiding, section);
+                if (edit.Changed && !edit.NoRoomForAKey)
+                {
+                    step.Write(full, updated);
+                    written.Add(page);
+                    continue;
+                }
+            }
+            step.IsRightAlready(full);
+        }
+        return written;
+    }
+
+    /// <summary>
+    /// A command that ends with "already published", or hidden, has said so of
+    /// those pages: an earlier change left part way no longer takes them back
+    /// (#1068, <c>UndoLaterChange</c>). No page is written. An outside
+    /// assistant's change has no place on the list, and does nothing here.
+    /// </summary>
+    public void KeepWhatIsRightAlready(PublishPlan plan)
+    {
+        if (IsOutside || plan.PagesFoundRight.Count == 0) return;
+        UndoActionStep step = NewUndoStep(plan.Hiding ? "hidePages" : "publishPages", plan.CourseCode, plan.SectionNumber);
+        foreach (PlannedPage page in plan.PagesFoundRight) step.IsRightAlready(PagePaths.ResolveInside(_folder, page.RelativePath));
+        step.SetAsideWhatIsRightAlready();
     }
 
     /// <summary>What the pages named by <paramref name="plan"/> are called in the title of a publish or hide that stopped.</summary>

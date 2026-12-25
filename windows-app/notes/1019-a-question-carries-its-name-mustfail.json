@@ -1,0 +1,101 @@
+[
+ {
+  "row": 1,
+  "file": "deploy.ps1",
+  "find": "@('courseCodeZero', 'settingsToken') -ccontains",
+  "replace": "@('settingsToken') -ccontains",
+  "classes": [
+   "ScriptQuestionsContractTests"
+  ],
+  "mustFail": "ALauncherStopsAtExactlyTheQuestionsNobodyAnswers, TheCourseCodeQuestionStopsAndTakesNoDefault",
+  "breaks": "a deploy waits at a question the app cannot show"
+ },
+ {
+  "row": 2,
+  "file": "preview.ps1",
+  "find": "@('courseCodeZero', 'sectionNotListed') -ccontains",
+  "replace": "@('courseCodeZero') -ccontains",
+  "classes": [
+   "ScriptQuestionsContractTests"
+  ],
+  "mustFail": "ALauncherStopsAtExactlyTheQuestionsNobodyAnswers, ASectionTheSettingsDoNotListStopsThePreview",
+  "breaks": "a preview waits at a question the app cannot show"
+ },
+ {
+  "row": 3,
+  "file": "setup.ps1",
+  "find": "    if ($env:PLANTOIR_RUN_BY_APP -ceq '1') { exit 3 }\n",
+  "replace": "",
+  "classes": [
+   "ScriptQuestionsContractTests"
+  ],
+  "mustFail": "SetupsOneQuestionIsNamedAndStopsJustAboveIt, TheNoBackupQuestionStops",
+  "breaks": "New Course waits at the question about no backup"
+ },
+ {
+  "row": 4,
+  "file": "deploy.ps1",
+  "find": "  if ($env:PLANTOIR_RUN_BY_APP -cne '1') { return }\n",
+  "replace": "",
+  "classes": [
+   "ScriptQuestionsContractTests"
+  ],
+  "mustFail": "EachQuestionIsNamedThenStopsOrGoesOnAsItsRowSays, TheNamingIsOneFunctionInAllThreeLaunchers",
+  "breaks": "the line is printed by hand too"
+ },
+ {
+  "row": 5,
+  "file": "deploy.ps1",
+  "find": ".Replace('\"', '\\\"')",
+  "replace": "",
+  "classes": [
+   "ScriptQuestionsContractTests"
+  ],
+  "mustFail": "AFactWithQuotesInItIsStillJson, TheNamingIsOneFunctionInAllThreeLaunchers",
+  "breaks": "a fact with a quotation mark is not JSON"
+ },
+ {
+  "row": 6,
+  "file": "deploy.ps1",
+  "find": "Read-PlanAnswer unitPlanPassword \"Please choose",
+  "replace": "Read-PlanAnswer unitPlanUsername \"Please choose",
+  "classes": [
+   "ScriptQuestionsContractTests"
+  ],
+  "mustFail": "ThePlansUsernameAndPasswordAreNamedAtEveryTry",
+  "breaks": "the second try at the password has the wrong name"
+ },
+ {
+  "row": 7,
+  "file": "deploy.ps1",
+  "find": "Read-PastedToken netlifyToken \"Paste",
+  "replace": "Read-PastedToken cloudflareToken \"Paste",
+  "classes": [
+   "ScriptQuestionsContractTests"
+  ],
+  "mustFail": "EachLauncherNamesExactlyTheQuestionsTheContractGivesIt, ATokenQuestionIsNamedAndOnlySettingsStops",
+  "breaks": "Netlify's question has Cloudflare's name"
+ },
+ {
+  "row": 8,
+  "file": "deploy.ps1",
+  "find": "  if ($NON_INTERACTIVE) {\n    Assert-CanAsk unitPlanUsername",
+  "replace": "  if ($true) {\n    Assert-CanAsk unitPlanUsername",
+  "classes": [
+   "ScriptQuestionsContractTests"
+  ],
+  "mustFail": "ThePlansUsernameAndPasswordAreNamedAtEveryTry",
+  "breaks": "the first question is named twice"
+ },
+ {
+  "row": 9,
+  "file": "windows-app/Plantoir.Core/Scripting/LauncherEnvironment.cs",
+  "find": "        variables[RunByAppVariable] = RunByAppValue;\n",
+  "replace": "",
+  "classes": [
+   "LauncherEnvironmentTests"
+  ],
+  "mustFail": "EveryScriptIsToldTheAppIsRunningIt",
+  "breaks": "the app never says it is running the script"
+ }
+]

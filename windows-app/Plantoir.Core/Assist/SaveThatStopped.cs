@@ -25,7 +25,14 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     /// <summary>The pages a publish or a hide was asked for, as its title names them.</summary>
     /// <param name="What">A whole unit, one page, or the pages ticked or named.</param>
     /// <param name="IsSeveral">"were" rather than "was".</param>
-    public sealed record WhatWasAsked(string What, bool IsSeveral);
+    public sealed record WhatWasAsked(string What, bool IsSeveral)
+    {
+        /// <summary>Whether <see cref="What"/> is a unit, every class of it (drawing 25b).</summary>
+        public bool IsAWholeUnit { get; init; }
+
+        /// <summary>Whether the pages were ticked in a sheet, rather than named to an assistant.</summary>
+        public bool IsWhatWasTicked => What == PagesYouTicked;
+    }
 
     /// <summary>What was asked for, which decides the title.</summary>
     public abstract record Change
@@ -200,7 +207,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     }
 
     /// <summary>A page as Obsidian shows it, without <c>.md</c>; null for any other file and for a page in a hidden folder.</summary>
-    private static string? PageName(string path)
+    internal static string? PageName(string path)
     {
         string[] parts = PartsOf(path);
         if (parts.Length == 0 || !parts[^1].EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return null;
@@ -236,7 +243,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         var asked = new HashSet<string>(pages, StringComparer.OrdinalIgnoreCase);
         if (asked.Count == 1) return new WhatWasAsked(Path.GetFileNameWithoutExtension(asked.First()), false);
         if (TheWholeUnit(asked, classes) is { } unit)
-            return new WhatWasAsked($"{unitWord} {unit.ToString(System.Globalization.CultureInfo.InvariantCulture)}", false);
+            return new WhatWasAsked($"{unitWord} {unit.ToString(System.Globalization.CultureInfo.InvariantCulture)}", false) { IsAWholeUnit = true };
         return new WhatWasAsked(fromASheet ? PagesYouTicked : PagesYouNamed, true);
     }
 
@@ -325,7 +332,11 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
     /// when a page could not be saved. A refused step has put every page back,
     /// so each try begins from the teacher's own pages, and the door checks
     /// each of them again. Never on the window's thread. The pause is the
-    /// point here: another program lets go of a page when it is done.
+    /// point here: another program lets go of a page when it is done. A step
+    /// left part way is put back in the same way before anything is said, and
+    /// is then a refused one; when it cannot be, or another program's version
+    /// of a page is beside it, it stays left part way
+    /// (<c>whenPuttingBackFails</c>).
     /// </summary>
     /// <param name="folder">The working folder a step's path is counted from.</param>
     internal void Make(Action make, string folder = "")
@@ -344,7 +355,30 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
             {
                 Thread.Sleep(Between);
             }
+            catch (UndoStepLeftPartWayException partWay)
+            {
+                if (!EverythingIsPutBack(partWay.Left, since)) throw partWay.AfterItsTries();
+                if (!MayPassByItself(partWay.Refusal, folder) || since.Elapsed >= TryFor)
+                    throw new UndoStepRefusedException(partWay.Refusal, partWay.Reason);
+                Thread.Sleep(Between);
+            }
         }
+    }
+
+    /// <summary>
+    /// Puts back what this very step left part way, trying once at least and
+    /// then until the time is up. False when it could not be, or may not be
+    /// without telling the teacher.
+    /// </summary>
+    private bool EverythingIsPutBack(UndoLeftPartWay? left, Stopwatch since)
+    {
+        if (left is not { IsOnAListOfItsOwn: false, MayBePutBackSilently: true }) return false;
+        while (!left.Settle(UndoSettleWish.EverythingBack))
+        {
+            if (since.Elapsed >= TryFor) return false;
+            Thread.Sleep(Between);
+        }
+        return true;
     }
 
     /// <summary>Whether the same step may go in a moment later.</summary>

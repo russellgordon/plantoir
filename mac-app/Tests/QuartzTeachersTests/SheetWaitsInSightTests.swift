@@ -391,7 +391,7 @@ final class SheetWaitsInSightTests: XCTestCase {
             ("Views/CourseSettings/CourseSettingsView.swift", "HowITeachPage.startOrFindOffTheMainActor(",
              "HowITeachPage.startOrFind(for: course)", "|| howITeachWait.isWaiting)"),
             ("Views/Section/SectionScheduleSheet.swift", "SectionScheduleSheet.saveOffTheMainActor(",
-             "switch SectionScheduleSheet.save(", ".defaultButton(isEnabled: !rememberWait.isWaiting)"),
+             "switch SectionScheduleSheet.save(", "!plan.changesNothing && !rememberWait.isWaiting)"),
         ]
         var waiting: [String] = []
         for sheet in sheets {

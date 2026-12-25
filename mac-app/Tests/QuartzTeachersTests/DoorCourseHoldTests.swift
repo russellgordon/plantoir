@@ -691,7 +691,7 @@ final class DoorCourseHoldTests: XCTestCase {
         let ics3u: Course = try course("ICS3U", in: made.workspace)
 
         made.workspace.rename(ics3u, to: "ICS3X")
-        XCTAssertEqual(made.workspace.renameProblem, AssistWording.sessionIsRevisingTheCourse(course: "ICS3U", then: "rename", assistant: AssistWording.anyOutsideAssistant))
+        XCTAssertEqual(made.workspace.renameProblem?.message, AssistWording.sessionIsRevisingTheCourse(course: "ICS3U", then: "rename", assistant: AssistWording.anyOutsideAssistant))
         XCTAssertTrue(FileManager.default.fileExists(atPath: made.root.appendingPathComponent("courses/ICS3U").path))
 
         await made.workspace.restoreBackup(try item(backup, in: made.workspace))

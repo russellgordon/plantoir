@@ -650,8 +650,8 @@ struct SectionDetailView: View {
         // Built in stages, each a function below, applied in the order the
         // modifiers have always been applied — the same modifiers on the same
         // view, so nothing a teacher sees moved. One chain of all of them was
-        // more than Xcode 26.6 would type-check, and 26.6 builds the releases
-        // (#744, `documentation/09-mac-app.md` → "Building with two Xcodes").
+        // more than Xcode 26.6 would type-check, and 26.6 built the releases then
+        // (#744, `documentation/09-mac-app.md` → "Which Xcode builds Plantoir").
         // A new modifier goes into the stage it belongs to, never back into
         // one long chain here.
         let layout: some View = sectionLayout
@@ -695,6 +695,9 @@ struct SectionDetailView: View {
                     dismiss: dismissScheduledPublishNotice
                 )
             }
+            // Only some of the last change was made (#1068): stays until it is
+            // put back or finished.
+            changeLeftPartWayNotice
             // The next scheduled deploy will take longer, because Plantoir
             // was updated (#836).
             longerScheduledDeployNotice
@@ -988,9 +991,7 @@ struct SectionDetailView: View {
                 deployedFolderReady: deployedFolderIsReady,
                 deployedFolderShown: deployedFolderShowHere != nil,
                 verbIsRunning: verbIsRunningHere,
-                previewOpensAt: AppSettings.shared.previewOpensAt,
-                perform: performSiteMenuItem,
-                preview: previewFromTheSectionMenu
+                previewOpensAt: AppSettings.shared.previewOpensAt
             ))
     }
 
@@ -1070,8 +1071,8 @@ struct SectionDetailView: View {
                         makeTheCoverageMapAgain: { makeTheCoverageMapAgain() }
                     )
                 )
-                // A function asked for from this row's context menu before this
-                // window was showing it (#457 batch B).
+                // A command asked for from a menu before this window was
+                // showing its section (#457 batch B).
                 takeAVerbRequestIfItIsMine()
             }
             .task {
@@ -1688,37 +1689,29 @@ struct SectionDetailView: View {
         }
     }
 
-    /// Section ▸ Preview and its Option alternate (#504), each asking for its
-    /// own start page. The button's predicate is asked again, as
-    /// `performSiteMenuItem` does: the menu may have been drawn before
-    /// something started.
-    func previewFromTheSectionMenu(_ opensAt: PreviewOpensAt) {
-        if previewButtonIsEnabled {
-            previewButtonPressed(opensAt: opensAt)
-        }
-    }
-
     /// Section ▸ Preview, Deploy… and Open in Browser. Each asks the
     /// button's own predicate again: the menu may have been drawn before
     /// something started.
-    func performSiteMenuItem(_ item: SubjectMenuRules.Item) {
-        switch item {
+    ///
+    /// Preview and its Option alternate (#504) each name their start page.
+    func performSiteMenuItem(_ request: SectionVerbRequest) {
+        switch request.item {
         case .preview:
             if previewButtonIsEnabled {
-                previewButtonPressed(opensAt: AppSettings.shared.previewOpensAt)
+                previewButtonPressed(opensAt: request.previewOpensAt ?? AppSettings.shared.previewOpensAt)
             }
         case .deploy:
             if deployButtonIsEnabled && !course.isKeptForReference {
                 startDeploy()
             }
         case .openInBrowser:
-            openInBrowserPressed(from: .sectionMenu)
+            openInBrowserPressed(from: request.from)
         case .stopShowingDeployedFolder:
             stopShowingTheDeployedFolder()
         case .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
              .addClass,
              .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:
-            performVerb(item)
+            performVerb(request.item)
         default:
             break
         }

@@ -41,7 +41,21 @@
   {"phrase": "3D model", "pages": ["models-3d"], "why": "As above, singular."},
   {"phrase": "Python", "pages": ["code-blocks", "subject-mathematics"], "why": "Python is the language of the code these pages show (the ready-made courses' code blocks, MTH1W's Coding pages); it is what a teacher writes, not the machinery that runs anything."},
   {"phrase": "Getting Started with Python", "pages": ["subject-science"], "why": "The name of SNC1W's own page in Tutorials, which shows programs for students to read; a page's name is quoted as the course has it."},
-  {"phrase": "Models", "pages": ["subject-canadian-and-world-studies"], "why": "Models is the name of a folder in the ready-made course CIA4U (its pages are economic models such as Supply and Demand); it is not a language model."}
+  {"phrase": "Models", "pages": ["subject-canadian-and-world-studies"], "why": "Models is the name of a folder in the ready-made course CIA4U (its pages are economic models such as Supply and Demand); it is not a language model."},
+  {"phrase": "Google Sheets", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "Google Sheet", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "the sheet's address", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "the sheet's link", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "tab of the sheet", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "while the sheet is open", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "showing a sheet as a web page", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "address of the sheet itself", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "The sheet is not shared", "pages": ["class-dates"], "why": "Google's product, or the teacher's own spreadsheet in it, which is a sheet on a PC too (ruling 222.17); what Plantoir opens is {{sheet}}."},
+  {"phrase": "A Looking Sheet", "pages": ["subject-visual-art"], "why": "The name of a page in the example course."},
+  {"phrase": "A sheet that prints", "pages": ["subject-visual-art"], "why": "A sheet of paper, which is a sheet on a PC too (ruling 222.17)."},
+  {"phrase": "a review sheet", "pages": ["handouts-with-assistant"], "why": "A sheet of paper, which is a sheet on a PC too (ruling 222.17)."},
+  {"phrase": "a hints sheet", "pages": ["handouts-with-assistant"], "why": "A sheet of paper, which is a sheet on a PC too (ruling 222.17)."},
+  {"phrase": "on one sheet", "pages": ["printing", "subject-mathematics"], "why": "A sheet of paper, which is a sheet on a PC too (ruling 222.17)."}
  ],
  "quotes": [
   {"phrase": "Trust author and enable plugins", "pages": ["obsidian-addons"], "why": "Obsidian's own name for a button in its trust question; the app's sentence (obsidianAddOnsForFigures.wording.settingFooter) quotes it the same way, and a teacher must match it on screen."},

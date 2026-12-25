@@ -71,7 +71,7 @@ Your headings replace the three in grey. If you add I can and still want Success
 {{/mac}}
 
 {{windows}}
-- **To change a heading**, double-click its row, type, and press Enter. Escape leaves the heading as it was.
+- **To change a heading**, double-click its row, or select it and press F2. Then type, and press Enter. Escape leaves the heading as it was.
 - **To remove a heading**, select its row and press the - button. Plantoir does not ask first. When you remove the last one, the three headings in grey show again.
 - **A heading that is already in the list** is not added twice. The row stays open and is marked, and a sentence under the list names the heading it repeats. Type a different heading.
 {{/windows}}

@@ -230,7 +230,8 @@ final class SectionVerbSheetModel: Identifiable {
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
 
-    /// The plan twin of `pendingCall`, kept for Try Again.
+    /// The plan twin of `pendingCall`, kept for Try Again. None for a class
+    /// added at once.
     var planningCall: AssistToolCall?
 
     /// Whether the plan's checkbox is ticked (#622; a checkbox since #654):
@@ -1107,7 +1108,16 @@ struct SectionVerbSheet: View {
             // sizing is not, and snaps back on every change (measured) — and
             // it opens the sheet at the size above.
             .presentationSizing(.fitted)
-            .stoppedChangeAlert(model.stoppedChange, leave: cancel, tryAgain: tryAgain)
+            .stoppedChangeAlert(
+                model.stoppedChange, leave: cancel, tryAgain: tryAgain,
+                settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
+                    Task { @MainActor in
+                        if await model.settle(left, wish) {
+                            cancel()
+                        }
+                    }
+                }
+            )
             // #475's question at Deploy, gone without an answer — the window
             // closed under it, say — is a Cancel: nothing deploys.
             .onDisappear {

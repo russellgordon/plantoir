@@ -589,6 +589,56 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         XCTAssertEqual(placement.tallest, SettingsPaneHeight.tallest(onScreenShowing: 775), accuracy: 0.5, "another window's move changed the Settings pane's cap")
     }
 
+    /// The cap leaves room for the title area THIS window really has
+    /// (#1025): another version of macOS may draw it shorter or taller than
+    /// the 88 pt measured on macOS 26, so once the window is shown its own
+    /// is read. Of the two windows here one has a title area shorter than
+    /// that number and one taller; each gets a cap that, with its title
+    /// area and the margins, fills the 705 pt exactly.
+    func testThePaneCapLeavesRoomForTheTitleAreaTheWindowReallyHas() {
+        for titleArea: CGFloat in [52, 120] {
+            let center: NotificationCenter = NotificationCenter()
+            let window: TitleAreaWindow = TitleAreaWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 400), styleMask: [.titled], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            window.titleArea = titleArea
+            let frame: NSRect = window.frame
+            let laptop: SettingsScreenArea = LayoutAndSmallBehaviourTests.laptopScreen(at: NSPoint(x: frame.minX - 100, y: frame.minY - 100))
+            let placement: SettingsWindowPlacement = SettingsWindowPlacement(center: center, screens: {
+                return [laptop]
+            })
+            placement.watch(window)
+            XCTAssertLessThanOrEqual(placement.tallest, SettingsPaneHeight.tallest(onScreenShowing: 705), "before the window is shown, a title area without its pane buttons made the pane too tall")
+
+            center.post(name: NSWindow.didBecomeKeyNotification, object: window)
+            print("LayoutAndSmallBehaviourTests: title area \(titleArea) pt, cap \(placement.tallest) pt")
+            XCTAssertEqual(placement.tallest + titleArea + SettingsPaneHeight.screenMargin * 2, 705, accuracy: 0.5, "the cap does not leave room for a title area of \(titleArea) pt")
+        }
+    }
+
+    /// The title area is read off a real window as AppKit draws it: its
+    /// frame less its content.
+    func testTheTitleAreaIsTheWindowsFrameLessItsContent() {
+        let window: NSWindow = LayoutAndSmallBehaviourTests.pinnedWindow()
+        let content: NSRect = window.contentRect(forFrameRect: window.frame)
+        XCTAssertGreaterThan(window.frame.height, content.height, "the window has no title bar, so this proves nothing")
+        XCTAssertEqual(SettingsPaneHeight.titleArea(of: window), window.frame.height - content.height, accuracy: 0.5)
+    }
+
+    /// A window that says its title area is as tall as a test asks, as
+    /// another version of macOS might draw it.
+    final class TitleAreaWindow: NSWindow {
+
+        // MARK: - Stored properties
+
+        var titleArea: CGFloat = 0
+
+        // MARK: - Computed properties
+
+        override var contentLayoutRect: NSRect {
+            return NSRect(x: 0, y: 0, width: frame.width, height: frame.height - titleArea)
+        }
+    }
+
     /// The origin rule, from the frames before and after a resize: a
     /// growing resize that pushes the bottom past the visible area moves
     /// the window up just far enough; a resize that did not grow it, or

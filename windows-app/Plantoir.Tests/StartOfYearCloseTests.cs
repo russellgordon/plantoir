@@ -78,6 +78,12 @@ public sealed class StartOfYearCloseTests
     public void TheSheetMarksGoForExactlyItsRun()
     {
         string sheet = WithoutComments("Plantoir", "Views", "StartOfYearDialog.cs");
+        // The other mark covers Finish and Put Everything Back (#1068).
+        int settling = sheet.IndexOf("async Task SettleWhatIsLeft(", StringComparison.Ordinal);
+        int press = sheet.IndexOf("dialog.PrimaryButtonClick +=", StringComparison.Ordinal);
+        Assert.True(settling >= 0 && press > settling, "the sheet's presses were not found");
+        Assert.Contains("StartOfYearGoing.Begin()", sheet[settling..press]);
+        sheet = sheet[press..];
         int running = sheet.IndexOf("goIsRunning = true;", StringComparison.Ordinal);
         int begin = sheet.IndexOf("StartOfYearGoing.Begin()", StringComparison.Ordinal);
         int go = sheet.IndexOf("Task.Run(() => GoAndSayWhereItStopped(", StringComparison.Ordinal);

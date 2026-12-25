@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
@@ -508,6 +509,41 @@ public sealed class PlanShareRunnerTests : IDisposable
         });
     }
 
+    /// <summary><c>changePasswordCases</c>, <c>dialog</c>: what each event's own run prints, through the real runner. The bar's line is PlanShareWindowContractTests'.</summary>
+    [Fact]
+    public async Task TheNewPasswordQuestionComesWhenTheContractSays()
+    {
+        JsonArray cases = ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!["changePasswordCases"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 6, $"only {cases.Count} cases");
+        await OnTheWindow(async _ =>
+        {
+            foreach (JsonNode? row in cases)
+            {
+                string name = row!["name"]!.ToString();
+                string happened = row["event"]!.ToString();
+                string saved = row["markerHasAddress"]!.GetValue<bool>() ? "waiting" : "notShared";
+                string? prints = happened switch
+                {
+                    "passwordSaved" => "Write-Host 'PLANTOIR_PLAN_PASSWORD_SAVED: " + Code + " 2026 " + saved + "'\nexit 0\n",
+                    "shareProved" => "Write-Host 'PLANTOIR_PLAN_SHARED: " + Code + " 2026 https://x.pages.dev/ protected:yes failClosed:yes answerKeys:in units:3 oldCopies:0'\nexit 0\n",
+                    "shareFailed" => "exit 1\n",
+                    "shareDeclined" => "Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed'\nexit 0\n",
+                    "relaunch" => null,   // nothing runs: a new window's runner owes nothing
+                    _ => throw new InvalidOperationException("an event this test does not know: " + happened),
+                };
+                PlanShareRunner runner = Make();
+                if (prints is not null)
+                {
+                    WriteTheLauncher(prints);
+                    PlanShareChoice choice = happened == "passwordSaved" ? PlanShareChoice.ChangePassword : PlanShareChoice.ShareAgain;
+                    Assert.True(runner.Start(_work, choice, includeAnswerKeys: false), name);
+                    await runner.Settled;
+                }
+                Assert.True(row["dialog"]!.GetValue<bool>() == runner.OwesTheNewPasswordQuestion, name);
+            }
+        });
+    }
+
     [Fact]
     public async Task ALauncherThatCannotStartGivesTheCourseBack()
     {
@@ -700,6 +736,26 @@ public sealed class PlanShareRunnerTests : IDisposable
         });
         Assert.Equal(new[] { Held(PutsBack) }, Calls());
         Assert.False(File.Exists(_before));
+    }
+
+    /// <summary>A copy made before #1181 still holds the record: no round runs anything for it (the mac's testARoundRunsNothingForAReferenceCourse).</summary>
+    [Fact]
+    public async Task ARoundRunsNothingForAReferenceCourse()
+    {
+        WriteTheLauncher("exit 9\n");
+        WriteTheRecord("sending");
+        var reference = new Course(Code, _course, CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes("{\"kept_for_reference\": true}")));
+        await OnTheWindow(async _ =>
+        {
+            var tries = new PlanShareLaterTries();
+            int changes = 0;
+            tries.Changed += () => changes++;
+            await tries.Round(_folder, new[] { reference }, "", isTheOpening: true, CancellationToken.None);
+            await tries.Round(_folder, new[] { reference }, "", isTheOpening: false, CancellationToken.None);
+            Assert.Equal(0, changes);
+        });
+        Assert.Empty(Calls());
+        Assert.True(File.Exists(_before));
     }
 
     /// <summary>Offline there is one every three minutes: the first is on the trail, those after it only once one succeeds.</summary>

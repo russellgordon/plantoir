@@ -151,7 +151,7 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
 
     // MARK: - No copy, no rollover (I2)
 
-    /// The copy cannot be saved: refused with the sentence for that fact,
+    /// The copy cannot be saved: refused with the ruled message (223.1),
     /// and nothing changed (the page, the marker, the undo list). Red before
     /// the fix: the rollover went ahead with no copy and said nothing.
     func testARolloverWithNoCopyIsRefusedBeforeAnythingChanges() async throws {
@@ -168,10 +168,28 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
         let outcome: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
         )
-        XCTAssertEqual(outcome.summary, AssistWording.startOfYearNeedsABackup(course: "ICS3U"))
+        XCTAssertEqual(outcome.backupStopped?.title, "ICS3U could not be backed up, so nothing was changed.", outcome.summary)
+        XCTAssertEqual(
+            outcome.backupStopped?.sentence, "Make sure your working folder is available and has free space, then try again."
+        )
         XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), pageBefore, "no page was re-dated")
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "no marker was moved")
         XCTAssertEqual(made.runner.changeCount, changesBefore)
+
+        // Try Again with a backup that can be saved: one is made, then the
+        // section is rolled over.
+        var copies: [URL] = []
+        made.runner.backUpACourse = { (course: Course, folder: URL, occasion: BackupOccasion) in
+            let copy: URL = try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+            copies.append(copy)
+            return copy
+        }
+        let again: AssistToolOutcome = await made.runner.run(
+            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
+        )
+        XCTAssertNil(again.backupStopped, again.summary)
+        XCTAssertEqual(copies.count, 1, "Try Again made no backup")
+        XCTAssertNotEqual(try String(contentsOf: page, encoding: .utf8), pageBefore, again.summary)
     }
 
     /// The same where the dates are already right: refused, the marker and
@@ -191,7 +209,10 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
         let outcome: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
         )
-        XCTAssertEqual(outcome.summary, AssistWording.startOfYearNeedsABackup(course: "ICS3U"))
+        XCTAssertEqual(outcome.backupStopped?.title, "ICS3U could not be backed up, so nothing was changed.", outcome.summary)
+        XCTAssertEqual(
+            outcome.backupStopped?.sentence, "Make sure your working folder is available and has free space, then try again."
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
         XCTAssertEqual(PublishedPagesRecord.places(courseDirectory: made.course.directoryURL, section: 1), ["Concepts/Worksheet"])
         XCTAssertEqual(made.runner.changeCount, changesBefore)

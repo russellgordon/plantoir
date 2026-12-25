@@ -124,6 +124,8 @@ public sealed partial class MainWindow
                                          SubjectMenuLayout.MenuContaining(Item.HidePages),
                                          ClassesDatedLater.UntickedAtDeployCounts(places.Count, noun),
                                          previewFollows: false);
+        // The question at Deploy has no buttons for it: the section's banner says it (#1068).
+        if (answer.LeftPartWay is { } left) ChangesLeftPartWay.Current.NotNow(left);
         ApplyMenuEnablement();
         return answer;
     }

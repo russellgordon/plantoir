@@ -264,7 +264,7 @@ final class StartOfYearTests: XCTestCase {
 
     func testTheWordingIsTheContractsWording() throws {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
-        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
+        let wording: [String: String] = try StartOfYearTests.wordingTheMacSays()
         let ours: [String: String] = [
             "menuItem": StartOfYearWording.menuItem,
             "sheetTitle": StartOfYearWording.sheetTitle(course: "{course}", section: "{section}"),
@@ -298,12 +298,6 @@ final class StartOfYearTests: XCTestCase {
             "takeThisBack": sayingWhen(StartOfYearWording.takeThisBack(backup: sampleBackup)),
             "changedSinceShown": StartOfYearWording.changedSinceShown,
             "deployUnderWay": StartOfYearWording.deployUnderWay(course: "{course}"),
-            "backupFailed": StartOfYearWording.backupFailed(course: "{course}"),
-            "writeFailed": StartOfYearWording.writeFailed(backup: "{backup}"),
-            "stoppedPartWay": StartOfYearWording.stoppedPartWay(course: "{course}", section: "{section}"),
-            "restoreOffer": sayingWhen(StartOfYearWording.restoreOffer(course: "{course}", backup: sampleBackup)),
-            "leaveAsItIsButton": StartOfYearWording.leaveAsItIsButton,
-            "restoreCourseButton": StartOfYearWording.restoreCourseButton,
             "noFirstClass": StartOfYearWording.noFirstClass(course: "{course}", section: "{section}", noun: "{noun}"),
         ]
         var ourKeys: [String] = []
@@ -324,18 +318,14 @@ final class StartOfYearTests: XCTestCase {
     /// progress indicator").
     func testTheWheelSpeaksTheContractsWords() throws {
         let sheet: String = try AccessibilityNamesTests.source("Views/Section/StartOfYearSheet.swift")
-        let named: String = "case .reading, .working:\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
+        let named: String = "case .reading, .working, .settled:\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
         XCTAssertNotNil(sheet.range(of: named), "Both wheels speak StartOfYearWording.wheel")
     }
 
     /// Rulings 131, 132 and 211.F2: a page students cannot see is hidden,
-    /// never a draft. The sentence for a Go that stopped part way is left out:
-    /// it is replaced by drawings 26 and 26b, not built yet (#1068, B2c).
+    /// never a draft.
     func testNoSentenceSaysDraft() throws {
-        let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
-        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
-        let replacedByTheDrawings: [String] = ["stoppedPartWay"]
-        for (key, sentence) in wording where !replacedByTheDrawings.contains(key) {
+        for (key, sentence) in try StartOfYearTests.wordingTheMacSays() {
             XCTAssertFalse(sentence.lowercased().contains("draft"), "\(key) says “draft”: \(sentence)")
         }
         XCTAssertEqual(StartOfYearWording.goButton, "Hide These Pages")
@@ -350,6 +340,12 @@ final class StartOfYearTests: XCTestCase {
                 XCTAssertFalse(sentence.lowercased().contains(word), "\(key) says “\(word)”: \(sentence)")
             }
         }
+    }
+
+    /// The sentences of `startOfYear.wording`.
+    static func wordingTheMacSays() throws -> [String: String] {
+        let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
+        return try XCTUnwrap(rules["wording"] as? [String: String])
     }
 
     // MARK: - The plan code over MCP
@@ -410,7 +406,17 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(done.summary, StartOfYearWording.done(pages: "2 pages"))
         XCTAssertEqual(PageVisibilityReader.answer(in: try String(contentsOf: made.day2, encoding: .utf8), forSection: 1), .hidden)
         XCTAssertEqual(PageVisibilityReader.answer(in: try String(contentsOf: made.watt, encoding: .utf8), forSection: 1), .hidden)
-        XCTAssertTrue(done.detail.contains("_assistant-section1"), "The backup is the assistant's: \(done.detail)")
+        // The backup by when it was made, never by its file (ruling 223.3).
+        let backup: URL = try XCTUnwrap(made.runner.conversationBackupURL)
+        XCTAssertTrue(backup.lastPathComponent.contains("_assistant-section1"), "The backup is the assistant's: \(backup)")
+        let madeWhen: String = SharedMediaWording.shownInBackups(backup.lastPathComponent).when
+        XCTAssertTrue(
+            done.detail.contains(
+                "The course was backed up first. After that, the backup of ICS3U made \(madeWhen) is the way back."
+            ),
+            done.detail
+        )
+        XCTAssertFalse(done.detail.contains("_backup_"), done.detail)
         XCTAssertTrue(
             StartOfYearTests.trail().contains("made ready for the start of the year from an outside assistant — 1 class and 1 other page"),
             StartOfYearTests.trail()
@@ -431,6 +437,7 @@ final class StartOfYearTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: made.root) }
         let small: String = "ICS3U_backup_2026-12-06_101500_assistant-section1_shared-media.zip"
         let whole: String = "ICS3U_backup_2026-12-06_101500_assistant-section1.zip"
+        let madeWhen: String = SharedMediaWording.shownInBackups(whole).when
         let smallURL: URL = made.root.appendingPathComponent(small)
         made.runner.backUpACourse = { _, _, _ in
             try Data("zip".utf8).write(to: smallURL)
@@ -443,12 +450,34 @@ final class StartOfYearTests: XCTestCase {
         let done: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
             "prepare_for_start_of_year", ["course": "ICS3U", "section": 1, "planCode": code]
         ))
-        XCTAssertTrue(done.detail.contains("“\(whole)”"), done.detail)
+        XCTAssertTrue(done.detail.contains("the backup of ICS3U made \(madeWhen) is the way back."), done.detail)
+        XCTAssertFalse(done.detail.contains("_backup_"), done.detail)
         XCTAssertFalse(done.detail.contains("shared-media"), done.detail)
         XCTAssertTrue(
             StartOfYearTests.trail().contains("assistant backed up the course as \(small) "),
             StartOfYearTests.trail()
         )
+    }
+
+    /// An assistant's Get Ready keeps its own sentence when the backup cannot
+    /// be saved: which is said goes by who asked (ruling 222.2).
+    func testAnAssistantKeepsItsOwnSentenceWhenTheBackupFails() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let before: String = try String(contentsOf: made.day2, encoding: .utf8)
+        made.runner.backUpACourse = { _, _, _ in
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        let planned: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "plan_prepare_for_start_of_year", ["course": "ICS3U", "section": 1]
+        ))
+        let code: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: planned.detail))
+        let refused: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "prepare_for_start_of_year", ["course": "ICS3U", "section": 1, "planCode": code]
+        ))
+        XCTAssertEqual(refused.summary, AssistWording.startOfYearNeedsABackup(course: "ICS3U"))
+        XCTAssertNil(refused.backupStopped)
+        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
     }
 
     func testAnUndoLeavesAPageEditedSinceAndNamesIt() async throws {
@@ -1055,7 +1084,7 @@ final class StartOfYearTests: XCTestCase {
                 throw CocoaError(.fileWriteUnknown)
             }
         )
-        guard case .refused = outcome else {
+        guard case .backupStopped = outcome else {
             return XCTFail("not refused: \(outcome)")
         }
         XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "a Go whose copy failed is still counted")
@@ -1234,12 +1263,51 @@ final class StartOfYearTests: XCTestCase {
         )
         model.load()
         await model.goAhead()
-        guard case .problem(let sentence) = model.stage else {
+        guard case .backupStopped(let stopped, _) = model.stage else {
             return XCTFail("not refused: \(model.stage)")
         }
-        XCTAssertEqual(sentence, StartOfYearWording.backupFailed(course: "ICS3U"))
+        XCTAssertEqual(stopped.title, "ICS3U could not be backed up, so nothing was changed.")
+        XCTAssertEqual(stopped.sentence, "Make sure your working folder is available and has free space, then try again.")
+        XCTAssertEqual(model.stoppedChange?.title, stopped.title)
+        XCTAssertNotNil(model.planShown, "the plan is not behind the alert")
         XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
         XCTAssertTrue(StartOfYearTests.trail().contains("(backupFailed)"))
+    }
+
+    /// Try Again saves the backup afresh, and nothing is hidden until one is
+    /// saved. MUST FAIL with Try Again going on when no backup was made.
+    func testTryAgainAfterAFailedBackupSavesOneFirst() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let before: String = try String(contentsOf: made.day2, encoding: .utf8)
+        let asked: OccasionsAsked = OccasionsAsked()
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            backUp: { course, folder, occasion in
+                asked.occasions.append(occasion)
+                XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before, "a page changed before the backup")
+                if asked.occasions.count < 3 {
+                    throw CocoaError(.fileWriteOutOfSpace)
+                }
+                return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+            }
+        )
+        model.load()
+        await model.goAhead()
+        let first: StoppedChange = try XCTUnwrap(model.stoppedChange)
+        await model.tryAgain()
+        let second: StoppedChange = try XCTUnwrap(model.stoppedChange, "\(model.stage)")
+        XCTAssertNotEqual(first, second, "the second stop is an alert of its own")
+        XCTAssertEqual(second.title, first.title)
+        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
+        await model.tryAgain()
+        guard case .done(let done) = model.stage else {
+            return XCTFail("Try Again did not make it ready: \(model.stage)")
+        }
+        XCTAssertNil(model.stoppedChange)
+        XCTAssertEqual(asked.occasions, [.beforeAnAction, .beforeAnAction, .beforeAnAction])
+        XCTAssertFalse(done.backupFileName.isEmpty)
+        XCTAssertNotEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
     }
 
     func testAChangeAfterThePlanWasShownWritesNothingAndShowsTheNewPlan() async throws {

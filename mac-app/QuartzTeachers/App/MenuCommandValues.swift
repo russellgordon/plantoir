@@ -18,10 +18,15 @@ import SwiftUI
 /// state into the window's model was a refactor a teacher would never see.
 /// So each owner publishes its own, and `MenuSituation` assembles them.
 ///
-/// **Closures read the selection when they RUN**, not when they were
-/// published: equality ignores the closure, so an "equal" republish keeps
-/// the old one, and a closure that captured its target would act on a row
-/// the teacher has since left.
+/// **Facts, never an action** (#523). These values used to carry closures,
+/// left out of `==`. A value that compares equal to the one before it is not
+/// published again, so the menu kept the closure of a section that had gone
+/// (Publish Pages… did nothing), or of the OTHER window when two were in the
+/// same state (Remove Section acted there). A command is asked, when it is
+/// chosen, of the front window's own model, and that window's section view
+/// or sidebar takes it: `WorkspaceModel.askTheSelectedSection` and
+/// `askTheSidebar`. The model is a reference, so two windows never compare
+/// equal.
 struct SidebarMenuCommands: Equatable {
 
     // MARK: - Stored properties
@@ -37,17 +42,20 @@ struct SidebarMenuCommands: Equatable {
     /// menu's title: Meetings in a club (#990, Russell, 2026-11-20 evening).
     /// It greys nothing, so it is not part of the situation the rules read.
     var classNoun: ClassNoun
+}
 
-    /// Runs an item on whatever is selected when it runs.
-    var perform: (SubjectMenuRules.Item) -> Void
+/// A command of the Course or Section menu, waiting for the sidebar of the
+/// window it was chosen in (#523).
+struct SidebarCommandRequest: Equatable, Identifiable {
 
-    // MARK: - Functions
+    // MARK: - Stored properties
 
-    static func == (left: SidebarMenuCommands, right: SidebarMenuCommands) -> Bool {
-        return left.situation == right.situation
-            && left.scheduledFor == right.scheduledFor
-            && left.classNoun == right.classNoun
-    }
+    let id: UUID = UUID()
+    let item: SubjectMenuRules.Item
+
+    /// The row that was selected when it was chosen: the command is for that
+    /// row and no other.
+    let selection: SidebarSelection?
 }
 
 /// The section window's own buttons, for Section ▸ Preview, Deploy… and Open
@@ -73,30 +81,9 @@ struct SectionSiteCommands: Equatable {
     var verbIsRunning: Bool = false
 
     /// Where a press of Preview opens by default (#504) — Settings ▸ Preview,
-    /// read by the section window. In `==` because the menu item's TITLE
+    /// read by the section window. Here because the menu item's TITLE
     /// follows it ("Preview" or "Preview at Last Viewed").
     var previewOpensAt: PreviewOpensAt = .frontPage
-
-    /// Presses the button the item names, or runs the function.
-    var perform: (SubjectMenuRules.Item) -> Void
-
-    /// Presses Preview asking for one start page (#504): Section ▸ Preview
-    /// asks for the setting, and its Option alternate for the opposite. Kept
-    /// out of `==`, like `perform`.
-    var preview: (PreviewOpensAt) -> Void = { _ in }
-
-    // MARK: - Functions
-
-    static func == (left: SectionSiteCommands, right: SectionSiteCommands) -> Bool {
-        return left.previewIsRunning == right.previewIsRunning
-            && left.previewButtonEnabled == right.previewButtonEnabled
-            && left.deployButtonEnabled == right.deployButtonEnabled
-            && left.previewIsShowing == right.previewIsShowing
-            && left.deployedFolderReady == right.deployedFolderReady
-            && left.deployedFolderShown == right.deployedFolderShown
-            && left.verbIsRunning == right.verbIsRunning
-            && left.previewOpensAt == right.previewOpensAt
-    }
 }
 
 extension FocusedValues {

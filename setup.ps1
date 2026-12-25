@@ -192,6 +192,25 @@ if ($CreatedCoursesDir) {
   } catch {}
 }
 
+# >>> NAME THE QUESTION >>>
+# Run by the app (PLANTOIR_RUN_BY_APP=1), every question is NAMED on one line
+# before it is asked, so the app never has to guess from its words which one
+# it is (#1019). $Id is the question, $Facts its facts as name and value pairs.
+# Run by hand in a terminal it prints nothing.
+# contracts/app-rules.json -> scriptQuestions. The three launchers carry this
+# function word for word; ScriptQuestionsContractTests holds them equal.
+function Write-QuestionName([string]$Id, [string[]]$Facts = @()) {
+  if ($env:PLANTOIR_RUN_BY_APP -cne '1') { return }
+  $written = @()
+  for ($k = 0; $k + 1 -lt $Facts.Count; $k += 2) {
+    $value = [regex]::Replace($Facts[$k + 1], '[\x00-\x1F\x7F]', '')
+    $value = $value.Replace('\', '\\').Replace('"', '\"')
+    $written += ('"' + $Facts[$k] + '": "' + $value + '"')
+  }
+  Write-Host ('PLANTOIR_QUESTION: ' + $Id + ' {' + ($written -join ', ') + '}')
+}
+# <<< NAME THE QUESTION <<<
+
 # -------------------- Native run (no container) --------------------
 if ($NATIVE_RUNTIME) {
   $py = Enter-NativeRuntime
@@ -201,6 +220,9 @@ if ($NATIVE_RUNTIME) {
   if ($PassthruArgs.Count -gt 0 -and ($PassthruArgs -contains '--no-backup')) {
     Write-Host 'You are running with --no-backup.'
     Write-Host 'This will skip creating a safety ZIP before modifying course folders.'
+    # The app never passes --no-backup, so it has no answer for this question.
+    Write-QuestionName noBackup
+    if ($env:PLANTOIR_RUN_BY_APP -ceq '1') { exit 3 }
     $confirm = Read-Host 'Are you sure you want to proceed without a backup? (yes/no)'
     if ($confirm -notin @('yes','y','Y')) {
       Write-Host 'Cancelled.'

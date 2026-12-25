@@ -124,7 +124,7 @@ public class AssistWorkspaceTests : IDisposable
         var plan = Open().PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 3" });
 
         Assert.True(plan.ChangesNothing);
-        Assert.Contains("No page's visibility would change.", plan.Describe());
+        Assert.Contains("No page would change.", plan.Describe());
         Assert.Contains("2 pages are already published.", plan.Describe());
     }
 
@@ -161,7 +161,7 @@ public class AssistWorkspaceTests : IDisposable
     {
         Page("ICS3U", "section1/All Classes/Unit 2, Day 3.md", draft: false);
         var plan = Open().PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 3" }, draft: true);
-        Assert.StartsWith("ICS3U Section 1: unpublishing.", plan.Describe());
+        Assert.StartsWith("ICS3U Section 1: hiding.", plan.Describe());
         Assert.Contains("“Unit 2, Day 3” will be hidden.", plan.Describe());
         Assert.True(Assert.Single(plan.Named).WillChange);
     }
@@ -180,7 +180,7 @@ public class AssistWorkspaceTests : IDisposable
             draft: true);
 
         Assert.Equal(4, plan.Named.Count());
-        Assert.StartsWith("ICS3U Section 1: unpublishing.\n\n4 pages would change:", plan.Describe());
+        Assert.StartsWith("ICS3U Section 1: hiding.\n\n4 pages would change:", plan.Describe());
     }
 
 
@@ -674,7 +674,7 @@ public class AssistWorkspaceTests : IDisposable
         DatedClass("ICS3U", "Unit 1, Day 2", "2026-09-09", draft: true);
         var workspace = Open();
 
-        string found = workspace.ClassOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 9, 9));
+        string found = Assert.Single(workspace.ClassesOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 9, 9)));
 
         Assert.EndsWith("Unit 1, Day 2.md", found, StringComparison.Ordinal);
     }
@@ -686,24 +686,23 @@ public class AssistWorkspaceTests : IDisposable
         var workspace = Open();
 
         var refusal = Assert.Throws<AssistRefusal>(
-            () => workspace.ClassOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 12, 25)));
+            () => workspace.ClassesOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 12, 25)));
 
         Assert.Equal("ICS3U Section 1 has no class on 2026-12-25. " +
                      "Its classes run 2026-09-08 to 2026-09-08.", refusal.Message);
     }
 
     [Fact]
-    public void TwoClassesOnOneDayAreRefusedRatherThanPicked()
+    public void TwoClassesOnOneDayAreBothFound()
     {
         DatedClass("ICS3U", "Unit 1, Day 1", "2026-09-08", draft: false);
         DatedClass("ICS3U", "Unit 1, Day 2", "2026-09-08", draft: true);
         var workspace = Open();
 
-        var refusal = Assert.Throws<AssistRefusal>(
-            () => workspace.ClassOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 9, 8)));
+        var found = workspace.ClassesOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 9, 8));
 
-        Assert.Contains("has 2 classes on 2026-09-08", refusal.Message);
-        Assert.Contains("Say which one you mean.", refusal.Message);
+        // Ruling 222.4: both, the published one included, in the section's order.
+        Assert.Equal(new[] { "Unit 1, Day 1", "Unit 1, Day 2" }, found.Select(path => Path.GetFileNameWithoutExtension(path)));
     }
 
     // ---- The first publish, and cutting loose from last year --------------
@@ -1410,7 +1409,7 @@ public class AssistWorkspaceTests : IDisposable
             draft: true, onOrAfter: new DateOnly(2027, 1, 1));
 
         Assert.Contains("No class in ICS3U Section 1 falls in that date range.", plan.Problems);
-        Assert.Contains("No page's visibility would change.", plan.Describe());
+        Assert.Contains("No page would change.", plan.Describe());
         Assert.True(plan.ChangesNothing);
     }
 
@@ -1727,7 +1726,7 @@ public class AssistWorkspaceTests : IDisposable
 
     /// <summary>
     /// #479: hiding a page rebuilds the preview, as publishing one does, so an
-    /// outside assistant's "unpublished" is not said over a preview that still
+    /// outside assistant's "is now hidden" is not said over a preview that still
     /// shows the page. It used to return before the build.
     /// </summary>
     [Fact]
@@ -1741,8 +1740,8 @@ public class AssistWorkspaceTests : IDisposable
         Assert.True(result.Succeeded);
         Assert.Equal(new[] { "preview" }, _launcher.Runs.Select(r => r.Launcher));
         Assert.Equal(new[] { "ICS3U", "1", "--build-only", "--non-interactive" }, _launcher.Runs[0].Arguments);
-        Assert.Contains("rebuilt the preview", result.Message);
-        Assert.StartsWith("Unpublished", result.Message);
+        // Ruling 132's "now hidden", so the preview has a sentence of its own.
+        Assert.Equal("“Unit 2, Day 3” is now hidden. Rebuilt the preview of ICS3U Section 1.", result.Message);
     }
 
     /// <summary>

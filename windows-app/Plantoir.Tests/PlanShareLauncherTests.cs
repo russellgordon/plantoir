@@ -115,7 +115,7 @@ public sealed class PlanShareLauncherTests : IDisposable
             "$env:LOCALAPPDATA = " + Quoted(_root) + "\n" +
             "$env:PLANTOIR_SCRIPTS_DIR = " + Quoted(_root) + "\n" +
             "function Enter-NativeRuntime { return " + Quoted(stub) + " }\n" +
-            "function Assert-CanAsk($question, $what) { if ($NON_INTERACTIVE) { exit 3 } }\n";
+            "function Assert-CanAsk($id, $question, $what, $facts) { if ($NON_INTERACTIVE) { exit 3 } }\n";
         return Run(prelude + Block("Deploy flags") + "\n" + Block("Plan credential") + "\n" + Block("Plan share run"),
                    "SNC2D --plans --year 2026 " + flags);
     }
@@ -309,6 +309,42 @@ public sealed class PlanShareLauncherTests : IDisposable
 
         Assert.Equal(1, exit);
         Assert.Equal(passwordKept, File.Exists(_secret));
+    }
+
+    /// <summary>
+    /// <c>modeCases</c>: whether a share is protected, from what the year's
+    /// marker asked for and the flag given, read from what deploy.ps1 hands to
+    /// share_plan.py. A password is saved throughout, so none is asked for.
+    /// </summary>
+    [Fact]
+    public void AShareIsProtectedWhenTheContractSays()
+    {
+        JsonArray cases = ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!["modeCases"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 7, $"only {cases.Count} cases");
+        foreach (JsonNode? row in cases)
+        {
+            string name = row!.ToJsonString();
+            File.Delete(_arguments);
+            File.Delete(_marker);
+            File.WriteAllText(_secret, "planner:password");
+            if (row["marker"] is { } asked)
+            {
+                // "protected" stays false: what was asked for decides, proved or not.
+                var marker = new JsonObject
+                {
+                    ["address"] = "https://x.pages.dev/", ["asked"] = asked.GetValue<bool>() ? "protected" : "open", ["protected"] = false,
+                };
+                File.WriteAllText(_marker, marker.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            }
+
+            var (exit, output) = RunShare(row["flag"]?.ToString() ?? "", "exit /b 0");
+
+            Assert.True(exit == 0, name + ": " + output);
+            string[] handedOver = Assert.Single(File.ReadAllLines(_arguments)).Split(' ');
+            bool isProtected = row["protected"]!.GetValue<bool>();
+            Assert.True(isProtected == handedOver.Contains("--protect"), name + ": " + string.Join(' ', handedOver));
+            Assert.True(isProtected == handedOver.Contains("--credential-file"), name + ": " + string.Join(' ', handedOver));
+        }
     }
 
     [Fact]

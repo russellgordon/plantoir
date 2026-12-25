@@ -238,7 +238,7 @@ reads the csproj and follows it). A Debug build checks no feed
 (`AppUpdates.FeedFor(developmentBuild)` is null), so it offers, refuses and
 records no update. `publish.ps1` names the installer and zip from it.
 `windows_feed.version_refusal` returns nothing at 2.0.0 on the committed
-files, and `website/test_windows_feed.py` (23) and `test_build_data.py` (66,
+files, and `website/test_windows_feed.py` (23) and `test_build_data.py` (79,
 3 skipped as the Mac's) pass. One reader had to change: the named-gap
 ledger's test compared every entry with `<Version>`, which at 2.0.0 turned all
 116 entries owed by v2.0.0 red the day the number moved. It now compares with
@@ -306,7 +306,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
 
 1. **Everything merged and green?** Both sides on `main`; `dotnet test` passes
    in `windows-app/`; the mac unit suite passes, and so does a Release build
-   with Xcode 26.6 (the checklist's step 2 has the command, #744). **Then open
+   with Xcode 27.2 (the checklist's step 2 has the command, #744). **Then open
    `windows-app/Plantoir.Tests/NamedGapLedger.cs`** — green can carry named
    gaps, and step 2 says what to check in it. Then **actually publish a
    section from an app** — see step 2 for why that is not optional. And
@@ -377,12 +377,14 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    from that exact installer, and commit it** ("The update feed (Windows)",
    below) — the `cut-release` skill does not do this for you, and a Windows
    release whose feed was not rebuilt is one no installed copy is offered.
-4. **Build the signed & notarized macOS bundle**, with **Xcode 26.6**:
-   `cd mac-app; DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer ./publish.sh -Sign`. Output lands in `mac-app/dist/Plantoir-macOS.dmg`.
-   `xcodebuild` otherwise uses whatever `xcode-select` points at, which on this
-   Mac is 27.0 — so name the Xcode, and check the `Xcode:` line `publish.sh`
-   prints in its step 3 says 26.6 before notarization starts (#613; why 26.6
-   and not 27: `documentation/09-mac-app.md` → "Building with two Xcodes").
+4. **Build the signed & notarized macOS bundle**, with **Xcode 27.2**:
+   `cd mac-app; ./publish.sh -Sign`. Output lands in `mac-app/dist/Plantoir-macOS.dmg`.
+   27.2 is the one Xcode on this Mac (`/Applications/Xcode.app`), and
+   `xcode-select` points at it. Check that the `Xcode:` line `publish.sh`
+   prints in its step 3 says 27.2 before notarization starts (#745;
+   `documentation/09-mac-app.md` → "Which Xcode builds Plantoir (#745)").
+   **2.0.0 is not cut until a candidate built with 27.2 has been fully tested
+   on macOS 27** (Russell, 2026-11-18, #745; checklist step 4).
    Since #204 it also signs the updater inside the app item by item and REFUSES
    a bundle whose updater is not on the app's own team, before notarization.
    Since #312 it also fetches and signs the website builder's helper programs
@@ -411,6 +413,13 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    decision, `waiting_on` in shots.json — read that issue first).
    `build.py --deploy` refuses without them, and it runs AFTER the release is
    public — checklist step 4a says what that would leave behind.
+   **Help must be finished too (#840):** `--deploy` also builds Help's release
+   form into `site/help/` and refuses while Help has a stub, a placeholder
+   picture or a name with no Windows words — on a cut for ONE platform as
+   well, since the site carries both computers' Help. Run `python3
+   help/build_help.py --release-web <a scratch folder>` here; it must succeed
+   before the tag. `build.py --check` prints a "Help is not finished: N
+   things stop a deploy" note while it would not.
    **Before step 5, when the release changes what a teacher sees:** build the UI/UX
    review page and take Russell through it (the `ui-review` skill,
    `.claude/skills/ui-review/SKILL.md`). Standing practice since v2.0.0: it found two
@@ -479,12 +488,12 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    Russell is at the keyboard: the crawl starts the app binary headless,
    measured on 2026-11-13 not to become an application or take the front,
    but what took his key window that day is still unknown. **And a
-   Release build of the mac app with Xcode 26.6, before anything is merged
-   for the cut** — `cd mac-app; DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer xcodebuild -project Plantoir.xcodeproj -scheme Plantoir -configuration Release -derivedDataPath ~/Library/Developer/Xcode/DerivedData/Plantoir-euwbmkpykeyuztbpzedmiptcsqsg build`
-   must end `** BUILD SUCCEEDED **` (about 90 s): the suite and every other
-   gate build with `xcode-select`'s Xcode 27, which type-checks what 26.6
-   gives up on, so v1.9.1's `publish.sh -Sign` was the first build to fail
-   (#744; `documentation/09-mac-app.md` → "Building with two Xcodes").
+   Release build of the mac app with Xcode 27.2, before anything is merged
+   for the cut** — `cd mac-app; xcodebuild -project Plantoir.xcodeproj -scheme Plantoir -configuration Release -derivedDataPath ~/Library/Developer/Xcode/DerivedData/Plantoir-euwbmkpykeyuztbpzedmiptcsqsg build`
+   must end `** BUILD SUCCEEDED **` (about 90 s): the suite builds Debug, so
+   without this `publish.sh -Sign` is the first Release build of the cut, and
+   v1.9.1's failed there (#744; `documentation/09-mac-app.md` → "Which Xcode
+   builds Plantoir (#745)").
 
    > **Check the TOTALS line before calling it green**, or use
    > `.\run-tests.ps1`, which reads it for you. `dotnet test` exits 1 for a
@@ -622,9 +631,11 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > the course's plans shared for school year 2099 open, protected, again
    > with no flag, with a new password and open again, each fetched back
    > (the left-out answer key must answer 404), then Stop Sharing. It makes
-   > one Cloudflare project and deletes it, and it is skipped, not failed,
-   > when the test folder already keeps a username and password for that
-   > course's plans, which it never reads.
+   > one Cloudflare project and deletes it. It is skipped when the test
+   > folder already keeps a username and password for that course's plans,
+   > which it never reads. **A run that skipped it is not a pass**: the last
+   > line of the Result block must read `SHARING LEG: RAN`, and a run that
+   > ends `SHARING LEG: DID NOT RUN (why)` exits 1, on both platforms.
    >
    > **On Windows, run it from the checkout being released, and once with
    > `-FirstPublish`** (#630, #623). It mirrors that checkout's launchers and
@@ -777,18 +788,25 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
      app code running THIS version's installer, so it is the one thing no
      test of the new app can stand in for.
 
-4. **Build the signed macOS bundle**, with **Xcode 26.6** — the release
-   Xcode until a deliberate piece moves it (#613):
+4. **Build the signed macOS bundle**, with **Xcode 27.2** — the release
+   Xcode since #745, and the only one installed:
 
-       DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer ./publish.sh -Sign
+       ./publish.sh -Sign
 
-   Name the Xcode every time: `xcodebuild` otherwise uses whatever
-   `xcode-select` points at, and on this Mac that has been 27.0 since
-   2026-10-13. `publish.sh` prints `Xcode: …` in its step 3, with the folder
-   it came from; check it says 26.6 before notarization starts. A new SDK
-   changes behaviour on the newest macOS through linked-on-or-after checks,
-   which nobody here can see from a macOS 26 Mac, so moving to 27 is its own
-   piece (`documentation/09-mac-app.md` → "Building with two Xcodes (#613)").
+   `publish.sh` prints `Xcode: …` in its step 3, with the folder it came
+   from; check it says 27.2 before notarization starts. If a second Xcode is
+   ever installed, name the release one:
+   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./publish.sh -Sign`.
+
+   **Look at a candidate on macOS 27 before the cut.** A new SDK changes
+   behaviour on the newest macOS through linked-on-or-after checks, which
+   nobody can see from a macOS 26 Mac. Russell ruled on 2026-11-18 (#745)
+   that Plantoir built with 27.2 is fully tested on macOS 27 before v2.0.0
+   ships: on the macOS 27 boot volume, since a guest may draw translucent
+   surfaces differently (a first pass in the macOS 27.2 guest is fine). Look
+   at the sidebar, toolbar, sheets, web view, printing, the assistant window,
+   and Check for Updates… from the last release, which 26.6 built
+   (`documentation/09-mac-app.md` → "Which Xcode builds Plantoir (#745)").
 
    One-time tooling on the Mac:
    - Developer ID Application certificate installed in Keychain Access
@@ -805,8 +823,21 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    then the app; refuses unless every updater item and the app are on the
    app's own team with the runtime (`release/check-signatures.sh` —
    `codesign --verify --deep --strict` cannot see a helper left ad-hoc); then
-   creates a drag-and-drop DMG, signs the DMG, notarizes with Apple, staples the ticket,
-   and verifies Gatekeeper acceptance.
+   notarizes the app and staples its ticket to it (#970), creates a
+   drag-and-drop DMG from the stapled app, signs the DMG, notarizes and
+   staples it too (`release/notarize-and-staple.sh`, both times), opens the
+   finished DMG and refuses it unless the app inside carries a valid ticket of
+   its own (`release/check-stapled-image.sh`), and verifies Gatekeeper
+   acceptance. Two notarizations, so two uploads and two waits. A step that
+   fails stops the script and says which; run it again from the start. Only a
+   run that finished leaves `dist/Plantoir-macOS.dmg`: the last run's image is
+   renamed `…-PREVIOUS.dmg` at the start, and one that failed `…-REFUSED.dmg`.
+
+   **Once per release, prove it with no network (#970):** in a clean macOS
+   guest, download the DMG, turn the guest's network off, mount the image with
+   `hdiutil attach` (the way the one refused open was mounted), copy Plantoir
+   out and open it. `spctl -a -vv` on the copy must say
+   `source=Notarized Developer ID`.
 
    **Before the first `-Sign` of a cut, run the two release test files** —
    `python3 mac-app/release/test_release_signing.py` and
@@ -834,7 +865,13 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    any awaiting-capture note — there must be none, except one ending
    "waiting on #<n>", which marks a shot `waiting_on` an issue and is let
    through by `--deploy` (read the issue: v1.4.0 shipped with #367 open for
-   schedule and how-i-teach); and dry-run the refusal
+   schedule and how-i-teach); run `python3 help/build_help.py --release-web
+   <a scratch folder>`, which must succeed before the tag, because step 6's
+   `--deploy` builds that same release form of Help into `site/help/` and
+   refuses while it has a stub, a placeholder picture or a name with no
+   Windows words (#840; a cut for one platform too, since the site carries
+   both computers' Help; `build.py --check` shows a "Help is not finished"
+   note with the count while it would refuse); and dry-run the refusal
    with the new version, from `website/`: `python3 -c 'import json,build;
    s=json.load(open("site.json")); s["version"]="<version>";
    print(build.release_readiness_refusal(s, json.load(open("shots.json"))))'`
@@ -1244,11 +1281,11 @@ Spotlight's list.
 | Step | Tag | What |
 |---|---|---|
 | R0 | LOCAL | Record Russell's app: `defaults read /Applications/Plantoir.app/Contents/Info.plist CFBundleShortVersionString` and `CFBundleVersion`, and `codesign -dvvv /Applications/Plantoir.app 2>&1 \| grep CDHash=` — written down, for C3. Also written down: `defaults read ca.russellgordon.Plantoir 2>/dev/null \| grep -c '"\?SU'` (0 on 1.3.1, which has no updater), `mdfind "kMDItemCFBundleIdentifier == 'ca.russellgordon.Plantoir'"` (his copies today), and `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock docker ps --format '{{.Names}} {{.Ports}}'` (the ports his containers hold). Russell creates a standard account of his choosing and writes its short name down here as `<account>` (this run: `plantoir`); C2 and C3 use that name. |
-| R1 | IDENTITY | In Russell's account, on the issue branch, with the release Xcode named as step 4 names it: `DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer ./publish.sh -Sign --rehearsal-feed https://plantoir.app/updates/rehearsal-204/macos.xml` → build **A** (version `<v>-rehearsal.<build>`, `dist/Plantoir-macOS-REHEARSAL.dmg`; keep a copy as A). Record build, size, SHA-256, the notarization id, and the `Xcode:` line publish.sh printed in its step 3 (it must say 26.6, #613). **The positive team check, and must-fail (b):** the run passing `check-signatures.sh` is the first. Then, BEFORE R2 (whose `publish.sh` run `rm -rf`s `mac-app/build/`): `ditto mac-app/build/Plantoir.app /tmp/r1b/Plantoir.app`, and with `ID` the identity publish.sh printed: `codesign --force --sign - --options runtime /tmp/r1b/Plantoir.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate`; `codesign --force --timestamp --options runtime --sign "$ID" /tmp/r1b/Plantoir.app/Contents/Frameworks/Sparkle.framework`; `codesign --force --timestamp --options runtime --entitlements mac-app/QuartzTeachers/QuartzTeachers.entitlements --sign "$ID" /tmp/r1b/Plantoir.app`; then `mac-app/release/check-signatures.sh /tmp/r1b/Plantoir.app` must exit 1 naming `Autoupdate` twice (WRONG TEAM and NO SECURE TIMESTAMP) and nothing else. Delete `/tmp/r1b` after. |
+| R1 | IDENTITY | In Russell's account, on the issue branch, with the release Xcode (step 4): `./publish.sh -Sign --rehearsal-feed https://plantoir.app/updates/rehearsal-204/macos.xml` → build **A** (version `<v>-rehearsal.<build>`, `dist/Plantoir-macOS-REHEARSAL.dmg`; keep a copy as A). Record build, size, SHA-256, the two notarization ids (the app's, then the image's, #970), and the `Xcode:` line publish.sh printed in its step 3 (it must say 27.2, #745). **The positive team check, and must-fail (b):** the run passing `check-signatures.sh` is the first. Then, BEFORE R2 (whose `publish.sh` run `rm -rf`s `mac-app/build/`): `ditto mac-app/build/Plantoir.app /tmp/r1b/Plantoir.app`, and with `ID` the identity publish.sh printed: `codesign --force --sign - --options runtime /tmp/r1b/Plantoir.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate`; `codesign --force --timestamp --options runtime --sign "$ID" /tmp/r1b/Plantoir.app/Contents/Frameworks/Sparkle.framework`; `codesign --force --timestamp --options runtime --entitlements mac-app/QuartzTeachers/QuartzTeachers.entitlements --sign "$ID" /tmp/r1b/Plantoir.app`; then `mac-app/release/check-signatures.sh /tmp/r1b/Plantoir.app` must exit 1 naming `Autoupdate` twice (WRONG TEAM and NO SECURE TIMESTAMP) and nothing else. Delete `/tmp/r1b` after. |
 | R2 | IDENTITY | One commit later, build **B** the same way. Then `rm -rf mac-app/build` so no Release build is left registered with Launch Services in his account. |
 | R3 | IDENTITY | Twice, A first then B: `python3 website/update_feed.py macos --version <A's or B's own version, the "-rehearsal.<build>" string> --dmg <that DMG> --notes <a short notes file> --rehearsal website/updates/rehearsal-204/macos.xml --download-prefix https://github.com/russellgordon/plantoir/releases/download/v<v>-rehearsal-204/` — B's run with `--required-warning` and a fake warning in its notes, so the feed holds both items and both sections of notes. `--version` must be the rehearsal string or the DMG is refused as "built before the version was raised" (which here only means the wrong string was typed). Both items name the same download address, and only B is uploaded: harmless, since A is the version installed and never offered. From the main checkout the Keychain does not ask (Always Allow since 2026-09-29, above); from a worktree it asks twice each run — answer **Allow**. Never committed (`.gitignore`). |
 | R4 | OUTWARD | `gh release create v<v>-rehearsal-204 --prerelease --target <the issue branch's commit> -R russellgordon/plantoir` with B's DMG (`Plantoir-macOS-REHEARSAL.dmg`). `--target` keeps the tag off `main`. Then V9. |
-| R5 | OUTWARD | From a worktree at `origin/main`: `python3 website/build.py`, drop the rehearsal feed into `site/updates/rehearsal-204/macos.xml` (not committed), `python3 website/netlify_deploy.py`; `curl` it back, SHA-256 equal. |
+| R5 | OUTWARD | From a worktree at `origin/main`: `python3 website/build.py` (first `python3 help/build_help.py --release-web <a scratch folder>` must succeed: a plain build puts the developer's form of Help, stubs and placeholder pictures included, into `site/help/`, and `netlify_deploy.py` run directly passes no gate, #840), drop the rehearsal feed into `site/updates/rehearsal-204/macos.xml` (not committed), `python3 website/netlify_deploy.py`; `curl` it back, SHA-256 equal. |
 | R6 | LOCAL | Russell, in his account: `sudo mkdir "/Applications/Plantoir Rehearsal"` and `sudo ditto <A>/Plantoir.app "/Applications/Plantoir Rehearsal/Plantoir.app"`. From now until C2, Russell opens Plantoir in his own account only from his Dock — never Spotlight, Launchpad or a notification. Then, logged in as the rehearsal account: open it from THAT path (never by name), let the first run finish (above), and make a scratch working folder `~/rehearsal-work` with the example course (the wizard's EXC2O). |
 | V1 | LOCAL | Check for Updates…: B offered as important — no Skip, no Remind Me Later — B's notes shown and A's hidden (screenshot). Trail: `update found`. |
 | V2 | LOCAL | **The administrator prompt comes at "Install Update"**, while the update is being extracted and before "Ready to Install" (the review's L5; `SPUCoreBasedUpdateDriver.m` :235 → `SPUInstallerDriver.m` :468-484). Press Install Update and **cancel** the prompt → our `needsAdministrator…` notice, trail `update stopped` [4007]. Check again, start a preview BUILD of EXC2O section 1 — confirm the page that appears is EXC2O's, not one of Russell's courses (the port note above) — press Install Update and give the password → Ready to Install → Install and Relaunch while the preview is still building → our held notice naming the preview build; the menu item brings it back; when the preview answers, Plantoir restarts by itself as B. Trail: `update answered`, `update held…`, `update installing … now that it is no longer …`, then `app updated … by its own updater`. |
@@ -1271,7 +1308,7 @@ Sparkle's own validation, is the evidence).
 
 ## Bundle format
 
-- **macOS**: A styled drag-and-drop disk image (`Plantoir-macOS.dmg`) containing `Plantoir.app` and an `/Applications` shortcut. The DMG is code-signed, notarized by Apple, and stapled with its ticket for offline Gatekeeper verification.
+- **macOS**: A styled drag-and-drop disk image (`Plantoir-macOS.dmg`) containing `Plantoir.app` and an `/Applications` shortcut. The app and the DMG are each code-signed, notarized by Apple, and stapled with a ticket of their own for offline Gatekeeper verification (#970).
 - **Windows**: An Inno Setup installer (`PlantoirSetup.exe`) configured for `PrivilegesRequired=lowest` (per-user installation to `%LOCALAPPDATA%\Programs\Plantoir`, requiring zero administrator rights). A portable zip (`Plantoir-win-x64.zip`) is also emitted.
 
 ## Brand images
@@ -1325,8 +1362,9 @@ Two things worth knowing about the card in particular:
   card can keep appearing in link previews for a while after deploy.
 
 The two greens are not interchangeable and both appear on the card:
-`--green-deep` (#2D6620) sets the wordmark, `--green` (#3E8C26) sets the
-rule, the link, and the mark itself. The mark reads #3E8D26 rather than
+`--green-deep` (#0F4A27) sets the wordmark, `--green` (#1F7A3A) sets the
+rule and the link. The mark keeps the app icon's own green, on the icon's
+own cream tile, not the site's palette. It reads #3E8D26 rather than
 the pure green in `icon.json` because the layer's translucency blends it
 into the background — a rendering behaviour that cannot be recovered
 from the JSON, so it is pinned as a constant in the script.

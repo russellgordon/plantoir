@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import unittest  # noqa: E402
 
-from helpers import Fixture, REPO, run_build, run_page_search, write_webp  # noqa: E402
+from helpers import Fixture, REPO, fill_every_windows_word, run_build, run_page_search, write_webp  # noqa: E402
 
 FIXTURE_IDS = ["first-steps", "second-look", "send-section", "python-page", "helper-page"]
 
@@ -47,24 +47,7 @@ class WindowsFormTests(unittest.TestCase):
         return output
 
     def fill_every_windows_word(self) -> None:
-        """Fills the fixture's Windows columns, and writes its stub and
-        the Windows run its one {{mac}} run lacks."""
-        self.fixture.replace("help/pages/first-steps.md", "{{/mac}}\n", "{{/mac}}\n\n{{windows}}\nWords for the PC only.\n{{/windows}}\n")
-        menus = json.loads(self.fixture.read("help/menu-paths.json"))
-        for menu_id in menus["entries"]:
-            menus["entries"][menu_id]["windows"] = "File ▸ " + menu_id
-            menus["entries"][menu_id]["windowsKey"] = "Ctrl+Y"
-        self.fixture.write("help/menu-paths.json", json.dumps(menus, ensure_ascii=False))
-        controls = json.loads(self.fixture.read("help/controls.json"))
-        words: str = ""
-        for control_id in controls["entries"]:
-            controls["entries"][control_id]["windows"] = {"label": "Windows " + control_id, "file": self.WORDS}
-            words += 'public const string Word = "Windows ' + control_id + '";\n'
-        self.fixture.write(self.WORDS, words)
-        for key_id in controls.get("keys", {}):
-            controls["keys"][key_id]["windows"] = "Ctrl+K"
-        self.fixture.write("help/controls.json", json.dumps(controls, ensure_ascii=False))
-        self.fixture.page("second-look", "Look at the {{machine}}.\n")
+        fill_every_windows_word(self.fixture)
 
     def test_the_folder_holds_every_page_its_list_and_the_search(self) -> None:
         folder = self.build()
@@ -98,6 +81,37 @@ class WindowsFormTests(unittest.TestCase):
         code, output = self.fixture.run("--web", str(self.fixture.out))
         self.assertEqual(code, 0, output)
         self.assertIn("On this Mac.", (self.fixture.out / "second-look.html").read_text(encoding="utf-8"))
+
+    def test_one_page_says_dialog_on_a_pc_and_sheet_on_a_mac(self) -> None:
+        """Ruling 222.17: one text, both forms. A Google Sheet is a product's
+        name and is a Google Sheet on both."""
+        tone = json.loads(self.fixture.read("help/tone.json"))
+        tone["exemptions"].append({"phrase": "Google Sheet", "pages": ["second-look"], "why": "A product's name."})
+        self.fixture.write("help/tone.json", json.dumps(tone, ensure_ascii=False))
+        self.fixture.page(
+            "second-look",
+            "A {{sheet}} opens. Name a Google Sheet in it. Both {{sheets}} close.\n\n"
+            "{{mac}}\nThe sheet slides down.\n{{/mac}}\n\n"
+            "{{windows}}\nThe dialog has a Close button, and the {{sheet}} stays in front.\n{{/windows}}\n",
+        )
+        self.fixture.replace("help/pages/first-steps.md", "alt: The fixture window with", "alt: The {{sheet}}, with its two buttons, over")
+        self.fixture.replace("help/pages/second-look.md", "description: A fixture page.", "description: What the {{sheet}} asks.")
+        # (The Windows form shows no picture, so no alt line: the web copy's is read below.)
+        shown = self.shown("second-look")
+        self.assertIn("A dialog opens. Name a Google Sheet in it. Both dialogs close.", shown)
+        self.assertIn("The dialog has a Close button, and the dialog stays in front.", shown)
+        self.assertIn('content="What the dialog asks."', shown)
+        self.assertNotIn("Google dialog", shown)
+        self.assertNotIn("{{sheet", shown)
+        self.assertNotRegex(shown, r"\bsheets?\b")
+        # A Mac's Help, from the same text.
+        code, output = self.fixture.run("--web", str(self.fixture.out))
+        self.assertEqual(code, 0, output)
+        web = (self.fixture.out / "second-look.html").read_text(encoding="utf-8")
+        self.assertIn("A sheet opens. Name a Google Sheet in it. Both sheets close.", web)
+        self.assertIn("The sheet slides down.", web)
+        self.assertIn("The sheet, with its two buttons, over", (self.fixture.out / "first-steps.html").read_text(encoding="utf-8"))
+        self.assertIn("What the sheet asks.", web)
 
     def test_a_steps_number_counts_what_the_pc_shows(self) -> None:
         self.fixture.page(
@@ -191,14 +205,25 @@ class WindowsFormTests(unittest.TestCase):
             "help/pages/second-look.md:8", self.refused_at_a_release(),
         )
 
-    def test_a_gap_in_the_windows_form_never_stops_the_mac_or_the_web(self) -> None:
+    def test_a_gap_in_the_windows_form_never_stops_the_mac_or_a_developers_web_copy(self) -> None:
         self.fixture.page("second-look", "Choose {{menu:preview}}.\n")
         code, output = self.fixture.run("--check")
         self.assertEqual(code, 0, output)
         self.assertNotIn("{{menu:preview}} has no Windows path", output)
         self.assertIn("things to finish before a release", output)
-        _code, output = self.fixture.run("--release-web", str(self.fixture.out))
+        code, output = self.fixture.run("--web", str(self.fixture.out))
+        self.assertEqual(code, 0, output)
         self.assertNotIn("has no Windows", output)
+        self.assertIn("The PC pages of the web copy:", output)
+
+    def test_a_gap_stops_the_web_copy_going_live_since_it_holds_the_pc_pages(self) -> None:
+        # #840, the Mac and PC switch: the website shows Windows' form of each
+        # page, so a name with no Windows words would go live empty.
+        self.fixture.page("second-look", "Choose {{menu:preview}}.\n")
+        code, output = self.fixture.run("--release-web", str(self.fixture.out))
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("the PC pages: {{menu:preview}} has no Windows path yet", output)
+        self.assertFalse(self.fixture.out.exists())
 
     def test_a_release_refuses_a_stub_and_the_macs_words(self) -> None:
         self.assertIn("second-look is still a stub", self.refused_at_a_release())
@@ -413,6 +438,80 @@ class RealWindowsHelpTests(unittest.TestCase):
         self.assertIn('<b class="menu">File ▸ Settings…</b>', text)
         self.assertNotIn("Plantoir ▸ ", text)
         self.assertIn("<kbd>Ctrl+Shift+D</kbd>", text)
+
+
+class RealSheetWordTests(unittest.TestCase):
+    """Ruling 222.17, on the real help/: a PC's Help says dialog everywhere
+    and a Mac's says sheet, from one text."""
+
+    APP_WORDS = re.compile(r'<span class="say">.*?</span>|<b class="(?:control|menu)">.*?</b>', re.DOTALL)
+    WINDOWS_RUN = re.compile(r'<div data-platform="windows">.*?<!--/windows--></div>', re.DOTALL)
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temporary = tempfile.mkdtemp(prefix="plantoir-help-sheet-")
+        cls.windows = Path(cls.temporary) / "Help"
+        cls.web = Path(cls.temporary) / "web"
+        cls.windows_code, cls.windows_output = run_build(["--windows", str(cls.windows)])
+        cls.web_code, cls.web_output = run_build(["--web", str(cls.web)])
+        tone = json.loads((REPO / "help" / "tone.json").read_text(encoding="utf-8"))
+        cls.other_sheets = {}
+        for entry in tone["exemptions"]:
+            if re.search(r"\bsheets?\b", entry["phrase"], re.IGNORECASE) is not None:
+                for page_id in entry["pages"]:
+                    cls.other_sheets.setdefault(page_id, []).append(entry["phrase"])
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.temporary)
+
+    def prose(self, path: Path, without_windows_runs: bool = False) -> str:
+        """What the page itself says: its <main>, without the app's own
+        sentences and labels, and without its tags."""
+        text: str = path.read_text(encoding="utf-8")
+        text = text[text.find("<main>"):text.find("</main>")]
+        if without_windows_runs:
+            text = self.WINDOWS_RUN.sub(" ", text)
+        text = self.APP_WORDS.sub(" ", text)
+        text = re.sub(r"<[^>]+>", " ", text)
+        return " ".join(html.unescape(text).split())
+
+    def test_no_page_of_a_pcs_help_says_sheet_for_a_dialog(self) -> None:
+        self.assertEqual(self.windows_code, 0, self.windows_output)
+        read: int = 0
+        for path in sorted(self.windows.glob("*.html")):
+            prose: str = self.prose(path)
+            for phrase in sorted(self.other_sheets.get(path.stem, []), key=len, reverse=True):
+                prose = prose.replace(phrase, " ")
+            found = re.search(r".{0,60}\bsheets?\b.{0,30}", prose, re.IGNORECASE)
+            self.assertIsNone(found, path.name + ": " + (found.group(0) if found is not None else ""))
+            read += 1
+        self.assertGreater(read, 80)
+
+    def test_a_pc_reads_dialog_where_a_mac_reads_sheet(self) -> None:
+        sentence: str = "A {word} opens, titled with the name of the course you are copying from."
+        self.assertIn(sentence.format(word="dialog"), self.prose(self.windows / "copy-a-page.html"))
+        self.assertEqual(self.web_code, 0, self.web_output)
+        self.assertIn(sentence.format(word="sheet"), self.prose(self.web / "copy-a-page.html"))
+
+    def test_a_google_sheet_is_a_google_sheet_on_a_pc(self) -> None:
+        prose: str = self.prose(self.windows / "class-dates.html")
+        self.assertIn("The Google Sheet must be shared.", prose)
+        self.assertIn("In Google Sheets, choose Share", prose)
+        self.assertNotIn("Google dialog", prose)
+        self.assertNotIn("Google Dialog", prose)
+        self.assertIn("When the dialog opens by itself", prose)
+
+    def test_no_page_of_a_macs_help_says_dialog(self) -> None:
+        self.assertEqual(self.web_code, 0, self.web_output)
+        read: int = 0
+        for path in sorted(self.web.glob("*.html")):
+            prose: str = self.prose(path, without_windows_runs=True)
+            found = re.search(r".{0,60}\bdialogs?\b.{0,30}", prose, re.IGNORECASE)
+            self.assertIsNone(found, path.name + ": " + (found.group(0) if found is not None else ""))
+            read += 1
+        self.assertGreater(read, 80)
+        self.assertIn("It is never a sheet.", self.prose(self.web / "synced-folder.html", without_windows_runs=True))
 
 
 if __name__ == "__main__":

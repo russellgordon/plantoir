@@ -18,6 +18,7 @@ final class AlertLookTests: XCTestCase {
 
         let id: String
         let says: String
+        let saysForAClub: String?
         let couldBeLost: String?
         let isCritical: Bool
         let ruled: String?
@@ -47,12 +48,12 @@ final class AlertLookTests: XCTestCase {
 
     static func rows() throws -> [Row] {
         let table: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["problemMessages"])
-        let messages: [[String: Any]] = try XCTUnwrap(table["messages"] as? [[String: Any]])
         var rows: [Row] = []
-        for message in messages {
+        for message in try XCTUnwrap(table["messages"] as? [[String: Any]]) {
             rows.append(Row(
                 id: try XCTUnwrap(message["id"] as? String),
                 says: try XCTUnwrap(message["says"] as? String),
+                saysForAClub: message["saysForAClub"] as? String,
                 couldBeLost: message["couldBeLost"] as? String,
                 isCritical: try XCTUnwrap(message["critical"] as? Bool),
                 ruled: message["ruled"] as? String
@@ -343,16 +344,19 @@ final class AlertLookTests: XCTestCase {
     /// The two titles Windows shares are the table's words (ruling 220.16).
     func testTheTwoSharedTitlesAreTheTables() throws {
         var says: [String: String] = [:]
+        var saysForAClub: [String: String] = [:]
         for row in try AlertLookTests.rows() {
             says[row.id] = row.says
+            saysForAClub[row.id] = row.saysForAClub
         }
         XCTAssertEqual(CourseRenamer.couldNotRenameTitle, says["couldNotRename"])
+        XCTAssertEqual(saysForAClub, ["couldNotRename": CourseRenamer.couldNotRenameClubTitle])
         XCTAssertEqual(ProblemReportPresenter.nothingToReportYetTitle, says["nothingToReportYet"])
         XCTAssertEqual(ProblemReportPresenter.couldNotBeSavedTitle, says["reportCouldNotBeSaved"])
         let sidebar: String = try String(
             contentsOf: AlertLookTests.appFolder().appendingPathComponent("Views/SidebarView.swift"), encoding: .utf8
         )
-        XCTAssertTrue(sidebar.contains(".alert(CourseRenamer.couldNotRenameTitle, "))
+        XCTAssertTrue(sidebar.contains(".alert(workspace.renameProblem?.title ?? \"\", "))
         let report: String = try String(
             contentsOf: AlertLookTests.appFolder().appendingPathComponent("App/ProblemReportCommands.swift"), encoding: .utf8
         )
@@ -462,6 +466,7 @@ final class AlertLookTests: XCTestCase {
             } else if ["couldNotRename", "nothingToReportYet", "reportCouldNotBeSaved"].contains(row.id) {
                 titles[row.id] = row.says
             }
+            titles[row.id + "ForAClub"] = row.saysForAClub
         }
         for group in ["afterRenamingACourse", "titlesOnWindowsAlone"] {
             for (key, value) in try WorkLeaseLivenessTests.sharedRules(["problemMessages", group]) where key != "note" {

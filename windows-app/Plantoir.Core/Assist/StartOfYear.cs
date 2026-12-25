@@ -252,8 +252,6 @@ public static class StartOfYearWording
     public const string TakeThisBack = "To take this back, choose Edit > Undo. After that, the backup of {course} made {when} is the way back.";
     public const string ChangedSinceShown = "The section changed after this list was made, so nothing was changed. This is the list as it stands now.";
     public const string DeployUnderWay = "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.";
-    public const string BackupFailed = "Plantoir could not save a copy of {course} first, so nothing was changed.";
-    public const string WriteFailed = "Plantoir could not finish hiding the pages. The backup “{backup}” holds the course as it was before you pressed the button.";
     public const string NoFirstClass = "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed.";
 
     /// <summary>
@@ -264,11 +262,6 @@ public static class StartOfYearWording
     public static string FinishedText(string message, string backupName) =>
         message + "\n\n" + Fill(TakeThisBack,
             ("course", Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(backupName).Code), ("when", backupName));
-    /// <summary>Go stopped part way (#899 W8c-2a, the mac's restore offer): what the sheet says, then <see cref="RestoreOffer"/>.</summary>
-    public const string StoppedPartWay = "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.";
-    public const string RestoreOffer = "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup of {course} made {when}. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.";
-    public const string LeaveAsItIsButton = "Leave As It Is";
-    public const string RestoreCourseButton = "Restore Course";
     /// <summary>The sheet's wheel while Go runs, spoken to a screen reader (#912 D, the mac's pm-2; Russell's round 9). Nothing draws it.</summary>
     public const string Wheel = "Getting ready for the start of the year";
 
@@ -285,10 +278,8 @@ public static class StartOfYearWording
         ["publishingFromNowOn"] = PublishingFromNowOn, ["alreadyTaught"] = AlreadyTaughtTemplate,
         ["scheduledDeploy"] = ScheduledDeployTemplate, ["firstClassIsHidden"] = FirstClassIsHiddenTemplate,
         ["goButton"] = GoButton, ["nothingToDo"] = NothingToDoTemplate, ["done"] = Done, ["takeThisBack"] = TakeThisBack,
-        ["changedSinceShown"] = ChangedSinceShown, ["deployUnderWay"] = DeployUnderWay, ["backupFailed"] = BackupFailed,
-        ["writeFailed"] = WriteFailed, ["noFirstClass"] = NoFirstClass,
-        ["stoppedPartWay"] = StoppedPartWay, ["restoreOffer"] = RestoreOffer,
-        ["leaveAsItIsButton"] = LeaveAsItIsButton, ["restoreCourseButton"] = RestoreCourseButton,
+        ["changedSinceShown"] = ChangedSinceShown, ["deployUnderWay"] = DeployUnderWay,
+        ["noFirstClass"] = NoFirstClass,
         ["wheel"] = Wheel,
     };
 

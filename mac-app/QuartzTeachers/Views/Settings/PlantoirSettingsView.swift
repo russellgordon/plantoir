@@ -118,7 +118,10 @@ enum SettingsPaneHeight {
 
     /// The Settings window's frame above its pane: the title bar with the
     /// pane buttons under it. Measured on the running window on 2026-11-20
-    /// (macOS 26): 648 pt tall around a pane held at 560.
+    /// (macOS 26): 648 pt tall around a pane held at 560. Used only until
+    /// the window is shown: from then on its own is read
+    /// (`titleArea(of:)`), since another macOS may draw it another height
+    /// (#1025).
     static let windowChrome: CGFloat = 88
 
     /// Kept clear above and below the window, so it never meets the menu
@@ -132,13 +135,21 @@ enum SettingsPaneHeight {
     // MARK: - Functions
 
     /// The tallest a pane may be on a screen whose visible area (without
-    /// the menu bar and the Dock) is `visibleHeight` points tall.
-    static func tallest(onScreenShowing visibleHeight: CGFloat) -> CGFloat {
-        let room: CGFloat = visibleHeight - windowChrome - screenMargin * 2
+    /// the menu bar and the Dock) is `visibleHeight` points tall, in a
+    /// window whose title area takes `titleArea` points.
+    static func tallest(onScreenShowing visibleHeight: CGFloat, titleArea: CGFloat = windowChrome) -> CGFloat {
+        let room: CGFloat = visibleHeight - titleArea - screenMargin * 2
         if room < fewest {
             return fewest
         }
         return room
+    }
+
+    /// How much of `window`'s height its title bar and pane buttons take,
+    /// as AppKit has drawn them: its frame less the part they do not cover.
+    @MainActor
+    static func titleArea(of window: NSWindow) -> CGFloat {
+        return window.frame.height - window.contentLayoutRect.height
     }
 
     /// The tallest a pane may be on the shortest of `screens`, for a
@@ -549,13 +560,29 @@ final class SettingsWindowPlacement {
         return SettingsPaneHeight.screen(holding: window.frame, among: areas)?.visibleFrame
     }
 
+    /// The height of the Settings window's title area (#1025). Until the
+    /// window has been shown, SwiftUI may not have put the pane buttons in
+    /// it yet, so it is never taken to be less than the measured number: a
+    /// pane may then open a little short, never too tall. Becoming key and
+    /// every resize work the cap out again.
+    func titleArea() -> CGFloat {
+        guard let window else {
+            return SettingsPaneHeight.windowChrome
+        }
+        let own: CGFloat = SettingsPaneHeight.titleArea(of: window)
+        if hasBeenShown {
+            return own
+        }
+        return max(own, SettingsPaneHeight.windowChrome)
+    }
+
     /// Works the cap out again for the window's screen. Never moves the
     /// window.
     func refreshCap() {
         guard let visible = visibleFrame() else {
             return
         }
-        let cap: CGFloat = SettingsPaneHeight.tallest(onScreenShowing: visible.height)
+        let cap: CGFloat = SettingsPaneHeight.tallest(onScreenShowing: visible.height, titleArea: titleArea())
         if cap != tallest {
             tallest = cap
         }

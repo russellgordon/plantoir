@@ -73,7 +73,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
 
     private const string LinksFile = "Plantoir/Views/LinksChecklistDialog.cs";
     private const string LinksOffer = "public static async Task<string?> OfferAsync(";
-    private const string LinksPress = "private static async Task<(string? Said, SaveThatStopped? Stopped)> PressPublish(";
+    private const string LinksPress = "private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp)> PressPublish(";
     private const string GetReadyFile = "Plantoir/Views/StartOfYearDialog.cs";
     private const string GetReadysGo = "private static string? Go(";
 
@@ -97,7 +97,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync", "decides whether Preview Again is offered; the press refuses"),
         ("AssistWindow.xaml.cs", "Begin", "the assistant's (19a3)"),
         ("CourseSettingsView.xaml.cs", "SayWhatThereIsToDo", "says what a write already made has to say (#986); a change waits for a rename in SettingsAutosave"),
-        ("StartOfYearDialog.cs", "OfferAsync", "Restore Course's press refuses in StartOfYearRestoreOffer"),
     ];
 
     private const string One = "CourseActivity.FolderRenameRefusal(";
@@ -238,22 +237,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
         Assert.Equal(Sentence("ICS3U"), refused.Message);
         Assert.Equal(before, Tree());
         Assert.False(CourseActivity.CourseIsBeingRestored(Folder, "ICS3U"), "the restore's own claim is given back");
-    }
-
-    // 3. Get Ready's Restore Course: refused in the press's own turn, the offer staying open.
-
-    [Fact]
-    public void RestoreCoursesPressIsHeldBackWhileARenameHoldsAndTheOfferStaysOpen()
-    {
-        var backup = new BackupItem("ICS3U", DateTime.Now, Path.Combine(_root, "ICS3U.zip"));
-        var offer = new StartOfYearRestoreOffer(new StartOfYearStoppedPartWay(1, "ICS3U", backup, 0), () => false, Folder);
-        var claim = CourseActivity.BeginFolderRename(Folder, "ICS3U")!;
-
-        Assert.Equal(RestoreCoursePress.HeldBackByARename, offer.RestoreCourseIsPressed());
-        Assert.Equal(Sentence("ICS3U"), offer.HeldBackSentence);
-
-        claim.Dispose();
-        Assert.Equal(RestoreCoursePress.Closes, offer.RestoreCourseIsPressed());
     }
 
     // 4. The acts whose refusal is decided in a view: each asks the one function first.

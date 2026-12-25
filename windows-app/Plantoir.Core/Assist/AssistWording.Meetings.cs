@@ -107,6 +107,8 @@ public static partial class AssistWording
         $"{count} {S(count, "meeting has", "meetings have")} no day of {S(count, "its", "their")} own this year, so {S(count, "it goes", "they all go")} on {day} with the last one, hidden from students. Move, publish or delete {S(count, "it", "them")} when you have decided what to do.";
 
     public static string PublishedTheClassOnForAMeeting(string day) => $"Published the meeting on {day}.";
+    public static string PublishedTheClassesOnForAMeeting(int count, string day) =>
+        count < 2 ? PublishedTheClassOnForAMeeting(day) : $"Published the {count} meetings on {day}.";
 
     public static string ReDatedForAMeeting(int meetings, int pages) =>
         $"Re-dated {meetings} {S(meetings, "meeting", "meetings")} and {pages} {S(pages, "page", "pages")} they use.";

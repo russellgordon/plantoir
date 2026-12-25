@@ -73,14 +73,14 @@ public class DefaultButtonScanTests
         Assert.Contains("PrimaryKind.NotTheDefaultYet", wizard);
     }
 
-    /// <summary>Class Dates reads, then remembers: the main button is enabled by whether dates were read.</summary>
+    /// <summary>Class Dates reads, then remembers: the main button is enabled by whether dates were read and remembering them would change something.</summary>
     [Fact]
     public void ClassDates_RemembersOnlyWhatWasRead()
     {
         string dialog = File.ReadAllText(Path.Combine(AppFolder, "Views", "SectionScheduleDialog.cs"));
         Assert.Contains("\"Remember These Dates\"", dialog);
         Assert.Contains("\"Read the Dates\"", dialog);
-        Assert.Contains("DialogButtons.EnablePrimary(this, read)", dialog);
+        Assert.Contains("DialogButtons.EnablePrimary(this, read && !NothingWouldChange)", dialog);
         Assert.Contains("_routePicker.SelectedIndex == 0 ? ContentDialogButton.None : ContentDialogButton.Secondary", dialog);
     }
 }

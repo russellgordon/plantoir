@@ -2521,7 +2521,11 @@ failed on the first version, and the eighth (stopped after the project was
 made, nothing sent) was already right. No account id and no project id: every call is by name. A reference
 copy of the course renames every year's marker aside
 (`plans-<year>.previous-<moment>.json`), as `releaseSite` does a section's,
-and nothing reads a name of that shape.
+and nothing reads a name of that shape. A `plans-<year>.before` or
+`.before-kept` is the live course's alone and is not in the copy
+(`stopPutsBack.beforeFile.inAReferenceCopy`), and no later try runs for a
+reference course, one copied before that rule included
+(`laterTries.referenceCourses`, #1181).
 
 ### Stop Sharing
 
@@ -4877,6 +4881,29 @@ the note cleared by the second leg. It is cleared only after every destination
 has run, and only when every one succeeded.
 
 ### How it is tested, and the honest limit
+
+**A question carries its name (#1019).** The app sets `PLANTOIR_RUN_BY_APP=1` on
+every script it runs (`HelperPrograms.environment`; on Windows
+`LauncherEnvironment`). Under it, directly before
+each question, a script prints `PLANTOIR_QUESTION: <id> <json>`, which the
+console never shows. The ids, their facts and who answers each are
+`contracts/app-rules.json` → `scriptQuestions`. A question the app has no answer
+for (a course code ending in a zero with no such course here, a run without a backup, the token question
+of Settings asked on a terminal) stops there with exit 3; the others are read
+as before, from the app's sheet or from New Course's saved settings. When the
+app comes to settle one before the run, its row moves to `nobody` and the script
+stops there too. In a launcher the line is `name_the_question`, called by
+`assert_can_ask`; in Python it is `machine_line.ask`, the only place a script
+calls `input()`. By hand in Terminal nothing changes. The variable is passed on
+to the website builder by name (`docker exec -e`), or `deploy.py`,
+`share_plan.py` and `setup_course.py` would not see it.
+`scripts/test_script_questions.py` finds any question without a name.
+
+On Windows the line is `Write-QuestionName`, called by `Assert-CanAsk` in
+`deploy.ps1` and `preview.ps1` and directly in `setup.ps1`. `preview.ps1` has one
+question the Mac does not ask, a section missing from the course's settings; it
+stops too. The shared Python inherits the variable, since nothing stands between
+it and the launcher. `ScriptQuestionsContractTests` holds the three launchers.
 
 `ScheduledPublishOutcomeTests` **runs the generated shell** rather than reading
 it — a stub workspace, the real script through `/bin/bash`, and then a look at

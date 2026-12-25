@@ -250,11 +250,30 @@ enum AssistContract {
                 AssistPublishKept.Reason.keyLinks.finishing(noun: .class)
             ),
             "planNothingWouldChange": AssistWording.planNothingWouldChange,
+            // A plan's first line, and a whole unit's two (ruling 223.12):
+            // a key for each verb, for the reason the pieces above have one.
+            "planPublishingPages": AssistWording.planForPages(course: course, section: section, publishing: true),
+            "planHidingPages": AssistWording.planForPages(course: course, section: section, publishing: false),
+            "planPublishingAUnit": AssistWording.planForAUnit(
+                course: course, section: section, unit: "Unit 4", publishing: true
+            ),
+            "planHidingAUnit": AssistWording.planForAUnit(
+                course: course, section: section, unit: "Unit 4", publishing: false
+            ),
+            "planClassesWouldBePublished": AssistWording.planClassesInAUnit(
+                count: 3, startingWith: "Unit 4, Day 3", publishing: true
+            ),
+            "planClassesWouldBeHidden": AssistWording.planClassesInAUnit(
+                count: 3, startingWith: "Unit 4, Day 1", publishing: false
+            ),
+            "planLinkedPagesArePublishedToo": AssistWording.planLinkedPagesArePublishedToo,
             "backingUpFirst": AssistWording.backingUpFirst(course: course),
             "changedWhileSavingACopy": AssistWording.changedWhileSavingACopy(course: course, section: section),
             "backedUpCourse": sayingWhen(AssistWording.backedUpCourse(
                 course: course, to: sampleBackup
             )),
+            "backupCouldNotBeRead": sayingWhen(AssistWording.backupCouldNotBeRead(sampleBackup)),
+            "backedUpFirstThenTheWayBack": sayingWhen(AssistWording.backedUpFirstThenTheWayBack(sampleBackup)),
             // Two keys for one function again, for the same reason, and
             // with literal page names for the reason `linkedClassWasLeftAlone`
             // gives: half of what the other platform has to match is the
@@ -620,6 +639,10 @@ enum AssistContract {
             "publishedTheClassOn": AssistWording.publishedTheClassOn("2026-09-14"),
             "publishedTheClassOnForAMeeting": AssistWording.publishedTheClassOn(
                 "2026-09-14", noun: .meeting
+            ),
+            "publishedTheClassesOn": AssistWording.publishedTheClassesOn("2026-09-14", count: 2),
+            "publishedTheClassesOnForAMeeting": AssistWording.publishedTheClassesOn(
+                "2026-09-14", count: 2, noun: .meeting
             ),
             "wouldAddPages": AssistWording.wouldAddPages(
                 count: 1, to: "Unit 4 of \(course) Section \(section)"
@@ -1203,6 +1226,8 @@ enum AssistContract {
         "nextClassNeedsItsOwnPhrasing": "the form for a course with units; a club is numbered, and the "
             + "numbered form takes the course's noun",
         "nextClassNeedsItsOwnPhrasingInAModuleCourse": "a course whose unit word is module only",
+        "planClassesWouldBePublished": "about a whole unit: a club numbers its pages without units",
+        "planClassesWouldBeHidden": "about a whole unit: a club numbers its pages without units",
     ]
 
     /// The generated half of the cases file, by top-level key.

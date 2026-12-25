@@ -82,7 +82,7 @@ public sealed class DialogsAtTheSmallestWindowUiTests
         MenuBar.CloseDialog(app);
     }
 
-    /// <summary>With dates remembered already and a full box of new ones, the plan is whole: its last line says what is replaced.</summary>
+    /// <summary>With dates remembered already and a full box of new ones, the plan is whole: its last row says what is replaced.</summary>
     [UiFact]
     public void ClassDatesShowsTheWholePlanWithWhatItReplaces()
     {
@@ -98,10 +98,9 @@ public sealed class DialogsAtTheSmallestWindowUiTests
             .SetValue(string.Join("\r\n", Enumerable.Range(1, 12).Select(week => DateText.Iso(today.AddDays(7 * week + 1)))));
         app.ClickMiddleOf(Part(dialog, "SecondaryButton"));
 
-        var plan = Part(dialog, "sectionSchedulePlan");
-        Assert.True(Comes(() => plan.Name.Contains("This replaces the 3 dates already remembered, recorded ", StringComparison.Ordinal)), $"the plan says \"{plan.Name}\"");
-        Assert.EndsWith(" — from timetable.xlsx, block H.", plan.Name);
-        Assert.True(Comes(() => IsInReach(app, dialog, plan)), $"the plan ({plan.BoundingRectangle}) is cut off");
+        var plan = Part(dialog, "sectionSchedulePlanRow2");
+        Assert.Equal($"Replaces, 3 dates remembered on {DateText.Invariant(today, "d MMMM yyyy")}, from timetable.xlsx, block H", plan.Name);
+        Assert.True(Comes(() => IsInReach(app, dialog, plan)), $"the plan's last row ({plan.BoundingRectangle}) is cut off");
         Assert.False(Part(dialog, "sectionSchedulePlanScroller").Patterns.Scroll.PatternOrDefault is { } scroll && scroll.VerticallyScrollable.Value,
                      "the end of the plan has to be scrolled to");
         int height = plan.BoundingRectangle.Height;
@@ -110,7 +109,7 @@ public sealed class DialogsAtTheSmallestWindowUiTests
         Assert.True(Part(dialog, "sectionScheduleForm").Patterns.Scroll.Pattern.VerticallyScrollable.Value,
                     "the form does not scroll, so it is cut off or the window is not at its smallest");
 
-        // UI Automation may give only the part of a text that is seen: the plan is as tall in a large window.
+        // UI Automation may give only the part of a text that is seen: the row is as tall in a large window.
         WindowMinimumUiTests.ShowWindow(app.Window.Properties.NativeWindowHandle.Value, 3 /* SW_MAXIMIZE */);
         WindowMinimumUiTests.Settle(app.Window);
         Assert.InRange(plan.BoundingRectangle.Height, height - 2, height + 2);

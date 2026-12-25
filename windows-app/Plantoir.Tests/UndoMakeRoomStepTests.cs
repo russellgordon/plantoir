@@ -225,12 +225,12 @@ public sealed class UndoMakeRoomStepTests : IDisposable
 
     /// <summary>
     /// The door leaves the step part way (another program writes into a page
-    /// as it is swapped, and putting it back fails): the part-way sentence,
-    /// naming the kept file, never "Nothing was changed", "saved" or
-    /// "couldn’t be read".
+    /// as it is swapped, and putting it back fails): room was only partly
+    /// made (#1068, ruling 223.8), the hidden file never named, and never
+    /// "Nothing was changed", "saved" or "couldn’t be read".
     /// </summary>
     [Fact]
-    public void APartWayStopSaysThePartWaySentence()
+    public void APartWayStopSaysRoomWasOnlyPartlyMade()
     {
         WindowsActionsOnTheMacFixture.Lay(Folder, Recorded);
         var workspace = Workspace(new UndoSeams
@@ -248,10 +248,10 @@ public sealed class UndoMakeRoomStepTests : IDisposable
 
         string answered = WindowsActionsOnTheMacFixture.Run(StepName, workspace);
 
-        Assert.StartsWith(AssistWording.PublishStoppedPartWay("the classes you made room among", ""), answered);
+        Assert.StartsWith("Room was only partly made for classes. " + ChangeLeftPartWay.CanPutBackOrFinish, answered);
         string classes = Path.GetDirectoryName(Page("Unit 1, Day 3"))!;
-        string kept = Assert.Single(Directory.GetFiles(classes, ".*.plantoir-undo-*-orig"));
-        Assert.Contains(Path.GetFileName(kept), answered, StringComparison.Ordinal);
+        Assert.Single(Directory.GetFiles(classes, ".*.plantoir-undo-*-orig"));
+        Assert.DoesNotContain(".plantoir-undo-", answered, StringComparison.Ordinal);
         Assert.DoesNotContain("Nothing was changed", answered, StringComparison.Ordinal);
         Assert.DoesNotContain("couldn’t be read", answered, StringComparison.Ordinal);
     }

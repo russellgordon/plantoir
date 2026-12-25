@@ -445,9 +445,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // way the sentence, then the plan as it stands NOW with its code,
             // which after a part-way stop is what is still left to do.
             var now = workspace.PlanStartOfYear(course, section);
-            return outcome.Message == now.Text
+            CallToolResult answer = outcome.Message == now.Text
                 ? Answering(outcome.Message)
                 : Answering(outcome.Message, outcome.Message + "\n\n" + now.Text);
+            // The section's banner says it in the window, and keeps trying (#1068).
+            if (workspace.ServesTheLocalWindow && outcome.LeftPartWay is { } left)
+                (answer.Meta ??= new JsonObject())[AssistToolAnswer.LeftPartWayKey] = left.ToJson();
+            return answer;
         });
 
     // ---- Rolling a course onto a real timetable --------------------------
@@ -2356,6 +2360,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // no change.
             if (plan.NothingToDoSentence is { } already)
             {
+                workspace.KeepWhatIsRightAlready(plan);
                 workspace.KeepTheClassesPublishedByTheirDateOnAStepOfTheirOwn(plan);
                 return Answering(already);
             }
@@ -2374,10 +2379,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // class on tomorrow", which is not a date anybody can check
             // against their timetable a week later.
             return result.Succeeded
-                // In the course's noun, the mac's publishedTheClassOn(noun:) (#1027 review 3, M1).
+                // In the course's noun (#1027 review 3, M1), counting the day's
+                // classes this published (ruling 223.13): the mac's
+                // publishedTheClassesOn(count:noun:).
                 ? Answering(workspace.NounForCourse(course) == ClassNoun.Meeting
-                                ? AssistWording.PublishedTheClassOnForAMeeting(DateText.Iso(day))
-                                : AssistWording.PublishedTheClassOn(DateText.Iso(day)),
+                                ? AssistWording.PublishedTheClassesOnForAMeeting(result.NamedPagesChanged, DateText.Iso(day))
+                                : AssistWording.PublishedTheClassesOn(result.NamedPagesChanged, DateText.Iso(day)),
                             text.ToString())
                 : Answering(text.ToString());
         }
@@ -2396,7 +2403,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     }
 
     /// <summary>
-    /// The class taught on a day, planned.
+    /// Every class taught on a day, planned together (ruling 222.4).
     /// </summary>
     /// <remarks>
     /// <para><b>A relative day is understood here too.</b> Plantoir's own
@@ -2421,10 +2428,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     {
         var found = workspace.Course(course);
         int number = workspace.Section(found, section);
-        string page = workspace.ClassOn(found, number, when);
+        // By FILE, so a title one of them shares with another page is not asked about.
+        var classes = new List<string>();
+        foreach (string page in workspace.ClassesOn(found, number, when))
+            classes.Add(workspace.Relative(Path.GetFullPath(page)));
 
-        return workspace.PlanPublish(course, number,
-            new[] { workspace.Relative(Path.GetFullPath(page)) },
+        return workspace.PlanPublish(course, number, classes,
             draft: false, publishes: publishes);
     }
 
@@ -2590,10 +2599,17 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 ParseDate(onOrAfter, "onOrAfter"), ParseDate(before, "before"));
 
             // Four words, when four words are the whole answer.
-            if (plan.NothingToDoSentence is { } already) return Answering(already);
+            if (plan.NothingToDoSentence is { } already)
+            {
+                workspace.KeepWhatIsRightAlready(plan);
+                return Answering(already);
+            }
             // The teacher's copy in the course's noun, as every publish plan's (#556).
             if (plan.ChangesNothing && !preview)
+            {
+                workspace.KeepWhatIsRightAlready(plan);
                 return Answering(plan.Describe(workspace.NounForCourse(plan.CourseCode)), plan.Describe());
+            }
 
             // The count comes from the PLAN, not from what the writes
             // reported: it is the number the teacher just agreed to, and the
@@ -2745,6 +2761,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             (answer.Meta ??= new JsonObject())[AssistToolAnswer.BackupStoppedKey] = stopped.ToJson();
         if (workspace.SpeaksFromTheMenu && refusal.SaveStopped is { } save)
             (answer.Meta ??= new JsonObject())[AssistToolAnswer.SaveStoppedKey] = save.ToJson();
+        if (workspace.ServesTheLocalWindow && refusal.LeftPartWay is { } left)
+            (answer.Meta ??= new JsonObject())[AssistToolAnswer.LeftPartWayKey] = left.ToJson();
         return answer;
     }
 
@@ -2810,7 +2828,11 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// </summary>
     private CallToolResult Proposing(PublishPlan plan)
     {
-        if (plan.NothingToDoSentence is { } already) return Answering(already);
+        if (plan.NothingToDoSentence is { } already)
+        {
+            workspace.KeepWhatIsRightAlready(plan);
+            return Answering(already);
+        }
         // The teacher's copy in the course's noun (#556, the mac's
         // AssistToolRunner.swift 1007-1010, 1132-1135 and 1173-1176): a club's
         // card says "meeting" for a linked class left alone or kept, while the

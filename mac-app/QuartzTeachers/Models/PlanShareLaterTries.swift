@@ -58,8 +58,12 @@ final class PlanShareLaterTries {
     }
 
     /// The school years of a course a try has something to do for, newest
-    /// first.
+    /// first. A reference course has none (laterTries.referenceCourses,
+    /// #1181): the launcher refuses one, so a try could never succeed.
     static func yearsDue(_ course: Course, isTheOpening: Bool) -> [Int] {
+        if course.isKeptForReference {
+            return []
+        }
         var years: [Int] = []
         for (year, before) in PlanShareBefore.all(courseDirectory: course.directoryURL) {
             if before.isDue(isTheOpening: isTheOpening) {

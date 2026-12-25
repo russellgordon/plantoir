@@ -39,7 +39,7 @@ Staying as they are:
 
 - the first numbered class, and the pages it links to;
 - Key Links, and every page it lists;
-- the rest, in the sheet's words:
+- the rest, in the {{sheet}}'s words:
 
 {{say:shared-rules#startOfYear.wording.staysEverythingElse}}
 
@@ -48,13 +48,13 @@ It only hides pages. It publishes nothing, and it changes no dates. To move the 
 ## Steps
 
 1. In the sidebar, select the section.
-2. Choose {{menu:getReadyForStartOfYear}} from the menu bar. A sheet opens.
+2. Choose {{menu:getReadyForStartOfYear}} from the menu bar. A {{sheet}} opens.
 3. Read the lists. The first holds the classes that will be hidden. The second holds the other pages that will be hidden. The {{control:whyColumn}} column gives the reason for each page. A fold-down list shows the pages that stay as they are.
 
 {{picture:start-of-year-1}}
-alt: The sheet for getting a section ready, with the pages that will be hidden, the Why column, and the button that hides them.
+alt: The {{sheet}} for getting a section ready, with the pages that will be hidden, the Why column, and the button that hides them.
 
-4. Read any warning on the sheet. It warns you when classes dated before today will be hidden, because students lose them at the next deploy. It warns you when the section is set to deploy on its own. It also warns you when the first class is hidden itself. A fold-down list names links that will lead to pages students cannot see yet.
+4. Read any warning on the {{sheet}}. It warns you when classes dated before today will be hidden, because students lose them at the next deploy. It warns you when the section is set to deploy on its own. It also warns you when the first class is hidden itself. A fold-down list names links that will lead to pages students cannot see yet.
 5. Press {{control:putTheseIntoDraft}}. Plantoir makes a new backup of the course first. If it cannot, nothing is changed. To change nothing yourself, press {{control:cancel}}.
 6. Read the answer, then press {{control:done}}.
 7. Preview the section and look it over. Then deploy it. Students see no change until the section is deployed.
@@ -73,9 +73,9 @@ The backup made before the change is another way back. See [Back up a course and
 
 ## If it does not work
 
-- **The sheet says the section has no numbered class yet.** There is no first class to keep, and nothing is changed.
-- **The sheet says there is nothing to do.** Every later class is already hidden.
-- **The sheet says the course is being deployed.** Nothing is changed. Try again when the deploy has finished.
-- **The list changed while you were reading it.** Nothing is changed, and the sheet shows the list as it now stands. Read it again.
-- **The sheet says the change stopped part way.** Some classes may be changed and some not. Choose {{control:startOfYearRestoreCourse}} to put the whole course back from the backup made before the change. Choose {{control:startOfYearLeaveAsItIs}} to keep the course as it now stands.
+- **The {{sheet}} says the section has no numbered class yet.** There is no first class to keep, and nothing is changed.
+- **The {{sheet}} says there is nothing to do.** Every later class is already hidden.
+- **The {{sheet}} says the course is being deployed.** Nothing is changed. Try again when the deploy has finished.
+- **The list changed while you were reading it.** Nothing is changed, and the {{sheet}} shows the list as it now stands. Read it again.
+- **A message says the section is only partly ready for the start of the year.** Some pages are hidden and some are not. Choose {{control:changeLeftPartWayFinish}} to hide the rest. Choose {{control:changeLeftPartWayPutBack}} to put every page back as it was. If you choose {{control:changeLeftPartWayNotNow}}, both buttons stay at the top of the section, and Plantoir keeps trying to put everything back.
 - **You are looking for Set School Year.** That command belongs to courses kept for reference. See [Set the school year of a reference course](page:school-year).

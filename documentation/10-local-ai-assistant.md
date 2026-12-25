@@ -5984,8 +5984,8 @@ Two details that make the backups usable rather than merely present:
   and a second write arriving while the first copy is still being zipped —
   which an outside assistant can now do, because the main thread is free —
   waits for THAT copy rather than making another. A copy that failed is not
-  remembered: the next write tries again, and no write says "backed up" about
-  it. Each real zip leaves one trail line, "assistant backed up a course",
+  remembered: the next write tries again, and the change it was for is not
+  made ([09-mac-app.md](09-mac-app.md) → "No change without its backup"). Each real zip leaves one trail line, "assistant backed up a course",
   with its file name, size and seconds; a reused copy leaves none. **What
   froze the window after Approve was not the zip, though**: it was the
   conversation's LAZY stack, placing itself in a loop that never ended and
@@ -6738,7 +6738,8 @@ named a time and the app chose a day for it (#168, mac only so far) — and
 platform, and neither app changed that here: it would mean putting a value on
 the trail, against a rule `contracts/shared-rules.json` states with its
 reasoning. The published date is in what the teacher was told instead
-("Published the class on 2026-09-09."), which is why that sentence names the
+("Published the class on 2026-09-09."; "Published the 2 classes on 2026-09-09."
+when a day has two, ruling 223.13), which is why that sentence names the
 day it settled on rather than the word it was sent.
 
 ### The Windows half: the same settling, and what the gate really tracks
