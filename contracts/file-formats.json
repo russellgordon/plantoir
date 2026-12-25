@@ -517,7 +517,7 @@
       "version": "1",
       "refusedWith": "the class page the front page's line named when it could not be written, by its file name without .md"
     },
-    "writtenBy": "the app only, never the build: when the teacher presses Done on, or closes, the message that the front page could not follow a change (class-planning.json -> sectionIndexPointer.whenItCannotFollow, ruling 227.5). A later refusal replaces it. It is Plantoir's own memory, so it is no Undo step. Removed once the front page has been changed, is right, or shows another class.",
+    "writtenBy": "the app only, never the build: when the teacher presses Done on, or closes, the message that the front page could not follow a change (class-planning.json -> sectionIndexPointer.whenItCannotFollow, ruling 227.5). A later refusal replaces it. It is Plantoir's own memory, so it is no Undo step. Removed once the front page has been changed, is right, or shows another class, and when the change it was refused after is undone.",
     "rule": "class-planning.json -> sectionIndexPointer.whenItCannotFollow.afterDone: at the section's next preview or deploy the front page is changed only if its line still names `refusedWith`.",
     "whyHidden": "Inside `.publish_state`, like frontPageNotToday: hidden from the course's fingerprint and from the “— Edited” marker, and never published. Not the app's preferences: those are per Mac, and the promise belongs to the course."
   },
