@@ -144,8 +144,8 @@ final class AccessibilityTreeTests: XCTestCase {
                         of: SectionScheduleSheet(course: made.course, sectionNumber: 1, reason: reason, plan: step)
                     )
                     XCTAssertEqual(
-                        read.element(identifiedAs: "sectionScheduleTitle")?.value,
-                        "When does \(made.course.displayCode) section 1 meet?", name
+                        read.element(identifiedAs: "sectionScheduleTitle")?.names,
+                        ["When does \(made.course.displayCode) section 1 meet?"], name
                     )
                     let everything: String = read.described()
                     for sentence in ["Give Plantoir the", "kept inside the course folder", "backup, archive and restore"] {

@@ -416,9 +416,14 @@ final class ClubNounTests: XCTestCase {
         )
         let expectedFresh: String = try contractSentence("classDatesToRememberForAMeeting", course: code, section: 1)
             .replacingOccurrences(of: "2026-12-15 (Tuesday)", with: "2026-11-24 (Tuesday)")
-        // The whole of it: nothing after where the dates came from (ruling 225.4).
+        // The whole of it: nothing after what these dates replace (ruling 225.4).
+        let replaced: SectionTimetable = try XCTUnwrap(fresh.replacing)
         XCTAssertEqual(
-            fresh.description(noun: sheet.noun), expectedFresh + "\n\n" + AssistWording.classDatesCameFrom("block H")
+            fresh.description(noun: sheet.noun),
+            expectedFresh + "\n\n" + AssistWording.classDatesCameFrom("block H") + "\n\n"
+                + AssistWording.classDatesReplace(
+                    count: replaced.dates.count, recorded: replaced.recorded?.text, source: replaced.source
+                )
         )
         XCTAssertFalse(saysClass(fresh.description(noun: sheet.noun)), fresh.description(noun: sheet.noun))
         XCTAssertTrue(saysClass(fresh.description), fresh.description)

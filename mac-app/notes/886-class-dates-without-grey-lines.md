@@ -24,3 +24,13 @@ Other grey lines in the sheet (how to write the dates, what a Google Sheet sends
 ## Help
 
 `class-dates.md` says itself that the dates travel with the course. Its two pictures of the sheet are to be taken again.
+
+## Run
+
+2026-12-24, through `xlock.sh`. Red first: the four new or changed tests, with the old code back. Then eleven classes, 149 tests, 2 skipped (they take the front to press real keys), 2 failures, both faults of the new tests themselves: a sheet's title is read as a heading's name, not its value, and the club in the test already has dates on file. Corrected, and those two classes run again: 42 tests, 0 failures. The eight rows of `vm-tools/guest/225-d-mustfail.json` are all red, rows 1 to 5 and 8 after the correction.
+
+No picture was taken: the title's height and the space under it are measured by `testClassDatesLeavesNoGapWhereTheSentenceWas`.
+
+## Owed
+
+- Windows: the classes and rows of `vm-tools/guest/225-d-win-proof.json`.
