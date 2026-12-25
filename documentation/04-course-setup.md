@@ -532,9 +532,9 @@ skeleton templates are that one file, and a test pins it), with its date
 filled in, its keys split per section in a shared folder (held back in every
 one), and its "Curriculum connection" kept, pointed at the course's first
 specific expectation when it has no A1.1, or taken out when the course's
-primary curriculum folder holds no specific expectation. On the Mac a kept
-connection is in the form the course's `curriculum_connections` names (#1070);
-Windows owes that. A per-section folder
+primary curriculum folder holds no specific expectation. A kept
+connection is in the form the course's `curriculum_connections` names (#1070).
+A per-section folder
 gets a template in every section too, though this step never writes one there.
 Pages go only into a folder the click has just made, never into one that was
 already there, and never over a file.

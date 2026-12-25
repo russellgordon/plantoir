@@ -1901,7 +1901,7 @@
       "setting": {
         "key": "curriculum_connections",
         "values": ["listed", "folded"],
-        "where": "course_config.json, one value for the whole course. Listed in file-formats.json -> courseConfigKeys. The Mac reads it (CourseConfiguration.curriculumConnections); Windows owes its reader, held open by name in NamedGapLedger until its half of #1070.",
+        "where": "course_config.json, one value for the whole course. Listed in file-formats.json -> courseConfigKeys. Both apps read it (CourseConfiguration.curriculumConnections; CourseConfiguration.CurriculumConnections).",
         "absentMeans": "listed",
         "newCourse": "folded",
         "rule": "Ruling 138: a NEW course starts folded, an existing one stays as it is. setup_course.py decides, before it writes a page: a value already saved is kept; otherwise a course with no Markdown page of its own yet is new and `folded` is recorded, settings written first by an app's new-course window included; otherwise nothing is recorded, which is `listed`. The Example Course is copied as it is and records nothing.",

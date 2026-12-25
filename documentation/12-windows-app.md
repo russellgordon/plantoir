@@ -13177,6 +13177,21 @@ need quoting (`'Tis the Season`). A teacher on Windows can never meet the
 colon case for a folder; a course NAME with a colon is the case that matters
 here, and it is a title, not a path.
 
+**A connection that is kept is in the course's own form (#1070).**
+`CourseConfiguration.CurriculumConnections` reads `curriculum_connections`
+(absent, or a value this app does not know, is listed in full). Course
+Settings' write asks it of the settings that same step writes
+(`CourseConfiguration.MakeOneChange`), and
+`CurriculumConnectionForms.AppliedToAShippedPage` folds each marked connection
+into a box before `RemovingCurriculumMarkers` takes the markers off, in setup's
+order. It is for text Plantoir ships, which has markers to say where a
+connection ends; a teacher's own page has none, so this is not the Course
+Settings rewrite. `RemovingCurriculumMarkers` puts an empty line where a marker
+was all that kept a box apart from the words beside it. Tests:
+`CurriculumConnectionFormTests` (`mapCases`, `turnCases`, `installCases`, the
+setting, and both kinds of folder through the real write) and
+`FolderScaffoldContractTests.EveryFolderAddedLaterInAFoldedCourseCase`.
+
 **Testing.** `FolderScaffoldContractTests` (all 7 `foldersAddedLater.cases`
 as bytes, the 15 `titleQuoting.cases`, the 6 `frontPages` cases twice each
 through the real `SectionAdder.AddSection`, every skeleton template against

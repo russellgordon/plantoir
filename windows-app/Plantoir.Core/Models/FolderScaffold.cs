@@ -203,7 +203,7 @@ public static class FolderScaffold
     /// The template as setup would pour it, in setup's order
     /// (<c>install_file</c>): the date filled in; the embed retargeted at the
     /// first specific expectation when the course has some but no A1.1; the
-    /// curriculum markers taken out (and what is between them, when the course
+    /// connection put in the form the course's take (#1070); the curriculum markers taken out (and what is between them, when the course
     /// has no expectation); and — in a SHARED folder — the created/publish keys
     /// split per section, held back in every one.
     /// </summary>
@@ -215,6 +215,7 @@ public static class FolderScaffold
         bool keepsTheConnection = curriculumStems.Count > 0;
         if (keepsTheConnection && !Contains(curriculumStems, PlaceholderExpectation))
             text = text.Replace("[[" + PlaceholderExpectation + "]]", "[[" + curriculumStems[0] + "]]");
+        text = connections.AppliedToAShippedPage(text);
         text = RemovingCurriculumMarkers(text, keepsTheConnection);
         if (sharedBy is not null) text = SplittingKeysPerSection(text, sharedBy);
         return text;
@@ -267,17 +268,33 @@ public static class FolderScaffold
         return true;
     }
 
-    /// <summary>setup's <c>strip_curriculum_blocks</c>: the marker lines always go, and what is between them unless kept.</summary>
+    /// <summary>
+    /// setup's <c>strip_curriculum_blocks</c>: the marker lines always go, and
+    /// what is between them unless kept. A connection folded into a box (#1070)
+    /// needs one thing more: a marker line was also what kept the box apart
+    /// from the words beside it. So where the line kept before a marker is in a
+    /// box and the next is not empty, an empty line takes the marker's place;
+    /// otherwise Markdown would read those words as the box going on, or two
+    /// boxes as one. A code fence line ends a box by itself, so nothing is
+    /// added before one. Cases: <c>shared-rules.json</c> →
+    /// <c>curriculumRules.connectionForms.installCases</c>.
+    /// </summary>
     public static string RemovingCurriculumMarkers(string text, bool keepingContent)
     {
         var kept = new List<string>();
-        bool inside = false;
+        bool inside = false, markerJustRemoved = false;
         foreach (string line in text.Split('\n'))
         {
             string trimmed = line.Trim();
-            if (trimmed == CurriculumBlockStart) { inside = true; continue; }
-            if (trimmed == CurriculumBlockEnd) { inside = false; continue; }
+            if (trimmed == CurriculumBlockStart) { inside = true; markerJustRemoved = true; continue; }
+            if (trimmed == CurriculumBlockEnd) { inside = false; markerJustRemoved = true; continue; }
             if (inside && !keepingContent) continue;
+            bool endsABoxItself = trimmed.Length == 0 || trimmed.StartsWith("```", StringComparison.Ordinal)
+                                                      || trimmed.StartsWith("~~~", StringComparison.Ordinal);
+            if (keepingContent && markerJustRemoved && !endsABoxItself
+                && kept.Count > 0 && kept[^1].TrimStart().StartsWith('>'))
+                kept.Add("");
+            markerJustRemoved = false;
             kept.Add(line);
         }
         return string.Join("\n", kept);

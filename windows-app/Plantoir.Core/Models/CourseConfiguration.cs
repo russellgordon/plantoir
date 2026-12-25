@@ -2088,8 +2088,15 @@ public sealed class CourseConfiguration
         return true;
     }
 
-    /// <summary>Which form this course's Curriculum connections take (#1070).</summary>
-    public CurriculumConnectionForm CurriculumConnections => CurriculumConnectionForm.Listed;
+    /// <summary>
+    /// Which form this course's Curriculum connections take (#1070), so what
+    /// Plantoir writes into the course is in the same form as its pages. Setup
+    /// records it for a new course; absent, or a value this app does not know,
+    /// is listed in full (<c>shared-rules.json</c> →
+    /// <c>curriculumRules.connectionForms.setting</c>).
+    /// </summary>
+    public CurriculumConnectionForm CurriculumConnections =>
+        CurriculumConnectionForms.Named(StringValue("curriculum_connections"));
 
     /// <summary>
     /// Course Settings' switch (#595; <c>myProgress.settings.switch</c>): one
