@@ -645,7 +645,7 @@ public sealed class SharedRuleContractTests : IDisposable
             ClassesNamed = [("Unit 2, Day 3", false), ("Unit 2, Day 4", true)],
         };
         string described = named.Describe();
-        Assert.Contains("  Unit 2, Day 3 — NOT published, so the deploy would ship without it.", described, StringComparison.Ordinal);
+        Assert.Contains("  Unit 2, Day 3 — hidden, so the deploy would ship without it.", described, StringComparison.Ordinal);
         Assert.Contains("  Unit 2, Day 4 — published, so the deploy would carry it.", described, StringComparison.Ordinal);
         Assert.DoesNotContain("Publish first", described, StringComparison.Ordinal);
         Assert.DoesNotContain("Deploying now", described, StringComparison.Ordinal);

@@ -11533,7 +11533,7 @@ Things that were decided, with what was rejected:
 
 - **The undo is renaming it back.** The operation is its own inverse, and the
   test `testRenamingBackPutsEverythingAsItWas` pins it byte for byte. The
-  backup is the LAST resort and the sheet says so: restoring it replaces every
+  backup is the LAST resort: restoring it replaces every
   page of the course, edits since included. Restoring a backup now also
   discards the built site (`WorkspaceModel.restoreBackup`), which it never
   did — restored files carry the timestamps they were backed up with, older
@@ -11557,7 +11557,13 @@ Things that were decided, with what was rejected:
   safe on the default case-insensitive volume because a page is moved, not
   copied and deleted; the plan's collision check treats a destination that
   differs from its source only in case as the same file rather than a clash.
-- **Prose is left alone**, and the sheet says so. The 2026-09-01 decision
+- **The sheet says its facts in rows, and in no paragraph** (#1001, ruling
+  225.1, both apps): Class pages, New names, Links and Not changed, or with no
+  page to rename Class pages, New class pages and Not changed. The words and
+  cases are `renameUnitWord.rows`. The pages found decide which rows there are;
+  the word typed changes a value and nothing else, and an empty box reads as
+  the present word.
+- **Prose is left alone**, and the Not changed row says so. The 2026-09-01 decision
   stands: the payload rewrite that pours "by the end of Unit 3" as "Module 3"
   runs only over content Plantoir ships. A course poured as Unit and renamed
   to Module keeps around 574 such sentences and a shared task called "Unit 2

@@ -19,6 +19,8 @@
 
 `contracts/shared-rules.json` joined without a mark. Read again: `theCopyOfTheCourse` is 223-H's (3 cases) and `whenAnotherProgramChangedAPage` is there.
 
+Tree sixteen moved meanwhile and was taken in again at 04e6cb835: one conflict, `contracts/README.md`, the tree's two `renameUnitWord` rows and this join's two `undo.savesOfSeveralPages` rows. Every count was read again from the JSON, `reportsAProblem: true` is still 10, and every must-fail `find` is still there once.
+
 ## Changed beyond the marks
 
 The rule itself is 223-H's and is not written again: the old backup is replaced in `AssistToolRunner.backUpOnceForThisConversation` and `CourseArchiver.backUpCourse` on the Mac, in `AssistWorkspace.MenuCopy` and `CourseArchiver.BackUpCourse` on Windows. Deploy had only to say what kind of Try Again it is.

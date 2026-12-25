@@ -5,9 +5,7 @@ namespace Plantoir.Core.Models;
 /// <summary>
 /// What the Rename… sheet for a course's word for a unit says — every
 /// sentence from <c>shared-rules.json → specialNames.renameUnitWord</c>, word
-/// for word (the mac's <c>UnitWordRenameWording</c>), except
-/// <see cref="Explanation"/>, which says "on this PC" where the mac says "on
-/// your Mac" (<c>specialNames.platformWording.keys</c>). Pinned by
+/// for word (the mac's <c>UnitWordRenameWording</c>). Pinned by
 /// <c>UnitWordRenameContractTests</c>.
 /// </summary>
 public static class UnitWordRenameWording
@@ -27,13 +25,6 @@ public static class UnitWordRenameWording
     /// </summary>
     public const string RenameLockedNumbered =
         "This course numbers its pages one after another, so its word was chosen when the course was made and cannot be renamed here.";
-
-    public const string Explanation =
-        "This renames every class page on this PC, in every section, and points your pages’ links at the new names. " +
-        "It happens straight away.";
-
-    public const string ProseIsLeftAlone =
-        "Pages and sentences that mention a unit by number, other than the class pages themselves, are left as they are.";
 
     public const string LookingOver = "Looking over the course’s pages…";
 
@@ -76,21 +67,52 @@ public static class UnitWordRenameWording
     public static string ProblemBusy(string code) =>
         $"{code} is previewing or deploying right now. Stop that first, then rename.";
 
-    // ---- The plan, shown before Rename
+    // ---- What would be renamed, as rows, before Rename is pressed (ruling 225.1)
 
-    public static string Pages(int pages, IReadOnlyList<int> sections, string code, string oldWord, string newWord) => pages switch
-    {
-        0 => $"No class page in {code} is named “{oldWord} N, Day N”, so only this course’s settings would change: new class pages will be named “{newWord} 1, Day 1” and so on.",
-        1 => $"One class page, in {SectionsPhrase(sections)}, would be renamed — “{oldWord} 1, Day 1” becomes “{newWord} 1, Day 1”, and so on.",
-        _ => $"{pages} class pages in {SectionsPhrase(sections)} would be renamed — “{oldWord} 1, Day 1” becomes “{newWord} 1, Day 1”, and so on.",
-    };
+    public const string ClassPagesLabel = "Class pages";
+    public const string NewNamesLabel = "New names";
+    public const string NewClassPagesLabel = "New class pages";
+    public const string LinksLabel = "Links";
+    public const string NotChangedLabel = "Not changed";
 
-    public static string Links(int count) => count switch
+    /// <summary>The value of the class pages' row, or the links', when there are none.</summary>
+    public const string None = "None";
+
+    /// <summary>
+    /// What a teacher would otherwise report as a defect: a page called
+    /// "Unit 2 Test", or a sentence saying "by the end of Unit 3", keeps its word.
+    /// </summary>
+    public const string NotChanged = "Other pages and sentences that mention a unit";
+
+    /// <summary>
+    /// The rows that follow the word in the box. Only a value changes as the
+    /// teacher types: which rows there are is decided by the pages found. An
+    /// empty box reads as the course's present word; with no page to rename
+    /// only the course's settings change, so nothing is said of links.
+    /// </summary>
+    public static IReadOnlyList<FactsQuestionRow> Rows(UnitWordSurvey survey, string currentWord, string typed)
     {
-        0 => "No links point at those names, so nothing else needs changing.",
-        1 => "One link points at those names and would be updated to match.",
-        _ => $"{count} links point at those names and would be updated to match.",
-    };
+        string newWord = typed.Trim();
+        if (newWord.Length == 0) newWord = currentWord;
+        var notChanged = new FactsQuestionRow(NotChangedLabel, NotChanged);
+        if (survey.Pages == 0)
+            return
+            [
+                new FactsQuestionRow(ClassPagesLabel, None),
+                new FactsQuestionRow(NewClassPagesLabel, $"“{newWord} 1, Day 1” and so on"),
+                notChanged,
+            ];
+        return
+        [
+            new FactsQuestionRow(ClassPagesLabel, $"{survey.Pages}, in {SectionsPhrase(survey.Sections)}"),
+            new FactsQuestionRow(NewNamesLabel, $"“{currentWord} 1, Day 1” becomes “{newWord} 1, Day 1”"),
+            new FactsQuestionRow(LinksLabel, LinksToChange(survey.Links)),
+            notChanged,
+        ];
+    }
+
+    /// <summary>The value of the links' row.</summary>
+    public static string LinksToChange(int count) => count == 0 ? None : $"{count}, changed to match";
 
     /// <summary>“Section 1”, “Sections 1 and 3”, “Sections 1, 2 and 4”.</summary>
     public static string SectionsPhrase(IReadOnlyList<int> sections) => sections.Count switch

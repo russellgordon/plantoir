@@ -87,6 +87,10 @@ public class ClubSettingsUiTests
         app.SelectCourse(CourseFixtures.NeverAsked);
         app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
         app.Find("renameUnitWordField", "the new word").AsTextBox().Text = "Chapter";
+        // Narrator reads the row as its label and its value, in the word typed (ruling 225.1).
+        AutomationElement names = app.Find("renameUnitWordRow1", "the row of names");
+        Assert.True(Retry.WhileFalse(() => names.Name.Contains(", “") && names.Name.Contains("“Chapter 1, Day 1”"), TimeSpan.FromSeconds(10)).Result,
+                    $"the row does not follow the box: {names.Name}");
         var rename = app.Find("PrimaryButton", "the sheet's Rename");
         Assert.True(Retry.WhileFalse(() => rename.IsEnabled, TimeSpan.FromSeconds(10)).Result, "Rename never became available");
         rename.AsButton().Invoke();
@@ -95,6 +99,64 @@ public class ClubSettingsUiTests
                     "the sheet stayed up after the rename");
         string path = Path.Combine(app.WorkspacePath, "courses", CourseFixtures.NeverAsked, "course_config.json");
         Assert.Equal("Chapter", (string?)JsonNode.Parse(File.ReadAllText(path))!["unit_word"]);
+    }
+
+    /// <summary>For a failure only: tells keys another window took from keys the box did not take.</summary>
+    private static string WhoHasTheKeyboard(DrivenApp app)
+    {
+        AutomationElement? on = app.Window.Automation.FocusedElement();
+        return (app.IsInFront ? "Plantoir is in front" : "Plantoir is NOT in front") + ", the keyboard is in " +
+               (on is null ? "nothing" : $"\"{on.Properties.Name.ValueOrDefault}\" ({on.Properties.AutomationId.ValueOrDefault}, process {on.Properties.ProcessId.ValueOrDefault}; Plantoir is {app.ProcessId})");
+    }
+
+    /// <summary>
+    /// The rows of the unit word's sheet stay where they are as she types: when
+    /// the refusal goes and comes back, and when the word makes its row the
+    /// widest thing in the sheet.
+    /// </summary>
+    [UiFact]
+    public void TheUnitWordsRowsStayWhereTheyAre()
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            CourseFixtures.WriteBothAndAClub(courses);
+            // With a page to rename, the row of names has both words in it.
+            File.WriteAllText(Path.Combine(courses, CourseFixtures.NeverAsked, "section1", "All Classes", "Unit 1, Day 1.md"), "# Unit 1, Day 1\n");
+        });
+        app.SelectCourse(CourseFixtures.NeverAsked);
+        app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
+        // It opens on the present word, which is refused.
+        app.Find("renameUnitWordProblem", "the refusal of the present word");
+
+        // Where the first row is once it has stopped moving: two readings in a
+        // row the same. WinUI draws a dialog a little large as it opens, and
+        // shrinks it to its size.
+        System.Drawing.Point Place()
+        {
+            System.Drawing.Point? before = null;
+            System.Drawing.Point now = default;
+            Assert.True(Retry.WhileFalse(() =>
+            {
+                System.Drawing.Rectangle row = app.Find("renameUnitWordRow0", "the first row").BoundingRectangle;
+                now = new System.Drawing.Point(row.Left, row.Top);
+                bool isStill = row.Width > 0 && before == now;
+                before = now;
+                return isStill;
+            }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "the first row never stopped moving");
+            return now;
+        }
+
+        System.Drawing.Point opened = Place();
+        foreach (string word in new[] { "Module", "Research Investigation", "" })
+        {
+            app.Find("renameUnitWordField", "the new word").AsTextBox().Text = word;
+            bool refused = word.Length == 0;
+            string shown = refused ? "Unit" : word;
+            Assert.True(Retry.WhileFalse(() => app.Find("renameUnitWordRow1", "the row of names").Name.Contains($"becomes “{shown} 1, Day 1”")
+                                               && (app.FindOrNull("renameUnitWordProblem", TimeSpan.Zero) is not null) == refused, TimeSpan.FromSeconds(10)).Result,
+                        $"the sheet never followed \"{word}\"");
+            Assert.Equal(opened, Place());
+        }
     }
 
     /// <summary>
@@ -108,10 +170,20 @@ public class ClubSettingsUiTests
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
         app.SelectCourse(CourseFixtures.Club);
         TextBox Box() => app.Find("clubShortLabelField", "the short label").AsTextBox();
-        void Reads(string text, string when) =>
-            Assert.True(Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(10)).Result, $"{when}: the box reads \"{Box().Text}\"");
+        void Reads(string text, string when)
+        {
+            if (Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(10)).Result) return;
+            Assert.Fail($"{when}: the box reads \"{Box().Text}\"; {WhoHasTheKeyboard(app)}");
+        }
+        // Real keys go to whatever is in front: another program's window can come up between two steps.
+        void Type(string keys)
+        {
+            app.BringToFront();
+            Keyboard.Type(keys);
+        }
         void Empty()
         {
+            app.BringToFront();
             Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
             Keyboard.Type(VirtualKeyShort.DELETE);
             Reads("", "emptied");
@@ -122,32 +194,32 @@ public class ClubSettingsUiTests
         Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)).Result, "the box never took the keyboard");
         Empty();
         // The last key typed is one that is taken, so each wait is for all the keys before it.
-        Keyboard.Type("Robotics Club");
+        Type("Robotics Club");
         Keyboard.Type(VirtualKeyShort.BACK);
-        Keyboard.Type("b");
+        Type("b");
         Reads("Robotics Clb", "a 13th at the end");
 
         Keyboard.Type(VirtualKeyShort.HOME);
-        Keyboard.Type("X");
+        Type("X");
         Keyboard.Type(VirtualKeyShort.DELETE);
-        Keyboard.Type("C");
+        Type("C");
         Reads("Cobotics Clb", "a 13th at the start");
 
         // Typed as a paste arrives, in one change: cut, then pasted twice over.
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_X);
         Reads("", "cut");
-        Keyboard.Type("ab");
+        Type("ab");
         Keyboard.Type(VirtualKeyShort.LEFT);
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_V);
         Reads("aCobotics Cb", "a longer paste in the middle");
         Keyboard.Type(VirtualKeyShort.BACK);
-        Keyboard.Type("Z");
+        Type("Z");
         Reads("aCobotics Zb", "the caret after the paste");
 
         // What was not taken never comes back through the box's own Undo and Redo.
         Empty();
-        Keyboard.Type("Robotics Club");
+        Type("Robotics Club");
         Reads("Robotics Clu", "a full box");
         foreach (VirtualKeyShort key in new[] { VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Y, VirtualKeyShort.KEY_Y })
         {
@@ -157,10 +229,10 @@ public class ClubSettingsUiTests
         }
 
         Empty();
-        Keyboard.Type("Robotics Cl🤖u");
+        Type("Robotics Cl🤖u");
         Keyboard.Type(VirtualKeyShort.HOME);
         Keyboard.Type(VirtualKeyShort.DELETE);
-        Keyboard.Type("r");
+        Type("r");
         Reads("robotics Cl🤖", "an emoji as the twelfth");
     }
 

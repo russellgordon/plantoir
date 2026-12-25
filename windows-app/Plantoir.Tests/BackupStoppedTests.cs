@@ -171,7 +171,7 @@ public sealed class BackupStoppedTests : IDisposable
     {
         { "publish", "nothingChanged" }, { "wholeUnit", "nothingChanged" }, { "reDate", "noDatesChanged" },
         { "syncDates", "noDatesChanged" }, { "curriculum", "pageNotChanged" }, { "makeRoom", "nothingMoved" },
-        { "duplicate", "nothingMoved" }, { "addClass", "noPagesCreated" }, { "menuCopy", "nothingCopied" },
+        { "duplicate", "nothingCopied" }, { "addClass", "noPagesCreated" }, { "menuCopy", "nothingCopied" },
     };
 
     /// <summary>Each of the nine says its own ending, the file and the program, changes nothing, and shows no path. MUST FAIL with the system's message.</summary>
@@ -252,10 +252,9 @@ public sealed class BackupStoppedTests : IDisposable
 
     /// <summary>
     /// The rows of <c>places</c> that are the Mac's alone: an assistant's
-    /// Duplicate, until it is ruled for a PC, and an assistant's class dates,
-    /// before which Windows makes no backup (ruling 224.2).
+    /// class dates, before which Windows makes no backup (ruling 224.2).
     /// </summary>
-    private static readonly string[] TheMacsPlaces = ["duplicateAClassFromAnAssistant", "classDatesFromAnAssistant"];
+    private static readonly string[] TheMacsPlaces = ["classDatesFromAnAssistant"];
 
     /// <summary>A page students cannot see yet, for the change that publishes it.</summary>
     private const string HiddenPage = "Unit 1, Day 3";
@@ -275,8 +274,10 @@ public sealed class BackupStoppedTests : IDisposable
         "makeRoom" => FromTheMenuAndFromAnAssistant("makeRoom"),
         "addClass" => FromTheMenuAndFromAnAssistant("addClass"),
         "duplicateAClassFromTheMenu" => [("menuCopy", AssistSurface.Menu)],
+        "duplicateAClassFromAnAssistant" => [("duplicate", AssistSurface.LocalWindow), ("duplicate", AssistSurface.Outside)],
         "addCurriculumMentions" => [("curriculum", AssistSurface.LocalWindow), ("curriculum", AssistSurface.Outside)],
         "rollOverFromAnAssistant" => [("rollOver", AssistSurface.LocalWindow), ("rollOver", AssistSurface.Outside)],
+        "renameUnitWord" => [("renameUnitWord", AssistSurface.LocalWindow)],   // Course Settings asks: no assistant and no menu does
         "writeHowITeach" => [("howITeach", AssistSurface.LocalWindow), ("howITeach", AssistSurface.Outside)],
         _ => throw new Xunit.Sdk.XunitException($"no such place here: {place}"),
     };
@@ -296,7 +297,7 @@ public sealed class BackupStoppedTests : IDisposable
         Write(Path.Combine(CourseFolder, "section1", "All Classes", HiddenPage + ".md"),
               "---\ndraft: true\ncreated: 2026-09-10T07:00:00.000-0400\n---\nBody.\n");
         JsonArray places = Rule["places"]!.AsArray();
-        Assert.True(places.Count >= 14, $"Only {places.Count} places");
+        Assert.True(places.Count >= 15, $"Only {places.Count} places");
         var notOnWindows = new List<string>();
         foreach (JsonNode? each in places)
         {
@@ -331,7 +332,7 @@ public sealed class BackupStoppedTests : IDisposable
     }
 
     /// <summary>The change, ready to be asked for once the store refuses, and what it then says; null when that is not the ruled message.</summary>
-    private static Func<Task<BackupStopped?>> Stopped(AssistWorkspace workspace, string action)
+    private Func<Task<BackupStopped?>> Stopped(AssistWorkspace workspace, string action)
     {
         switch (action)
         {
@@ -347,6 +348,18 @@ public sealed class BackupStoppedTests : IDisposable
                 var row = new LinksChecklistRow("section1/All Classes/Unit 1, Day 2", "class", true, [], "Unit 1, Day 2", "2026-09-08", null, null);
                 LinksChecklistSheet links = workspace.OpenLinksChecklist(new LinksChecklistOffer(Code, 1, "build-1", [row]));
                 return () => Task.FromResult(Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(links)).BackupStopped);
+            case "renameUnitWord":
+                Course course = TheCourse();
+                UnitWordRenamePlan word = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
+                return () =>
+                {
+                    // Carried as the sheet the Rename dialog gives way to, buttons and all.
+                    FactsQuestion? shown = Assert.Throws<UnitWordRenameProblem>(() => UnitWordRenamer.Rename(word, course, CoursesFolder)).OwnMessage;
+                    if (shown is null) return Task.FromResult<BackupStopped?>(null);
+                    Assert.Equal(Wording["tryAgainButton"]!.ToString(), shown.Action);
+                    Assert.Equal(Wording["cancelButton"]!.ToString(), shown.Cancel);
+                    return Task.FromResult<BackupStopped?>(new BackupStopped(shown.Title, shown.Message, shown.Rows));
+                };
             default:
                 Func<Task> change = Change(workspace, action);
                 return async () => (await Assert.ThrowsAsync<AssistRefusal>(change)).BackupStopped;

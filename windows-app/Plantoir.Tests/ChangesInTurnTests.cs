@@ -115,7 +115,7 @@ public sealed class ChangesInTurnTests : IDisposable
         Assert.True(StudentsSee(4));
         IReadOnlyList<UndoHistory.Entry> entries = _history.Entries;
         Assert.Equal(2, entries.Count);
-        Assert.StartsWith("unpublished ", entries[0].Description);
+        Assert.StartsWith("hid ", entries[0].Description);
         Assert.Contains("Unit 1, Day 3", entries[0].Description);
         Assert.StartsWith("published ", entries[1].Description);
         Assert.Contains("Unit 1, Day 4", entries[1].Description);
@@ -289,7 +289,7 @@ public sealed class ChangesInTurnTests : IDisposable
             new[] { "section1/All Classes/Unit 1, Day 4" }, preview: false)).WaitAsync(LongEnough);
         IReadOnlyList<UndoHistory.Entry> entries = _history.Entries;
         Assert.Equal(2, entries.Count);
-        Assert.StartsWith("unpublished ", entries[0].Description);
+        Assert.StartsWith("hid ", entries[0].Description);
         Assert.StartsWith("published ", entries[1].Description);
 
         for (int press = 0; press < 2; press++)
