@@ -481,7 +481,23 @@ public sealed class FrontPageStillShowsTests : IDisposable
         ReadOnly(false);
         Show(day: 1);                // another class chosen since
         Assert.False(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind));
-        Assert.False(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind with { CourseCode = "GONE" }));
+    }
+
+    /// <summary>
+    /// A front page that cannot be read at that moment tells nothing: the
+    /// message is kept, never dropped as no longer so (the review's N1). MUST
+    /// FAIL with a page that could not be read taken for one put right.
+    /// </summary>
+    [Fact]
+    public async Task AMessageIsKeptWhileTheFrontPageCannotBeRead()
+    {
+        for (int day = 1; day <= 2; day++) Write(day, published: true);
+        Show(day: 3);
+        var behind = new FrontPageStillShows(new(Hidden: true, IsSeveral: false), "Unit 1, Day 3", false, Code, 1);
+        using (new FileStream(FrontPage, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Null(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind));
+        Assert.True(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind));
+        Assert.Contains("if (isStillSo is null) return;", Body(SourceOf("Plantoir/Views/SectionDetailView.xaml.cs"), "    private async Task SayAFrontPageLeftBehindAsync("));
     }
 
     /// <summary>

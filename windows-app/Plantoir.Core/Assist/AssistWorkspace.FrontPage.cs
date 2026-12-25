@@ -45,20 +45,23 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// Whether what <paramref name="behind"/> says is still so: the front page
     /// shows that class, and not the one it should. Asked before a message kept
-    /// since a deploy is shown, for the hide may have been undone since. Reads
+    /// since a deploy is shown, for the hide may have been undone since. Null
+    /// when the page could not be read, which tells nothing either way. Reads
     /// only, and never throws for a file.
     /// </summary>
-    public bool FrontPageIsStillBehind(FrontPageStillShows behind)
+    public bool? FrontPageIsStillBehind(FrontPageStillShows behind)
     {
         try
         {
             var course = Course(behind.CourseCode);
-            return ClassShownInstead(IndexChangeFor(course, Section(course, behind.Section), [], [])) is { } shown
+            int section = Section(course, behind.Section);
+            _ = ReadTheFrontPage(SectionIndex.PathFor(course, section));   // throws when it cannot be read, which IndexChangeFor does not tell
+            return ClassShownInstead(IndexChangeFor(course, section, [], [])) is { } shown
                    && string.Equals(shown, behind.StillShows, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
 

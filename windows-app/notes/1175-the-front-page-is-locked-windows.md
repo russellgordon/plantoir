@@ -59,7 +59,7 @@ Microsoft's guidance, read live on 2026-12-24 (learn.microsoft.com, Windows apps
 | Finding | Now |
 |---|---|
 | W1, the message after a deploy could come up over another section, or be lost | The section's own page says it (`SayAFrontPageLeftBehindAsync`), as #728 and #870 do for what a deploy leaves: the page showing the section then, or the first to show it later. It is taken from the run only at its dialog's turn, and given back when the dialog was not shown |
-| The Mac review's new L1, a kept message no longer true | Looked at again just before it is shown (`FrontPageIsStillBehind`): dropped when the hide was undone or another class was put there. **The Mac does not do this yet** (`showAVerbResultIfWaiting`) |
+| The Mac review's new L1, a kept message no longer true | Looked at again just before it is shown (`FrontPageIsStillBehind`): dropped when the hide was undone or another class was put there, and kept for the next look when the page cannot be read (N1). **The Mac does not do this yet** (`showAVerbResultIfWaiting`) |
 | W2, the menu's server remembered a refusal after Try Again had worked | The window tells it in the next call's `_meta` (`FrontPagesPutRightMetaKey`), as #1068's changes left part way are told |
 | W3, no window test pressed the message's buttons | Two in `SectionVerbsUiTests`: Try Again, still read-only and then not; and Done |
 | W4, H1's test asked only for a publish | Also pages and a unit already hidden |
@@ -67,6 +67,6 @@ Microsoft's guidance, read live on 2026-12-24 (learn.microsoft.com, Windows apps
 
 ## Proof
 
-`vm-tools/guest/222-g-win-proof.json`, with 24 rows in `222-g-win-mustfail.json`; rows 23 and 24 are window rows, for a VM. `FrontPageStillShowsTests` runs the contract's five cases that are Windows' for a publish or a hide.
+`vm-tools/guest/222-g-win-proof.json`, with 25 rows in `222-g-win-mustfail.json`; rows 23 and 24 are window rows, for a VM. `FrontPageStillShowsTests` runs the contract's five cases that are Windows' for a publish or a hide.
 
 Joined beside a branch that adds a reported problem: `QuestionDialogScanTests` counts `reportsAProblem: true`, 10 here.

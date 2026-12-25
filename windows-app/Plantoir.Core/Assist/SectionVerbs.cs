@@ -375,7 +375,7 @@ public sealed class SectionVerbs : IAsyncDisposable
     }
 
     /// <summary>Whether what a message kept since a deploy says is still so (<see cref="AssistWorkspace.FrontPageIsStillBehind"/>). Only reads, off the caller's thread.</summary>
-    public static Task<bool> TheFrontPageIsStillBehind(string folder, FrontPageStillShows behind) =>
+    public static Task<bool?> TheFrontPageIsStillBehind(string folder, FrontPageStillShows behind) =>
         Task.Run(() => new AssistWorkspace(folder, new NoLauncher()) { Surface = AssistSurface.Menu }.FrontPageIsStillBehind(behind));
 
     /// <summary>Writing the front page runs no launcher.</summary>

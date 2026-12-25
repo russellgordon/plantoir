@@ -728,7 +728,9 @@ public sealed partial class SectionDetailView : UserControl
             {
                 await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
                 if (_isTornDown || !IsLoaded || _deployRun.FrontPageToShow() is not { } waiting) return;
-                if (!await SectionVerbs.TheFrontPageIsStillBehind(folder, waiting))
+                bool? isStillSo = await SectionVerbs.TheFrontPageIsStillBehind(folder, waiting);
+                if (isStillSo is null) return;   // it could not be read: kept, and asked again as the window comes to the front or the section shows
+                if (isStillSo == false)
                 {
                     if (ReferenceEquals(_deployRun.FrontPageToShow(), waiting)) _deployRun.TakeTheFrontPageLeftBehind();
                     continue;
