@@ -269,6 +269,27 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     }
 
     /// <summary>
+    /// The classes left ticked are kept only once the deploy goes ahead (the
+    /// Windows review's W1): kept before the hide, their record made a folder
+    /// that was moved anew, empty, so nothing was said and the deploy went on.
+    /// With nothing to hide, the folder is asked for by itself. Read from the
+    /// source; <c>FolderMovedAwayUiTests</c> presses it.
+    /// </summary>
+    [Fact]
+    public void TheTickedClassesAreKeptOnlyOnceTheDeployGoesAhead()
+    {
+        string view = App("Views", "SectionDetailView.xaml.cs");
+        string question = view[view.IndexOf("    internal async Task<LaterClassesAnswer> AskAboutClassesDatedLaterAsync(string route)", StringComparison.Ordinal)..];
+        question = question[..question.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        int asked = question.IndexOf("if (hiding.Count == 0 && await _window.AskForTheFolderAsync() == WhereTheFolderIs.Away)", StringComparison.Ordinal);
+        int kept = question.IndexOf("LaterClassesKept.KeepAtDeploy(", StringComparison.Ordinal);
+        int lastStop = question.LastIndexOf("return LaterClassesAnswer.Cancelled;", StringComparison.Ordinal);
+        int goesAhead = question.IndexOf("return LaterClassesAnswer.GoAhead;", StringComparison.Ordinal);
+        Assert.True(asked > 0 && kept > lastStop && lastStop > asked && goesAhead > kept,
+                    $"asked {asked}, last stop {lastStop}, kept {kept}, goes ahead {goesAhead}");
+    }
+
+    /// <summary>
     /// The folder went while the copy was being saved, or while the pages were:
     /// the answer keeps its own message, and nothing is deployed even though the
     /// folder, read then, shows no class at all.

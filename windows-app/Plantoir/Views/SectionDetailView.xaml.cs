@@ -3119,15 +3119,15 @@ public sealed partial class SectionDetailView : UserControl
     /// <para>The list is decided ONCE, when the question is put, on this
     /// computer's day: an answer given after midnight acts on the classes it
     /// listed, never on a list worked out afresh.</para>
-    /// <para>Deploy Ticked records the TICKED as kept at their dates
-    /// (<see cref="LaterClassesKept"/>) and hides the UNTICKED with Hide
+    /// <para>Deploy Ticked hides the UNTICKED with Hide
     /// Pages…'s OWN call through this window's runner
     /// (<see cref="MainWindow.HideClassesForTheDeploy"/>) — backed up,
     /// undoable — with no preview either side, so the preview is left as the
     /// deployed site will be (Russell's ruling 2 on #694). An unticked class
     /// still visible afterwards stops the deploy, and the teacher is shown what
-    /// the hide said. Return with every row ticked keeps them all and hides
-    /// nothing. The split is <see cref="ClassesDatedLater.AnswerAtDeploy"/>.</para>
+    /// the hide said. Once the deploy goes ahead the TICKED are recorded as kept
+    /// at their dates (<see cref="LaterClassesKept"/>), never before (#1068).
+    /// Return with every row ticked keeps them all and hides nothing. The split is <see cref="ClassesDatedLater.AnswerAtDeploy"/>.</para>
     /// </remarks>
     internal async Task<LaterClassesAnswer> AskAboutClassesDatedLaterAsync(string route)
     {
@@ -3215,10 +3215,14 @@ public sealed partial class SectionDetailView : UserControl
 
             // Ticked goes out and is kept; unticked is hidden first (#726).
             var (keeping, hiding) = ClassesDatedLater.AnswerAtDeploy(flagged, boxes.Select(row => row.Box.IsChecked == true).ToList());
-            // ONE step of the record (#899 W7b2-7), made by this sheet; a
-            // record that cannot be written costs the question once more.
-            LaterClassesKept.KeepAtDeploy(_window.Workspace.WorkspacePath, _course.Code, _course.DirectoryPath, _sectionNumber, keeping);
-
+            // Nothing to hide, so nothing below asks for the folder: the record
+            // would make one that was moved anew, empty (#1068, ruling 225.5).
+            if (hiding.Count == 0 && await _window.AskForTheFolderAsync() == WhereTheFolderIs.Away)
+            {
+                ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
+                    ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
+                return LaterClassesAnswer.Cancelled;
+            }
             if (hiding.Count > 0)
             {
                 var places = hiding.Select(page => page.Place).ToList();
@@ -3259,6 +3263,11 @@ public sealed partial class SectionDetailView : UserControl
                 }
             }
 
+            // Only now that the deploy goes ahead (#1068, the Mac's order): a stop
+            // above keeps nothing, and the record cannot make a folder that was
+            // moved anew. ONE step of the record (#899 W7b2-7), made by this
+            // sheet; one that cannot be written costs the question once more.
+            LaterClassesKept.KeepAtDeploy(_window.Workspace.WorkspacePath, _course.Code, _course.DirectoryPath, _sectionNumber, keeping);
             ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
                 ClassesDatedLater.AskedLine(route, flagged.Count, hiding.Count, keeping.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
             return LaterClassesAnswer.GoAhead;

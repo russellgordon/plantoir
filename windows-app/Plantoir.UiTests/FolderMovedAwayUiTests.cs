@@ -122,13 +122,19 @@ public sealed class FolderMovedAwayUiTests : IDisposable
     /// nothing is deployed, not even once the folder is back.
     /// </summary>
     [UiFact]
-    public void DeployStopsWhenTheUntickedClassCouldNotBeHidden()
+    public void DeployStopsWhenTheUntickedClassCouldNotBeHidden() => DeployStops(untickingTheFirst: true);
+
+    /// <summary>Every class left ticked: nothing is to be hidden, and the folder is asked for all the same.</summary>
+    [UiFact]
+    public void DeployStopsWhenEveryClassWasLeftTicked() => DeployStops(untickingTheFirst: false);
+
+    private void DeployStops(bool untickingTheFirst)
     {
         using var app = Launch();
         app.Find("deployButton", "the Deploy button").AsButton().Invoke();
         var first = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("laterClass0")), Patience, TimeSpan.FromMilliseconds(250)).Result;
         Assert.True(first is not null, "Deploy never asked about the classes dated later");
-        first!.AsCheckBox().IsChecked = false;
+        if (untickingTheFirst) first!.AsCheckBox().IsChecked = false;
         TheFolderIsMoved();
         PressPrimary(app);
         MeetTheMovedFolderAndPressOk(app);
