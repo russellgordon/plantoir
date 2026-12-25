@@ -62,10 +62,10 @@ The counted changes, the banner, an assistant's words and one page alone are not
 
 ## Tests
 
-`ChangeLeftPartWayTests`: nine new, four changed. Five tests seen red before the change (`w224a-red2`: the words, the message, and three of the sheet), each for its own reason. The rest came with the code and were not seen red: their rows that must fail are in `vm-tools/guest/224-a-mustfail.json` (11), none run.
+`ChangeLeftPartWayTests`: nine new, four changed. Five tests seen red before the change (`w224a-red2`: the words, the message, and three of the sheet), each for its own reason. The rest came with the code and were not seen red: their rows that must fail are in `vm-tools/guest/224-a-mustfail.json` (13).
 
-@HEIGHTS@
+After the review: three tests seen red, then green (`testAHideAtDeployLeftPartWayIsTheTableAndNothingIsDeployed`, `testTheAnswerAtDeployShowsTheTable`, `testTheTableShowsSixteenRowsAndTheSheetComesBackToItsSize`). The review ran the eleven rows that must fail, all red; row 7 is rewritten for sixteen rows and two are new, and those three are not run. Heights measured: 337 points with 5 rows, 601 with 16, 17 and 40.
 
-Last run (`w224a-g5`, second Mac, with the tree b024d5292 merged in): 231 tests in twelve classes, 0 failures.
+Last run, after the review, on the main Mac: 215 tests in ten classes, 0 failures. Before it (`w224a-g5`, second Mac, with the tree b024d5292 merged in): 231 tests in twelve classes, 0 failures.
 
 NOT measured: a drive really taken out, macOS 15, VoiceOver, and the look on the screen: no picture was taken.
