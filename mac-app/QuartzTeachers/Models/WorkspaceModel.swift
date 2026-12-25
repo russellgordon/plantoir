@@ -4065,8 +4065,11 @@ class WorkspaceModel {
         facts.folderRenameUnderWay = CourseActivity.courseIsRenamingAFolder(
             folderPath: workspacePath, courseCode: courseCode
         )
-        // And a change of the whole course outside Undo (#1070): one sentence.
-        facts.unitWordRenameUnderWay = CourseActivity.anotherChangeHoldsTheCourse(
+        facts.unitWordRenameUnderWay = CourseActivity.courseIsRenamingItsUnitWord(
+            folderPath: workspacePath, courseCode: courseCode
+        )
+        // The same sentence, and its own line on the trail (#1070).
+        facts.changeOutsideUndoUnderWay = CourseActivity.courseIsChangingOutsideUndo(
             folderPath: workspacePath, courseCode: courseCode
         )
         facts.busyHere = CourseActivity.courseIsBusy(folderPath: workspacePath, courseCode: courseCode)

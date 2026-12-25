@@ -837,6 +837,32 @@ final class ChangeOutsideUndoTests: XCTestCase {
         CourseActivity.endChangeOutsideUndo(claim)
     }
 
+    /// Refused with the sentence for another change, nothing touched, and the
+    /// trail's line is the contract's whole one, never the Unit word's.
+    func testAWholeCourseRestoreBesideItIsRefusedAndTheTrailSaysWhy() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+        let live: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+        let folderPath: String = try XCTUnwrap(workspace.workspaceURL).path
+        let claim: CourseActivity.ChangeOutsideUndoClaim = try XCTUnwrap(
+            CourseActivity.beginChangeOutsideUndo(folderPath: folderPath, courseCode: "ICS3U")
+        )
+        defer { CourseActivity.endChangeOutsideUndo(claim) }
+
+        await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+
+        XCTAssertEqual(workspace.backupProblem, RefusedForAnotherChange.said(
+            RefusedForAnotherChange.restoreCourse(course: "ICS3U", listIsBusy: false)
+        ))
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), live)
+        let trail: String = fixture.trailText()
+        XCTAssertTrue(
+            trail.contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: false)), trail
+        )
+        XCTAssertFalse(trail.contains("Unit word"), trail)
+    }
+
     func testNoPageIsCopiedOutOfItOrIntoIt() throws {
         let changing: Course = try course("TST1O")
         let other: Course = try course("TST2O")
