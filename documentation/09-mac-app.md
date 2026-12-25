@@ -8793,9 +8793,14 @@ or read-only says so, and how to put it right (ruling 216,
 system's reason (EPERM, or EACCES) and the page as it is on the disk (the
 Finder's Locked flag, or no write permission in a folder that can be written).
 A page whose permissions alone say Read only stops nothing: a Mac replaces it
-through its folder. A full disk keeps the
-assistant's words with OK, since no other program caused it, and so does any
-other file, such as the course's settings. Try
+through its folder. A full disk is this
+sheet too (ruling 222.1), with a stop that has no record (`Stop.aFullDisk`): one
+paragraph says that the disk is full and to make some room, and never that
+another program may be using something. Any other file, such as the course's
+settings, keeps the assistant's words with OK. From an assistant, Roll Over,
+curriculum mentions and How I Teach say a full disk, or a locked or read-only
+page of the teacher's by its name, and end "ask again"
+(`SaveThatStopped.whatToDoAndAskAgain`, ruling 222.15). Try
 Again plans again with the same answers and carries the plan out only if it is
 the one the teacher read; otherwise it shows the new one. A step left part way
 and a record moved first and not put back are never this sheet, because "Nothing
@@ -14278,7 +14283,15 @@ screen and Cancel and Copy went with it; Escape was the only way out. Now:
   measured) does the same with its per-page sentences, at 320 pt
   (`CopyPageResultView.tallestSentenceList`), keeping the first sentence, the
   backup line and Show in Finder outside it — at 380 it measured 612 pt, too
-  close to the rule to leave room for the orange problem line.
+  close to the rule to leave room for the orange problem line;
+- a copy stopped by a full disk (ruling 222.1) comes back to where Copy was
+  pressed, with its ticks, and says what was not copied above Cancel and Copy
+  (`CopyPageStoppedView`): one row for each page in a table that shows at most
+  four and then scrolls, and under it, always in sight, the line that says the
+  disk is full. The checklist's area is at most 200 pt while they show
+  (`tallestListAboveAStoppedCopy`), and a page the checklist already says is
+  left out is not said again. Measured at 11 pages, at 11 with 70 left out and
+  at 81: 558 pt.
 
 **Why 620.** The smallest screen worth fitting is a 13-inch MacBook Air set to
 "Larger Text", 1280 × 800 points (its default is 1470 × 956): less a 24 pt menu bar, a ~52 pt title bar

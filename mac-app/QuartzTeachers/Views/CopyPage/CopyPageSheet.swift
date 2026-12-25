@@ -63,6 +63,9 @@ struct CopyPageSheet: View {
     @State var outcome: CoursePageCopyOutcome?
     @State var problem: String?
 
+    /// What a full disk stopped, while the sheet waits to be tried again.
+    @State var stoppedByAFullDisk: CopyStoppedByAFullDisk?
+
     /// Whether the pages this page links to come along. Russell's one
     /// checkbox, on by default.
     @State var alsoCopiesLinkedPages: Bool = true
@@ -208,6 +211,10 @@ struct CopyPageSheet: View {
                 RefusedEntry.sentence(problem)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("copyPageProblem")
+            }
+
+            if let stoppedByAFullDisk {
+                CopyPageStoppedView(stopped: stoppedByAFullDisk)
             }
 
             buttons
@@ -358,6 +365,9 @@ struct CopyPageSheet: View {
             courseName: destinationFacts?.displayName ?? "",
             folderName: destinationFolderName,
             sourceNoun: source.configuration.classNoun,
+            cap: stoppedByAFullDisk == nil
+                ? CopyPageChecklist.tallestList
+                : CopyPageChecklist.tallestListAboveAStoppedCopy,
             kept: Binding(
                 get: { return keptLinkedPages },
                 set: { updated in
@@ -568,6 +578,7 @@ struct CopyPageSheet: View {
             return
         }
         problem = nil
+        stoppedByAFullDisk = nil
         stage = .working
         Task { @MainActor in
             let plan: CoursePageCopyPlan = await CoursePageCopyPlanner.planning(request)
@@ -605,6 +616,7 @@ struct CopyPageSheet: View {
             return
         }
         problem = nil
+        stoppedByAFullDisk = nil
 
         // Asked AGAIN here, on the main actor, immediately before anything is
         // written — the sheet may have been open while a deploy started.
@@ -619,6 +631,11 @@ struct CopyPageSheet: View {
         let sourceDirectoryURL: URL = source.directoryURL
         let takeABackup: Bool = backupFileName == nil
         let copyWasPressedAt: Stage = stage
+        // Read now: the checklist is not on the screen while the copy runs.
+        var leftOutOnTheChecklist: [CopySkip] = []
+        if stage == .checking, let shownPlan {
+            leftOutOnTheChecklist = shownPlan.skipped
+        }
 
         Task { @MainActor in
             if takeABackup {
@@ -653,8 +670,10 @@ struct CopyPageSheet: View {
             PageCopySourceReads.begin(sourceDirectoryURL)
             let done: CoursePageCopyOutcome = await CoursePageCopier.copying(request)
             PageCopySourceReads.end(sourceDirectoryURL)
-            if let whatStopped = CopyPageSheet.whatAFullDiskStopped(done, noun: source.configuration.classNoun) {
-                problem = whatStopped
+            if let whatStopped = CopyPageSheet.whatAFullDiskStopped(
+                done, leftOutOnTheChecklist: leftOutOnTheChecklist, noun: source.configuration.classNoun
+            ) {
+                stoppedByAFullDisk = whatStopped
                 stage = copyWasPressedAt
             } else {
                 outcome = done
@@ -677,6 +696,7 @@ struct CopyPageSheet: View {
     func copyAnother() {
         outcome = nil
         problem = nil
+        stoppedByAFullDisk = nil
         shownPlan = nil
         keptLinkedPages = []
         candidates = []
@@ -695,15 +715,24 @@ struct CopyPageSheet: View {
 
     /// What the sheet says above Cancel and Copy when a full disk stopped the
     /// copy, a line for each page not copied; nil for any other outcome. The
-    /// sheet stays to be tried again (ruling 222.1).
-    static func whatAFullDiskStopped(_ outcome: CoursePageCopyOutcome, noun: ClassNoun) -> String? {
+    /// sheet stays to be tried again (ruling 222.1), so a page its checklist
+    /// already says is left out is not said a second time.
+    static func whatAFullDiskStopped(
+        _ outcome: CoursePageCopyOutcome, leftOutOnTheChecklist: [CopySkip], noun: ClassNoun
+    ) -> CopyStoppedByAFullDisk? {
         guard outcome.wasStoppedByAFullDisk else {
             return nil
         }
+        var notYetSaid: [CopySkip] = []
+        for skip in outcome.skipped {
+            if !leftOutOnTheChecklist.contains(skip) {
+                notYetSaid.append(skip)
+            }
+        }
         let lines: [String] = CopyPageResultView.skipLines(
-            for: outcome.skipped, couldNotBeRemoved: outcome.couldNotBeRemoved, noun: noun
+            for: notYetSaid, couldNotBeRemoved: outcome.couldNotBeRemoved, noun: noun
         )
-        return lines.joined(separator: "\n")
+        return CopyStoppedByAFullDisk(lines: lines)
     }
 
     /// The one line the trail keeps: which course the pages came from, where

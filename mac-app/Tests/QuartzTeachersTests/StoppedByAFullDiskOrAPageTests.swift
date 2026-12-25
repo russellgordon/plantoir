@@ -304,7 +304,8 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
         let wording: [String: Any] = try contract(["copyingAPageBetweenCourses", "wording"])
         let sentence: String = try XCTUnwrap((rule["sentences"] as? [String: String])?["mac"])
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 4)
+        XCTAssertEqual(cases.count, 5)
+        XCTAssertEqual(rule["rowsBeforeItScrolls"] as? Int, CopyPageStoppedView.mostRowsShown)
         for contractCase in cases {
             let why: String = try XCTUnwrap(contractCase["why"] as? String)
             var skipped: [CopySkip] = []
@@ -316,7 +317,28 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
                 let words: String = line[0] == "sentence" ? sentence : try XCTUnwrap(wording[line[0]] as? String, line[0])
                 expected.append(words.replacingOccurrences(of: "{page}", with: line[1]))
             }
-            XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: [], noun: .class), expected, why)
+            var leftOut: [CopySkip] = []
+            for each in (contractCase["leftOutOnTheChecklist"] as? [[String]]) ?? [] {
+                leftOut.append(CopySkip(name: each[0], reason: try XCTUnwrap(CopySkip.Reason(rawValue: each[1]), each[1])))
+            }
+            let outcome: CoursePageCopyOutcome = CoursePageCopyOutcome(
+                pagesCreated: [], mediaCreated: 0, mediaReused: 0, renamed: [], skipped: skipped,
+                linksLeadingNowhere: [], bytesCopied: 0, couldNotBeRemoved: []
+            )
+            guard outcome.wasStoppedByAFullDisk else {
+                XCTAssertNil(CopyPageSheet.whatAFullDiskStopped(outcome, leftOutOnTheChecklist: leftOut, noun: .class), why)
+                XCTAssertEqual(CopyPageResultView.skipLines(for: skipped, couldNotBeRemoved: [], noun: .class), expected, why)
+                continue
+            }
+            let stopped: CopyStoppedByAFullDisk = try XCTUnwrap(
+                CopyPageSheet.whatAFullDiskStopped(outcome, leftOutOnTheChecklist: leftOut, noun: .class), why
+            )
+            var said: [String] = []
+            for row in stopped.rows {
+                said.append(row.line)
+            }
+            said.append(stopped.sentence)
+            XCTAssertEqual(said, expected, why)
         }
     }
 
@@ -346,13 +368,17 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
             XCTAssertEqual(reasons, [
                 "Recursion": .thePageCouldNotBeWrittenTheDiskIsFull, "Loops": .thePageCouldNotBeWrittenTheDiskIsFull,
             ], place)
-            let said: String = try XCTUnwrap(CopyPageSheet.whatAFullDiskStopped(outcome, noun: .class), place)
+            let stopped: CopyStoppedByAFullDisk = try XCTUnwrap(
+                CopyPageSheet.whatAFullDiskStopped(outcome, leftOutOnTheChecklist: [], noun: .class), place
+            )
+            let said: String = stopped.sentence
+            XCTAssertEqual(stopped.rows.count, 1, place)
             XCTAssertTrue(said.hasSuffix("This Mac’s disk is full. Make some room, then try again."), said)
             XCTAssertFalse(FileManager.default.fileExists(atPath: copies.destinationPath + "/Concepts/Loops.md"), place)
 
             let again: CoursePageCopyOutcome = await CoursePageCopier.copying(request)
             XCTAssertEqual(again.pagesCreated.count, 2, place)
-            XCTAssertNil(CopyPageSheet.whatAFullDiskStopped(again, noun: .class), place)
+            XCTAssertNil(CopyPageSheet.whatAFullDiskStopped(again, leftOutOnTheChecklist: [], noun: .class), place)
         }
     }
 
@@ -366,7 +392,7 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
             try? Data("THEIRS\n".utf8).write(to: theirs)
         }
         let outcome: CoursePageCopyOutcome = await CoursePageCopier.copying(request)
-        XCTAssertNil(CopyPageSheet.whatAFullDiskStopped(outcome, noun: .class))
+        XCTAssertNil(CopyPageSheet.whatAFullDiskStopped(outcome, leftOutOnTheChecklist: [], noun: .class))
         XCTAssertEqual(CopyPageResultView.skipLines(for: outcome.skipped, couldNotBeRemoved: [], noun: .class), [
             CopyPageWording.aPageOfThatNameIsAlreadyHere(page: "Recursion"),
             CopyPageWording.thePageCouldNotBeWritten(page: "Loops"),
