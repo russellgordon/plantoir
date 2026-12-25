@@ -19801,6 +19801,8 @@ Section Settings"). What differs here:
 
 **A step with no course (#1127)** that removes course folders (`removeTree` of `courses/<name>`) holds every one of them as a whole course, all or none: `UndoStepLease.Of` answers a list, and `UndoHeldLeases` takes it in one fixed order and lets each go once, in the move and in recovery alike. Its Undo locks every reference course it brings back before the leases go (`ReferenceCourseUpkeep.LockCoursesBroughtBack`).
 
+**A Rename Course (#1193)** holds the whole course under both its codes, old and new, read from its folder's move (`BuildOutputLocation.CodesOfARename`): its course key names the new code alone, and once it is undone the course is under the old one, so its Redo is greyed while the old code is built or deployed.
+
 ## A course folder that cannot be opened (#870, the mac's)
 
 The build stops and says which folder (docs 05, "A folder that cannot be opened

@@ -384,7 +384,7 @@ public static class BuildOutputLocation
     }
 
     /// <summary>The folder names a Rename Course step moves its course between, from the step's own move; null for a step that moves no course's folder.</summary>
-    private static (string Old, string New)? CodesOfARename(IReadOnlyList<UndoOp> ops)
+    internal static (string Old, string New)? CodesOfARename(IReadOnlyList<UndoOp> ops)
     {
         (string Old, string New)? codes = null;
         foreach (UndoOp op in ops)
