@@ -307,12 +307,12 @@ public sealed class UndoMakeRoomStepTests : IDisposable
     }
 
     /// <summary>
-    /// A class only to be given another day that cannot be read keeps its day:
-    /// it is not counted and, as on the mac, not named; the rest is made, in
-    /// ONE step.
+    /// A class only to be given another day that cannot be read keeps its day,
+    /// is not counted as moved, and is named (ruling 223.11); the rest is
+    /// made, in ONE step.
     /// </summary>
     [Fact]
-    public void AClassOnlyToBeReDatedThatCannotBeReadIsPassedOverAndTheRestMade()
+    public void AClassOnlyToBeReDatedThatCannotBeReadIsNamedAndTheRestMade()
     {
         WindowsActionsOnTheMacFixture.Lay(Folder, Recorded);
         string held = Page("Unit 2, Day 1");
@@ -321,7 +321,7 @@ public sealed class UndoMakeRoomStepTests : IDisposable
         var result = MakeRoomWhileHeld(held);
 
         Assert.Contains("Renamed 2, moved 2 onto later class days, and updated 0 links.", result.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Unit 2, Day 1", result.Message, StringComparison.Ordinal);
+        Assert.Contains(AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 2, Day 1" }), result.Message, StringComparison.Ordinal);
         Assert.Equal(words, File.ReadAllText(held));
         JsonObject begin = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
         Assert.Equal(RecordedPaths().Where(path => !path.EndsWith("/Unit 2, Day 1.md", StringComparison.Ordinal)), OpPaths(begin));

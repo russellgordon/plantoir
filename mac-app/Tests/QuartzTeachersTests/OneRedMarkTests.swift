@@ -123,13 +123,13 @@ final class OneRedMarkTests: XCTestCase {
     /// In the list of places a deploy goes to, a place that failed wears a
     /// plain cross in the colour of ordinary words, as on Windows; the red
     /// circle is the outcome line's alone (ruling 223.14). The place that
-    /// worked keeps its tick.
+    /// worked wears a plain tick (ruling 225.G3).
     func testAPlaceThatFailedWearsACrossAndNotTheRedMark() throws {
         let failed: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("cloudflare_pages", succeeded: false)
         let worked: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("netlify", succeeded: true)
         XCTAssertEqual(DeployDestinationChecklist.symbolName(for: failed), "xmark")
         XCTAssertNotNil(NSImage(systemSymbolName: "xmark", accessibilityDescription: nil))
-        XCTAssertEqual(DeployDestinationChecklist.symbolName(for: worked), "checkmark.circle.fill")
+        XCTAssertEqual(DeployDestinationChecklist.symbolName(for: worked), "checkmark")
         XCTAssertEqual(try colouredPixels(in: AnyView(DeployDestinationChecklist(legs: [failed]))), 0, "red in the list of places")
         // VoiceOver hears the state, never the symbol's name.
         XCTAssertEqual(
@@ -138,6 +138,52 @@ final class OneRedMarkTests: XCTestCase {
         )
         let list: String = try AccessibilityNamesTests.source("Views/Section/DeployDestinationChecklist.swift")
         XCTAssertTrue(list.contains(".accessibilityLabel(Text(DeployDestinationChecklist.stateName("))
+    }
+
+    /// The tick and the cross are plain and of one weight, bold (ruling
+    /// 225.G3), and one colour, that of ordinary words: no green. A place
+    /// still waiting keeps its thin circle.
+    func testTheTickAndTheCrossAreDrawnInOneWeight() throws {
+        let worked: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("netlify", succeeded: true)
+        let failed: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("netlify", succeeded: false)
+        var waiting: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("netlify", succeeded: false)
+        waiting.isFinished = false
+        let ordinary: AnyShapeStyle = AnyShapeStyle(Color.primary)
+        let quiet: AnyShapeStyle = AnyShapeStyle(Color.secondary)
+
+        let tick: Data = try drawing(of: DeployDestinationChecklist(legs: [worked]))
+        XCTAssertEqual(tick, try drawing(of: OneRedMarkTests.row("checkmark", .bold, ordinary)), "the tick")
+        let cross: Data = try drawing(of: DeployDestinationChecklist(legs: [failed]))
+        XCTAssertEqual(cross, try drawing(of: OneRedMarkTests.row("xmark", .bold, ordinary)), "the cross")
+        let circle: Data = try drawing(of: DeployDestinationChecklist(legs: [waiting]))
+        XCTAssertEqual(circle, try drawing(of: OneRedMarkTests.row("circle", .regular, quiet)), "the circle")
+
+        XCTAssertNotEqual(cross, try drawing(of: OneRedMarkTests.row("xmark", .regular, ordinary)), "the drawing shows a weight")
+    }
+
+    /// One row of the list of places, as it should be drawn.
+    static func row(_ symbolName: String, _ weight: Font.Weight, _ colour: AnyShapeStyle) -> some View {
+        return HStack(spacing: 4) {
+            Image(systemName: symbolName)
+                .fontWeight(weight)
+                .foregroundStyle(colour)
+            Text(DeployCommand.destinationDescription(for: CourseConfiguration.DeployDestination(type: "netlify", path: "")))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+    }
+
+    /// A view as it is drawn in Light, to compare with another.
+    func drawing(of content: some View) throws -> Data {
+        let view: NSHostingView = NSHostingView(rootView: AnyView(content.fixedSize()))
+        view.appearance = NSAppearance(named: .aqua)
+        view.frame = NSRect(origin: .zero, size: view.fittingSize)
+        view.layoutSubtreeIfNeeded()
+        let picture: NSBitmapImageRep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        return try XCTUnwrap(picture.tiffRepresentation)
     }
 
     /// One place of a deploy that has ended.
