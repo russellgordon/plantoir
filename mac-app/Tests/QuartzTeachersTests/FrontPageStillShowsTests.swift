@@ -633,6 +633,72 @@ final class FrontPageStillShowsTests: XCTestCase {
         }
     }
 
+    /// Re-date Classes left the front page behind and Done was pressed; Roll
+    /// Over, chosen next in the same window, finds the dates right and
+    /// changes the website. Still locked, it says so over the website's
+    /// answer; unlocked, the front page follows and joins the re-date, which
+    /// is what Undo takes it back with.
+    func testARollOverWithTheDatesRightTriesTheFrontPageLeftBehind() async throws {
+        let made: AssistFixture.Made = try aSectionToReDate(surface: .menu)
+        let before: String = try text(of: frontPage(of: made.course))
+        try lock(frontPage(of: made.course))
+        let reDated: AssistToolOutcome = await reDate(made, rolling: false)
+        XCTAssertNotNil(reDated.frontPageStillShows)
+        let steps: Int = try stepsOnTheList()
+
+        let outcome: AssistToolOutcome = await reDate(made, rolling: true)
+        let behind: FrontPageStillShows = try XCTUnwrap(outcome.frontPageStillShows, outcome.summary)
+        XCTAssertEqual(behind.title, "The section’s front page still shows “Unit 1, Day 4”.")
+        XCTAssertEqual(
+            behind.paragraphsUnderTheTitle.first, "ICS3U Section 1 was rolled over, but the front page is locked."
+        )
+        XCTAssertTrue(outcome.summary.contains("website"), "the website is lost: \(outcome.summary)")
+        XCTAssertEqual(try stepsOnTheList(), steps + 1)
+
+        let second: AssistFixture.Made = try aSectionToReDate(surface: .menu)
+        try lock(frontPage(of: second.course))
+        _ = await reDate(second, rolling: false)
+        try unlock(frontPage(of: second.course))
+        let stepsBefore: Int = try stepsOnTheList()
+        let followed: AssistToolOutcome = await reDate(second, rolling: true)
+        XCTAssertNil(followed.frontPageStillShows)
+        XCTAssertEqual(followed.summary, outcome.summary)
+        XCTAssertTrue(try text(of: frontPage(of: second.course)).contains("![[Unit 1, Day 2]]"))
+        XCTAssertEqual(try stepsOnTheList(), stepsBefore + 1, "the front page made a step of its own")
+
+        try await undoTheNewest(in: second)
+        XCTAssertTrue(
+            try text(of: frontPage(of: second.course)).contains("![[Unit 1, Day 2]]"), "the classes are still re-dated"
+        )
+        try await undoTheNewest(in: second)
+        XCTAssertEqual(try text(of: frontPage(of: second.course)), before, "Undo left the front page ahead")
+    }
+
+    /// An assistant's rollover asked for again and refused changes nothing,
+    /// the front page included; once it can be made, the front page follows.
+    func testAnAssistantsRefusedRolloverLeavesTheFrontPageAlone() async throws {
+        for surface in [AssistToolRunner.Surface.local, .mcp] {
+            let made: AssistFixture.Made = try aSectionToReDate(surface: surface)
+            try lock(frontPage(of: made.course))
+            _ = await AssistFixture.run("re_date_classes", with: ["rollover": "yes"], on: made.runner)
+            try unlock(frontPage(of: made.course))
+            let before: String = try text(of: frontPage(of: made.course))
+            try RollOverFromTheMenuTests.writePublishedRecord(in: made.course)
+            let record: URL = PublishedPagesRecord.folderURL(courseDirectory: made.course.directoryURL, section: 1)
+            try lock(record)
+
+            let answer: [String: Any] = ["rollover": "yes", "website": "same"]
+            let refused: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: answer, on: made.runner)
+            XCTAssertEqual(refused.summary, AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord, "\(surface)")
+            XCTAssertEqual(try text(of: frontPage(of: made.course)), before, "\(surface): the front page was changed")
+
+            try unlock(record)
+            let done: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: answer, on: made.runner)
+            XCTAssertTrue(done.summary.contains("website"), "\(surface): \(done.summary)")
+            XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 2]]"), "\(surface)")
+        }
+    }
+
     /// A club's meetings were re-dated.
     func testAClubReadsMeetings() async throws {
         let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .menu)
@@ -728,9 +794,10 @@ final class FrontPageStillShowsTests: XCTestCase {
         return made
     }
 
-    private func getReady(_ made: AssistFixture.Made) async -> StartOfYearSheetModel {
+    private func getReady(_ made: AssistFixture.Made, verbs: SectionVerbs? = nil) async -> StartOfYearSheetModel {
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            windowsVerbs: { return verbs },
             scheduledDeploy: { (_: Course, _: Int, _: URL) in return nil }
         )
         model.load()
@@ -780,6 +847,75 @@ final class FrontPageStillShowsTests: XCTestCase {
         try await undoTheNewest(in: made)
         XCTAssertTrue(try text(of: AssistFixture.pageURL(of: "Unit 1, Day 3", in: made.course)).contains("publish: true"))
         XCTAssertEqual(try text(of: frontPage(of: made.course)), before, "Undo left the front page ahead")
+    }
+
+    /// Try Again while a folder is being renamed, the course is being
+    /// deployed or a backup of it is being saved: the front page follows, and
+    /// the running preview, which could not start again, is not stopped.
+    func testTryAgainLeavesThePreviewRunningWhileItCouldNotStartAgain() async throws {
+        for underWay in ["a folder rename", "a deploy", "a copy"] {
+            let made: AssistFixture.Made = try aYearToGetReady(surface: .mcp)
+            FakePreview.shared.register(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1, running: true)
+            try lock(frontPage(of: made.course))
+            let model: StartOfYearSheetModel = await getReady(made)
+            XCTAssertNotNil(model.stoppedChange, underWay)
+            let events: [String] = FakePreview.shared.events
+            try unlock(frontPage(of: made.course))
+
+            switch underWay {
+            case "a folder rename":
+                XCTAssertNotNil(CourseActivity.beginFolderRename(folderPath: made.root.path, courseCode: "ICS3U"))
+            case "a deploy":
+                CourseActivity.beginPublish(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1)
+            default:
+                CourseActivity.beginCopy(folderPath: made.root.path, courseCode: "ICS3U")
+            }
+            await model.tryAgain()
+            XCTAssertNil(model.stoppedChange, underWay)
+            XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 1]]"), underWay)
+            XCTAssertEqual(FakePreview.shared.events, events, "\(underWay): the preview was stopped")
+            CourseActivity.reset()
+        }
+    }
+
+    /// The window remembers a front page Get Ready was refused, so its next
+    /// command tries it; and forgets it once Try Again has put it right.
+    func testTheWindowRemembersTheFrontPageGetReadyLeftBehind() async throws {
+        let firstDay: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-08"))
+        for triedAgain in [false, true] {
+            let made: AssistFixture.Made = try aYearToGetReady(surface: .menu)
+            let verbs: SectionVerbs = SectionVerbs(folderPath: made.root.path, siteWork: made.siteWork)
+            let behind: String = try text(of: frontPage(of: made.course))
+            try lock(frontPage(of: made.course))
+            let model: StartOfYearSheetModel = await getReady(made, verbs: verbs)
+            XCTAssertNotNil(model.stoppedChange)
+            try unlock(frontPage(of: made.course))
+            if triedAgain {
+                await model.tryAgain()
+                XCTAssertNil(model.stoppedChange)
+                // The teacher then puts the later class back on it herself.
+                try behind.write(to: frontPage(of: made.course), atomically: true, encoding: .utf8)
+            }
+            let said: AssistToolOutcome = await verbs.perform(
+                SectionVerbs.publishClass(course: "ICS3U", section: 1, on: firstDay, planning: false),
+                item: .publishClassForADate, courseCode: "ICS3U", sectionNumber: 1
+            )
+            XCTAssertTrue(said.summary.contains("already"), said.summary)
+            let shown: String = triedAgain ? "![[Unit 1, Day 3]]" : "![[Unit 1, Day 1]]"
+            XCTAssertTrue(try text(of: frontPage(of: made.course)).contains(shown), "tried again: \(triedAgain)")
+        }
+    }
+
+    /// The sheet the sidebar opens is given its own window's commands.
+    func testTheSidebarGivesGetReadyItsWindowsCommands() throws {
+        let sidebar: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/SidebarView.swift"
+        ))
+        let sheet: Range<String.Index> = try XCTUnwrap(sidebar.range(of: "StartOfYearSheetModel("))
+        let next: Range<String.Index> = try XCTUnwrap(sidebar.range(of: ".sheet(item: $scheduleRequest)"))
+        XCTAssertTrue(
+            sidebar[sheet.lowerBound..<next.lowerBound].contains("windowsVerbs: { return workspace.sectionVerbs() }")
+        )
     }
 
     /// Any other cause; and with the first class hidden there is no class

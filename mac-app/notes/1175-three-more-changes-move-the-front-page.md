@@ -39,9 +39,25 @@ Places are on 126473aff.
 
 The contract's `note` gained the last rows' rule and lost "from the day each platform's half is in".
 
+## The fix round (review of 2026-12-25): what Windows must match too
+
+No word and no contract row changed.
+
+| Fix | What is true now | Mac | On Windows |
+|---|---|---|---|
+| M1 | In one window, after a front page was refused, Roll Over with the dates right already tries the front page. Still refused: the `rolledOver` message, over the website's answer. Written: it joins the earlier change, and makes no step of its own. Tried after the rollover's step is made and before the change is recorded | `AssistToolRunner.menuRolloverWithTheDatesAlreadyRight` | `Plantoir.Mcp/PlantoirTools.cs` 1578, `BackUpBeforeARolloverFromTheMenu`, and what follows it |
+| L1 | An assistant's rollover asked for again tries the front page only once its step is made. One that is refused has changed nothing, the front page included, and the next one still tries it | `AssistToolRunner.reDateClasses`, where the plan changes nothing | the same order in `PlantoirTools.EverythingIsAsAsked` or its caller, wherever a rollover still has a step to make |
+| L2 | Get Ready's Try Again asks what Go asks: a folder being renamed, a deploy of the course, and a backup being saved. The front page is written; a running preview is left running, since it could not start again. Nothing more is said | `StartOfYearPreparation.tryTheFrontPageAgain` | `Plantoir/Views/StartOfYearDialog.cs`, its Try Again |
+| L3 | A front page Get Ready was refused is remembered by the window, so its next command (Publish Class for a Date, Roll Over) tries it. Forgotten once Get Ready or its Try Again puts it right | `StartOfYearSheetModel.windowsVerbs`, `SectionVerbs.rememberTheFrontPage` | the server's `_refusedFrontPages` |
+
+Tests, all in `FrontPageStillShowsTests`: `testARollOverWithTheDatesRightTriesTheFrontPageLeftBehind`, `testAnAssistantsRefusedRolloverLeavesTheFrontPageAlone`, `testTryAgainLeavesThePreviewRunningWhileItCouldNotStartAgain`, `testTheWindowRemembersTheFrontPageGetReadyLeftBehind`, `testTheSidebarGivesGetReadyItsWindowsCommands`. Rows 18 to 26 of `vm-tools/guest/223-c-mustfail.json`.
+
+On this Mac: all five failed first with the fixes taken out. With them, sixteen classes: Executed 254 tests, with 1 test skipped and 0 failures. Rows 18 to 26, and rows 3 and 4 of `222-h-mustfail.json`, all seen red.
+
+Rows 3 and 4 of `222-h-mustfail.json` looked for `menuRolloverRefusedWithoutACopy`, which became `refusedWithoutABackup`; they have the new text to find.
+
 ## Set aside
 
-- **Roll Over chosen a second time from the menu**, when the first one left the front page behind and Done was pressed: the dates are right already, so only the website is changed, and the front page stays behind with nothing said. Publishing or re-dating later puts it right.
 - **Re-date Classes chosen again from the menu after Done** says every page is already on its day, and the front page stays behind: the same as Publish Pages, which is already with the owner.
 - **An outside assistant re-dates onto a new website in one step, and the front page follows only later:** its own undo puts the front page back with the website, one undo before the dates. After both undos everything is as it was.
 - **Get Ready with the first class hidden:** there is no class for the front page to show, so nothing is said, as 222-F has it.

@@ -64,6 +64,11 @@ final class StartOfYearSheetModel {
     /// The last stop, for the alert over the sheet; nil once tried again.
     private(set) var stoppedChange: StoppedChange?
 
+    /// The window's commands, which remember a front page left behind.
+    /// Asked when Go or Try Again has ended, never while the sheet is drawn:
+    /// the first asking makes them.
+    private let windowsVerbs: () -> SectionVerbs?
+
     /// The day "already taught" is counted from. Injectable for tests.
     private let readToday: () -> CalendarDay
 
@@ -102,6 +107,7 @@ final class StartOfYearSheetModel {
     init(course: Course,
          sectionNumber: Int,
          workspaceURL: URL,
+         windowsVerbs: @escaping () -> SectionVerbs? = { return nil },
          today: @escaping () -> CalendarDay = { return CalendarDay.today() },
          backUp: @escaping (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
              return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
@@ -114,6 +120,7 @@ final class StartOfYearSheetModel {
         self.course = course
         self.sectionNumber = sectionNumber
         self.workspaceURL = workspaceURL
+        self.windowsVerbs = windowsVerbs
         self.readToday = today
         self.backUp = backUp
         self.readScheduledDeploy = scheduledDeploy
@@ -227,8 +234,9 @@ final class StartOfYearSheetModel {
     }
 
     /// Get Ready is done, and the front page is behind: the alert is over
-    /// the answer (#1175).
+    /// the answer (#1175). The window remembers it, or forgets it once right.
     private func say(_ behind: FrontPageStillShows?) {
+        windowsVerbs()?.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
         if let behind {
             stoppedChange = StoppedChange(behind)
         }

@@ -183,6 +183,13 @@ final class SectionVerbs {
         return stillBehind
     }
 
+    /// How the front page followed Get Ready, whose sheet runs apart from
+    /// these commands: left behind, or nil once it is right. The window's
+    /// next command then tries it, as after any other of them (#1175).
+    func rememberTheFrontPage(leftBehind behind: FrontPageStillShows?, forSection sectionNumber: Int, in course: Course) {
+        toolRunner.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
+    }
+
     /// A plan the teacher cancelled, or a sheet closed before anything ran.
     func noteCancelled(_ item: SubjectMenuRules.Item, courseCode: String, sectionNumber: Int, counts: String = "") {
         SectionVerbs.noteRan(item, ending: "cancelled at the plan", counts: counts,
