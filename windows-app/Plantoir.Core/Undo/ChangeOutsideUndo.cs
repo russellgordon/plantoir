@@ -10,14 +10,16 @@ namespace Plantoir.Core.Undo;
 /// tell the teacher to wait for something that is not running. Its message is
 /// never shown: the caller says it, naming <see cref="WhatIsInTheWay"/>.
 /// </summary>
-internal sealed class ChangeOutsideUndoNotPutBackException(UndoRefusal? refusal, string workingFolder)
+internal sealed class ChangeOutsideUndoNotPutBackException(UndoRefusal? refusal, string workingFolder, string courseCode)
     : IOException("an earlier change of the course could not be put back")
 {
     /// <summary>Why the putting back was refused, when a page refused it.</summary>
     internal UndoRefusal? Refusal { get; } = refusal;
 
-    /// <summary>The page or folder that stopped it: a place inside the working folder, or the working folder itself.</summary>
-    internal string WhatIsInTheWay { get; } = refusal?.Path ?? workingFolder;
+    /// <summary>The page or folder that stopped it, by its full path, or the course's folder when that is not known.</summary>
+    internal string WhatIsInTheWay { get; } = refusal?.Path is { Length: > 0 } path
+        ? Path.Combine(workingFolder, path.Replace('/', Path.DirectorySeparatorChar))
+        : Path.Combine(workingFolder, "courses", courseCode);
 }
 
 /// <summary>

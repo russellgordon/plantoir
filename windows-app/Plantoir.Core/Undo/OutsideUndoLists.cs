@@ -48,7 +48,8 @@ internal sealed class OutsideUndoLists
     /// <summary>
     /// A test's seams, for a change's own door, for every settling, and for
     /// the kill points of a list's removal: <c>beforeAnOutsideUndoListGoes</c>,
-    /// <c>afterTheContentWent</c>, <c>afterTheSegmentsWent</c>, <c>afterTheLockWent</c>.
+    /// and <c>whileAnOutsideUndoListGoes</c> before each of its parts, by how
+    /// many have gone, the empty folder being the last.
     /// </summary>
     internal UndoSeams? Seams { get; set; }
 
@@ -213,17 +214,20 @@ internal sealed class OutsideUndoLists
         try
         {
             IReadOnlyList<string> segments = list.Journal.Segments().Select(segment => segment.Path).ToList();
-            foreach (string folder in Directory.EnumerateDirectories(list.Folder).ToList()) Directory.Delete(folder, recursive: true);
-            foreach (string file in Directory.EnumerateFiles(list.Folder).ToList())
+            List<string> parts = Directory.EnumerateFileSystemEntries(list.Folder)
+                .Where(part => !IsSameName(part, list.Journal.LockPath) && !segments.Any(segment => IsSameName(part, segment)))
+                .Order(StringComparer.Ordinal).ToList();
+            parts.AddRange(segments);
+            parts.Add(list.Journal.LockPath);
+            int gone = 0;
+            foreach (string part in parts)
             {
-                if (IsSameName(file, list.Journal.LockPath) || segments.Any(segment => IsSameName(file, segment))) continue;
-                File.Delete(file);
+                if (Seams?.Stops("whileAnOutsideUndoListGoes", gone) == true) return false;
+                if (Directory.Exists(part)) Directory.Delete(part, recursive: true);
+                else File.Delete(part);
+                gone++;
             }
-            if (Seams?.Stops("afterTheContentWent", -1) == true) return false;
-            foreach (string segment in segments) File.Delete(segment);
-            if (Seams?.Stops("afterTheSegmentsWent", -1) == true) return false;
-            File.Delete(list.Journal.LockPath);
-            return Seams?.Stops("afterTheLockWent", -1) != true;
+            return Seams?.Stops("whileAnOutsideUndoListGoes", gone) != true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -290,7 +294,7 @@ internal sealed class OutsideUndoLists
             UndoRecoveryRun? run = Settle(list);
             if (!HoldsAChangeOf(list, courseCode)) continue;
             if (run is { NotRun: null } && TheChangeLeftOn(list, courseCode) is { } left && UndoRecovery.MaySettle(left, list.Journal))
-                throw new ChangeOutsideUndoNotPutBackException(run.Left?.GetValueOrDefault(left.Seq), workingFolder);
+                throw new ChangeOutsideUndoNotPutBackException(run.Left?.GetValueOrDefault(left.Seq), workingFolder, courseCode);
             throw new UndoStepAnotherChangeException(false);
         }
     }
@@ -347,7 +351,7 @@ internal sealed class OutsideUndoLists
         ReadNow(list) is not { } folded || folded.Barriers.Count > 0 || InFlightOn(folded, courseCode).Any();
 
     private static UndoFoldedStep? TheChangeLeftOn(UndoForThisProcess list, string courseCode) =>
-        ReadNow(list) is { } folded ? InFlightOn(folded, courseCode).FirstOrDefault() : null;
+        ReadNow(list) is { Barriers.Count: 0 } folded ? InFlightOn(folded, courseCode).FirstOrDefault() : null;
 
     private static IEnumerable<UndoFoldedStep> InFlightOn(UndoFolded folded, string courseCode) =>
         folded.Steps.Values.Where(step => step.IsInFlight

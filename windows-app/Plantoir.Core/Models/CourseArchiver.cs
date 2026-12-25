@@ -449,7 +449,8 @@ public static partial class CourseArchiver
     /// Remove Course's and Remove Section's refusal while a whole-course
     /// change outside Undo is being made in the course (#1070), or null: asked
     /// at the click, and again before anything is archived, since the question
-    /// about Obsidian may have been up meanwhile.
+    /// about Obsidian may have been up meanwhile. <see cref="MakeTheRemoval"/>
+    /// asks once more after the zip.
     /// </summary>
     public static string? RemovalWaits(string workingFolder, string courseCode, int? section) =>
         !CourseActivity.CourseIsChangingOutsideUndo(workingFolder, courseCode) ? null
@@ -573,6 +574,9 @@ public static partial class CourseArchiver
         string? heldArchive = null;
         try
         {
+            // Asked again after the zip (#1070): a whole-course change outside
+            // Undo can begin meanwhile. The archive stays; the step is not made.
+            if (CourseActivity.CourseIsChangingOutsideUndo(workingFolder, courseCode)) throw new UndoStepAnotherChangeException(false);
             JsonObject heldBy = HeldBy(workingFolder, archivePath, Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath)), held);
             heldArchive = HoldTheArchiveForItsMove(step, workingFolder, archivePath);
             step.TakeOutTree(folderPath, heldBy);

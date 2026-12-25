@@ -107,6 +107,8 @@ public static partial class CourseArchiver
                         HoldWhatTheArchiveLeavesOut(course.DirectoryPath, archivePath, workingFolder), one.Deploys);
                 }
             }
+            // Asked again after the zips (#1070), of every course in the group.
+            if (courses.Any(course => CourseActivity.CourseIsChangingOutsideUndo(workingFolder, course.Code))) throw new UndoStepAnotherChangeException(false);
             var archiveNamesByFolder = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (TakenFromAGroup one in taken)
             {

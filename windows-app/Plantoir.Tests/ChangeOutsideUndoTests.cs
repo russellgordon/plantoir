@@ -286,27 +286,55 @@ public sealed class ChangeOutsideUndoTests : IDisposable
         Assert.Empty(HiddenFiles(One));
     }
 
-    /// <summary>A removal cut short between its parts: the pages stay as made, and what is left is taken away by a later launch.</summary>
-    [Theory]
-    [InlineData("afterTheContentWent", true)]
-    [InlineData("afterTheSegmentsWent", false)]
-    [InlineData("afterTheLockWent", false)]
-    public void ARemovalCutShortIsFinishedByALaterLaunch(string point, bool goesAtTheNextLaunch)
+    /// <summary>
+    /// The removal of the list cut before each of its parts, the empty folder
+    /// the last: the pages stay as made, and the next launch takes the rest.
+    /// With its events gone it reads as a folder in which nothing began, so
+    /// it goes after a day.
+    /// </summary>
+    [Fact]
+    public void ARemovalCutBeforeEachPartIsFinishedByALaterLaunch()
     {
-        Kill(One, "beforeAnOutsideUndoListGoes");
-        UndoLists killed = Lists();
-        killed.OutsideUndo.Seams = new UndoSeams { StopsHere = (reached, _) => reached == point };
-        killed.RecoverEveryListAtLaunch();
-        Assert.Single(ChangesLeft());
-        Assert.True(IsWhole(One));
+        var cutBefore = new List<string>();
+        for (int part = 0; part < 10; part++)
+        {
+            BuildCourse(_folder, One);
+            Kill(One, "beforeAnOutsideUndoListGoes");
+            string change = Assert.Single(ChangesLeft());
+            int cutHere = part;
+            bool wasCut = false;
+            UndoLists killed = Lists();
+            killed.OutsideUndo.Seams = new UndoSeams
+            {
+                StopsHere = (reached, gone) =>
+                {
+                    if (reached != "whileAnOutsideUndoListGoes" || gone != cutHere) return false;
+                    wasCut = true;
+                    return true;
+                },
+            };
+            killed.RecoverEveryListAtLaunch();
+            Assert.True(IsWhole(One), $"cut before part {part}");
+            if (!wasCut)
+            {
+                Assert.Empty(ChangesLeft());
+                break;
+            }
+            Assert.Equal(change, Assert.Single(ChangesLeft()));
+            List<string> left = Directory.EnumerateFileSystemEntries(change).Select(path => Path.GetFileName(path)).ToList();
+            cutBefore.Add(string.Join(" ", left.Order(StringComparer.Ordinal)));
+            bool itsEventsAreLeft = left.Any(name => name.EndsWith(".jsonl", StringComparison.Ordinal));
 
-        Launch();
-        Assert.Equal(goesAtTheNextLaunch ? 0 : 1, ChangesLeft().Count);
-        Launch(new ClockMovedOn(TimeSpan.FromDays(2)));
-
-        Assert.Empty(ChangesLeft());
-        Assert.True(IsWhole(One));
-        // What is left never stops the course's next change.
+            Launch();
+            Assert.Equal(itsEventsAreLeft ? 0 : 1, ChangesLeft().Count);
+            Launch(new ClockMovedOn(TimeSpan.FromDays(2)));
+            Assert.Empty(ChangesLeft());
+            Assert.True(IsWhole(One), $"finished after a cut before part {part}");
+        }
+        Assert.InRange(cutBefore.Count, 4, 9);
+        Assert.Contains(".lock", cutBefore);   // the content, computer-id and the events gone
+        Assert.Equal("", cutBefore[^1]);       // only the folder left
+        // What was left never stops the course's next change.
         BuildCourse(_folder, One);
         Change(One);
         Assert.True(IsWhole(One));
@@ -549,7 +577,7 @@ public sealed class ChangeOutsideUndoTests : IDisposable
         using (new FileStream(FileOf(_folder, One, Pages[0]), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             var stopped = Assert.Throws<ChangeOutsideUndoNotPutBackException>(() => Change(One, meanwhile: () => wasPlanned = true));
-            Assert.EndsWith("Loops.md", stopped.WhatIsInTheWay);
+            Assert.Equal(FileOf(_folder, One, Pages[0]), stopped.WhatIsInTheWay, ignoreCase: true);
             Assert.NotNull(stopped.Refusal);
         }
         Assert.False(wasPlanned);
@@ -559,6 +587,27 @@ public sealed class ChangeOutsideUndoTests : IDisposable
         Change(One);
         Assert.True(IsWhole(One));
         Assert.Empty(ChangesLeft());
+    }
+
+    /// <summary>With no page named, what is in the way is the course's folder.</summary>
+    [Fact]
+    public void WithNothingNamedTheCoursesFolderIsInTheWay()
+    {
+        Assert.Equal(CourseFolder(_folder, One), new ChangeOutsideUndoNotPutBackException(null, _folder, One).WhatIsInTheWay);
+        Assert.Equal(CourseFolder(_folder, One),
+            new ChangeOutsideUndoNotPutBackException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), _folder, One).WhatIsInTheWay);
+    }
+
+    /// <summary>A list another program holds was not looked at, so nothing says the change stopped for good: it stays another change.</summary>
+    [Fact]
+    public void AChangeWhoseListIsHeldIsStillAnotherChange()
+    {
+        Kill(One, "beforeSwap", 2);
+        string change = Assert.Single(ChangesLeft());
+        using (new FileStream(Path.Combine(change, ".lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) AssertRefused("a held list");
+        Assert.Single(ChangesLeft());
+        Change(One);
+        Assert.True(IsWhole(One));
     }
 
     /// <summary>The course's next change settles what a dead Plantoir left first, then is planned from the course put back.</summary>
@@ -738,10 +787,8 @@ public sealed class ChangeOutsideUndoTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(courses, "_backups")), "a copy was made for a removal that was refused");
 
         string copyPage = RefusedForAnotherChange.Said(RefusedForAnotherChange.CopyPage("Loops", One, false));
-        Assert.Equal(copyPage, CoursePageCopy.WhyCopyWaits(_folder, course, 1, 1, other, Pages[0]));
-        Assert.Equal(copyPage, CoursePageCopy.WhyCopyWaits(_folder, other, 1, 1, course, Pages[0]));
-        Assert.Equal(copyPage, CoursePageCopy.WhyAnotherChangeWaits(_folder, course, Pages[0]));
-        Assert.Null(CoursePageCopy.WhyAnotherChangeWaits(_folder, other, Pages[0]));
+        Assert.Equal(copyPage, CoursePageCopy.WhyAnotherChangeWaits(_folder, course, other, Pages[0]));
+        Assert.Equal(copyPage, CoursePageCopy.WhyAnotherChangeWaits(_folder, other, course, Pages[0]));
 
         Assert.NotNull(SectionAdder.WaitsForTheUnitWord(_folder, course));
         Assert.Throws<SectionAdder.SectionAddException>(() => SectionAdder.AddSection(2, course));
@@ -764,8 +811,111 @@ public sealed class ChangeOutsideUndoTests : IDisposable
         string views = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
         Assert.Contains("CourseArchiver.RemovalWaits(askedIn, course.Code, sectionNumber)", File.ReadAllText(Path.Combine(views, "SidebarPane.xaml.cs")));
         string copy = File.ReadAllText(Path.Combine(views, "CopyAPageDialog.cs"));
-        Assert.Equal(3, copy.Split("if (WhyAnotherChangeWaits(destination) is { } changing) { ShowRefusal(changing); return; }").Length);
-        Assert.Contains("Destination, _chosenPage);", copy);
+        Assert.Equal(3, copy.Split("if (CoursePageCopy.WhyAnotherChangeWaits(_workspacePath, _source, destination, ").Length);
+        Assert.Contains("if (outcome.RefusedForAChange is { } changing)", copy);
+        // The button, in both stages it is offered in, and judged again as a change begins and ends.
+        Assert.Contains("&& !CoursePageCopy.AnotherChangeGreysCopy(_workspacePath, _source, Destination));", copy);
+        Assert.Contains("&& !CoursePageCopy.AnotherChangeGreysCopy(_workspacePath, _source, _request!.Destination));", copy);
+        Assert.Contains("CourseActivity.UndoHoldsChanged += AnotherChangeMoved;", copy);
+        Assert.Contains("CourseActivity.UndoHoldsChanged -= AnotherChangeMoved;", copy);
+    }
+
+    /// <summary>Copy is greyed while either course is changing, page chosen or not, and with no line of its own.</summary>
+    [Fact]
+    public void CopyIsGreyedWithNoLineWhileEitherCourseIsChanging()
+    {
+        Course changing = TheCourse(One);
+        Course other = TheCourse(Two);
+        Assert.False(CoursePageCopy.AnotherChangeGreysCopy(_folder, changing, other));
+        using (CourseActivity.BeginChangeOutsideUndo(_folder, One))
+        {
+            Assert.True(CoursePageCopy.AnotherChangeGreysCopy(_folder, changing, null));
+            Assert.True(CoursePageCopy.AnotherChangeGreysCopy(_folder, changing, other));
+            Assert.True(CoursePageCopy.AnotherChangeGreysCopy(_folder, other, changing));
+            Assert.False(CoursePageCopy.AnotherChangeGreysCopy(_folder, other, null));
+            Assert.Null(CoursePageCopy.WhyCopyWaits(_folder, changing, 1, 1, other));
+            Assert.Null(CoursePageCopy.WhyCopyWaits(_folder, other, 1, 1, changing));
+        }
+        Assert.False(CoursePageCopy.AnotherChangeGreysCopy(_folder, changing, other));
+    }
+
+    // ---- Tests: a change that begins during the zip or the backup ---------------------------------------------
+
+    private List<string> Archives()
+    {
+        string backups = Path.Combine(_folder, "courses", "_backups");
+        return Directory.Exists(backups) ? Directory.EnumerateFiles(backups, "*.zip", SearchOption.AllDirectories).ToList() : [];
+    }
+
+    /// <summary>Asked again after the zip, of a section or (0) the whole course: nothing is removed, the archive stays, and the settings in memory are as they were.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AChangeThatBeganDuringTheZipStopsARemoval(int section)
+    {
+        Course course = TheCourse(One);
+        string courses = Path.Combine(_folder, "courses");
+        SortedDictionary<string, string> before = Files(One);
+        IDisposable? claim = null;
+        // Raised as the zip's hold begins, when there is no archive yet, and as it ends.
+        void BeginOnceZipped()
+        {
+            if (claim is null && Archives().Count > 0) claim = CourseActivity.BeginChangeOutsideUndo(_folder, One);
+        }
+        CourseActivity.UndoHoldsChanged += BeginOnceZipped;
+        Exception? refused;
+        try
+        {
+            UndoForThisProcess undo = _lists.ForWorkingFolder(_folder);
+            refused = Record.Exception(() => section > 0
+                ? CourseArchiver.ArchiveAndRemoveSection(course, section, courses, undo)
+                : CourseArchiver.ArchiveAndRemoveCourse(course, courses, undo));
+        }
+        finally
+        {
+            CourseActivity.UndoHoldsChanged -= BeginOnceZipped;
+            claim?.Dispose();
+        }
+        Assert.NotNull(claim);
+        string sentence = RefusedForAnotherChange.Said(section > 0
+            ? RefusedForAnotherChange.RemoveSection(section, One, false)
+            : RefusedForAnotherChange.RemoveCourse(One, false));
+        Assert.Equal(sentence, Assert.IsType<CourseArchiver.RemovalRefusedForAnotherChange>(refused).Message);
+        Assert.Equal(before, Files(One));
+        Assert.Equal([1], course.SectionNumbers);
+        Assert.Single(Archives());
+    }
+
+    /// <summary>Asked again after the backup, of both courses: nothing is copied, and the next try, on the same backup, copies.</summary>
+    [Theory]
+    [InlineData(One)]
+    [InlineData(Two)]
+    public void AChangeThatBeganDuringTheBackupStopsACopy(string changing)
+    {
+        File.WriteAllText(FileOf(_folder, One, "Concepts/Fresh.md"), "---\ntitle: Fresh\n---\nWords.\n");
+        string copied = FileOf(_folder, Two, "Concepts/Fresh.md");
+        var request = new CoursePageCopy.Request(TheCourse(One), TheCourse(Two), "Concepts/Fresh.md", "Concepts", AlsoCopiesLinkedPages: false);
+        CoursePageCopy.Plan plan = CoursePageCopy.MakePlan(request);
+        IDisposable? claim = null;
+        var session = new CoursePageCopy.Session(_ =>
+        {
+            claim = CourseActivity.BeginChangeOutsideUndo(_folder, changing);
+            return "backup.zip";
+        });
+        UndoForThisProcess undo = _lists.ForWorkingFolder(_folder);
+        CoursePageCopy.Outcome refused;
+        try { refused = CoursePageCopy.Copy(plan, request, session, isDeploying: null, undo, door: null); }
+        finally { claim?.Dispose(); }
+        Assert.NotNull(claim);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.CopyPage("Fresh", changing, false)), refused.RefusedForAChange);
+        Assert.Empty(refused.PagesCreated);
+        Assert.False(File.Exists(copied));
+
+        CoursePageCopy.Outcome made = CoursePageCopy.Copy(plan, request, session, isDeploying: null, undo, door: null);
+        Assert.Null(made.RefusedForAChange);
+        Assert.Single(made.PagesCreated);
+        Assert.True(File.Exists(copied));
+        Assert.Equal(1, session.BackupsTaken);
     }
 
     // ---- Tests: the list's own folder ---------------------------------------------------------------------
