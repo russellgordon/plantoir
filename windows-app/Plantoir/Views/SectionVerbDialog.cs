@@ -67,6 +67,9 @@ internal sealed class SectionVerbDialog
 
     /// <summary>Set by Try Again until its change runs: that change uses the copy of the course the stopped one saved (#1068).</summary>
     private bool _isTryingAgain;
+
+    /// <summary>At Deploy, the change hides the classes unticked there, and a Try Again is never said to be of the pages ticked (ruling 226.1).</summary>
+    private bool _hidesWhatWasUntickedAtDeploy;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -1746,7 +1749,7 @@ internal sealed class SectionVerbDialog
             ChangesLeftPartWay.Current.NotNow(left);
             return;
         }
-        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title);
+        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title) { _hidesWhatWasUntickedAtDeploy = true };
         view.ShowThatItIsLeftPartWay(left, SectionVerbs.HidePages(course.Code, section, places, plan: false));
         await Plantoir.Services.DialogGate.ShowInTurnAsync(() => view._dialog, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed);
         view.LeaveItForNow();
@@ -1953,7 +1956,7 @@ internal sealed class SectionVerbDialog
             {
                 if (_stage == Stage.Working && _workingWords is not null)
                     _workingWords.Text = note == savingACopy ? savingACopy : AssistWording.MenuWorking;
-            }), tryingAgain: tryingAgain);
+            }), tryingAgain: tryingAgain, untickedAtDeploy: _hidesWhatWasUntickedAtDeploy);
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
         if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);

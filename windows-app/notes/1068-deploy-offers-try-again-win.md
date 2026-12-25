@@ -39,10 +39,17 @@ https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-f
 
 ## Set aside (not built)
 
-- The table at Deploy when Plantoir's Try Again there runs as Hide Pages: a second stop says "ticked", and a preview follows. It is in `ShowTheHideLeftPartWay`, which this piece does not touch.
 - A class unticked, then renamed or changed by hand before Try Again.
 - A front page that could not follow the hide at Deploy.
 - The window closed while the hide itself is running.
+
+## Fix round, 2026-12-25 (`2026-12-25-review-225-k.md`), written, not built
+
+- M1: one class unticked, with a page it links to, is titled "Plantoir could not finish hiding “Unit 3, Day 1”." over the same table (226.1, 224.G3; the contract's changed title case). `OnePageAlone` is untouched, so the table stays.
+- W1: must-fail rows 12 and 19 did not compile (CS8510); they now use a pattern no arm above covers and nothing matches.
+- L1: Try Again after the table at Deploy, its pages put back by another window, says unticked at a second stop. The deploy is over, so a preview follows, as after Hide Pages.
+- L2: `TheKeepingIsAboveTheHideOnTheUndoList`.
+- J1, the join with 223-H, is not here.
 
 ## Owed: a clerk's run
 

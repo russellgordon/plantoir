@@ -288,6 +288,8 @@ public sealed record ChangeLeftPartWay
             .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{course}", course, StringComparison.Ordinal),
         SaveThatStopped.Change.Published(var asked) => asked.IsWhatWasTicked ? OnlySomeTickedPublished : OnlySomeNamedPublished,
+        // One class unticked, also when a page it links to was to be hidden with it: there is no "some" of one class (ruling 226.1).
+        SaveThatStopped.Change.Hidden({ IsUntickedAtDeploy: true, IsSeveral: false } asked) => CouldNotFinishHiding.Replace("{page}", asked.What, StringComparison.Ordinal),
         SaveThatStopped.Change.Hidden({ IsUntickedAtDeploy: true }) => InTheCoursesWord(OnlySomeUntickedHidden, noun),
         SaveThatStopped.Change.Hidden(var asked) => asked.IsWhatWasTicked ? OnlySomeTickedHidden : OnlySomeNamedHidden,
         SaveThatStopped.Change.Duplicated => OnlyPartlyDuplicated,

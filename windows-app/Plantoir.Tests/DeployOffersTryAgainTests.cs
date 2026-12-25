@@ -246,6 +246,53 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Equal(answer.LeftPartWay!.Title, ChangeLeftPartWay.FromJson(JsonNode.Parse(answer.LeftPartWay.ToJson().ToJsonString()))?.Title);
     }
 
+    /// <summary>
+    /// One class unticked, and the page only it links to: the class is named
+    /// over the table of both, since there is no "some" of one class. MUST
+    /// FAIL with one class called "the classes you unticked".
+    /// </summary>
+    [Fact]
+    public async Task OneClassWithItsLinkedPageIsNamedOverTheTable()
+    {
+        File.AppendAllText(PageOf(2), "See [[Loops]].\n");
+        string loops = Path.Combine(CourseFolder, "Concepts", "Loops.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(loops)!);
+        File.WriteAllText(loops, "---\npublishForSection1: true\n---\nLoops.\n");
+        using var door = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        await using SectionVerbs verbs = Verbs(TheWorkspace(door, new UndoForThisProcess(Path.Combine(_root, "state", "undo"), null)));
+
+        AssistToolAnswer? answer = await HideAtDeploy(verbs, [TwoOfThree[1]], tryingAgain: false);
+
+        ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(answer?.LeftPartWay);
+        Assert.Equal("Plantoir could not finish hiding “Unit 1, Day 2”.", left.Title);
+        Assert.True(left.IsSaidInATable);
+        Assert.Equal(["Loops", "Unit 1, Day 2"], left.PageRows.Select(row => row.Page));
+    }
+
+    // ---- Functions: the Undo list ---------------------------------------------------------
+
+    /// <summary>
+    /// Undo takes back the keeping first, and then the hide: Help says so
+    /// (<c>help/pages/later-classes.md</c>). In the window's order, which
+    /// <see cref="TheWindowKeepsNothingUntilTheHideHasWorked"/> reads.
+    /// </summary>
+    [Fact]
+    public async Task TheKeepingIsAboveTheHideOnTheUndoList()
+    {
+        string listFolder = Path.Combine(_root, "state", "undo");
+        var list = new UndoForThisProcess(listFolder, null);
+        await using SectionVerbs verbs = Verbs(TheWorkspace(list: list));
+        (_, bool cancelled) = await ClassesDatedLater.HideUntilAnswered(
+            tryingAgain => HideAtDeploy(verbs, TwoOfThree, tryingAgain),
+            _ => throw new Xunit.Sdk.XunitException("a hide that worked asked something"));
+        Assert.False(cancelled);
+        var dayThree = new ClassesDatedLater.Page("section1/All Classes/Unit 1, Day 3", "Unit 1, Day 3", new DateOnly(2026, 9, 12), true);
+        Assert.True(LaterClassesKept.KeepAtDeploy(Folder, Code, CourseFolder, 1, [dayThree], new DateTime(2026, 9, 8, 11, 0, 0, DateTimeKind.Utc),
+                                                  new UndoStepMaker("sheet", "keepClassesDatedLater"), list, door: null));
+
+        Assert.Equal(["hidePages", "keepClassesDatedLater"], WindowsActionsOnTheMacFixture.BeginKeys(listFolder));
+    }
+
     // ---- Functions: the window, read from source -----------------------------------------
 
     /// <summary>
@@ -268,6 +315,21 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Contains("ClassesDatedLater.CancelledLine(", view[cancelled..partWay]);
         Assert.Contains("return LaterClassesAnswer.Cancelled;", view[cancelled..partWay]);
         Assert.DoesNotContain("LaterClassesAnswer.GoAhead", view[cancelled..partWay]);
+    }
+
+    /// <summary>
+    /// The table at Deploy, its pages put back by another window: Try Again
+    /// there hides the classes unticked, so a second stop never says ticked.
+    /// </summary>
+    [Fact]
+    public void TryAgainAfterTheTableStillSaysUnticked()
+    {
+        string dialog = AppSource("Views", "SectionVerbDialog.cs");
+        int atDeploy = dialog.IndexOf("internal static async Task ShowTheHideLeftPartWay(", StringComparison.Ordinal);
+        int marked = dialog.IndexOf("{ _hidesWhatWasUntickedAtDeploy = true };", StringComparison.Ordinal);
+        int next = dialog.IndexOf("private void TheWindowWent(", StringComparison.Ordinal);
+        Assert.True(atDeploy > 0 && marked > atDeploy && next > marked, $"at Deploy {atDeploy}, marked {marked}, next {next}");
+        Assert.Contains("tryingAgain: tryingAgain, untickedAtDeploy: _hidesWhatWasUntickedAtDeploy);", dialog);
     }
 
     /// <summary>
