@@ -95,8 +95,20 @@ public sealed class TipsContractTests : IDisposable
     /// <summary>The ids a window whose places these are is given now.</summary>
     private List<string> Shown(TipsModel model, params string[] placesReady)
     {
-        model.ShowWhatIsDue(_window, placesReady);
+        Comes(model, _window, placesReady);
         return Showing(model);
+    }
+
+    /// <summary>
+    /// Whether a tip comes in a window whose places these are. It has no working
+    /// folder, so there are no pages to read (<see cref="TipsReadFromPagesTests"/>
+    /// has them) and the answer is there at once.
+    /// </summary>
+    private static bool Comes(TipsModel model, object window, params string[] placesReady)
+    {
+        Task<bool> asked = model.ShowWhatIsDueAsync(window, () => new TipsWindowNow(placesReady, WorkingFolder: null));
+        Assert.True(asked.IsCompletedSuccessfully, "a tip with nothing to read waited");
+        return asked.Result;
     }
 
     /// <summary>The id of the tip showing in the window, alone; empty for none.</summary>
@@ -333,8 +345,8 @@ public sealed class TipsContractTests : IDisposable
                 case "used": model.Used(showing.Id); break;
                 case "anotherFeatureUsed": model.Used(everyPlace.First(id => id != showing.Id)); break;
                 // The model is told of neither: the window asks again, and that takes nothing away.
-                case "clickElsewhere": Assert.False(model.ShowWhatIsDue(_window, everyPlace), name); break;
-                case "greyed": Assert.False(model.ShowWhatIsDue(_window, []), name); break;
+                case "clickElsewhere": Assert.False(Comes(model, _window, everyPlace), name); break;
+                case "greyed": Assert.False(Comes(model, _window), name); break;
                 case "placeGone": model.Close(showing, TipWentBy.ItsPlaceWent); break;
                 case "turnedOff": Assert.True(await model.TurnAsync(false), name); break;
                 case "shownAgain": await model.ShowTipsAgainAsync(); break;
@@ -433,18 +445,18 @@ public sealed class TipsContractTests : IDisposable
         object otherWindow = new();
         int changes = 0;
         ListeningFromNoThread.Add(() => model.Changed += () => changes++);
-        Assert.True(model.ShowWhatIsDue(_window, ["planYourUnits"]));
+        Assert.True(Comes(model, _window, "planYourUnits"));
 
         _now = _now.AddDays(3);
-        Assert.False(model.ShowWhatIsDue(_window, ["seeWhatYourCourseCovers"]));
-        Assert.False(model.ShowWhatIsDue(otherWindow, ["findAnswersInHelp"]));
+        Assert.False(Comes(model, _window, "seeWhatYourCourseCovers"));
+        Assert.False(Comes(model, otherWindow, "findAnswersInHelp"));
         Assert.Equal("planYourUnits", Assert.Single(Showing(model)));
         Assert.Null(model.ShowingIn(otherWindow));
 
         model.Close(TipOf("planYourUnits"), TipWentBy.Closed);
         Assert.Equal(1, changes);
         Assert.Empty(Showing(model));
-        Assert.True(model.ShowWhatIsDue(otherWindow, ["findAnswersInHelp"]));
+        Assert.True(Comes(model, otherWindow, "findAnswersInHelp"));
     }
 
     /// <summary>

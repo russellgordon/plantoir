@@ -104,14 +104,15 @@ public sealed class AppSettings
     /// This launch runs as <paramref name="running"/>. The first launch of a
     /// version that has tips settles the teacher's first release from the
     /// version last launched, BEFORE that is written over
-    /// (<c>tips.firstReleaseRule</c>). Saved only when something changed.
+    /// (<c>tips.firstReleaseRule</c>), and counting use from the pages begins
+    /// (<c>tips.subjectTips.usedInPages.countingBegan</c>). Saved only when something changed.
     /// Called at launch, before any window or <see cref="TipsModel"/>.
     /// </summary>
     public void NoteThisLaunch(string running)
     {
         string firstRelease = TipRules.FirstRelease(TipsKept.FirstRelease, LastLaunchedVersion, running);
-        if (TipsKept.FirstRelease == firstRelease && LastLaunchedVersion == running) return;
-        TipsKept = TipsKept with { FirstRelease = firstRelease };
+        if (TipsKept.FirstRelease == firstRelease && TipsKept.CountingBeganAtUtc is not null && LastLaunchedVersion == running) return;
+        TipsKept = TipsKept with { FirstRelease = firstRelease, CountingBeganAtUtc = TipsKept.CountingBeganAtUtc ?? DateTime.UtcNow };
         LastLaunchedVersion = running;
         Save();
     }

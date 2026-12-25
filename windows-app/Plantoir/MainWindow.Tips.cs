@@ -17,7 +17,7 @@ public sealed partial class MainWindow
 
     private WindowTips? _tips;
 
-    private void AttachTheTips() => _tips = new WindowTips(this, Root, TipPlaces);
+    private void AttachTheTips() => _tips = new WindowTips(this, Root, TipPlaces, () => Workspace.WorkspacePath);
 
     /// <summary>Something a tip may point at changed: look once, when the window has been laid out.</summary>
     internal void LookAtTheTipsSoon() => _tips?.LookSoon();

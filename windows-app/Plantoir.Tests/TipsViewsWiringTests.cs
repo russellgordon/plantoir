@@ -89,16 +89,32 @@ public sealed class TipsViewsWiringTests
 
     /// <summary>
     /// The window draws what the model says shows, and asks for a tip in one
-    /// line only, in front and with no dialog up. MUST FAIL with a tip asked
-    /// for while a dialog is up.
+    /// line only, in front and with no dialog up, also after the pages were
+    /// read (#1194). MUST FAIL with a tip asked for while a dialog is up.
     /// </summary>
     [Fact]
     public void AWindowAsksForATipOnlyInFrontWithNoDialogUp()
     {
         string source = Regex.Replace(Source("Views", "WindowTips.cs"), @"\s+", " ");
         Assert.Contains("else if (_isInFront) { if (DialogGate.IsOpen(_window.Content?.XamlRoot)) _ = LookWhenTheDialogHasGone(); "
-                        + "else if (App.Tips.ShowWhatIsDue(", source);
-        Assert.Single(Regex.Matches(EverySource(), @"\.ShowWhatIsDue\("));
+                        + "else _ = AskAsync(); }", source);
+        Assert.Contains("App.Tips.ShowWhatIsDueAsync(_window, Now)", source);
+        Assert.Contains("if (_window.IsClosed || !_isInFront || DialogGate.IsOpen(_window.Content?.XamlRoot)) return null;", source);
+        Assert.Single(Regex.Matches(EverySource(), @"\.ShowWhatIsDueAsync\("));
+        Assert.Contains("TipPlaces, () => Workspace.WorkspacePath)", Source("MainWindow.Tips.cs"));
+    }
+
+    /// <summary>
+    /// The pages are read again as the window comes to the front, not at every
+    /// activation while it is there, and never on a clock (237.3). MUST FAIL
+    /// with that line gone.
+    /// </summary>
+    [Fact]
+    public void ThePagesAreReadAgainWhenTheWindowComesToTheFront()
+    {
+        string source = Source("Views", "WindowTips.cs");
+        Assert.Contains("if (!wasInFront) _ = App.Tips.ReadThePagesAgainAsync(window, _workingFolder());", source);
+        Assert.Single(Regex.Matches(EverySource(), @"\.ReadThePagesAgainAsync\("));
     }
 
     /// <summary>A tip has the system's close button, which a TeachingTip closed by a click elsewhere has not, and waits on no clock.</summary>
