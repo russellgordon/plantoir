@@ -6222,7 +6222,7 @@ nothing, and a field the plan carries is an invitation to put the list back.
 
 What STAYS is `plan_scheduled_deploy`'s `classes` argument: a caller that
 NAMES classes is told, for each, "published, so the deploy would carry it." or
-"NOT published, so the deploy would ship without it." That answers somebody
+"hidden, so the deploy would ship without it." That answers somebody
 who asked, and the parameter's description ("Checked for whether they are
 published yet.") is pinned by `assist-cases.json` → `toolDescriptions` and the
 tool-surface digest, so changing it would be a routing change. An immediate

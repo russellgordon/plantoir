@@ -300,8 +300,8 @@ nonisolated enum UnitWordRenamer {
                 ))
             } else if !leftPartWay {
                 noteNotRenamed(course, report: stopped)
-                if couldNotBeWritten(stopped) {
-                    throw UnitWordRenameProblem.folderNotWritten()
+                if let reason = whyNothingWasRenamed(stopped, step: step) {
+                    throw UnitWordRenameProblem.nothingRenamed(because: reason)
                 }
             }
             throw UnitWordRenameProblem(
@@ -338,6 +338,23 @@ nonisolated enum UnitWordRenamer {
         default:
             return false
         }
+    }
+
+    /// Why a step that changed nothing could not be written: the disk was
+    /// full, asked of the error and never of its words, or the place could not
+    /// be written to. Nil for any other stop. The list says only that it could
+    /// not take the step; the step knows whether that was for want of room.
+    static func whyNothingWasRenamed(_ stopped: JournaledStepError, step: JournaledStep) -> UnitWordNotRenamed? {
+        if case .couldNotRecordTheStep = stopped, step.theListHadNoRoom {
+            return .theDiskIsFull
+        }
+        if FullDisk.isTheReason(for: stopped) {
+            return .theDiskIsFull
+        }
+        if couldNotBeWritten(stopped) {
+            return .theFolderCouldNotBeWritten
+        }
+        return nil
     }
 
     /// The computer's own report of a rename that changed nothing, for the
@@ -878,9 +895,9 @@ nonisolated struct UnitWordRenameProblem: LocalizedError, Sendable {
     /// retitled and then fail to move.
     let changedTheCourse: Bool
 
-    /// Whether nothing was renamed because a place could not be written to:
-    /// the sheet says it in the system's alert, with Try Again.
-    var theFolderCouldNotBeWritten: Bool = false
+    /// Why nothing was renamed, when a place could not be written: the sheet
+    /// says it in the system's alert, with Try Again.
+    var nothingRenamedBecause: UnitWordNotRenamed? = nil
 
     // MARK: - Computed properties
 
@@ -899,14 +916,41 @@ nonisolated struct UnitWordRenameProblem: LocalizedError, Sendable {
 
     // MARK: - Functions
 
-    /// Nothing was renamed, because a place could not be written to.
-    static func folderNotWritten() -> UnitWordRenameProblem {
+    /// Nothing was renamed, because a place could not be written.
+    static func nothingRenamed(because reason: UnitWordNotRenamed) -> UnitWordRenameProblem {
         var problem: UnitWordRenameProblem = UnitWordRenameProblem(
-            sentence: UnitWordRenameWording.problemRecordNotWritten(),
+            sentence: reason.title + " " + reason.whatToDo,
             pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
         )
-        problem.theFolderCouldNotBeWritten = true
+        problem.nothingRenamedBecause = reason
         return problem
+    }
+}
+
+/// Why nothing was renamed when a place could not be written, and what the
+/// alert says of it (rulings 211.25E and 224.3).
+nonisolated enum UnitWordNotRenamed: Equatable, Sendable {
+    case theDiskIsFull
+    case theFolderCouldNotBeWritten
+
+    // MARK: - Computed properties
+
+    var title: String {
+        switch self {
+        case .theDiskIsFull:
+            return UnitWordRenameWording.diskIsFullTitle
+        case .theFolderCouldNotBeWritten:
+            return UnitWordRenameWording.notRenamedTitle
+        }
+    }
+
+    var whatToDo: String {
+        switch self {
+        case .theDiskIsFull:
+            return UnitWordRenameWording.diskIsFullWhatToDo
+        case .theFolderCouldNotBeWritten:
+            return UnitWordRenameWording.notRenamedWhatToDo
+        }
     }
 }
 

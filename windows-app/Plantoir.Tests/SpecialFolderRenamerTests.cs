@@ -257,8 +257,7 @@ public class SpecialFolderRenamerTests : IDisposable
     /// contract, and nothing may be in the contract without an entry here —
     /// with ONE exception, which is itself checked.</b> A key whose sentence
     /// belongs to a feature this app has not built yet may be held open as a
-    /// NAMED GAP in <see cref="NamedGapLedger"/>, and
-    /// <c>renameUnitWord.explanation</c> is (GitHub issue #158, v1.3.0). That
+    /// NAMED GAP in <see cref="NamedGapLedger"/>; none is. That
     /// is not a hole in the pairing: the ledger fails the moment the key
     /// appears in this map, and fails if the contract stops naming it, so the
     /// exception cannot outlive either half. See the ledger for when one is
@@ -276,7 +275,6 @@ public class SpecialFolderRenamerTests : IDisposable
         ["renameFolder.explanation"] = SpecialNames.RenameExplanation,
         ["renameFolder.doneNothingWasThere"] = SpecialNames.RenameNothingWasThere,
         ["removeLeavesTheFolderOnDisk.message"] = SpecialNames.RemoveLeavesTheFolderOnDisk,
-        ["renameUnitWord.explanation"] = Plantoir.Core.Models.UnitWordRenameWording.Explanation,
     };
 
     /// <summary>

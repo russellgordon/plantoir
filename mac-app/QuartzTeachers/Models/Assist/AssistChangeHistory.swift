@@ -75,7 +75,7 @@ struct AssistChange: Equatable {
     // MARK: - Stored properties
 
     /// What was done, as a past-tense clause with no course and no section:
-    /// "unpublished Unit 4, Day 23", "added 2 curriculum expectations to
+    /// "hid Unit 4, Day 23", "added 2 curriculum expectations to
     /// “Journal Checklist”".
     ///
     /// Written to be DROPPED INTO A SENTENCE rather than shown on its own,
@@ -125,7 +125,7 @@ struct AssistChange: Equatable {
     // MARK: - Computed properties
 
     /// The same clause with the section on the end, for anywhere that has not
-    /// already said which section it is talking about: "unpublished Unit 4,
+    /// already said which section it is talking about: "hid Unit 4,
     /// Day 23 in ADA1O Section 1". A change to the whole course names the
     /// course alone.
     var description: String {

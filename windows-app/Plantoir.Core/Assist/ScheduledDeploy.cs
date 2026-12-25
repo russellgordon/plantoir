@@ -404,7 +404,7 @@ public sealed class ScheduledDeploy
                 {
                     null => $"  {title} — no page in this section is called that.",
                     true => $"  {title} — published, so the deploy would carry it.",
-                    false => $"  {title} — NOT published, so the deploy would ship without it.",
+                    false => $"  {title} — {AssistWording.HiddenSoTheDeployShipsWithoutIt}",
                 });
             }
         }

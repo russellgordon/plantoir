@@ -340,7 +340,7 @@ public sealed class RefusedBuildAnswersTests : IDisposable
             // A unit's name must reach the whole-unit path (ApplyWholeUnit),
             // whose own summary says so, not the page path.
             if (pages is [var only] && PublishPlan.UnitNamed(only) is not null)
-                Assert.Contains($"{only} was {(tool == "publish_pages" ? "published" : "unpublished")}.", answer);
+                Assert.Contains($"{only} was {(tool == "publish_pages" ? "published" : "hidden")}.", answer);
         }
     }
 

@@ -88,7 +88,7 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public const string RolledOverAnyOther = "{course} Section {section} was rolled over, but the front page could not be changed.";
     public const string MadeReadyReadOnly = "{course} Section {section} is ready for the start of the year, but the front page is read-only.";
     public const string MadeReadyAnyOther = "{course} Section {section} is ready for the start of the year, but the front page could not be changed.";
-    public const string ItIsReadOnly = ""It is read-only.";
+    public const string ItIsReadOnly = "It is read-only.";
     public const string DoneButton = "Done";
     public const string TryAgainButton = "Try Again";
 
