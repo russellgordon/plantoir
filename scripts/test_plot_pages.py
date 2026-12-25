@@ -396,6 +396,9 @@ class PlotPagesTests(unittest.TestCase):
                      "or leave the cell empty"),
             (body.replace("{}", "Empty.csv") + "\n---\n12",
              "line 11: this plot has a file: line and typed data - keep one of them"),
+            ("type: bar\nfile: Groups.csv\ncolumn: How\nstacked: yes",
+             "line 10: stacked: needs two groups - add a groupColumn: line, such as groupColumn: Grade, or take this "
+             "line out"),
             (body.replace("{}", "Open.csv"),
              "line 8: row 2 of Open.csv has a quotation mark out of place - open the file and take it out"),
         ):

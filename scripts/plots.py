@@ -32,7 +32,8 @@ and `file` is where the CSV file was found, or None for typed data.
 `settings`, of a plot and of a mistake, are the lines above the dashes: the
 names as the contract spells them, the values as typed. `data` is what the
 plot was made from, as typed or as it stands in the file: the shapes of
-plotFences.dataShapes, and {"words": [...]} for a bar chart from a file.
+plotFences.dataShapes, and for a bar chart from a file {"words": [...]}, or
+{"groups": [{"name", "words"}]} with a column of groups.
 
 **mistake**: `problem` is {"reason", "line"} and, where they apply, "name",
 "value" and "fileRow". The reasons are plotFences.errors.reasons. A mistake in
@@ -180,6 +181,8 @@ def read_block(body: str) -> dict:
         elif "file" in settings and _is_for("file", kind):
             if rows:
                 problems.append({"reason": "dataAndFile", "line": rows[0][0]})
+            if _stacked(settings) and GROUP_COLUMN not in settings:
+                problems.append({"reason": "stackedNeedsGroups", "line": lines_of["stacked"]})
             for name in NEEDED_COLUMNS:
                 if name not in settings and _is_for(name, kind):
                     problems.append({"reason": "settingMissing", "line": lines_of["file"], "name": name})
@@ -260,6 +263,10 @@ def _is_for(name: str, kind: str) -> bool:
         if setting["name"] == name:
             return setting["for"] == "all" or kind in setting["for"]
     raise NotBuilt(f"plotFences.settings has no '{name}'")
+
+
+def _stacked(settings: dict) -> bool:
+    return settings.get("stacked", "").lower() == "yes"
 
 
 def _columns(kind: str, settings: dict) -> list:
@@ -558,24 +565,26 @@ def _holds_words(setting: str, kind: str) -> bool:
 
 def _data_of(kind: str, rows: list) -> dict:
     """What read_columns found, in the shape typed data has. A bar chart has
-    "words", as they stand in the column, for they are what is shown."""
+    "words" in place of "numbers", as they stand in the column, for they are
+    what is shown; with a column of groups, each group has its own."""
     if kind in ("scatter", "residuals"):
         pairs = []
         for row in rows:
             pairs.append([row["xColumn"], row["yColumn"]])
         return {"pairs": pairs}
-    if kind == "boxplot":
-        numbers_of = {}
+    held = "words" if kind == "bar" else "numbers"
+    if kind == "boxplot" or (rows and GROUP_COLUMN in rows[0]):
+        cells_of = {}
         for row in rows:
-            numbers_of.setdefault(row.get(GROUP_COLUMN), []).append(row["column"])
+            cells_of.setdefault(row.get(GROUP_COLUMN), []).append(row["column"])
         groups = []
-        for name, numbers in numbers_of.items():
-            groups.append({"name": name, "numbers": numbers})
+        for name, cells in cells_of.items():
+            groups.append({"name": name, held: cells})
         return {"groups": groups}
     found = []
     for row in rows:
         found.append(row["column"])
-    return {"words" if kind == "bar" else "numbers": found}
+    return {held: found}
 
 
 # ---- The arithmetic ------------------------------------------------------------------
@@ -843,19 +852,44 @@ def _counted(words: list) -> list:
     return found
 
 
+def _counted_in_groups(groups: list):
+    """(the different words of all the groups, in the order given; for each
+    group a count for every one of them), in the shape of groups that were
+    typed (plotFences.twoGroups.fromAFile)."""
+    names = []
+    for group in groups:
+        for word in group["words"]:
+            if word not in names:
+                names.append(word)
+    found = []
+    for group in groups:
+        counts = [str(group["words"].count(name)) for name in names]
+        found.append({"name": group["name"], "numbers": counts})
+    return names, found
+
+
 def _draw_bar(settings: dict, data: dict) -> dict:
     """{"names", "stacked", "groups": [{"name", "heights"}]}, in the order
-    typed, or in which the words of a file first come. `names` is None for one set of bars, where each group is a bar.
+    typed, or in which the words of a file first come. `names` is None for one
+    set of bars, where each group is a bar.
     Stacked, the heights are percents of the group's own total."""
     stacked = _word(settings, "stacked") == "yes"
+    names = _names_of_bars(settings)
+    if "groups" in data:
+        if names is not None:
+            # The file names the bars, and no sentence says so yet.
+            raise NotBuilt("bars: with two groups from a file")
+        names, typed = _counted_in_groups(data["groups"])
+    else:
+        typed = _counted(data["words"]) if "words" in data else data["heights"]
     groups = []
-    for group in _counted(data["words"]) if "words" in data else data["heights"]:
+    for group in typed:
         heights = _numbers(group["numbers"])
         if stacked:
             total = sum(heights)
             heights = [100 * height / total for height in heights]
         groups.append({"name": group["name"], "heights": heights})
-    return {"names": _names_of_bars(settings), "stacked": stacked, "groups": groups}
+    return {"names": names, "stacked": stacked, "groups": groups}
 
 
 def _draw_probability(settings: dict, data: dict) -> dict:
@@ -932,7 +966,7 @@ def _table(kind: str, settings: dict, data):
             has_names = True
     rows = []
     for group in data["groups"]:
-        numbers = ", ".join(group["numbers"])
+        numbers = ", ".join(group["words"] if "words" in group else group["numbers"])
         rows.append([group["name"], numbers] if has_names else [numbers])
     return {"header": [None, across] if has_names else [across], "rows": rows}
 

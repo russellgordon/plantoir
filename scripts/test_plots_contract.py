@@ -204,7 +204,7 @@ class PlotContractTests(unittest.TestCase):
                     numbers.add(one["message"])
                     self.assertEqual(plot_words.words_for(reason["reason"], one["given"]), one["says"])
                     self.assertEqual(one["says"].count(" - "), 1, "what is wrong, a dash, what to do")
-        self.assertEqual(numbers, set(range(1, 34)) | {37, 38, 39})
+        self.assertEqual(numbers, set(range(1, 34)) | {37, 38, 39, 42})
 
     def test_every_setting_has_a_sentence_for_a_wrong_value(self):
         for item in rules("settings"):

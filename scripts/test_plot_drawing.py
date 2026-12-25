@@ -204,6 +204,22 @@ class HandedOverTests(unittest.TestCase):
                          plot_drawing.describe(worked_out("type: bar\nyLabel: Students\n---\nBus: 3\nWalking: 1")))
 
 
+    def test_two_groups_from_a_file_are_the_ones_typed(self):
+        """The page's survey: 45 students in two grades (ruling 239.8)."""
+        use_the_repository()
+        rows = ["Student,Grade,How"]
+        for grade, counts in (("Grade 9", (11, 9, 5)), ("Grade 12", (6, 4, 10))):
+            for how, count in zip(("Bus", "Walk", "Car"), counts):
+                rows += [f"{len(rows) + index},{grade},{how}" for index in range(count)]
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "Commute Survey.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+            for typed in ("sidebyside", "stacked"):
+                settings, _, _ = PAGE[typed].partition("\n---\n")
+                body = settings.replace("bars: Bus, Walk, Car", "file: Commute Survey.csv\ncolumn: How\ngroupColumn: Grade")
+                read = plots.work_out(body, "Lesson.md", folder)
+                self.assertEqual(plot_drawing.describe(read), plot_drawing.describe(worked_out(PAGE[typed])), typed)
+
+
 # ---- The description ------------------------------------------------------------
 
 class DescriptionTests(unittest.TestCase):
