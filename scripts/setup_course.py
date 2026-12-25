@@ -2181,6 +2181,73 @@ def curriculum_page_names(payload_dir: Path, manifest: dict) -> set:
     return names
 
 
+# How a course's pages write their Curriculum connection (#1070): the key in
+# course_config.json and its two values. Absent means listed in full. The rule
+# and its cases: contracts/shared-rules.json -> curriculumRules.connectionForms.
+CONNECTIONS_KEY = "curriculum_connections"
+CONNECTIONS_LISTED = "listed"
+CONNECTIONS_FOLDED = "folded"
+CONNECTION_HEADING = "## Curriculum connection"
+CONNECTION_BOX = "> [!INFO]- Curriculum connection"
+
+
+def connections_form_to_record(course_path: Path, saved_config: dict) -> str | None:
+    """
+    Which form this course's connections take, or None to record nothing,
+    which is listed in full.
+
+    A NEW course starts folded and an existing one stays as it is (ruling
+    138). The settings file cannot say which this is, because both apps write
+    it before setup runs, so a course is new when it has no page of its own
+    yet. Must be asked before setup writes any page.
+    """
+    saved = saved_config.get(CONNECTIONS_KEY)
+    if saved is not None:
+        return saved
+    for page in course_path.rglob("*.md"):
+        # Obsidian's own folder can hold a plugin's README; it is no page.
+        if not any(part.startswith(".") for part in page.relative_to(course_path).parts):
+            return None
+    return CONNECTIONS_FOLDED
+
+
+def fold_curriculum_connections(text: str) -> str:
+    """
+    A shipped page with each marked Curriculum connection folded into a box.
+
+    The ready-made and starting pages are kept listed in full, and this turns
+    them as a folded course is installed, while the markers still say where
+    each connection ends. A marked block that opens with anything else ("In
+    the Ministry's words") has one form only and is left alone. A block shown
+    as an example in a code fence is turned too, so the example a teacher
+    copies is in the form the course uses.
+    """
+    lines = text.split("\n")
+    result = []
+    index = 0
+    while index < len(lines):
+        result.append(lines[index])
+        index += 1
+        if result[-1].strip() != CURRICULUM_BLOCK_START:
+            continue
+        end = index
+        while end < len(lines) and lines[end].strip() != CURRICULUM_BLOCK_END:
+            end += 1
+        if end == len(lines) or lines[index].strip() != CONNECTION_HEADING:
+            continue
+        held = lines[index + 1:end]
+        while held and held[0].strip() == "":
+            held.pop(0)
+        while held and held[-1].strip() == "":
+            held.pop()
+        result.append(CONNECTION_BOX)
+        result.append(">")
+        for line in held:
+            result.append(("> " + line).rstrip())
+        index = end
+    return "\n".join(result)
+
+
 def strip_curriculum_blocks(text: str, keep_content: bool) -> str:
     """
     With keep_content True, only the marker lines are removed. With it
@@ -2517,7 +2584,8 @@ def install_payload_file(source: Path, destination: Path, now_str: str,
                          weekday_step: int = DEFAULT_CLASS_WEEKDAY_STEP,
                          start_school_day: int = 1,
                          unit_word: str = class_pages.DEFAULT_UNIT_WORD,
-                         expectation_renames: dict | None = None) -> bool:
+                         expectation_renames: dict | None = None,
+                         folds_connections: bool = False) -> bool:
     """
     One file from payload to course. Markdown is adjusted on the way
     through; everything else is copied as-is. Existing files are never
@@ -2528,6 +2596,8 @@ def install_payload_file(source: Path, destination: Path, now_str: str,
     poured, so nothing needs renaming afterwards. Changing the word once the
     course is in use is Plantoir's Course Settings → Rename…, which renames
     the class pages and follows the links; it is not this launcher's job.
+
+    `folds_connections` turns each Curriculum connection into a box (#1070).
     """
     if destination.exists():
         return False
@@ -2554,6 +2624,8 @@ def install_payload_file(source: Path, destination: Path, now_str: str,
         text = text.replace("__COURSE_NAME__", course_name)
     text = class_pages.rewritten(text, unit_word)
     text = retargeted_expectation_references(text, expectation_renames or {})
+    if folds_connections:
+        text = fold_curriculum_connections(text)
     text = strip_curriculum_blocks(text, keep_content=include_curriculum)
     if not include_curriculum:
         text = unlink_curriculum_references(text, page_names)
@@ -2573,7 +2645,8 @@ def install_example_content(course_path: Path, payload_dir: Path, manifest: dict
                             course_code: str | None = None,
                             course_name: str | None = None,
                             unit_word: str = class_pages.DEFAULT_UNIT_WORD,
-                            expectation_renames: dict | None = None) -> int:
+                            expectation_renames: dict | None = None,
+                            folds_connections: bool = False) -> int:
     """
     Pour the payload into the course. Only top-level items the teacher kept
     in the structure lists are installed; the curriculum folder also needs
@@ -2624,7 +2697,8 @@ def install_example_content(course_path: Path, payload_dir: Path, manifest: dict
                                         course_code=course_code,
                                         course_name=course_name,
                                         unit_word=unit_word,
-                                        expectation_renames=expectation_renames):
+                                        expectation_renames=expectation_renames,
+                                        folds_connections=folds_connections):
                     written += 1
 
     per_section_root = payload_dir / "per_section"
@@ -2651,7 +2725,8 @@ def install_example_content(course_path: Path, payload_dir: Path, manifest: dict
                                             weekday_step=weekday_step,
                                             start_school_day=start_school_day,
                                             unit_word=unit_word,
-                                            expectation_renames=expectation_renames):
+                                            expectation_renames=expectation_renames,
+                                            folds_connections=folds_connections):
                         written += 1
 
     return written
@@ -2663,7 +2738,8 @@ def install_curriculum_from_payload(course_path: Path, payload_dir: Path,
                                     reference=None,
                                     course_code: str | None = None,
                                     course_name: str | None = None,
-                                    unit_word: str = class_pages.DEFAULT_UNIT_WORD) -> int:
+                                    unit_word: str = class_pages.DEFAULT_UNIT_WORD,
+                                    folds_connections: bool = False) -> int:
     """
     Pour ONLY the curriculum pages of a payload into a course that is
     starting from its subject's skeleton instead. Returns the number of
@@ -2729,7 +2805,8 @@ def install_curriculum_from_payload(course_path: Path, payload_dir: Path,
                                 shared_sections=section_numbers,
                                 course_code=course_code,
                                 course_name=course_name,
-                                unit_word=unit_word):
+                                unit_word=unit_word,
+                                folds_connections=folds_connections):
             written += 1
     return written
 
@@ -3189,6 +3266,8 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     if config_path.exists():
         with open(config_path, "r", encoding="utf-8") as f:
             saved_config = json.load(f)
+    connections_form = connections_form_to_record(course_path, saved_config)
+    folds_connections = connections_form == CONNECTIONS_FOLDED
 
     # Cleaned where it is read (#780): the saved name and a looked-up name
     # before the prompt shows them as its default (an ESC or a line break
@@ -3658,6 +3737,8 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     # Keys this wizard does not own — the desktop apps' publishing choice
     # (deploy_target, deploy_folder_path), and anything a future version
     # adds — must survive a re-run rather than being silently dropped.
+    if connections_form is not None:
+        config[CONNECTIONS_KEY] = connections_form
     for saved_key, saved_value in saved_config.items():
         if saved_key not in config:
             config[saved_key] = saved_value
@@ -3713,7 +3794,8 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 reference=now_dt,
                 course_code=course_code,
                 course_name=shown_course_name,
-                unit_word=chosen_unit_word
+                unit_word=chosen_unit_word,
+                folds_connections=folds_connections
             )
             if files_written > 0:
                 print(f"\n📖 Example content installed: {files_written} pages.")
@@ -3747,7 +3829,8 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                     reference=now_dt,
                     course_code=course_code,
                     course_name=shown_course_name,
-                    unit_word=chosen_unit_word
+                    unit_word=chosen_unit_word,
+                    folds_connections=folds_connections
                 )
                 if files_written > 0:
                     curriculum_came_from_the_payload = True
@@ -3793,7 +3876,8 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 course_code=course_code,
                 course_name=shown_course_name,
                 unit_word=chosen_unit_word,
-                expectation_renames=expectation_renames
+                expectation_renames=expectation_renames,
+                folds_connections=folds_connections
             )
             if files_written > 0:
                 print(f"\n🧱 Starting pages added: {files_written}.")

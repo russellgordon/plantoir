@@ -43,6 +43,7 @@ from generate_skeletons import article_for  # noqa: E402 — one rule for "a"/"a
 from lint_payload import heading_marks_missing  # noqa: E402
 # So is the text-fence rule (#758): every text block on a page says `wrap`.
 from lint_payload import text_fence_problems  # noqa: E402
+from lint_payload import CONNECTION_RULE, connection_the_install_cannot_fold  # noqa: E402
 from lint_payload import check_the_checks as heading_mark_rule_misbehaves  # noqa: E402
 
 # A {brace} placeholder is never filled — the generator's tokens are
@@ -237,6 +238,8 @@ def check(family: str) -> list:
                 break
 
         problems.extend(text_fence_problems(relative, text))
+        if connection_the_install_cannot_fold(text):
+            problems.append(f"{relative}: {CONNECTION_RULE}")
 
         if not fields:
             problems.append(f"{relative}: no frontmatter")

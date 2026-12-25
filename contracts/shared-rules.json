@@ -1897,6 +1897,25 @@
         {"name": "words straight after the box stay out of it", "text": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\nMore words.\n", "withCurriculum": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\nMore words.\n", "withoutCurriculum": "Words.\n\nMore words.\n", "why": "Without the empty line Markdown reads the words as the box going on, so they would fold away and never print."},
         {"name": "another box straight before it stays another box", "text": "> [!tip] Remember\n> Units.\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "withCurriculum": "> [!tip] Remember\n> Units.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "withoutCurriculum": "> [!tip] Remember\n> Units.\n", "why": "Without the empty line the two would be one box, under the first one's title, and the connection would print."},
         {"name": "an example of the block in a code fence gains no line", "text": "```markdown\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n```\n", "withCurriculum": "```markdown\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n```\n", "withoutCurriculum": "```markdown\n```\n"}
+      ],
+      "setting": {
+        "key": "curriculum_connections",
+        "values": ["listed", "folded"],
+        "where": "course_config.json, one value for the whole course. Each app's half adds it to file-formats.json -> courseConfigKeys with its own reader, because both apps' tests hold that list to what CourseConfiguration reads.",
+        "absentMeans": "listed",
+        "newCourse": "folded",
+        "rule": "Ruling 138: a NEW course starts folded, an existing one stays as it is. setup_course.py decides, before it writes a page: a value already saved is kept; otherwise a course with no Markdown page of its own yet is new and `folded` is recorded, settings written first by an app's new-course window included; otherwise nothing is recorded, which is `listed`. The Example Course is copied as it is and records nothing.",
+        "why": "The settings file cannot say whether a course is new: both apps write it before setup runs."
+      },
+      "turnCasesHow": "The ready-made and starting pages are kept listed in full, and setup_course.fold_curriculum_connections turns each marked connection as a folded course is installed, before the markers are taken off. This is not the Course Settings rewrite of a teacher's own pages, which have no markers.",
+      "turnCases": [
+        {"name": "a connection between its markers", "text": "Words.\n\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.4]]\n\n![[B3.1]]\n%%curriculum-end%%\n", "folded": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.4]]\n>\n> ![[B3.1]]\n%%curriculum-end%%\n"},
+        {"name": "the templates' note to the teacher goes inside the box", "text": "%%curriculum-start%%\n## Curriculum connection\n\n%%\nChoose with judgement.\n%%\n\n![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> %%\n> Choose with judgement.\n> %%\n>\n> ![[A1.1]]\n%%curriculum-end%%\n"},
+        {"name": "no empty line under the heading", "text": "%%curriculum-start%%\n## Curriculum connection\n![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n"},
+        {"name": "another marked block stays as written", "text": "%%curriculum-start%%\n## In the Ministry's words\n\n![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n## In the Ministry's words\n\n![[A1.1]]\n%%curriculum-end%%\n", "why": "Only the Curriculum connection has two forms."},
+        {"name": "the example in the Curriculum page is shown in the form the course uses", "text": "```markdown\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n```\n", "folded": "```markdown\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n```\n"},
+        {"name": "a start marker with no end is left alone", "text": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n", "folded": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n"},
+        {"name": "already in a box", "text": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n"}
       ]
     },
     "expectationWording": {

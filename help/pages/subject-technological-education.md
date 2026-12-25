@@ -86,7 +86,7 @@ alt: The page Breadboard a Circuit on the class website, with its box of safety 
 - **What a page can hold.** The page What This Site Can Do, in Style, shows examples for students and for you.
 
 {{assistant}}
-- **Curriculum expectations and a map of them.** The Curriculum folder has a page for every expectation. Lesson pages show the expectations they address, under the heading Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
+- **Curriculum expectations and a map of them.** The Curriculum folder has a page for every expectation. Lesson pages show the expectations they address, in a part named Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
 {{/assistant}}
 
 ## Folders made for the subject

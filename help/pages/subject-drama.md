@@ -67,7 +67,7 @@ alt: The question on the page Thought Tracking, on the class website, with its f
 - **Diagrams drawn from text.** The page Tableau Story Sequence, in Tasks, has one. The page What This Site Can Do, in Style, has a part named Diagrams, with examples named Flowchart, Proportions, Sequence and Timeline. See [Diagrams drawn from text](page:diagrams-from-text).
 
 {{assistant}}
-- **Curriculum expectations and a map of them.** The Curriculum folder has a page for every expectation. Lesson pages show the expectations they address, under the heading Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
+- **Curriculum expectations and a map of them.** The Curriculum folder has a page for every expectation. Lesson pages show the expectations they address, in a part named Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
 {{/assistant}}
 
 ## Folders made for the subject

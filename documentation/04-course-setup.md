@@ -181,6 +181,15 @@ prototypes are worth recording:
    box, #1070, is stripped the same way; where a marker was all that kept the
    box apart from the words beside it, an empty line takes its place.)
 
+**A new course's connections start folded into a box (#1070, ruling 138).**
+The ready-made and starting pages are kept listed in full, one form for about
+2,900 connections, and `fold_curriculum_connections` turns each as it is
+installed; the linters refuse a connection in any shape it could not turn. New
+means the course has no Markdown page of its own when setup starts, NOT that it
+has no `course_config.json`: both apps write that file before setup runs. The
+answer is recorded as `curriculum_connections`; an existing course records
+nothing. The Example Course is copied as it is, listed in full.
+
 **Measured after**, same harness: ICS4U 61 curriculum pages (47 specific,
 12 overall) and 106 `.md` in the course, MCMPR11 59 British Columbia
 standards with no `A1.1` among them and 102 `.md`, ICS2O — no payload —

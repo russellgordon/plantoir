@@ -944,6 +944,15 @@ else
   cat /tmp/verify_folded_connection_test.log
 fi
 
+# A new course's connections start folded into a box, an existing course's stay
+# as they are (#1070, ruling 138): the real wizard, in-process.
+if (cd scripts && python3 "$(ran_by_name test_new_course_connections_folded.py)") >/tmp/verify_new_course_folded_test.log 2>&1; then
+  pass "setup_course.py: a new course's Curriculum connections start folded into a box, one already there stays as it is, and every shipped connection can be turned (scripts/test_new_course_connections_folded.py, #1070)"
+else
+  fail "setup_course.py: a new course's Curriculum connections start folded into a box, one already there stays as it is, and every shipped connection can be turned (scripts/test_new_course_connections_folded.py, #1070)"
+  cat /tmp/verify_new_course_folded_test.log
+fi
+
 # Mermaid served by the site itself (#566): which sites carry the engine, and
 # the mermaid.inline.ts patch that loads it from there. Stdlib only.
 if (cd scripts && python3 "$(ran_by_name test_mermaid_assets.py)") >/tmp/verify_mermaid_assets_test.log 2>&1; then
