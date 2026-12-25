@@ -32,7 +32,8 @@ import Foundation
 ///   between two looks.
 /// - a file held open for writing, which is reported only when it is closed.
 ///   Any still open at the end is recorded (`held`).
-/// - events macOS dropped (`missed`).
+/// - events macOS dropped, or had not sent when the wait for them ran out
+///   (`missed`).
 ///
 /// **And with no line at all:** what a program macOS starts for the app writes
 /// (a launch agent, a helper service, an app opened through the workspace),
@@ -71,6 +72,16 @@ final class RealWriteRecorder {
     let statePath: String
     let preferencesDomain: String
 
+    /// How long file events may take to come, at the start, where the app waits
+    /// for them, and at the end. Met only on a Mac whose events have stopped or
+    /// are far behind: the record then says some were `missed`.
+    nonisolated static let longestWaitAtTheStart: TimeInterval = 20
+    nonisolated static let longestWaitAtTheEnd: TimeInterval = 60
+
+    /// The start of the names of the files made at the start, until macOS
+    /// reports one.
+    let startMarkerPath: String
+
     /// Written last of all: once its event arrives, every earlier one has.
     let endMarkerPath: String
 
@@ -80,6 +91,7 @@ final class RealWriteRecorder {
     private var settingsObserver: NSObjectProtocol?
     private var settingsLastSeen: [String: Any] = [:]
     private var linesWritten: Set<String> = []
+    private var startMarkerSeen: Bool = false
     private var endMarkerSeen: Bool = false
 
     // MARK: - Initializer
@@ -89,6 +101,7 @@ final class RealWriteRecorder {
         self.homePath = RealWriteRecorder.pathOnDisk(home)
         self.statePath = RealWriteRecorder.pathOnDisk(stateDirectory)
         self.preferencesDomain = preferencesDomain
+        self.startMarkerPath = statePath + "/real-write-recorder-start-" + UUID().uuidString + "-"
         self.endMarkerPath = statePath + "/real-write-recorder-end-" + UUID().uuidString
     }
 
@@ -150,7 +163,25 @@ final class RealWriteRecorder {
             }
         }
         if listenForFiles() && isListeningForChildren {
+            waitUntilHeard()
             note("watching")
+        }
+    }
+
+    /// Makes empty files in the state folder until macOS reports one. A
+    /// stream that has started is not yet one that hears: on a busy Mac the
+    /// first writes after it can go unreported, with nothing to say so.
+    private func waitUntilHeard() {
+        let deadline: Date = Date().addingTimeInterval(RealWriteRecorder.longestWaitAtTheStart)
+        var made: Int = 0
+        while startMarkerSeen == false && Date() < deadline {
+            made += 1
+            FileManager.default.createFile(atPath: startMarkerPath + String(made), contents: nil)
+            // Ends early on any event; a second marker then does no harm.
+            CFRunLoopRunInMode(RealWriteRecorder.finishingMode, 0.5, true)
+        }
+        if startMarkerSeen == false {
+            note("missed")
         }
     }
 
@@ -161,9 +192,9 @@ final class RealWriteRecorder {
         }
         recordFilesHeldOpen()
         FileManager.default.createFile(atPath: endMarkerPath, contents: nil)
-        // Ends on the marker's own event. The limit is only for a Mac whose
-        // file events have stopped, and then `finished` is not written.
-        let deadline: Date = Date().addingTimeInterval(20)
+        // Ends on the marker's own event. At the limit `finished` is not
+        // written: an event that never came is one macOS lost, and is said.
+        let deadline: Date = Date().addingTimeInterval(RealWriteRecorder.longestWaitAtTheEnd)
         while endMarkerSeen == false && Date() < deadline {
             CFRunLoopRunInMode(RealWriteRecorder.finishingMode, deadline.timeIntervalSinceNow, true)
         }
@@ -186,6 +217,8 @@ final class RealWriteRecorder {
         close(childNotices)
         if endMarkerSeen {
             note("finished")
+        } else {
+            note("missed")
         }
         try? record?.close()
         record = nil
@@ -246,6 +279,9 @@ final class RealWriteRecorder {
         let dropped: Int = kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
             | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagEventIdsWrapped
         for (index, path) in paths.enumerated() {
+            if path.hasPrefix(startMarkerPath) {
+                startMarkerSeen = true
+            }
             if path == endMarkerPath {
                 endMarkerSeen = true
             }

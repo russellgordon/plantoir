@@ -19900,8 +19900,18 @@ the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
 The end is certain, not timed: the recorder finishes from `atexit`, after the
 whole quit path, by making an empty file in the state folder and waiting for
 that file's own event, which comes after every earlier one. Then it writes
-`finished`; without that line the test fails, unless macOS said it dropped
-events, when the marker's own may be among them and the test skips.
+`finished`. An app that ended before that leaves no such line, and the test
+fails; when the event has not come in 60 s the record says `missed`, and the
+test skips, since that is macOS's doing and not the app's.
+
+So is the start. A stream that has started does not yet hear. Measured
+2026-12-25 with other builds running and the file-events daemon at a full
+core: events came up to 15 s late, now and then the first writes after the
+start were lost with no notice, and one stream in a few heard nothing at all.
+So the recorder makes empty files in the state folder until macOS reports one,
+and only then writes `watching` and lets the app go on. After 20 s with none it
+says `missed` and goes on, and the test skips. `RealWriteRecorderTests` skips
+for `missed` too.
 
 Once that event has come it looks again at the files still open and at every
 setting: a setting's notice is delivered on the main queue, so one changed on

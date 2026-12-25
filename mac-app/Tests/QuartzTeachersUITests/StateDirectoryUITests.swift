@@ -136,14 +136,15 @@ final class StateDirectoryUITests: XCTestCase {
         XCTAssertEqual(processes.count, 1, "The app under test was not found among the running processes.")
         application.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(
-            application.wait(for: .notRunning, timeout: 30),
+            application.wait(for: .notRunning, timeout: 90),
             "The app did not quit on ⌘Q, so its quit path was not exercised."
         )
         // `finished` is the last thing the process writes, after macOS may
-        // already call the app "not running": wait for the process to go.
+        // already call the app "not running": wait for the process to go. It
+        // may itself wait `RealWriteRecorder.longestWaitAtTheEnd`, 60 s.
         XCTAssertEqual(
-            LaunchProcesses.waitForExit(of: processes, until: Date().addingTimeInterval(30)), [],
-            "The app under test was still ending 30 seconds after it quit."
+            LaunchProcesses.waitForExit(of: processes, until: Date().addingTimeInterval(90)), [],
+            "The app under test was still ending 90 seconds after it quit."
         )
 
         // POSITIVE controls — what makes the negative half able to fail.
