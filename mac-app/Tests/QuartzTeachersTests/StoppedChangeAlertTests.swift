@@ -394,8 +394,8 @@ final class StoppedChangeAlertTests: XCTestCase {
             tryAgain: {
                 presses.tries += 1
                 Task { @MainActor in
-                    await model.tryTheFrontPageAgain {
-                        return behind
+                    await model.tryTheFrontPageAgain(behind) {
+                        return .behind(behind)
                     }
                 }
             }

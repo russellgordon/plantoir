@@ -184,16 +184,15 @@ final class SectionVerbs {
 
     /// Try Again on a front page that could not follow a publish or a hide
     /// (#1175), with the claim on the section held as `perform` holds it.
-    /// Nil once the front page is right.
     func tryTheFrontPageAgain(
         _ behind: FrontPageStillShows, item: SubjectMenuRules.Item
-    ) async -> FrontPageStillShows? {
+    ) async -> FrontPageStillShows.TriedAgain {
         running = item
         SectionMenuActivity.begin(
             folderPath: folderPath, courseCode: behind.courseCode, sectionNumber: behind.sectionNumber
         )
         let writesBefore: Int = toolRunner.writesWithNoNewUndoEntry
-        let stillBehind: FrontPageStillShows? = await toolRunner.tryTheFrontPageAgain(behind)
+        let tried: FrontPageStillShows.TriedAgain = await toolRunner.tryTheFrontPageAgain(behind)
         let ending: String = toolRunner.writesWithNoNewUndoEntry == writesBefore ? "changed nothing" : "carried out"
         SectionMenuActivity.end(
             folderPath: folderPath, courseCode: behind.courseCode, sectionNumber: behind.sectionNumber
@@ -202,7 +201,7 @@ final class SectionVerbs {
         SectionVerbs.noteRan(item, ending: ending, counts: "the front page only", courseCode: behind.courseCode,
                              sectionNumber: behind.sectionNumber,
                              noun: toolRunner.classNoun(ofCourse: behind.courseCode))
-        return stillBehind
+        return tried
     }
 
     /// How the front page followed Get Ready, whose sheet runs apart from

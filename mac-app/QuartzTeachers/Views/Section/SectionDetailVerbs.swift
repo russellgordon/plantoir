@@ -601,7 +601,7 @@ extension SectionDetailView {
             return
         }
         Task { @MainActor in
-            await model.tryTheFrontPageAgain {
+            await model.tryTheFrontPageAgain(behind) {
                 return await verbs.tryTheFrontPageAgain(behind, item: item)
             }
             refreshEditedMarker()
@@ -624,7 +624,7 @@ extension SectionDetailView {
             return
         }
         Task { @MainActor in
-            let stillBehind: FrontPageStillShows? = await verbs.tryTheFrontPageAgain(behind, item: .hidePages)
+            let stillBehind: FrontPageStillShows? = await verbs.tryTheFrontPageAgain(behind, item: .hidePages).stillBehind
             refreshEditedMarker()
             if let stillBehind {
                 frontPageLeftAtDeploy = StoppedChange(stillBehind)

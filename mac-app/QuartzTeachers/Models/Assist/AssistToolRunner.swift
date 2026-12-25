@@ -2545,8 +2545,9 @@ final class AssistToolRunner {
         case .nowShows(let className):
             let said: String = FrontPageStillShows.Wording.nowShows(class: className)
             return AssistToolOutcome.wrote(said, detail: said)
-        case .stillBehind(let behind):
+        case .behind(var behind):
             if surface == .menu {
+                behind.isAllThatWasLeft = true
                 return saying(behind, after: done)
             }
             return AssistToolOutcome.wrote(behind.asSentences, detail: behind.asSentences)
@@ -2556,18 +2557,18 @@ final class AssistToolRunner {
     /// Try Again on a front page that could not follow: nothing but the
     /// front page is written, and no Undo step is made. Undo of the change
     /// it follows puts it back, as its step says (`keepsTheFrontPageTrue`).
-    /// Nil once it is right.
-    func tryTheFrontPageAgain(_ behind: FrontPageStillShows) async -> FrontPageStillShows? {
+    func tryTheFrontPageAgain(_ behind: FrontPageStillShows) async -> FrontPageStillShows.TriedAgain {
         guard let course = course(withCode: behind.courseCode) else {
-            return behind
+            return .behind(behind)
         }
         let tried: FrontPageStillShows.TriedAgain = await changeTheFrontPageOnly(
             after: behind.change, forSection: behind.sectionNumber, in: course
         )
-        guard case .stillBehind(let stillBehind) = tried else {
-            return nil
+        guard case .behind(var stillBehind) = tried else {
+            return tried
         }
-        return stillBehind
+        stillBehind.isAllThatWasLeft = behind.isAllThatWasLeft
+        return .behind(stillBehind)
     }
 
     private func changeTheFrontPageOnly(
@@ -2588,7 +2589,7 @@ final class AssistToolRunner {
         if let behind = FrontPageStillShows.from(
             frontPage, change: change, course: course, sectionNumber: sectionNumber
         ) {
-            return .stillBehind(behind)
+            return .behind(behind)
         }
         return .nothingToChange
     }
@@ -6056,7 +6057,7 @@ final class AssistToolRunner {
             said += "\n\n" + settled.said
         }
         let done: AssistToolOutcome = AssistToolOutcome.wrote(said, detail: said)
-        if case .stillBehind(let behind) = triedAgain {
+        if let behind = triedAgain.stillBehind {
             return saying(behind, after: done)
         }
         return done
@@ -6176,7 +6177,7 @@ final class AssistToolRunner {
                         FrontPageStillShows.Wording.nowShows(class: className),
                         afterTheWebsite: websiteForTheTeacher, forTheModel: aboutTheWebsite
                     )
-                case .stillBehind(let behind):
+                case .behind(let behind):
                     if surface == .menu {
                         return saying(behind, after: AssistToolOutcome.wrote(said, detail: detail))
                     }

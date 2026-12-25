@@ -317,11 +317,11 @@ final class FrontPageStillShowsTests: XCTestCase {
         let pages: [String: Data] = otherPages(of: made.course)
         XCTAssertEqual(try stepsOnTheList(), 1)
 
-        let stillBehind: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind)
+        let stillBehind: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind).stillBehind
         XCTAssertEqual(stillBehind, behind, "still locked, the same is said again")
 
         try unlock(frontPage(of: made.course))
-        let now: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind)
+        let now: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind).stillBehind
         XCTAssertNil(now)
         XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 3]]"))
         XCTAssertEqual(otherPages(of: made.course), pages, "Try Again wrote a page")
@@ -646,6 +646,50 @@ final class FrontPageStillShowsTests: XCTestCase {
         }
     }
 
+    /// Try Again in the sheet, once the front page is unlocked. After Publish
+    /// Class for a Date asked for again, with nothing else to change, the
+    /// answer is what the front page shows now, never "already published";
+    /// after a first publish it is that publish's own; and put right by hand
+    /// meanwhile, "already" stays.
+    func testTryAgainThatWorksEndsOnTheRightAnswer() async throws {
+        let asked: [String: Any] = ["date": "2026-09-14"]
+        for way in ["the first time", "asked again", "put right by hand"] {
+            let made: AssistFixture.Made = try aSection(surface: .menu)
+            try lock(frontPage(of: made.course))
+            var outcome: AssistToolOutcome = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            let firstAnswer: String = outcome.summary
+            if way != "the first time" {
+                outcome = await AssistFixture.run("publish_class_on", with: asked, on: made.runner)
+            }
+            let sheet: SectionVerbSheetModel = SectionVerbSheetModel(
+                kind: .publishClass, course: made.course, sectionNumber: 1, title: "", item: .publishClassForADate
+            )
+            sheet.show(finished: outcome)
+            // Still locked, then unlocked.
+            for isUnlocked in [false, true] {
+                let behind: FrontPageStillShows = try XCTUnwrap(sheet.stoppedChange?.frontPage, way)
+                if isUnlocked {
+                    try unlock(frontPage(of: made.course))
+                    if way == "put right by hand" {
+                        try writeTheFrontPage(showing: "Unit 1, Day 3", dated: "2026-09-14", in: made.course)
+                    }
+                }
+                await sheet.tryTheFrontPageAgain(behind) {
+                    return await made.runner.tryTheFrontPageAgain(behind)
+                }
+            }
+            XCTAssertNil(sheet.stoppedChange, way)
+            XCTAssertEqual(sheet.stage, .finished, way)
+            var answer: String = firstAnswer
+            if way == "asked again" {
+                answer = try nowShows("Unit 1, Day 3")
+            } else if way == "put right by hand" {
+                answer = AssistWording.alreadyPublishedOne
+            }
+            XCTAssertEqual(sheet.body, answer, way)
+        }
+    }
+
     /// The front page was refused, and somebody has put the right class on it
     /// since: nothing was left to change, so the ordinary plan and the
     /// ordinary answer are given, from every surface.
@@ -756,10 +800,10 @@ final class FrontPageStillShowsTests: XCTestCase {
             XCTAssertEqual(sheet.stoppedChange?.closesItsSheet, false)
 
             let pages: [String: Data] = otherPages(of: made.course)
-            let stillBehind: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind)
+            let stillBehind: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind).stillBehind
             XCTAssertEqual(stillBehind, behind)
             try unlock(frontPage(of: made.course))
-            let now: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind)
+            let now: FrontPageStillShows? = await made.runner.tryTheFrontPageAgain(behind).stillBehind
             XCTAssertNil(now)
             XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 2]]"))
             XCTAssertEqual(otherPages(of: made.course), pages, "Try Again wrote a page")

@@ -459,10 +459,10 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertEqual(theChangesBackup.count, 1)
         XCTAssertNotEqual(theChangesBackup, firstBackup)
 
-        let stillBehind: FrontPageStillShows? = await asking.verbs.tryTheFrontPageAgain(behind, item: .hidePages)
+        let stillBehind: FrontPageStillShows? = await asking.verbs.tryTheFrontPageAgain(behind, item: .hidePages).stillBehind
         XCTAssertEqual(stillBehind, behind)
         try RollOverLastStepTests.putRight(frontPage)
-        let nowBehind: FrontPageStillShows? = await asking.verbs.tryTheFrontPageAgain(behind, item: .hidePages)
+        let nowBehind: FrontPageStillShows? = await asking.verbs.tryTheFrontPageAgain(behind, item: .hidePages).stillBehind
         XCTAssertNil(nowBehind)
         XCTAssertTrue(try String(contentsOf: frontPage, encoding: .utf8).contains("![[Unit 2, Day 5]]"))
         XCTAssertEqual(backups(of: made), theChangesBackup, "the front page alone saved a backup, or took the change's")
@@ -718,7 +718,7 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertNil(asking.run.frontPageLeftBehind, "it would be said a second time")
         XCTAssertEqual(asking.model.itemTheFrontPageFollows, .hidePages, "Try Again only closes the sheet")
         try RollOverLastStepTests.putRight(frontPage)
-        await asking.model.tryTheFrontPageAgain {
+        await asking.model.tryTheFrontPageAgain(behind) {
             return await asking.verbs.tryTheFrontPageAgain(behind, item: .hidePages)
         }
         XCTAssertEqual(backups(of: made).count, 1, "one backup belongs to the hide, the front page included")

@@ -16,8 +16,12 @@ The menu's other sheets keep their own answer before anything is agreed to: Publ
 
 The trail has no new line: which class the front page shows is not recorded, and the command's own line says "carried out" already.
 
+**Try Again that works, after Publish Class for a Date was asked for again and refused again:** the sheet's answer becomes `askedAgain.nowShows`, not "already published". `FrontPageStillShows.isAllThatWasLeft` carries the fact. A first publish keeps its own answer; a front page put right by hand meanwhile keeps "already".
+
+## For the owner
+
+- Roll Over from the menu, when only the front page was left behind earlier in that window: Plantoir changes the front page too, and neither the last step nor the answer mentions it (as at the next preview or deploy, ruling 227.5). The same on Windows.
+
 ## Set aside
 
-- **Roll Over from the menu with the dates right already, after a refusal in the same window:** the front page changes, and the answer keeps "already" and the website. `askedAgain` names an assistant and Publish Class for a Date. The same on Windows.
-- **Publish Class for a Date again while the front page is still locked, then unlocked, then Try Again in that alert:** the front page changes, and the sheet behind the alert goes on saying "It's already been published." The contract says Try Again that works shows no message, and does not say what the sheet reads.
-- **The teacher changes the front page during the backup that comes before it is tried again:** her class could be replaced. As before this piece.
+- The teacher changes the front page during the backup that comes before it is tried again: her class could be replaced. As before this piece.

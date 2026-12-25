@@ -96,7 +96,17 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
 
         /// It shows the right class already.
         case nothingToChange
-        case stillBehind(FrontPageStillShows)
+        case behind(FrontPageStillShows)
+
+        // MARK: - Computed properties
+
+        /// What there is still to say, or nil once it is right.
+        var stillBehind: FrontPageStillShows? {
+            guard case .behind(let said) = self else {
+                return nil
+            }
+            return said
+        }
     }
 
     // MARK: - Stored properties
@@ -112,6 +122,11 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     /// The section, for Try Again.
     let courseCode: String
     let sectionNumber: Int
+
+    /// Whether every page was as asked already, so that the front page was
+    /// all there was to change: once Try Again has changed it, that is the
+    /// whole answer (ruling 227.3).
+    var isAllThatWasLeft: Bool = false
 
     // MARK: - Computed properties
 

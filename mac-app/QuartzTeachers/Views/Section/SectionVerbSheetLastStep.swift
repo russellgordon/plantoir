@@ -119,12 +119,19 @@ extension SectionVerbSheetModel {
 
     /// Try Again on the front page alone: the wheel, then the change's own
     /// answer again, with the alert over it while the front page is behind.
-    func tryTheFrontPageAgain(_ again: () async -> FrontPageStillShows?) async {
+    /// Where the front page was all there was to change, what it shows now is
+    /// the answer, in place of "already published" (ruling 227.3).
+    func tryTheFrontPageAgain(
+        _ behind: FrontPageStillShows, _ again: () async -> FrontPageStillShows.TriedAgain
+    ) async {
         letGoOfTheStop()
         stage = .working
-        let stillBehind: FrontPageStillShows? = await again()
+        let tried: FrontPageStillShows.TriedAgain = await again()
+        if behind.isAllThatWasLeft, case .nowShows(let className) = tried {
+            body = FrontPageStillShows.Wording.nowShows(class: className)
+        }
         stage = .finished
-        if let stillBehind {
+        if let stillBehind = tried.stillBehind {
             stoppedChange = StoppedChange(stillBehind)
         }
     }
