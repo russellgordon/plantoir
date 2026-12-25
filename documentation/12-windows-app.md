@@ -6732,10 +6732,13 @@ another plan when the section has changed. Which sentence Get Ready says goes by
 who asked: an assistant keeps `startOfYearNeedsABackup`. Roll Over's own sheet for
 a held record or class page still comes first (`RollOverStoppedAt`).
 
-Every other change in the contract's `places` stops the same way before anything is written (rulings 223.2
-and 224.G4), and an assistant's Roll Over says "nothing was changed" as the
+Every other change in the contract's `places` stops the same way before anything is written (rulings 223.2,
+224.G4 and 224.2: an assistant's How I Teach page is no longer saved without
+its backup), and an assistant's Roll Over says "nothing was changed" as the
 menu's does. `BackupStoppedTests.EachPlaceSaysTheRuledMessage` replays the
-contract's `places`, leaving out only the row whose `appliesOn` is the Mac.
+contract's `places`, leaving out only the two rows whose `appliesOn` is the
+Mac: an assistant's Duplicate, and its class dates, before which Windows makes
+no backup.
 
 Get Ready has no undo of its own (#949 E10b, Round 33 number 3): Edit ▸ Undo
 takes it back through the one step Go writes, and after that the backup
