@@ -16,12 +16,18 @@ from . import BOOK_TITLE, CONTENTS_ANCHOR, LANGUAGE_TAG
 from .frontmatter import read_front_matter
 from .markdown import continues_steps, parse_body, split_inline, step_sequence, walk_blocks
 from .problems import HelpError, Problems
-from .tokens import Registries, fill_machine, machine_word, read_json, split_fills
+from .tokens import Registries, fill_machine, read_json, split_fills
 from .words import WordRules
 
 CONTENTS_FILE = "index.html"
 # The folder of the web copy that holds the PC pages (webswitch.py, #840).
-PC_FOLDER = "pc"
+PC_FOLDER = "windows"
+# The words of the website's switch: the owner's, from the ruling ("a
+# Mac/Windows switch", #840, 2026-11-14). The pages themselves go on calling
+# the computer a PC, which is Help's own word for it ({{machine}}).
+SWITCH_WORDS = {"mac": "Mac", "windows": "Windows"}
+# The stylesheet only the web copy links, for the switch.
+SWITCH_STYLESHEET = "switch.css"
 # The forms Help is built in. An outline page may carry `platforms`, a list of
 # the forms it is in; without it, it is in all of them (#1007).
 FORMS = ("mac", "web", "windows")
@@ -588,8 +594,10 @@ class PageRenderer:
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
             '<link rel="stylesheet" href="' + self.prefix + 'assets/tokens.css">',
             '<link rel="stylesheet" href="' + self.prefix + 'assets/help.css">',
-            "</head>",
         ]
+        if self.other_set_ids is not None:
+            lines.append('<link rel="stylesheet" href="' + self.prefix + "assets/" + SWITCH_STYLESHEET + '">')
+        lines.append("</head>")
         return "\n".join(lines)
 
     def platform_switch(self, file_name: str) -> str:
@@ -604,8 +612,8 @@ class PageRenderer:
         if file_name != CONTENTS_FILE and file_name[: -len(".html")] not in self.other_set_ids:
             target = CONTENTS_FILE
         other_href: str = ("../" if reading_windows else PC_FOLDER + "/") + target
-        mac_word: str = html.escape(machine_word("mac"))
-        windows_word: str = html.escape(machine_word("windows"))
+        mac_word: str = html.escape(SWITCH_WORDS["mac"])
+        windows_word: str = html.escape(SWITCH_WORDS["windows"])
         if reading_windows:
             words: str = '<a href="' + html.escape(other_href) + '">' + mac_word + '</a> <span aria-current="true">' + windows_word + "</span>"
         else:

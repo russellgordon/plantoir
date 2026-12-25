@@ -82,7 +82,7 @@ Done in `pages/index.html` (markup), `assets/carousel.js` (behaviour), `assets/s
 - Weight: every later trio's pictures are `loading="lazy"` inside a trio that is not displayed, so a browser fetches them only when the trio is shown.
 - A trio whose pictures are not taken yet is not built into the page, and the script drops the empty trio. Until the pictures are taken the carousel therefore has ONE trio and shows no controls: the page looks as it does today.
 
-## 12. The Mac and PC switch for Help on the site
+## 12. The Mac and Windows switch for Help on the site
 
 > plantoir.app/help gets a **Mac/Windows switch in v2.0.0**, so Windows teachers see their own steps on the website too.
 
@@ -108,7 +108,7 @@ Done in `pages/visualizations.html` (the interactive page): `#by-subject` (the g
 
 ## The Help switch (ruling 12): what was built
 
-**Two sets of pages, and a link between them.** `help/build_help.py --web` now writes the Mac's pages where they were (`/help/<id>.html`, addresses the apps open) and the PC's pages in `/help/pc/<id>.html`. A PC page is rendered by the renderer the Windows app's Help uses, so it has Windows' menus, control names, keys, "PC" and Windows' own pictures on the whole page, not only inside a `{{windows}}` run. Each page's top bar has the two words Mac and PC: the one being read is marked, the other is a link to the same page for the other computer. Files: `help/helpbook/webswitch.py` (new), `help/helpbook/render.py`, `help/helpbook/web.py`, `help/build_help.py`, `help/assets/help.css`, `help/interface-words.json`, tests `help/tests/test_web_switch.py`; documented in `help/README.md`.
+**Two sets of pages, and a link between them.** `help/build_help.py --web` now writes the Mac's pages where they were (`/help/<id>.html`, addresses the apps open) and the PC's pages in `/help/windows/<id>.html`. A PC page is rendered by the renderer the Windows app's Help uses, so it has Windows' menus, control names, keys, "PC" and Windows' own pictures on the whole page, not only inside a `{{windows}}` run. Each page's top bar has the two words Mac and Windows (the ruling's words; the pages' own text says PC, Help's word for the computer): the one being read is marked, the other is a link to the same page for the other computer. Files: `help/helpbook/webswitch.py` (new), `help/helpbook/render.py`, `help/helpbook/web.py`, `help/build_help.py`, `help/assets/help.css`, `help/interface-words.json`, tests `help/tests/test_web_switch.py`; documented in `help/README.md`.
 
 **Why not one page that swaps its runs** (the first answer on #886): a page's words outside its runs differ by platform too (a menu path, a control's label, a shortcut), and so can its step numbers. One set with swapped runs would show a PC reader the Mac's menus around the PC's steps.
 
@@ -118,11 +118,10 @@ Done in `pages/visualizations.html` (the interactive page): `#by-subject` (the g
 
 **Not built, because each is the owner's to rule:**
 
-1. Whether a visitor on a PC who opens a Mac page (the Windows app's own Help links go to `/help/<id>.html`) is taken to the PC page without asking. Today the page shows the Mac's steps with the PC link in its top bar.
+1. Whether a visitor on a PC who opens a Mac page (the Windows app's own Help links go to `/help/<id>.html`) is taken to the PC page without asking. Today the page shows the Mac's steps with the Windows link in its top bar.
 2. Whether the site remembers the choice.
-3. The switch's words: "Mac" and "PC", and "Mac or PC" as its name for a screen reader.
+3. (Settled after review: the switch reads "Mac" and "Windows", the ruling's words, and is named "Mac or Windows" for a screen reader.)
 
 **Set aside:** a page that only Windows has, and that the outline keeps off the web, is in neither set (none exists today).
 
 **Left for the release cut:** `site/` was not rebuilt or committed here; the first build at the cut adds `site/help/` (about 190 pages, 2.4 MB today) to the committed site.
-

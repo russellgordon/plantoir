@@ -1,9 +1,9 @@
-"""The website's Mac and PC switch (#840, ruled 2026-11-14): "plantoir.app/help
+"""The website's Mac and Windows switch (#840, ruled 2026-11-14): "plantoir.app/help
 gets a Mac/Windows switch in v2.0.0, so Windows teachers see their own steps
 on the website too."
 
 The web copy holds two sets of pages. The Mac's are where they always were,
-`<id>.html`, addresses that never move. The PC's are in `pc/<id>.html`: every
+`<id>.html`, addresses that never move. The PC's are in `windows/<id>.html`: every
 page in Windows' words (menus, control names, keys, "PC", Windows' own
 pictures), rendered by the same renderer as the Windows app's Help, so a PC
 page on the website and in the app say the same thing. What differs from the
@@ -14,7 +14,8 @@ Two sets and not one page that swaps its runs: a page's words OUTSIDE its
 `{{mac}}` and `{{windows}}` runs differ by platform too (a menu path, a
 control's label, a shortcut), and so can its step numbers.
 
-The switch is two words in each page's top bar, the one being read marked
+The switch is two words in each page's top bar, Mac and Windows (the ruling's
+words; a page's own text says PC, Help's word for the computer), the one being read marked
 and the other a link to the same page in the other set. It is a link, so it
 works with scripts turned off. It does not choose for the visitor and does
 not remember: both are the owner's to rule.
@@ -27,7 +28,7 @@ from pathlib import Path
 from typing import Callable, List, Set, Tuple
 
 from .folders import place_picture
-from .render import CONTENTS_FILE, PC_FOLDER, HelpSource, PageRenderer, pages_in_form
+from .render import CONTENTS_FILE, PC_FOLDER, SWITCH_STYLESHEET, HelpSource, PageRenderer, pages_in_form
 from .web import ASSETS_FOR_THE_WEB, search_index, web_page_ids
 from .windowsbook import WINDOWS_PICTURES, Gap, what_windows_owes
 
@@ -68,7 +69,7 @@ def what_the_pc_set_owes(source: HelpSource, renderer: PageRenderer, gaps: List[
 
 
 def pc_writer(source: HelpSource, renderer: PageRenderer, out: Path) -> Callable[[Path], None]:
-    """What build_web calls, inside its own atomic write, to add `pc/`."""
+    """What build_web calls, inside its own atomic write, to add `windows/`."""
     assets_dir: Path = source.help_dir / "assets"
     old_pictures: Path = out / PC_FOLDER / "pictures"
 
@@ -81,6 +82,7 @@ def pc_writer(source: HelpSource, renderer: PageRenderer, out: Path) -> Callable
         (pc / "assets").mkdir()
         for name in ASSETS_FOR_THE_WEB:
             shutil.copy2(str(assets_dir / name), str(pc / "assets" / name))
+        shutil.copy2(str(assets_dir / SWITCH_STYLESHEET), str(pc / "assets" / SWITCH_STYLESHEET))
         (pc / "assets" / "search-index.js").write_text(
             search_index(source, renderer, renderer.included_ids), encoding="utf-8"
         )

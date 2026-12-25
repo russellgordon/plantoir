@@ -122,7 +122,7 @@ def main(arguments: Optional[List[str]] = None) -> int:
         mac_renderer = PageRenderer(source, "mac", pages_in_form(source, "mac"))
         mac_renderer.render_all()
         web_renderer = PageRenderer(source, "web", web_page_ids(source))
-        # The website's Mac and PC switch (#840): each Mac page of the web
+        # The website's Mac and Windows switch (#840): each Mac page of the web
         # copy links to the same page of the PC set.
         web_renderer.other_set_ids = pc_page_ids(source)
         web_renderer.render_all()

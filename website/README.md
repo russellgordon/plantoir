@@ -47,13 +47,14 @@ throwaway credential; like its neighbours, no suite runs it
 
 Every build also asks `help/build_help.py` for Help's web copy and puts it in
 `site/help/`: the Mac's pages at `/help/<id>.html`, which are addresses the
-apps open and must never move, and the PC's at `/help/pc/<id>.html`. Each
-page links to the same page for the other computer (the Mac and PC switch,
-ruled 2026-11-14; `help/README.md`, "The website's Mac and PC switch").
+apps open and must never move, and the PC's at `/help/windows/<id>.html`. Each
+page links to the same page for the other computer (the Mac and Windows switch,
+ruled 2026-11-14; `help/README.md`, "The website's Mac and Windows switch").
 Nothing in `website/` reads or rewrites a Help page.
 
-- `build.py` runs `--web`, `--check` runs Help's own `--check` and writes
-  nothing, and `--deploy` runs `--release-web`, which refuses a stub, a
+- `build.py` runs `--web`; `--check` runs `--release-web` into a scratch
+  folder it throws away, and prints a note with the count while Help is not
+  finished; `--deploy` runs `--release-web`, which refuses a stub, a
   placeholder picture and anything Windows' form of a page still owes. A
   Help build that fails is a problem of the site build, shown with its last
   lines, so a deploy is refused with it (`build.py` → `help_problems`).

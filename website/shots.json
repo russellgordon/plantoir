@@ -44,7 +44,7 @@
         "workspace": "marketing"
       },
       "alt": "The New Course or Club panel with TEJ3M entered and its suggested course names offered beneath.",
-      "caption": "The New Course or Club panel, with a course code entered.",
+      "caption": "The New Course or Club sheet, with a course code entered.",
       "windows": true,
       "expectText": [
         "TEJ3M"
@@ -604,7 +604,7 @@
         "test": "testClubWizard"
       },
       "alt": "The New Course or Club panel with CODING entered and \"This is a club\" switched on, explaining that a club's pages are numbered one after another, it has no curriculum, and it starts with a page for its first meeting.",
-      "caption": "The New Course or Club panel, with \"This is a club\" switched on.",
+      "caption": "The New Course or Club sheet, with \"This is a club\" switched on.",
       "expectText": [
         "CODING",
         "This is a club",

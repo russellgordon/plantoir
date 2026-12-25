@@ -519,9 +519,9 @@ else
   cat /tmp/verify_help_test_windows_form.log
 fi
 if PYTHONDONTWRITEBYTECODE=1 python3 help/tests/test_web_switch.py >/tmp/verify_help_test_web_switch.log 2>&1; then
-  pass "Help: the website's Mac and PC switch: the web copy holds the PC pages in pc/, in Windows' words, each page links to the same page of the other set without a script, and what Windows' form owes stops the web copy going live (help/tests/test_web_switch.py, #840)"
+  pass "Help: the website's Mac and Windows switch: the web copy holds the PC pages in windows/, in Windows' words, each page links to the same page of the other set without a script, and what Windows' form owes stops the web copy going live (help/tests/test_web_switch.py, #840)"
 else
-  fail "Help: the website's Mac and PC switch: the web copy holds the PC pages in pc/, in Windows' words, each page links to the same page of the other set without a script, and what Windows' form owes stops the web copy going live (help/tests/test_web_switch.py, #840)"
+  fail "Help: the website's Mac and Windows switch: the web copy holds the PC pages in windows/, in Windows' words, each page links to the same page of the other set without a script, and what Windows' form owes stops the web copy going live (help/tests/test_web_switch.py, #840)"
   cat /tmp/verify_help_test_web_switch.log
 fi
 

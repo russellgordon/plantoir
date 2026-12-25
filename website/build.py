@@ -302,6 +302,12 @@ def awaiting_capture_notes(shots: dict) -> list[str]:
         else:
             issue = waiting_on_issue(shot)
             owner = f", waiting on {issue}" if issue else ""
+            if shot.get("capture", {}).get("kind") == "owed":
+                # A picture place with no scene written for it yet: there is
+                # no capture.py command to name.
+                notes.append(f"'{identifier}' is not captured yet, so its page shows no picture there{owner} "
+                             "(no capture scene is written for it yet: website/notes/v2-TO-ADD-AT-THE-CUT.md)")
+                continue
             scene = shot.get("capture", {}).get("scene", identifier)
             # The print set and the Code and Quizzes pages' figures are taken
             # by flags of their own (previews, not app scenes); every other
@@ -544,6 +550,32 @@ def typed_count_problems(name: str, body: str, first_line: int = 1) -> list[str]
                     "{{ready_made_other_sentence}} or {{skeleton_codes}} (build.py, site_counts)."
                 )
                 break
+    return problems
+
+
+def tone_patterns(tone_file: Path | None = None) -> list[tuple[re.Pattern, str]]:
+    """Help's banned words and shapes (help/tone.json -> banned): the site is
+    held to the same list (#840, ruled 2026-11-13: "the same mechanical check
+    for marketing tells")."""
+    tone_file = REPO / "help" / "tone.json" if tone_file is None else tone_file
+    patterns: list[tuple[re.Pattern, str]] = []
+    for entry in read_json(tone_file).get("banned", []):
+        patterns.append((re.compile(entry["pattern"], re.IGNORECASE), entry["why"]))
+    return patterns
+
+
+def tone_problems(name: str, body: str, first_line: int = 1, patterns=None) -> list[str]:
+    """A marketing tell in what a visitor reads. Typed examples (<pre>) and
+    code are not read: they are what a teacher types, not the site's voice."""
+    patterns = tone_patterns() if patterns is None else patterns
+    text = readable_text(blank_out(body, r"<pre\b.*?</pre>", re.DOTALL))
+    problems: list[str] = []
+    for pattern, why in patterns:
+        for match in pattern.finditer(text):
+            problems.append(
+                f"{name}:{line_of(text, match.start()) + first_line - 1} says {match.group(0)!r} ({why}): "
+                "the site states facts in a plain voice (#840; the list is help/tone.json)"
+            )
     return problems
 
 
@@ -930,9 +962,9 @@ def release_readiness_refusal(site: dict, shots: dict) -> str | None:
 
 
 # Plantoir Help on the site, at /help/ (#840's P6; help/README.md, "The web
-# copy" and "The website's Mac and PC switch"). help/build_help.py writes the
+# copy" and "The website's Mac and Windows switch"). help/build_help.py writes the
 # whole folder: the Mac's pages at /help/<id>.html, addresses that never
-# move, and the PC's at /help/pc/<id>.html, each with the switch to the
+# move, and the PC's at /help/windows/<id>.html, each with the switch to the
 # other. Nothing here reads or rewrites a Help page.
 HELP_BUILDER = REPO / "help" / "build_help.py"
 HELP_FOLDER = "help"
@@ -945,31 +977,52 @@ HELP_PAGES_THE_APPS_OPEN: list[str] = ["publish-and-deploy", "deploy-tokens"]
 def help_command(check_only: bool, deploying: bool, output: Path) -> list[str]:
     """The Help build this kind of site build runs. A deploy asks for the
     release form, which refuses a stub, a placeholder picture, and anything
-    Windows' form of a page still owes."""
+    Windows' form of a page still owes. So does --check, into a scratch
+    folder (`output`), so that it can say beforehand whether a deploy would
+    be refused; a plain build asks for the developer's form."""
     command = [sys.executable, "-I", "-B", str(HELP_BUILDER)]
-    if check_only:
-        return command + ["--check"]
-    if deploying:
+    if check_only or deploying:
         return command + ["--release-web", str(output / HELP_FOLDER)]
     return command + ["--web", str(output / HELP_FOLDER)]
 
 
-def help_problems(check_only: bool, deploying: bool, output: Path | None = None, run=None) -> list[str]:
-    """Builds /help/ (or, for --check, checks Help and writes nothing) and
-    says what stopped it. `run` is subprocess.run, replaced by the tests."""
-    import subprocess
+HELP_NOT_READY = re.compile(r"^FAILED: the web copy is not ready to go live \((\d+) refusals\)", re.MULTILINE)
+
+
+def help_problems(
+    check_only: bool, deploying: bool, output: Path | None = None, run=None, notes: list[str] | None = None
+) -> list[str]:
+    """Builds /help/ (or, for --check, builds it in a scratch folder that is
+    thrown away) and says what stopped it. Under --check, Help that is whole
+    but not finished (stubs, placeholder pictures, names with no Windows
+    words) is a NOTE with the count, put into `notes`, as an awaited picture
+    is: the pages can be reviewed, and --deploy is what refuses. `run` is
+    subprocess.run, replaced by the tests."""
+    import tempfile
 
     output = OUTPUT if output is None else output
     runner = subprocess.run if run is None else run
-    command = help_command(check_only, deploying, output)
-    finished = runner(command, capture_output=True, text=True, encoding="utf-8")
     problems: list[str] = []
-    if finished.returncode != 0:
-        shown = [line for line in (finished.stdout or "").splitlines() if line.strip()][-12:]
-        problems.append(
-            "Help did not build for the site (" + " ".join(command[4:]) + "):\n      " + "\n      ".join(shown)
-        )
-        return problems
+    with tempfile.TemporaryDirectory(prefix="plantoir-site-help-") as scratch:
+        command = help_command(check_only, deploying, Path(scratch) if check_only else output)
+        finished = runner(command, capture_output=True, text=True, encoding="utf-8")
+        said = finished.stdout or ""
+        if finished.returncode != 0:
+            not_ready = HELP_NOT_READY.search(said)
+            if check_only and not_ready is not None:
+                if notes is not None:
+                    notes.append(
+                        f"Help is not finished: {not_ready.group(1)} things stop a deploy "
+                        "(python3 help/build_help.py --release-web <a scratch folder> lists them; "
+                        "RELEASING.md, step 4a)"
+                    )
+                return problems
+            # A builder that crashed says why on its error output, not its output.
+            shown = [line for line in (said + "\n" + (finished.stderr or "")).splitlines() if line.strip()][-12:]
+            problems.append(
+                "Help did not build for the site (" + " ".join(command[4:5]) + "):\n      " + "\n      ".join(shown)
+            )
+            return problems
     if not check_only:
         for page_id in HELP_PAGES_THE_APPS_OPEN:
             if not (output / HELP_FOLDER / (page_id + ".html")).is_file():
@@ -1025,6 +1078,7 @@ def build(check_only: bool, deploying: bool = False) -> int:
     }
     site_values.update(counts)
 
+    tone = tone_patterns()
     # Alt text and captions are read too (a screen reader reads alt aloud).
     for shot in shot_list:
         for key in ("alt", "caption"):
@@ -1033,6 +1087,8 @@ def build(check_only: bool, deploying: bool = False) -> int:
                 if text:
                     problems.extend(typed_count_problems(f"shots.json {shot['id']} {key}", text))
                     problems.extend(machinery_problems(f"shots.json {shot['id']} {key}", text))
+                    if key == "caption":
+                        problems.extend(tone_problems(f"shots.json {shot['id']} caption", text, patterns=tone))
     for shot in shot_list:
         for key, text in shot_texts(shot):
             problems.extend(deploy_word_problems(f"shots.json {shot['id']} {key}", text, readable=False))
@@ -1053,6 +1109,7 @@ def build(check_only: bool, deploying: bool = False) -> int:
         page_name = page["slug"] + ".html"
         problems.extend(typed_count_problems(page_name, page["body"], page["body_line"]))
         problems.extend(machinery_problems(page_name, page["body"], page["body_line"]))
+        problems.extend(tone_problems(page_name, page["body"], page["body_line"], patterns=tone))
         body = expand_shots(page["body"], shots, problems, page_name, up)
         body = expand_availability(body, site, problems, page_name)
         # Twice: the first pass puts in blocks (the download cards) that
@@ -1122,7 +1179,8 @@ def build(check_only: bool, deploying: bool = False) -> int:
 
     if HELP_FOLDER in site_slugs(pages):
         problems.append(f"pages/{HELP_FOLDER}.html would be written over Plantoir Help, which the site serves at /{HELP_FOLDER}/")
-    problems.extend(help_problems(check_only, deploying))
+    help_notes: list[str] = []
+    problems.extend(help_problems(check_only, deploying, notes=help_notes))
 
     problems.extend(broken_fragment_problems(rendered))
     problems.extend(redirect_problems(site, site_slugs(pages), rendered))
@@ -1139,6 +1197,8 @@ def build(check_only: bool, deploying: bool = False) -> int:
                 shutil.copy2(asset, assets / asset.name)
 
     for note in awaiting_capture_notes(shots):
+        print(f"🕓 {note}")
+    for note in help_notes:
         print(f"🕓 {note}")
     for problem in problems:
         print(f"⚠️  {problem}", file=sys.stderr)
@@ -1164,10 +1224,19 @@ def newest_source_time() -> float:
 
     Cheap enough to run per page request: the sources are a few dozen files.
     site/ itself is excluded — it is the OUTPUT, and rebuilding touches it.
+    Help's sources count too, since /help/ is built from them (#840): its
+    pages, its data files, its assets and its builder, not its tests.
     """
     newest = 0.0
     for file in WEBSITE.rglob("*"):
         if file.is_file() and not file.name.startswith("."):
+            newest = max(newest, file.stat().st_mtime)
+    help_dir = REPO / "help"
+    watched = list(help_dir.glob("*.json")) + [HELP_BUILDER]
+    for folder in ("pages", "assets", "helpbook", "pictures"):
+        watched.extend((help_dir / folder).rglob("*"))
+    for file in watched:
+        if file.is_file() and not file.name.startswith(".") and file.suffix != ".pyc":
             newest = max(newest, file.stat().st_mtime)
     return newest
 

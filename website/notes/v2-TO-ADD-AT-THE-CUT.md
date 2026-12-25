@@ -1,5 +1,7 @@
 # plantoir.app for v2.0.0: what one pass at the release cut finishes
 
+**FIRST, before the cut's build: `help/facts.json` → `assistantOnTheWeb` is still `false`.** The site describes assistants (on #804's verdict of 2026-11-13) and names GitHub Copilot as the route that costs a verified teacher nothing, but plantoir.app/help carries no assistant page while the switch is off, so a visitor is sent to Help for steps that are not there. It is the director's to flip, on Russell's ruling, not a writer's. Flipping it to `true` publishes, in both the Mac and the PC pages of the web copy: the whole assistant section of Help (About the assistants, Set up an assistant, GitHub's education benefits, GitHub Copilot, Revise With, Fix With, Plan a unit, Share plans, Handouts, Test authoring, the local assistant, How I Teach where it is an assistant page), every `{{assistant}}` run on an ordinary page, those pages in the contents and in both search indexes; and it turns off the withheld-words check (`help/withheld-on-the-web.json`). Those pages must then pass `python3 help/build_help.py --release-web`.
+
 The owner, 2026-12-24: "the website gets expanded to show more things once more features are written." Each page is a run of sections, each with an `id`; a later feature is a NEW section, list item or carousel slide, and nothing already written counts features or says "everything". Nothing on a page mentions a feature that is not in the tree.
 
 ## Where each later feature goes
@@ -63,6 +65,7 @@ Read each against the app's final words at the cut. Each is written with the wor
 - Day to day `#scheduled` and Deployment `#on-a-schedule` name the command "Schedule Deploy" and say "a notification says how the deploy went, and clicking it opens that section in Plantoir". Help's Windows steps differ from the Mac's here (`help/pages/schedule-deploy.md`, the `{{windows}}` runs), and the sheet is titled "Schedule a deploy" in the Windows picture's alt. Confirm the command's name and the notification sentence for a PC.
 - Deployment `#on-a-schedule`: "If the computer was asleep or switched off, the deploy runs when it is next awake." Ruling 223.16 gives a PC its own words ("the deploy runs the next time the PC is on and you are signed in"), not to be used until a deploy on a switched-off PC has been tried. Read the sentence against the trial's result. Rulings 222.11 and 223.15 title the PC's sheet "Schedule a deploy of ICS3U Section 1".
 - Day to day `#before-school`: the paragraph "Nothing changes until you agree, and a backup is made first. Undo, in the Edit menu, takes it all back in one step. The backup is another way back. Nothing reaches students until you deploy." is ruling 223.20's, word for word: do not reword it.
+- Deployment `#on-a-schedule`, one sentence owed (ruling 224, page ten, 2026-12-24: "the website's sentence about a computer that “wakes” goes to the website's own writer and reviewer"; Help's sentence is 224.G6). The site now says "the deploy runs when it is next awake" and "Later than that, the deploy does not run", and never "wakes". Write the Deploying page's sentence for a PC only after the trial of a deploy on a switched-off PC (223.16: "None of these words is used until we have tried a deploy on a PC that was switched off and seen it run"), in the words that trial settles.
 - `shots.json` → `schedule`: caption "The Schedule Deploy sheet, and the notification after the deploy has run."
 
 **Other words to read at the cut:**
@@ -71,3 +74,13 @@ Read each against the app's final words at the cut. Each is written with the wor
 - "macOS 15.7.7 or later" (Features, Support; `site.json` → `downloads`).
 - `site.json` → `availability`: every key is `windows: true`; the pages still carry their `{{availability:…}}` places, which print nothing.
 - Support and Features on assistants, if `help/facts.json` → `assistantOnTheWeb` stays `false` (claim 2 in `v2-words-CLAIMS.md`).
+
+**Carried claims to confirm or drop (words review, 2026-12-24):**
+
+- Support, last year's course: "If your working folder is in iCloud Drive and you use it on two Macs, update Plantoir on both Macs before you keep a course for reference." Nothing in `help/pages/keep-for-reference.md` or `synced-folder.md` says it. Confirm or drop.
+- Support "What you need", Windows: "A few gigabytes of free disk space for what Plantoir needs to build websites". Check against the Windows installer's size.
+- PhET's licence. The page prints the tree's credit sentence (CC BY-NC 4.0, `contracts/shared-rules.json`); ruling 13 said CC BY; PhET's `/en/licensing/html` says simulations published before 29 March 2026 are CC BY 4.0. Read `phet.colorado.edu/en/licensing` in a browser before the cut; the sentence is the product's, so a change is made in the contract first.
+- The captions for `new-course` and `club` now say "sheet", as Help does: read them against the retaken pictures.
+
+**The Help switch's words.** The switch reads "Mac" and "Windows", the words of ruling 12 ("a Mac/Windows switch"), and its name for a screen reader is "Mac or Windows". "PC" still stands in two places, because it is Help's own word for the computer (`{{machine}}` on a Windows page): in the text of every page under `/help/windows/`, and in the link to Help on Home and Support ("for a Mac and for a PC"), beside the site's "a Windows PC".
+

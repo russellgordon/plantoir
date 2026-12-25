@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, Set
 
 from .folders import build_atomically, folder_size, human_size, place_picture
 from .problems import HelpError
-from .render import CONTENTS_FILE, HelpSource, PageRenderer
+from .render import CONTENTS_FILE, SWITCH_STYLESHEET, HelpSource, PageRenderer
 from .tokens import machine_word
 
 ASSETS_FOR_THE_WEB = ["tokens.css", "help.css", "search.js"]
@@ -148,6 +148,8 @@ def build_web(
         (folder / "assets" / "search-index.js").write_text(search_index(source, renderer, included), encoding="utf-8")
         for name in sorted(renderer.pictures_used):
             place_picture(source.help_dir / "pictures" / name, folder / "pictures" / name, old_pictures / name)
+        if renderer.other_set_ids is not None:
+            shutil.copy2(str(assets_dir / SWITCH_STYLESHEET), str(folder / "assets" / SWITCH_STYLESHEET))
         if write_more is not None:
             write_more(folder)
 

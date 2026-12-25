@@ -580,19 +580,21 @@ common words kept dozens of pages), and counting every matching keyword
 phrase (a page listing "answer key" and "answer keys" scored twice). Fuzzy matching of misspellings was not built: it is a
 product choice for Russell. The assistant section, its pages and its contents heading are
 left out, and absent from the search index, while `facts.json` →
-`assistantOnTheWeb` is false. The site's integration (`website/build.py`
-writing `site/help/` and calling `--release-web` before `--deploy`) is #840's
-P6, not this folder's.
+`assistantOnTheWeb` is false. The site's integration is in
+`website/build.py` (`help_problems`, #840): every site build writes
+`site/help/` from here, `--check` and `--deploy` ask for `--release-web`.
 
-## The website's Mac and PC switch
+## The website's Mac and Windows switch
 
 Ruled on 2026-11-14 (#840): "plantoir.app/help gets a Mac/Windows switch in
 v2.0.0, so Windows teachers see their own steps on the website too."
 
 `--web` and `--release-web` write two sets of pages (`helpbook/webswitch.py`).
 The Mac's are where they always were, `<id>.html`. The PC's are in
-`pc/<id>.html`, with their own `assets/` (and their own search index) and
-`pictures/`. Each page's top bar holds the switch: the two words Mac and PC,
+`windows/<id>.html`, with their own `assets/` (and their own search index) and
+`pictures/`. Each page's top bar holds the switch: the two words Mac and
+Windows (the ruling's words; a page's own text goes on saying PC, which is
+Help's word for the computer, `{{machine}}`),
 the one being read marked `aria-current`, the other a link to the same page
 of the other set, or to that set's contents when it has no such page. It is a
 link, so it works with scripts turned off. It does not choose for the
@@ -616,7 +618,8 @@ visitor and does not remember a choice: both are Russell's to rule.
   empty. `--web`, a developer's build, counts them and goes on. The Mac
   pages still carry their hidden `{{windows}}` runs, as before.
 - `help/interface-words.json` → `platformSwitchLabel` is the switch's name
-  for a screen reader.
+  for a screen reader. Its styles are `assets/switch.css`, which only the
+  web copy carries: the apps' own Help is byte for byte what it was.
 
 ## The Windows form
 
