@@ -885,8 +885,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             {
                 var copying = workspace.PlanDuplicateClass(course, section, duplicate);
                 var duplicated = workspace.ApplyDuplicateClass(copying);
-                return Answering(ClassChangeWording.Duplicated(copying.SourceTitle, copying.NewTitle),
-                                 duplicated.Message);
+                return Answering(duplicated.ForTheTeacher ?? duplicated.Message, duplicated.Message);
             }
             if (MenuNewUnitWaitsForARename(course, unit) is { } waiting) return Answering(waiting);
 

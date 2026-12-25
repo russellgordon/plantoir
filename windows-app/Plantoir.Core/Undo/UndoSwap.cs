@@ -101,7 +101,7 @@ internal sealed class UndoSeams
     /// <summary>
     /// Asked at each kill point (<c>afterBegin</c>, <c>afterTheCheck</c>,
     /// <c>afterUndoing</c>, <c>afterRedoing</c>, <c>beforeSwap</c> with its index,
-    /// <c>beforeApplied</c>, <c>beforeUndone</c>, <c>beforeRedone</c>; and
+    /// <c>beforeApplied</c>, <c>beforeUndone</c>, <c>beforeRedone</c>, <c>afterTheBuiltSiteMoved</c> (#1158); and
     /// recovery's own, W3: <c>afterRecoveryTidied</c>,
     /// <c>recoveryBeforeSwap</c> with its index, <c>recoveryBeforeWriting</c>): true stops the
     /// work there, nothing more written, as a process that died there would.
