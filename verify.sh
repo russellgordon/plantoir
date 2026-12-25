@@ -3385,6 +3385,7 @@ restore_hit_fixture() {
   rm -f "$HIT_COURSE/Printable Fixture.md" "$HIT_COURSE/Printable Not Opted.md" \
         "$HIT_COURSE/Printable PDF Fixture.md" "$HIT_COURSE/Printable Bad PDF.md" \
         "$HIT_COURSE/Printable Too Tall.md" "$HIT_COURSE/Printable Folded.md" \
+        "$HIT_COURSE/Printable Listed.md" \
         "$HIT_COURSE/Figures Fixture.md" "$HIT_COURSE/Figures Hidden.md" \
         "$HIT_COURSE/Figures Math Heading.md" "$HIT_COURSE/Figures Exports Heading.md" \
         "$HIT_COURSE/Investigations/GeoGebra Fixture.md" "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
@@ -3439,7 +3440,13 @@ restore_hit_fixture() {
 # leaves no python3 -m http.server behind. The pid is cleared once it has been
 # ended, so the trap never signals a number another process may have taken.
 PRINT_SERVER_PID=""
+# The same, for the copy of the site with a broken Printable Listed (#1070).
+LISTED_SERVER_PID=""
 end_print_server() {
+  if [[ -n "$LISTED_SERVER_PID" ]]; then
+    kill "$LISTED_SERVER_PID" 2>/dev/null || true
+    LISTED_SERVER_PID=""
+  fi
   if [[ -n "$PRINT_SERVER_PID" ]]; then
     kill "$PRINT_SERVER_PID" 2>/dev/null || true
     PRINT_SERVER_PID=""
@@ -3903,6 +3910,37 @@ Before the box (plantoir-before-box).
 
 After the box, with no heading between (plantoir-after-box).
 FOLDEDFIXTURE
+# #1070, ruling 234.3: connections listed in full, each ended by the mark
+# Plantoir writes, with the teacher's own words after it: a sentence and a
+# smaller heading after the first, a list straight under the second. The
+# expectation stands straight above the mark, as listing in full writes it.
+cat > "$HIT_COURSE/Printable Listed.md" <<'LISTEDFIXTURE'
+---
+title: Printable Listed
+printable: true
+---
+## Question 1
+
+Before the connections (plantoir-listed-before).
+
+## Curriculum connection
+
+![[B1.3]]
+%%curriculum-end%%
+
+Bring a sample of tap water from home on Friday (plantoir-listed-sentence).
+
+### Where this leads
+
+We come back to this on the trip to the creek in May (plantoir-listed-smaller-heading).
+
+## Curriculum connections
+
+![[B1.2]]
+%%curriculum-end%%
+- Goggles (plantoir-listed-goggles)
+- A sample of tap water (plantoir-listed-tap-water)
+LISTEDFIXTURE
 sed -e '/^printable: true$/d' -e 's/^title: Printable Fixture$/title: Printable Not Opted/' \
     -e 's/plantoir-print-sentinel-7f3a/plantoir-notopted-sentinel-7f3a/' \
     "$HIT_COURSE/Printable Fixture.md" > "$HIT_COURSE/Printable Not Opted.md"
@@ -5312,6 +5350,13 @@ in_a_box = page("Printable-Folded.html")
 if not re.search(r'class="callout info is-collapsible is-collapsed".*?<p>Curriculum connection ?</p>.*?data-url="B1.3".*?plantoir-curriculum-sentinel-7f3a.*?</blockquote>.*?plantoir-after-box',
                  in_a_box, re.S):
     problems.append("a Curriculum connection folded into a box is not on the page as a folded box holding its expectation (#1070)")
+# Ruling 234.3: the end of each connection reaches the page, straight after the
+# expectation above it and before the teacher's own words.
+listed = page("Printable-Listed.html")
+end_of_one = r'data-url="{}"(?:(?!data-plantoir-curriculum-end|{}).)*<div data-plantoir-curriculum-end[^>]*></div>(?:(?!data-plantoir-curriculum-end).)*?{}'
+for expectation, words in (("B1.3", "plantoir-listed-sentence"), ("B1.2", "plantoir-listed-goggles")):
+    if not re.search(end_of_one.format(re.escape(expectation), words, words), listed, re.S):
+        problems.append(f"the end of the Curriculum connection showing {expectation} is not on the printable page between it and the teacher's words (#1070)")
 if "data-plantoir-curriculum" in worksheet:
     problems.append("the build marked the Curriculum connection itself; the page's print code does that, on printable pages only (#498)")
 
@@ -6822,11 +6867,38 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   if run_check node browser-checks/print_handout.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Printable-Fixture.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Not-Opted.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Too-Tall.html" \
-       "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" >/tmp/verify_print_handout.log 2>&1; then
-    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print (#1070); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
+       "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Listed.html" >/tmp/verify_print_handout.log 2>&1; then
+    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print, nor one listed in full, while the words, the smaller heading and the list after its end mark print (#1070); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
   else
     fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499)"
     cat /tmp/verify_print_handout.log
+  fi
+  # #1070, ruling 234.3: that check proven to SEE. A copy of the site whose
+  # Printable Listed is broken one way at a time must fail for its own reason.
+  LISTED_SITE="$(mktemp -d /tmp/plantoir-verify-listed.XXXXXX)"
+  cp -Rc "$SITE_PUBLIC/." "$LISTED_SITE/" 2>/dev/null || cp -R "$SITE_PUBLIC/." "$LISTED_SITE/"
+  LISTED_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+  ( cd "$LISTED_SITE" && exec python3 -m http.server "$LISTED_PORT" --bind 127.0.0.1 ) >/dev/null 2>&1 &
+  LISTED_SERVER_PID=$!
+  LISTED_SEEN=0
+  while IFS=$'\t' read -r LISTED_FAULT LISTED_REASON; do
+    if ! python3 browser-checks/lib/spoil_listed_connection.py apply "$SITE_PUBLIC/Printable-Listed.html" "$LISTED_SITE" "$LISTED_FAULT"; then
+      fail "the listed Curriculum connection's fault '$LISTED_FAULT' found nothing to break (browser-checks/lib/spoil_listed_connection.py, #1070)"
+    elif run_check node browser-checks/print_handout.mjs --only-listed "$PRINT_CHROME" "http://127.0.0.1:$LISTED_PORT/Printable-Listed.html" </dev/null >/tmp/verify_listed_fault.log 2>&1; then
+      fail "the print check passed a listed Curriculum connection broken by '$LISTED_FAULT', so it cannot see that fault (browser-checks/print_handout.mjs, #1070)"
+    elif grep -q "$LISTED_REASON" /tmp/verify_listed_fault.log; then
+      LISTED_SEEN=$((LISTED_SEEN + 1))
+    else
+      fail "the print check failed the listed Curriculum connection's fault '$LISTED_FAULT' for another reason (browser-checks/print_handout.mjs, #1070): $(head -c 300 /tmp/verify_listed_fault.log)"
+    fi
+  done < <(python3 browser-checks/lib/spoil_listed_connection.py list)
+  kill "$LISTED_SERVER_PID" 2>/dev/null || true
+  wait "$LISTED_SERVER_PID" 2>/dev/null || true
+  LISTED_SERVER_PID=""
+  rm -rf "$LISTED_SITE"
+  if [[ "$LISTED_SEEN" -eq 4 ]]; then
+    pass "the print check sees each of 4 faults of a listed Curriculum connection for its own reason: either end mark gone, the connection printed, the handout refused (browser-checks/print_handout.mjs --only-listed, #1070)"
   fi
   # #501: ⌘P on a long page that is NOT printable, read back by its ink.
   if run_check node browser-checks/print_plain_page.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Plain-Long-Page.html" \
