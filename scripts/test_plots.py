@@ -241,8 +241,6 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         self.waits("type: probability\n---\n0, 0.5\n1, 0.5", "barData")
 
     def test_a_setting(self):
-        self.waits("type: dotplot\nalt: Marks from 5 to 10.\n---\n5, 10", "altSetting")
-        self.waits("type: dotplot\nalt:\n---\n5, 10", "altSetting")
         self.waits("type: dotplot\nmean: 5\n---\n5, 10", "normalSettings")
 
     def test_a_histogram_with_no_interval(self):
@@ -288,6 +286,13 @@ class WhatTheWordsAreMadeOf(PlotsTestCase):
         settings = {"type": "dotplot", "file": "Not Here.csv", "column": "Minutes"}
         result = typed("type: dotplot\nfile: Not Here.csv\ncolumn: Minutes")
         self.assertEqual((result["problem"]["reason"], result["settings"]), ("fileNotFound", settings))
+
+    def test_the_teachers_own_description(self):
+        """Handed on as typed; every kind of plot takes one. An empty `alt:` is
+        none, so Plantoir's own is said."""
+        body = "type: dotplot\nalt: Marks: from 5 to {10}.\n---\n5, 10"
+        self.assertEqual(typed(body)["settings"]["alt"], "Marks: from 5 to {10}.")
+        self.assertNotIn("alt", typed("type: dotplot\nalt:\n---\n5, 10")["settings"])
 
     def test_a_plot_from_a_file_carries_the_numbers_as_they_stand_in_it(self):
         with tempfile.TemporaryDirectory() as folder:
