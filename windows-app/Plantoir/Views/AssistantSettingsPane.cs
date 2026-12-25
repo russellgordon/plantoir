@@ -115,7 +115,7 @@ public sealed class AssistantSettingsPane
         smallerStack.Children.Add(_rbSmaller);
         _smallerCaution = CautionLine("assistantChoiceCautionSmaller");
         string? sc = AssistModelChoice.Caution(AssistModelChoice.Smaller, _budget);
-        if (sc is not null) { _smallerCaution.Text = sc; _smallerCaution.Visibility = Visibility.Visible; }
+        StatusColour.SayOrHide(_smallerCaution, sc, StatusKind.Warning);
         smallerStack.Children.Add(_smallerCaution);
         choicesPanel.Children.Add(smallerStack);
 
@@ -131,7 +131,7 @@ public sealed class AssistantSettingsPane
         largerStack.Children.Add(_rbLarger);
         _largerCaution = CautionLine("assistantChoiceCautionLarger");
         string? lc = AssistModelChoice.Caution(AssistModelChoice.Larger, _budget);
-        if (lc is not null) { _largerCaution.Text = lc; _largerCaution.Visibility = Visibility.Visible; }
+        StatusColour.SayOrHide(_largerCaution, lc, StatusKind.Warning);
         largerStack.Children.Add(_largerCaution);
         choicesPanel.Children.Add(largerStack);
 
@@ -263,10 +263,10 @@ public sealed class AssistantSettingsPane
         // Confirmation caution
         if (!_settings.AssistantAsksBeforeChanging && chosenTier == AssistModelTier.Small)
         {
-            _confirmationCaution.Text =
+            StatusColour.SayOrHide(_confirmationCaution,
                 "The smaller assistant misreads about one request in five, so it will sometimes " +
-                "do the wrong thing without asking first. “Undo that” takes back whatever it did.";
-            _confirmationCaution.Visibility = Visibility.Visible;
+                "do the wrong thing without asking first. “Undo that” takes back whatever it did.",
+                StatusKind.Warning);
         }
         else
         {
@@ -408,13 +408,9 @@ public sealed class AssistantSettingsPane
 
         if (store.State == AssistModelStoreState.Failed && store.FailureReason is { } reason)
         {
-            rowPanel.Children.Add(new TextBlock
-            {
-                Text = reason,
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
-            });
+            var failure = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+            StatusColour.Say(failure, reason, StatusKind.Blocking);
+            rowPanel.Children.Add(StatusColour.WithItsMark(failure));
         }
 
         if (removalReason is not null)
@@ -424,7 +420,7 @@ public sealed class AssistantSettingsPane
             // space with the button has no room to wrap a sentence, so it
             // was clipping mid-word instead. Mirrors the mac's own separate
             // `reasonItCannotBeRemoved` Text, `.secondary` rather than the
-            // caution colour above: this is why a button is disabled, not a
+            // blocking colour above: this is why a button is disabled, not a
             // problem to fix.
             var removalReasonBlock = new TextBlock
             {
@@ -460,7 +456,6 @@ public sealed class AssistantSettingsPane
         {
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
             Visibility = Visibility.Collapsed,
         };
         AutomationProperties.SetAutomationId(line, automationId);

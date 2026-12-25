@@ -92,7 +92,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="NotWrittenText" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
-                               Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                               Foreground="{ThemeResource StatusBlockingBrush}"
                                AutomationProperties.AutomationId="settingsNotWritten" />
                     <Button x:Name="TryAgainButton" Grid.Column="1" VerticalAlignment="Center"
                             Click="TryAgain_Click" AutomationProperties.AutomationId="settingsTryAgainButton" />

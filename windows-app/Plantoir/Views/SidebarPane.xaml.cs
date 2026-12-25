@@ -209,7 +209,9 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     public bool MarkIsARing => SectionRowMarks.IsWork(Mark);
     public Visibility MarkRingVisibility => MarkIsARing ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MarkGlassesVisibility => Mark == SectionRowMark.PreviewOpen ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public bool MarkIsAWarning => MarkGlyph == Glyphs.Warning;
+    public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 && !MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MarkWarningVisibility => MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The marks that are glyphs of the icon font; the ring and the glasses are drawn beside it.</summary>
     public string MarkGlyph => Mark switch
@@ -258,6 +260,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         Raise(nameof(MarkIsARing));
         Raise(nameof(MarkRingVisibility));
         Raise(nameof(MarkGlyphVisibility));
+        Raise(nameof(MarkWarningVisibility));
         Raise(nameof(MarkGlassesVisibility));
         Raise(nameof(MarkWords));
         Raise(nameof(MarkTooltip));
@@ -1574,6 +1577,9 @@ public sealed partial class SidebarPane : UserControl
     /// </summary>
     public void OpenScheduleSheetForCapture(Course course, int section) => AskWhenToDeploy(course, section, null);
 
+    /// <summary>A warning's triangle is drawn on a row: the one orange (<see cref="StatusColour.WearOnARow"/>).</summary>
+    private void WarningTriangle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((FontIcon)sender);
+
     /// <summary>
     /// Ask when to deploy, and set it — both for a brand-new schedule and
     /// for changing an existing one, since <see cref="TaskScheduling.Schedule"/>
@@ -1627,8 +1633,6 @@ public sealed partial class SidebarPane : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
-                "SystemFillColorCautionBrush"],
         };
         // The mac's order: the day and the time first, then why it cannot be
         // scheduled, then what it costs, then the words, which scroll. A
@@ -1696,8 +1700,8 @@ public sealed partial class SidebarPane : UserControl
                                TaskScheduling.MomentItWouldReplace(here, course.Code, number, at, DateTime.Now) is { } was
                 ? AssistWording.ScheduleReplaces(was.ToString("dddd d MMMM, h:mm tt"))
                 : null;
-            warning.Text = problem ?? replaces ?? "";
-            warning.Visibility = problem is null && replaces is null ? Visibility.Collapsed : Visibility.Visible;
+            // Why it cannot be scheduled stops the teacher; what it replaces does not.
+            StatusColour.SayOrHide(warning, problem ?? replaces, problem is null ? StatusKind.Warning : StatusKind.Blocking);
             DialogButtons.EnablePrimary(dialog, problem is null);
 
         }

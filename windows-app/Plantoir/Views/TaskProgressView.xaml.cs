@@ -60,6 +60,7 @@ public sealed partial class TaskProgressView : UserControl
     public TaskProgressView()
     {
         InitializeComponent();
+        StatusColour.PutItsMarkBefore(LaunchProblemText);
         // #889: the note under a finished folder deploy (renderNote), and the
         // button beside the folder button, in the contract's words.
         FolderResultRenderNote.Text = DeployedFolderWording.RenderNote;
@@ -583,7 +584,7 @@ public sealed partial class TaskProgressView : UserControl
     }
 
     private Brush Caution() => (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-    private Brush Critical() => (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+    private Brush Critical() => StatusColour.Blocking();
     private Brush Success() => (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"];
     private Brush Secondary() => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 

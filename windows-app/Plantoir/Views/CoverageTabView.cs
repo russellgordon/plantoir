@@ -290,7 +290,7 @@ public sealed class CoverageTabView : UserControl
         var symbol = new FontIcon
         {
             Glyph = Glyphs.Warning, FontSize = 14, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0),
-            Foreground = Themed("SystemFillColorCautionBrush"),
+            Foreground = StatusColour.Warning(),
         };
         AutomationProperties.SetAccessibilityView(symbol, AccessibilityView.Raw);
         TextBlock sentence = Line(words, "coverageCaution", isSecondary: false);

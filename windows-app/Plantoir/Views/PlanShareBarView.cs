@@ -336,7 +336,7 @@ public sealed class PlanShareBarView : UserControl
         var line = new Grid { ColumnSpacing = 8 };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var symbol = new FontIcon { Glyph = Glyphs.Warning, FontSize = 14, IsTextScaleFactorEnabled = false, Foreground = Themed("SystemFillColorCautionBrush") };
+        var symbol = new FontIcon { Glyph = Glyphs.Warning, FontSize = 14, IsTextScaleFactorEnabled = false, Foreground = StatusColour.Warning() };
         AutomationProperties.SetAccessibilityView(symbol, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         TextBlock sentence = Line(words, isSecondary: false, identifier);
         Grid.SetColumn(sentence, 1);

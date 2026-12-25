@@ -358,7 +358,7 @@ public sealed class NewCourseDialog : ContentDialog
         _validationText = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
+            Foreground = StatusColour.Blocking(),
             Visibility = Visibility.Collapsed,
         };
         _sectionsCaption = FormBuilders.ExampleCaption("e.g. 1,3 — comma-separated");
@@ -1810,9 +1810,7 @@ public sealed class NewCourseDialog : ContentDialog
     {
         string? warning = CourseConfiguration.GradeInTitleWarning(
             _nameBox.Text, _codeBox.Text.Trim().ToUpperInvariant(), _showsGrade);
-        _gradeWarningSlot.Text = warning ?? "";
-        _gradeWarningSlot.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        _gradeWarningSlot.Visibility = warning is null ? Visibility.Collapsed : Visibility.Visible;
+        StatusColour.SayOrHide(_gradeWarningSlot, warning, StatusKind.Warning);
     }
 
     /// <summary>

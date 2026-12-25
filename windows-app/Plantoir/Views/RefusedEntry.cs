@@ -70,7 +70,7 @@ public sealed class RefusedEntry : Grid
 
         _outline = new Border
         {
-            BorderBrush = Red(),
+            BorderBrush = StatusColour.Blocking(),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
         };
@@ -110,7 +110,7 @@ public sealed class RefusedEntry : Grid
     /// <summary>The mark itself: a filled red circle with an exclamation mark. A screen reader is given the words beside it, not the mark.</summary>
     public static Grid Mark(double size, string? automationId = null)
     {
-        // InfoBar's own pair, red and its inverse in light and dark. In High
+        // InfoBar's pair, the one red (App.xaml) and its inverse in light and dark. In High
         // Contrast those two are one colour, and InfoBar's pair is not.
         var circleColour = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconBackground"];
         var exclamationColour = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconForeground"];
@@ -137,7 +137,7 @@ public sealed class RefusedEntry : Grid
         {
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Red(),
+            Foreground = StatusColour.Blocking(),
             Visibility = Visibility.Collapsed,
         };
         AutomationProperties.SetAutomationId(sentence, automationId);
@@ -238,5 +238,4 @@ public sealed class RefusedEntry : Grid
         return drawn;
     }
 
-    private static Brush Red() => (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
 }
