@@ -2582,13 +2582,15 @@ def _check_quizzes(content_root: Path, output_dir: Path) -> tuple:
     return checked["problems"], checked.get("places") or {}
 
 
-def _prepare_figures(content_root: Path, output_dir: Path, course_dir: Path, full_rebuild: bool) -> dict:
+def _prepare_figures(content_root: Path, output_dir: Path, course_dir: Path, full_rebuild: bool,
+                     section_dir: Path, excluded_items: dict) -> dict:
     """
     Diagrams and graphs (#485 E1; scripts/figures.py): every ```tikz drawn and
     every ```functionplot checked on the pages students can see, and every
     ```plot (#1093) worked out and drawn, by the gate's own visibility rule,
     with the cache kept beside the course's built sites (outside the
-    teacher's folder, and kept when the website builder is remade). Never stops a build: if this cannot run, the fences stay plain
+    teacher's folder, and kept when the website builder is remade). A plot's
+    CSV file may be in a folder left off the website (`excluded_items`). Never stops a build: if this cannot run, the fences stay plain
     code on the site and the build says so in one line.
     """
     try:
@@ -2598,7 +2600,9 @@ def _prepare_figures(content_root: Path, output_dir: Path, course_dir: Path, ful
             _vault_source_of, skip=_is_media_name)
         cache_root = toolchain_paths.merged_output_root(course_dir) / figures.CACHE_FOLDER
         return figures.prepare(pages, output_dir, cache_root, full_rebuild=full_rebuild,
-                               content_root=content_root)
+                               content_root=content_root,
+                               off_the_website=[(section_dir, excluded_items.get("per_section") or []),
+                                                (course_dir, excluded_items.get("shared") or [])])
     except Exception as error:
         print(f"⚠️ Could not prepare the diagrams and graphs: {error}")
         shutil.rmtree(output_dir / "quartz" / figures.WORKSPACE, ignore_errors=True)
@@ -12555,7 +12559,8 @@ def build_section_site(
     # Diagrams and graphs (#485 E1), ALWAYS: drawn and checked here, before
     # the checks, so a figure that cannot be drawn is said where every folder
     # problem is said.
-    figures_here = _prepare_figures(content_root, output_dir, course_dir, full_rebuild)
+    figures_here = _prepare_figures(content_root, output_dir, course_dir, full_rebuild,
+                                    section_dir, config.get("excluded_items") or {})
     # GeoGebra sketches (#578), ALWAYS, for the same reason.
     geogebra_here = _prepare_geogebra(content_root, output_dir, course_dir, full_rebuild)
     # PhET simulations (#674), ALWAYS. The one pass here that can STOP a

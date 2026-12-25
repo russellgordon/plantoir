@@ -3261,9 +3261,14 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    a CSV file whose numbers changed is drawn again. `scripts/plot_pages.py`
    goes through the pages for `prepare`, with ONE guard round each plot: a
    mistake, something the owner has not settled, or any fault at all costs
-   that plot alone, and the build carries on. A plot that is not drawn stays
+   that plot alone, and the build carries on. A guard cannot stop a sum, so
+   the bars and stems a plot asks for are counted before any is made, and more
+   than `plotFences.limits.most` is the mistake `tooManyParts`. A CSV file in
+   something the teacher left off the website (`excluded_items`) is read from
+   the course folder, since the build has no copy. A plot that is not drawn stays
    the block as typed, and its reason is on the `plantoir: error:` line by
-   name until `plotFences.errors` has the sentences (`untilThereAreWords`).
+   name until `plotFences.errors` has the sentences (`untilThereAreWords`); no release
+   ships before that (RELEASING.md, step 1c).
 6. **What is answered.** TikZ: the SVG, or the reason from TeX's console —
    the first `! ` line, and `l.N`, which is the tidied fence's line N − 1
    (node-tikzjax puts a one-line preamble in front; measured), mapped back

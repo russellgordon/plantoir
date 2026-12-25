@@ -35756,6 +35756,7 @@
         {"reason": "notAPair", "when": "a point that is not two numbers.", "words": null, "awaits": "messages"},
         {"reason": "sameAcross", "when": "a line of best fit is needed and every point has the same first number, so there is none.", "words": null, "awaits": "messages"},
         {"reason": "negativeInStemAndLeaf", "when": "a number below 0 in a stem-and-leaf plot.", "words": null, "awaits": "messages"},
+        {"reason": "tooManyParts", "when": "a histogram would have more bars, or a stem-and-leaf plot more rows, than `limits.most`; `value` is how many.", "words": null, "awaits": "messages"},
         {"reason": "fileNotFound", "when": "`file` was not found.", "words": null, "awaits": "messages", "like": "geogebraFences.words.reasons.fileNotFound"},
         {"reason": "columnNotFound", "when": "the file has no column with `value` at the top.", "words": null, "awaits": "messages"},
         {"reason": "quotationMarkInFile", "when": "a cell of the file opens with a quotation mark that is never closed, or has more after the closing one. `fileRow` is the row the cell is in. Without this the rows after it would be left out and nothing said.", "words": null, "awaits": "messages"},
@@ -35764,8 +35765,20 @@
         {"reason": "drawingStopped", "when": "the drawing step failed on this plot.", "words": null, "awaits": "messages", "fromTheEngine": true, "like": "figureFences.words.reasons.drawingStopped"}
       ],
       "guard": "One round each plot (scripts/plot_pages.py): a mistake keeps its reason; a kind, a setting or a part of the picture that waits, and any fault nobody foresaw, is `drawingStopped`, as is an engine that ended without a word (which is not kept: figureFences.cache.notCached). The build carries on, and the page's other plots, diagrams and graphs are drawn.",
-      "untilThereAreWords": "The words are read from here alone: `reasons`, `whatStudentsSee`, and the word for a plot in siteHealth.checks -> figuresCouldNotBeDrawn -> kinds -> `statplot`. While a problem's words are null: the page shows the block as typed, a plain code block, as it shows a Mermaid diagram that was not drawn; the `plantoir: error:` line ends with the reason's name; and nothing is put on the Problems tab. The day they are filled in, all three are said, with no change to the code.",
+      "untilThereAreWords": "The words are read from here alone: `reasons`, `whatStudentsSee`, and the word for a plot in siteHealth.checks -> figuresCouldNotBeDrawn -> kinds -> `statplot`. While a problem's words are null: the page shows the block as typed, a plain code block, as it shows a Mermaid diagram that was not drawn; the `plantoir: error:` line ends with the reason's name; and nothing is put on the Problems tab. The day they are filled in, all three are said, with no change to the code. No release ships before that: RELEASING.md, step 1c.",
       "whatStudentsSee": {"words": null, "awaits": "failedPlotWords", "like": "figureFences.words.site.graphCouldNotBeDrawn", "where": "In a <figure class=\"pl-figure pl-statplot pl-figure-failed\">: the sentence, then the block as typed."}
+    },
+    "limits": {
+      "rule": "A histogram has a bar for each interval from the lowest number to the highest, and a stem-and-leaf plot a row for each stem. They are COUNTED BEFORE any is made: more than `most` is the mistake `tooManyParts`, and nothing is worked out. One wrong column or one lost comma otherwise asks for millions, and holds the build up for minutes or ends it. Nothing else a plot is made of grows with how far apart its numbers are.",
+      "source": "writer",
+      "most": 2000,
+      "mostWhy": "The writer's number. A histogram is drawn 400 wide, so past 400 bars none can be told from the next, and 2,000 are worked out in an instant; a class's data asks for a few dozen.",
+      "cases": [
+        {"name": "the wrong column of a survey", "source": "writer", "body": "type: histogram\ninterval: 10\n---\n100200301, 350400502, 612700803, 998100904", "problem": {"reason": "tooManyParts", "line": null, "value": "89790061"}},
+        {"name": "two commas lost", "source": "writer", "body": "type: histogram\ninterval: 5\n---\n12, 15, 15171820, 22", "problem": {"reason": "tooManyParts", "line": null, "value": "3034363"}},
+        {"name": "decimals that ask for a stem each", "source": "writer", "body": "type: stemleaf\n---\n1.5, 2.000001", "problem": {"reason": "tooManyParts", "line": null, "value": "50001"}},
+        {"name": "a hundred years, a bar for each", "source": "writer", "body": "type: histogram\ninterval: 1\n---\n1925, 1987, 2024", "problem": null}
+      ]
     },
     "histogram": {
       "rule": "The edges of the bars are whole multiples of the interval. A number on an edge goes in the bar that STARTS there: 20 is in the bar from 20 to 30. The first bar is the one that holds the lowest number, the last the one that holds the highest, and an empty one between them keeps its place with no height. The axis is numbered at the edges.",
@@ -35871,7 +35884,7 @@
       "olderText": {"rule": "The writer's proposal: a file that is not UTF-8 is read as Windows-1252, the older way Windows saves accents, which Excel on a PC still uses for a plain CSV. Nothing is said.", "source": "writer", "awaits": "csvEncoding"},
       "emptyCell": {"rule": "The writer's proposal: an empty cell in the column, in a row that holds something else, is notANumber and its row is named. In a survey it means a question somebody did not answer.", "source": "writer", "awaits": "emptyCell"},
       "where": {
-        "rule": "Beside the page first, as the page says. Then from the top of the course folder, then by its name alone in Media; and an exact spelling before one that differs only in capitals. This is how geogebraFences.files looks for a sketch, with ONE difference: a file in a folder that never reaches the website (`private`, `templates`) IS found, because the file itself does not go there and a teacher may keep a survey there on purpose.",
+        "rule": "Beside the page first, as the page says. Then from the top of the course folder, then by its name alone in Media; and an exact spelling before one that differs only in capitals. This is how geogebraFences.files looks for a sketch, with ONE difference: a file in a folder that never reaches the website (`private`, `templates`) IS found, because the file itself does not go there and a teacher may keep a survey there on purpose. So is one in a folder, or at the top of the course, that the teacher left off the website in Course Settings (`excluded_items`): the build has no copy of it, so it is read from the course folder itself, after the build's copy at each of the first two places and before Media.",
         "source": "writer"
       },
       "onTheWebsite": "The file itself does not go on the website unless a page links to it (siteFiles decides, as for any file). A `file:` line is not a link.",
@@ -35938,7 +35951,7 @@
       "measured": "2026-12-25, Node 22.6, a bare script context holding only the two files (528,249 and 257,954 bytes): a histogram and two box plots drawn from finished numbers, with no fixed black in them; a description naming an outside address was handed to our loader, which refused it, and nothing was fetched."
     },
     "owed": [
-      {"id": "messages", "line": "The sentence for each mistake in a plot (seventeen, and three when the drawing itself fails): the page promised that Plantoir says which line to fix, and drew none of them."},
+      {"id": "messages", "line": "The sentence for each mistake in a plot (eighteen, and three when the drawing itself fails): the page promised that Plantoir says which line to fix, and drew none of them."},
       {"id": "failedPlotWords", "line": "What students see where a plot could not be drawn, and what the Problems tab calls a plot (it says “diagram” or “graph” today)."},
       {"id": "descriptionWords", "line": "What a screen reader says for a plot with no alt: line, and whether it may give the lowest and highest numbers when data: hide is there."},
       {"id": "normalSettings", "line": "The three lines for a normal curve, which the page did not show: the recommendation has mean: 32, sd: 10.2 and shade: 24 to 38."},

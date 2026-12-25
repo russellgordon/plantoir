@@ -44,6 +44,7 @@ NOT_DRAWN = {
     "a kind that waits": "type: normal\ntitle: A normal curve",
     "a setting that waits": "type: histogram\n---\n12, 15",
     "a picture that waits": SCATTER.replace("---", "line: best fit\n---"),
+    "a slip that asks for a million bars": "type: histogram\ninterval: 5\n---\n12, 15, 15171820, 22",
     "hostile words": "type: dotplot\ntitle: </code></pre><script>alert(1)</script>\n---\nsix",
 }
 
@@ -74,6 +75,7 @@ PAGES = {
     "Hidden data": fence(HISTOGRAM.replace("---", "data: hide\n---")),
     "Two plots": fence(HISTOGRAM) + "\nBetween them.\n\n" + fence(DOTS) + "\n" + fence(HISTOGRAM),
     "From a file": fence("type: dotplot\nxLabel: Minutes\nfile: private/Commute Survey.csv\ncolumn: Minutes"),
+    "From a folder left off": fence("type: dotplot\nxLabel: Minutes\nfile: Data/Survey.csv\ncolumn: Minutes"),
     "Hostile": fence(f"type: dotplot\ntitle: {HOSTILE}\nxLabel: {HOSTILE}\n---\n5, 6"),
     "In a callout": "> [!example]- Folded\n" + "\n".join("> " + line for line in fence(DOTS).rstrip().split("\n")) + "\n",
     "In a quiz": "> [!quiz] What is the mode?\n> - [ ] 6\n> - [x] 7\n\n" + fence(DOTS),
@@ -116,7 +118,10 @@ class BuiltSite:
             "course_code": "PLT1H", "course_name": "Plots", "num_sections": 1, "section_numbers": [1],
             "shared_folders": ["Lessons", "private"], "shared_files": [], "per_section_folders": [],
             "per_section_files": [], "hidden": [], "expandable": ["Lessons"],
+            "excluded_items": {"shared": ["Data"], "per_section": []},
         }), encoding="utf-8")
+        (course / "Data").mkdir()
+        (course / "Data" / "Survey.csv").write_text("Minutes\n51\n52\n", encoding="utf-8")
         (course / "section1" / "index.md").write_text("---\ntitle: Welcome\n---\nWelcome.\n", encoding="utf-8")
         (course / "private" / "Commute Survey.csv").write_text(
             "Student,Minutes,How\n1,41,Bus\n2,43,Bus\n3,43,Walk\n", encoding="utf-8")
@@ -258,6 +263,7 @@ class PlotsOnTheSiteTests(WithQuartz):
             # No heading over the first column, and its numbers head no row.
             "One label": [[("td", ""), ("th col", "Mark")], [("td", "1"), ("td", "52")], [("td", "2"), ("td", "58")]],
             "From a file": [[("th col", "Minutes")], [("td", "41, 43, 43")]],
+            "From a folder left off": [[("th col", "Minutes")], [("td", "51, 52")]],
         }.items():
             with self.subTest(page=name):
                 self.assertEqual(self.data_line(self.plots(name)[0])[0], expected)
@@ -348,7 +354,7 @@ class PlotsOnTheSiteTests(WithQuartz):
             if line == "```plot":
                 opens.append(number)
         reasons = [("notANumber", 7), ("fileNotFound", 2), ("drawingStopped", 0), ("drawingStopped", 0),
-                   ("drawingStopped", 0), ("notANumber", 4)]
+                   ("drawingStopped", 0), ("tooManyParts", 0), ("notANumber", 4)]
         expected = []
         for index, (reason, line) in enumerate(reasons):
             expected.append((str(index + 1), str(opens[index] + line), reason))
@@ -364,6 +370,10 @@ class PlotsOnTheSiteTests(WithQuartz):
         paper = re.findall(r"@media print\{(?:[^{}]*\{[^{}]*\})*?[^{}]*\.pl-figure\.pl-statplot\{([^}]*)\}", css)
         self.assertTrue(paper, "no style for a plot on paper")
         self.assertIn("--secondary:var(--dark)", "".join(paper))
+        # The Data line is as wide as the drawing, so it begins under it, on
+        # paper too.
+        self.assertRegex(css, r"\.pl-statplot-data\{[^}]*max-width:min\(100%, ?400px\)")
+        self.assertRegex(css, r"\.pl-statplot-data\{[^}]*margin:[^;}]*auto")
         # No colour of its own in a drawing: each follows the page.
         for name in ("Histogram", "Box plots", "Scatter", "Residuals", "Dot plot"):
             for colour in re.findall(r'(?:fill|stroke)="([^"]+)"', self.plots(name)[0]):

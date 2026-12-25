@@ -16,6 +16,7 @@ Quartz makes of it is scripts/test_plots_on_the_site.py.
 """
 import copy
 import json
+import time
 import unittest
 from unittest import mock
 
@@ -153,6 +154,59 @@ class PlotPagesTests(unittest.TestCase):
                 problem = self.failure(body)
                 self.assertEqual((problem["reason"], problem["blockLine"]), (reason, line))
                 self.assertIsNone(problem["waitsFor"])
+
+    def test_a_slip_that_asks_for_a_million_bars_is_said_at_once(self):
+        (self.content / "Unit 1" / "Survey.csv").write_text(
+            "Number\n100200301\n350400502\n612700803\n998100904\n", encoding="utf-8")
+        for body in ("type: histogram\ninterval: 10\n---\n100200301, 350400502, 612700803, 998100904",
+                     "type: histogram\ninterval: 5\n---\n12, 15, 15171820, 22",
+                     "type: histogram\ninterval: 10\nfile: Survey.csv\ncolumn: Number",
+                     "type: stemleaf\nfile: Survey.csv\ncolumn: Number",
+                     "type: stemleaf\n---\n1.5, 2.00000000001"):
+            with self.subTest(body=body):
+                self.space.said.clear()
+                started = time.monotonic()
+                self.assertEqual(self.failure(body)["reason"], "tooManyParts")
+                self.assertLess(time.monotonic() - started, 1)
+
+    def test_a_file_in_a_folder_left_off_the_website_is_found(self):
+        course = self.space.folder / "course"
+        for place, number in (("Data/Survey.csv", 1), ("section1/Tables/Survey.csv", 2), ("Other/Survey.csv", 3)):
+            (course / place).parent.mkdir(parents=True)
+            (course / place).write_text(f"Minutes\n{number}\n", encoding="utf-8")
+        (self.content / "Media").mkdir()
+        (self.content / "Media" / "Survey.csv").write_text("Minutes\n4\n", encoding="utf-8")
+        off = [(course / "section1", ["Tables"]), (course, ["Data"])]
+        for named, number in (("Data/Survey.csv", "1"), ("../data/survey.csv", "1"), ("Tables/Survey.csv", "2"),
+                              ("Survey.csv", "4"), ("Other/Survey.csv", "4")):
+            with self.subTest(named=named):
+                outcome = self.prepare([page(fence(f"type: dotplot\nfile: {named}\ncolumn: Minutes"))],
+                                       off_the_website=off)
+                self.assertEqual(outcome["problems"], [])
+                self.assertEqual(self.entries()[0]["table"]["rows"], [[number]])
+
+    def test_a_file_in_the_builds_own_copy_comes_first(self):
+        course = self.space.folder / "course"
+        for place, number in ((course / "Data", 1), (self.content / "Unit 1" / "Data", 2)):
+            place.mkdir(parents=True)
+            (place / "Survey.csv").write_text(f"Minutes\n{number}\n", encoding="utf-8")
+        self.prepare([page(fence("type: dotplot\nfile: Data/Survey.csv\ncolumn: Minutes"))],
+                     off_the_website=[(course, ["Data"])])
+        self.assertEqual(self.entries()[0]["table"]["rows"], [["2"]])
+
+    def test_a_fault_while_the_plots_of_one_page_are_found_costs_that_page_only(self):
+        real = plots.plots_on_page
+
+        def breaks(text):
+            if "Getting to school" in text:
+                raise ValueError("a page nobody foresaw")
+            return real(text)
+
+        with mock.patch.object(plots, "plots_on_page", breaks):
+            outcome = self.prepare([page(fence(HISTOGRAM)), page(fence(DOTS) + "\n" + fence(DOC, "tikz"), "Unit 1/Other")])
+        self.assertEqual([(one["page"], one["reason"]) for one in outcome["problems"]], [("Unit 1/Lesson", "drawingStopped")])
+        self.assertTrue(self.entries("Unit 1/Other.md")[0]["ok"])
+        self.assertTrue(self.space.manifest()["figures"]["tikz"][figures.key_of(DOC)]["ok"])
 
     def test_a_mistake_in_a_file_names_its_row(self):
         (self.content / "Unit 1" / "Survey.csv").write_text("Minutes\n1\ntwo\n", encoding="utf-8")

@@ -712,7 +712,8 @@ def error_line(problem: dict, said: dict, kind="error") -> str:
 
 def prepare(pages: list, output_dir, cache_root, full_rebuild=False, command=None,
             vendor_dir=None, support_dir=None, printer=print,
-            job_seconds=JOB_SECONDS, start_seconds=START_SECONDS, content_root=None) -> dict:
+            job_seconds=JOB_SECONDS, start_seconds=START_SECONDS, content_root=None,
+            off_the_website=()) -> dict:
     """
     Every figure on the pages students can see, drawn or checked, cached, and
     handed to the site.
@@ -726,7 +727,8 @@ def prepare(pages: list, output_dir, cache_root, full_rebuild=False, command=Non
 
     Statistical plots (#1093) go the same way, through the same helper, cache
     and clock (plot_pages.py). `content_root` is where a plot's CSV file is
-    looked for: the build's copy of the course, by default the output's own.
+    looked for: the build's copy of the course, by default the output's own;
+    `off_the_website` is what that copy lacks (plots.find_file).
     """
     import plot_pages  # here, not at the top: plots.py imports this module
     said = words()
@@ -770,7 +772,8 @@ def prepare(pages: list, output_dir, cache_root, full_rebuild=False, command=Non
         jobs.append({"id": len(jobs) + 1, "engine": figure["engine"], "key": figure["key"],
                      "body": figure["body"]})
     for plot in plotted:
-        plot_pages.work_out(plot, Path(output_dir) / "content" if content_root is None else content_root)
+        plot_pages.work_out(plot, Path(output_dir) / "content" if content_root is None else content_root,
+                            off_the_website)
         if plot["job"] is None:
             continue
         handle = (PLOT_JOB, plot["job"]["key"])

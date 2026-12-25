@@ -162,6 +162,8 @@ def read_block(body: str) -> dict:
     if not problems and data is not None and _needs_a_line(kind, settings):
         if best_fit(_points(data["pairs"])) is None:
             problems.append({"reason": "sameAcross", "line": None})
+    if not problems and data is not None:
+        problems.extend(_too_many_parts(kind, settings, data))
 
     problem = _first(problems)
     if kind == "histogram" and "interval" not in settings and (problem is None or problem["line"] is None):
@@ -269,6 +271,24 @@ def _first(problems: list):
     return min(problems, key=place)
 
 
+def _too_many_parts(kind: str, settings: dict, data: dict) -> list:
+    """
+    The mistake `tooManyParts`, or nothing (plotFences.limits). The bars or
+    the stems are counted here, BEFORE any is made: one lost comma can ask for
+    millions, and no clock is kept on the arithmetic.
+    """
+    if kind == "histogram" and "interval" in settings:
+        first, last = _ends_of_bars(_numbers(data["numbers"]), number(settings["interval"]))
+    elif kind == "stemleaf":
+        first, last = _ends_of_stems(data["numbers"])
+    else:
+        return []
+    how_many = last - first + 1
+    if how_many <= rules("limits", "most"):
+        return []
+    return [{"reason": "tooManyParts", "line": None, "value": str(how_many)}]
+
+
 def _typed_data(kind: str, shape: str, rows: list):
     """(data, problems) of what is under the dashes (plotFences.dataShapes)."""
     problems = []
@@ -326,11 +346,23 @@ def _check(cells: list, line: int, kind: str, problems: list):
 
 # ---- Reading a file ----------------------------------------------------------------
 
-def find_file(value: str, page_path: str, content_root):
-    """Where `file:` leads, as a path in the course's content, or None
-    (plotFences.file.where). A file the site never publishes is found too:
-    only its numbers are used."""
-    return geogebra.find_in_content(value, page_path, content_root)
+def find_file(value: str, page_path: str, content_root, off_the_website=()):
+    """
+    Where `file:` leads (plotFences.file.where): (the folder it was found
+    under, its path there), or None. A file the site never publishes is found
+    too: only its numbers are used. The build has no copy of what the teacher
+    left off the website, so that is looked for in the teacher's own folders:
+    `off_the_website` is [(folder, the names at its top that were left off)].
+    """
+    found = geogebra.find_in_content(value, page_path, content_root, in_media=False)
+    if found is not None:
+        return content_root, found
+    for folder, names in off_the_website:
+        found = geogebra.find_in_content(value, page_path, folder, in_media=False)
+        if found is not None and found.split("/")[0] in names:
+            return folder, found
+    found = geogebra.find_in_content(value, page_path, content_root)
+    return None if found is None else (content_root, found)
 
 
 def read_column(raw: bytes, column: str, kind: str = "dotplot") -> dict:
@@ -393,11 +425,15 @@ def read_column(raw: bytes, column: str, kind: str = "dotplot") -> dict:
 # ---- The arithmetic ------------------------------------------------------------------
 # Each function takes numbers as fractions and answers fractions.
 
+def _ends_of_bars(values: list, interval: Fraction):
+    """Which intervals the first and the last bar are, counted from 0."""
+    return math.floor(min(values) / interval), math.floor(max(values) / interval)
+
+
 def bars(values: list, interval: Fraction):
     """(where the first bar starts, how many numbers each bar holds). A number
     on an edge is in the bar that starts there (plotFences.histogram)."""
-    first = math.floor(min(values) / interval)
-    last = math.floor(max(values) / interval)
+    first, last = _ends_of_bars(values, interval)
     counts = [0] * (last - first + 1)
     for value in values:
         counts[math.floor(value / interval) - first] += 1
@@ -478,19 +514,32 @@ def stacks(values: list) -> list:
     return found
 
 
-def stems(texts: list) -> list:
-    """[[stem, [leaves]]], an empty stem too (plotFences.stemAndLeaf). Takes
-    the numbers as typed, because their decimal places decide the leaf."""
+def _decimal_places(texts: list) -> int:
     places = 0
     for text in texts:
         if "." in text:
             places = max(places, len(text.split(".")[1]))
+    return places
+
+
+def _ends_of_stems(texts: list):
+    """The first stem and the last."""
+    values = _numbers(texts)
+    scale = 10 ** _decimal_places(texts)
+    return int(min(values) * scale) // 10, int(max(values) * scale) // 10
+
+
+def stems(texts: list) -> list:
+    """[[stem, [leaves]]], an empty stem too (plotFences.stemAndLeaf). Takes
+    the numbers as typed, because their decimal places decide the leaf."""
+    places = _decimal_places(texts)
     leaves_of = {}
     for text in texts:
         whole = int(number(text) * 10 ** places)
         leaves_of.setdefault(whole // 10, []).append(whole % 10)
     found = []
-    for stem in range(min(leaves_of), max(leaves_of) + 1):
+    first, last = _ends_of_stems(texts)
+    for stem in range(first, last + 1):
         found.append([stem, sorted(leaves_of.get(stem, []))])
     return found
 
@@ -628,11 +677,12 @@ def _plain(value):
     return value
 
 
-def work_out(body: str, page_path: str, content_root) -> dict:
+def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dict:
     """
     One block's finished numbers, its mistake, or what it waits for: the three
     answers at the top of this file. `page_path` is the page's place under
-    `content_root`, the folder a `file:` is looked for in.
+    `content_root`, the folder a `file:` is looked for in; `off_the_website`
+    is find_file's.
     """
     block = read_block(body)
     kind = block["type"]
@@ -645,7 +695,7 @@ def work_out(body: str, page_path: str, content_root) -> dict:
 
     file = None
     if "file" in settings:
-        file, column = _column_of(settings, kind, page_path, content_root)
+        file, column = _column_of(settings, kind, page_path, content_root, off_the_website)
         if column["awaits"] is not None:
             return {"state": "waits", "awaits": column["awaits"], "body": body}
         if column["problem"] is not None:
@@ -656,6 +706,9 @@ def work_out(body: str, page_path: str, content_root) -> dict:
             data = {"groups": [{"name": None, "numbers": column["numbers"]}]}
         else:
             data = {"numbers": column["numbers"]}
+        too_many = _too_many_parts(kind, settings, data)
+        if too_many:
+            return {"state": "mistake", "type": kind, "problem": too_many[0]}
 
     table = _table(kind, settings, data)
     return {
@@ -671,15 +724,16 @@ def work_out(body: str, page_path: str, content_root) -> dict:
     }
 
 
-def _column_of(settings: dict, kind: str, page_path: str, content_root):
+def _column_of(settings: dict, kind: str, page_path: str, content_root, off_the_website):
     """(where the file was found, what read_column answers)."""
     missing = {"numbers": None, "awaits": None,
                "problem": {"reason": "fileNotFound", "value": settings["file"]}}
-    found = find_file(settings["file"], page_path, content_root)
-    if found is None:
+    place = find_file(settings["file"], page_path, content_root, off_the_website)
+    if place is None:
         return None, missing
+    folder, found = place
     try:
-        raw = Path(content_root, found).read_bytes()
+        raw = Path(folder, found).read_bytes()
     except OSError:
         return None, missing
     return found, read_column(raw, settings["column"], kind)

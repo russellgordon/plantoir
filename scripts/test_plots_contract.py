@@ -18,8 +18,11 @@ Stdlib only, no Node. Run with:
 import base64
 import csv
 import io
+import json
 import math
+import os
 import tempfile
+import time
 import unittest
 from fractions import Fraction
 from pathlib import Path
@@ -84,6 +87,28 @@ WAITING = {
     "dataLine.cases.a residual plot: the points typed, and never \u201cResidual\u201d over them": "residualHeading",
     "description": "descriptionWords",
 }
+
+
+def kinds_in(shared: dict) -> dict:
+    for check in shared["siteHealth"]["checks"]:
+        if check["name"] == "figuresCouldNotBeDrawn":
+            return check["kinds"]
+    raise AssertionError("figuresCouldNotBeDrawn is gone")
+
+
+def without_words(shared: dict) -> list:
+    """What a teacher or a student is told of a plot that was not drawn, and
+    that has no words yet."""
+    errors = shared["plotFences"]["errors"]
+    found = []
+    for reason in errors["reasons"]:
+        if not (reason["words"] or "").strip():
+            found.append(reason["reason"])
+    if not (errors["whatStudentsSee"]["words"] or "").strip():
+        found.append("whatStudentsSee")
+    if not kinds_in(shared).get("statplot", "").strip():
+        found.append("kinds.statplot")
+    return found
 
 
 def places(value, path=""):
@@ -249,7 +274,8 @@ class PlotContractTests(unittest.TestCase):
                 reasons.add(case["problem"]["reason"])
             else:
                 kinds.add(case["type"])
-        for group in (rules("file", "cases"), rules("file", "whereCases"), rules("bestFit", "cases"), rules("stemAndLeaf", "cases")):
+        for group in (rules("file", "cases"), rules("file", "whereCases"), rules("bestFit", "cases"), rules("stemAndLeaf", "cases"),
+                      rules("limits", "cases")):
             for case in group:
                 if case.get("problem"):
                     reasons.add(case["problem"]["reason"])
@@ -259,6 +285,48 @@ class PlotContractTests(unittest.TestCase):
         for error in rules("errors", "reasons"):
             if not error.get("fromTheEngine"):
                 self.assertIn(error["reason"], reasons)
+
+    def test_a_plot_with_too_many_parts_is_a_mistake_before_any_is_made(self):
+        most = rules("limits", "most")
+        for case in rules("limits", "cases"):
+            with self.subTest(case=case["name"]):
+                started = time.monotonic()
+                result = plots.work_out(case["body"], "Lesson.md", "/nowhere")
+                self.assertLess(time.monotonic() - started, 1)
+                self.assertEqual(result.get("problem"), case["problem"])
+                self.assertEqual(result["state"], "mistake" if case["problem"] else
+                                 "plot")
+        for body in (f"type: histogram\ninterval: 1\n---\n1, {most}", f"type: stemleaf\n---\n0, {most * 10 - 1}"):
+            self.assertEqual(plots.work_out(body, "Lesson.md", "/nowhere")["state"], "plot", "the limit itself is allowed")
+        for body in (f"type: histogram\ninterval: 1\n---\n1, {most + 1}", f"type: stemleaf\n---\n0, {most * 10}"):
+            problem = plots.work_out(body, "Lesson.md", "/nowhere")["problem"]
+            self.assertEqual((problem["reason"], problem["value"]), ("tooManyParts", str(most + 1)))
+
+    def test_the_words_a_release_needs(self):
+        """The check below, seen to name each place with no words and to pass
+        when all have them."""
+        shared = json.loads((contracts.contracts_dir() / "shared-rules.json").read_text(encoding="utf-8"))
+        errors = shared["plotFences"]["errors"]
+        kinds = kinds_in(shared)
+        for reason in errors["reasons"]:
+            reason["words"] = "words"
+        errors["whatStudentsSee"]["words"] = "words"
+        kinds["statplot"] = "word"
+        self.assertEqual(without_words(shared), [])
+        errors["reasons"][0]["words"] = None
+        errors["reasons"][1]["words"] = " "
+        errors["whatStudentsSee"]["words"] = None
+        del kinds["statplot"]
+        self.assertEqual(without_words(shared), [errors["reasons"][0]["reason"], errors["reasons"][1]["reason"],
+                                                 "whatStudentsSee", "kinds.statplot"])
+
+    @unittest.skipUnless(os.environ.get("PLANTOIR_RELEASE_CHECK") == "1",
+                         "A release check: run by name with PLANTOIR_RELEASE_CHECK=1 (RELEASING.md, step 1c). "
+                         "The words for a plot that failed wait for the owner while v2.0.0 is built.")
+    def test_no_plot_can_fail_without_words_before_a_release(self):
+        shared = json.loads((contracts.contracts_dir() / "shared-rules.json").read_text(encoding="utf-8"))
+        self.assertEqual(without_words(shared), [], "A plot that is not drawn for these tells the teacher nothing "
+                                                    "in Plantoir; no release may ship them.")
 
     # ---- the arithmetic ----------------------------------------------------
 
@@ -356,7 +424,8 @@ class PlotContractTests(unittest.TestCase):
                     file = Path(folder, name)
                     file.parent.mkdir(parents=True, exist_ok=True)
                     file.write_text("Minutes\n12\n", encoding="utf-8")
-                self.assertEqual(plots.find_file(case["value"], case["page"], folder), case["found"])
+                found = plots.find_file(case["value"], case["page"], folder)
+                self.assertEqual(found, None if case["found"] is None else (folder, case["found"]))
                 body = f"type: dotplot\nfile: {case['value']}\ncolumn: Minutes"
                 result = plots.work_out(body, case["page"], folder)
                 if case["problem"]:

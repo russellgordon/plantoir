@@ -33,19 +33,22 @@ ENGINE = plot_drawing.ENGINE
 
 
 def find(pages: list) -> list:
-    """Every plot on `pages` (figures.prepare's), in order, each with its page
-    and its opening line in the teacher's own file."""
+    """
+    Every plot on `pages` (figures.prepare's), in order, each with its page
+    and its opening line in the teacher's own file. Inside the guard too: a
+    fault while one page is looked through is that page's one problem.
+    """
     found = []
     for page in pages:
-        on_page = _on_page(page["text"])
-        if not on_page:
-            continue
-        in_the_notes = _on_page(page["source"]) if page.get("source") else []
-        for plot in on_page:
-            plot["place"] = page["place"]
-            plot["path"] = page.get("path") or page["place"] + ".md"
-            plot["fileLine"] = figures._file_line_of(plot, in_the_notes)
-            found.append(plot)
+        place = {"place": page["place"], "path": page.get("path") or page["place"] + ".md"}
+        try:
+            on_page = _on_page(page["text"])
+            in_the_notes = _on_page(page["source"]) if on_page and page.get("source") else []
+            for plot in on_page:
+                plot.update(place, fileLine=figures._file_line_of(plot, in_the_notes))
+        except Exception as fault:
+            on_page = [dict(place, engine=ENGINE, block=1, body="", key="", fileLine=None, fault=fault)]
+        found.extend(on_page)
     return found
 
 
@@ -58,17 +61,19 @@ def _on_page(text: str) -> list:
     return found
 
 
-def work_out(plot: dict, content_root) -> None:
+def work_out(plot: dict, content_root, off_the_website=()) -> None:
     """
     Gives `plot` its `job` for the engine and the `title` and `table` the page
     shows, or its `problem`. Never raises: this is the guard. `content_root` is
     the build's copy of the course, where a `private` folder still is, so a
-    survey kept there is found.
+    survey kept there is found; `off_the_website` is plots.find_file's.
     """
     plot["job"] = None
     plot["problem"] = None
     try:
-        worked = plots.work_out(plot["body"], plot["path"], content_root)
+        if "fault" in plot:
+            raise plot["fault"]
+        worked = plots.work_out(plot["body"], plot["path"], content_root, off_the_website)
         if worked["state"] == "mistake":
             plot["problem"] = dict(worked["problem"])
         elif worked["state"] == "waits":

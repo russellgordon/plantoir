@@ -16,4 +16,12 @@ Started 10:50, hard stop 13:20, 2026-12-25.
 
 Tests: `scripts/test_plot_pages.py`, `scripts/test_plots_on_the_site.py` (`PLANTOIR_KEEP_THE_SITE=<folder>` keeps the site it builds). Must-fail rows: `vm-tools/guest/1093-d-mustfail.json`.
 
-**Set aside, not built:** two blocks on one page alike but for a `&nbsp;` share a key; a CSV file in a folder left out of the website is “not found”, because the build has no copy of it.
+**Set aside, not built:** two blocks on one page alike but for a `&nbsp;` share a key.
+
+**After the review of ba72d1705:**
+
+- The bars of a histogram and the stems of a stem-and-leaf plot are counted before any is made: past `plotFences.limits.most` (2,000, the writer's number) it is the mistake `tooManyParts`, in `plots.py`, for typed numbers and a file's column alike. It has no sentence: one more for the `messages` line.
+- A CSV file in a folder, or at the top of the course, that is in `excluded_items` is found: the course folder is looked in after the build's copy and before Media.
+- A fault while one page is looked through for plots costs that page's plots only.
+- A release is held while a plot's words are empty: RELEASING.md step 1c, `PLANTOIR_RELEASE_CHECK=1 python3 -B scripts/test_plots_contract.py`. Skipped in the suite, so no build fails.
+- “Data” at the page's left edge on paper was an old picture, taken before the line was given the drawing's width. Measured in print at two widths: it begins under the drawing. A test holds the width now.
