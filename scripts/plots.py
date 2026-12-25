@@ -35,7 +35,8 @@ plot was made from, as typed or as it stands in the file: the shapes of
 plotFences.dataShapes, and {"words": [...]} for a bar chart from a file.
 
 **mistake**: `problem` is {"reason", "line"} and, where they apply, "name",
-"value" and "fileRow". The reasons are plotFences.errors.reasons. `line`
+"value" and "fileRow". The reasons are plotFences.errors.reasons. A mistake in
+a cell of a file has its row and never the cell. `line`
 counts from the first line inside the block, and is None where the mistake
 has no line there. There is no sentence here: the words are the contract's.
 
@@ -536,7 +537,8 @@ def read_columns(raw: bytes, columns: dict, kind: str):
         for setting, cell in used.items():
             reason = None if _holds_words(setting, kind) else _wrong_with(cell, kind)
             if reason is not None:
-                return None, {"reason": reason, "fileRow": row_number, "value": cell}, setting
+                # Never the cell: it may be a student's name (ruling 239.1).
+                return None, {"reason": reason, "fileRow": row_number}, setting
         rows.append(used)
     for setting, column in columns.items():
         if column not in names:

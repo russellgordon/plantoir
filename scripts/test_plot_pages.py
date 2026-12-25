@@ -217,7 +217,7 @@ class PlotPagesTests(unittest.TestCase):
     def test_a_mistake_in_a_file_names_its_row(self):
         (self.content / "Unit 1" / "Survey.csv").write_text("Minutes\n1\ntwo\n", encoding="utf-8")
         problem = self.failure("type: dotplot\nfile: Survey.csv\ncolumn: Minutes")
-        self.assertEqual((problem["reason"], problem["fileRow"], problem["value"]), ("notANumber", 3, "two"))
+        self.assertEqual((problem["reason"], problem["fileRow"], problem["value"]), ("notANumber", 3, None))
 
     def test_a_block_that_waits_for_a_piece_is_drawing_stopped(self):
         real = plots.work_out
@@ -391,8 +391,9 @@ class PlotPagesTests(unittest.TestCase):
             (body.replace("histogram", "boxplot").replace("{}", "Groups.csv") + "\ngroupColumn: How",
              "line 10: Groups.csv has nothing under How - add the numbers, or name another column"),
             (body.replace("{}", name),
-             "line 9: row 3 of " + name + " has “{file}” under Minutes - type a number, or leave the cell empty"),
-            (points, "line 10: row 3 of Points.csv has “absent” under Mark - type a number, or leave the cell empty"),
+             "line 9: row 3 of " + name + " has something that isn’t a number under Minutes - type a number, or leave the cell empty"),
+            (points, "line 10: row 3 of Points.csv has something that isn’t a number under Mark - type a number, "
+                     "or leave the cell empty"),
             (body.replace("{}", "Empty.csv") + "\n---\n12",
              "line 11: this plot has a file: line and typed data - keep one of them"),
             (body.replace("{}", "Open.csv"),
@@ -400,6 +401,22 @@ class PlotPagesTests(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertEqual(self.said_of(typed), expected)
+
+    def test_a_cell_of_a_class_file_is_in_no_message(self):
+        """Ruling 239.1: it may be a student's name. Not on the row, in what is
+        printed, nor anywhere in what the build is handed."""
+        (self.content / "Class.csv").write_text("Student,Minutes\nPrivateName,12\nPrivateOther,-3\n", encoding="utf-8")
+        for settings in ("type: histogram\nfile: Class.csv\ncolumn: Student",
+                         "type: stemleaf\nfile: Class.csv\ncolumn: Minutes",
+                         "type: scatter\nfile: Class.csv\nxColumn: Minutes\nyColumn: Student"):
+            with self.subTest(settings=settings):
+                self.space.said.clear()
+                outcome = self.prepare([page(fence(settings))])
+                row, = self.rows(outcome)
+                everything = repr((outcome["problems"], row, self.space.said))
+                self.assertIn("Class.csv" if "stemleaf" not in settings else "below 0", row["item"])
+                self.assertNotIn("Private", everything)
+                self.assertNotIn("-3", everything)
 
     def test_a_plot_from_a_file_is_described_as_a_typed_one_is(self):
         (self.content / "Survey.csv").write_text(

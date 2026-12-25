@@ -33,7 +33,7 @@ import plots
 import toolchain_paths
 
 SOURCES = ("page", "facts", "recommendation", "existing", "writer", "WCAG",
-           "page twenty-two", "page twenty-four", "director")
+           "page twenty-two", "page twenty-four", "page twenty-five", "director")
 
 
 def use_the_repository_contract():

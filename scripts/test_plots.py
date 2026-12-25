@@ -501,9 +501,9 @@ class ReadingAFile(PlotsTestCase):
                          {"reason": "columnNotFound", "line": 3, "value": "Time"})
         self.assertEqual(self.from_file(b"Minutes\n")["problem"], {"reason": "noData", "line": 3})
         self.assertEqual(self.from_file(b"Minutes\n1\nabsent\n")["problem"],
-                         {"reason": "notANumber", "line": 3, "fileRow": 3, "value": "absent"})
+                         {"reason": "notANumber", "line": 3, "fileRow": 3})
         self.assertEqual(self.from_file(b"Minutes\n1\n-2\nabsent\n", kind="stemleaf")["problem"],
-                         {"reason": "negativeInStemAndLeaf", "line": 3, "fileRow": 3, "value": "-2"})
+                         {"reason": "negativeInStemAndLeaf", "line": 3, "fileRow": 3})
 
     SCATTER = "type: scatter\nfile: Survey.csv\nxColumn: Height\nyColumn: Sleep"
 
@@ -544,11 +544,11 @@ class ReadingAFile(PlotsTestCase):
         self.assertEqual(problem(b"Height,Rest\n1,2\n"), {"reason": "columnNotFound", "line": 4, "value": "Sleep"})
         self.assertEqual(problem(b"Tall,Rest\n1,2\n"), {"reason": "columnNotFound", "line": 3, "value": "Height"})
         self.assertEqual(problem(b"Height,Sleep\ntall,long\n"),
-                         {"reason": "notANumber", "line": 3, "fileRow": 2, "value": "tall"})
+                         {"reason": "notANumber", "line": 3, "fileRow": 2})
         turned = "type: scatter\nyColumn: Sleep\nxColumn: Height\nfile: Survey.csv"
         self.assertEqual(problem(b"Tall,Rest\n1,2\n", turned), {"reason": "columnNotFound", "line": 2, "value": "Sleep"})
         self.assertEqual(problem(b"Height,Sleep\ntall,long\n", turned),
-                         {"reason": "notANumber", "line": 2, "fileRow": 2, "value": "long"})
+                         {"reason": "notANumber", "line": 2, "fileRow": 2})
         self.assertEqual(problem(b"Height,Sleep\n150,\n160,\n"), {"reason": "noData", "line": 4})
         self.assertEqual(problem(b'Height,Sleep\n150,"8\n', turned),
                          {"reason": "quotationMarkInFile", "line": 4, "fileRow": 2})
