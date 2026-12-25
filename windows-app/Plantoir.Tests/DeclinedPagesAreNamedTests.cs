@@ -319,6 +319,72 @@ public sealed class DeclinedPagesAreNamedTests : IDisposable
             TrailText);
     }
 
+    /// <summary>Reports at once, so a test can change the folder as a stage of the planning begins.</summary>
+    private sealed class AtTheRenames(Action then) : IProgress<string>
+    {
+        public void Report(string value) { if (value.StartsWith("Renaming the classes", StringComparison.Ordinal)) then(); }
+    }
+
+    /// <summary>Makes room while another program holds one class so that it cannot be read (held once the backup is made, which reads every file).</summary>
+    private string MakeRoomWhileHeld(int atDay, string held)
+    {
+        var workspace = Open();
+        var plan = workspace.PlanInsertClasses("ICS3U", 1, unit: 1, atDay: atDay, count: 1);
+        FileStream? hold = null;
+        try
+        {
+            string answered = workspace.ApplyInsertClasses(plan, new AtTheRenames(
+                () => hold = new FileStream(ClassPath(held), FileMode.Open, FileAccess.Read, FileShare.None))).Message;
+            Assert.NotNull(hold);
+            return answered;
+        }
+        finally { hold?.Dispose(); }
+    }
+
+    /// <summary>
+    /// Ruling 223.11: a class that was only to be given another day, and
+    /// cannot be read, keeps its day, is NAMED with the ruling's sentence, and
+    /// is counted on the trail (the mac's
+    /// <c>testMakingRoomNamesAClassItCouldNotMoveToItsNewDay</c>).
+    /// </summary>
+    [Fact]
+    public void MakingRoomNamesAClassItCouldNotMoveToItsNewDay()
+    {
+        Class("Unit 1, Day 1", "2026-09-08");
+        Class("Unit 1, Day 2", "2026-09-10");
+        Class("Unit 2, Day 1", "2026-09-12");
+        string words = File.ReadAllText(ClassPath("Unit 2, Day 1"));
+
+        string answered = MakeRoomWhileHeld(atDay: 2, held: "Unit 2, Day 1");
+
+        Assert.Contains("Renamed 1, moved 1 onto later class days", answered, StringComparison.Ordinal);
+        Assert.Contains("I couldn’t finish changing “Unit 2, Day 1”, so look it over in Obsidian before it goes on your website.",
+            answered, StringComparison.Ordinal);
+        Assert.Equal(words, File.ReadAllText(ClassPath("Unit 2, Day 1")));
+        Assert.Contains("making room for a class did not finish 1 page: 0 not renamed, 1 not re-dated, 0 with links not updated, 0 new not added",
+            TrailText);
+    }
+
+    /// <summary>
+    /// Ruling 223.11: a class that could be neither renamed nor given its new
+    /// day is named ONCE, by the name it still has; the trail says both (the
+    /// mac's <c>testAClassNeitherRenamedNorMovedIsNamedOnce</c>).
+    /// </summary>
+    [Fact]
+    public void AClassNeitherRenamedNorMovedIsNamedOnce()
+    {
+        Class("Unit 1, Day 1", "2026-09-08");
+        Class("Unit 1, Day 2", "2026-09-10");
+        Class("Unit 1, Day 3", "2026-09-12");
+
+        string answered = MakeRoomWhileHeld(atDay: 3, held: "Unit 1, Day 3");
+
+        Assert.Contains(AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 1, Day 3" }), answered, StringComparison.Ordinal);
+        Assert.Equal(2, answered.Split("Unit 1, Day 3").Length);
+        Assert.DoesNotContain("Unit 1, Day 4", answered, StringComparison.Ordinal);
+        Assert.Contains("did not finish 1 page: 1 not renamed, 1 not re-dated, 0 with links not updated, 1 new not added", TrailText);
+    }
+
     /// <summary>
     /// #422 counted links only on pages that were SAVED and named a page whose
     /// rewritten links could not be saved. Since #899 W7b2-1 Make Room is ONE

@@ -5254,9 +5254,9 @@ public sealed partial class AssistWorkspace
     /// rewritten, each date moved and each new page planned, every page read
     /// through the step, then made together, all or none. A rename whose new
     /// name is taken and a new page whose name is taken are still carried
-    /// past and named, at plan time, and so is a class to be renamed that
-    /// cannot be read; one only to be given another day, or a page read only
-    /// for its links, that cannot be read is passed over; a page
+    /// past and named, at plan time, and so is a class to be renamed or given
+    /// another day that cannot be read (ruling 223.11); a page read only
+    /// for its links that cannot be read is passed over; a page
     /// that cannot be written changes nothing ("Nothing was changed: …"), where #550 carried a failed
     /// write past and said the rest part way. A step the door leaves part way
     /// says that room was only partly made (#1068, ruling 223.8).
@@ -5413,9 +5413,18 @@ public sealed partial class AssistWorkspace
                 notReDated++;
                 continue;
             }
-            // One that cannot be read keeps its day and is not counted, as on
-            // the mac, which names it only when it was to be renamed.
-            if (!step.Exists(full) || TextIfItCanBeRead(step, full) is not { } text) continue;
+            if (TextIfItCanBeRead(step, full) is not { } text)
+            {
+                // There, and not to be read: it keeps its day and is named, by
+                // the name it has now (ruling 223.11). One deleted since the
+                // plan is nothing to look over.
+                if (step.Exists(full))
+                {
+                    notFinished.Add(Path.GetFileNameWithoutExtension(full));
+                    notReDated++;
+                }
+                continue;
+            }
 
             bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, full);
             string key = sectionLocal ? "created" : "createdSection" + section;

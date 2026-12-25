@@ -331,6 +331,35 @@ public sealed class DuplicateClassTests : IDisposable
         Assert.True(File.Exists(ClassPath("Unit 1, Day 5")), "the room alone is made");
     }
 
+    /// <summary>
+    /// Ruling 223.11: Duplicate makes room with the same planner, so a later
+    /// class that cannot be read, and so keeps its old day, is named in its
+    /// answer too.
+    /// </summary>
+    [Fact]
+    public void AClassThatKeptItsOldDayIsNamedInTheAnswer()
+    {
+        FourClasses();
+        var workspace = Open();
+        var plan = workspace.PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1");
+        string words = File.ReadAllText(ClassPath("Unit 2, Day 1"));
+
+        FileStream? hold = null;
+        string answered;
+        try
+        {
+            // Held once the backup is made, which reads every file.
+            answered = workspace.ApplyDuplicateClass(plan, new AtTheRenames(
+                () => hold = new FileStream(ClassPath("Unit 2, Day 1"), FileMode.Open, FileAccess.Read, FileShare.None))).Message;
+        }
+        finally { hold?.Dispose(); }
+
+        Assert.NotNull(hold);
+        Assert.Contains(AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 2, Day 1" }), answered, StringComparison.Ordinal);
+        Assert.Equal(words, File.ReadAllText(ClassPath("Unit 2, Day 1")));
+        Assert.True(File.Exists(ClassPath("Unit 1, Day 3")), "the rest is made");
+    }
+
     private sealed class AtTheRenames(Action then) : IProgress<string>
     {
         public void Report(string value) { if (value.StartsWith("Renaming the classes", StringComparison.Ordinal)) then(); }
