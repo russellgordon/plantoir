@@ -380,7 +380,7 @@ final class SaveThatStoppedTests: XCTestCase {
     func testAnotherChangeStillBeingMadeSaysItsOwnSentence() throws {
         let rule: [String: Any] = try XCTUnwrap(rules()["anotherChange"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 11)
+        XCTAssertGreaterThanOrEqual(cases.count, 21)
         for each in cases {
             let expected: String = try XCTUnwrap(each["expect"] as? String)
             let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
@@ -396,12 +396,19 @@ final class SaveThatStoppedTests: XCTestCase {
                 change = .duplicated
             case "madeReady":
                 change = .madeReady(course: "ICS3U", section: 1)
+            case "madeRoom":
+                change = .madeRoom(section: 1)
+            case "reDated":
+                change = .reDated(section: 1)
+            case "added":
+                change = .added(count: try XCTUnwrap(each["count"] as? Int))
             default:
                 return XCTFail("a change this test does not know: \(expected)")
             }
             let error: JournaledStepError = each["listIsBusy"] as? Bool == true ? .theListIsBusy : .anotherChangeIsUnderWay
             let stopped: SaveThatStopped = try XCTUnwrap(SaveThatStopped.from(
-                error, change: change, course: "ICS3U", workingFolder: URL(fileURLWithPath: "/")
+                error, change: change, noun: each["noun"] as? String == "meeting" ? .meeting : .class,
+                course: "ICS3U", workingFolder: URL(fileURLWithPath: "/")
             ))
             XCTAssertTrue(stopped.isForAnotherChange, expected)
             XCTAssertEqual(stopped.title, expected)
@@ -739,8 +746,8 @@ final class SaveThatStoppedTests: XCTestCase {
     func testAClubSaysItsOwnWord() {
         let error: JournaledStepError = JournaledStepError.refused(.fileIsInUse(path: "a.md"), fileName: "a.md")
         let titles: [(change: SaveThatStopped.Change, title: String)] = [
-            (.madeRoom, "Room was not made for meetings."),
-            (.reDated, "The meetings were not re-dated."),
+            (.madeRoom(section: 1), "Room was not made for meetings."),
+            (.reDated(section: 1), "The meetings were not re-dated."),
             (.added(count: 1), "The meeting was not added."),
         ]
         for each in titles {

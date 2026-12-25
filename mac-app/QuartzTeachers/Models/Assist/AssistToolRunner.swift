@@ -5927,7 +5927,7 @@ final class AssistToolRunner {
                 }
                 if !rolling {
                     return refusedWhenTheSaveStopped(
-                        error, change: .reDated, course: asked.located.course,
+                        error, change: .reDated(section: asked.located.sectionNumber), course: asked.located.course,
                         what: .theSectionsClassDates, sectionNumber: asked.located.sectionNumber
                     )
                 }
@@ -7052,7 +7052,7 @@ final class AssistToolRunner {
                     )
                 }
                 return refusedWhenTheSaveStopped(
-                    error, change: .madeRoom, course: asked.located.course,
+                    error, change: .madeRoom(section: asked.located.sectionNumber), course: asked.located.course,
                     what: .theClassesYouMadeRoomAmong, sectionNumber: asked.located.sectionNumber
                 )
             }

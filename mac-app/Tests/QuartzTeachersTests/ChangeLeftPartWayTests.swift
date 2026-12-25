@@ -157,7 +157,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(unit), "hidden": .hidden(unit), "madeReady": .madeReady(course: "ICS3U", section: 1),
-            "duplicated": .duplicated, "madeRoom": .madeRoom, "reDated": .reDated, "added": .added(count: 1),
+            "duplicated": .duplicated, "madeRoom": .madeRoom(section: 1), "reDated": .reDated(section: 1), "added": .added(count: 1),
         ]
         XCTAssertEqual(rows.count, changes.count + 1, "a change in the contract's rows is not checked here")
         let standing: UndoLeftPartWay.Standing = UndoLeftPartWay.Standing(done: ["a/One.md"], stillToDo: ["a/Two.md"])
@@ -408,7 +408,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
             }
             XCTAssertTrue(named.isEmpty, "the tries no longer tidy it away: \(named)")
             XCTAssertFalse(error.localizedDescription.contains("hidden file"), error.localizedDescription)
-            XCTAssertNotNil(ChangeLeftPartWay.from(error, change: .reDated, course: made.course, section: 1))
+            XCTAssertNotNil(ChangeLeftPartWay.from(error, change: .reDated(section: 1), course: made.course, section: 1))
         }
     }
 
@@ -816,7 +816,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(asked), "hidden": .hidden(asked), "madeReady": .madeReady(course: "ICS3U", section: 1),
-            "duplicated": .duplicated, "madeRoom": .madeRoom, "reDated": .reDated,
+            "duplicated": .duplicated, "madeRoom": .madeRoom(section: 1), "reDated": .reDated(section: 1),
             "added": .added(count: testCase["count"] as? Int ?? 1),
         ]
         return try XCTUnwrap(changes[try XCTUnwrap(testCase["change"] as? String)])

@@ -528,6 +528,54 @@ final class StoppedChangeAlertTests: XCTestCase {
         XCTAssertTrue(left, "Escape did not leave")
     }
 
+    /// Another change still being made stops Add Class (ruling 223.10): its
+    /// sentence, the wait and nothing else; the choice is behind the alert
+    /// after Try Again too, and Escape leaves.
+    func testAddClassKeepsItsChoiceWhenAnotherChangeStopsIt() async throws {
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .addClass, course: try made().course, sectionNumber: 1, title: "Add Class", item: .addClass
+        )
+        model.way = .inANewUnit
+        let sentence: String = "The class could not be added because another change to ICS3U is still being made."
+        let stopped: SaveThatStopped = try XCTUnwrap(SaveThatStopped.from(
+            JournaledStepError.anotherChangeIsUnderWay, change: .added(count: 1), course: "ICS3U",
+            workingFolder: URL(fileURLWithPath: "/")
+        ))
+        let presses: Presses = Presses()
+        let shown: SheetHost = host(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+                presses.leaves += 1
+                presses.closeTheSheet()
+            },
+            tryAgain: {
+                presses.tries += 1
+                model.show(finished: StoppedChangeAlertTests.stopped(outcome: stopped))
+            }
+        ))
+        presses.closeTheSheet = { shown.presentation.isShown = false }
+        model.stage = .working
+        model.show(finished: StoppedChangeAlertTests.stopped(outcome: stopped))
+        let first: NSWindow = try await alert(over: shown, "Add Class")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Cancel": "\u{1b}", "Try Again": "\r"])
+        let words: [String] = StoppedChangeAlertTests.words(in: first)
+        XCTAssertTrue(words.contains(sentence), "\(words)")
+        XCTAssertTrue(words.contains(RefusedForAnotherChange.waitAMoment), "\(words)")
+        XCTAssertFalse(words.joined().contains("Nothing was changed."), "\(words)")
+        XCTAssertFalse(words.joined().contains("was not added"), "\(words)")
+        XCTAssertEqual(model.stage, .choosing)
+        try pressReturn(in: first)
+        let triedAgain: Bool = await until(shown) { return presses.tries == 1 }
+        XCTAssertTrue(triedAgain, "Return did not try again")
+        let second: NSWindow = try await alert(over: shown, "Add Class's second stop")
+        XCTAssertEqual(model.way, .inANewUnit, "the choice is not behind the alert")
+        try pressEscape(in: second)
+        let left: Bool = await until(shown) { return presses.leaves == 1 && shown.sheet == nil }
+        XCTAssertTrue(left, "Escape did not leave")
+    }
+
     /// Links to Hidden Pages: the ticks are behind the alert, and Return
     /// publishes them once a copy can be saved.
     func testTheLinksChecklistKeepsItsTicksWhenTheBackupStopsIt() async throws {

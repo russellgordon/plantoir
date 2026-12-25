@@ -700,7 +700,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             outcome.summary,
             RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: true))
         )
-        XCTAssertNil(outcome.saveStopped)
+        XCTAssertEqual(outcome.saveStopped?.isForAnotherChange, true)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted(), namesBefore)
     }
 
@@ -796,6 +796,185 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             XCTAssertNil(again.saveStopped, again.summary)
             XCTAssertNotEqual(try contents(of: classes), before, change.expected)
         }
+    }
+
+    // MARK: - Tests: ruling 223.10, Add Class, Re-date Classes and Make Room
+
+    /// Three hidden classes and days to spare, on a menu runner of its own.
+    private func aSectionToChange() throws -> AssistFixture.Made {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .menu)
+        try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+        // A day later than the section's, so a re-date has something to move.
+        let days: [String] = ["2026-09-09", "2026-09-11", "2026-09-15"]
+        for number in 1...3 {
+            try AssistFixture.write(
+                page: "Unit 1, Day \(number)", publish: "false", date: days[number - 1], body: "Body \(number).", in: made.course
+            )
+        }
+        try DuplicateAsNextClassTests.rememberTimetable(
+            ["2026-09-08", "2026-09-10", "2026-09-14", "2026-09-16", "2026-09-18", "2026-09-22"], in: made.course
+        )
+        return made
+    }
+
+    /// Each with the list held: its own sentence and the wait, with Cancel and
+    /// Try Again over the plan or the choice, and the same change made once,
+    /// not twice, when it is tried again. MUST FAIL with Done alone, and with
+    /// the title or "Nothing was changed." beside the sentence.
+    func testAddClassReDateAndMakeRoomHaveTryAgain() async throws {
+        let ending: String = "because another change is still being made."
+        let changes: [(
+            kind: SectionVerbSheetModel.Kind, plan: AssistToolCall?, call: AssistToolCall, expected: String, pagesMade: Int
+        )] = [
+            (.addClass, nil, SectionVerbs.addNextClass(course: "ICS3U", section: 1),
+             "The class could not be added " + ending, 1),
+            (.addClass, nil, SectionVerbs.addNextClassInANewUnit(course: "ICS3U", section: 1),
+             "The class could not be added " + ending, 1),
+            (.reDateClasses, SectionVerbs.reDateClasses(course: "ICS3U", section: 1, planning: true),
+             SectionVerbs.reDateClasses(course: "ICS3U", section: 1, planning: false),
+             "The classes in Section 1 could not be re-dated " + ending, 0),
+            (.makeRoom, SectionVerbs.makeRoom(course: "ICS3U", section: 1, unit: 1, atDay: 2, howMany: 2, planning: true),
+             SectionVerbs.makeRoom(course: "ICS3U", section: 1, unit: 1, atDay: 2, howMany: 2, planning: false),
+             "Room for new classes could not be made in Section 1 " + ending, 2),
+        ]
+        for change in changes {
+            let made: AssistFixture.Made = try aSectionToChange()
+            let classes: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes")
+            let before: [String: Data] = try contents(of: classes)
+            let model: SectionVerbSheetModel = SectionVerbSheetModel(
+                kind: change.kind, course: made.course, sectionNumber: 1, title: "t", item: .addClass
+            )
+            if let plan = change.plan {
+                let planned: AssistToolOutcome = await made.runner.run(call: plan)
+                XCTAssertTrue(planned.isPlan, planned.summary)
+                model.planningCall = plan
+                model.show(planned: planned)
+            }
+            let tableRead: ReDateTable? = model.reDateTable
+            let stageBefore: SectionVerbSheetModel.Stage = model.stage
+            model.stage = .working
+
+            let descriptor: Int32 = try holdTheListsLock()
+            let outcome: AssistToolOutcome = await made.runner.run(call: change.call)
+            close(descriptor)
+
+            XCTAssertEqual(outcome.saveStopped?.title, change.expected, outcome.summary)
+            XCTAssertEqual(outcome.saveStopped?.isForAnotherChange, true, change.expected)
+            XCTAssertEqual(outcome.summary, RefusedForAnotherChange.said(change.expected))
+            XCTAssertEqual(try contents(of: classes), before, change.expected)
+            model.show(finished: outcome)
+            XCTAssertEqual(model.stage, stageBefore, change.expected)
+            XCTAssertEqual(model.reDateTable, tableRead, change.expected)
+            XCTAssertEqual(model.stoppedChange?.title, change.expected)
+            XCTAssertEqual(model.stoppedChange?.paragraphs, [RefusedForAnotherChange.waitAMoment], change.expected)
+            XCTAssertEqual(model.stoppedChange?.leaveButton, "Cancel", change.expected)
+            XCTAssertEqual(model.stoppedChange?.tryAgainButton, "Try Again", change.expected)
+
+            if let plan = change.plan {
+                let plannedAgain: AssistToolOutcome = await made.runner.run(call: plan)
+                XCTAssertTrue(model.hasShown(plannedAgain), "the plan read is not the one Try Again compares with")
+            }
+            let again: AssistToolOutcome = await made.runner.run(call: change.call)
+            XCTAssertNil(again.saveStopped, again.summary)
+            let after: [String: Data] = try contents(of: classes)
+            XCTAssertNotEqual(after, before, change.expected)
+            XCTAssertEqual(after.count, before.count + change.pagesMade, "Try Again did not make the change once")
+        }
+    }
+
+    /// A model reads the class form, and the teacher the course's own word.
+    func testAnotherChangeInAClubSaysMeetingToTheTeacherAlone() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeClub(noun: .meeting)
+        let descriptor: Int32 = try holdTheListsLock()
+        let outcome: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
+        close(descriptor)
+        XCTAssertEqual(
+            outcome.saveStopped?.title, "The meetings in Section 1 could not be re-dated because another change is still being made."
+        )
+        XCTAssertEqual(outcome.summary, outcome.saveStopped?.asSentences)
+        XCTAssertEqual(outcome.detail, RefusedForAnotherChange.said(
+            "The classes in Section 1 could not be re-dated because another change is still being made."
+        ))
+    }
+
+    /// Add Class refused before anything is planned, the Unit word being
+    /// renamed: the same message, and Try Again makes a backup of its own,
+    /// never leaning on an earlier change's. MUST FAIL with Done alone, and
+    /// with the earlier change's backup counted.
+    func testAddClassWhileTheUnitWordIsRenamedHasTryAgain() async throws {
+        let expected: String = "The class could not be added because another change to ICS3U is still being made."
+        let calls: [AssistToolCall] = [
+            SectionVerbs.addNextClass(course: "ICS3U", section: 1),
+            SectionVerbs.addNextClassInANewUnit(course: "ICS3U", section: 1),
+        ]
+        for call in calls {
+            let made: AssistFixture.Made = try aSectionToChange()
+            let classes: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes")
+            let verbs: SectionVerbs = SectionVerbs(folderPath: made.root.path, siteWork: StubSiteWork())
+            var copies: Int = 0
+            verbs.toolRunner.backUpACourse = { (_: Course, folder: URL, _: BackupOccasion) in
+                copies += 1
+                let copy: URL = folder.appendingPathComponent("copy \(copies).zip")
+                try Data("a copy".utf8).write(to: copy)
+                return copy
+            }
+            func add(isTryingAgain: Bool) async -> AssistToolOutcome {
+                return await verbs.perform(
+                    call, item: .addClass, courseCode: "ICS3U", sectionNumber: 1, isTryingAgain: isTryingAgain
+                )
+            }
+            _ = await add(isTryingAgain: false)
+            XCTAssertEqual(copies, 1)
+            let before: [String: Data] = try contents(of: classes)
+
+            let claim: CourseActivity.UnitWordRenameClaim = try XCTUnwrap(
+                CourseActivity.beginUnitWordRename(folderPath: made.course.workingFolderPath, courseCode: "ICS3U")
+            )
+            let stopped: AssistToolOutcome = await add(isTryingAgain: false)
+            CourseActivity.endUnitWordRename(claim)
+            XCTAssertEqual(stopped.saveStopped?.title, expected, stopped.summary)
+            XCTAssertEqual(stopped.saveStopped?.isForAnotherChange, true)
+            XCTAssertEqual(try contents(of: classes), before)
+            XCTAssertEqual(copies, 1)
+
+            let again: AssistToolOutcome = await add(isTryingAgain: true)
+            XCTAssertNil(again.saveStopped, again.summary)
+            XCTAssertEqual(copies, 2, "the class was added with no backup of its own")
+            XCTAssertEqual(try contents(of: classes).count, before.count + 1, again.summary)
+        }
+    }
+
+    /// A copy of a class, refused at its plan: the choice stays behind the
+    /// message, and the plan, never shown yet, is shown before it is made.
+    func testACopyRefusedAtItsPlanIsShownItsPlanByTryAgain() async throws {
+        let made: AssistFixture.Made = try aSectionToChange()
+        let source: String = "section1/All Classes/Unit 1, Day 1.md"
+        let plan: AssistToolCall = SectionVerbs.duplicateAsNextClass(
+            course: "ICS3U", section: 1, sourcePath: source, planning: true
+        )
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .addClass, course: made.course, sectionNumber: 1, title: "t", item: .addClass
+        )
+        model.way = .asACopyOfAClass
+        model.chosenSource = source
+        model.planningCall = plan
+        model.stage = .working
+        let claim: CourseActivity.UnitWordRenameClaim = try XCTUnwrap(
+            CourseActivity.beginUnitWordRename(folderPath: made.course.workingFolderPath, courseCode: "ICS3U")
+        )
+        let stopped: AssistToolOutcome = await made.runner.run(call: plan)
+        CourseActivity.endUnitWordRename(claim)
+        model.show(finished: stopped)
+        XCTAssertEqual(
+            model.stoppedChange?.title, "The class could not be added because another change to ICS3U is still being made."
+        )
+        XCTAssertEqual(model.stage, .choosing)
+        XCTAssertEqual(model.way, .asACopyOfAClass)
+        XCTAssertEqual(model.chosenSource, source, "the class chosen was lost")
+        XCTAssertFalse(model.hasNoPlanToTryAgain, "a copy would be made with no plan shown")
+        let planned: AssistToolOutcome = await made.runner.run(call: plan)
+        XCTAssertTrue(planned.isPlan, planned.summary)
+        XCTAssertFalse(model.hasShown(planned), "a plan never shown would be carried out")
     }
 
     /// The links checklist and Get Ready for the Start of the Year, the same.

@@ -92,8 +92,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         case published(WhatWasAsked)
         case hidden(WhatWasAsked)
         case duplicated
-        case madeRoom
-        case reDated
+        case madeRoom(section: Int)
+        case reDated(section: Int)
         case added(count: Int)
         case madeReady(course: String, section: Int)
 
