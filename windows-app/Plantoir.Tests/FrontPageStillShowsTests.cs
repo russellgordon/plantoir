@@ -579,10 +579,11 @@ public sealed class FrontPageStillShowsTests : IDisposable
         _ => throw new Xunit.Sdk.XunitException("a server was started for the front page alone"),
         (course, section, server) => new AssistToolRunner(server, course, section, AssistSurface.Menu) { CourseNoun = ClassNoun.Class });
 
-    /// <summary>How many steps the Undo list has begun.</summary>
+    /// <summary>How many steps the Undo list has begun: none while its folder is not there, as an outside assistant's change puts no step on it and so never makes it.</summary>
     private int Steps()
     {
         int begun = 0;
+        if (!Directory.Exists(ListFolder)) return begun;
         foreach (string segment in Directory.EnumerateFiles(ListFolder, "journal-*.jsonl"))
         {
             foreach (string line in File.ReadAllLines(segment))
