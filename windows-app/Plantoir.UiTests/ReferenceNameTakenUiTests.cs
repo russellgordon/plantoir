@@ -376,7 +376,10 @@ public class ReferenceNameTakenUiTests
             string year = TheYear(app);
             PressImport(app);
             // The zip is open by now; the course is copied after the answer.
-            Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "the question was never asked");
+            // The backup holds the large file, so reading it takes far longer
+            // than a small course's does: the limit is long, and the test goes
+            // on the moment the question is there.
+            Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 240), "the question was never asked");
             using (var file = File.Create(filler))
             {
                 file.SetLength(new DriveInfo(Path.GetPathRoot(filler)!).AvailableFreeSpace - Large / 2);
