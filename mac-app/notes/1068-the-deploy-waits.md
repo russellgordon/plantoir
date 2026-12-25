@@ -25,8 +25,8 @@ The message after the deploy (`SectionDeployRun.keepTheFrontPage` and all it nee
 
 - **L-M2.** The window closed with only the question up is a Cancel, told as the window closes. `ToldWhenItsSheetGoes` asks the sheet for its parent when a window closes; before, it learned the parent only once the sheet moved to another step.
 - **L-M4.** A window closed while the hide, or the look after it, is at work is answered at the end of that work (`answeringOnceItIsOver`), so Deploy stays grey in the section's other windows until the pages have settled. Closed while Finish itself works it is still answered at once: a deploy waits for Finish by itself (`CourseActivity.untilNoUndoMoveMeets`).
-- **L-M3.** A page another program saved during the hide is told once the sheet has gone, however the deploy ended. Not when the window closed.
-- **L-M1, not built.** A class seen again after Finish or Try Again still ends the deploy in silence. The contract has no sentence that is true there: what the hide said is that the class is hidden, and "The classes you unticked were not hidden. Nothing was changed." says that nothing was changed. The words are the owner's.
+- **L-M3.** A page another program saved during the hide is told over the question, before anything else, and its OK goes on (since `1175-three-ruled-mends.md`; it was told once the sheet had gone). The window closing under it is a Cancel.
+- **L-M1, built since** (`1175-three-ruled-mends.md`). A class seen again after Finish or Try Again is said with ruling 226.1's title alone, with Cancel and Try Again.
 
 ## Proof (2026-12-25, this Mac, Debug, four classes)
 
