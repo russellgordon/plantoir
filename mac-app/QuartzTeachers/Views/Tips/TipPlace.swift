@@ -54,18 +54,20 @@ struct TipPlace: ViewModifier {
     func body(content: Content) -> some View {
         content
             .popover(isPresented: isShown, attachmentAnchor: anchor, arrowEdge: edge) {
-                if let shown = model.showing(at: place) {
-                    // One that follows another is a view of its own, in the
-                    // same popover, which takes its size.
-                    OneTip(tip: shown, model: model)
-                        .id(model.showingID)
-                        .tipBackground(Color.clear)
-                        .frame(width: TipPlace.width)
-                        // A click elsewhere closes nothing (237.2). "On
-                        // macOS, disabling interactive dismissal in a popover
-                        // makes the popover nontransient" (Apple).
-                        .interactiveDismissDisabled()
+                VStack(spacing: 0) {
+                    if let shown = model.showing(at: place) {
+                        // One that follows another is a view of its own, in
+                        // the same popover, which takes its size.
+                        OneTip(tip: shown, model: model)
+                            .id(model.showingID)
+                    }
                 }
+                .tipBackground(Color.clear)
+                .frame(width: TipPlace.width)
+                // A click elsewhere closes nothing (237.2). "On macOS,
+                // disabling interactive dismissal in a popover makes the
+                // popover nontransient" (Apple).
+                .interactiveDismissDisabled()
             }
             .onAppear {
                 tellTheModel()

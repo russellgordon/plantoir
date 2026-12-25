@@ -407,7 +407,7 @@ final class TipsContractTests: XCTestCase {
     func testWhatTakesATipAwayAndWhatFollowsIt() throws {
         let block: [String: Any] = try XCTUnwrap(try TipsContractTests.block()["whenATipIsShowing"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 16)
+        XCTAssertEqual(cases.count, 17)
         var kindsMet: Set<String> = []
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -484,7 +484,8 @@ final class TipsContractTests: XCTestCase {
                 XCTAssertEqual(lines.last, TipsTrail.shownLine(expected), "\(name): a line of its own")
             }
         }
-        XCTAssertTrue(kindsMet.isSuperset(of: ["closed", "itsButton", "used", "placeGone", "turnedOff", "anotherFeatureUsed", "greyed"]))
+        XCTAssertTrue(kindsMet.contains("shownAgain"), "Show Tips Again with a tip open")
+        XCTAssertEqual(kindsMet.count, 9, "every kind the contract names: \(kindsMet.sorted())")
     }
 
     /// At 2.1 nothing follows: how to turn tips off retired with the seven.

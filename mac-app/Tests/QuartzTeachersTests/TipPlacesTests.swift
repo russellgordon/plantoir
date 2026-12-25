@@ -536,6 +536,10 @@ final class TipPlacesTests: XCTestCase {
         settle()
         XCTAssertEqual(model.showing, .seeWhatYourCourseCovers)
         XCTAssertTrue(isDrawn(.seeWhatYourCourseCovers, on: screen))
+        // Nor the one that follows, in the same popover.
+        model.close(.seeWhatYourCourseCovers, .closed)
+        assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen)
+        XCTAssertEqual(popover?.behavior, .applicationDefined)
     }
 
     /// 237.3: its feature used, it goes, and the other follows.

@@ -1843,8 +1843,8 @@ nonisolated enum ActivityTrail {
 
         // ---- Tips (#851) ----
 
-        /// A tip appeared: its title, or two when the tip about turning tips
-        /// off comes with the first. The words of all four are `TipsTrail`'s.
+        /// A tip appeared: its title, one line for each tip. The words of all
+        /// four are `TipsTrail`'s.
         case tipShown = "tip shown"
         /// A tip was closed: its title, and whether its own button was pressed.
         case tipClosed = "tip closed"
