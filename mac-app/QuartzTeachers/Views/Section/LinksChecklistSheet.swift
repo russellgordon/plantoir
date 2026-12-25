@@ -120,10 +120,16 @@ final class LinksChecklistSheetModel: Identifiable {
         return stage == .savingACopy
     }
 
-    /// Whether Publish's press is under way, the copy or the pages: the
-    /// ticks, Publish and Not Now are greyed throughout (#899 mac-c).
+    /// Whether a press is under way, the copy or the pages, or a button of
+    /// the table: everything that could be pressed is greyed throughout (#899
+    /// mac-c).
     var isWaitingForThePress: Bool {
-        return stage == .savingACopy || stage == .writing
+        switch stage {
+        case .savingACopy, .writing, .settling:
+            return true
+        case .choosing, .done, .problem, .saveStopped, .backupStopped, .leftPartWay, .versionsKept:
+            return false
+        }
     }
 
     var id: String {
@@ -614,6 +620,8 @@ struct LinksChecklistSheet: View {
         }, settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
             settle(left, wish)
         })
+        // With Not Now greyed, Escape would still close the sheet by itself.
+        .interactiveDismissDisabled(model.isWaitingForThePress)
         // The table gone without an answer is Not Now.
         .modifier(ToldWhenItsSheetGoes(stage: model.stage, theSheetWentAway: model.theSheetWentAway))
         .accessibilityElement(children: .contain)
@@ -706,7 +714,7 @@ struct LinksChecklistSheet: View {
         switch model.stage {
         case .leftPartWay(let left), .settling(let left):
             ChangeLeftPartWayButtons(
-                isWorking: model.stage == .settling(left),
+                isWorking: model.isWaitingForThePress,
                 notNow: {
                     model.leaveItPartWay()
                     dismiss()

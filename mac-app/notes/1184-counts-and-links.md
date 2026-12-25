@@ -19,7 +19,7 @@
 - **H.** `ChangeLeftPartWay.rows` counts for every change; `pageRows` is worked out from the step, not from the rows. `list(of:)` and `Says.pages` are gone. The counts are not said beside the table (`paragraphsUnderTheTitle`).
 - **N.** `LinksChecklistPublisher.Result.leftPartWay`; the sheet's stages `leftPartWay`, `settling`, `versionsKept`; the step, the buttons and `ToldWhenItsSheetGoes` are Publish Pages' own.
 - The pages a ticked class brings are rows too. The file that holds the answer is part of the step and is no row.
-- While a button works the table stays and its three buttons are greyed, a small wheel beside them, as this sheet does for Publish: it does not shrink and grow.
+- While a button works the table stays and its three buttons are greyed, a small wheel beside them, as this sheet does for Publish: it does not shrink and grow. Escape cannot close it meanwhile (`interactiveDismissDisabled`): with Not Now greyed, SwiftUI closed the sheet by itself.
 - The section reads its line about hidden pages again when its banner comes or goes (`ChangeLeftPartWayNoticeView`): put back, the line returns; finished, it goes, also when Plantoir's own try did it.
 - When the step cannot be found again, the title alone (`saidForNote`).
 
