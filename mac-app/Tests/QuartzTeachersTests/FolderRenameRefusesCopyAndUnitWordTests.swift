@@ -200,7 +200,7 @@ final class FolderRenameRefusesCopyAndUnitWordTests: XCTestCase {
         let laterSteps: [String] = [
             "isRenaming = true",
             "UnitWordRenamer.plan(",
-            "CourseArchiver.backUpCourse(",
+            "await backUp(",
             "UnitWordRenamer.carryOut("
         ]
         for step in laterSteps {

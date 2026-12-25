@@ -129,9 +129,14 @@ final class ChangeLeftPartWayTests: XCTestCase {
             "canPutBackOrFinish": ChangeLeftPartWay.Wording.canPutBackOrFinish,
             "published": ChangeLeftPartWay.Wording.published,
             "hidden": ChangeLeftPartWay.Wording.hidden,
+            "pageColumn": ChangeLeftPartWay.Wording.pageColumn,
+            "nowColumn": ChangeLeftPartWay.Wording.nowColumn,
             "done": ChangeLeftPartWay.Wording.done,
             "stillToDo": ChangeLeftPartWay.Wording.stillToDo,
             "likelyCause": ChangeLeftPartWay.Wording.likelyCause,
+            "couldNotFinishPublishing": ChangeLeftPartWay.Wording.couldNotFinishPublishing("{page}"),
+            "couldNotFinishHiding": ChangeLeftPartWay.Wording.couldNotFinishHiding("{page}"),
+            "driveDisconnected": ChangeLeftPartWay.Wording.driveDisconnected,
             "driveOrAnotherProgram": ChangeLeftPartWay.Wording.driveOrAnotherProgram,
             "notNowButton": ChangeLeftPartWay.Wording.notNowButton,
             "putEverythingBackButton": ChangeLeftPartWay.Wording.putEverythingBackButton,
@@ -178,19 +183,15 @@ final class ChangeLeftPartWayTests: XCTestCase {
     /// 223.8), in the course's own word: the contract's own cases.
     func testEveryChangeHasItsOwnTitle() throws {
         let cases: [[String: Any]] = try XCTUnwrap(rules()["titleCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 16)
+        XCTAssertGreaterThanOrEqual(cases.count, 25)
         for testCase in cases {
             let expected: String = try XCTUnwrap(testCase["expect"] as? String)
             let noun: ClassNoun = (testCase["noun"] as? String) == "meeting" ? .meeting : .class
-            XCTAssertEqual(ChangeLeftPartWay.title(of: try change(of: testCase), noun: noun), expected)
+            let pagesChanged: [String] = testCase["pagesChanged"] as? [String] ?? []
+            XCTAssertEqual(
+                ChangeLeftPartWay.title(of: try change(of: testCase), noun: noun, pagesChanged: pagesChanged), expected
+            )
         }
-    }
-
-    /// One page by itself is not "some of" anything (ruling 223.7).
-    func testOnePageByItselfHasNoTitleHere() {
-        let one: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: "Unit 3, Day 1", isSeveral: false)
-        XCTAssertNil(ChangeLeftPartWay.title(of: .published(one), noun: .class))
-        XCTAssertNil(ChangeLeftPartWay.title(of: .hidden(one), noun: .class))
     }
 
     /// A page with a new name is two files and one page: the contract's own
@@ -245,10 +246,10 @@ final class ChangeLeftPartWayTests: XCTestCase {
                 done: pages(try XCTUnwrap(testCase["done"] as? Int), named: "Done"),
                 stillToDo: pages(try XCTUnwrap(testCase["toDo"] as? Int), named: "To Do")
             )
-            let said: ChangeLeftPartWay? = ChangeLeftPartWay(
+            let said: ChangeLeftPartWay = ChangeLeftPartWay(
                 try change(of: testCase), noun: .class, left: left, standing: standing
             )
-            XCTAssertEqual(said?.asSentences, testCase["expect"] as? String)
+            XCTAssertEqual(said.asSentences, testCase["expect"] as? String)
         }
     }
 
@@ -294,6 +295,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
                 let left: ChangeLeftPartWay = try await stoppedPartWay(asked, on: made, swap: 1, putBack: 0)
                 XCTAssertEqual(left.title, asked.title, name)
                 XCTAssertEqual(rowsSaid(by: left), asked.rows, name)
+                let isAPublishOrAHide: Bool = asked.tool == "publish_pages" || asked.tool == "unpublish_pages"
+                XCTAssertEqual(left.isSaidInATable, isAPublishOrAHide, name)
                 XCTAssertNotEqual(try pages(of: made), before, "\(name): nothing was done")
 
                 let stillLeft: ChangeLeftPartWay?
@@ -422,8 +425,6 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertEqual(left.title, "Only some of Unit 1 was published.")
         XCTAssertEqual(left.paragraphsUnderTheTitle, [
             "Plantoir can put everything back as it was, or finish the job.",
-            "Published: Unit 1, Day 1",
-            "Hidden: Unit 1, Day 2 and Day 3",
             "Likely cause: The drive was disconnected, or another program changed a page",
         ])
         XCTAssertNil(banner(of: made), "the banner is shown before Not Now")
@@ -487,8 +488,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertFalse(left.left.mayBePutBackSilently)
         UndoKillPoints.beforeTheRename = nil
         StartOfYearLeftPartWayTests.Door.open()
-        let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
-        XCTAssertNil(stillLeft)
+        let said: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        XCTAssertNotNil(said?.anotherProgramsVersion)
+        XCTAssertNil(banner(of: made))
         XCTAssertEqual(try publishedCount(made), 0)
         let folder: URL = ClassPages.folderURL(forSection: 1, in: made.course)
         let kept: String = try String(
@@ -749,26 +751,19 @@ final class ChangeLeftPartWayTests: XCTestCase {
 
     // MARK: - Tests: the alert
 
-    /// The three buttons and their keys over Publish Pages…; Finish
-    /// finishes, and the sheet goes.
+    /// The three buttons and their keys over Make Room for Classes…, whose
+    /// pages are counted; Finish finishes, and the sheet goes.
     func testTheAlertHasItsThreeButtons() async throws {
-        let closed: Closed = Closed()
-        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
-        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let asked: Asked = ChangeLeftPartWayTests.makeRoom
+        let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: false)
+        let left: ChangeLeftPartWay = try await stoppedPartWay(asked, on: made, swap: 1, putBack: 0)
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
-            kind: .publishPages, course: made.course, sectionNumber: 1,
-            title: AssistWording.menuPublishPagesTitle(course: "ICS3U", section: "1"), item: .publishPages
+            kind: .makeRoom, course: made.course, sectionNumber: 1, title: "Make Room", item: .makeRoomForClasses
         )
-        let host: SheetHost = SheetHost(SectionVerbSheet(
-            model: model,
-            pressDefault: {
-            },
-            cancel: {
-                closed.isPressed = true
-            }
-        ))
-        hosts.append(host)
-        model.show(finished: outcome)
+        let closed: Closed = Closed()
+        let host: SheetHost = sheet(of: model, closed: closed)
+        model.show(finished: outcome(of: left))
+        XCTAssertNil(ChangeLeftPartWayTests.pagesTable(in: host), "a counted change has a table")
         // Up, and past its opening: the default button gets its key last.
         let isUp: Bool = await until {
             guard let alert = host.sheet?.attachedSheet else {
@@ -792,27 +787,369 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertGreaterThan(finish, putBack)
         XCTAssertGreaterThan(putBack, notNow)
         let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
-        XCTAssertTrue(words.contains("Only some of Unit 1 was published."), words)
-        XCTAssertTrue(words.contains("Published: Unit 1, Day 1\n\nHidden: Unit 1, Day 2 and Day 3\n\nLikely cause: "), words)
+        XCTAssertTrue(words.contains(asked.title), words)
+        XCTAssertTrue(words.contains("Done: 1 page\n\nStill to do: 2 pages\n\nLikely cause: "), words)
         XCTAssertNotNil(AlertIconShownTests.icon(in: alert), "no icon")
-        // Finish pressed: the rest is published, and the sheet is let go.
-        StartOfYearLeftPartWayTests.Door.open()
+        // Finish pressed: the rest is made, and the sheet is let go.
         for button in StoppedChangeAlertTests.buttons(in: alert) where button.title == "Finish" {
             button.performClick(nil)
         }
         let isClosed: Bool = await until { return closed.isPressed }
         XCTAssertTrue(isClosed, "the sheet stays")
+        XCTAssertEqual(
+            try names(in: made), ["Unit 1, Day 1.md", "Unit 1, Day 2.md", "Unit 1, Day 3.md", "Unit 1, Day 4.md"]
+        )
+    }
+
+    // MARK: - Tests: the table of a publish or a hide (ruling 224.1)
+
+    /// The contract's own cases: each page and what it is now, in the
+    /// Finder's order over the whole table, two pages of one name included.
+    func testTheTableIsTheContracts() async throws {
+        let block: [String: Any] = try XCTUnwrap(rules()["table"] as? [String: Any])
+        let most: [String: Any] = try XCTUnwrap(block["mostRowsShown"] as? [String: Any])
+        XCTAssertEqual(PageListTable.mostRowsShown, most["mac"] as? Int)
+        let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 3)
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let left: UndoLeftPartWay = try await partWay(made).left
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            var standing: UndoLeftPartWay.Standing = UndoLeftPartWay.Standing()
+            for page in try XCTUnwrap(testCase["done"] as? [String]) {
+                standing.done.append("courses/ICS3U/A/\(page).md")
+            }
+            for page in try XCTUnwrap(testCase["toDo"] as? [String]) {
+                standing.stillToDo.append("courses/ICS3U/B/\(page).md")
+            }
+            let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
+                what: "Unit 3", isSeveral: false, isAWholeUnit: true
+            )
+            let isAHide: Bool = testCase["change"] as? String == "hidden"
+            let said: ChangeLeftPartWay = try XCTUnwrap(ChangeLeftPartWay(
+                isAHide ? .hidden(asked) : .published(asked), noun: .class, left: left, standing: standing
+            ))
+            var rows: [[String]] = []
+            var places: Set<Int> = []
+            for row in said.pageRows {
+                rows.append([row.page, row.says])
+                places.insert(row.id)
+            }
+            XCTAssertEqual(rows, testCase["expect"] as? [[String]], name)
+            XCTAssertEqual(places.count, rows.count, "\(name): two rows are one to the table")
+            XCTAssertTrue(said.isSaidInATable, name)
+            XCTAssertEqual(said.factsUnderTheTable, [FactsQuestionRow(
+                label: "Likely cause", value: "The drive was disconnected, or another program changed a page"
+            )], name)
+        }
+    }
+
+    /// The classes unticked at Deploy are hidden first (#475). That hide left
+    /// part way is the same table, with its buttons, and nothing is deployed.
+    func testAHideAtDeployLeftPartWayIsTheTableAndNothingIsDeployed() async throws {
+        let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: true)
+        let asked: Asked = ChangeLeftPartWayTests.everyOtherChange[1]
+        XCTAssertEqual(asked.tool, "unpublish_pages")
+        let left: ChangeLeftPartWay = try await stoppedPartWay(asked, on: made, swap: 1, putBack: 0)
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .laterClassesAtDeploy, course: made.course, sectionNumber: 1,
+            title: AssistWording.laterClassesTitle(noun: .class), item: nil
+        )
+        var answers: [LaterClassesAnswer] = []
+        model.answerAtDeploy = { (answer: LaterClassesAnswer) in
+            answers.append(answer)
+            model.answerAtDeploy = nil
+        }
+        let closed: Closed = Closed()
+        let host: SheetHost = sheet(of: model, closed: closed)
+        model.stage = .working
+        model.showInTheTable(left)
+        XCTAssertEqual(answers, [.cancelled], "the deploy still waits, or goes on")
+        await host.settle()
+        let table: NSTableView = try XCTUnwrap(ChangeLeftPartWayTests.pagesTable(in: host), "no table of pages")
+        XCTAssertEqual(table.numberOfRows, 2)
+        XCTAssertEqual(nowColumn(of: model), ["Hidden", "Published"])
+        try press("\u{1b}", code: 53, in: host)
+        XCTAssertTrue(closed.isPressed, "Escape did not leave")
+        XCTAssertNotNil(banner(of: made), "no banner after Not Now")
+        XCTAssertEqual(answers, [.cancelled])
+    }
+
+    /// The window at Deploy takes that way, before the answer as a sentence,
+    /// and a hide left part way never counts as done.
+    func testTheAnswerAtDeployShowsTheTable() throws {
+        let window: URL = AlertLookTests.appFolder().appendingPathComponent("Views/Section/SectionDetailVerbs.swift")
+        let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: window, encoding: .utf8))
+        let answer: String = try XCTUnwrap(code.components(separatedBy: "func answerAtDeploy(").last)
+        XCTAssertTrue(answer.contains("var stillShowing: Bool = outcome.leftPartWay != nil"))
+        let table: Range<String.Index> = try XCTUnwrap(answer.range(of: "model.showInTheTable(left)"), "no table at Deploy")
+        let sentence: Range<String.Index> = try XCTUnwrap(answer.range(of: "model.body = outcome.summary"))
+        XCTAssertLessThan(table.lowerBound, sentence.lowerBound)
+    }
+
+    /// A button that did not work: the same step again, still with no alert,
+    /// its rows as the pages are now.
+    func testAButtonThatDidNotWorkShowsTheRowsAsTheyAreNow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: Closed())
+        model.show(finished: outcome)
+        await host.settle()
+        XCTAssertEqual(nowColumn(of: model), ["Published", "Hidden", "Hidden"])
+        let second: URL = AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course)
+        let published: String = try String(contentsOf: second, encoding: .utf8)
+            .replacingOccurrences(of: "publish: false", with: "publish: true")
+        try published.write(to: second, atomically: true, encoding: .utf8)
+        // The door is still shut.
+        let hasWorked: Bool = await model.settle(try XCTUnwrap(model.leftPartWay), .everythingMade)
+        XCTAssertFalse(hasWorked)
+        await host.settle()
+        XCTAssertEqual(nowColumn(of: model), ["Published", "Published", "Hidden"])
+        XCTAssertNil(host.sheet?.attachedSheet, "an alert over the sheet")
+        XCTAssertNil(banner(of: made))
+    }
+
+    /// The window closed while a button was at work, and it did not work.
+    func testTheSheetGoneWhileAButtonWorksIsNotNow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let model: SectionVerbSheetModel = publishPages(made)
+        model.show(finished: outcome)
+        let left: ChangeLeftPartWay = try XCTUnwrap(model.leftPartWay)
+        // Gone by the time the button's work is done.
+        model.sheetHasGone = true
+        let hasWorked: Bool = await model.settle(left, .everythingBack)
+        XCTAssertFalse(hasWorked)
+        XCTAssertNotNil(banner(of: made), "nothing says it any more")
+        XCTAssertEqual(ChangesLeftPartWay.shared.waiting.count, 1)
+    }
+
+    /// Put back by another window: nothing is part way, so it is the
+    /// ordinary alert over the choice, and never the table.
+    func testPutBackElsewhereIsTheOrdinaryAlert() async throws {
+        // Recovery settles only a step whose front page it can keep true.
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer { UndoMaintainers.forget("sectionFrontPage") }
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let model: SectionVerbSheetModel = publishPages(made)
+        model.show(finished: outcome)
+        let left: ChangeLeftPartWay = try XCTUnwrap(model.leftPartWay)
+        StartOfYearLeftPartWayTests.Door.open()
+        await UndoRecovery.recoverAndRederive(
+            UndoJournalLocation.theOneListOfATest(), resolveRoot: { (folder: UndoWorkingFolder) -> URL? in UndoReach.root(for: folder) },
+            settlingStepsLeftHere: true
+        )
+        let hasWorked: Bool = await model.settle(left, .everythingMade)
+        XCTAssertFalse(hasWorked)
+        XCTAssertNil(model.leftPartWay)
+        XCTAssertEqual(model.stage, .choosing)
+        XCTAssertEqual(model.stoppedChange?.title, "Unit 1 was not published.")
+        model.theSheetWentAway()
+        XCTAssertNil(banner(of: made), "a banner for a change that is put back")
+    }
+
+    /// Sixteen rows show, and a longer list scrolls inside the table, so the
+    /// buttons stay on the smallest screen (`CopyPageChecklist.tallestSheet`). The plan shown again after the table is
+    /// fitted to itself, and the wheel between them moves nothing.
+    func testTheTableShowsSixteenRowsAndTheSheetComesBackToItsSize() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let left: UndoLeftPartWay = try await partWay(made).left
+        var heights: [Int: CGFloat] = [:]
+        for count in [5, 16, 17, 40] {
+            let model: SectionVerbSheetModel = publishPages(made)
+            model.show(finished: outcome(of: try change(of: count, left: left)))
+            heights[count] = PageTablesSheetTests.fittingSize(
+                of: SectionVerbSheet(model: model, pressDefault: {}, cancel: {})
+            ).height
+        }
+        print("ChangeLeftPartWayTests: the sheet's height by rows \(heights)")
+        let five: CGFloat = try XCTUnwrap(heights[5])
+        let tallest: CGFloat = try XCTUnwrap(heights[16])
+        XCTAssertEqual(tallest - five, 11 * ListTableMetrics.rowHeight, accuracy: 0.5)
+        XCTAssertEqual(try XCTUnwrap(heights[17]), tallest, accuracy: 0.5, "17 rows make the sheet taller than 16")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(heights[40]), CopyPageChecklist.tallestSheet)
+
+        let model: SectionVerbSheetModel = publishPages(made)
+        model.show(planned: AssistToolOutcome.planned("", plan: "the plan", table: AssistPlanTable(
+            summary: "One page.",
+            rows: [AssistPlanTable.Row(
+                position: 1, title: "Unit 1, Day 1", folder: "All Classes",
+                change: .willBecomeVisible, whatChanges: "will be visible"
+            )],
+            notes: []
+        )))
+        let host: SheetHost = sheet(of: model, closed: Closed())
+        let sheet: NSWindow = try XCTUnwrap(host.sheet)
+        let plan: CGFloat = sheet.contentLayoutRect.height
+        model.stage = .working
+        model.show(finished: outcome(of: try change(of: 16, left: left)))
+        await host.settle()
+        XCTAssertEqual(sheet.contentLayoutRect.height, tallest, accuracy: 0.5)
+        let table: NSTableView = try XCTUnwrap(ChangeLeftPartWayTests.pagesTable(in: host))
+        let scroll: NSScrollView = try XCTUnwrap(table.enclosingScrollView)
+        XCTAssertTrue(scroll.contentView.documentVisibleRect.contains(table.rect(ofRow: 15)), "the sixteenth row is not in view")
+        model.stage = .working
+        await host.settle()
+        XCTAssertEqual(sheet.contentLayoutRect.height, tallest, accuracy: 0.5, "the sheet shrank to the wheel")
+        model.stage = .planned
+        await host.settle()
+        XCTAssertEqual(sheet.contentLayoutRect.height, plan, accuracy: 0.5, "the plan is left in the table's sheet")
+        XCTAssertFalse(host.reachedAScreen, "the sheet reached a display")
+    }
+
+    /// A step of the same sheet, with no alert over it: a row for each page
+    /// under Page and Now. Return is Finish, and the sheet goes.
+    func testOnlySomeOfAUnitIsATableInTheSheet() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let closed: Closed = Closed()
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: closed)
+        model.show(finished: outcome)
+        await host.settle()
+        XCTAssertNil(host.sheet?.attachedSheet, "an alert over the sheet")
+        let table: NSTableView = try XCTUnwrap(ChangeLeftPartWayTests.pagesTable(in: host), "no table of pages")
+        XCTAssertEqual(table.numberOfRows, 3)
+        XCTAssertNil(banner(of: made), "the banner is shown before Not Now")
+
+        StartOfYearLeftPartWayTests.Door.open()
+        try press("\r", code: 36, in: host)
+        let isClosed: Bool = await until { return closed.isPressed }
+        XCTAssertTrue(isClosed, "Return did not finish")
         XCTAssertEqual(try publishedDays(made), [1, 2, 3])
+        host.presentation.isShown = false
+        let isGone: Bool = await until { return model.sheetHasGone }
+        XCTAssertTrue(isGone)
+        XCTAssertNil(banner(of: made), "the banner stands though the change is made")
+    }
+
+    /// Escape is Not Now: nothing changes, and the banner stands.
+    func testEscapeAtTheTableIsNotNow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let closed: Closed = Closed()
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: closed)
+        model.show(finished: outcome)
+        await host.settle()
+        try press("\u{1b}", code: 53, in: host)
+        XCTAssertTrue(closed.isPressed, "Escape did not leave")
+        XCTAssertNotNil(banner(of: made), "no banner after Not Now")
+        XCTAssertEqual(try publishedDays(made), [1])
+        host.presentation.isShown = false
+        let isGone: Bool = await until { return model.sheetHasGone }
+        XCTAssertTrue(isGone)
+        XCTAssertEqual(ChangesLeftPartWay.shared.waiting.count, 1)
+    }
+
+    /// The sheet goes with its window, no button pressed: Not Now.
+    func testTheSheetGoneWithoutAButtonIsNotNow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: Closed())
+        model.show(finished: outcome)
+        await host.settle()
+        XCTAssertNil(banner(of: made))
+        host.presentation.isShown = false
+        let isSaid: Bool = await until { return banner(of: made) != nil }
+        XCTAssertTrue(isSaid, "the sheet went, and nothing says it any more")
+        XCTAssertEqual(try publishedDays(made), [1])
+    }
+
+    /// The window itself closes, with the sheet still asked for.
+    func testTheWindowClosedUnderTheTableIsNotNow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: Closed())
+        model.show(finished: outcome)
+        await host.settle()
+        XCTAssertNil(banner(of: made))
+        host.window.close()
+        let isSaid: Bool = await until { return banner(of: made) != nil }
+        XCTAssertTrue(isSaid, "the window closed, and nothing says it any more")
     }
 
     // MARK: - Helpers
+
+    /// What each row of the sheet's table says its page is now.
+    private func nowColumn(of model: SectionVerbSheetModel) -> [String] {
+        var said: [String] = []
+        for row in model.leftPartWay?.pageRows ?? [] {
+            said.append(row.says)
+        }
+        return said
+    }
+
+    /// A unit of `count` pages, the first published and the rest not.
+    private func change(of count: Int, left: UndoLeftPartWay) throws -> ChangeLeftPartWay {
+        let unit: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
+            what: "Unit 3", isSeveral: false, isAWholeUnit: true
+        )
+        let standing: UndoLeftPartWay.Standing = UndoLeftPartWay.Standing(
+            done: pages(1, named: "Unit 3, Day"), stillToDo: pages(count - 1, named: "Unit 4, Day")
+        )
+        return try XCTUnwrap(ChangeLeftPartWay(.published(unit), noun: .class, left: left, standing: standing))
+    }
+
+    /// Publish Pages…, before anything is asked.
+    private func publishPages(_ made: AssistFixture.Made) -> SectionVerbSheetModel {
+        return SectionVerbSheetModel(
+            kind: .publishPages, course: made.course, sectionNumber: 1,
+            title: AssistWording.menuPublishPagesTitle(course: "ICS3U", section: "1"), item: .publishPages
+        )
+    }
+
+    private func sheet(of model: SectionVerbSheetModel, closed: Closed) -> SheetHost {
+        let host: SheetHost = SheetHost(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+                closed.isPressed = true
+            }
+        ))
+        hosts.append(host)
+        return host
+    }
+
+    private func outcome(of left: ChangeLeftPartWay) -> AssistToolOutcome {
+        return AssistToolOutcome(
+            summary: left.asSentences, detail: left.asSentences, shouldContinue: false, leftPartWay: left
+        )
+    }
+
+    /// The table whose columns are Page and Now, if the sheet shows one.
+    private static func pagesTable(in host: SheetHost) -> NSTableView? {
+        for table in host.tables() where PageTablesSheetTests.titles(of: table) == ["Page", "Now"] {
+            return table
+        }
+        return nil
+    }
+
+    /// One key, pressed and let go in the sheet.
+    private func press(_ characters: String, code: UInt16, in host: SheetHost) throws {
+        let sheet: NSWindow = try XCTUnwrap(host.sheet)
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            sheet.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: sheet.windowNumber, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code
+            )))
+        }
+        host.pump()
+    }
 
     /// The change a contract case names.
     private func change(of testCase: [String: Any]) throws -> SaveThatStopped.Change {
         let what: String = testCase["what"] as? String ?? ""
         let isAWholeUnit: Bool = testCase["isAWholeUnit"] as? Bool ?? false
         let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
-            what: what, isSeveral: !isAWholeUnit, isAWholeUnit: isAWholeUnit
+            what: what, isSeveral: what.hasPrefix("The pages you"), isAWholeUnit: isAWholeUnit,
+            isFromASheet: testCase["fromASheet"] as? Bool ?? false
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(asked), "hidden": .hidden(asked), "madeReady": .madeReady(course: "ICS3U", section: 1),

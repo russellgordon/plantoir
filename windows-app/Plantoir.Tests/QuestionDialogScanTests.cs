@@ -280,6 +280,8 @@ public class QuestionDialogScanTests
         ["reportIsSaved"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
         ["nothingToReportYet"] = ("MainWindow.xaml.cs", "private Task SayThereIsNothingToReport("),
         ["reportCouldNotBeSaved"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
+        ["anotherChangeReachedAPage"] = ("Views/AnotherProgramChangedAPageDialog.cs", "internal static ContentDialog Make("),
+        ["anotherProgramsVersionWasKept"] = ("Views/AnotherProgramChangedAPageDialog.cs", "internal static ContentDialog Make("),
         ["keptPageIsGone"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
         ["backupsCloseToTheirLimit"] = ("Views/SidebarPane.xaml.cs", "internal async Task<bool> ShowTheBackupSpaceAlert("),
         ["closeObsidianAndRemoveCourse"] = ("Views/SidebarPane.xaml.cs", "private async Task Remove(Course course, int? sectionNumber)"),
@@ -345,7 +347,7 @@ public class QuestionDialogScanTests
         ["changeOnlyPartlyMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["anotherChangeIsStillBeingMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["sectionNotRolledOver"] = "Roll Over's own dialog says it (AStepThatReportsAProblemHasNoSymbol)",
-        ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, and a full disk or a page in use in a message of its own (AStepThatReportsAProblemHasNoSymbol)",
+        ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, and a full disk, a page in use or a backup that could not be made in a message of its own (AStepThatReportsAProblemHasNoSymbol)",
     };
 
     /// <summary>
@@ -395,6 +397,39 @@ public class QuestionDialogScanTests
         Assert.True(said >= 0, "its message is not shown");
         // What follows the message goes round again: the finished import is past the end of the loop.
         Assert.Matches(new Regex(@"DiskIsFullMessage\(full\.Course\)\);\s+if \(closing\.IsCancellationRequested \|\| TheFolderMovedUnderThisConfirmation\(askedIn\)\) return;\s+Validate\(\);\s+\}\s+// The done screen"), between);
+    }
+
+    /// <summary>
+    /// The Rename dialog for the word for a unit says its facts in rows that
+    /// follow the box, and in no paragraph (ruling 225.1): the only line of
+    /// its own is an interrupted rename's, and what is typed changes the rows
+    /// where they stand. Nothing moves as she types: the dialog has one width,
+    /// and the refusal has its room whether or not it is said.
+    /// </summary>
+    [Fact]
+    public void TheRenameDialogForTheWordForAUnitSaysItsFactsInRows()
+    {
+        string rename = Drawn("Views/CourseSettingsView.xaml.cs", "private async Task OpenRenameUnitWordDialog()").Replace("\r\n", "\n");
+        int made = rename.IndexOf("var body = new StackPanel", StringComparison.Ordinal);
+        int shown = rename.IndexOf("var dialog = new ContentDialog", StringComparison.Ordinal);
+        Assert.True(made >= 0 && shown > made, "the dialog is not made as it was");
+        string body = rename[made..shown];
+        Assert.Single(Regex.Matches(body, "new TextBlock"));
+        Assert.Contains("UnitWordRenameWording.InterruptedRename(", body);
+        Assert.Matches(@"body\.Children\.Add\(entry\);\s*body\.Children\.Add\(planRows\);\s*body\.Children\.Add\(problem\);", body);
+        Assert.Contains("FactsQuestionDialog.SayAgain(planRows, UnitWordRenameWording.Rows(survey, oldWord, field.Text));", Between(rename, "void Recheck()", "field.TextChanged += (_, _) => Recheck();"));
+        Assert.Contains("dialog.Resources[\"ContentDialogMinWidth\"] = FactsQuestionDialog.Width;", rename);
+        Assert.Contains("dialog.Resources[\"ContentDialogMaxWidth\"] = FactsQuestionDialog.Width;", rename);
+        Assert.Contains("entry.RowDefinitions[2].MinHeight = interruptedTarget is null ? 20 : 36;", rename);
+    }
+
+    private static string Between(string source, string start, string end)
+    {
+        int from = source.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(from >= 0, $"not found: {start}");
+        int to = source.IndexOf(end, from, StringComparison.Ordinal);
+        Assert.True(to >= 0, $"not found after it: {end}");
+        return source[from..to];
     }
 
     /// <summary>
@@ -474,6 +509,9 @@ public class QuestionDialogScanTests
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(dialog, kept);")]
+    [InlineData("Views/AnotherProgramChangedAPageDialog.cs", "internal static StackPanel Body(", "FactsQuestionDialog.Body(said.AsQuestion, identifier, reportsAProblem: true)")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "private static TextBlock ShowThatNothingWasRenamed(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
     public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
@@ -497,7 +535,7 @@ public class QuestionDialogScanTests
         Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
         Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
         Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
-        Assert.Equal(8, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+        Assert.Equal(9, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
     }
 
     /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>

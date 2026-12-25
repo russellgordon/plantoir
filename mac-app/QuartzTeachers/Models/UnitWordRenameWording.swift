@@ -19,14 +19,22 @@ nonisolated enum UnitWordRenameWording {
     /// The button that opens the sheet.
     static let renameButton: String = "Rename…"
 
-    static let explanation: String =
-        "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away."
+    // What the sheet says before Rename is pressed, as rows (ruling 225.1;
+    // `rows` in the contract).
+
+    static let classPagesLabel: String = "Class pages"
+    static let newNamesLabel: String = "New names"
+    static let newClassPagesLabel: String = "New class pages"
+    static let linksLabel: String = "Links"
+    static let notChangedLabel: String = "Not changed"
+
+    /// The value of the class pages' row, or the links', when there are none.
+    static let none: String = "None"
 
     /// The one thing a teacher would otherwise report as a defect: a page
     /// called "Unit 2 Test", or a sentence saying "by the end of Unit 3",
     /// keeps its word.
-    static let proseIsLeftAlone: String =
-        "Pages and sentences that mention a unit by number, other than the class pages themselves, are left as they are."
+    static let notChanged: String = "Other pages and sentences that mention a unit"
 
     static let problemEmpty: String =
         "Type the word this course uses for a unit."
@@ -37,12 +45,6 @@ nonisolated enum UnitWordRenameWording {
     /// Shown while the plan is being worked out.
     static let lookingOver: String =
         "Looking over the course’s pages…"
-
-    static let previewLinksNone: String =
-        "No links point at those names, so nothing else needs changing."
-
-    static let previewLinksOne: String =
-        "One link points at those names and would be updated to match."
 
     static let donePagesNone: String =
         "No class page needed renaming, so only this course’s settings changed."
@@ -98,15 +100,16 @@ nonisolated enum UnitWordRenameWording {
     }
 
     /// Nothing was renamed, because a place could not be written to (ruling
-    /// 211.25E). The computer's own report goes in the activity record.
-    static func problemRecordNotWritten() -> String {
-        return notRenamedTitle + " " + notRenamedWhatToDo
-    }
-
-    /// The accepted sentence in two parts, as an alert says it: the title,
-    /// then the smaller text under it (ruling 219.1).
+    /// 211.25E; `problems.recordNotWritten`), in two parts, as an alert says
+    /// it: the title, then the smaller text under it (ruling 219.1). The
+    /// computer's own report goes in the activity record.
     static let notRenamedTitle: String = "Nothing was renamed, because the working folder could not be written to."
     static let notRenamedWhatToDo: String = "Check that it is available, then try again."
+
+    /// The same two parts when the disk is full, wherever it filled (ruling
+    /// 224.3; `problems.aFullDisk`).
+    static let diskIsFullTitle: String = "Nothing was renamed, because this Mac’s disk is full."
+    static let diskIsFullWhatToDo: String = "Make some room, then choose Try Again."
 
     /// Links the rename could not follow because their page could not be
     /// written. Said, because the teacher was shown a count and would
@@ -133,27 +136,38 @@ nonisolated enum UnitWordRenameWording {
         return "\(courseCode) is previewing or deploying right now. Stop that first, then rename."
     }
 
-    /// What would be renamed, worded for the number it actually found.
-    static func previewPages(
-        courseCode: String, pages: Int, sections: [Int], old: String, new: String
-    ) -> String {
-        if pages == 0 {
-            return "No class page in \(courseCode) is named “\(old) N, Day N”, so only this course’s settings would change: new class pages will be named “\(new) 1, Day 1” and so on."
+    /// What would be renamed, as rows that follow the word in the box. Only a
+    /// value changes as the teacher types: which rows there are is decided by
+    /// the pages found, so none comes or goes under her. An empty box reads as
+    /// the course's present word.
+    static func rows(for survey: UnitWordSurvey, currentWord: String, typed: String) -> [FactsQuestionRow] {
+        var newWord: String = typed.trimmingCharacters(in: .whitespaces)
+        if newWord.isEmpty {
+            newWord = currentWord
         }
-        if pages == 1 {
-            return "One class page, in \(sectionsPhrase(sections)), would be renamed — “\(old) 1, Day 1” becomes “\(new) 1, Day 1”, and so on."
+        let notChangedRow: FactsQuestionRow = FactsQuestionRow(label: notChangedLabel, value: notChanged)
+        if survey.pages == 0 {
+            // Only the course's settings change, so nothing is said of links.
+            return [
+                FactsQuestionRow(label: classPagesLabel, value: none),
+                FactsQuestionRow(label: newClassPagesLabel, value: "“\(newWord) 1, Day 1” and so on"),
+                notChangedRow,
+            ]
         }
-        return "\(pages) class pages in \(sectionsPhrase(sections)) would be renamed — “\(old) 1, Day 1” becomes “\(new) 1, Day 1”, and so on."
+        return [
+            FactsQuestionRow(label: classPagesLabel, value: "\(survey.pages), in \(sectionsPhrase(survey.sections))"),
+            FactsQuestionRow(label: newNamesLabel, value: "“\(currentWord) 1, Day 1” becomes “\(newWord) 1, Day 1”"),
+            FactsQuestionRow(label: linksLabel, value: linksToChange(count: survey.links)),
+            notChangedRow,
+        ]
     }
 
-    static func previewLinks(count: Int) -> String {
+    /// The value of the links' row.
+    static func linksToChange(count: Int) -> String {
         if count == 0 {
-            return previewLinksNone
+            return none
         }
-        if count == 1 {
-            return previewLinksOne
-        }
-        return "\(count) links point at those names and would be updated to match."
+        return "\(count), changed to match"
     }
 
     static func done(from old: String, to new: String) -> String {

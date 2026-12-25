@@ -140,7 +140,7 @@ public static partial class AssistWording
 
     /// <summary>And what to do about it.</summary>
     public static string LinkedOnlyFromHiddenClassesWhatToDo(ClassNoun noun = ClassNoun.Class) =>
-        $"Put each one into draft until the {One(noun)} that uses it is published, or link it from a {One(noun)} students can already see.";
+        $"Hide each one until the {One(noun)} that uses it is published, or link it from a {One(noun)} students can already see.";
     public static string LinkedOnlyFromHiddenClassesWhatToDoForAMeeting() => LinkedOnlyFromHiddenClassesWhatToDo(ClassNoun.Meeting);
 
     /// <summary>
@@ -162,6 +162,9 @@ public static partial class AssistWording
     public static string NothingToAddEveryClassExists(string where, ClassNoun noun = ClassNoun.Class) =>
         $"Nothing to add — every {One(noun)} asked for in {where} already exists.";
     public static string NothingToAddEveryClassExistsForAMeeting(string where) => NothingToAddEveryClassExists(where, ClassNoun.Meeting);
+
+    /// <summary>Of a named class students cannot see, after its title (rulings 131 and 225.G1: "hidden", never "not published").</summary>
+    public const string HiddenSoTheDeployShipsWithoutIt = "hidden, so the deploy would ship without it.";
 
     /// <summary>Above the classes a caller named for a deploy set for later.</summary>
     public static string TheClassesThisDeployCarries(ClassNoun noun = ClassNoun.Class) => $"The {Many(noun)} this deploy is meant to carry:";

@@ -1,3 +1,4 @@
+using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
@@ -27,6 +28,16 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
     /// </summary>
     internal bool MayBePutBackSilently { get; init; }
 
+    /// <summary>
+    /// Another program's version of a page seen beside it, at the stop or by
+    /// one of Plantoir's own tries, and still to be told (ruling 223.9). While
+    /// there is one, no try of Plantoir's own puts anything back.
+    /// </summary>
+    internal IReadOnlyList<UndoVersionSeen> VersionsSeen { get; init; } = [];
+
+    /// <summary>What Plantoir itself read or wrote at each page of the step (<see cref="UndoVersionsKept.OwnKey"/>).</summary>
+    internal IReadOnlyList<string> PlantoirsOwn { get; init; } = [];
+
     /// <summary>The hidden names of what could not be put back.</summary>
     internal IReadOnlyList<string> KeptOriginals { get; init; } = [];
 
@@ -49,6 +60,24 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
     /// <summary>The same step of the same folder's list.</summary>
     internal string Key => Path.GetFullPath(Folder).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant() + "#" + Process + "#" + Seq;
 
+    /// <summary>
+    /// The pages the step changes, as Obsidian shows them: a page with a new
+    /// name once, by that name. The section's front page is not one, and nor
+    /// is a file that is no page (the mac's <c>pagesChanged</c>).
+    /// </summary>
+    internal IReadOnlyList<string> PagesChanged
+    {
+        get
+        {
+            var pages = new List<string>();
+            foreach (string path in StandingAtTheStop.Done.Concat(StandingAtTheStop.StillToDo))
+            {
+                if (!SaveThatStopped.IsTheFrontPage(path) && SaveThatStopped.PageName(path) is { } page) pages.Add(page);
+            }
+            return pages;
+        }
+    }
+
     private UndoDoor Door => GivenDoor ?? UndoLists.Current.ForWorkingFolder(Folder).Door();
 
     // ---- Functions -------------------------------------------------------------------
@@ -61,22 +90,29 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
     internal void IsToldToTheTeacher()
     {
         if (IsOnAListOfItsOwn) return;
-        try { Door.TheTeacherIsTold(Seq, Process); }
+        try { Door.TheTeacherIsTold(Seq, Process, PlantoirsOwn); }
         // The list cannot be had: the step keeps recovery's own rule.
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>
     /// Puts everything back, or finishes the step, and closes it on its list.
-    /// True when the step is settled, by this or by anything else since; false
-    /// when it stands as it did and can be tried again. Waits for the list's
-    /// lock, so never on the window's thread.
+    /// Once the step is settled, by this or by anything else since: each version
+    /// another program wrote of a page, now under a name the teacher can see,
+    /// and none when no other program did. Null when it stands as it did and can
+    /// be tried again. Waits for the list's lock, so never on the window's thread.
     /// </summary>
-    internal bool Settle(UndoSettleWish wish)
+    /// <param name="silently">Plantoir's own try, which tells nobody: it leaves the step while such a version is beside a page
+    /// (<c>mayPutBackSilently</c>, looked at again at each try). A version it answers all the same was written during the try, and is still to be told.</param>
+    internal IReadOnlyList<UndoKeptVersion>? Settle(UndoSettleWish wish, bool silently = false)
     {
-        try { return Door.SettleTheOneLeft(Seq, Process, wish, Folder); }
-        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { return false; }
+        try { return Door.SettleTheOneLeft(this, wish, silently); }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { return null; }
     }
+
+    /// <summary>The same step with <paramref name="versions"/> to be told as well.</summary>
+    internal UndoLeftPartWay ToTellOf(IReadOnlyList<UndoKeptVersion> versions) =>
+        this with { VersionsSeen = [.. VersionsSeen, .. UndoVersionsKept.Seen(versions)] };
 
     /// <summary>Where the files stand now; as at the stop when the list cannot be read.</summary>
     internal UndoStanding StandingNow()
@@ -112,54 +148,94 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
 internal sealed partial class UndoDoor
 {
     /// <summary><see cref="UndoLeftPartWay.IsToldToTheTeacher"/>, in this process's memory of the list.</summary>
-    internal void TheTeacherIsTold(long seq, long process) =>
-        _journal.Memory.NoteLeftToTheTeacher(UndoRecovery.AbandonedKeyOf(_journal, seq, UndoStepState.Begun, process));
-
-    /// <summary>
-    /// The teacher's answer, or Plantoir's own try, on step
-    /// <paramref name="seq"/> (the mac's <c>UndoLeftPartWay.settle</c>): what a
-    /// later change was asked for set aside first, then recovery's own settle
-    /// with <paramref name="wish"/>, under the lock; then, with the lock let
-    /// go, the front page made true again as after every recovery.
-    /// </summary>
-    /// <param name="root">The working folder, for a list of its own that no folder names.</param>
-    internal bool SettleTheOneLeft(long seq, long process, UndoSettleWish wish, string root)
+    internal void TheTeacherIsTold(long seq, long process, IReadOnlyList<string> plantoirsOwn)
     {
-        UndoStep? step = null;
-        string stepsRoot = root;
-        bool isSettled = _journal.WithLock(writer =>
-        {
-            UndoLaterChange.SetAsideWhatLaterStepsWrote(writer, _trail);
-            if (!writer.Folded.Steps.TryGetValue(seq, out UndoFoldedStep? record)) return true;
-            step = record.Step;
-            if (!record.IsInFlight) return true;
-            if (!record.Readable || UndoLaterChange.IsUnderWay(record, writer)) return false;
-            stepsRoot = RootOf(record.Step) ?? root;
-            if (UndoRecovery.SettleAtOnce(record, stepsRoot, writer, _journal, _trail, _seams, _places, wish) is null) return false;
-            NameWhatAnotherProgramWrote(record.Step, stepsRoot);
-            return true;
-        }, wait: _finishWait);
-        if (!isSettled) return false;
-        _journal.Memory.ForgetLeftToTheTeacher(UndoRecovery.AbandonedKeyOf(_journal, seq, UndoStepState.Begun, process));
-        if (step is not null) Rederive(step.Ops, stepsRoot);
-        return true;
+        _journal.Memory.NoteWhatIsPlantoirsOwn(UndoVersionsKept.KeyOf(_journal, seq), plantoirsOwn);
+        _journal.Memory.NoteLeftToTheTeacher(UndoRecovery.AbandonedKeyOf(_journal, seq, UndoStepState.Begun, process));
     }
 
     /// <summary>
-    /// Another program's version of a page, still hidden beside it once the
-    /// step is settled, gets a name the teacher can see (<c>undo.rule.aRaceOnOneFile</c>).
+    /// The teacher's answer, or Plantoir's own try, on the step
+    /// <paramref name="left"/> (the mac's <c>UndoLeftPartWay.settle</c>): what a
+    /// later change was asked for set aside first, then recovery's own settle
+    /// with <paramref name="wish"/>, under the lock; then, with the lock let
+    /// go, the front page made true again as after every recovery. The answer
+    /// is <see cref="UndoLeftPartWay.Settle"/>'s.
     /// </summary>
-    private void NameWhatAnotherProgramWrote(UndoStep step, string root)
+    internal IReadOnlyList<UndoKeptVersion>? SettleTheOneLeft(UndoLeftPartWay left, UndoSettleWish wish, bool silently)
+    {
+        long seq = left.Seq;
+        _journal.Memory.NoteWhatIsPlantoirsOwn(UndoVersionsKept.KeyOf(_journal, seq), left.PlantoirsOwn);
+        UndoStep? step = null;
+        string stepsRoot = left.Folder;
+        var seen = new List<UndoVersionSeen>(left.VersionsSeen);
+        IReadOnlyList<UndoKeptVersion> named = [];
+        bool isClosed = false;
+        bool isSettled = _journal.WithLock(writer =>
+        {
+            UndoLaterChange.SetAsideWhatLaterStepsWrote(writer, _trail);
+            // Closed since, by a recovery or a later change: what it named is told all the same.
+            if (!writer.Folded.Steps.TryGetValue(seq, out UndoFoldedStep? record)) return !IsStillToBeTold();
+            step = record.Step;
+            stepsRoot = RootOf(record.Step) ?? left.Folder;
+            if (!record.IsInFlight)
+            {
+                if (IsStillToBeTold()) return false;
+                // What closed it could not give a version its visible name, another program holding the file then: a button does now.
+                if (!silently) named = UndoVersionsKept.NameEach(record.Step, [], stepsRoot, _journal, _trail);
+                return NothingIsStillHidden(record.Step);
+            }
+            if (!record.Readable || UndoLaterChange.IsUnderWay(record, writer)) return false;
+            foreach ((string path, _, string kept) in UndoVersionsKept.Hidden(record.Step, [], stepsRoot, _journal))
+            {
+                if (silently) return false;
+                if (UndoCurrent.ReadWithoutFollowingALink(kept) is not UndoCurrent.Bytes bytes) continue;
+                var version = new UndoVersionSeen(path, UndoCheck.Sha(bytes.Content));
+                if (!seen.Contains(version)) seen.Add(version);
+            }
+            if (IsStillToBeTold()) return false;
+            if (UndoRecovery.SettleAtOnce(record, stepsRoot, writer, _journal, _trail, _seams, _places, wish) is not { } result) return false;
+            named = result.VersionsNamed;
+            NameWhatIsNoPage(record.Step, stepsRoot);
+            isClosed = true;
+            return NothingIsStillHidden(record.Step);
+        }, wait: _finishWait);
+        if (!isSettled && !isClosed) return null;   // closed by this very work: its rules are kept true below, whatever is still to be told
+        _journal.Memory.ForgetLeftToTheTeacher(UndoRecovery.AbandonedKeyOf(_journal, seq, UndoStepState.Begun, left.Process));
+        if (step is not null) Rederive(step.Ops, stepsRoot);
+        if (!isSettled) return null;
+        var versions = new List<UndoKeptVersion>(UndoVersionsKept.Told(seen, stepsRoot));
+        foreach (UndoKeptVersion version in named)
+        {
+            if (!versions.Any(other => string.Equals(other.KeptFile, version.KeptFile, StringComparison.OrdinalIgnoreCase))) versions.Add(version);
+        }
+        return versions;
+
+        // Something else has named a version, and only a button may tell of it.
+        bool IsStillToBeTold() => silently && UndoVersionsKept.Told(seen, stepsRoot).Count > 0;
+
+        // A version another program holds open cannot be named now: the change stands, and the next press names it and tells of it.
+        bool NothingIsStillHidden(UndoStep closed) => UndoVersionsKept.Hidden(closed, [], stepsRoot, _journal).Count == 0;
+    }
+
+    /// <summary>
+    /// Another program's version of a file that is no page, still hidden
+    /// beside it once a button has settled the step, gets a name the teacher
+    /// can see (<c>undo.rule.aRaceOnOneFile</c>). A page's has its name already
+    /// (<see cref="UndoVersionsKept.NameEach"/>).
+    /// </summary>
+    private void NameWhatIsNoPage(UndoStep step, string root)
     {
         foreach (string path in step.Paths)
         {
-            string page = FullPath(root, path);
+            if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) continue;
+            string file = FullPath(root, path);
             int slash = path.LastIndexOf('/');
             string folder = slash < 0 ? "" : path[..(slash + 1)];
-            foreach (string kept in UndoRecovery.KeptOriginalFiles(step, page))
+            foreach (string kept in UndoRecovery.KeptOriginalFiles(step, file))
             {
-                if (UndoSwap.IsACopyOfItsPlace(kept, page)) continue;
-                UndoSwap.RenameToAVisibleName(kept, page, isAPage: path.EndsWith(".md", StringComparison.OrdinalIgnoreCase), keptAs =>
+                if (UndoSwap.IsACopyOfItsPlace(kept, file)) continue;
+                UndoSwap.RenameToAVisibleName(kept, file, isAPage: false, keptAs =>
                     _trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoKeptAPageUnderAVisibleName, step.Course, step.Section,
                                                      UndoTrail.KeptAPageWords(path, folder + Path.GetFileName(keptAs)))));
             }

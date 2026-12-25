@@ -1,4 +1,5 @@
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
 
@@ -199,7 +200,7 @@ public sealed class NewClassesTests : IDisposable
     }
 
     [Fact]
-    public void NewPagesStartUnpublished()
+    public void NewPagesStartHidden()
     {
         RememberTenDates();
         var workspace = Open();
@@ -210,7 +211,41 @@ public sealed class NewClassesTests : IDisposable
         // says so too, because a teacher who cannot find their new pages in
         // the preview will reasonably think this went wrong.
         Assert.Contains("publish: false", File.ReadAllText(ClassPath("Unit 2, Day 1")));
-        Assert.Contains("They start unpublished", plan.Describe());
+        Assert.Contains(AssistWording.AddClassesPlanNewPageIsHidden, plan.Describe());
+    }
+
+    /// <summary>
+    /// Ruling 222.5: adding class pages says "hidden" in the plan, in the
+    /// answer and in the note inside each new page, for one page and for
+    /// several; a club's card says the same. The sentences are the contract's.
+    /// </summary>
+    [Theory]
+    [InlineData(1, "addClassesPlanNewPageIsHidden", "addedClassesNewPageIsHidden")]
+    [InlineData(2, "addClassesPlanNewPagesAreHidden", "addedClassesNewPagesAreHidden")]
+    public void AddingClassesSaysANewPageIsHidden(int count, string planKey, string answerKey)
+    {
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
+        RememberTenDates();
+        var workspace = Open();
+        var plan = workspace.PlanAddClasses("ICS3U", 1, 2, firstDay: 1, count: count);
+
+        Assert.Equal(count, plan.Classes.Count);
+        foreach (var noun in new[] { ClassNoun.Class, ClassNoun.Meeting })
+        {
+            Assert.Contains(wording[planKey]!.ToString(), plan.Describe(noun).Split('\n'));
+            Assert.DoesNotContain("unpublished", plan.Describe(noun), StringComparison.Ordinal);
+        }
+
+        string answered = workspace.ApplyAddClasses(plan).Message;
+
+        Assert.EndsWith(". " + wording[answerKey]!, answered, StringComparison.Ordinal);
+        Assert.DoesNotContain("unpublished", answered, StringComparison.Ordinal);
+        foreach (var created in plan.Classes)
+        {
+            string page = File.ReadAllText(ClassPath(created.Title));
+            Assert.Contains($"\n\n{wording["newClassPageNote"]}\nDelete this comment", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("unpublished", page, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

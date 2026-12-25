@@ -21,7 +21,7 @@ public sealed record BackupStopped(string Title, string Sentence, IReadOnlyList<
     // ---- Types ---------------------------------------------------------------------
 
     /// <summary>What the action did not do, which ends the title (<c>wording.notDone</c>).</summary>
-    public enum NotDone { NothingChanged, NoDatesChanged, PageNotChanged, NothingMoved, NoPagesCreated, NothingCopied }
+    public enum NotDone { NothingChanged, NoDatesChanged, PageNotChanged, NothingMoved, NoPagesCreated, NothingCopied, NothingRenamed }
 
     // ---- The contract's words --------------------------------------------------------
 
@@ -44,6 +44,7 @@ public sealed record BackupStopped(string Title, string Sentence, IReadOnlyList<
         NotDone.NothingMoved => "nothing was moved",
         NotDone.NoPagesCreated => "no pages were created",
         NotDone.NothingCopied => "nothing was copied",
+        NotDone.NothingRenamed => "nothing was renamed",
         _ => throw new ArgumentOutOfRangeException(nameof(notDone), notDone, null),
     };
 

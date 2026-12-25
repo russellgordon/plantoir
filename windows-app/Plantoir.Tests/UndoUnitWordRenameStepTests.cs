@@ -311,17 +311,22 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
 
     private static IOException Win32(int code) => new("what Windows says", unchecked((int)0x80070000) | code);
 
+    /// <summary>Refuses a rename because the backup made first stopped for <paramref name="error"/>.</summary>
+    private UnitWordRenameProblem StoppedAtTheBackup(Exception error, Course course, UndoForThisProcess list, IProgramUsingAFile programs)
+    {
+        var hooks = new Plantoir.Core.SharedMedia.SharedMediaStore.Hooks { Reached = _ => throw error };
+        CourseArchiver.StoreForTesting.Value = courses => new Plantoir.Core.SharedMedia.SharedMediaStore(courses, hooks: hooks);
+        try { return Assert.Throws<UnitWordRenameProblem>(() => RenameAsked(course, list, new UndoSeams(), programs)); }
+        finally { CourseArchiver.StoreForTesting.Value = null; }
+    }
+
     /// <summary>Refuses a rename where <paramref name="stoppedAt"/> says, by a full disk (112) or for want of permission.</summary>
     private UnitWordRenameProblem StoppedAt(string stoppedAt, bool diskIsFull, Course course, UndoForThisProcess list)
     {
         switch (stoppedAt)
         {
             case "theBackup":
-                Assert.True(diskIsFull, "a backup refused for another cause is said as the backup says it (ARefusedCopyTests)");
-                var hooks = new Plantoir.Core.SharedMedia.SharedMediaStore.Hooks { Reached = _ => throw Win32(112) };
-                CourseArchiver.StoreForTesting.Value = courses => new Plantoir.Core.SharedMedia.SharedMediaStore(courses, hooks: hooks);
-                try { return Assert.Throws<UnitWordRenameProblem>(() => Rename(course, list)); }
-                finally { CourseArchiver.StoreForTesting.Value = null; }
+                return StoppedAtTheBackup(Win32(diskIsFull ? 112 : 5), course, list, new Says(null));
             case "theUndoList":
                 var noList = new UndoSeams { OnceTheContentIsKept = () => throw Win32(diskIsFull ? 112 : 5) };
                 return Assert.Throws<UnitWordRenameProblem>(() => RenameThrough(course, list, DoorWith(list, noList, Environment.ProcessId)));
@@ -377,8 +382,9 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
 
     /// <summary>
     /// Wherever the disk fills, the message says so, with its two buttons in
-    /// order, and nothing is changed; any other cause keeps its line. MUST
-    /// FAIL before #1182 (the record's sentence, or the backup's).
+    /// order, and nothing is changed; a backup stopped by anything else says
+    /// the backup's own message (ruling 225.2), and any other cause keeps its
+    /// line. MUST FAIL before #1182 (the record's sentence, or the backup's).
     /// </summary>
     [Theory]
     [MemberData(nameof(FullDiskCases))]
@@ -398,6 +404,15 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
             Assert.Equal((string)words["buttons"]!["windows"]![0]!, message.Action);
             Assert.Equal((string)words["buttons"]!["windows"]![1]!, message.Cancel);
         }
+        else if (says == "stoppedByTheBackup")
+        {
+            FactsQuestion message = Assert.IsType<FactsQuestion>(refused.OwnMessage);
+            Assert.Equal(BackupTitle, message.Title);
+            Assert.Equal((string)BackupWording["anyOther"]!, message.Message);
+            Assert.Empty(message.Rows);
+            Assert.Equal((string)BackupWording["tryAgainButton"]!, message.Action);
+            Assert.Equal((string)BackupWording["cancelButton"]!, message.Cancel);
+        }
         else
         {
             Assert.Null(refused.OwnMessage);
@@ -405,7 +420,39 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         }
         Assert.False(refused.ChangedTheCourse);
         AssertNothingChanged();
-        if (stoppedAt != "theBackup") Assert.Contains("the word for a unit was not renamed: ", File.ReadAllText(TrailPath));
+        // The backup writes a line of its own, and no second one follows it.
+        if (stoppedAt == "theBackup") Assert.DoesNotContain("the word for a unit was not renamed: ", File.ReadAllText(TrailPath));
+        else Assert.Contains("the word for a unit was not renamed: ", File.ReadAllText(TrailPath));
+    }
+
+    private static JsonNode StoppedByTheBackup => ContractLoader.LoadJson("course-management.json")["backups"]!["stoppedByTheBackup"]!;
+    private static JsonNode BackupWording => StoppedByTheBackup["wording"]!;
+    private static string BackupTitle => ((string)BackupWording["title"]!).Replace("{CODE}", "ICS3U", StringComparison.Ordinal)
+        .Replace("{NOT_DONE}", (string)BackupWording["notDone"]!["nothingRenamed"]!, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Every case of the backup's own message, met by this rename: a file that
+    /// is no page is named with its program, and a hidden one never is. MUST
+    /// FAIL before ruling 225.2 (the red line in the Rename dialog).
+    /// </summary>
+    [Fact]
+    public void AHeldFileThatIsNoPageSaysTheBackupsOwnMessage()
+    {
+        Course course = MakeCourse();
+        foreach (JsonNode? one in StoppedByTheBackup["cases"]!.AsArray())
+        {
+            string file = Path.Combine(CourseFolder, ((string)one!["file"]!).Replace('/', Path.DirectorySeparatorChar));
+            WriteText(file, "held");
+
+            UnitWordRenameProblem refused = StoppedAtTheBackup(new FileHeldOpenException(file, Win32(32)), course, List(), new Says((string?)one["program"]));
+
+            FactsQuestion message = Assert.IsType<FactsQuestion>(refused.OwnMessage);
+            Assert.Equal(BackupTitle, message.Title);
+            Assert.Equal((string)BackupWording[(string)one["sentence"]!]!, message.Message);
+            if (one["row"] is { } row) Assert.Equal(new FactsQuestionRow((string)row["label"]!, (string)row["value"]!), Assert.Single(message.Rows));
+            else Assert.Empty(message.Rows);
+            AssertNothingChanged();
+        }
     }
 
     private sealed class Says(string? program) : IProgramUsingAFile
@@ -414,7 +461,7 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
             program is null ? FileHolders.NoneOrCannotTell : new FileHolders(FileHoldersKind.OneName, program);
     }
 
-    /// <summary>Every case of <c>aPageInUse</c>: the page without <c>.md</c>, the one program as a row, and nothing for a file that is no page.</summary>
+    /// <summary>Every case of <c>aPageInUse</c>: the page without <c>.md</c>, the front page as "index" (ruling 225.12), the one program as a row, and nothing for a file that is no page.</summary>
     [Fact]
     public void AHeldPageIsNamedAsObsidianShowsItWithItsProgram()
     {
@@ -470,17 +517,19 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         AssertNothingChanged();
     }
 
-    /// <summary>A page held whole is met first as the pages are read, and a linking page at the backup: the same message for both.</summary>
+    /// <summary>A page held whole is met first as the pages are read, and any other page at the backup, the front page by the name File Explorer shows: the same message for all.</summary>
     [Theory]
-    [InlineData(true, "Nothing was renamed, because “Unit 1, Day 1” is in use.")]
-    [InlineData(false, "Nothing was renamed, because “Loops” is in use.")]
-    public void APageHeldBeforeAnythingIsWrittenIsNamed(bool isAClassPage, string title)
+    [InlineData("section1/All Classes/Unit 1, Day 1.md", "Nothing was renamed, because “Unit 1, Day 1” is in use.")]
+    [InlineData("Concepts/Loops.md", "Nothing was renamed, because “Loops” is in use.")]
+    [InlineData("section1/index.md", "Nothing was renamed, because “index” is in use.")]
+    public void APageHeldBeforeAnythingIsWrittenIsNamed(string page, string title)
     {
         Course course = MakeCourse();
+        WriteText(Path.Combine(CourseFolder, "section1", "index.md"), "---\ntitle: Section 1\n---\n![[Unit 1, Day 2]]\n");
         UnitWordRenamePlan plan = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
         UndoForThisProcess list = List();
         UnitWordRenameProblem refused;
-        using (new FileStream(isAClassPage ? OldDayOne : Loops, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (new FileStream(Path.Combine(CourseFolder, page.Replace('/', Path.DirectorySeparatorChar)), FileMode.Open, FileAccess.Read, FileShare.None))
         using (HeldFiles.PausingWith(_ => { }))
             refused = Assert.Throws<UnitWordRenameProblem>(() => UnitWordRenamer.Rename(plan, course, CoursesFolder, list, list.Door(), new Says(null)));
 

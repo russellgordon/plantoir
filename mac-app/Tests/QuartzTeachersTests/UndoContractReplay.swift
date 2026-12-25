@@ -2422,6 +2422,13 @@ nonisolated enum UndoContractReplay {
                     if UndoItem.read(at: root.appendingPathComponent(wanted)) != .file(Data("Three.\n".utf8)) {
                         failures.append("recoveryCases '\(name)': the page is not kept as \(wanted) (\(UndoItem.read(at: root.appendingPathComponent(wanted))))")
                     }
+                } else if racedPage != nil {
+                    // The other program's version, and nothing left hidden.
+                    let kept: Data = UndoItem.read(at: root.appendingPathComponent(wanted)).data ?? Data()
+                    let hidden: [String] = UndoContractKinds.stagedLeftovers(in: root)
+                    if !String(decoding: kept, as: UTF8.self).hasSuffix("Edited in Obsidian.\n") || !hidden.isEmpty {
+                        failures.append("recoveryCases '\(name)': the edit is not kept as \(wanted) (hidden: \(hidden))")
+                    }
                 } else {
                     let keptFile: URL = root.appendingPathComponent(wanted).appendingPathComponent("a.md")
                     if !FileManager.default.fileExists(atPath: keptFile.path) {

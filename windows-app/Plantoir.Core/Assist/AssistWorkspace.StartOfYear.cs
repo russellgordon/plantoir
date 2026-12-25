@@ -303,7 +303,7 @@ public sealed partial class AssistWorkspace
                     ActivityTrail.StartOfYearStoppedPartWayLine(where, Path.GetFileName(backup)), course.Code, section);
                 NoteAChangeWithNoUndoEntry();
                 ChangeLeftPartWay? left = ChangeLeftPartWay.For(error, asked, course.Configuration.ClassNoun);
-                return new StartOfYearOutcome(false, left?.AsSentences ?? ChangeLeftPartWay.TitleOf(asked, course.Configuration.ClassNoun)!, backup,
+                return new StartOfYearOutcome(false, left?.AsSentences ?? ChangeLeftPartWay.TitleOf(asked, course.Configuration.ClassNoun, []), backup,
                                               new Dictionary<string, (string, string)>())
                 {
                     LeftPartWay = left, CopyForTryAgain = backup,

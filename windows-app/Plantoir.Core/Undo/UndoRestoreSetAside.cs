@@ -367,6 +367,9 @@ internal static class UndoRestoreSetAside
                                        keepingOnlyCopies: true);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            // Another program's version of a page a later change has written is
+            // never left hidden (#1068, ruling 223.9). A restore keeps its own rule.
+            if (because == UndoLaterChange.Reason) UndoVersionsKept.NameEach(theOpsSetAside, [], root, journal, trail);
         }
         if (closed) journal.Memory.ForgetTheRefusedSwap(key);
         trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoSetAsideByARestore, step.Course, step.Section,

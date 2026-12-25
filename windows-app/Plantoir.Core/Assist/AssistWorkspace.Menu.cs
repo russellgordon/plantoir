@@ -305,16 +305,15 @@ public sealed partial class AssistWorkspace
     /// The refusal of a change only some of which was made, and which Plantoir
     /// could not put back (#1068, <c>whenPuttingBackFails</c>): its title alone
     /// when the step cannot be found again to be put right (<c>saidForNote</c>).
-    /// The model reads the class form. Null for any other error, and for one
-    /// page published or hidden by itself, which keeps its own sentence.
+    /// The model reads the class form. Null for any other error.
     /// </summary>
     internal AssistRefusal? RefusalForAChangeLeftPartWay(Exception error, SaveThatStopped.Change change, ClassNoun noun)
     {
-        if (!ChangeLeftPartWay.IsSomeOfItMade(error) || ChangeLeftPartWay.TitleOf(change, ClassNoun.Class) is not { } forTheModel) return null;
+        if (!ChangeLeftPartWay.IsSomeOfItMade(error)) return null;
         NoteAChangeWithNoUndoEntry();
         return ChangeLeftPartWay.For(error, change, noun) is { } left
             ? new AssistRefusal(left.InTheClassForm.AsSentences, left.AsSentences) { LeftPartWay = left }
-            : new AssistRefusal(forTheModel, ChangeLeftPartWay.TitleOf(change, noun));
+            : new AssistRefusal(ChangeLeftPartWay.TitleOf(change, ClassNoun.Class, []), ChangeLeftPartWay.TitleOf(change, noun, []));
     }
 
     /// <summary>

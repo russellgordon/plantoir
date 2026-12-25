@@ -662,8 +662,16 @@ nonisolated enum AssistWording {
     /// also came out reading like a report of success.
     ///
     /// `whatHappened` is always a past-tense clause naming what was done —
-    /// "unpublished Unit 4, Day 23" — so it can only ever land inside a
+    /// "hid Unit 4, Day 23" — so it can only ever land inside a
     /// sentence written on purpose.
+
+    /// The word that begins `whatHappened` after a publish or a hide, as it
+    /// follows "you": "you hid Unit 4" (ruling 225.G1). The other form,
+    /// "Unit 4 was hidden.", is a different word, so neither is made from the
+    /// other.
+    static func whatYouDid(publishing: Bool) -> String {
+        return publishing ? "published" : "hid"
+    }
 
     /// The undo worked, and everything went back.
     static func undid(_ whatHappened: String) -> String {
@@ -3281,7 +3289,7 @@ nonisolated enum AssistWording {
 
     /// And what to do about it.
     static func linkedOnlyFromHiddenClassesWhatToDo(noun: ClassNoun = .class) -> String {
-        return "Put each one into draft until the \(noun.singular) that uses it is published, or link "
+        return "Hide each one until the \(noun.singular) that uses it is published, or link "
              + "it from a \(noun.singular) students can already see."
     }
 
@@ -3294,6 +3302,10 @@ nonisolated enum AssistWording {
     static func theClassesThisDeployCarries(noun: ClassNoun = .class) -> String {
         return "The \(noun.plural) this deploy is meant to carry:"
     }
+
+    /// Of a named class students cannot see, after its title (rulings 131 and
+    /// 225.G1: "hidden", never "not published").
+    static let hiddenSoTheDeployShipsWithoutIt: String = "hidden, so the deploy would ship without it."
 
     /// The end of the sentence about a Mac asleep at a deploy's time.
     static func couldBeWellAfterTheClass(noun: ClassNoun = .class) -> String {

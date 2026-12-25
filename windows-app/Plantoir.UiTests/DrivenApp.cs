@@ -650,6 +650,28 @@ public sealed class DrivenApp : IDisposable
         }
     }
 
+    /// <summary>
+    /// A question about SEVERAL elements, asked again when the tree does not
+    /// answer in time. "No answer" is never handed back as "none": many callers
+    /// read an empty answer as "the dialog has closed". A tree that still gives
+    /// no answer after <see cref="Patience"/> fails the test, as it did at once
+    /// before; how long each question was kept waiting is printed.
+    /// </summary>
+    private static AutomationElement[] AskedUntilAnswered(string lookedFor, Func<AutomationElement[]> look)
+    {
+        const int timedOut = unchecked((int)0x80131505);   // COR_E_TIMEOUT, a TimeoutException's own code too
+        var all = Stopwatch.StartNew();
+        while (true)
+        {
+            var asked = Stopwatch.StartNew();
+            try { return look(); }
+            catch (Exception error) when (error.HResult == timedOut && all.Elapsed < Patience)
+            {
+                Console.WriteLine($"UI Automation did not answer in {asked.Elapsed.TotalSeconds:0.0} s, looking for {lookedFor}; asked again.");
+            }
+        }
+    }
+
     /// <summary>Select a course in the sidebar, which is what opens its
     /// settings — there is no other way in.</summary>
     public void SelectCourse(string code)
@@ -681,7 +703,7 @@ public sealed class DrivenApp : IDisposable
     public static List<string> TextsUnder(AutomationElement root)
     {
         var said = new List<string>();
-        foreach (var t in root.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)))
+        foreach (var t in AskedUntilAnswered("the words on screen", () => root.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))))
         {
             string name;
             try { name = t.Name ?? ""; } catch { continue; }
@@ -787,7 +809,7 @@ public sealed class DrivenApp : IDisposable
     /// </summary>
     public AutomationElement? OpenDialog()
     {
-        foreach (var popup in Window.FindAllDescendants(cf => cf.ByClassName("Popup").And(cf.ByControlType(ControlType.Window))))
+        foreach (var popup in AskedUntilAnswered("a dialog", () => Window.FindAllDescendants(cf => cf.ByClassName("Popup").And(cf.ByControlType(ControlType.Window)))))
         {
             try
             {

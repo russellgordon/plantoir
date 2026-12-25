@@ -5,7 +5,10 @@ import SwiftUI
 /// 219.1 and 221.1): the title, short paragraphs, the way out and Try Again.
 /// The words are the model's (`SaveThatStopped`, `BackupStopped`, `RollOverLastStep.Stop`).
 /// A change only some of which was made says that instead, with Not Now, Put
-/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b).
+/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b); a
+/// publish or a hide says it in the sheet itself (`ChangeLeftPartWayStep`).
+/// A page another program changed at the same moment is said here too, with
+/// Show in Finder and OK (`AnotherProgramChangedAPage`).
 ///
 /// Made at the moment of the stop: two stops with the same words are two
 /// alerts, told apart by `id`.
@@ -17,7 +20,8 @@ struct StoppedChange: Identifiable, Equatable {
     let title: String
     let paragraphs: [String]
 
-    /// Cancel, Done after Roll Over, or Not Now. It closes the sheet as well.
+    /// Cancel, Done after Roll Over, or Not Now. It closes the sheet as well,
+    /// but for Rename of the unit word (ruling 225.3).
     let leaveButton: String
 
     /// Try Again, or Finish: the default.
@@ -25,6 +29,21 @@ struct StoppedChange: Identifiable, Equatable {
 
     /// The change only some of which was made, which has a third button.
     var leftPartWay: ChangeLeftPartWay?
+
+    /// The page another program changed: nothing stopped, and there is
+    /// nothing to try again.
+    var anotherProgram: AnotherProgramChangedAPage?
+
+    // MARK: - Computed properties
+
+    /// Whether the sheet goes with the alert. It stays for one page published
+    /// or hidden, whose sheet has its own answer to read.
+    var closesItsSheet: Bool {
+        guard let anotherProgram else {
+            return true
+        }
+        return anotherProgram.moment == .afterAButton
+    }
 
     // MARK: - Initializer
 
@@ -47,11 +66,24 @@ struct StoppedChange: Identifiable, Equatable {
 
     /// Only some of the change was made, and it could not be put back.
     init(_ change: ChangeLeftPartWay) {
+        if let kept = change.anotherProgramsVersion {
+            self.init(kept)
+            return
+        }
         if change.wasPutBackElsewhere {
             self.init(change.notMade)
             return
         }
         self.init(leftPartWay: change)
+    }
+
+    /// Another program changed a page at the same moment.
+    init(_ another: AnotherProgramChangedAPage) {
+        title = another.title
+        paragraphs = another.paragraphsUnderTheTitle
+        leaveButton = AnotherProgramChangedAPage.Wording.okButton
+        tryAgainButton = ""
+        anotherProgram = another
     }
 
     private init(leftPartWay change: ChangeLeftPartWay) {
@@ -80,12 +112,19 @@ struct StoppedChange: Identifiable, Equatable {
 
     // MARK: - Functions
 
-    /// A course's word for a unit, not renamed because a place could not be
-    /// written to (ruling 211.25E).
-    static func unitWordNotRenamed() -> StoppedChange {
-        return StoppedChange(
-            title: UnitWordRenameWording.notRenamedTitle, paragraphs: [UnitWordRenameWording.notRenamedWhatToDo]
-        )
+    /// A course's word for a unit, not renamed because the disk is full or a
+    /// place could not be written to (rulings 224.3 and 211.25E).
+    static func unitWordNotRenamed(because reason: UnitWordNotRenamed) -> StoppedChange {
+        return StoppedChange(title: reason.title, paragraphs: [reason.whatToDo])
+    }
+
+    /// The same, stopped by `error` at the backup saved first (ruling 225.2).
+    /// A full disk keeps its own words there too.
+    static func unitWordNotRenamed(course: String, backupStoppedBy error: Error) -> StoppedChange {
+        if FullDisk.isTheReason(for: error) {
+            return unitWordNotRenamed(because: .theDiskIsFull)
+        }
+        return StoppedChange(BackupStopped(course: course, notDone: .nothingRenamed, error: error))
     }
 }
 
@@ -97,6 +136,7 @@ struct StoppedChangeAlert: ViewModifier {
 
     enum Answer {
         case leave
+        case showInFinder
         case putEverythingBack
         case tryAgain
     }
@@ -124,17 +164,29 @@ struct StoppedChangeAlert: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(said?.title ?? "", isPresented: $isUp) {
-                Button(said?.leaveButton ?? "", role: .cancel) {
-                    answer = .leave
-                }
-                .keyboardShortcut(.cancelAction)
-                Button(said?.tryAgainButton ?? "") {
-                    answer = .tryAgain
-                }
-                .keyboardShortcut(.defaultAction)
-                if said?.leftPartWay != nil {
-                    Button(ChangeLeftPartWay.Wording.putEverythingBackButton) {
-                        answer = .putEverythingBack
+                if said?.anotherProgram != nil {
+                    // OK is the default, on the trailing side, as in the
+                    // front page's own alert.
+                    Button(said?.leaveButton ?? "") {
+                        answer = .leave
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    Button(AnotherProgramChangedAPage.Wording.showButton) {
+                        answer = .showInFinder
+                    }
+                } else {
+                    Button(said?.leaveButton ?? "", role: .cancel) {
+                        answer = .leave
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    Button(said?.tryAgainButton ?? "") {
+                        answer = .tryAgain
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    if said?.leftPartWay != nil {
+                        Button(ChangeLeftPartWay.Wording.putEverythingBackButton) {
+                            answer = .putEverythingBack
+                        }
                     }
                 }
             } message: {
@@ -146,7 +198,7 @@ struct StoppedChangeAlert: ViewModifier {
             }
             .alertLook(
                 .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,
-                .sectionNotRolledOver, .unitWordNotRenamed
+                .sectionNotRolledOver, .unitWordNotRenamed, .anotherChangeReachedAPage, .anotherProgramsVersionWasKept
             )
             .onChange(of: stopped, initial: true) {
                 if let stopped {
@@ -180,6 +232,11 @@ struct StoppedChangeAlert: ViewModifier {
                 ChangesLeftPartWay.shared.notNow(left)
             }
             leave()
+        case .showInFinder:
+            if let another = said?.anotherProgram {
+                FolderActions.showInFinder(files: another.filesToShow)
+            }
+            leave()
         case .putEverythingBack:
             if let left = said?.leftPartWay {
                 settle(left, .everythingBack)
@@ -199,7 +256,8 @@ extension View {
     // MARK: - Functions
 
     /// Says `stopped`, when there is one, in the system's alert over this
-    /// sheet, which stays as it was behind it. `leave` closes the sheet.
+    /// sheet, which stays as it was behind it. `leave` closes the sheet, but
+    /// for Rename of the unit word, which goes back to it (ruling 225.3).
     func stoppedChangeAlert(
         _ stopped: StoppedChange?, leave: @escaping () -> Void, tryAgain: @escaping () -> Void,
         settle: @escaping (ChangeLeftPartWay, UndoSettleWish) -> Void = { (_: ChangeLeftPartWay, _: UndoSettleWish) in }

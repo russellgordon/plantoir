@@ -37,7 +37,7 @@ namespace Plantoir.Views;
 /// </remarks>
 internal sealed class SectionVerbDialog
 {
-    private enum Stage { Choose, Plan, Working, Stopped, LeftPartWay, Result }
+    private enum Stage { Choose, Plan, Working, Stopped, LeftPartWay, Told, Result }
 
     private readonly ContentDialog _dialog;
     private readonly SectionVerbs _verbs;
@@ -49,6 +49,13 @@ internal sealed class SectionVerbDialog
     /// <summary>A change only some of which was made, while the dialog says so (#1068).</summary>
     private ChangeLeftPartWay? _left;
     private IDisposable? _leftIsFollowed;
+    /// <summary>Another program's change of the same page, while the dialog says so (#1068, rulings 223.7 and 223.9).</summary>
+    private AnotherProgramChangedAPage? _told;
+    /// <summary>What the act answered, still to be shown once that is read; null when the dialog closes with it.</summary>
+    private string? _answerOwed;
+    /// <summary>The window this dialog is in, while it is up, and whether it has closed under it.</summary>
+    private MainWindow? _window;
+    private bool _windowHasGone;
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
     /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
@@ -128,10 +135,16 @@ internal sealed class SectionVerbDialog
         // The resize handler is on the WINDOW's XamlRoot, which outlives this
         // dialog: attached while the dialog is up, and taken off when it closes
         // — at any stage, Cancel and Escape included.
-        _dialog.Opened += (_, _) => StartFollowingTheWindow();
+        _dialog.Opened += (_, _) =>
+        {
+            StartFollowingTheWindow();
+            _window = App.OpenWindows.FirstOrDefault(window => ReferenceEquals(window.Content?.XamlRoot, _dialog.XamlRoot));
+            if (_window is not null) _window.Closed += TheWindowWent;
+        };
         _dialog.Closed += (_, _) =>
         {
             StopRefitting();
+            if (_window is not null) _window.Closed -= TheWindowWent;
             LeaveItForNow();
         };
         _dialog.Closing += (_, args) =>
@@ -140,6 +153,15 @@ internal sealed class SectionVerbDialog
             if (_stage == Stage.Working)
             {
                 args.Cancel = true;
+                return;
+            }
+            // The act went well and has its own answer still to show, by OK, Escape or Show in File Explorer.
+            if (_stage == Stage.Told && _answerOwed is { } answer)
+            {
+                args.Cancel = true;
+                _answerOwed = null;
+                _dialog.Title = _title;
+                ShowResult(answer);
                 return;
             }
             // Closed at the plan, by Cancel or by Escape: nothing ran, and
@@ -1644,18 +1666,100 @@ internal sealed class SectionVerbDialog
     /// <summary>
     /// Only some of the change was made, and Plantoir could not put it back
     /// (#1068; page four, drawing 25b): Finish, Put Everything Back, Not Now.
+    /// The pages of a publish or a hide are a table, a row for each (ruling 224.1).
     /// </summary>
     private void ShowThatItIsLeftPartWay(ChangeLeftPartWay left, JsonObject change)
     {
+        // The window closed while the change, or a button, was at work: nobody is here to answer.
+        if (_windowHasGone)
+        {
+            _left = null;
+            ChangesLeftPartWay.Current.NotNow(left);
+            return;
+        }
         _stage = Stage.LeftPartWay;
         _left = left;
         _changeThatStopped = change;
         var body = ChangeLeftPartWayDialog.Body(left, "sectionVerbLeftPartWay");
         body.MinWidth = 420;
+        if (ChangeLeftPartWayDialog.PutTheTableIn(body, left, "sectionVerbLeftPartWay") is { } table) KeepTheButtonsInView(body, table);
         SetContent(body);
         ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);
         _leftIsFollowed?.Dispose();
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
+    }
+
+    /// <summary>
+    /// The table's keys and its height. A ContentDialog cuts off what does not
+    /// fit, its buttons first, so in a short window, or with Windows' text made
+    /// large, the rows give way. Counted from the dialog as it is laid out,
+    /// each time it is; nothing counted depends on the rows' own height.
+    /// </summary>
+    private void KeepTheButtonsInView(StackPanel body, PageListTable table)
+    {
+        // Return is Finish, or OK, and the focus is the table's, as in ShowPlanTable: a list keeps Return for itself.
+        table.List.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            if (_stage == Stage.LeftPartWay)
+            {
+                args.Handled = true;
+                _ = Advance();
+            }
+            // Its default is OK, which closes.
+            else if (_stage == Stage.Told)
+            {
+                args.Handled = true;
+                _dialog.Hide();
+            }
+        };
+        table.List.Loaded += (_, _) => table.List.Focus(FocusState.Programmatic);
+
+        void Fit(object? sender, object args)
+        {
+            double title = Named(_dialog, "Title") is UIElement words ? words.DesiredSize.Height : 0;
+            double buttons = Named(_dialog, "CommandSpace") is UIElement row ? row.DesiredSize.Height : 0;
+            double taken = table.Heading.DesiredSize.Height + 2 * PageTableLayout.TableBorder;
+            foreach (UIElement part in body.Children)
+            {
+                if (!ReferenceEquals(part, table.Table)) taken += part.DesiredSize.Height + body.Spacing;
+            }
+            double most = PageTableLayout.ListMostTall(WindowHeight, title + buttons + 2 * DialogPadding, taken);
+            if (table.List.MaxHeight != most) table.List.MaxHeight = most;
+        }
+        body.Loaded += (_, _) => body.LayoutUpdated += Fit;
+        body.Unloaded += (_, _) => body.LayoutUpdated -= Fit;
+    }
+
+    /// <summary>
+    /// The classes unticked at Deploy, whose hide was left part way (ruling
+    /// 224.1): the same table and buttons. The question's own dialog has
+    /// closed, so this one takes its turn for the window's place. Not shown at
+    /// all is Not Now.
+    /// </summary>
+    /// <param name="title">The question's, while a button is at work.</param>
+    internal static async Task ShowTheHideLeftPartWay(MainWindow window, SectionVerbs verbs, Course course, int section,
+                                                      string title, IReadOnlyList<string> places, ChangeLeftPartWay left)
+    {
+        if (window.IsClosed || window.Content?.XamlRoot is not { } root)
+        {
+            ChangesLeftPartWay.Current.NotNow(left);
+            return;
+        }
+        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title);
+        view.ShowThatItIsLeftPartWay(left, SectionVerbs.HidePages(course.Code, section, places, plan: false));
+        await Plantoir.Services.DialogGate.ShowInTurnAsync(() => view._dialog, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed);
+        view.LeaveItForNow();
+    }
+
+    /// <summary>
+    /// The window closed with the dialog up: Not Now (<c>buttons.notNow</c>).
+    /// While a change or a button is at work, what it ends with decides.
+    /// </summary>
+    private void TheWindowWent(object sender, WindowEventArgs args)
+    {
+        _windowHasGone = true;
+        if (_stage != Stage.Working) LeaveItForNow();
     }
 
     /// <summary>
@@ -1676,9 +1780,21 @@ internal sealed class SectionVerbDialog
         }
         finally
         {
-            if (now is { WasPutBackElsewhere: false }) ShowThatItIsLeftPartWay(now, change!);
+            // Null and a version kept both say that it worked: never the table again.
+            if (now is { WasPutBackElsewhere: false, AnotherProgramsVersion: null }) ShowThatItIsLeftPartWay(now, change!);
         }
-        if (now is { WasPutBackElsewhere: true })
+        if (_windowHasGone)
+        {
+            _left = null;   // nothing more to say it in; what is still left was handed to the banner above
+            return;
+        }
+        // First: it worked, and this is what is said of it (ruling 223.9).
+        if (now is { AnotherProgramsVersion: { } kept })
+        {
+            _left = null;
+            ShowWhatAnotherProgramChanged(kept, answer: null);
+        }
+        else if (now is { WasPutBackElsewhere: true })
         {
             _left = null;
             ShowThatTheSaveStopped(now.NotMade, change!);
@@ -1689,6 +1805,24 @@ internal sealed class SectionVerbDialog
             _stage = Stage.Result;   // Working holds the dialog open
             _dialog.Hide();
         }
+    }
+
+    /// <summary>
+    /// Another program saved a page at the moment Plantoir did (#1068): a step
+    /// of this same dialog, with Show in File Explorer and OK.
+    /// </summary>
+    /// <param name="answer">The act's own answer, shown next (ruling 223.7); null when the dialog closes with this (223.9).</param>
+    private void ShowWhatAnotherProgramChanged(AnotherProgramChangedAPage told, string? answer)
+    {
+        _stage = Stage.Told;
+        _told = told;
+        _answerOwed = answer;
+        StackPanel body = AnotherProgramChangedAPageDialog.Body(told, "sectionVerbAnotherProgram", out PageListTable? table);
+        if (table is not null) KeepTheButtonsInView(body, table);
+        SetContent(body);
+        AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);
+        // Return is OK, as in Get Ready's dialog; a table has the focus itself.
+        if (table is null && Named(_dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
     }
 
     /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying (drawing 25c).</summary>
@@ -1736,6 +1870,10 @@ internal sealed class SectionVerbDialog
         else if (_stage == Stage.Choose && _planCall is not null) await RunPlan(_planCall());
         else if (_stage == Stage.Plan && _pendingCall is not null) await RunChange(_pendingCall);
         else if (_stage == Stage.LeftPartWay && _left is { } left) await SettleWhatIsLeft(left, finishing: true);
+        else if (_stage == Stage.Told && _told is { } told)
+        {
+            if (await AnotherProgramChangedAPageDialog.ShowTheFiles(_dialog, told, "sectionVerbAnotherProgram", words => SetContent(words)) && _stage == Stage.Told) _dialog.Hide();
+        }
         else if (_stage == Stage.Stopped && _changeThatStopped is { } change) await TryTheChangeAgain(change);
         else if (_stage == Stage.Stopped && _planCall is not null) await TryAgain(_planCall);
     }
@@ -1821,6 +1959,7 @@ internal sealed class SectionVerbDialog
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);
         else if (answer.LeftPartWay is { } partWay) ShowThatItIsLeftPartWay(partWay, call);
+        else if (answer.AnotherProgramChangedAPage is { } raced) ShowWhatAnotherProgramChanged(raced, answer.Summary);
         else ShowResult(answer.Summary);
     }
 

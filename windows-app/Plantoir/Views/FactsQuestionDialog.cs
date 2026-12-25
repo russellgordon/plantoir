@@ -61,8 +61,12 @@ public static class FactsQuestionDialog
         return content;
     }
 
-    /// <summary>The three buttons are equal thirds of it, and "Restore Whole Course" is cut short at 540 (seen 2026-12-23).</summary>
-    private const double Width = 560;
+    /// <summary>
+    /// The three buttons are equal thirds of it, and "Restore Whole Course" is
+    /// cut short at 540 (seen 2026-12-23). The Rename dialog for the word for a
+    /// unit, whose facts follow what is typed, is as wide.
+    /// </summary>
+    internal const double Width = 560;
     private const double PictureSide = 40;
 
     private static Grid BesideThePicture(string message, string identifier)
@@ -134,6 +138,23 @@ public static class FactsQuestionDialog
         var block = (Border)XamlReader.Load(TintedBlock);
         block.Child = table;
         return block;
+    }
+
+    /// <summary>
+    /// The same facts with new values, where they stand: for a dialog whose
+    /// facts follow what is typed. <paramref name="facts"/> is what
+    /// <see cref="TheFacts"/> made, and <paramref name="rows"/> are its rows,
+    /// as many and in the same order.
+    /// </summary>
+    internal static void SayAgain(Border facts, IReadOnlyList<FactsQuestionRow> rows)
+    {
+        foreach (TextBlock value in ((Grid)facts.Child).Children.OfType<TextBlock>().Where(words => Grid.GetColumn(words) == 1))
+        {
+            FactsQuestionRow said = rows[Grid.GetRow(value)];
+            if (value.Text == said.Value) continue;
+            value.Text = said.Value;
+            AutomationProperties.SetName(value, said.Spoken);
+        }
     }
 
     private const double FactSize = 13;

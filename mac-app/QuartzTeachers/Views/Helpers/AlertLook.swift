@@ -69,6 +69,8 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case cannotDeployYet
     case whatARepairDid
     case deployedFolderNotOpened
+    case anotherChangeReachedAPage
+    case anotherProgramsVersionWasKept
     case changeNotSaved
     case changeOnlyPartlyMade
     case backupStoppedAChange

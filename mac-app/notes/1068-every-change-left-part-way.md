@@ -15,7 +15,7 @@
 - **The list of names:** `ChangeLeftPartWay.rows`, each a `Row` whose `says` is `.pages([String])`, `.count(Int)` or `.words(String)`. It is a list of names until it is said.
 - **The words:** `ChangeLeftPartWay.Row.value`, the only place that joins the names ("Unit 3, Day 1 and Day 2"), for the view and for an assistant.
 
-If page ten's question 1 is answered "counts": `rows(of:standing:)` gives `.count` for published and hidden, one line. If "a table": the view draws `Row.says`' names. The system's alert shows only text in its message, so a table needs a sheet of its own or the alert's accessory view; the names are ready for either. Nothing of a table is designed here.
+(Answered since: ruling 224.1, a table, packet 224-A.) If page ten's question 1 is answered "counts": `rows(of:standing:)` gives `.count` for published and hidden, one line. If "a table": the view draws `Row.says`' names. The system's alert shows only text in its message, so a table needs a sheet of its own or the alert's accessory view; the names are ready for either. Nothing of a table is designed here.
 
 ## Interface (Apple's HIG, read live 2026-12-24)
 

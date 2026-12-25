@@ -10,8 +10,8 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     // MARK: - Types
 
     /// One row under the title. Which pages is a list of their names until it
-    /// is said: `value` is the only place that puts them into words, for the
-    /// alert (`ChangeLeftPartWayMessage`) and for an assistant alike.
+    /// is said: `value` is the only place that puts them into words, and only
+    /// for an assistant. A teacher reads them in a table (`pageRows`).
     struct Row: Equatable, Sendable {
 
         // MARK: - Types
@@ -50,6 +50,8 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         static let canPutBackOrFinish: String = "Plantoir can put everything back as it was, or finish the job."
         static let published: String = "Published"
         static let hidden: String = "Hidden"
+        static let pageColumn: String = "Page"
+        static let nowColumn: String = "Now"
         static let onlySomeTickedPublished: String = "Only some of the pages you ticked were published."
         static let onlySomeTickedHidden: String = "Only some of the pages you ticked were hidden."
         static let onlySomeNamedPublished: String = "Only some of the pages you named were published."
@@ -59,6 +61,7 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         static let stillToDo: String = "Still to do"
         static let likelyCause: String = "Likely cause"
         static let driveOrAnotherProgram: String = "The drive was disconnected, or another program changed a page"
+        static let driveDisconnected: String = "The drive was disconnected"
         static let notNowButton: String = "Not Now"
         static let putEverythingBackButton: String = "Put Everything Back"
         static let finishButton: String = "Finish"
@@ -71,6 +74,14 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
 
         static func onlySomeHidden(_ what: String) -> String {
             return "Only some of \(what) was hidden."
+        }
+
+        static func couldNotFinishPublishing(_ page: String) -> String {
+            return "Plantoir could not finish publishing “\(page)”."
+        }
+
+        static func couldNotFinishHiding(_ page: String) -> String {
+            return "Plantoir could not finish hiding “\(page)”."
         }
 
         static func onlyPartlyReady(course: String, section: String) -> String {
@@ -118,6 +129,11 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     /// working folder say: nothing was made, and nothing is left to finish.
     var wasPutBackElsewhere: Bool = false
 
+    /// Put Everything Back or Finish has worked, so nothing is left part way,
+    /// and another program's version of a page was kept: said once, by
+    /// whoever pressed the button (ruling 223.9).
+    var anotherProgramsVersion: AnotherProgramChangedAPage?
+
     // MARK: - Computed properties
 
     var id: String {
@@ -130,13 +146,61 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         return SaveThatStopped(title: change.title(noun: noun), row: nil)
     }
 
-    /// What the alert says under the title, a paragraph each.
+    /// What the alert says under the title, a paragraph each. Never a list of
+    /// names: those are the table's (ruling 224.1).
     var paragraphsUnderTheTitle: [String] {
         var paragraphs: [String] = [Wording.canPutBackOrFinish]
         for row in rows {
+            if case .pages = row.says {
+                continue
+            }
             paragraphs.append("\(row.label): \(row.value)")
         }
         return paragraphs
+    }
+
+    /// Whether the pages are said in a table, a step of the sheet, rather
+    /// than counted in the alert.
+    var isSaidInATable: Bool {
+        return !pageRows.isEmpty
+    }
+
+    /// The table of a publish or a hide (ruling 224.1): each page and what it
+    /// is now, in the Finder's order over the whole table. Of two pages of
+    /// one name, the finished one is first. Empty for a change that counts.
+    var pageRows: [PageListRow] {
+        // A row's label is what its pages are now: Published or Hidden.
+        var pages: [PageListRow] = []
+        for row in rows {
+            if case .pages(let names) = row.says {
+                for name in names {
+                    pages.append(PageListRow(position: pages.count, page: name, says: row.label))
+                }
+            }
+        }
+        let inOrder: [PageListRow] = pages.sorted { (first: PageListRow, second: PageListRow) -> Bool in
+            let order: ComparisonResult = first.page.localizedStandardCompare(second.page)
+            if order == .orderedSame {
+                return first.position < second.position
+            }
+            return order == .orderedAscending
+        }
+        var table: [PageListRow] = []
+        for page in inOrder {
+            table.append(PageListRow(position: table.count, page: page.page, says: page.says))
+        }
+        return table
+    }
+
+    /// The rows under that table: the likely cause.
+    var factsUnderTheTable: [FactsQuestionRow] {
+        var facts: [FactsQuestionRow] = []
+        for row in rows {
+            if case .words(let words) = row.says {
+                facts.append(FactsQuestionRow(label: row.label, value: words))
+            }
+        }
+        return facts
     }
 
     /// The same facts for an assistant. An outside one is not told that
@@ -155,32 +219,30 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     /// The same change for the model, which reads the class form (#267).
     var inTheClassForm: ChangeLeftPartWay {
         var said: ChangeLeftPartWay = self
-        said.title = ChangeLeftPartWay.title(of: change, noun: .class) ?? title
+        said.title = ChangeLeftPartWay.title(of: change, noun: .class, pagesChanged: left.pagesChanged)
         return said
     }
 
     // MARK: - Initializer
 
-    /// Nil for one page published or hidden by itself, which has no such
-    /// title in the contract (`saidFor`).
-    init?(
+    init(
         _ change: SaveThatStopped.Change, noun: ClassNoun,
         left: UndoLeftPartWay, standing: UndoLeftPartWay.Standing
     ) {
-        guard let title = ChangeLeftPartWay.title(of: change, noun: noun) else {
-            return nil
-        }
-        self.title = title
+        let pagesChanged: [String] = left.pagesChanged
+        self.title = ChangeLeftPartWay.title(of: change, noun: noun, pagesChanged: pagesChanged)
         self.change = change
         self.noun = noun
         self.left = left
-        self.rows = ChangeLeftPartWay.rows(of: change, standing: standing)
+        self.rows = ChangeLeftPartWay.rows(
+            of: change, standing: standing, isOnePageAlone: pagesChanged.count == 1,
+            anotherProgramWrote: !left.mayBePutBackSilently
+        )
     }
 
     // MARK: - Functions
 
-    /// What to say for `error`, or nil when it is not a step left part way,
-    /// or is one of a change with no words of its own here.
+    /// What to say for `error`, or nil when it is not a step left part way.
     @MainActor
     static func from(_ error: Error, change: SaveThatStopped.Change, course: Course, section: Int) -> ChangeLeftPartWay? {
         // The step this very error is about: an earlier one of the section may
@@ -210,25 +272,35 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
 
     /// The same change with its rows as the pages are now.
     func asItStandsNow() -> ChangeLeftPartWay {
-        return ChangeLeftPartWay(change, noun: noun, left: left, standing: left.standingNow()) ?? self
+        return ChangeLeftPartWay(change, noun: noun, left: left, standing: left.standingNow())
     }
 
-    static func title(of change: SaveThatStopped.Change, noun: ClassNoun) -> String? {
+    /// `pagesChanged` are the pages the step changes, empty when it cannot be
+    /// found again. For a publish or a hide they decide, not the pages asked
+    /// for (`saidForNote`): one alone is named, and a class with a page it
+    /// links to is two.
+    static func title(of change: SaveThatStopped.Change, noun: ClassNoun, pagesChanged: [String] = []) -> String {
         switch change {
         case .published(let asked):
+            if pagesChanged.count == 1, let page = pagesChanged.first {
+                return Wording.couldNotFinishPublishing(page)
+            }
             if asked.isAWholeUnit {
                 return Wording.onlySomePublished(asked.what)
             }
-            guard asked.isSeveral else {
-                return nil
+            guard asked.isSeveral || pagesChanged.count > 1 else {
+                return Wording.couldNotFinishPublishing(asked.what)
             }
             return asked.isWhatWasTicked ? Wording.onlySomeTickedPublished : Wording.onlySomeNamedPublished
         case .hidden(let asked):
+            if pagesChanged.count == 1, let page = pagesChanged.first {
+                return Wording.couldNotFinishHiding(page)
+            }
             if asked.isAWholeUnit {
                 return Wording.onlySomeHidden(asked.what)
             }
-            guard asked.isSeveral else {
-                return nil
+            guard asked.isSeveral || pagesChanged.count > 1 else {
+                return Wording.couldNotFinishHiding(asked.what)
             }
             return asked.isWhatWasTicked ? Wording.onlySomeTickedHidden : Wording.onlySomeNamedHidden
         case .madeReady(let course, let section):
@@ -245,7 +317,12 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         }
     }
 
-    static func rows(of change: SaveThatStopped.Change, standing: UndoLeftPartWay.Standing) -> [Row] {
+    /// One page alone, published or hidden, has its likely cause and no
+    /// other row: its title names it (`rows.note`).
+    static func rows(
+        of change: SaveThatStopped.Change, standing: UndoLeftPartWay.Standing,
+        isOnePageAlone: Bool = false, anotherProgramWrote: Bool = false
+    ) -> [Row] {
         let done: [String] = pageNames(standing.done)
         let stillToDo: [String] = pageNames(standing.stillToDo)
         var doneLabel: String = Wording.done
@@ -260,6 +337,10 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
             stillToDoLabel = Wording.published
         case .madeReady, .duplicated, .madeRoom, .reDated, .added:
             areCounted = true
+        }
+        if isOnePageAlone && !areCounted {
+            let cause: String = anotherProgramWrote ? Wording.driveOrAnotherProgram : Wording.driveDisconnected
+            return [Row(label: Wording.likelyCause, says: .words(cause))]
         }
         var rows: [Row] = []
         if !done.isEmpty {
@@ -374,7 +455,7 @@ final class ChangesLeftPartWay {
                     // change, which would cancel this very task before the
                     // section's preview is built again.
                     let thisTry: Task<Void, Never>? = self.tries.removeValue(forKey: kept.id)
-                    let stillLeft: ChangeLeftPartWay? = await self.putEverythingBack(kept)
+                    let stillLeft: ChangeLeftPartWay? = await self.settle(kept, .everythingBack, silently: true)
                     if stillLeft != nil {
                         self.tries[kept.id] = thisTry
                     }
@@ -383,18 +464,25 @@ final class ChangesLeftPartWay {
         }
     }
 
-    /// Nil when every page is as it was before the command; otherwise the
-    /// change as it stands now, to be said again.
+    /// Nil when every page is as it was before the command, with nothing to
+    /// say; otherwise what to say: the change as it stands now, or, once it is
+    /// put back, another program's version kept (`anotherProgramsVersion`).
     func putEverythingBack(_ change: ChangeLeftPartWay) async -> ChangeLeftPartWay? {
         return await settle(change, .everythingBack)
     }
 
-    /// Nil when the change is wholly made; otherwise as it stands now.
+    /// Nil when the change is wholly made, with nothing to say; otherwise
+    /// what to say, as for `putEverythingBack`.
     func finish(_ change: ChangeLeftPartWay) async -> ChangeLeftPartWay? {
         return await settle(change, .everythingMade)
     }
 
-    private func settle(_ change: ChangeLeftPartWay, _ wish: UndoSettleWish) async -> ChangeLeftPartWay? {
+    /// `silently` is Plantoir's own try behind the banner: it leaves the
+    /// change alone while another program's version is beside a page, since
+    /// nobody pressed anything to be told of it (`banner.note`).
+    private func settle(
+        _ change: ChangeLeftPartWay, _ wish: UndoSettleWish, silently: Bool = false
+    ) async -> ChangeLeftPartWay? {
         let folderPath: String = change.left.root.path
         if CourseActivity.courseIsBeingDeployedAtThePress(folderPath: folderPath, courseCode: change.left.course) {
             return change
@@ -407,10 +495,10 @@ final class ChangesLeftPartWay {
             folderPath: folderPath, courseCode: change.left.course, section: change.left.section
         )
         CourseActivity.beginUndoMove(lease)
-        let isSettled: Bool = await change.left.settleOffTheMainActor(wish)
+        let versionsKept: [UndoKeptVersion]? = await change.left.settleOffTheMainActor(wish, silently: silently)
         CourseActivity.endUndoMove(lease)
         beingSettled.remove(change.id)
-        guard isSettled else {
+        guard let versionsKept else {
             var now: ChangeLeftPartWay = change.asItStandsNow()
             now.previewWasStopped = change.previewWasStopped
             return now
@@ -418,6 +506,11 @@ final class ChangesLeftPartWay {
         change.left.forget()
         forget(change.id)
         await showTheSectionAsItIsNow(change)
+        if let said = AnotherProgramChangedAPage(keptAfterAButton: versionsKept) {
+            var settled: ChangeLeftPartWay = change
+            settled.anotherProgramsVersion = said
+            return settled
+        }
         if wish == .everythingMade {
             let standing: UndoLeftPartWay.Standing = change.left.standingNow()
             if standing.done.isEmpty && !standing.stillToDo.isEmpty {

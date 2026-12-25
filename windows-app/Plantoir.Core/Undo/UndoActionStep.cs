@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
@@ -89,6 +90,9 @@ internal sealed class UndoStepLeftPartWayException(UndoRefusal refusal, IReadOnl
     /// </summary>
     internal UndoStepLeftPartWayException AfterItsTries() =>
         KeptOriginals.Any(IsGone) ? Naming(Refusal, KeptOriginals, Reason, Left) : this;
+
+    /// <summary>The same error about the step as it is now.</summary>
+    internal UndoStepLeftPartWayException About(UndoLeftPartWay left) => new(Refusal, KeptOriginals, Message) { Left = left, Reason = Reason };
 
     /// <summary>Whether a kept file is gone from its folder. One whose drive is not there cannot be looked for, and is not.</summary>
     private static bool IsGone(string kept) =>
@@ -362,6 +366,18 @@ internal sealed class UndoActionStep
     /// <see cref="RaceLanding"/> says how it went.
     /// </summary>
     internal bool SettlesARace { get; set; }
+
+    /// <summary>
+    /// Set by a publish and a hide, which can say it: a step that changes one
+    /// page alone, and into which another program wrote as it went in, is
+    /// finished at once where it would be left part way (#1068, ruling 223.7;
+    /// <c>whenAnotherProgramChangedAPage.onePageAlone</c>), and
+    /// <see cref="RaceOnItsOnePage"/> says so.
+    /// </summary>
+    internal bool SettlesARaceOnItsOnePage { get; set; }
+
+    /// <summary>How such a race went; null when there was none.</summary>
+    internal UndoRaceOnOnePage? RaceOnItsOnePage { get; private set; }
 
     /// <summary>What became of another program's version of the step's one file; null when there was no race (<see cref="SettlesARace"/>).</summary>
     internal UndoRaceLanding? RaceLanding { get; private set; }
@@ -1197,7 +1213,8 @@ internal sealed class UndoActionStep
             case UndoOutcomeKind.CouldNotFinish:
                 throw new UndoStepCouldNotFinishException(outcome.Seq!.Value, outcome.Refusal);
             case UndoOutcomeKind.Refused when outcome.LeftPartWay:
-                throw LeftPartWay(outcome, keptBefore);
+                if (LeftPartWay(outcome, keptBefore) is { } stopped) throw stopped;
+                return;
             case UndoOutcomeKind.Refused:
                 throw new UndoStepRefusedException(outcome.Refusal!, Reason(outcome.Refusal!));
             case UndoOutcomeKind.StoppedByATest:
@@ -1339,7 +1356,8 @@ internal sealed class UndoActionStep
     /// once, when nothing another program wrote is beside a page: it is then a
     /// refused one (<c>undo.savesOfSeveralPages.whenPuttingBackFails</c>, #1068).
     /// </summary>
-    private IOException LeftPartWay(UndoOutcome outcome, HashSet<string> keptBefore)
+    /// <returns>Null when it was a race on the step's one page and the step is made after all (<see cref="SettlesARaceOnItsOnePage"/>).</returns>
+    private IOException? LeftPartWay(UndoOutcome outcome, HashSet<string> keptBefore)
     {
         UndoRefusal refusal = outcome.Refusal!;
         var kept = new List<string>();
@@ -1350,9 +1368,37 @@ internal sealed class UndoActionStep
             UndoSwap.HideAKeptFileLeft(name);
         }
         UndoLeftPartWay? left = outcome.Seq is { } seq ? TheStepLeft(seq, kept) : null;
-        if (left is { IsOnAListOfItsOwn: true, MayBePutBackSilently: true } && left.Settle(UndoSettleWish.EverythingBack))
+        if (left is not null && SettlesARaceOnItsOnePage && TheOnePageAnotherProgramWroteInto(left) is { } raced
+            && left.Settle(UndoSettleWish.EverythingMade) is { } versions)
+        {
+            RaceOnItsOnePage = new UndoRaceOnOnePage(raced.Path, raced.File,
+                versions.Where(version => string.Equals(version.Page, raced.Path, StringComparison.OrdinalIgnoreCase)).Select(version => version.KeptFile).ToList());
+            return null;
+        }
+        if (left is { IsOnAListOfItsOwn: true, MayBePutBackSilently: true } && left.Settle(UndoSettleWish.EverythingBack, silently: true) is { })
             return new UndoStepRefusedException(refusal, Reason(refusal));
         return UndoStepLeftPartWayException.Naming(refusal, kept, Reason(refusal), left);
+    }
+
+    /// <summary>
+    /// The one page the step changes, when what is kept beside it is anything
+    /// but what the page held before: another program wrote there
+    /// (<c>onePageCases</c>, never read from the refusal's words). Null otherwise.
+    /// </summary>
+    private (string Path, string File)? TheOnePageAnotherProgramWroteInto(UndoLeftPartWay left)
+    {
+        if (left.PagesChanged.Count != 1) return null;
+        foreach (string file in _order)
+        {
+            if (RelativeOf(file) is not { } path || SaveThatStopped.IsTheFrontPage(path) || SaveThatStopped.PageName(path) != left.PagesChanged[0]) continue;
+            foreach (string kept in left.KeptOriginals)
+            {
+                if (UndoSwap.PlaceOfStagedName(Path.GetFileName(kept)) is not { } name
+                    || !string.Equals(Path.Combine(Path.GetDirectoryName(kept)!, name), file, StringComparison.OrdinalIgnoreCase)) continue;
+                if (UndoCurrent.ReadWithoutFollowingALink(kept) is UndoCurrent.Bytes bytes && !Same(bytes.Content, _before[file])) return (path, file);
+            }
+        }
+        return null;
     }
 
     /// <summary>The step left in flight, as it stands at the stop; null for a step of no course or no folder, which no banner can show.</summary>
@@ -1361,6 +1407,22 @@ internal sealed class UndoActionStep
         if (_root is null || _course is null || _door is null) return null;
         var changed = new Dictionary<string, (byte[]? Before, byte[]? After)>(StringComparer.OrdinalIgnoreCase);
         foreach (string path in _order) changed[path] = (_before[path], _after[path]);
+        var own = new List<string>();
+        var versions = new List<UndoVersionSeen>();
+        foreach (string file in _order)
+        {
+            if (RelativeOf(file) is not { } path) continue;
+            foreach (byte[]? content in new[] { _before[file], _after[file] })
+                if (content is not null) own.Add(UndoVersionsKept.OwnKey(path, content));
+        }
+        foreach (string hidden in kept)
+        {
+            if (UndoSwap.PlaceOfStagedName(Path.GetFileName(hidden)) is not { } name || !IsAPage(name)
+                || RelativeOf(Path.Combine(Path.GetDirectoryName(hidden)!, name)) is not { } path
+                || UndoCurrent.ReadWithoutFollowingALink(hidden) is not UndoCurrent.Bytes bytes
+                || own.Contains(UndoVersionsKept.OwnKey(path, bytes.Content))) continue;
+            versions.Add(new UndoVersionSeen(path, UndoCheck.Sha(bytes.Content)));
+        }
         var newNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach ((string oldPlace, string newPlace) in _newPlaces)
         {
@@ -1373,6 +1435,8 @@ internal sealed class UndoActionStep
             KeptOriginals = kept,
             NewNames = newNames,
             MayBePutBackSilently = UndoLeftPartWay.HoldsNothingElse(kept, changed),
+            VersionsSeen = versions,
+            PlantoirsOwn = own,
             GivenDoor = _door,
         };
         return left with { StandingAtTheStop = left.StandingNow() };

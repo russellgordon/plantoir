@@ -1329,7 +1329,7 @@ final class AssistToolRunner {
                 return AssistToolOutcome.wrote(already, detail: already)
             }
             return AssistToolOutcome.planned(
-                "Worked out what unpublishing those pages would do.",
+                "Worked out what hiding those pages would do.",
                 plan: planned.plan.describe(),
                 card: planned.plan.describe(
                     noun: planned.located.course.configuration.classNoun, fromTheMenu: surface == .menu
@@ -1471,7 +1471,7 @@ final class AssistToolRunner {
         }
 
         return AssistToolOutcome.planned(
-            "Worked out what \(publishing ? "publishing" : "unpublishing") \(unitWord) \(unit) would do.",
+            "Worked out what \(publishing ? "publishing" : "hiding") \(unitWord) \(unit) would do.",
             plan: lines.joined(separator: "\n")
         )
     }
@@ -1613,13 +1613,14 @@ final class AssistToolRunner {
                 return AssistToolOutcome.refused("Nothing was changed: \(error.localizedDescription)")
             }
         }
+        var raced: UndoRaceOnOnePage? = nil
         if changedAnything {
             unitStep.keepsTheFrontPageTrue(
                 of: located.sectionNumber,
                 at: SectionIndexPointer.indexURL(forSection: located.sectionNumber, in: located.course)
             )
             do {
-                try await unitStep.makeTryingAgain()
+                raced = try await unitStep.makeTryingAgain(settlingARaceOnOnePage: true)
             } catch {
                 // The door writes every class of the unit or none
                 // (`undo.rule.stagedThenSwapped`): a refusal wrote nothing.
@@ -1648,7 +1649,7 @@ final class AssistToolRunner {
             }
         }
 
-        let done: String = publishing ? "published" : "unpublished"
+        let done: String = publishing ? "published" : "hidden"
         AssistToolRunner.notePagesLeftAsTheyWere(
             leftAlone.count, act: publishing ? "publishing pages" : "hiding pages",
             course: located.course.code, section: located.sectionNumber
@@ -1669,7 +1670,7 @@ final class AssistToolRunner {
         }
 
         history.record(AssistChange(
-            whatHappened: "\(done) \(located.course.configuration.unitWord) \(unit)",
+            whatHappened: "\(AssistWording.whatYouDid(publishing: publishing)) \(located.course.configuration.unitWord) \(unit)",
             courseCode: located.course.code,
             sectionNumber: located.sectionNumber,
             rebuildsThePreview: true,
@@ -1686,7 +1687,18 @@ final class AssistToolRunner {
             for: located.course, sectionNumber: located.sectionNumber
         ))
 
-        return AssistToolOutcome.wrote(said, detail: detail)
+        return telling(raced, publishes: publishing, in: AssistToolOutcome.wrote(said, detail: detail))
+    }
+
+    /// Says as well, once, that another program saved the one page published
+    /// or hidden at the same moment (#1068, ruling 223.7).
+    private func telling(
+        _ raced: UndoRaceOnOnePage?, publishes: Bool, in outcome: AssistToolOutcome
+    ) -> AssistToolOutcome {
+        guard let raced else {
+            return outcome
+        }
+        return outcome.telling(AnotherProgramChangedAPage(raced, publishes: publishes), inTheMenu: surface == .menu)
     }
 
     /// The trail line for pages whose settings were left as they were
@@ -2270,14 +2282,16 @@ final class AssistToolRunner {
         // as ONE step (`JournaledStep`). Today's history below is unchanged.
         let change: AssistChange
         var leftAlone: [String] = []
+        let raced: UndoRaceOnOnePage?
         do {
-            let applied: (change: AssistChange, leftAlone: [String]) = try await AssistPublishPlanner.apply(
+            let applied: (change: AssistChange, leftAlone: [String], raced: UndoRaceOnOnePage?) = try await AssistPublishPlanner.apply(
                 plan, forSection: sectionNumber, in: course,
                 by: undoMaker(planningAlso == nil ? (plan.publishes ? "publishPages" : "hidePages") : "publishClassForADate"),
                 planningAlso: planningAlso
             )
             change = applied.change
             leftAlone = applied.leftAlone
+            raced = applied.raced
         } catch {
             // "Nothing was changed", as before #412 and true again since U3
             // of #899: the pages are ONE step through the door, written all
@@ -2354,13 +2368,13 @@ final class AssistToolRunner {
             detail += "\n\n" + AssistToolRunner.changedTheirFiles
         }
 
-        return AssistToolOutcome.wrote(
+        return telling(raced, publishes: plan.publishes, in: AssistToolOutcome.wrote(
             AssistToolRunner.whatWasDone(
                 plan, declinedNow: declinedNow, countingOnlyThePagesNamed: countingOnlyThePagesNamed,
                 summary: summary, fromTheMenu: surface == .menu
             ),
             detail: detail
-        )
+        ))
     }
 
     /// A command that ends with "already published", or hidden, has said so
@@ -2586,8 +2600,7 @@ final class AssistToolRunner {
     /// (#1068): what was not done, that nothing was changed, and the page in
     /// the way or why, which the menu's sheet shows with Try Again. The model reads
     /// the class form, the teacher the course's own word. A step left part
-    /// way says so (`ChangeLeftPartWay`); one page by itself keeps its own
-    /// sentence (`saidWhenTheStepStopped`).
+    /// way says so (`ChangeLeftPartWay`).
     private func refusedWhenTheSaveStopped(
         _ error: Error, change: SaveThatStopped.Change, course: Course,
         nothing: String = "Nothing was changed", what: AssistWording.PartWayWhat, sectionNumber: Int
@@ -2600,11 +2613,13 @@ final class AssistToolRunner {
                 leftPartWay: saidOnTheBannerFromTheAssistant(left)
             )
         }
-        if ChangeLeftPartWay.isSomeOfItMade(error), let title = ChangeLeftPartWay.title(of: change, noun: noun),
-           let forTheModel = ChangeLeftPartWay.title(of: change, noun: .class) {
+        if ChangeLeftPartWay.isSomeOfItMade(error) {
             // The step cannot be found again to be put right: what is true.
             writesWithNoNewUndoEntry += 1
-            return AssistToolOutcome.refused(forTheModel, showingTheTeacher: title)
+            return AssistToolOutcome.refused(
+                ChangeLeftPartWay.title(of: change, noun: .class),
+                showingTheTeacher: ChangeLeftPartWay.title(of: change, noun: noun)
+            )
         }
         guard let stopped = SaveThatStopped.from(
                   error, change: change, noun: noun, course: course.displayCode, workingFolder: course.workingFolderURL
@@ -4025,7 +4040,7 @@ final class AssistToolRunner {
                 named.append("  \(page.displayTitle) — "
                              + (page.isVisibleToStudents
                                 ? "published, so the deploy would carry it."
-                                : "NOT published, so the deploy would ship without it."))
+                                : AssistWording.hiddenSoTheDeployShipsWithoutIt))
             }
             lines.append("")
             lines.append(AssistWording.theClassesThisDeployCarries())
@@ -4698,7 +4713,7 @@ final class AssistToolRunner {
         let outcome: ClassChangeOutcome
         do {
             outcome = try await ClassInsertionPlanner.apply(
-                request.plan, in: request.located.course, into: duplicateStep
+                request.plan, in: request.located.course, into: duplicateStep, forACopy: true
             )
         } catch {
             return refusedWhenTheSaveStopped(
@@ -7525,10 +7540,10 @@ final class AssistToolRunner {
                 ))
             }
 
-            var detail: String = asked.plan.description + "\n\nDone: \(outcome.message)"
-            // No preview rebuild: the page starts unpublished, so rebuilding
+            var detail: String = asked.plan.describe(noun: .class, afterwards: true) + "\n\nDone: \(outcome.message)"
+            // No preview rebuild: the page starts hidden, so rebuilding
             // would take minutes to show exactly what is on screen already.
-            detail += "\n\nThe preview was not rebuilt, because an unpublished page does not appear on the "
+            detail += "\n\nThe preview was not rebuilt, because a hidden page does not appear on the "
                     + "site. Publishing it when it is written rebuilds by itself."
             detail += "\n\n" + AssistWording.aCreatedPageCanBeTakenBack
             detail += "\n\n" + AssistToolRunner.backedUpNote

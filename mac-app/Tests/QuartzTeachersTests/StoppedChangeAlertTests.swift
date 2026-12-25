@@ -597,4 +597,103 @@ final class StoppedChangeAlertTests: XCTestCase {
         XCTAssertTrue(isReady, "Try Again did not make it ready: \(model.stage)")
         XCTAssertEqual(copiesAskedFor, 2)
     }
+
+    // MARK: - Tests: Rename of the unit word (rulings 224.3, 225.2 and 225.3)
+
+    /// The box a new word is typed in.
+    private func unitWordBox(in sheet: NSWindow) throws -> NSTextField {
+        for view in StoppedChangeAlertTests.views(in: sheet) {
+            if let field = view as? NSTextField, field.isEditable {
+                return field
+            }
+        }
+        return try XCTUnwrap(nil as NSTextField?, "no box in the Rename sheet")
+    }
+
+    /// Presses Return in the Rename sheet until its backup is asked for: the
+    /// button waits for the look over the course's pages.
+    private func pressRename(in shown: SheetHost, until isAskedFor: () -> Bool) async -> Bool {
+        return await until(shown) {
+            if isAskedFor() {
+                return true
+            }
+            if let sheet = shown.sheet, sheet.attachedSheet == nil {
+                try? pressReturn(in: sheet)
+            }
+            return isAskedFor()
+        }
+    }
+
+    /// Rename of the unit word, stopped at its backup: a message of its own
+    /// over the sheet. Escape goes back to the sheet with the word still in
+    /// its box; Rename again makes the backup afresh, and a full disk says so;
+    /// Try Again makes it afresh once more and renames.
+    ///
+    /// MUST FAIL with the sheet closed by Cancel, and with the red line back.
+    func testCancelGoesBackToTheRenameSheetWithItsWord() async throws {
+        let made: AssistFixture.Made = try made()
+        var copiesAskedFor: Int = 0
+        var renamedSentences: [String] = []
+        let page: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes/Unit 1, Day 1.md")
+        try Data("---\ntitle: Unit 1, Day 1\n---\n\nOne.\n".utf8).write(to: page)
+        let shown: SheetHost = host(UnitWordRenameSheet(
+            course: made.course,
+            onRenamed: { (sentence: String) in
+                renamedSentences.append(sentence)
+            },
+            backUp: { course, folder, occasion in
+                copiesAskedFor += 1
+                if copiesAskedFor == 1 {
+                    throw NSError(
+                        domain: NSPOSIXErrorDomain, code: Int(EIO), userInfo: [NSLocalizedDescriptionKey: "RAW-SYSTEM-WORDS"]
+                    )
+                }
+                if copiesAskedFor == 2 {
+                    throw CocoaError(.fileWriteOutOfSpace)
+                }
+                return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+            }
+        ))
+        let sheet: NSWindow = try XCTUnwrap(shown.sheet)
+        let box: NSTextField = try unitWordBox(in: sheet)
+        let hasItsWord: Bool = await until(shown) { return box.stringValue == "Unit" }
+        XCTAssertTrue(hasItsWord, "the box does not start at the present word")
+        XCTAssertTrue(sheet.makeFirstResponder(box))
+        let editor: NSTextView = try XCTUnwrap(box.currentEditor() as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText("Module", replacementRange: editor.selectedRange())
+
+        let isAskedFor: Bool = await pressRename(in: shown) { return copiesAskedFor == 1 }
+        XCTAssertTrue(isAskedFor, "Return did not rename")
+        let first: NSWindow = try await alert(over: shown, "the backup")
+        checkItSaysTheBackupStopped(first, title: "ICS3U could not be backed up, so nothing was renamed.")
+        for words in StoppedChangeAlertTests.words(in: first) + StoppedChangeAlertTests.words(in: sheet) {
+            XCTAssertFalse(words.contains("RAW-SYSTEM-WORDS"), words)
+        }
+
+        try pressEscape(in: first)
+        let hasGone: Bool = await until(shown) { return shown.sheet?.attachedSheet == nil }
+        XCTAssertTrue(hasGone, "Escape did not close the alert")
+        await shown.settle()
+        XCTAssertTrue(shown.presentation.isShown, "Cancel closed the Rename sheet as well")
+        XCTAssertIdentical(shown.sheet, sheet, "Cancel closed the Rename sheet as well")
+        XCTAssertEqual(try unitWordBox(in: sheet).stringValue, "Module", "the word typed is gone")
+        XCTAssertEqual(copiesAskedFor, 1, "Cancel was read as Try Again")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: page.path))
+
+        let isAskedForAgain: Bool = await pressRename(in: shown) { return copiesAskedFor == 2 }
+        XCTAssertTrue(isAskedForAgain, "Rename did not make the backup afresh")
+        let second: NSWindow = try await alert(over: shown, "the full disk")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: second), ["Cancel": "\u{1b}", "Try Again": "\r"])
+        let words: [String] = StoppedChangeAlertTests.words(in: second)
+        XCTAssertTrue(words.contains(UnitWordRenameWording.diskIsFullTitle), "\(words)")
+        XCTAssertTrue(words.contains(UnitWordRenameWording.diskIsFullWhatToDo), "\(words)")
+
+        try pressReturn(in: second)
+        let isRenamed: Bool = await until(shown) { return renamedSentences.count == 1 && shown.sheet == nil }
+        XCTAssertTrue(isRenamed, "Try Again did not rename")
+        XCTAssertEqual(copiesAskedFor, 3)
+        XCTAssertEqual(made.course.configuration.unitWord, "Module")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: page.path))
+    }
 }

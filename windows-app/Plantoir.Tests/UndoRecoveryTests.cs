@@ -293,13 +293,12 @@ public sealed class UndoRecoveryTests
     }
 
     /// <summary>
-    /// W7a part two, review 1, LOW 2: a kept original that recovery leaves and
-    /// names as "the hidden file" is Hidden, though the process died before
-    /// its swap could hide it (laid here without the attribute): the word is
-    /// true on that path too, and the page itself is never hidden.
+    /// A kept original beside a page that the list never recorded is another
+    /// program's version of it: recovery gives it a name the teacher can see
+    /// (#1068, ruling 223.9), and neither file is hidden.
     /// </summary>
     [Fact]
-    public void AKeptOriginalRecoveryLeavesAndNamesIsHiddenAndThePageIsNot()
+    public void AVersionOfAPageRecoveryFindsIsNamedToBeSeen()
     {
         using UndoScribe scribe = Scribe();
         scribe.WritePage("A", First, Old(First));
@@ -312,11 +311,17 @@ public sealed class UndoRecoveryTests
 
         scribe.Door().Recover();
 
-        Assert.True(File.Exists(kept), "a kept original that is the only copy of what it holds was removed");
+        Assert.False(File.Exists(kept), "another program's version is left under a hidden name");
+        string page = scribe.FullPath("A", First);
+        string seen = Path.Combine(Path.GetDirectoryName(page)!, Path.GetFileNameWithoutExtension(page) + " (kept by Undo).md");
+        Assert.Equal("What the teacher wrote, which the list never recorded.\n", File.ReadAllText(seen));
         lock (scribe.TrailLines)
-            Assert.Contains(scribe.TrailLines, line => line.Event == Plantoir.Core.Scripting.ActivityTrail.Event.UndoKeptWhatAPageHeld
-                                                       && line.Words.Contains(Path.GetFileName(kept), StringComparison.Ordinal));
-        Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.Hidden), "a kept original named as the hidden file is not Hidden");
+        {
+            Assert.Contains(scribe.TrailLines, line => line.Event == Plantoir.Core.Scripting.ActivityTrail.Event.UndoKeptAPageUnderAVisibleName
+                                                       && line.Words.Contains(Path.GetFileName(seen), StringComparison.Ordinal));
+            Assert.DoesNotContain(scribe.TrailLines, line => line.Event == Plantoir.Core.Scripting.ActivityTrail.Event.UndoKeptWhatAPageHeld);
+        }
+        Assert.False(File.GetAttributes(seen).HasFlag(FileAttributes.Hidden), "File Explorer would not show the kept page");
         Assert.False(File.GetAttributes(scribe.FullPath("A", First)).HasFlag(FileAttributes.Hidden), "the page was hidden");
     }
 
