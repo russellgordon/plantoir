@@ -51,8 +51,9 @@ public static class SectionIndex
         foreach (string page in classPages)
         {
             string full = Path.GetFullPath(page);
-            string text;
-            try { text = File.ReadAllText(page); } catch { continue; }
+            string? text;
+            try { text = PageToRewrite.TextAt(page); } catch { continue; }
+            if (text is null) continue; // not UTF-8 (#1187)
 
             bool draft = overrides is not null && overrides.TryGetValue(full, out bool wanted)
                 ? wanted

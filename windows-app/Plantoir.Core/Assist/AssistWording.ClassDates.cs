@@ -132,6 +132,32 @@ public static class ClassDatesDialogWords
         AssistWording.ClassDatesTooFarFromToday(impossible.Select(DateText.Iso).ToList(), course.Code, section.ToString(),
                                                 course.Configuration.ClassNoun);
 
+    /// <summary>What the assistant says when a teacher offers revised dates, before the question its dates card stands under.</summary>
+    public static string DatesAreOpenForEditing(string code, int number) =>
+        $"Here you are — the dates for {code} Section {number} are open for editing. ";
+
+    /// <summary>
+    /// The line in Class Dates that says why it is asked for, when the dialog
+    /// is opened from the assistant's Add Dates… button (#1192, ruling 225.4;
+    /// the mac's <c>askForTheTimetable(because:)</c>): told from
+    /// <paramref name="asked"/>, the line the card stands under. Empty when no
+    /// command needed the dates (the teacher asked what is on file).
+    /// </summary>
+    public static string ReasonFor(string asked, Course course, int section)
+    {
+        ClassNoun noun = course.Configuration.ClassNoun;
+        bool meeting = noun == ClassNoun.Meeting;
+        string number = section.ToString();
+        if (asked.Contains(AssistWording.CannotReDateWithoutDates(course.Code, section, noun), StringComparison.Ordinal))
+            return meeting ? AssistWording.DatesToReDateForAMeeting : AssistWording.DatesToReDate;
+        if (asked.Contains(AssistWording.CannotDateANewClassWithoutDates(course.Code, section, noun), StringComparison.Ordinal)
+            || asked.Contains(AssistWording.CannotDateNewClassesUntilAsked(course.Code, section), StringComparison.Ordinal))
+            return meeting ? AssistWording.DatesForTheNextPageForAMeeting : AssistWording.DatesForTheNextPage;
+        if (asked.Contains(DatesAreOpenForEditing(course.Code, section), StringComparison.Ordinal))
+            return meeting ? AssistWording.DatesToReplaceForAMeeting(course.Code, number) : AssistWording.DatesToReplace(course.Code, number);
+        return "";
+    }
+
     /// <summary>The assistant's dates card, after the dialog or Not Now (#1027 review 2, low 3), in the course's noun.</summary>
     public static string CouldNotOpen(Course course) =>
         $"Could not open the {(course.Configuration.ClassNoun == ClassNoun.Meeting ? "meeting" : "class")} dates dialog.";

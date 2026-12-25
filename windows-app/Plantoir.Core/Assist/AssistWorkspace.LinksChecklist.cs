@@ -181,7 +181,7 @@ public sealed partial class AssistWorkspace
     {
         var course = Course(offer.Course);
         int section = Section(course, offer.Section);
-        var pages = PlaceIndex(course);
+        var pages = PagesTheRowsMayPublish(course, offer.Rows);
 
         var kept = offer.Rows.Where(r => pages.TryGetValue(LinksChecklist.Key(r.Place), out var path) && !IsVisible(path, section))
                               .ToList();
@@ -417,7 +417,7 @@ public sealed partial class AssistWorkspace
 
     private LinksChecklistPublished PlanThePages(LinksChecklistSheet sheet, Course course, int section, UndoActionStep step)
     {
-        var pages = PlaceIndex(course);
+        var pages = PagesTheRowsMayPublish(course, sheet.Rows);
         var going = sheet.Going;
         var coming = sheet.ComingWith;
         var changedSince = new List<string>();
@@ -475,7 +475,7 @@ public sealed partial class AssistWorkspace
             foreach (var cls in stillHiddenClasses)
             {
                 string start = Path.GetFullPath(pages[LinksChecklist.Key(cls.Place)]);
-                if (PageFrontmatter.CreatedOn(step.ReadText(start), section, true) is not { } classDay) continue;
+                if (step.ReadTextIfUtf8(start) is not { } classText || PageFrontmatter.CreatedOn(classText, section, true) is not { } classDay) continue;
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { start };
                 var queue = new Queue<string>(new[] { start });
                 while (queue.Count > 0)
@@ -498,7 +498,7 @@ public sealed partial class AssistWorkspace
             if (!Hidden(key)) continue;   // made visible or gone since: dropped, not written again
             string full = Path.GetFullPath(pages[key]);
             if (brought.Contains(full)) continue;   // a ticked class brings it: the CLASS's date wins
-            var planned = Plan(course, section, full, draft: false, viaLink: false);
+            if (Plan(course, section, full, draft: false, viaLink: false) is not { } planned) continue;
             string text = step.ReadText(full);
             var (updated, edit) = PageFrontmatter.SetDraft(text, planned.FrontmatterKey, false, section);
             // Declined: not even the date is written — a hidden page with a new date is no publish.
@@ -808,6 +808,22 @@ public sealed partial class AssistWorkspace
             .GroupBy(path => LinksChecklist.Key(PlaceOf(course, Relative(path))), StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
+    /// <summary>
+    /// <see cref="PlaceIndex"/> without a row's page that is not UTF-8, which
+    /// the sheet could never publish: the row is taken as one whose page has
+    /// gone (#1187, the mac's <c>LinksChecklistPublisher.pagesByPlace</c>).
+    /// </summary>
+    private Dictionary<string, string> PagesTheRowsMayPublish(Course course, IEnumerable<LinksChecklistRow> rows)
+    {
+        var pages = PlaceIndex(course);
+        foreach (var row in rows)
+        {
+            string key = LinksChecklist.Key(row.Place);
+            if (pages.TryGetValue(key, out string? path) && !CanBeChanged(path)) pages.Remove(key);
+        }
+        return pages;
+    }
+
     private string PlaceOf(Course course, string relativeToFolder)
     {
         string full = PagePaths.ResolveInside(_folder, relativeToFolder);
@@ -824,7 +840,7 @@ public sealed partial class AssistWorkspace
     /// <summary><see cref="IsVisible"/>, the page read as <paramref name="step"/> will leave it.</summary>
     private static bool IsVisibleThrough(UndoActionStep step, string path, int section)
     {
-        try { return PageFrontmatter.Visibility(step.ReadText(path), section) == PageVisibility.Visible; }
+        try { return step.ReadTextIfUtf8(path) is { } text && PageFrontmatter.Visibility(text, section) == PageVisibility.Visible; }
         catch { return false; }
     }
 

@@ -867,7 +867,8 @@ public sealed partial class AssistWindow : Window
                 // Either noun's question offers the sheet: a club's teacher copy
                 // asks for meeting dates (#1027 round 4).
                 if (line.Text.Contains(AssistWording.MayIAskForYourDates)
-                    || line.Text.Contains(AssistWording.MayIAskForYourDatesForAMeeting)) ShowDatesOffer();
+                    || line.Text.Contains(AssistWording.MayIAskForYourDatesForAMeeting))
+                    ShowDatesOffer(ClassDatesDialogWords.ReasonFor(line.Text, _course, _section));
             }
         }
         catch (OperationCanceledException) { /* the window is closing */ }
@@ -1178,7 +1179,8 @@ public sealed partial class AssistWindow : Window
     /// with Add Dates… (opens SectionScheduleDialog; "Enter Class Dates" until #987) and Not Now buttons, title case
     /// and on the trailing end (#491 item 9), the commit button first as Windows orders them.
     /// </summary>
-    private void ShowDatesOffer()
+    /// <param name="reason">Why the dates are needed, which Class Dates then says (#1192).</param>
+    private void ShowDatesOffer(string reason)
     {
         var box = new StackPanel { Spacing = 10, Margin = new Thickness(0, 4, 0, 4) };
 
@@ -1225,7 +1227,7 @@ public sealed partial class AssistWindow : Window
                 Say("Assistant", ClassDatesDialogWords.CouldNotOpen(_course));
                 return;
             }
-            var dialog = new SectionScheduleDialog(_folder, _course, _section, hwnd)
+            var dialog = new SectionScheduleDialog(_folder, _course, _section, hwnd, reason)
             {
                 XamlRoot = xamlRoot,
             };

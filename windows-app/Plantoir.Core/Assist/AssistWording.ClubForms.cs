@@ -116,6 +116,10 @@ public static partial class AssistWording
     public static string CannotDateANewClassWithoutDatesForAMeeting(string code, int number) =>
         CannotDateANewClassWithoutDates(code, number, ClassNoun.Meeting);
 
+    /// <summary><c>add_classes</c> with no dates, as the model reads it (#267); a club's teacher reads <see cref="CannotDateANewClassWithoutDatesForAMeeting"/>.</summary>
+    internal static string CannotDateNewClassesUntilAsked(string code, int number) =>
+        $"I don’t know when {code} Section {number} meets, so I can’t date new classes. {MayIAskForYourDates}";
+
     public static string CannotReDateWithoutDates(string code, int number, ClassNoun noun = ClassNoun.Class) =>
         $"I don’t know when {code} Section {number} meets, so I can’t re-date it. " + Ask(noun);
     public static string CannotReDateWithoutDatesForAMeeting(string code, int number) =>

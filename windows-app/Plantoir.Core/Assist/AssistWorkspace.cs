@@ -441,8 +441,9 @@ public sealed partial class AssistWorkspace
         protectedPaths.Add(Path.GetFullPath(keyLinks));
         try
         {
+            if (ReadPlanned(keyLinks) is not { } keyLinksText) return protectedPaths;
             var resolutions = WikiLinks.Resolve(
-                WikiLinks.PageLinks(ReadPlanned(keyLinks)), course.DirectoryPath, sectionNumber, keyLinks);
+                WikiLinks.PageLinks(keyLinksText), course.DirectoryPath, sectionNumber, keyLinks);
             foreach (var resolution in resolutions)
                 if (resolution.Outcome == LinkOutcome.Resolved)
                     protectedPaths.Add(Path.GetFullPath(resolution.Path!));
@@ -495,11 +496,12 @@ public sealed partial class AssistWorkspace
         string keyLinks = Path.Combine(course.SectionDirectory(section), KeyLinksFileName);
         if (File.Exists(keyLinks))
         {
-            reference.Add(Path.GetFullPath(keyLinks));
             try
             {
+                if (ReadPlanned(keyLinks) is not { } keyLinksText) return reference;
+                reference.Add(Path.GetFullPath(keyLinks));
                 foreach (var resolution in WikiLinks.Resolve(
-                             WikiLinks.PageLinks(ReadPlanned(keyLinks)), course.DirectoryPath, section, keyLinks))
+                             WikiLinks.PageLinks(keyLinksText), course.DirectoryPath, section, keyLinks))
                     if (resolution.Outcome == LinkOutcome.Resolved && !LinkGraph.IsLandingPage(resolution.Path!)
                         && !IsCurriculum(course.DirectoryPath, Path.GetFullPath(resolution.Path!), declared))
                         reference.Add(Path.GetFullPath(resolution.Path!));
@@ -516,7 +518,7 @@ public sealed partial class AssistWorkspace
         var dates = new List<PlannedDate>();
         foreach (string page in reference.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
-            if (DateOf(course, section, page) == firstDay) continue;
+            if (!CanBeChanged(page) || DateOf(course, section, page) == firstDay) continue;
             bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, page);
             dates.Add(new PlannedDate(
                 Title: Path.GetFileNameWithoutExtension(page),
@@ -529,7 +531,32 @@ public sealed partial class AssistWorkspace
         return dates;
     }
 
+    /// <summary>
+    /// Whether a plan may name the page at all: one that is not UTF-8 is left
+    /// out of every plan and the rest is done (#1187, the mac's
+    /// <c>AssistSectionGraph.read</c>). A page the system will not give now is
+    /// not judged here.
+    /// </summary>
+    private static bool CanBeChanged(string pagePath)
+    {
+        try { return PageToRewrite.TextAt(pagePath) is not null; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return true; }
+    }
+
+    /// <summary>The day the page carries; null when it has none or is not UTF-8, as on the mac (<c>ClassPages.summary</c>).</summary>
     public static DateOnly? DateOf(Course course, int sectionNumber, string pagePath)
+    {
+        bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, pagePath);
+        try { return PageToRewrite.TextAt(pagePath) is { } text ? PageFrontmatter.CreatedOn(text, sectionNumber, sectionLocal) : null; }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// The day a class page holds, only to be looked at: a page that is not
+    /// UTF-8 is left out of a plan but is still taught on its day, so nothing
+    /// else may be given it (#1187). <see cref="DateOf"/> gives null for one.
+    /// </summary>
+    private static DateOnly? DayHeldBy(Course course, int sectionNumber, string pagePath)
     {
         bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, pagePath);
         try { return PageFrontmatter.CreatedOn(File.ReadAllText(pagePath), sectionNumber, sectionLocal); }
@@ -782,9 +809,14 @@ public sealed partial class AssistWorkspace
         var pagesByTitle = new Dictionary<string, PlannedPage>(StringComparer.OrdinalIgnoreCase);
         var pagesByPath = new Dictionary<string, PlannedPage>(StringComparer.OrdinalIgnoreCase);
 
+        var leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // paths
         foreach (string p in allMarkdown)
         {
-            var planned = Plan(course, section, p, isDraft, viaLink: false);
+            if (Plan(course, section, p, isDraft, viaLink: false) is not { } planned)
+            {
+                leftOut.Add(Relative(p));
+                continue;
+            }
             pagesList.Add(planned);
             pagesByPath[planned.RelativePath] = planned;
             if (!pagesByTitle.ContainsKey(planned.Title))
@@ -811,7 +843,7 @@ public sealed partial class AssistWorkspace
         foreach (var page in pagesList)
         {
             string fullPath = PagePaths.ResolveInside(_folder, page.RelativePath);
-            string text = ReadPlanned(fullPath);
+            if (ReadPlanned(fullPath) is not { } text) continue;
             var targets = new List<string>();
             foreach (var resolution in WikiLinks.Resolve(WikiLinks.PageLinks(text), course.DirectoryPath, section, fullPath))
             {
@@ -883,19 +915,21 @@ public sealed partial class AssistWorkspace
             PlannedPage? byPath = null;
             if (bare.Contains('/') || bare.Contains('\\'))
             {
+                bool isLeftOut = false;
                 foreach (string root in new[] { _folder, course.DirectoryPath })
                 {
                     try
                     {
                         string rel = Relative(Path.GetFullPath(Path.Combine(root, bare.Replace('\\', '/') + ".md")));
                         if (pagesByPath.TryGetValue(rel, out byPath)) break;
+                        isLeftOut |= leftOut.Contains(rel);
                     }
                     catch { }
                 }
                 // A place inside a folder Undo kept names no page (#1068,
                 // keptByUndoOffTheWebsite.askedForByName): never the ordinary
-                // page of the same name.
-                if (byPath is null && NamesAPlaceKeptByUndo(course, bare))
+                // page of the same name. Nor does a page that is not UTF-8 (#1187).
+                if (byPath is null && (isLeftOut || NamesAPlaceKeptByUndo(course, bare)))
                 {
                     unknownNames.Add(wanted);
                     continue;
@@ -1279,8 +1313,8 @@ public sealed partial class AssistWorkspace
     {
         try
         {
-            string text = ReadPlanned(PagePaths.ResolveInside(_folder, relativePath));
-            return PageFrontmatter.SetDraft(text, key, draft, section).Edit.NoRoomForAKey;
+            return ReadPlanned(PagePaths.ResolveInside(_folder, relativePath)) is { } text
+                && PageFrontmatter.SetDraft(text, key, draft, section).Edit.NoRoomForAKey;
         }
         catch { return false; }
     }
@@ -1365,8 +1399,9 @@ public sealed partial class AssistWorkspace
     private List<string> Links(Course course, int section, string page, List<string> problems)
     {
         var found = new List<string>();
-        string text;
+        string? text;
         try { text = ReadPlanned(page); } catch { return found; }
+        if (text is null) return found;
 
         foreach (var resolution in WikiLinks.Resolve(
                      WikiLinks.PageLinks(text), course.DirectoryPath, section, page))
@@ -1488,7 +1523,8 @@ public sealed partial class AssistWorkspace
             bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, target);
             try
             {
-                var visibility = PageFrontmatter.Visibility(ReadPlanned(target), section);
+                if (ReadPlanned(target) is not { } targetText) continue;
+                var visibility = PageFrontmatter.Visibility(targetText, section);
                 if (visibility is PageVisibility.Visible or PageVisibility.SaysNothing) continue;
             }
             catch { }
@@ -1541,9 +1577,10 @@ public sealed partial class AssistWorkspace
         if (newest is null) return null;   // nothing published: leave the front page alone
 
         string indexPath = SectionIndex.PathFor(course, section);
-        string indexText;
+        string? indexText;
         try { indexText = ReadPlanned(indexPath); }
         catch { return null; }
+        if (indexText is null) return null;
 
         var pointer = PointerFor(course, section, newest);
         DateOnly toDate = DateOf(course, section, newest) ?? default;
@@ -1590,7 +1627,7 @@ public sealed partial class AssistWorkspace
                 // "Hidden" is the question here, and the file answers the
                 // opposite one, so it has to be read in draft terms. REPORTING,
                 // so a flag this app will not read collapses to visible.
-                return PageFrontmatter.StoredDraft(ReadPlanned(full), section) ?? false;
+                return ReadPlanned(full) is { } text && (PageFrontmatter.StoredDraft(text, section) ?? false);
             }
             catch { return false; }
         });
@@ -1607,7 +1644,7 @@ public sealed partial class AssistWorkspace
                 // "Hidden" is the question here, and the file answers the
                 // opposite one, so it has to be read in draft terms. REPORTING,
                 // so a flag this app will not read collapses to visible.
-                return PageFrontmatter.StoredDraft(ReadPlanned(path), section) ?? false;
+                return ReadPlanned(path) is { } text && (PageFrontmatter.StoredDraft(text, section) ?? false);
             }
             catch { return false; }
         }
@@ -1626,11 +1663,12 @@ public sealed partial class AssistWorkspace
             PathWithinSection(course, section, pagePath),
             ClassFolderRule.Names(course.Configuration.ClassFolder, course.Configuration.PerSectionFolders));
 
-    private PlannedPage Plan(Course course, int section, string pagePath, bool draft, bool viaLink)
+    /// <summary>The page as a plan shows it; null for one that is not UTF-8, which no plan changes (#1187).</summary>
+    private PlannedPage? Plan(Course course, int section, string pagePath, bool draft, bool viaLink)
     {
         bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, pagePath);
         string key = PageFrontmatter.PublishKeyFor(section, sectionLocal);
-        string text = ReadPlanned(pagePath);
+        if (ReadPlanned(pagePath) is not { } text) return null;
         bool isFolderIndex = Path.GetFileName(pagePath).Equals("index.md", StringComparison.OrdinalIgnoreCase);
         bool isClassPage = IsAClassPage(course, section, pagePath);
         // Read the way the BUILT SITE reads it, which is all four keys in build
@@ -2373,7 +2411,7 @@ public sealed partial class AssistWorkspace
         var unitPages = new List<PlannedPage>();
         foreach (var p in allMarkdown)
         {
-            var planned = Plan(course, section, p, draft: !publishing, viaLink: false);
+            if (Plan(course, section, p, draft: !publishing, viaLink: false) is not { } planned) continue;
             if (planned.IsClassPage && course.Configuration.Naming.Parse(planned.Title) is { } ud && ud.Unit == unit)
             {
                 unitPages.Add(planned);
@@ -2494,7 +2532,7 @@ public sealed partial class AssistWorkspace
         var unitPages = new List<PlannedPage>();
         foreach (var p in allMarkdown)
         {
-            var planned = Plan(course, section, p, draft: !publishing, viaLink: false);
+            if (Plan(course, section, p, draft: !publishing, viaLink: false) is not { } planned) continue;
             if (planned.IsClassPage && course.Configuration.Naming.Parse(planned.Title) is { Unit: var u } && u == unit)
             {
                 unitPages.Add(planned);
@@ -2710,7 +2748,8 @@ public sealed partial class AssistWorkspace
         try
         {
             string path = PagePaths.ResolveInside(_folder, index.RelativePath);
-            string text = File.ReadAllText(path);
+            // Not UTF-8: left as it is, as the mac's repoint leaves it (#1187).
+            if (PageToRewrite.TextAt(path) is not { } text) return;
             if (index.Pointer is null
                 || SectionIndex.PointedAndDated(text, index.Pointer, index.ToDate, tail) is not { } withDate) return;
             Save(path, withDate);
@@ -3021,6 +3060,10 @@ public sealed partial class AssistWorkspace
         {
             var (path, meeting) = chosen[i];
             bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, path);
+            // Not UTF-8: left out, and its place in the count is kept, so the
+            // classes after it get the days that are theirs (#1187, the mac's
+            // SectionReDatePlanner.plan).
+            if (!CanBeChanged(PagePaths.ResolveInside(_folder, path))) continue;
             bool isOverflow = i >= days.Count;
             bool isVisible = false;
             try
@@ -3052,10 +3095,11 @@ public sealed partial class AssistWorkspace
         var materials = brought.Select(each => each.Page).ToList();
 
         // The first day of class is the earliest class's day — a section does
-        // not span semesters, so there is exactly one.
-        var reference = taught.Count > 0
-            ? ReferenceDates(course, section, yearRound, taught[0].Day)
-            : new List<PlannedDate>();
+        // not span semesters, so there is exactly one. A class left out of the
+        // plan is still taught on its day.
+        DateOnly firstTaught = chosen.Min(each => each.Meeting.Date);
+        if (taught.Count > 0 && taught[0].Day < firstTaught) firstTaught = taught[0].Day;
+        var reference = ReferenceDates(course, section, yearRound, firstTaught);
 
         var moves = new List<ReDateMove>();
         foreach (var d in dates.Where(d => d.WillChange))
@@ -3065,8 +3109,8 @@ public sealed partial class AssistWorkspace
         foreach (var r in reference.Where(r => r.WillChange))
             moves.Add(new ReDateMove(r.Title, r.RelativePath, r.Current, r.New, ReDateReason.YearRound));
 
-        var firstDay = dates.Count > 0 ? dates[0].New : default;
-        var lastDay = dates.Count > 0 ? dates[^1].New : default;
+        var firstDay = chosen[0].Meeting.Date;
+        var lastDay = chosen[^1].Meeting.Date;
         int spareDates = Math.Max(0, days.Count - chosen.Count);
 
         return new ReDatePlan
@@ -3084,7 +3128,7 @@ public sealed partial class AssistWorkspace
             Moves = moves,
             FirstDay = firstDay,
             LastDay = lastDay,
-            ClassCount = dates.Count,
+            ClassCount = chosen.Count,
             SpareDates = spareDates,
             // Every date this plan would set, including the year-round pages —
             // auditing without them warns about pages the same plan is about
@@ -3122,7 +3166,7 @@ public sealed partial class AssistWorkspace
         foreach (var each in numbered)
         {
             string full = Path.GetFullPath(each.Path);
-            if (named.Contains(full) || DateOf(course, section, full) is not { } day || day < firstMeeting) continue;
+            if (named.Contains(full) || DayHeldBy(course, section, full) is not { } day || day < firstMeeting) continue;
             classes.Add(new TaughtClass(full, Path.GetFileNameWithoutExtension(full), day, InTheCall: false));
         }
         return classes.OrderBy(each => each.Day).ToList();
@@ -3241,7 +3285,8 @@ public sealed partial class AssistWorkspace
             string key = PageFrontmatter.CreatedKeyFor(section, sectionLocal);
             try
             {
-                string? raw = PageFrontmatter.StoredText(ReadPlanned(path), key);
+                if (ReadPlanned(path) is not { } text) continue;
+                string? raw = PageFrontmatter.StoredText(text, key);
                 if (raw is { Length: > 10 }) return raw[10..];
             }
             catch { }
@@ -4791,7 +4836,8 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
         string path = Page(course, section, page);
-        string text = File.ReadAllText(path);
+        if (PageToRewrite.TextAt(path) is not { } text)
+            throw new AssistRefusal(UnreadablePage(Path.GetFileNameWithoutExtension(path)));
 
         var known = CurriculumExpectations(course, section)
             .ToDictionary(e => e.Code, StringComparer.OrdinalIgnoreCase);
@@ -5250,9 +5296,11 @@ public sealed partial class AssistWorkspace
         // Every page, as RewriteLinks walks them.
         foreach (string path in PagePaths.MarkdownPages(course.DirectoryPath, section))
         {
-            string text;
-            try { text = File.ReadAllText(path); }
+            string? text;
+            try { text = PageToRewrite.TextAt(path); }
             catch { continue; }
+            // Not UTF-8: RewriteLinks leaves it as it is, so its links are not counted (#1187).
+            if (text is null) continue;
 
             // The shared rewriter's own count (#339, #318): a link inside code
             // or a comment is not counted, and an escaped pipe is a link.
@@ -5401,7 +5449,7 @@ public sealed partial class AssistWorkspace
             // Taken (a page of the teacher's own, made after the plan was
             // shown): never written over, and named.
             if (step.Exists(rename.ToPath)) { notFinished.Add(rename.From); notRenamed++; continue; }
-            // Not to be read (another program holds it): it keeps its name, and is named.
+            // Not to be read (another program holds it, or it is not UTF-8): it keeps its name, and is named.
             if (TextIfItCanBeRead(step, rename.FromPath) is not { } text) { notFinished.Add(rename.From); notRenamed++; continue; }
             step.Write(rename.ToPath, PageFrontmatter.SetTitle(text, rename.To));
             step.Remove(rename.FromPath, nowAt: rename.ToPath);
@@ -5885,9 +5933,15 @@ public sealed partial class AssistWorkspace
         // what the pages SAY, rather than counting from the start of the year,
         // means a course that has already been re-dated or reshuffled still
         // gets the right answer.
+        // A unit course counts its pages on the mac, so one that is not UTF-8
+        // holds its day too; a numbered course goes after the latest page with
+        // a date, and the mac reads none from such a page (#1187).
         var taken = new HashSet<DateOnly>();
         foreach (string page in existing)
-            if (DateOf(course, section, page) is { } date) taken.Add(date);
+        {
+            DateOnly? day = naming.IsNumbered ? DateOf(course, section, page) : DayHeldBy(course, section, page);
+            if (day is { } date) taken.Add(date);
+        }
 
         var free = remembered.Dates.Where(date => !taken.Contains(date)).ToList();
 
@@ -6262,7 +6316,7 @@ public sealed partial class AssistWorkspace
     /// window offers the sheet for too (#1027 round 4).
     /// </summary>
     private static AssistRefusal NoDatesToAddClassesTo(Course course, int section) =>
-        new($"I don’t know when {course.Code} Section {section} meets, so I can’t date new classes. {AssistWording.MayIAskForYourDates}",
+        new(AssistWording.CannotDateNewClassesUntilAsked(course.Code, section),
             course.Configuration.ClassNoun == ClassNoun.Meeting
                 ? AssistWording.CannotDateANewClassWithoutDatesForAMeeting(course.Code, section)
                 : null);
@@ -6506,9 +6560,9 @@ public sealed partial class AssistWorkspace
         set => _planningThroughHere.Value = value;
     }
 
-    /// <summary>A page's text for a planner: through the step being planned, else the disk's.</summary>
-    private string ReadPlanned(string path) =>
-        PlanningThrough is { } step ? step.ReadText(path) : File.ReadAllText(path);
+    /// <summary>A page's text for a planner: through the step being planned, else the disk's; null when it is not UTF-8, so the plan leaves the page out (#1187, the mac's <c>JournaledStep.textAsPlanned</c>).</summary>
+    private string? ReadPlanned(string path) =>
+        PlanningThrough is { } step ? step.ReadTextIfUtf8(path) : PageToRewrite.TextAt(path);
 
     /// <summary>The list a step goes to: a test's own; none in the app, where each step goes to this workspace's working folder's own list (#949 W1).</summary>
     internal UndoForThisProcess? UndoList { get; init; }
