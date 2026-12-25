@@ -21,6 +21,13 @@ What it does and where is in `documentation/09-mac-app.md`, after "the deploy wa
 
 The message after the deploy (`SectionDeployRun.keepTheFrontPage` and all it needed) is gone, with its six tests.
 
+## After the review (2026-12-25, clean at 2518958b3)
+
+- **L-M2.** The window closed with only the question up is a Cancel, told as the window closes. `ToldWhenItsSheetGoes` asks the sheet for its parent when a window closes; before, it learned the parent only once the sheet moved to another step.
+- **L-M4.** A window closed while the hide, or the look after it, is at work is answered at the end of that work (`answeringOnceItIsOver`), so Deploy stays grey in the section's other windows until the pages have settled. Closed while Finish itself works it is still answered at once: a deploy waits for Finish by itself (`CourseActivity.untilNoUndoMoveMeets`).
+- **L-M3.** A page another program saved during the hide is told once the sheet has gone, however the deploy ended. Not when the window closed.
+- **L-M1, not built.** A class seen again after Finish or Try Again still ends the deploy in silence. The contract has no sentence that is true there: what the hide said is that the class is hidden, and "The classes you unticked were not hidden. Nothing was changed." says that nothing was changed. The words are the owner's.
+
 ## Proof (2026-12-25, this Mac, Debug, four classes)
 
 Run 1: 114 tests, 2 failed, both faults of the new tests. Run 2: 115 tests with 0 failures. Run 3: rows 5, 6, 8, 9 and 11 to 16 of `vm-tools/guest/1068-e-mac-mustfail.json` broken together, each red on its named test. The tests were not run before the product code was in. Rows 1 to 4, 7 and 10, `StoppedChangeAlertTests` and the whole suite are not run, and no built app was driven by hand.
