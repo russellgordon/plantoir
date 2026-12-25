@@ -36,7 +36,8 @@ public sealed class CurriculumConnectionsChoice
     /// <summary>
     /// False while the course is busy: a preview, a deploy, a change being
     /// made, here or in another program. The buttons are then greyed. Asked
-    /// again on <see cref="Changed"/> and on <see cref="CourseActivity"/>'s events.
+    /// again on <see cref="Changed"/>, on <see cref="CourseActivity"/>'s events
+    /// and on the lease watcher's (another program's work).
     /// </summary>
     public bool MayChoose => _beingMade is null
         && HowITeachSettingsRow.WorkingFolderOf(_course.DirectoryPath) is { } workingFolder

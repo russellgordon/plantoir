@@ -121,10 +121,10 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         Assert.Equal(text, File.ReadAllText(FileOf("Tasks/Testing Conductivity.md")));
     }
 
-    private CurriculumConnectionsChoice Choice(Course course, Func<Task>? whenTheSettingsAreWritten = null) =>
+    private CurriculumConnectionsChoice Choice(Course course, Func<Task>? whenTheSettingsAreWritten = null, SavePatience? patience = null) =>
         new(course, whenTheSettingsAreWritten ?? (() => Task.CompletedTask))
         {
-            Lists = _lists, Patience = EverythingStaysInUse.Brief, Programs = new Says(Program),
+            Lists = _lists, Patience = patience ?? EverythingStaysInUse.Brief, Programs = new Says(Program),
         };
 
     /// <summary>The lists of changes outside Undo on the disk now.</summary>
@@ -293,32 +293,113 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
     }
 
+    /// <summary>What <paramref name="inUse"/> does, with <paramref name="asOneIsPutBack"/> called each time something left part way begins to be put back.</summary>
+    private static UndoSeams Watching(EverythingStaysInUse inUse, Action asOneIsPutBack) => new()
+    {
+        BeforeEachSwap = inUse.Seams.BeforeEachSwap, RenameAnswers = inUse.Seams.RenameAnswers, PutBackFailsAt = inUse.Seams.PutBackFailsAt,
+        StopsHere = (point, _) =>
+        {
+            if (point == "afterRecoveryTidied") asOneIsPutBack();
+            return false;
+        },
+    };
+
     /// <summary>
-    /// A page that could not be put back either: the change is thrown, for
-    /// its title is not ruled (<c>owed</c>, <c>aChangeLeftPartWay</c>). While
-    /// that page is still held the next press names it; once it is let go the
-    /// press puts the course back first, then changes all of it.
+    /// A page that could not be put back either: the course is half changed,
+    /// so nothing says "Nothing was changed." and the change is thrown, with
+    /// the page in the way (<c>owed</c>, <c>aChangeLeftPartWay</c>), at this
+    /// press and at the next. A press during which the page is let go puts the
+    /// course back first, then changes all of it.
     /// </summary>
     [Fact]
-    public async Task AChangeLeftPartWayIsThrownAndTheNextPressNamesThePageThenChangesEverything()
+    public async Task AChangeThatCannotBePutBackIsThrownNamingThePageUntilItIsLetGo()
     {
         Course course = AnOrdinaryCourse();
         CurriculumConnectionsChoice choice = Choice(course);
         using var inUse = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
         _lists.OutsideUndo.Seams = inUse.Seams;
-        await Assert.ThrowsAsync<UndoStepLeftPartWayException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
-        _lists.OutsideUndo.Seams = null;
-        Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
+        for (int press = 1; press <= 2; press++)
+        {
+            var stopped = await Assert.ThrowsAsync<ChangeOutsideUndoNotPutBackException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
+            Assert.Equal(FileOf("Concepts/Loops.md"), stopped.WhatIsInTheWay, ignoreCase: true);
+            Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
+            Assert.Equal(Folded, File.ReadAllText(FileOf("Concepts/Loops.md")));
+            Assert.Null(SettingOnDisk);
+            Assert.Single(ChangesLeft());
+        }
+
+        // Asked again by itself: held at this press's first try, let go at its second.
+        int tries = 0;
+        _lists.OutsideUndo.Seams = Watching(inUse, () => { if (++tries == 2) inUse.LetGo(); });
+        CurriculumConnectionsChoice patient = Choice(course, patience: new SavePatience(TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(10)));
+        Assert.Null(await patient.ChooseAsync(CurriculumConnectionForm.Folded));
+        Assert.Equal(2, tries);
+        AssertPagesAre(Folded);
+        Assert.Equal("folded", SettingOnDisk);
+        Assert.Empty(ChangesLeft());
+    }
+
+    /// <summary>What a try left part way is put back only while the course is held, so no preview or deploy begins on a course being put back.</summary>
+    [Fact]
+    public async Task WhatATryLeftPartWayIsPutBackWithTheCourseHeld()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        var wasHeld = new List<bool>();
+        _lists.OutsideUndo.Seams = Watching(inUse, () =>
+        {
+            wasHeld.Add(CourseActivity.CourseIsChangingOutsideUndo(_folder, Code));
+            // The first is the stopped try's own; the second is the next try's.
+            if (wasHeld.Count == 2) inUse.LetGo();
+        });
+        Assert.Null(await choice.ChooseAsync(CurriculumConnectionForm.Folded));
+        Assert.Equal(new[] { true, true }, wasHeld);
+        AssertPagesAre(Folded);
+        Assert.Equal("folded", SettingOnDisk);
+        Assert.Empty(ChangesLeft());
+    }
+
+    // ---- Tests: on the disk --------------------------------------------------------------
+
+    /// <summary>A page with a byte-order mark and one with Windows line ends keep them on the disk, folded and listed in full again to the byte.</summary>
+    [Fact]
+    public async Task AByteOrderMarkAndWindowsLineEndsAreKeptOnTheDisk()
+    {
+        static byte[] Marked(string text) => [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(text)];
+        static byte[] Windows(string text) => Encoding.UTF8.GetBytes(text.Replace("\n", "\r\n"));
+        Course course = ACourse("Folder", new Dictionary<string, byte[]>
+        {
+            ["Concepts/Loops.md"] = Marked(Listed), ["Tasks/Testing Conductivity.md"] = Windows(Listed),
+        }, null, "All Classes");
+        CurriculumConnectionsChoice choice = Choice(course);
+
+        Assert.Null(await choice.ChooseAsync(CurriculumConnectionForm.Folded));
+        Assert.Equal(Marked(Folded), File.ReadAllBytes(FileOf("Concepts/Loops.md")));
+        Assert.Equal(Windows(Folded), File.ReadAllBytes(FileOf("Tasks/Testing Conductivity.md")));
+
+        Assert.Null(await choice.ChooseAsync(CurriculumConnectionForm.Listed));
+        Assert.Equal(Marked(Listed), File.ReadAllBytes(FileOf("Concepts/Loops.md")));
+        Assert.Equal(Windows(Listed), File.ReadAllBytes(FileOf("Tasks/Testing Conductivity.md")));
+    }
+
+    /// <summary>The pages and the setting are one change: Plantoir killed once every page is written and before the setting is, the next launch puts every page back.</summary>
+    [Fact]
+    public async Task KilledBetweenTheLastPageAndTheSettingTheNextLaunchPutsEveryPageBack()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        SortedDictionary<string, string> before = Files();
+        _lists.OutsideUndo.ActingProcess = new JsonObject
+        {
+            ["host"] = Environment.MachineName, ["pid"] = UndoScribe.AProcessThatIsGone, ["name"] = "Plantoir", ["started"] = "2026-12-17T00:00:00.0000000Z",
+        };
+        _lists.OutsideUndo.Seams = new UndoSeams { StopsHere = (point, index) => point == "beforeSwap" && index == 2 };
+        await Assert.ThrowsAsync<UndoStepStoppedByATestException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
+        AssertPagesAre(Folded);
         Assert.Null(SettingOnDisk);
         Assert.Single(ChangesLeft());
 
-        SaveThatStopped? said = await choice.ChooseAsync(CurriculumConnectionForm.Folded);
-        Assert.Equal(new FactsQuestionRow(SaveThatStopped.InUse, "Loops, by " + Program), said?.Row);
-
-        inUse.LetGo();
-        Assert.Null(await choice.ChooseAsync(CurriculumConnectionForm.Folded));
-        AssertPagesAre(Folded);
-        Assert.Equal("folded", SettingOnDisk);
+        new UndoLists(Path.Combine(_root, "state", "undo"), _ => { }).RecoverEveryListAtLaunch();
+        Assert.Equal(before, Files());
         Assert.Empty(ChangesLeft());
     }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Newtonsoft.Json.Linq;
 using Plantoir.Core.Assist;
@@ -56,8 +57,10 @@ internal static class CurriculumConnectionChange
     /// <param name="lists">This process's lists by default; a test's own in a test.</param>
     /// <param name="programs">Who holds a file; Windows' own answer when null.</param>
     /// <exception cref="CurriculumPageNotReadException">A page cannot be read though no program holds it: nothing was changed.</exception>
-    /// <exception cref="UndoStepLeftPartWayException">It stopped part way and could not be put back yet: the next opening, launch or press puts it back.</exception>
-    /// <exception cref="ChangeOutsideUndoNotPutBackException">The same of an earlier change, with no file named.</exception>
+    /// <exception cref="ChangeOutsideUndoNotPutBackException">This change or an earlier one stopped part way and cannot be put back yet: the
+    /// next opening, launch or press tries again. Some pages have the new form, so "Nothing was changed." is never said of it; what is said is not
+    /// ruled (<c>connectionForms.owed</c>, <c>aChangeLeftPartWay</c>).</exception>
+    /// <exception cref="UndoStepLeftPartWayException">The same, when putting it back could not be tried.</exception>
     internal static async Task<SaveThatStopped?> MakeAsync(Course course, CurriculumConnectionForm chosen, SavePatience? patience = null,
                                                            UndoLists? lists = null, IProgramUsingAFile? programs = null)
     {
@@ -75,9 +78,8 @@ internal static class CurriculumConnectionChange
     {
         try
         {
-            Made? made = null;
-            patience.Make(() => made = MakeOnce(facts, chosen, lists), facts.WorkingFolder);
-            ActivityTrail.Note(ActivityTrail.Event.SettingsSaved, TrailLine(facts.Code, chosen, made!.PagesWritten));
+            Made made = MakeTryingAgain(facts, chosen, patience, lists);
+            ActivityTrail.Note(ActivityTrail.Event.SettingsSaved, TrailLine(facts.Code, chosen, made.PagesWritten));
             return (made, null);
         }
         catch (Exception error)
@@ -89,14 +91,40 @@ internal static class CurriculumConnectionChange
         }
     }
 
-    private static Made MakeOnce(Facts facts, CurriculumConnectionForm chosen, UndoLists? lists)
+    /// <summary>
+    /// Makes the whole change, again for a few seconds while a file is held
+    /// (<c>undo.savesOfSeveralPages.retry</c>). Not
+    /// <see cref="SavePatience.Make"/>, which puts back what was left part way
+    /// with the course let go: here every putting back is
+    /// <see cref="ChangeOutsideUndo.Make"/>'s, which holds the course and
+    /// settles what an earlier try left before it plans again.
+    /// </summary>
+    private static Made MakeTryingAgain(Facts facts, CurriculumConnectionForm chosen, SavePatience patience, UndoLists? lists)
     {
-        try { return ChangeOutsideUndo.Make(facts.Code, facts.WorkingFolder, ActionKey, step => Plan(facts, chosen, step), lists); }
-        catch (ChangeOutsideUndoNotPutBackException earlier) when (earlier.Refusal is { Path: not null } refusal)
+        var since = Stopwatch.StartNew();
+        bool ThereIsTime() => since.Elapsed < patience.TryFor;
+        bool MayPass(UndoRefusal refusal) => SavePatience.MayPassByItself(refusal, facts.WorkingFolder);
+        // Set while a try of this change is left part way, as far as is known.
+        UndoStepLeftPartWayException? leftPartWay = null;
+        while (true)
         {
-            // The file that keeps an earlier change from being put back stops
-            // this one: asked again for a moment, then named, as any other.
-            throw new UndoStepRefusedException(refusal, earlier.Message);
+            try { return ChangeOutsideUndo.Make(facts.Code, facts.WorkingFolder, ActionKey, step => Plan(facts, chosen, step), lists); }
+            catch (UndoStepAnotherChangeException) when (leftPartWay is not null)
+            {
+                // Something began between two tries. The course is half changed, so it is that which is told.
+                if (!ThereIsTime()) throw leftPartWay.AfterItsTries();
+            }
+            catch (UndoStepRefusedException refused) when (refused is not UndoStepAnotherChangeException && MayPass(refused.Refusal) && ThereIsTime())
+            {
+                leftPartWay = null;
+            }
+            // Tried once more at least. Another program's version of a page is left for the teacher to be told of.
+            catch (UndoStepLeftPartWayException partWay) when (partWay.Left is { MayBePutBackSilently: true } && (leftPartWay is null || ThereIsTime()))
+            {
+                leftPartWay = partWay;
+            }
+            catch (ChangeOutsideUndoNotPutBackException earlier) when (earlier.Refusal is { } refusal && MayPass(refusal) && ThereIsTime()) { }
+            Thread.Sleep(patience.Between);
         }
     }
 
