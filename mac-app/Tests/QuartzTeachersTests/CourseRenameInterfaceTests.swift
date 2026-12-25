@@ -173,7 +173,7 @@ final class CourseRenameInterfaceTests: XCTestCase {
             workspace.renameProblem?.message,
             "\(course.code) is previewing or deploying right now. Stop that first, then rename."
         )
-        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename course")
+        XCTAssertEqual(workspace.renameProblem?.title, "\(course.code) could not be renamed.")
         workspace.renameProblem = nil
         XCTAssertTrue(FileManager.default.fileExists(atPath: course.directoryURL.path))
 

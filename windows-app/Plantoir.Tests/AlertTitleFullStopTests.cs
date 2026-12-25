@@ -22,8 +22,8 @@ public class AlertTitleFullStopTests
     private static readonly Regex Literal = new(@"""((?:[^""\\]|\\.)*)""");
 
     /// <summary>
-    /// A sentence is told by its verb, in small letters: "Could not rename
-    /// course" and "Cannot Deploy Yet" have none, and are no sentences.
+    /// A sentence is told by its verb, in small letters: "Could not
+    /// restore" and "Cannot Deploy Yet" have none, and are no sentences.
     /// </summary>
     private static bool LacksItsFullStop(string title)
     {
@@ -100,7 +100,6 @@ public class AlertTitleFullStopTests
             ["sectionNotDeployedYet"] = AlertTitles.SectionNotDeployedYet,
             ["backedUp"] = AlertTitles.BackedUp("{course}"),
             ["courseBusyNow"] = AlertTitles.CourseBusyNow("{course}"),
-            ["courseBusy"] = AlertTitles.CourseBusy,
             ["backupKept"] = AlertTitles.BackupKept,
             ["backupsKept"] = AlertTitles.BackupsKept,
             ["notScheduled"] = AlertTitles.NotScheduled,
@@ -130,7 +129,7 @@ public class AlertTitleFullStopTests
         const string source = "Title = \"The report could not be saved\",\n" +
                               "await ShowError(\"This backup is kept\", why);\n" +
                               "public static string OpenTitle(string course) =>\n    $\"{course} is open\";\n" +
-                              "await ShowError(\"Could not rename course\", why);\n" +
+                              "await ShowError(\"Could not restore\", why);\n" +
                               "public const string DoneTitle = \"Your report is saved.\";\n";
         var found = Titles(source).Where(title => LacksItsFullStop(title.Words)).Select(title => title.Words).ToList();
         Assert.Equal(new[] { "The report could not be saved", "This backup is kept", "{course} is open" }, found);
