@@ -105,6 +105,25 @@ public sealed class TipsViewsWiringTests
     }
 
     /// <summary>
+    /// The deployed folder's tip goes when a preview starts: Open in Browser
+    /// then opens the preview, and the tip's words are untrue. MUST FAIL with
+    /// the preview asked about only as the tip comes.
+    /// </summary>
+    [Fact]
+    public void TheDeployedFoldersTipGoesWhenAPreviewStarts() =>
+        Assert.Contains("BrowserButton,\n                                 stands: _previewUrl is null, canBeUsed: _offer?.Decision.Kind",
+                        Source("Views", "SectionDetailView.Coverage.cs"));
+
+    /// <summary>Narrator is given a tip's text with its title. MUST FAIL with the title alone as the name.</summary>
+    [Fact]
+    public void NarratorHearsTheTextWithTheTitle()
+    {
+        Assert.Contains("AutomationProperties.SetName(drawn, tip.Spoken);", Source("Views", "WindowTips.cs"));
+        Assert.Equal("Tips can be turned off. Use the switch in Settings.", TipRules.All.Single(tip => tip.ButtonOpensSettings).Spoken);
+        Assert.StartsWith("New to Plantoir? Start with", TipRules.All[0].Spoken);
+    }
+
+    /// <summary>
     /// The tip about Revise With names an item Windows does not have until
     /// #903, so it waits for that very item. MUST FAIL with the tip ready without it.
     /// </summary>

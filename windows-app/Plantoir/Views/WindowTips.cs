@@ -15,8 +15,8 @@ namespace Plantoir.Views;
 /// front with no dialog up, and which are showing.
 /// </summary>
 /// <remarks>
-/// <para>A tip here goes for one of four reasons: its close button, its own
-/// button, tips turned off, or the control it points at gone from the screen.
+/// <para>A tip here goes for one of five reasons: its close button, Escape
+/// while the keyboard is in it (F6 takes it there), its own button, tips turned off, or the control it points at gone from the screen.
 /// Not for a click elsewhere: a TeachingTip that closes so has no close button.</para>
 ///
 /// <para>The first tip an earlier teacher sees comes with a second, at the same
@@ -135,8 +135,7 @@ internal sealed class WindowTips
         if (_drawn.TryGetValue(tip.Id, out TeachingTip? made)) return made;
         var drawn = new TeachingTip { Title = tip.Title, Subtitle = tip.Text, IsLightDismissEnabled = false };
         AutomationProperties.SetAutomationId(drawn, "tip-" + tip.Id);
-        AutomationProperties.SetName(drawn, tip.Title);
-        AutomationProperties.SetHelpText(drawn, tip.Text);   // read out with the name, whatever the control says by itself
+        AutomationProperties.SetName(drawn, tip.Spoken);   // what WinUI has Narrator say as it opens
         if (tip.Button is { } button)
         {
             drawn.ActionButtonContent = button;
@@ -183,25 +182,49 @@ internal sealed class WindowTips
     {
         drawn.Target = at.Control;
         drawn.PreferredPlacement = at.Placement;
-        drawn.PlacementMargin = new Thickness(0, under, 0, 0);
+        // WinUI uses only the side it puts the tip on: below its control the Bottom, above it the Top.
+        drawn.PlacementMargin = new Thickness(0, under, 0, under);
         drawn.TailVisibility = under > 0 ? TeachingTipTailVisibility.Collapsed : TeachingTipTailVisibility.Auto;
     }
 
-    private static void OpenOnceLoaded(TeachingTip drawn, Action opened)
+    private void OpenOnceLoaded(TeachingTip drawn, Action opened)
     {
         if (drawn.IsLoaded)
         {
-            drawn.IsOpen = true;
+            Open(drawn);
             opened();
             return;
         }
-        void Open(object sender, RoutedEventArgs args)
+        void Loaded(object sender, RoutedEventArgs args)
         {
-            drawn.Loaded -= Open;
-            drawn.IsOpen = true;
+            drawn.Loaded -= Loaded;
+            Open(drawn);
             opened();
         }
-        drawn.Loaded += Open;
+        drawn.Loaded += Loaded;
+    }
+
+    private void Open(TeachingTip drawn)
+    {
+        if (drawn.IsOpen) return;
+        drawn.IsOpen = true;
+        _window.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => CloseOnEscape(drawn));
+    }
+
+    /// <summary>
+    /// Escape closes a tip the keyboard is in, as it closes the mac's popover:
+    /// a TeachingTip itself knows F6 and no other key. Heard on what the tip
+    /// draws, so nowhere else in the window.
+    /// </summary>
+    private void CloseOnEscape(TeachingTip drawn)
+    {
+        if (_window.IsClosed || !drawn.IsOpen || BodyOf(drawn) is not { } body) return;
+        body.KeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Escape) return;
+            args.Handled = true;
+            drawn.IsOpen = false;   // its Closed then tells the model
+        };
     }
 
     /// <summary>

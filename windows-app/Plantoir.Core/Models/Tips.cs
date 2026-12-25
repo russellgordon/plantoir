@@ -19,7 +19,11 @@ public enum TipAudience
 /// the pane that holds the switch (<see cref="ButtonOpensSettings"/>).
 /// </summary>
 public sealed record Tip(string Id, TipAudience Audience, string Title, string Text,
-                         string? Button = null, string? ButtonOpensHelpPage = null, bool ButtonOpensSettings = false);
+                         string? Button = null, string? ButtonOpensHelpPage = null, bool ButtonOpensSettings = false)
+{
+    /// <summary>The title and the text as one, for Narrator, which WinUI has read a tip's name and nothing else.</summary>
+    public string Spoken => Title + (Title.EndsWith('?') ? " " : ". ") + Text;
+}
 
 /// <summary>What the decision looks at (<c>tips.facts</c>).</summary>
 public sealed record TipFacts(bool TipsAreOn, bool HeldForThisRun, string FirstRelease, string RunningRelease,

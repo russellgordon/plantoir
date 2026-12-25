@@ -67,15 +67,16 @@ public sealed partial class SectionDetailView
 
     /// <summary>
     /// Where this page's tips point (#851). The button on the toolbar is greyed
-    /// when Obsidian is not installed. The deployed folder's tip is ready only
-    /// while Open in Browser would open that folder, and not a preview.
+    /// when Obsidian is not installed. The deployed folder's tip comes only
+    /// while Open in Browser would open that folder, and goes when a preview
+    /// starts, which the button then opens instead.
     /// </summary>
     internal IEnumerable<TipPlace> TipPlaces()
     {
         yield return TipPlace.At("seeWhatYourCourseCovers", CoverageTabItem);
         yield return TipPlace.At("printAPageAsAHandout", ObsidianButton);
         yield return TipPlace.At("seeTheWebsiteInYourFolder", BrowserButton,
-                                 canBeUsed: _previewUrl is null && _offer?.Decision.Kind == DeployedFolderOffer.Kind.Offered);
+                                 stands: _previewUrl is null, canBeUsed: _offer?.Decision.Kind == DeployedFolderOffer.Kind.Offered);
     }
 
     private SelectorBarItem ItemFor(SectionProblems.Tab tab) => tab switch

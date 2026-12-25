@@ -75,6 +75,23 @@ public class TipsUiTests
         Assert.Null(TitleOf(app, tip));
     }
 
+    /// <summary>With the keyboard in it, Escape closes a tip as its close button does; and its name, which Narrator says, holds its text.</summary>
+    [UiFact]
+    public void EscapeClosesATipTheKeyboardIsIn()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth, extraArguments: AskingForTips);
+        Tip tip = TipOf("newToPlantoir");
+        WaitForTip(app, tip);
+        Assert.NotEmpty(app.Window.FindAllDescendants(cf => cf.ByName(tip.Spoken)));
+
+        CopyAPageEscapeUiTests.Front(app);
+        CloseButtons(app)[0].Focus();
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+
+        WaitUntilGone(app, tip);
+        WaitForTheLine(app, TipTrail.Closed(tip, withItsButton: false));
+    }
+
     /// <summary>
     /// An earlier teacher's first two: at the Help menu, the second wholly under
     /// the first; closing the first leaves the second, whose own button opens
