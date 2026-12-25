@@ -342,6 +342,9 @@ public sealed class FrontPageStillShowsTests : IDisposable
         AssistToolAnswer again = Read(await tools.PublishClassOn(Code, 1, "2026-09-12", NoProgress(), default, preview: false));
         Assert.Contains("already", again.Summary, StringComparison.Ordinal);
         Assert.Equal("Unit 1, Day 1", again.FrontPageStillShows?.StillShows);
+        AssistToolAnswer plan = Read(tools.PlanPublishClassOn(Code, 1, "2026-09-12"));
+        Assert.Equal((true, BehindDay1), (plan.IsPlan, plan.Summary));
+        Assert.False(Read(tools.PlanPublishPages(Code, 1, ["Unit 1, Day 3"])).IsPlan);
     }
 
     /// <summary>

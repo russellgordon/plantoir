@@ -2334,7 +2334,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description("The course code, for example ICS3U.")] string course,
         [Description("The section number, for example 1.")] int section,
         [Description(ClassDateHelp)] string date)
-        => Guarded(() => Proposing(PlanForDay(course, section, DayFor(date), publishes: true)));
+        => Guarded(() => Proposing(PlanForDay(course, section, DayFor(date), publishes: true), byItsDate: true));
 
     [McpServerTool(Name = "publish_class_on", Title = "Publish a day's class",
                    Destructive = false, Idempotent = true)]
@@ -2735,10 +2735,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// A plan for pages that are all as asked. A plan changes nothing, so
     /// after a front page was refused in this conversation it says that the
     /// page is behind and is agreed to like any other; the change then writes
-    /// the front page alone.
+    /// the front page alone. From the menu only Publish Class for a Date does
+    /// so, which the contract names; Publish Pages says what it always has
+    /// (the mac's <c>planForTheFrontPageOnly</c>; the owner has it to answer).
     /// </summary>
-    private CallToolResult PlanWithNothingToDo(string already, string course, int section) =>
-        workspace.ClassLeftOnTheFrontPage(course, section) is { } shown
+    private CallToolResult PlanWithNothingToDo(string already, string course, int section, bool byItsDate = false) =>
+        (byItsDate || !workspace.SpeaksFromTheMenu) && workspace.ClassLeftOnTheFrontPage(course, section) is { } shown
             ? Proposing(FrontPageStillShows.TitleFor(shown))
             : Answering(already);
 
@@ -2884,12 +2886,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// so the model's bytes do not move. The two answers above are not plans
     /// and carry none.</para>
     /// </summary>
-    private CallToolResult Proposing(PublishPlan plan)
+    private CallToolResult Proposing(PublishPlan plan, bool byItsDate = false)
     {
         if (plan.NothingToDoSentence is { } already)
         {
             workspace.KeepWhatIsRightAlready(plan);
-            return PlanWithNothingToDo(already, plan.CourseCode, plan.SectionNumber);
+            return PlanWithNothingToDo(already, plan.CourseCode, plan.SectionNumber, byItsDate);
         }
         // The teacher's copy in the course's noun (#556, the mac's
         // AssistToolRunner.swift 1007-1010, 1132-1135 and 1173-1176): a club's
