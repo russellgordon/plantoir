@@ -169,7 +169,7 @@ If the button you chose could not do its work, the {{sheet}} shows the pages as 
   {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.driveDisconnected}}
   When another program has also saved the page, the likely cause is this instead:
   {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.driveOrAnotherProgram}}
-  Deal with the cause first. Then choose {{control:changeLeftPartWayFinish}}, {{control:changeLeftPartWayPutBack}} or {{control:changeLeftPartWayNotNow}}. See the part on pages that were only partly changed, above.
+  Deal with the cause first. Check that the drive that holds your working folder is connected. If another program is changing the page, wait until it has finished. Then choose {{control:changeLeftPartWayFinish}}, {{control:changeLeftPartWayPutBack}} or {{control:changeLeftPartWayNotNow}}. See the part on pages that were only partly changed, above.
 - **Plantoir says another change reached a page as it was published**, or hidden. Another program saved the page at the moment Plantoir did. Plantoir says this when the change was to one page only. The page is published, or hidden, as you asked. The message names the page, and says what to do.
   {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsPublished ; page = Unit 3, Day 1}}
   {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.openItInObsidian}}
@@ -192,7 +192,7 @@ If the button you chose could not do its work, the {{sheet}} shows the pages as 
   {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.onWindows.driveDisconnectedOrPageInUse}}
   When another program has also saved the page, the likely cause is this instead:
   {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.driveOrAnotherProgram}}
-  Deal with the cause first. Then choose {{control:changeLeftPartWayFinish}}, {{control:changeLeftPartWayPutBack}} or {{control:changeLeftPartWayNotNow}}. See the part on pages that were only partly changed, above.
+  Deal with the cause first. Check that the drive that holds your working folder is connected. If another program is using the page, wait until it has finished. Then choose {{control:changeLeftPartWayFinish}}, {{control:changeLeftPartWayPutBack}} or {{control:changeLeftPartWayNotNow}}. See the part on pages that were only partly changed, above.
 - **Plantoir says another change reached a page as it was published**, or hidden. Another program saved the page at the moment Plantoir did. Plantoir says this when the change was to one page only. The page is published, or hidden, as you asked. The message names the page, and says what to do.
   {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsPublished ; page = Unit 3, Day 1}}
   {{say:shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.openItInObsidian}}
