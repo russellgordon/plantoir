@@ -25,7 +25,8 @@ network.
   (figures.scss).
 
 What the plot still lacks because the owner has not settled it (`leftOut`) is
-not drawn; when it is settled, `NotBuilt` stops the code until it is.
+not drawn, and `job` refuses a plot whose picture lacks something, so no page
+is given it. Once it is settled, `NotBuilt` stops the code until it is drawn.
 """
 
 import hashlib
@@ -276,14 +277,23 @@ class _Frame:
         }
 
 
-def _points(rows: list, across: dict, up: dict) -> dict:
-    return _layer("points", rows, _dot(5), {"x": across, "y": up})
+def _dots(name: str, rows: list, across: dict, up: dict, radius: float = 5) -> list:
+    """
+    [the outlines, the dots]. A thin outline in the page's own colour sets a
+    dot off from the lines of the grid. It is a circle of its own, a little
+    larger, in a layer that goes UNDER every line and every dot: drawn with
+    its dot, each would rub out the dot before it, and of 365 points in order
+    one would be left.
+    """
+    half = min(1.5, radius / 3) / 2
+    places = {"x": across, "y": up}
+    return [_layer(name + "Outlines", rows, _circle(radius + half, PAPER), places),
+            _layer(name, rows, _circle(radius - half, COLOUR), places)]
 
 
-def _dot(radius: float) -> dict:
+def _circle(radius: float, colour: str) -> dict:
     # Vega's size is the square the circle stands in.
-    return {"type": "circle", "size": 4 * radius * radius, "opacity": 1,
-            "color": COLOUR, "stroke": PAPER, "strokeWidth": min(1.5, radius / 3)}
+    return {"type": "circle", "size": 4 * radius * radius, "opacity": 1, "color": colour}
 
 
 # ---- One function for each kind ---------------------------------------------------------
@@ -317,7 +327,6 @@ def _edges(drawn: dict, room: float) -> _Axis:
     edges = [_exact(drawn["bars"][0]["from"])]
     for bar in drawn["bars"]:
         edges.append(_exact(bar["to"]))
-    every_one = _Axis(edges, interval)
     each = room / len(drawn["bars"])
     for step in _steps(Fraction(1)):
         ticks = []
@@ -326,8 +335,10 @@ def _edges(drawn: dict, room: float) -> _Axis:
                 ticks.append(edge)
         if len(ticks) < 2:
             return _Axis([edges[0], edges[-1]], interval)
-        if every_one.widest() + 8 <= each * step:
-            return _Axis(ticks, interval, edges[0], edges[-1])
+        # The step between the numbers written, so 50 and never 50.00.
+        axis = _Axis(ticks, interval * step, edges[0], edges[-1])
+        if axis.widest() + 8 <= each * step:
+            return axis
 
 
 def _boxplot(plot: dict) -> dict:
@@ -380,7 +391,8 @@ def _boxplot(plot: dict) -> dict:
                {"x": x, "y": from_top, "y2": {"field": "bottom"}}),
     ]
     if outliers:
-        layers.append(_layer("outliers", outliers, _dot(5), {"x": x, "y": in_row}))
+        outlines, dots = _dots("outliers", outliers, x, in_row)
+        layers = [outlines] + layers + [dots]
     if called:
         layers.append(_layer("names", called, {
             "type": "text", "font": FONT, "fontSize": LETTERING, "lineHeight": LINE,
@@ -409,8 +421,8 @@ def _scatter(plot: dict) -> dict:
         seconds.append(y)
     up = _axis(min(seconds), max(seconds), below=True)
     frame, across, rows = _across_and_up(plot, up)
-    return frame.finish([_points(rows, across.channel("x", grid=False, line=True),
-                                 up.channel("y", grid=True, line=False))])
+    return frame.finish(_dots("points", rows, across.channel("x", grid=False, line=True),
+                              up.channel("y", grid=True, line=False)))
 
 
 def _residuals(plot: dict) -> dict:
@@ -423,10 +435,12 @@ def _residuals(plot: dict) -> dict:
     x = across.channel("x", grid=False, line=True)
     y = up.channel("y", grid=True, line=False)
     zero = {"x": _plain(across.low), "to": _plain(across.high), "y": 0}
+    outlines, dots = _dots("points", rows, x, y)
     return frame.finish([
+        outlines,
         _layer("zero", [zero], {"type": "rule", "color": INK, "strokeWidth": 1.5},
                {"x": x, "x2": {"field": "to"}, "y": y}),
-        _points(rows, x, y),
+        dots,
     ])
 
 
@@ -459,10 +473,8 @@ def _dotplot(plot: dict) -> dict:
     for value, count in stacks:
         for place in range(count):
             rows.append({"value": value, "place": place + 0.5})
-    return frame.finish([_layer("dots", rows, _dot(radius), {
-        "x": across.channel("value", grid=False, line=True),
-        "y": _hidden("place", frame.height / each),
-    })])
+    return frame.finish(_dots("dots", rows, across.channel("value", grid=False, line=True),
+                              _hidden("place", frame.height / each), radius))
 
 
 def _stemleaf(plot: dict) -> dict:
@@ -517,11 +529,22 @@ def describe(plot: dict) -> dict:
 
 def job(plot: dict, number: int) -> dict:
     """
-    One job for `figures.run_jobs`. `key` is what the drawing is kept by: the
+    One job for `figures.run_jobs`. A picture that still lacks something the
+    owner has not settled is refused, so no page can be given it.
+    """
+    for waiting in ("bestFitEnds", "stemleafKey"):
+        if waiting in plot["leftOut"]:
+            raise plots.NotBuilt(f"the picture is not finished: it waits for {waiting}")
+    return job_of(describe(plot), number)
+
+
+def job_of(description: dict, number: int) -> dict:
+    """
+    The job that draws `description`. `key` is what the drawing is kept by: the
     SHA-256 of the whole description, so a CSV file whose numbers changed gives
     another drawing, and so does a change to this module, with neither of them
     in `figures.engine_files`.
     """
-    body = json.dumps(describe(plot), ensure_ascii=False, allow_nan=False)
+    body = json.dumps(description, ensure_ascii=False, allow_nan=False)
     return {"id": number, "engine": ENGINE, "body": body,
             "key": hashlib.sha256(body.encode("utf-8")).hexdigest()}

@@ -19,6 +19,7 @@ Stdlib only. Run with:
     python3 -B scripts/test_plot_drawing.py
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -68,6 +69,28 @@ AWKWARD = {
     "dots close together": "type: dotplot\nyLabel: Students in the class\n---\n-1.1, -1.2, -1.2, 9",
     "stems of two digits": "type: stemleaf\nxLabel: Below\nyLabel: Beside\n---\n100, 131, 131, 9",
 }
+
+
+
+def _dense() -> dict:
+    """An ordinary large sample of each kind that draws points, in order, with
+    points far closer together than a dot is wide."""
+    days, marks, late = [], [], []
+    for day in range(1, 366):
+        days.append(f"{day}, {12 + 3 * math.sin(2 * math.pi * (day - 80) / 365):.3f}")
+    for index in range(300):
+        marks.append(f"{70 + 12 * math.sin(index * index):.1f}")
+    for index in range(121):
+        late.append(f"{40 + index / 4}")
+    return {
+        "scatter": "type: scatter\n---\n" + "\n".join(days),
+        "residuals": "type: residuals\n---\n" + "\n".join(days),
+        "dotplot": "type: dotplot\n---\n" + ", ".join(marks),
+        "boxplot": "type: boxplot\n---\n" + ", ".join(["10", "11", "12"] * 200 + late),
+    }
+
+
+DENSE = _dense()
 
 LONG = "along the river path " * 40 + "x" * 300
 HOSTILE = [
@@ -227,6 +250,24 @@ class DescriptionTests(unittest.TestCase):
         with self.assertRaises(plots.NotBuilt):
             plot_drawing.describe({"type": "normal"})
 
+    def test_a_picture_that_waits_for_the_owner_is_never_a_job(self):
+        """The line of best fit and the key are not drawn yet, so a build cannot
+        place such a picture by accident. Nothing else is refused."""
+        fitted = worked_out(PAGE["scatter"].replace("---", "line: best fit\n---"))
+        for plot in (fitted, worked_out(PAGE["stemleaf"])):
+            with self.subTest(plot["type"]), self.assertRaises(plots.NotBuilt):
+                plot_drawing.job(plot, 1)
+        for kind in ("histogram", "boxplot", "scatter", "residuals", "dotplot"):
+            self.assertEqual(plot_drawing.job(worked_out(PAGE[kind]), 4)["id"], 4)
+
+    def test_a_histograms_edges_have_no_more_decimals_than_they_need(self):
+        for body, expected in (
+                ("interval: 0.05\n---\n0.1, 100", ".0f"), ("interval: 0.1\n---\n0.1, 7.5", ".0f"),
+                ("interval: 2.5\n---\n0, 9", ".1f"), ("interval: 0.1\n---\n0.1, 0.3", ".1f")):
+            with self.subTest(body):
+                layer = plot_drawing.describe(worked_out("type: histogram\n" + body))["layer"][-1]
+                self.assertEqual(layer["encoding"]["x"]["axis"]["format"], expected)
+
     def test_a_drawing_is_kept_by_everything_it_shows(self):
         plot = worked_out(PAGE["histogram"])
         first = plot_drawing.job(plot, 1)
@@ -314,6 +355,21 @@ class Drawing:
     def places(self, name: str) -> list:
         return [moved(mark) for mark in self.marks(name)]
 
+    def discs(self) -> list:
+        """[(x, y, radius painted, fill, stroke)] of every circle, in the order
+        they are painted: a later one covers an earlier one."""
+        found = []
+        for group in self.root.iter():
+            if "mark-symbol" not in (group.get("class") or "").split():
+                continue
+            for path in group:
+                radius = float(re.match(r"M([-\d.e]+),0A", path.get("d")).group(1))
+                stroke = path.get("stroke")
+                if stroke not in (None, "none"):
+                    radius += float(path.get("stroke-width")) / 2
+                found.append(moved(path) + (radius, path.get("fill"), stroke))
+        return found
+
     def words(self, name: str) -> list:
         return ["".join(text.itertext()) for text in self.marks(name)]
 
@@ -359,7 +415,8 @@ class DrawingTests(unittest.TestCase):
     def answers(self, bodies: list, command=None) -> list:
         jobs = []
         for number, body in enumerate(bodies, 1):
-            jobs.append(plot_drawing.job(worked_out(body), number))
+            # Not `job`, which refuses a stem-and-leaf plot until it has its key.
+            jobs.append(plot_drawing.job_of(plot_drawing.describe(worked_out(body)), number))
         said = []
         results = figures.run_jobs(jobs, command or figures.helper_command(self.section), printer=said.append)
         self.assertEqual(said, [])
@@ -444,6 +501,55 @@ class DrawingTests(unittest.TestCase):
         for (name, body), svg in zip(cases, svgs):
             with self.subTest(name):
                 self.check(worked_out(body), Drawing(svg), name)
+
+    def seen(self, drawing: Drawing, name: str) -> int:
+        """How many dots are wholly in the dots' own colour once everything has
+        been painted: at the middle and round the edge, the last thing painted
+        there is a dot, never the page's colour."""
+        painted = drawing.discs()
+        count = 0
+        for x, y in drawing.places(name):
+            places = [(x, y)]
+            for eighth in range(8):
+                angle = eighth * math.pi / 4
+                places.append((x + 2 * math.cos(angle), y + 2 * math.sin(angle)))
+            whole = True
+            for across, down in places:
+                top = None
+                for centre, middle, radius, fill, stroke in painted:
+                    away = math.hypot(across - centre, down - middle)
+                    if away <= radius:
+                        # The outline is the last 1.5 of the circle.
+                        top = stroke if stroke and away > radius - 1.5 else fill
+                whole = whole and top == plot_drawing.COLOUR
+            if whole:
+                count += 1
+        return count
+
+    def test_no_point_is_hidden_however_close_they_stand(self):
+        names = {"scatter": "points", "residuals": "points", "dotplot": "dots", "boxplot": "outliers"}
+        svgs = self.drawings(list(DENSE.values()))
+        for (kind, body), svg in zip(DENSE.items(), svgs):
+            with self.subTest(kind):
+                drawing = Drawing(svg)
+                self.check(worked_out(body), drawing, kind)
+                there = len(drawing.marks(names[kind]))
+                self.assertGreater(there, 100)
+                self.assertEqual(self.seen(drawing, names[kind]), there)
+
+    def test_an_outline_never_rubs_out_a_line(self):
+        """The whiskers, and the line at 0, are painted after every outline."""
+        for kind in ("residuals", "boxplot"):
+            with self.subTest(kind):
+                layers = plot_drawing.describe(worked_out(DENSE[kind]))["layer"]
+                lines, papers = [], []
+                for index, layer in enumerate(layers):
+                    if layer["mark"]["type"] == "rule":
+                        lines.append(index)
+                    if plot_drawing.PAPER in (layer["mark"]["color"], layer["mark"].get("stroke")):
+                        papers.append(index)
+                self.assertTrue(papers)
+                self.assertLess(max(papers), min(lines))
 
     def test_the_pages_box_plot_by_hand(self):
         """15 and 28 (ruling 232.7), never Vega-Lite's 16 and 26.5; the line

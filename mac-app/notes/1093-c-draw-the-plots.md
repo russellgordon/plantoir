@@ -8,13 +8,13 @@ Started 10:28, hard stop 12:58, 2026-12-25. Nothing calls it yet: piece D does.
 
 - `plot_drawing.job(plot, number)`: `plot` is what `work_out` answered with `state` `plot`; the answer is a job for `figures.run_jobs`, with its `key`. The key is the SHA-256 of the whole description, so a CSV file whose numbers changed is another drawing.
 - `run_jobs` answers `ok` and `svg`, or a `reason`: `engineMissing`, `drawingStopped`, `tookTooLong`, `drawingEnded`. No words.
-- `plot["leftOut"]` still says what the picture lacks. With `line: best fit` the points are drawn and the LINE IS NOT (`bestFitEnds`); a stem-and-leaf plot has no key (`stemleafKey`). Do not ship either as it is. When a mark comes off the contract, `NotBuilt` is raised until the code is written.
+- `plot["leftOut"]` still says what the picture lacks. The line of a scatter plot with `line: best fit` (`bestFitEnds`) and the key of a stem-and-leaf plot (`stemleafKey`) are not drawn, so `job` REFUSES both with `NotBuilt`; only `describe` draws them, for the tests. When a mark comes off the contract, `NotBuilt` is raised until the code is written.
 - **The page's styles D must add, under `.pl-figure.pl-statplot`:**
   - Colours are attributes naming the site's own: `--dark`, `--darkgray`, `--gray`, `--lightgray`, `--light`, `--secondary`. The first five are already set for paper by `figures.scss`. **`--secondary` is not: set it there for a plot (black or `--darkgray`), or a plot printed from a dark page keeps the dark page's colour.**
   - Quartz's own style colours every `<text>` in an SVG grey, and beats an attribute: give a plot's text `var(--dark)`, and `.xLabel_marks` and `.yLabel_marks` `var(--darkgray)`.
 - Hide the whole SVG from a screen reader (`plotFences.description`). It holds no spoken descriptions, but Vega leaves `role` and `aria-roledescription` on its groups.
 - No ids in the SVG, so two plots on a page cannot clash.
-- Each part's class is its name: `title_marks`, `xLabel_marks`, `bars_marks`, `boxes_marks`, `outliers_marks`, `points_marks`, `dots_marks`, `leaves_marks` and so on.
+- Each part's class is its name: `title_marks`, `xLabel_marks`, `bars_marks`, `boxes_marks`, `outliers_marks`, `points_marks` (and `pointsOutlines_marks` under it, as for the other dots), `dots_marks`, `leaves_marks` and so on.
 
 **Chosen here, from the page's drawings.** The rule for the numbers on an axis (`_axis`: steps of 1, 2 or 5, fewer than five of them between the lowest and highest number, one step more when a number is close to the end, never past 0 for that) gives every axis the page drew. A comma stands in numbers from 10,000 up, so a year has none. An empty interval has its place and no bar.
 
@@ -26,6 +26,6 @@ Started 10:28, hard stop 12:58, 2026-12-25. Nothing calls it yet: piece D does.
 
 **What each app owes:** no app code. Mac: the image made again. Windows: the line above. The contract's one change is `figureFences.cache.engineIdFrom`, three files longer; no app reads it.
 
-**Set aside, not built:** numbers of 16 digits and more give very wide axis labels; a dot plot whose numbers are very close together on a long axis draws dots that touch; thousands of bars are thinner than a dot of the screen.
+**Set aside, not built:** numbers of 16 digits and more give very wide axis labels; points closer together than a dot is wide run together, in every kind that draws points, so they cannot be counted (none is hidden: every outline is painted under every dot); thousands of bars are thinner than a dot of the screen.
 
 Tests: `scripts/test_plot_drawing.py`. Must-fail rows: `vm-tools/guest/1093-c-mustfail.json`.

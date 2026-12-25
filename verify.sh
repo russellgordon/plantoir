@@ -296,7 +296,7 @@ take_verify_lock
 _ran_by_name_list="/tmp/verify_ran_by_name.list"
 : >"$_ran_by_name_list"
 ran_by_name() { printf '%s\n' "$1" >>"$_ran_by_name_list"; printf '%s' "$1"; }
-tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
+tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_plot_drawing.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
 # A run line that hands python3 a scripts/test_*.py without ran_by_name would
 # be missing from the list, so the discovery would run that file a second
 # time (#1052). Comment, echo, printf, pass and fail lines are left out. The
@@ -2734,7 +2734,7 @@ fi
 if docker run --rm --network none -e PLANTOIR_PLOT_ENGINE_REQUIRED=1 \
   --mount "$(bind_mount_argument "$(pwd)/scripts/test_plot_drawing.py" /opt/scripts/test_plot_drawing.py),readonly" \
   --mount "$(bind_mount_argument "$(pwd)/scripts/testdata/plot-drawing" /opt/scripts/testdata/plot-drawing),readonly" \
-  "$DEV_TEST_IMAGE" python3 -B /opt/scripts/test_plot_drawing.py >/tmp/verify_plot_drawing_image.log 2>&1; then
+  "$DEV_TEST_IMAGE" python3 -B "/opt/scripts/$(ran_by_name test_plot_drawing.py)" >/tmp/verify_plot_drawing_image.log 2>&1; then
   pass "statistical plots drawn in the image with no network: every bar, box, point and leaf is the number worked out, the same bytes each time, hostile words drawn as words (scripts/test_plot_drawing.py, #1093)"
 else
   fail "statistical plots drawn in the image with no network (scripts/test_plot_drawing.py, #1093)"
