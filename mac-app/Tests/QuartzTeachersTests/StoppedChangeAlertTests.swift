@@ -432,10 +432,12 @@ final class StoppedChangeAlertTests: XCTestCase {
         course: "ICS3U", notDone: .nothingChanged, error: CocoaError(.fileWriteOutOfSpace)
     )
 
-    private func checkItSaysTheBackupStopped(_ alert: NSWindow) {
+    private func checkItSaysTheBackupStopped(
+        _ alert: NSWindow, title: String = "ICS3U could not be backed up, so nothing was changed."
+    ) {
         XCTAssertEqual(StoppedChangeAlertTests.keys(in: alert), ["Cancel": "\u{1b}", "Try Again": "\r"])
         let words: [String] = StoppedChangeAlertTests.words(in: alert)
-        XCTAssertTrue(words.contains("ICS3U could not be backed up, so nothing was changed."), "\(words)")
+        XCTAssertTrue(words.contains(title), "\(words)")
         XCTAssertTrue(
             words.contains("Make sure your working folder is available and has free space, then try again."), "\(words)"
         )
@@ -482,6 +484,46 @@ final class StoppedChangeAlertTests: XCTestCase {
         let triedAgain: Bool = await until(shown) { return presses.tries == 1 }
         XCTAssertTrue(triedAgain, "Return did not try again")
         try pressEscape(in: try await alert(over: shown, "Roll Over's second stop"))
+        let left: Bool = await until(shown) { return presses.leaves == 1 && shown.sheet == nil }
+        XCTAssertTrue(left, "Escape did not leave")
+    }
+
+    /// Add Class with no plan (ruling 223.2): the choice is behind the alert,
+    /// Return tries again and Escape leaves.
+    func testAddClassKeepsItsChoiceWhenTheBackupStopsIt() async throws {
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .addClass, course: try made().course, sectionNumber: 1, title: "Add Class", item: .addClass
+        )
+        model.way = .inANewUnit
+        let notMade: BackupStopped = BackupStopped(course: "ICS3U", notDone: .noPagesCreated, error: nil)
+        let stopped: AssistToolOutcome = AssistToolOutcome(
+            summary: "s", detail: "", shouldContinue: false, backupStopped: notMade
+        )
+        let presses: Presses = Presses()
+        let shown: SheetHost = host(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+                presses.leaves += 1
+                presses.closeTheSheet()
+            },
+            tryAgain: {
+                presses.tries += 1
+                model.show(finished: stopped)
+            }
+        ))
+        presses.closeTheSheet = { shown.presentation.isShown = false }
+        model.stage = .working
+        model.show(finished: stopped)
+        let first: NSWindow = try await alert(over: shown, "Add Class")
+        checkItSaysTheBackupStopped(first, title: "ICS3U could not be backed up, so no pages were created.")
+        XCTAssertEqual(model.stage, .choosing)
+        XCTAssertEqual(model.way, .inANewUnit, "the choice is not behind the alert")
+        try pressReturn(in: first)
+        let triedAgain: Bool = await until(shown) { return presses.tries == 1 }
+        XCTAssertTrue(triedAgain, "Return did not try again")
+        try pressEscape(in: try await alert(over: shown, "Add Class's second stop"))
         let left: Bool = await until(shown) { return presses.leaves == 1 && shown.sheet == nil }
         XCTAssertTrue(left, "Escape did not leave")
     }
