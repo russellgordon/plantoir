@@ -23,7 +23,7 @@ Other grey lines in the sheet (how to write the dates, what a Google Sheet sends
 
 ## Help
 
-`class-dates.md` says itself that the dates travel with the course. Its two pictures of the sheet are to be taken again.
+`class-dates.md` says itself that the dates travel with the course. Its two pictures, `class-dates-1` and `class-dates-2`, have never been taken (`awaiting_capture` in `help/scenes.json`), so none is to be retaken; they are to be taken from a build with this branch in it.
 
 ## Run
 

@@ -55,8 +55,8 @@ public static class FormBuilders
     /// <summary>
     /// The explanation under a dialog's title (#491 item 3; the mac's two-line
     /// <c>SheetTitle</c>): FIRST in the dialog's content, in the secondary text
-    /// colour at body size, so the five dialogs that carry one — Add Section,
-    /// Keep a Copy for Reference, Class Dates, Special Folders and a
+    /// colour at body size, so the four dialogs that carry one — Add Section,
+    /// Keep a Copy for Reference, Special Folders and a
     /// credential request — read as one shape under WinUI's own title, which
     /// stays a plain string everywhere (DialogTitleScanTests). Before, each
     /// drew its own: 12 at 70% opacity, 13 at 80%, the default at 70%, and Keep

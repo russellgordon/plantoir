@@ -15,9 +15,9 @@ import SwiftUI
 ///
 /// **A title with an explanation under it cannot use the band** — two lines
 /// of caption will not fit 52 points. Those sheets (Add Section, Keep a Copy
-/// for Reference, Class Dates, Special Folders and a credential request) put
-/// the explanation in the title block and give it a bottom padding that
-/// matches the top. Adding an explanation to a banded sheet means moving it
+/// for Reference, Special Folders and a credential request, and Class Dates
+/// only when another command asked for the dates) put the explanation in the
+/// title block and give it a bottom padding that matches the top. Adding an explanation to a banded sheet means moving it
 /// to that shape, not enlarging the band.
 ///
 /// The words stay each sheet's own — sentence case, as Russell ruled for the
