@@ -112,7 +112,7 @@ public sealed partial class MainWindow
     /// preview stopped or started either side, since the deploy builds the
     /// site straight after. Null when the window has no folder.
     /// </summary>
-    internal async Task<AssistToolAnswer?> HideClassesForTheDeploy(string code, int section, IReadOnlyList<string> places)
+    internal async Task<AssistToolAnswer?> HideClassesForTheDeploy(string code, int section, IReadOnlyList<string> places, bool tryingAgain)
     {
         if (Verbs() is not { } verbs) return null;
         // Its "ran from a menu" line names Hide Pages…, whose call it is, and
@@ -123,7 +123,7 @@ public sealed partial class MainWindow
                                          SectionVerbDialog.MenuPath(Item.HidePages, noun), code, section,
                                          SubjectMenuLayout.MenuContaining(Item.HidePages),
                                          ClassesDatedLater.UntickedAtDeployCounts(places.Count, noun),
-                                         previewFollows: false);
+                                         previewFollows: false, tryingAgain: tryingAgain);
         ApplyMenuEnablement();
         return answer;
     }

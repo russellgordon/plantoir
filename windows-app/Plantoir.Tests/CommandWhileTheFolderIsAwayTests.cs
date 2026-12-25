@@ -96,6 +96,8 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
                 return Task.CompletedTask;
             });
 
+    private static Task<bool> NothingElseStopsIt(FactsQuestion stopped) => throw new Xunit.Sdk.XunitException("said: " + stopped.Title);
+
     private static string App(params string[] path)
     {
         return File.ReadAllText(Path.Combine([ContractLoader.RepositoryRoot, "windows-app", "Plantoir", .. path])).Replace("\r\n", "\n");
@@ -242,7 +244,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         SectionVerbs verbs = Verbs();
         MoveTheFolder();
         List<FolderThatIsAway> said = [];
-        AssistToolAnswer? hid = await ClassesDatedLater.HideBeforeTheDeploy(async () => await Hide(verbs, plan: false), Door(said, () => false).AskAsync);
+        AssistToolAnswer? hid = await ClassesDatedLater.HideBeforeTheDeploy(async _ => await Hide(verbs, plan: false), Door(said, () => false).AskAsync, NothingElseStopsIt);
         Assert.Single(said);
         Assert.NotNull(hid?.FolderAway);
         Assert.False(ClassesDatedLater.TheHideWasDone(hid));
@@ -257,11 +259,11 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         SectionVerbs verbs = Verbs();
         MoveTheFolder();
         List<FolderThatIsAway> said = [];
-        AssistToolAnswer? hid = await ClassesDatedLater.HideBeforeTheDeploy(async () => await Hide(verbs, plan: false), Door(said, () =>
+        AssistToolAnswer? hid = await ClassesDatedLater.HideBeforeTheDeploy(async _ => await Hide(verbs, plan: false), Door(said, () =>
         {
             PutTheFolderBack();
             return true;
-        }).AskAsync);
+        }).AskAsync, NothingElseStopsIt);
         Assert.Single(said);
         Assert.True(ClassesDatedLater.TheHideWasDone(hid), hid?.Summary);
         Assert.Contains("publish: false", File.ReadAllText(Page(1)));
@@ -308,6 +310,39 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         Assert.Null(ClassesDatedLater.LineWhenTheHideFailed("Deploy", 1, asked, ClassesDatedLater.TheHideWasDone(plain), []));
     }
 
+    /// <summary>
+    /// The backup, or a page, could not be saved at Deploy: its own message with
+    /// Try Again, as on the Mac (the Windows review's W4). Only the one after a
+    /// page uses the backup already made. Cancel leaves the answer as it was,
+    /// and the deploy stops on it.
+    /// </summary>
+    [Fact]
+    public async Task TryAgainAtDeployAfterABackupOrASavingThatStopped()
+    {
+        AssistToolAnswer plain = AssistToolAnswer.Same("Hidden.");
+        AssistToolAnswer noBackup = plain with { BackupStopped = new BackupStopped("No backup", "Sentence", []) };
+        AssistToolAnswer notSaved = plain with { SaveStopped = new SaveThatStopped("Not saved", null) };
+        List<string> said = [];
+        List<bool> triedAgain = [];
+        var answers = new Queue<AssistToolAnswer>([noBackup, notSaved, plain]);
+        AssistToolAnswer? hid = await ClassesDatedLater.HideBeforeTheDeploy(tryingAgain =>
+        {
+            triedAgain.Add(tryingAgain);
+            return Task.FromResult<AssistToolAnswer?>(answers.Dequeue());
+        }, Door([], () => false).AskAsync, stopped =>
+        {
+            said.Add(stopped.Title);
+            return Task.FromResult(true);
+        });
+        Assert.Equal(new[] { "No backup", "Not saved" }, said);
+        Assert.Equal(new[] { false, false, true }, triedAgain);
+        Assert.True(ClassesDatedLater.TheHideWasDone(hid));
+
+        hid = await ClassesDatedLater.HideBeforeTheDeploy(_ => Task.FromResult<AssistToolAnswer?>(noBackup), Door([], () => false).AskAsync,
+                                                          _ => Task.FromResult(false));
+        Assert.True(ClassesDatedLater.WasStoppedWithNothingHidden(hid));
+    }
+
     // ---- A backup makes no folder anew ---------------------------------------------------
 
     [Theory]
@@ -338,7 +373,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [InlineData("Views/SidebarPane.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard());")]
     [InlineData("Views/SidebarPane.xaml.cs", "askForTheFolder: _window.AskForTheFolderAsync")]
     [InlineData("Views/SectionDetailView.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = DeployAsync());")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "_window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places), _window.AskForTheFolderAsync);")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "_window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places, tryingAgain), _window.AskForTheFolderAsync,")]
     [InlineData("Views/SectionDetailView.Coverage.cs", "if (!await _window.TheFolderIsThereAsync() || _isTornDown || !IsLoaded) return;")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "if (!await _window.TheFolderIsThereAsync()) return;")]
     [InlineData("Views/PlanningTabView.cs", "if (pressed && !await MainWindow.TheFolderIsThereAsync(XamlRoot)) return;")]
@@ -361,6 +396,24 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         int goesOn = door.IndexOf("return !IsClosed;", StringComparison.Ordinal);
         Assert.True(shown > 0 && gone > shown && goesOn > gone, $"shown {shown}, gone {gone}, goes on {goesOn}");
         Assert.DoesNotMatch(new Regex(@"\.ShowAsync\("), door);
+    }
+
+    /// <summary>
+    /// Edit ▸ Undo moves first and asks for the folder only when nothing moved,
+    /// since a step in Settings needs none; Try Again judges the step again
+    /// before it moves it, or it still reads as greyed.
+    /// </summary>
+    [Fact]
+    public void UndoMovesFirstAndTryAgainJudgesItAfresh()
+    {
+        string menu = App("MainWindow.EditMenu.cs");
+        string chosen = menu[menu.IndexOf("    private async void ChooseEditItem(bool backward)", StringComparison.Ordinal)..];
+        int moved = chosen.IndexOf("choice = await _editUndo.Choose(backward, item, box);", StringComparison.Ordinal);
+        int asked = chosen.IndexOf("await AskForTheFolderAsync();", StringComparison.Ordinal);
+        int judged = chosen.IndexOf("await _editUndo.Refresh();", StringComparison.Ordinal);
+        int movedAgain = chosen.IndexOf("choice = await _editUndo.Choose(backward, item, null);", StringComparison.Ordinal);
+        Assert.True(moved > 0 && asked > moved && judged > asked && movedAgain > judged,
+                    $"moved {moved}, asked {asked}, judged {judged}, moved again {movedAgain}");
     }
 
     /// <summary>Get Ready asks before its workspace is made, which refuses a folder that is gone in words of another case.</summary>

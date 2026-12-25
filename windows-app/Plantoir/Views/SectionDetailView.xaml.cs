@@ -3227,9 +3227,10 @@ public sealed partial class SectionDetailView : UserControl
             {
                 var places = hiding.Select(page => page.Place).ToList();
                 var hid = await ClassesDatedLater.HideBeforeTheDeploy(
-                    async () => await _window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places), _window.AskForTheFolderAsync);
-                // The teacher was told that the folder is away, and left it (#1068, ruling 225.5).
-                if (hid?.FolderAway is not null)
+                    async tryingAgain => await _window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places, tryingAgain), _window.AskForTheFolderAsync,
+                    stopped => ChangeStoppedDialog.SayInTurn(_window, stopped));
+                // The teacher was told what stopped it, and left it (#1068, ruling 225.5).
+                if (ClassesDatedLater.WasStoppedWithNothingHidden(hid))
                 {
                     ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
                         ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);

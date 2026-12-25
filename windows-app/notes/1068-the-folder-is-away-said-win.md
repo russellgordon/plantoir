@@ -21,6 +21,16 @@ Written on the Mac, **not built and no test run**. Built against the Mac half at
 - Dismiss and Review… leave the hidden pages' line in place while the folder is away.
 - A backup, whole or small, looks for the course before it makes any folder. It used to make a folder that was moved anew, empty.
 
+## The fix round, 2026-12-25
+
+Findings W1 to W8 of `vm-tools/briefs/2026-12-25-review-225-f.md`; the Mac's fix round (`372d98920`) is merged in. Written, not built.
+
+- **W1.** Deploy keeps the ticked classes only once it goes ahead, as the Mac does. Kept before the hide, their record made the moved folder anew, empty, and the deploy went on. With every class ticked nothing is hidden, so the folder is asked for by itself. The record's Undo step now comes after the hide's, so Edit ▸ Undo offers "Undo Keep Later Classes" first.
+- **W2.** Get Ready and Pages Hidden from Students ask again at their last button, before the copy, and say it in the dialog that is up. Try Again there uses the copy an earlier press saved.
+- **W3.** Undo and Redo ask for the folder only when the item could be chosen.
+- **W4.** A backup or a page that could not be saved at Deploy has its own message with Try Again and Cancel (`ChangeStoppedDialog`), in place of a sentence with Done.
+- **W6** stays as it is: known and small.
+
 ## Guidance, read live 2026-12-25
 
 - Microsoft, Dialog controls: "There can only be one ContentDialog open per window at a time." "The "do it" action button(s) should appear as the leftmost buttons. The safe, nondestructive action should appear as the rightmost button." "All dialogs should contain at least one safe action button to close the dialog."
@@ -37,6 +47,6 @@ Written on the Mac, **not built and no test run**. Built against the Mac half at
 
 ## What to prove
 
-`vm-tools/guest/225-g-win-proof.json`: `CommandWhileTheFolderIsAwayTests`, the scans whose lines changed, and in a virtual machine `FolderMovedAwayUiTests` (three presses, on a drive letter of its own). 16 must-fail rows; 15 and 16 press the window. The first build is also the first compile.
+`vm-tools/guest/225-g-win-proof.json`: `CommandWhileTheFolderIsAwayTests`, the scans whose lines changed, and in a virtual machine `FolderMovedAwayUiTests` (four presses, on a drive letter of its own). 25 must-fail rows; 15, 16, 18 and 19 press the window. The first build is also the first compile.
 
-Not pressed, read from the source only: Get Ready, Review…, Planning, the share buttons, Course Settings, the coverage map, and the pages of a backup and an archive.
+Not pressed, read from the source only: Get Ready and Pages Hidden from Students (their last button too), the Try Again at Deploy, Review…, Planning, the share buttons, Course Settings, the coverage map, and the pages of a backup and an archive.
