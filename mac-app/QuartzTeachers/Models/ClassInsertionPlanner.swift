@@ -431,7 +431,13 @@ enum ClassInsertionPlanner {
             if wasRenamedHere {
                 pageURL = folderURL.appendingPathComponent(move.title + ".md")
             }
-            guard step.fileExists(pageURL), let text = step.readText(pageURL) else {
+            guard let text = step.readText(pageURL) else {
+                // There, and not to be read: it keeps its day and is named, by
+                // the name it has now (ruling 223.11). One deleted since the
+                // plan is nothing to look over.
+                if step.fileExists(pageURL) {
+                    notFinished.notReDated.append(pageURL.deletingPathExtension().lastPathComponent)
+                }
                 continue
             }
             let result: (text: String, outcome: FrontmatterWriteOutcome) = PageFrontmatter.settingCreated(

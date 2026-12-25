@@ -251,6 +251,43 @@ final class MakeRoomForClassesTests: XCTestCase {
         )
     }
 
+    /// Ruling 223.11: a class that cannot be read, and so keeps its old day,
+    /// is named in the Section menu's line, in an assistant's answer, and in
+    /// the answer of a Duplicate that made room, which plans the same way.
+    /// MUST FAIL with the class passed over in silence.
+    @MainActor
+    func testAClassThatKeptItsOldDayIsNamedToWhoeverAsked() async throws {
+        let toAnAssistant: String =
+            "I couldn’t finish changing “Unit 2, Day 1”, so look it over in Obsidian before it goes on your website."
+        let fromTheMenu: String =
+            "“Unit 2, Day 1” could not be finished, so look it over in Obsidian before it goes on your website."
+        let asked: [(surface: AssistToolRunner.Surface, tool: String, extra: [String: Any], sentence: String)] = [
+            (surface: .menu, tool: "make_room_for_classes", extra: ["unit": 1, "atDay": 2], sentence: fromTheMenu),
+            (surface: .mcp, tool: "make_room_for_classes", extra: ["unit": 1, "atDay": 2], sentence: toAnAssistant),
+            (surface: .mcp, tool: "add_next_class", extra: ["duplicate": "Unit 1, Day 1"], sentence: toAnAssistant),
+        ]
+        for one in asked {
+            let made = try AssistFixture.makeRunner(surface: one.surface)
+            defer { try? FileManager.default.removeItem(at: made.root) }
+            try seedAUnit(in: made.course)
+            // Its words are no text a program can read: a byte that is no UTF-8.
+            var unreadable: Data = Data("---\ntitle: Unit 2, Day 1\ncreated: 2026-09-15\n---\n".utf8)
+            unreadable.append(contentsOf: [0xFF, 0xFE, 0xFF])
+            let page: URL = AssistFixture.pageURL(of: "Unit 2, Day 1", in: made.course)
+            try unreadable.write(to: page)
+
+            var arguments: [String: Any] = one.extra
+            arguments["course"] = "ICS3U"
+            arguments["section"] = 1
+            let outcome: AssistToolOutcome = await outcomeOf(made.runner, one.tool, arguments)
+
+            let said: String = one.surface == .menu ? outcome.summary : outcome.detail
+            XCTAssertEqual(times(one.sentence, in: said), 1, "\(one.tool) \(one.surface): \(said)")
+            XCTAssertEqual(try Data(contentsOf: page), unreadable, "The page is left as it was.")
+            XCTAssertTrue(try pageNames(in: made.course).contains("Unit 1, Day 3.md"), "The rest is made.")
+        }
+    }
+
     // MARK: - Helpers
 
     @MainActor
@@ -283,8 +320,15 @@ final class MakeRoomForClassesTests: XCTestCase {
     private func run(
         _ runner: AssistToolRunner, _ tool: String, _ arguments: [String: Any]
     ) async -> String {
+        return await outcomeOf(runner, tool, arguments).detail
+    }
+
+    @MainActor
+    private func outcomeOf(
+        _ runner: AssistToolRunner, _ tool: String, _ arguments: [String: Any]
+    ) async -> AssistToolOutcome {
         let encoded: Data = (try? JSONSerialization.data(withJSONObject: arguments)) ?? Data("{}".utf8)
-        let outcome: AssistToolOutcome = await runner.run(
+        return await runner.run(
             call: AssistToolCall(
                 id: UUID().uuidString,
                 type: "function",
@@ -293,6 +337,5 @@ final class MakeRoomForClassesTests: XCTestCase {
                 )
             )
         )
-        return outcome.detail
     }
 }
