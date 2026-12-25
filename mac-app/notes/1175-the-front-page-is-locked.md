@@ -42,7 +42,7 @@ Re-date, Roll Over and Get Ready are as silent as before (223-C): each reads `re
 ## For the owner
 
 - **"The page was published, but the front page is locked."** The page drew "The pages were published…". For one page the sentence says "The page was"; and hidden in place of published. The words are otherwise the ruled ones.
-- **Asked again from an assistant, once the page is unlocked,** the answer is "It’s already published.", which does not say that the front page has now changed. Proposed: "The front page now shows “Unit 3, Day 3”." Not built.
+- **Asked again from an assistant, once the page is unlocked,** the answer is "It's already been published.", which does not say that the front page has now changed. Proposed: "The front page now shows “Unit 3, Day 3”." Not built.
 - **At Deploy, when classes dated later are hidden first,** the front page can be left showing a class that was just hidden, and nothing says so. `outcome.frontPageStillShows` is there to be read in `answerAtDeploy`, which 223-F is changing, so it was not touched.
 
 ## Set aside
@@ -57,6 +57,6 @@ Re-date, Roll Over and Get Ready are as silent as before (223-C): each reads `re
 
 `FrontPageStillShowsTests` (11), `StoppedChangeAlertTests.testAFrontPageLeftBehindIsSaidOverTheAnswer`. Rows that must fail: `vm-tools/guest/222-f-mustfail.json` (13).
 
-RESULTS
+On the second Mac: 12 tests before the behaviour was in, 41 failures; then, at bffa8eaec, 423 tests in fourteen classes, 0 failures, 1 skipped. `testAnOutsideAssistantsUndoTakesTheFrontPageBackToo`, the words and `testNothingIsSaid…` were green before too; the rows cover them. The 13 rows are written and NOT run: the hard stop came first.
 
 NOT measured: macOS 15, VoiceOver, a page really held by another program (the folder locked stands in for it).
