@@ -31,7 +31,7 @@ Started 10:38 on 2026-12-25, hard stop 13:08. From the Mac half, e5a867d89.
 ## What proves what
 
 - `UndoLinksChecklistStepTests` drives the press, the two buttons, the banner's Finish and the trail for real, against an unstopped press.
-- Read from source only: the dialog's state while a button works, closing as Not Now, and the line read again. The window tests in `LinksChecklistUiTests` prove the last two; the greyed buttons while one works have no window test.
+- Read from source only: the dialog's state while a button works, closing as Not Now, and the line read again. The window tests in `LinksChecklistUiTests` prove all three; `NothingClosesTheTableWhileFinishWorks` holds the Undo list's own lock, so Finish is at work for as long as it looks.
 
 ## Set aside, not built
 

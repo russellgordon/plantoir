@@ -471,6 +471,12 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         AssistRefusal refusal = workspace.RefusalForAPressThatStopped(new UndoStepCouldNotFinishException(1, null), Sheet(workspace), planning: false);
         Assert.Null(refusal.LeftPartWay);
         Assert.Equal("Only some of the pages you ticked were published.", refusal.ForTheTeacher);
+
+        // With its pages known, one page alone is named.
+        string Said(params string[] places) => workspace.RefusalForAPressThatStopped(new UndoStepCouldNotFinishException(1, null), Sheet(workspace), planning: false,
+            publishing: new LinksChecklistPublished(places, [], [], [], 0, 0, 0)).ForTheTeacher;
+        Assert.Equal("Plantoir could not finish publishing “Worksheet”.", Said("Concepts/Worksheet"));
+        Assert.Equal("Only some of the pages you ticked were published.", Said("Concepts/Worksheet", "Concepts/Class Notes"));
     }
 
     /// <summary>

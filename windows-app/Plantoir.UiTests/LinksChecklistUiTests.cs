@@ -1,7 +1,9 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
 
 namespace Plantoir.UiTests;
 
@@ -159,6 +161,40 @@ public class LinksChecklistUiTests
             Assert.Equal(2, Published(app));
             app.AssertAbsent("changeLeftPartWayNotice", "the banner", TimeSpan.FromSeconds(20));
             app.AssertAbsent("hiddenPagesReview", "the hidden pages' line", TimeSpan.FromSeconds(20));
+        }
+        finally { File.Delete(letGo); }
+    }
+
+    /// <summary>
+    /// While Finish works nothing closes the dialog: its three buttons are
+    /// greyed and Escape does nothing. The test holds the Undo list's own lock
+    /// (byte 0 of its <c>.lock</c>), which Finish waits for, 10 seconds at most.
+    /// </summary>
+    [UiFact]
+    public void NothingClosesTheTableWhileFinishWorks()
+    {
+        string letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
+        try
+        {
+            using DrivenApp app = PublishAndStopPartWay(letGo);
+            CopyAPageEscapeUiTests.Front(app);
+            string list = Assert.Single(Directory.GetFiles(Path.Combine(app.StateDirectory, "undo", "folders"), ".lock", SearchOption.AllDirectories));
+            string[] buttons = ["linksChecklistPublish", "SecondaryButton", "linksChecklistNotNow"];
+            using (var held = new FileStream(list, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+            {
+                Until(() => { held.Lock(0, 1); return true; }, "the Undo list's lock could not be taken");
+                Button(app, "linksChecklistPublish").AsButton().Invoke();
+                Until(() => buttons.All(id => !Button(app, id).IsEnabled), "a button can still be pressed while Finish works");
+                Keyboard.Type(VirtualKeyShort.ESCAPE);
+                Assert.False(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(100)).Result, "Escape closed the dialog while Finish works");
+                Assert.NotNull(app.FindOrNull(LeftPart + "PageTable", TimeSpan.Zero));
+                Assert.All(buttons, id => Assert.False(Button(app, id).IsEnabled, id));
+                Assert.Null(app.FindOrNull("changeLeftPartWayNotice", TimeSpan.Zero));
+                Assert.Equal(1, Published(app));
+                held.Unlock(0, 1);
+            }
+            Until(() => app.OpenDialog() is null, "Finish left the dialog up");
+            Assert.Equal(2, Published(app));
         }
         finally { File.Delete(letGo); }
     }

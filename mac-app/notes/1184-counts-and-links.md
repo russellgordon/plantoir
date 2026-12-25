@@ -32,7 +32,7 @@
 - The answer is one of the step's files: the band's line is read again when the banner goes, whoever settled it.
 - **The trail:** when Finish has worked (dialog, one-page message or banner), the same lines an unstopped Publish writes, once, with its counts and places; also when another program's version was kept. None after Put Everything Back or when the pages were put back elsewhere.
 - `linksChecklist.offeredWhen.whenItIsRead` has the new moment: the band's line is read again when the banner of a change left part way comes and when it goes.
-- After both halves, `linksChecklist.wording.pagesYouTicked` is said nowhere: it can leave the contract then.
+- After both halves, `linksChecklist.wording.pagesYouTicked` is said nowhere: it left the contract with the Windows half.
 
 ## Set aside
 
