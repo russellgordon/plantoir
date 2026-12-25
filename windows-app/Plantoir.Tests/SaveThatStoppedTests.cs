@@ -194,14 +194,14 @@ public sealed class SaveThatStoppedTests : IDisposable
 
     /// <summary>
     /// Every sentence of the contract, then the wait, and nothing else, whole
-    /// across to the window. MUST FAIL with any of the four said as its title,
+    /// across to the window. MUST FAIL with any of the seven said as its title,
     /// or with a busy list naming the course.
     /// </summary>
     [Fact]
     public void AnotherChangeStillBeingMadeSaysItsOwnSentence()
     {
         JsonArray cases = Rule["anotherChange"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 11, "the contract's cases are missing");
+        Assert.True(cases.Count >= 21, "the contract's cases are missing");
         foreach (JsonNode? each in cases)
         {
             var asked = new SaveThatStopped.WhatWasAsked(each!["what"]?.ToString() ?? "", each["several"]?.GetValue<bool>() ?? false);
@@ -211,10 +211,14 @@ public sealed class SaveThatStoppedTests : IDisposable
                 "hidden" => new SaveThatStopped.Change.Hidden(asked),
                 "duplicated" => new SaveThatStopped.Change.Duplicated(),
                 "madeReady" => new SaveThatStopped.Change.MadeReady(Code, 1),
+                "madeRoom" => new SaveThatStopped.Change.MadeRoom(1),
+                "reDated" => new SaveThatStopped.Change.ReDated(1),
+                "added" => new SaveThatStopped.Change.Added(each["count"]!.GetValue<int>()),
                 string other => throw new Xunit.Sdk.XunitException("a change this test does not know: " + other),
             };
             var error = new UndoStepAnotherChangeException(each["listIsBusy"]!.GetValue<bool>());
-            SaveThatStopped said = Assert.IsType<SaveThatStopped>(SaveThatStopped.For(error, change, ClassNoun.Class, Code, _folder));
+            SaveThatStopped said = Assert.IsType<SaveThatStopped>(SaveThatStopped.For(
+                error, change, each["noun"]?.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class, Code, _folder));
             string expected = each["expect"]!.ToString();
             const string wait = "Wait a moment for it to finish, then try again.";
             Assert.Equal(expected + "\n\n" + wait, said.AsSentences);
@@ -226,9 +230,10 @@ public sealed class SaveThatStoppedTests : IDisposable
     }
 
     /// <summary>
-    /// Publish, hide, the whole unit and the copy with the list held by another
+    /// Publish, hide, the whole unit, the copy, and since ruling 223.10 Add
+    /// Class, Re-date Classes and Make Room, with the list held by another
     /// change: the sentence, no page changed, and Try Again goes in once the
-    /// list is let go. MUST FAIL with "Nothing was changed." said.
+    /// list is let go. MUST FAIL with "Nothing was changed." said, and with no Try Again.
     /// </summary>
     [Theory]
     [InlineData("publishUnit", "Unit 1 could not be published")]
@@ -236,6 +241,9 @@ public sealed class SaveThatStoppedTests : IDisposable
     [InlineData("hideTwo", "The pages you ticked could not be hidden")]
     [InlineData("wholeUnit", "Unit 1 could not be published")]
     [InlineData("duplicate", "The page could not be duplicated")]
+    [InlineData("addClass", "The class could not be added")]
+    [InlineData("reDate", "The classes in Section 1 could not be re-dated")]
+    [InlineData("makeRoom", "Room for new classes could not be made in Section 1")]
     public async Task ABusyListSaysTheChangesOwnSentence(string change, string first)
     {
         if (change == "hideTwo") PublishEveryClass();
@@ -261,6 +269,53 @@ public sealed class SaveThatStoppedTests : IDisposable
 
         await Change(workspace, change)();
         Assert.NotEqual(before, SectionSwapFixture.Snapshot(SectionFolder));
+    }
+
+    /// <summary>
+    /// Try Again at once on the menu's dialog (ruling 223.10): the facts of a
+    /// stopped Make Room and Add Class reach it from the menu's server, the
+    /// assistant gets the words alone, and the change is made once by the next
+    /// call. MUST FAIL with Done alone.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.Menu)]
+    [InlineData(AssistSurface.LocalWindow)]
+    public void ABusyListReachesTheWindowWithTryAgain(AssistSurface surface)
+    {
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var tools = new PlantoirTools(new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = surface, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        });
+        int before = Directory.GetFiles(Path.GetDirectoryName(Class("Unit 1, Day 1"))!).Length;
+        CallToolResult result;
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            result = tools.MakeRoomForClasses(Code, 1, unit: 1, atDay: 2);
+        string text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        AssistToolAnswer answer = AssistToolAnswer.FromResult(text, result.Meta);
+        const string sentence = "Room for new classes could not be made in Section 1 because another change is still being made.";
+        Assert.Equal(sentence + "\n\nWait a moment for it to finish, then try again.", answer.Summary);
+        if (surface == AssistSurface.Menu) Assert.Equal(sentence, Assert.IsType<SaveThatStopped>(answer.SaveStopped).Title);
+        else Assert.Null(answer.SaveStopped);
+
+        tools.MakeRoomForClasses(Code, 1, unit: 1, atDay: 2);
+        Assert.Equal(before + 1, Directory.GetFiles(Path.GetDirectoryName(Class("Unit 1, Day 1"))!).Length);
+    }
+
+    /// <summary>
+    /// The menu's dialog on a stopped plan and on a stop that saved no copy of
+    /// the course: the plan made again and shown unless it was read, and a copy
+    /// saved afresh. Read from source: the app cannot be loaded here.
+    /// </summary>
+    [Fact]
+    public void AStopAtThePlanHasTryAgainToo()
+    {
+        string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionVerbDialog.cs"));
+        Assert.Contains("ShowThatTheSaveStopped(save, change: null);", dialog, StringComparison.Ordinal);
+        Assert.Contains("_planAsked is { } asked) await RunPlan(asked, alreadyRead: _planRead);", dialog, StringComparison.Ordinal);
+        Assert.Contains("_isTryingAgain = !_stoppedBeforeTheCopy;", dialog, StringComparison.Ordinal);
+        Assert.Contains("_stoppedBeforeTheCopy = stopped.IsBeforeTheCopy;", dialog, StringComparison.Ordinal);
     }
 
     // ---- Functions: a full disk (ruling 220.1) -------------------------------------------
@@ -499,6 +554,9 @@ public sealed class SaveThatStoppedTests : IDisposable
                     NonTeachingDays = [], UnusedMeetings = 0,
                 };
                 return () => Task.Run(() => workspace.ApplyReDate(dates));
+            case "addClass":
+                NewClassesPlan next = workspace.PlanAddNextClass(Code, 1);
+                return () => Task.Run(() => workspace.ApplyAddClasses(next, actionKey: "addNextClass"));
             default:
                 DuplicateClassPlan copy = workspace.PlanDuplicateClass(Code, 1, "Unit 1, Day 1");
                 return () => Task.Run(() => workspace.ApplyDuplicateClass(copy));
@@ -669,8 +727,8 @@ public sealed class SaveThatStoppedTests : IDisposable
     [Fact]
     public void AClubSaysItsOwnWord()
     {
-        Assert.Equal("Room was not made for meetings.", new SaveThatStopped.Change.MadeRoom().TitleFor(ClassNoun.Meeting));
-        Assert.Equal("The meetings were not re-dated.", new SaveThatStopped.Change.ReDated().TitleFor(ClassNoun.Meeting));
+        Assert.Equal("Room was not made for meetings.", new SaveThatStopped.Change.MadeRoom(1).TitleFor(ClassNoun.Meeting));
+        Assert.Equal("The meetings were not re-dated.", new SaveThatStopped.Change.ReDated(1).TitleFor(ClassNoun.Meeting));
         Assert.Equal("The meeting was not added.", new SaveThatStopped.Change.Added(1).TitleFor(ClassNoun.Meeting));
         Assert.Equal("The class was not added.", new SaveThatStopped.Change.Added(1).TitleFor(ClassNoun.Class));
     }

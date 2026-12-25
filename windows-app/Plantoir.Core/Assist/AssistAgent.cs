@@ -1620,9 +1620,9 @@ public sealed class AssistAgent
             {
                 ["role"] = "tool",
                 ["tool_call_id"] = call["id"]?.DeepClone(),
-                ["content"] = addClassWaits,
+                ["content"] = addClassWaits.Detail,
             });
-            return new List<Line> { new("assistant", addClassWaits) };
+            return new List<Line> { new("assistant", addClassWaits.Summary) };
         }
 
         var answer = await _tools.CallTool(twinName, ArgumentsOf(call), OnToolProgress, cancellation);

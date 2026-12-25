@@ -314,7 +314,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
 
         Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, "ICS3U", listIsBusy: true)), refusal.Message);
         Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(noun, "ICS3U", listIsBusy: true)), refusal.ForTheTeacher);
-        Assert.Null(refusal.SaveStopped);
+        Assert.Equal(RefusedForAnotherChange.AddClass(noun, "ICS3U", listIsBusy: true), refusal.SaveStopped?.Title);
         Assert.Equal(before, Directory.GetFiles(classes));
     }
 

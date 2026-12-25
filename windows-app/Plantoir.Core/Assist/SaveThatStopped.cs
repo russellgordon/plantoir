@@ -42,8 +42,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         public sealed record Published(WhatWasAsked Asked) : Change;
         public sealed record Hidden(WhatWasAsked Asked) : Change;
         public sealed record Duplicated : Change;
-        public sealed record MadeRoom : Change;
-        public sealed record ReDated : Change;
+        public sealed record MadeRoom(int Section) : Change;
+        public sealed record ReDated(int Section) : Change;
         /// <param name="Count">How many classes were asked for.</param>
         public sealed record Added(int Count) : Change;
         public sealed record MadeReady(string CourseCode, int Section) : Change;
@@ -69,17 +69,19 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
 
         /// <summary>
         /// What is said in place of the title when another change is still
-        /// being made (ruling 220.2); null for the three whose callers say
-        /// their own sentence before they come here.
+        /// being made (rulings 220.2 and 223.10), in the course's own word.
         /// </summary>
         /// <param name="course">The course's code as the sidebar shows it.</param>
-        public string? ForAnotherChange(string course, bool listIsBusy) => this switch
+        public string ForAnotherChange(string course, ClassNoun noun, bool listIsBusy) => this switch
         {
             Published(var asked) => RefusedForAnotherChange.PublishPages(asked.What, course, listIsBusy),
             Hidden(var asked) => RefusedForAnotherChange.HidePages(asked.What, course, listIsBusy),
             Duplicated => RefusedForAnotherChange.DuplicatePage(course, listIsBusy),
             MadeReady(var shownCourse, var section) => RefusedForAnotherChange.GetReadyForTheStartOfTheYear(section, shownCourse, listIsBusy),
-            _ => null,
+            MadeRoom(var section) => RefusedForAnotherChange.MakeRoomForClasses(noun == ClassNoun.Meeting ? "meetings" : "classes", section, course, listIsBusy),
+            ReDated(var section) => RefusedForAnotherChange.RedateClasses(noun == ClassNoun.Meeting ? "meetings" : "classes", section, course, listIsBusy),
+            Added => RefusedForAnotherChange.AddClass(noun, course, listIsBusy),
+            _ => throw new UnreachableException(),
         };
     }
 
@@ -136,6 +138,14 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     /// </summary>
     public bool IsForAnotherChange { get; init; }
 
+    /// <summary>
+    /// Stopped before a copy of the course was saved (ruling 223.10: Add Class
+    /// while the Unit word is renamed), so Try Again saves one afresh and never
+    /// counts an earlier change's. The window's own runner alone says so, so it
+    /// does not travel in <c>_meta</c>.
+    /// </summary>
+    public bool IsBeforeTheCopy { get; init; }
+
     // ---- Computed properties ---------------------------------------------------------
 
     /// <summary>For a full disk, and for a read-only page, what it is and how to put it right: the sheet says it in place of the row, and its last words are the sheet's Try Again. Null otherwise.</summary>
@@ -175,9 +185,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         // Told by its type, never by its text: a busy list names no course.
         if (error is UndoStepAnotherChangeException another)
         {
-            return change.ForAnotherChange(course, another.ListIsBusy) is { } sentence
-                ? new SaveThatStopped(sentence, null) { IsForAnotherChange = true }
-                : new SaveThatStopped(change.TitleFor(noun), null);
+            return SaidForAnotherChange(change, noun, course, another.ListIsBusy);
         }
         if (error is not UndoStepRefusedException refused) return null;
         string path = refused.Refusal.Path ?? "";
@@ -196,6 +204,10 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
             DiskIsFull = refused.TheListHadNoRoom || refused.Refusal.DiskIsFull,
         };
     }
+
+    /// <summary>A change not begun, or not made, because another change is still being made.</summary>
+    internal static SaveThatStopped SaidForAnotherChange(Change change, ClassNoun noun, string course, bool listIsBusy) =>
+        new(change.ForAnotherChange(course, noun, listIsBusy), null) { IsForAnotherChange = true };
 
     /// <summary>The row for the page at a step's path; null for anything a teacher does not see as a page.</summary>
     internal static FactsQuestionRow? RowFor(string path, string? program)

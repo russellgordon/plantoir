@@ -113,8 +113,8 @@ public sealed class ChangeLeftPartWayTests : IDisposable
             "hidden" => new SaveThatStopped.Change.Hidden(asked),
             "madeReady" => new SaveThatStopped.Change.MadeReady(Code, 1),
             "duplicated" => new SaveThatStopped.Change.Duplicated(),
-            "madeRoom" => new SaveThatStopped.Change.MadeRoom(),
-            "reDated" => new SaveThatStopped.Change.ReDated(),
+            "madeRoom" => new SaveThatStopped.Change.MadeRoom(1),
+            "reDated" => new SaveThatStopped.Change.ReDated(1),
             "added" => new SaveThatStopped.Change.Added(testCase["count"]?.GetValue<int>() ?? 1),
             string other => throw new Xunit.Sdk.XunitException($"no change called {other}"),
         };
@@ -227,7 +227,7 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         {
             ["published"] = new SaveThatStopped.Change.Published(TheUnit), ["hidden"] = new SaveThatStopped.Change.Hidden(TheUnit),
             ["madeReady"] = new SaveThatStopped.Change.MadeReady(Code, 1), ["duplicated"] = new SaveThatStopped.Change.Duplicated(),
-            ["madeRoom"] = new SaveThatStopped.Change.MadeRoom(), ["reDated"] = new SaveThatStopped.Change.ReDated(),
+            ["madeRoom"] = new SaveThatStopped.Change.MadeRoom(1), ["reDated"] = new SaveThatStopped.Change.ReDated(1),
             ["added"] = new SaveThatStopped.Change.Added(3),
         };
         Assert.Equal(changes.Keys.Order(), Rule["saidFor"]!.AsObject().Select(pair => pair.Key).Order());
@@ -463,7 +463,7 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     {
         var error = new UndoStepLeftPartWayException(new UndoRefusal(UndoRefusalKind.FileIsInUse), [], "a page is in use");
         AssistRefusal refusal = Assert.IsType<AssistRefusal>(
-            TheWorkspace().RefusalForAChangeLeftPartWay(error, new SaveThatStopped.Change.MadeRoom(), ClassNoun.Meeting));
+            TheWorkspace().RefusalForAChangeLeftPartWay(error, new SaveThatStopped.Change.MadeRoom(1), ClassNoun.Meeting));
         Assert.Equal(TheTitle("roomOnlyPartlyMade", "meeting", "meetings"), refusal.ForTheTeacher);
         Assert.Equal(TheTitle("roomOnlyPartlyMade"), refusal.Message);
         Assert.Null(refusal.LeftPartWay);

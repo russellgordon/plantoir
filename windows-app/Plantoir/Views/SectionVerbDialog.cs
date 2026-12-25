@@ -60,6 +60,9 @@ internal sealed class SectionVerbDialog
 
     /// <summary>Set by Try Again until its change runs: that change uses the copy of the course the stopped one saved (#1068).</summary>
     private bool _isTryingAgain;
+
+    /// <summary>The change stopped before a copy of the course was saved, so its Try Again saves one (ruling 223.10).</summary>
+    private bool _stoppedBeforeTheCopy;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -1623,13 +1626,16 @@ internal sealed class SectionVerbDialog
     /// <summary>
     /// A change of several pages could not be saved and every page was put
     /// back (#1068; page four, drawing 25): what was not done, that nothing
-    /// was changed, and the page in the way. Try Again is the default button,
+    /// was changed, and the page in the way; or that another change is still
+    /// being made (rulings 220.2 and 223.10). Try Again is the default button,
     /// and Cancel closes.
     /// </summary>
-    private void ShowThatTheSaveStopped(SaveThatStopped stopped, JsonObject change)
+    /// <param name="change">The change that stopped; null when it was its plan, which Try Again then makes again.</param>
+    private void ShowThatTheSaveStopped(SaveThatStopped stopped, JsonObject? change)
     {
         _stage = Stage.Stopped;
         _changeThatStopped = change;
+        _stoppedBeforeTheCopy = stopped.IsBeforeTheCopy;
         var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbSaveStopped", reportsAProblem: true);
         body.MinWidth = 420;
         SetContent(body);
@@ -1738,6 +1744,8 @@ internal sealed class SectionVerbDialog
         else if (_stage == Stage.LeftPartWay && _left is { } left) await SettleWhatIsLeft(left, finishing: true);
         else if (_stage == Stage.Stopped && _changeThatStopped is { } change) await TryTheChangeAgain(change);
         else if (_stage == Stage.Stopped && _planCall is not null) await TryAgain(_planCall);
+        // A copy of a class refused at its plan: the plan is made again, and shown unless it was read.
+        else if (_stage == Stage.Stopped && _planAsked is { } asked) await RunPlan(asked, alreadyRead: _planRead);
     }
 
     /// <summary>
@@ -1749,7 +1757,8 @@ internal sealed class SectionVerbDialog
     private async Task TryTheChangeAgain(JsonObject change)
     {
         _changeThatStopped = null;
-        _isTryingAgain = true;
+        _isTryingAgain = !_stoppedBeforeTheCopy;
+        _stoppedBeforeTheCopy = false;
         // Roll Over's answers may be about a website or a domain changed meanwhile: its own Try Again asks (#958).
         if (_rollOver is not null && _planCall is not null) await TryAgain(_planCall);
         else if (_planAsked is { } asked && _planRead is { } read) await RunPlan(asked, alreadyRead: read);
@@ -1792,9 +1801,15 @@ internal sealed class SectionVerbDialog
             else ShowPlan(answer.Summary);
             return;
         }
-        // A plan twin that refused: its sentence and OK, nothing to approve.
+        // A plan twin that refused: its sentence and Done, nothing to approve;
+        // with another change still being made, Try Again as well (ruling 223.10).
         SectionVerbs.NoteRan(MenuPath(_item, _course.Configuration.ClassNoun), "changed nothing", _course.Code, _section, Counts());
-        ShowResult(answer.Summary);
+        if (answer.SaveStopped is { } save)
+        {
+            _isTryingAgain = false;
+            ShowThatTheSaveStopped(save, change: null);
+        }
+        else ShowResult(answer.Summary);
     }
 
     /// <summary>

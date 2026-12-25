@@ -296,8 +296,10 @@ public sealed partial class AssistWorkspace
     {
         if (SaveThatStopped.For(error, change, course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest) is not { } stopped)
             return null;
-        // Another change still being made says its own sentence, which has no class word.
-        string forTheModel = stopped.IsForAnotherChange ? stopped.AsSentences : (stopped with { Title = change.TitleFor(ClassNoun.Class) }).AsSentences;
+        string titleForTheModel = error is UndoStepAnotherChangeException another
+            ? change.ForAnotherChange(ReferenceCourse.ShownCode(course), ClassNoun.Class, another.ListIsBusy)
+            : change.TitleFor(ClassNoun.Class);
+        string forTheModel = (stopped with { Title = titleForTheModel }).AsSentences;
         return new AssistRefusal(forTheModel, stopped.AsSentences) { SaveStopped = stopped };
     }
 

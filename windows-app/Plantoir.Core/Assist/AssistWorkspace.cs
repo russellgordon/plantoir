@@ -4235,13 +4235,9 @@ public sealed partial class AssistWorkspace
             // ruling 223.8), a rollover's apart: that names each kept file.
             // An AssistRefusal, so re_date_classes and
             // roll_over_section both ANSWER it, each through its own catch.
-            // Re-date refused for another change: Round 27 item 2's two
-            // paragraphs, the course's own class word (#899 Win-36).
-            if (error is UndoStepAnotherChangeException another && !isARollover)
-                throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
             // Every page put back: the classes' dates are as they were (#1068).
             if (!isARollover)
-                throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.ReDated(), course);
+                throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.ReDated(section), course);
             // A rollover puts its bring-in back first (#949 S7b3b).
             throw RefusalForARolloverThatStopped(error, PartWayWhat.TheSectionsClassDates, course.Code, section, released, plan.Changing);
         }
@@ -5297,10 +5293,7 @@ public sealed partial class AssistWorkspace
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // All or none, or only some of it made and not put back (#1068, ruling 223.8).
-            // Refused for another change: Round 27 item 2's two paragraphs (#899 Win-36).
-            if (error is UndoStepAnotherChangeException another)
-                throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.MakeRoomForClasses(nouns, section, course.Code, another.ListIsBusy));
-            throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.MadeRoom(), course);
+            throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.MadeRoom(section), course);
         }
         return room.Reply(this, plan, course, section, backup);
     }
@@ -6026,15 +6019,6 @@ public sealed partial class AssistWorkspace
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // All or none, or only some of it made and not put back (#1068, ruling 223.8).
-            // Refused for another change: Add Class's own ruled sentence, the
-            // model reading the class form, the teacher the course's own word.
-            if (error is UndoStepAnotherChangeException another)
-            {
-                string forTheModel = RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, course.Code, another.ListIsBusy));
-                string forTheTeacher = RefusedForAnotherChange.Said(
-                    RefusedForAnotherChange.AddClass(course.Configuration.ClassNoun, course.Code, another.ListIsBusy));
-                throw new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
-            }
             throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.Added(plan.Classes.Count), course);
         }
         recording.Done();
@@ -6293,18 +6277,6 @@ public sealed partial class AssistWorkspace
 
     /// <summary>A step for one daily action, made by this workspace's surface (#899 W7a): <c>madeBy</c> is <c>menu</c>, <c>builtInAssistant:&lt;id&gt;</c> or <c>outsideAssistant::&lt;id&gt;</c>.</summary>
     /// <param name="madeBy">Who makes it when that is not this workspace's surface: <c>sheet</c> for a sheet's own button (#899 W7b2-5, the start of the year's Go, as the mac's <c>UndoStepMaker.sheet</c>).</param>
-    /// <summary>
-    /// A refusal for another change still being made (#899 Win-36): the
-    /// sentence in the class form for the model, and in the course's own class
-    /// word for the teacher, each followed by <c>waitAMoment</c>.
-    /// </summary>
-    private static AssistRefusal RefusedForAnotherChangeOf(Course course, Func<string, string> sentence)
-    {
-        string forTheModel = RefusedForAnotherChange.Said(sentence("classes"));
-        string forTheTeacher = RefusedForAnotherChange.Said(sentence(course.Configuration.ClassNoun == ClassNoun.Meeting ? "meetings" : "classes"));
-        return new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
-    }
-
     internal UndoActionStep NewUndoStep(string actionKey, string courseCode, int section, string? madeBy = null)
     {
         UndoForThisProcess? list = UndoList;

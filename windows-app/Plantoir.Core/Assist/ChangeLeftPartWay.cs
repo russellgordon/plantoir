@@ -304,8 +304,8 @@ public sealed record ChangeLeftPartWay
             "hidden" when asked is not null => new SaveThatStopped.Change.Hidden(asked),
             "madeReady" when what is not null => new SaveThatStopped.Change.MadeReady(what, (int)section),
             "duplicated" => new SaveThatStopped.Change.Duplicated(),
-            "madeRoom" => new SaveThatStopped.Change.MadeRoom(),
-            "reDated" => new SaveThatStopped.Change.ReDated(),
+            "madeRoom" => new SaveThatStopped.Change.MadeRoom((int)section),
+            "reDated" => new SaveThatStopped.Change.ReDated((int)section),
             "added" when NumberOf(sent["count"]) is { } count => new SaveThatStopped.Change.Added((int)count),
             _ => null,
         };

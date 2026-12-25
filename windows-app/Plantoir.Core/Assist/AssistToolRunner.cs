@@ -224,14 +224,17 @@ public sealed class AssistToolRunner
     /// Why a tool that adds a class waits now, or null (#949 E7; the mac's
     /// <c>addClassWaitsForARename</c>): the course's Unit word is being
     /// renamed in any window of this copy. Asked by the runner and, before a
-    /// plan is shown, by the assistant window (E7 review, MEDIUM 1).
+    /// plan is shown, by the assistant window (E7 review, MEDIUM 1). The
+    /// menu's dialog says it with Try Again (ruling 223.10); the model reads the class form.
     /// </summary>
-    internal static string? AddClassWaits(string toolName, string? workingFolder, string courseCode, ClassNoun noun)
+    internal static AssistToolAnswer? AddClassWaits(string toolName, string? workingFolder, string courseCode, ClassNoun noun)
     {
         if (!AddClassTools.Contains(toolName) || workingFolder is null) return null;
         if (!Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)) return null;
-        return Plantoir.Core.Undo.RefusedForAnotherChange.Said(
-            Plantoir.Core.Undo.RefusedForAnotherChange.AddClass(noun, courseCode, listIsBusy: false));
+        var change = new SaveThatStopped.Change.Added(1);
+        SaveThatStopped stopped = SaveThatStopped.SaidForAnotherChange(change, noun, courseCode, listIsBusy: false) with { IsBeforeTheCopy = true };
+        string forTheModel = SaveThatStopped.SaidForAnotherChange(change, ClassNoun.Class, courseCode, listIsBusy: false).AsSentences;
+        return new AssistToolAnswer(stopped.AsSentences, forTheModel) { SaveStopped = stopped };
     }
 
     private bool ThisSectionIsBeingDeployed() => SectionIsBeingDeployed?.Invoke() == true;
@@ -294,7 +297,7 @@ public sealed class AssistToolRunner
         // An outside assistant's server is held back by the rename's build
         // lease instead (OutsideChangeGate).
         if (AddClassWaits(name, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
-            return Handed(addClassWaits);
+            return (addClassWaits, true);
 
         // #690: Open in Obsidian is answered by the APP, by pressing the
         // section window's own button (#681's route), never by the server,
