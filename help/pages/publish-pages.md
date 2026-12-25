@@ -10,6 +10,7 @@ covers:
 - contracts/shared-rules.json
 - contracts/class-planning.json
 - mac-app/QuartzTeachers/Models/Undo/ChangeLeftPartWay.swift
+- mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
 - mac-app/QuartzTeachers/Models/Undo/AnotherProgramChangedAPage.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
@@ -161,6 +162,20 @@ If the button you chose could not do its work, the {{sheet}} shows the pages as 
 - **After a deploy, Plantoir says which class the section's front page still shows.** You unticked classes when Deploy asked about classes dated later, and Plantoir hid them as {{menu:hidePages}} does. The classes stay hidden. Only the front page could not be changed. {{control:frontPageStillShowsTryAgain}} changes the front page only. See [Classes dated after the next class, at Deploy](page:later-classes).
 
 {{mac}}
+- **An alert says which class the section's front page still shows.** The pages were published, or hidden, as you asked, and they stay that way. Only the front page could not be changed. The alert's title names the class the front page shows.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
+  Under the title is the reason. When the front page is locked, the alert says what to do.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.severalPublished.locked.mac}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.locked.mac}}
+  When the front page is read-only, the alert says how to change that.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.severalPublished.readOnly}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.readOnly.mac}}
+  For any other reason, the alert says this, and then gives the likely cause.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.severalPublished.anyOther}}
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
+  After {{menu:hidePages}}, the reason says that the pages were hidden. When one page alone was changed, it speaks of the page.
+  When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No page is published or hidden again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the alert comes back.
+  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is. The {{sheet}} stays open, with its answer to read.
 - **Plantoir says it could not finish publishing a page**, or hiding one. The change was to one page only, and Plantoir could neither finish it nor put the page back. The message names the page:
   {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.couldNotFinishPublishing ; page = Unit 3, Day 1}}
   {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.canPutBackOrFinish}}
@@ -184,6 +199,17 @@ If the button you chose could not do its work, the {{sheet}} shows the pages as 
 {{/mac}}
 
 {{windows}}
+- **The dialog says which class the section's front page still shows.** The pages were published, or hidden, as you asked, and they stay that way. Only the front page could not be changed. The dialog's title names the class the front page shows.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
+  Under the title is the reason. When the front page is read-only, the dialog says how to change that.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.severalPublished.readOnly}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.readOnly.windows}}
+  For any other reason, the dialog says this, and then gives the likely cause.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.severalPublished.anyOther}}
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
+  After {{menu:hidePages}}, the reason says that the pages were hidden. When one page alone was changed, it speaks of the page.
+  When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No page is published or hidden again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the dialog says so again.
+  {{control:frontPageStillShowsDone}} leaves the front page as it is, and the dialog shows its answer to read.
 - **Plantoir says it could not finish publishing a page**, or hiding one. The change was to one page only, and Plantoir could neither finish it nor put the page back. The message names the page:
   {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.couldNotFinishPublishing ; page = Unit 3, Day 1}}
   {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.canPutBackOrFinish}}

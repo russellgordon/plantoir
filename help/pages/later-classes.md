@@ -72,6 +72,8 @@ When another change to the course is still being made, that is the reason Planto
 
 {{say:shared-rules#undo.savesOfSeveralPages.anotherChange.cases[7].expect ~ The classes you unticked could not be hidden}}
 
+When you unticked one class, or every class of one unit, the reason names the class or the unit instead.
+
 If you untick every class, all of them are hidden and the section is still deployed.
 
 ## If only some of the unticked classes were hidden
@@ -89,6 +91,8 @@ When you unticked one class, it names the class:
 {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.couldNotFinishHiding ; page = Unit 3, Day 1}}
 
 When more than one page was to be hidden, a table lists each page, with three buttons under it. They are the buttons {{menu:hidePages}} shows. See the part on pages that were only partly changed in [Publish or hide pages for a section](page:publish-pages).
+
+When one class alone was to be hidden, there is no table. Plantoir gives the likely cause, and offers {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayFinish}}.
 
 {{control:changeLeftPartWayFinish}} hides the pages that are still to do. It does not deploy the section. Deploy the section again when the classes are hidden.
 
@@ -152,12 +156,12 @@ When the front page is read-only, follow the dialog's steps first. Otherwise, wa
 {{control:frontPageStillShowsDone}} closes the dialog and leaves the front page as it is.
 {{/windows}}
 
-{{control:frontPageStillShowsTryAgain}} changes your course, not the website students read. Students see the front page as it is now after the section is next deployed.
+{{control:frontPageStillShowsTryAgain}} changes your course, not the website students read. Students see the change after the section is next deployed.
 
 ## Put an unticked class back
 
 - **To put back that class alone:** when the deploy has finished, publish the class with {{menu:publishPages}} or {{menu:publishClassForDate}}. Then deploy the section again. Nothing else on the website changes.
-- **To take back the whole deploy as well:** choose {{menu:editUndo}}. The whole website is set back to the version before the deploy, not that class alone. After a section's first deploy, it shows one page saying the website is not available. Choose {{menu:editUndo}} again, and the classes you unticked are published again in your course. If you left other classes ticked, Undo takes that answer back first ({{say:shared-rules#undo.menuTitleCases[58].undo ~ Undo Keep Later Classes}}), so choose it once more.
+- **To take back the whole deploy as well:** choose {{menu:editUndo}}. The whole website is set back to the version before the deploy, not that class alone. After a section's first deploy, it shows one page saying the website is not available. Choose {{menu:editUndo}} again, and the classes you unticked are published again in your course. The front page follows them. If you left other classes ticked, Undo takes that answer back first ({{say:shared-rules#undo.menuTitleCases[58].undo ~ Undo Keep Later Classes}}), so choose it once more.
 
 [Undo and redo](page:undo) says more about what taking back a deploy does to the website.
 
