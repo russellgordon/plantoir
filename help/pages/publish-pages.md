@@ -97,7 +97,7 @@ When one page cannot be saved, Plantoir publishes or hides none of the pages you
 {{mac}}
 - A page is locked:
   {{say:assist-wording#wording.rollOverPageLocked ; page = Unit 3, Day 2}}
-- The section's front page is locked. Plantoir names its file as the Finder shows it:
+- The section's front page is one of the pages to publish or hide, and it is locked. Plantoir names its file as the Finder shows it:
   {{say:shared-rules#undo.savesOfSeveralPages.aPageLockedOrReadOnly.theFrontPage.locked.mac}}
 - The disk is full:
   {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.mac}}
@@ -106,7 +106,7 @@ When one page cannot be saved, Plantoir publishes or hides none of the pages you
 {{windows}}
 - A page is read-only:
   {{say:assist-wording#wording.rollOverPageReadOnlyOnWindows ; page = Unit 3, Day 2}}
-- The section's front page is read-only. Plantoir names its file as File Explorer shows it:
+- The section's front page is one of the pages to publish or hide, and it is read-only. Plantoir names its file as File Explorer shows it:
   {{say:shared-rules#undo.savesOfSeveralPages.aPageLockedOrReadOnly.theFrontPage.readOnly.windows}}
 - The disk is full:
   {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.windows}}

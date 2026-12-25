@@ -94,6 +94,8 @@ When more than one page was to be hidden, a table lists each page, with three bu
 
 When one class alone was to be hidden, there is no table. Plantoir gives the likely cause, and offers {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayFinish}}.
 
+If the {{sheet}} closes before the class is hidden or put back, both buttons are at the top of the section.
+
 {{control:changeLeftPartWayFinish}} hides the pages that are still to do. It does not deploy the section. Deploy the section again when the classes are hidden.
 
 Another Plantoir window may put the classes back while the table is open. {{control:changeLeftPartWayFinish}} then has nothing to finish, and Plantoir says the classes were not hidden. Choose {{control:hideStoppedTryAgain}} to hide the same classes again. Nothing is deployed after it.
