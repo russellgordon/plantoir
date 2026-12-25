@@ -24,7 +24,7 @@ public sealed class StartOfYearCloseUiTests : IDisposable
 
     private const string Code = "SOY2W";
     private const string HoldArgument = "--start-of-year-go-holds-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     /// <summary>How long a close with nothing left to wait for may take to end the process.</summary>
     private static readonly TimeSpan EndsWithin = TimeSpan.FromSeconds(30);
     /// <summary>How long the test watches the process NOT end once the window is closed.</summary>

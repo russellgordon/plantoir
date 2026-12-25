@@ -24,7 +24,7 @@ namespace Plantoir.UiTests;
 public class StartOfYearLeftPartWayUiTests
 {
     private const string Code = "SOY1W";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private static string DayTwo(DrivenApp app) =>
         Path.Combine(app.WorkspacePath, "courses", Code, "section1", "All Classes", "Unit 1, Day 2.md");

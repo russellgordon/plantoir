@@ -24,7 +24,7 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
 
     private const string Code = "RFG3U";
     private const string HoldArgument = "--rename-folder-holds-its-plan-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly string[] SectionItems = { "sectionPublishPagesLinksLeadTo" };
     private static readonly string[] ClassesItems = { "classesGetReady" };
 

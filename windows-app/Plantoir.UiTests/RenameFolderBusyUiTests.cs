@@ -27,7 +27,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
 
     private const string Code = "RFB3U";
     private const string HoldArgument = "--rename-folder-holds-its-plan-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-rename-held-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;

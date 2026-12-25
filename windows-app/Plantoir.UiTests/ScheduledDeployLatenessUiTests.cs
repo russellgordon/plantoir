@@ -15,7 +15,7 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class ScheduledDeployLatenessUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private const string Key = "scheduled_deploy_may_run_late_days";
 
     private static ComboBox Box(DrivenApp app) =>

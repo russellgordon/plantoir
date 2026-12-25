@@ -17,7 +17,7 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class CourseSettingsAutosaveUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private const string Code = CourseFixtures.NeverAsked;
 
     private static string ConfigPath(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json");

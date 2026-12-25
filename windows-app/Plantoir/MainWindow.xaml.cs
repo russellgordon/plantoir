@@ -665,7 +665,7 @@ public sealed partial class MainWindow : Window
             string courseCode = args[courseIndex + 1];
             DispatcherQueue.TryEnqueue(async () =>
             {
-                await System.Threading.Tasks.Task.Delay(1500);
+                await WindowIsUpAsync();
                 if (!await FolderIsReadyForAutomation()) return;
                 Workspace.Selection = new SidebarSelection.CourseItem(courseCode);
             });
@@ -675,7 +675,7 @@ public sealed partial class MainWindow : Window
         {
             DispatcherQueue.TryEnqueue(async () =>
             {
-                await System.Threading.Tasks.Task.Delay(1500);
+                await WindowIsUpAsync();
                 if (!await FolderIsReadyForAutomation()) return;
                 await Sidebar.OpenNewCourseWizard();
             });
@@ -689,7 +689,7 @@ public sealed partial class MainWindow : Window
                 ? args[createIndex + 2] : null;
             DispatcherQueue.TryEnqueue(async () =>
             {
-                await System.Threading.Tasks.Task.Delay(1500);
+                await WindowIsUpAsync();
                 if (!await FolderIsReadyForAutomation()) return;
                 await Sidebar.OpenNewCourseWizard(createCode, createSections);
             });
@@ -701,7 +701,7 @@ public sealed partial class MainWindow : Window
             string addCode = args[addIndex + 1];
             DispatcherQueue.TryEnqueue(async () =>
             {
-                await System.Threading.Tasks.Task.Delay(1500);
+                await WindowIsUpAsync();
                 if (!await FolderIsReadyForAutomation()) return;
                 if (Workspace.Courses.FirstOrDefault(c => c.Code == addCode) is { } course)
                     await Sidebar.OpenAddSectionDialog(course);
@@ -719,18 +719,32 @@ public sealed partial class MainWindow : Window
         bool deploy = args.Contains("--auto-deploy");
         DispatcherQueue.TryEnqueue(async () =>
         {
-            await System.Threading.Tasks.Task.Delay(1500);
+            await WindowIsUpAsync();
             if (!await FolderIsReadyForAutomation()) return;
             Workspace.Selection = new SidebarSelection.SectionItem(code, section);
             if (DetailHost.Content is not SectionDetailView detail) return;
             if (preview) detail.StartPreviewForAutomation();
             else if (deploy) detail.StartDeployForAutomation();
-            if (args.Contains("--details"))
-            {
-                await System.Threading.Tasks.Task.Delay(3000);
-                detail.ShowDetailsForAutomation();
-            }
+            // Open before the run is shown or after it: the panel draws what it is given (#1126).
+            if (args.Contains("--details")) detail.ShowDetailsForAutomation();
         });
+    }
+
+    /// <summary>
+    /// For the automation hooks above (#1126): completes when this window's
+    /// content is on screen, so a dialog has somewhere to be shown.
+    /// </summary>
+    private Task WindowIsUpAsync()
+    {
+        if (Content is not FrameworkElement root || root.IsLoaded) return Task.CompletedTask;
+        var isUp = new TaskCompletionSource();
+        void Loaded(object sender, RoutedEventArgs e)
+        {
+            root.Loaded -= Loaded;
+            isUp.TrySetResult();
+        }
+        root.Loaded += Loaded;
+        return isUp.Task;
     }
 
     /// <summary>

@@ -21,7 +21,7 @@ namespace Plantoir.UiTests;
 public class RestoreSectionDialogUiTests
 {
     private const string Code = "RSD3U";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private static string Lesson(DrivenApp app) =>
         Path.Combine(app.WorkspacePath, "courses", Code, "section1", "All Classes", "Lesson.md");

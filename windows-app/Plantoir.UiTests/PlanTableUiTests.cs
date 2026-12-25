@@ -244,8 +244,9 @@ public class PlanTableUiTests
         Assert.True(table.Patterns.Scroll.IsSupported && table.Patterns.Scroll.Pattern.VerticallyScrollable.Value,
                     "the table does not scroll: " + measured);
         table.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
-        Thread.Sleep(500);
         var last = WaitFor(app, $"sectionVerbPlanRow{Ideas + 2}", "the last row");
+        DrivenApp.Until(() => last.BoundingRectangle is { Height: > 0 } row && table.BoundingRectangle is var held && row.Top >= held.Top && row.Bottom <= held.Bottom + 1,
+                        "scrolled to the end, the last row is not inside the table");
         Assert.EndsWith(AssistWording.MenuPlanAlreadyVisible, last.Name);
         // Every row is in the tree, so finding it proves nothing: it must be SHOWN, inside the table.
         var lastBox = last.BoundingRectangle;
@@ -258,12 +259,11 @@ public class PlanTableUiTests
         // The sort headers come next in the Tab order; Shift+Tab goes back to the table.
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.TAB);
-        Thread.Sleep(250);
-        Assert.Equal("sectionVerbPlanSortPage", app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault);
+        DrivenApp.Until(() => app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault == "sectionVerbPlanSortPage",
+                        "Tab from the table did not reach its first header");
         using (Keyboard.Pressing(VirtualKeyShort.SHIFT))
             Keyboard.Type(VirtualKeyShort.TAB);
-        Thread.Sleep(250);
-        Assert.True(FocusIsIn(app, table), "Shift+Tab from the first header did not go back to the table");
+        DrivenApp.Until(() => FocusIsIn(app, table), "Shift+Tab from the first header did not go back to the table");
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.AssertAbsent("sectionVerbDialog", "the Publish Pages… dialog, after Escape with the table focused");
@@ -325,14 +325,14 @@ public class PlanTableUiTests
         var sort = WaitFor(app, "sectionVerbPlanSortChange", "the What changes header");
         Assert.Equal($"Sort by {AssistWording.MenuPlanChangeColumn}", sort.Name);
         sort.AsButton().Invoke();
-        Thread.Sleep(400);
-        Assert.Equal($"Sort by {AssistWording.MenuPlanChangeColumn}, sorted ascending", sort.Name);
+        DrivenApp.Until(() => sort.Name == $"Sort by {AssistWording.MenuPlanChangeColumn}, sorted ascending", "the header never said that it sorts ascending");
         // Ascending by the cell's words: "already visible" first, derived rather than typed.
         string first = new[] { AssistWording.MenuPlanAlreadyVisible, AssistWording.MenuPlanStaysAsItIs, AssistWording.PlanWillBecomeVisible }
             .OrderBy(words => words, StringComparer.CurrentCultureIgnoreCase).First();
-        Assert.EndsWith(first, FirstRow(table).Name);
+        DrivenApp.Until(() => FirstRow(table).Name.EndsWith(first, StringComparison.Ordinal), $"sorted ascending, the first row does not end with \"{first}\"");
         sort.AsButton().Invoke();
-        Thread.Sleep(400);
+        DrivenApp.Until(() => FirstRow(table).Name.Contains(", " + AssistWording.PlanWillBecomeVisible, StringComparison.Ordinal),
+                        "the second press did not turn the order round");
         _output.WriteLine("after the second press: " + string.Join(" | ", table.FindAllChildren().Take(4).Select(child => child.Name)));
         Assert.Contains(", " + AssistWording.PlanWillBecomeVisible, FirstRow(table).Name);
         MenuBar.CloseDialog(app);
@@ -380,9 +380,7 @@ public class PlanTableUiTests
         Assert.True(viewSize < 100, "the notes fit whole: " + measured);
 
         area.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
-        Thread.Sleep(500);
-        Assert.True(area.Patterns.Scroll.Pattern.VerticalScrollPercent.Value >= 99.5,
-                    $"the notes would not scroll to their end ({area.Patterns.Scroll.Pattern.VerticalScrollPercent.Value:0}%)");
+        DrivenApp.Until(() => area.Patterns.Scroll.Pattern.VerticalScrollPercent.Value >= 99.5, "the notes would not scroll to their end");
         // The note's own rectangle is clipped to the viewport, so it cannot
         // say where the last line is; what can is the scroll above and the
         // area, which must be inside the window.
@@ -405,7 +403,8 @@ public class PlanTableUiTests
         var before = table.BoundingRectangle;
         if (fold.Patterns.Toggle.Pattern.ToggleState.Value != FlaUI.Core.Definitions.ToggleState.On)
             fold.Patterns.Toggle.Pattern.Toggle();
-        Thread.Sleep(400);
+        DrivenApp.Until(() => table.FindAllChildren().Any(row => row.Name.EndsWith(AssistWording.MenuPlanAlreadyVisible, StringComparison.Ordinal)),
+                        "the checkbox did not bring in the pages already visible");
         Assert.Equal(before, table.BoundingRectangle);
     }
 

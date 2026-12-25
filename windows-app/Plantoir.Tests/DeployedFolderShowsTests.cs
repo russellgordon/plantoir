@@ -240,27 +240,32 @@ public sealed class DeployedFolderShowsTests : IDisposable
         _shows.Changed += () => Interlocked.Increment(ref after);
         Directory.Delete(folder, recursive: true);
         Fetch(outcome.Address!);
-        DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(5));
+        DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(60));
         Assert.Equal(0, _shows.Count);
         Assert.True(_shows.FolderWentAway("ICS3U", 1, _workingFolder));
         Assert.Equal(DeployedFolderStopReason.FolderGone, Assert.IsType<DeployedFolderHappening.Stopped>(Happened().Last()).Reason);
 
-        // Long enough for the server's thread to have finished telling every
-        // subscriber: an exception that escaped it would end the process here.
-        Thread.Sleep(1000);
+        // The server's thread has told every subscriber once both dropped
+        // exceptions are noted: one that escaped it would end the process here.
+        bool Noted(string start)
+        {
+            lock (diagnostics) return diagnostics.Any(line => line.StartsWith(start, StringComparison.Ordinal));
+        }
+        DeployedFolderServerTests.WaitFor(() => Noted("deployed folder: a Changed subscriber threw") && Noted("deployed folder: a Happened (Stopped) subscriber threw")
+                                                && Volatile.Read(ref after) >= 1, TimeSpan.FromSeconds(60));
 
         // The listener ends on its own: the accept thread stops the show.
         var second = await Open(Deployed("Again"));
         var running = (System.Collections.IList)typeof(DeployedFolderShows).GetField("_running", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_shows)!;
         var server = (DeployedFolderServer)running[0]!.GetType().GetProperty("Server")!.GetValue(running[0])!;
         ((TcpListener)typeof(DeployedFolderServer).GetField("_listener", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(server)!).Stop();
-        DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(5));
+        DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(60));
         Assert.Equal(0, _shows.Count);
         Assert.True(Refused(second.Address!.Port));
         // A subscriber after the one that threw was still told.
+        DeployedFolderServerTests.WaitFor(() => Volatile.Read(ref after) >= 2, TimeSpan.FromSeconds(60));
         Assert.True(Volatile.Read(ref after) >= 2);
         // Still here: a process that had died would not reach this line.
-        Thread.Sleep(500);
         Assert.False(Environment.HasShutdownStarted);
         // Each dropped exception is in the diagnostic log, named by its event
         // (the fixes review's L-a); the trail is never where it goes.
@@ -369,7 +374,7 @@ public sealed class DeployedFolderShowsTests : IDisposable
         var server = (DeployedFolderServer)running[0]!.GetType().GetProperty("Server")!.GetValue(running[0])!;
         var listener = (TcpListener)typeof(DeployedFolderServer).GetField("_listener", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(server)!;
         listener.Stop();
-        DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(5));
+        DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(60));
         Assert.Equal(0, _shows.Count);
         var stopped = Assert.IsType<DeployedFolderHappening.Stopped>(Happened().Last());
         Assert.Equal(DeployedFolderStopReason.EndedOnItsOwn, stopped.Reason);
@@ -386,7 +391,7 @@ public sealed class DeployedFolderShowsTests : IDisposable
         _shows.Changed += () => Interlocked.Increment(ref changed);
         Directory.Delete(folder, recursive: true);
         Fetch(outcome.Address!);
-        DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(5));
+        DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(60));
         Assert.Equal(0, _shows.Count);
         Assert.True(_shows.FolderWentAway("ICS3U", 1, _workingFolder));
         Assert.Equal(DeployedFolderStopReason.FolderGone, Assert.IsType<DeployedFolderHappening.Stopped>(Happened().Last()).Reason);

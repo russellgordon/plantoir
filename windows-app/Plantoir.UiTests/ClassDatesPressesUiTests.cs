@@ -21,7 +21,7 @@ public sealed class ClassDatesPressesUiTests : IDisposable
 
     private const string Code = "UIDATES";
     private const string AnswersFrom = "--class-dates-sheet-answers-from-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private readonly string _answers = Path.Combine(Path.GetTempPath(), "plantoir-ui-class-dates-" + Guid.NewGuid().ToString("N"));
 
     // MARK: - Computed properties

@@ -304,7 +304,7 @@ public class ProblemsTabUiTests
         var page = Document();
         Assert.True(page.Patterns.Scroll.IsSupported, "the page's scroll is readable");
         page.Patterns.Scroll.Pattern.SetScrollPercent(-1, 60);
-        Thread.Sleep(800);
+        DrivenApp.Until(() => Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value > 30, "the page never scrolled part-way down");
         double before = Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
         string loaded = Status(app.Find("openInBrowserButton", "Open in Browser"));
         bool back = app.Find("previewBackButton", "Back").IsEnabled;
@@ -312,10 +312,9 @@ public class ProblemsTabUiTests
         for (int round = 1; round <= 3; round++)
         {
             app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
-            Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, TimeSpan.FromSeconds(5)).Result);
-            Thread.Sleep(500);
+            Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, DrivenApp.LongEnough).Result);
             app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
-            Thread.Sleep(800);
+            Assert.NotNull(app.FindOrNull("previewWebView", DrivenApp.LongEnough));
             double after = Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
             Measured($"round {round}: the page read {after:0.0} % down after Problems and back (it was {before:0.0} %).");
             Assert.True(Math.Abs(after - before) < 1, $"round {round}: the scroll moved from {before:0.0} % to {after:0.0} %");

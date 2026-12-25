@@ -350,7 +350,7 @@ public class WorkLeaseContractTests
 
     /// <summary>Until the clock gives a later moment than this one, so two takes never share theirs.</summary>
     private static void WaitForALaterMoment(string moment) =>
-        Assert.True(SpinWait.SpinUntil(() => string.CompareOrdinal(DateTime.UtcNow.ToString("O"), moment) > 0, TimeSpan.FromSeconds(10)));
+        Assert.True(SpinWait.SpinUntil(() => string.CompareOrdinal(DateTime.UtcNow.ToString("O"), moment) > 0, TimeSpan.FromSeconds(60)));
 
     /// <summary>
     /// A section that another program keeps from being written is not claimed,

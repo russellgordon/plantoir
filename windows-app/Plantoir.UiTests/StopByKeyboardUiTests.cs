@@ -32,7 +32,7 @@ namespace Plantoir.UiTests;
 public class StopByKeyboardUiTests
 {
     private const string Code = "STPKY";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly int PaddingPages =
         int.TryParse(Environment.GetEnvironmentVariable("PLANTOIR_UI_PADDING_PAGES"), out int pages) && pages > 0 ? pages : 600;
 
@@ -65,6 +65,13 @@ public class StopByKeyboardUiTests
         var dialog = Retry.WhileNull(() => OpenStopQuestion(app), Patience, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(dialog is not null, $"{after} asked nothing: no \"{StopQuestionWording.DeployTitle}\"");
         return dialog!;
+    }
+
+    private static void TickDontAskAgain(AutomationElement question)
+    {
+        var box = question.FindFirstDescendant(cf => cf.ByAutomationId("stopQuestionDontAskAgain"))!.AsCheckBox();
+        box.Toggle();
+        DrivenApp.Until(() => box.IsChecked == true, "Don't ask again did not take its tick");
     }
 
     private static void AssertGone(DrivenApp app, string after) =>
@@ -205,8 +212,7 @@ public class StopByKeyboardUiTests
         foreach (var key in new[] { VirtualKeyShort.RETURN, VirtualKeyShort.SPACE })
         {
             var dialog = OpenStopQuestion(app) ?? Asked(app, "Escape on a running deploy");
-            dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.Focus();
-            Thread.Sleep(400);
+            DrivenApp.FocusOn(dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!, "the question's Cancel");
             Press(app, key);
             AssertGone(app, $"{key} on the focused Cancel");
             AssertStillDeploying(app, $"{key} on the focused Cancel");
@@ -216,8 +222,7 @@ public class StopByKeyboardUiTests
 
         // Ticked and then Escape (the question's Cancel): nothing remembered.
         var withBox = Asked(app, "Escape");
-        withBox.FindFirstDescendant(cf => cf.ByAutomationId("stopQuestionDontAskAgain"))!.AsCheckBox().Toggle();
-        Thread.Sleep(400);
+        TickDontAskAgain(withBox);
         Press(app, VirtualKeyShort.ESCAPE);
         AssertGone(app, "Escape on the question");
         AssertStillDeploying(app, "Escape on the question");
@@ -238,8 +243,7 @@ public class StopByKeyboardUiTests
         StartDeploy(app, 2);
         Press(app, VirtualKeyShort.ESCAPE);
         var ticked = Asked(app, "Escape on deploy 2");
-        ticked.FindFirstDescendant(cf => cf.ByAutomationId("stopQuestionDontAskAgain"))!.AsCheckBox().Toggle();
-        Thread.Sleep(400);
+        TickDontAskAgain(ticked);
         ticked.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
         AssertGone(app, "Stop Deploy");
         AssertCancelled(app, "Stop Deploy");
@@ -303,8 +307,7 @@ public class StopByKeyboardUiTests
     public void EscapeStopsARunningPreviewAtOnce()
     {
         using var app = StartAPreview();
-        app.Find("previewButton", "the Preview button").Focus();
-        Thread.Sleep(400);
+        DrivenApp.FocusOn(app.Find("previewButton", "the Preview button"), "the Preview button");
         Assert.True(PreviewRuns(app) && CancelShows(app), $"the preview ended by itself before Escape (phase \"{Phase(app)}\")");
         Press(app, VirtualKeyShort.ESCAPE);
         AssertStopped(app, "Escape");
@@ -386,7 +389,6 @@ public class StopByKeyboardUiTests
         var stop = app.Find("consoleStopButton", "the console's Stop");
         stop.AsButton().Invoke();
         var asked = Asked(app, "the console's Stop on a running deploy");
-        Thread.Sleep(400);
         AssertStillDeploying(app, "the console's Stop with the question up");
         asked.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
         AssertGone(app, "Cancel on the question");
@@ -644,8 +646,7 @@ public class StopByKeyboardUiTests
         }
         else
         {
-            combo.Focus();
-            Thread.Sleep(400);
+            DrivenApp.FocusOn(combo, "the settings' ComboBox");
             Press(app, VirtualKeyShort.ESCAPE);
             Measured($"Escape with a ComboBox focused (\"{combo.Name}\"): question {(OpenStopQuestion(app) is null ? "not asked" : "opened")}");
             Assert.Null(OpenStopQuestion(app));

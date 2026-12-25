@@ -262,10 +262,12 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
     [Fact]
     public void ADeployWhoseMomentPassedIsLeftApart()
     {
-        string one = Scheduled(1, DateTimeOffset.Now.AddSeconds(1));
+        DateTimeOffset moment = DateTimeOffset.Now.AddSeconds(1);
+        string one = Scheduled(1, moment);
         UndoForThisProcess list = List();
         Remove(list);
-        Thread.Sleep(1500);
+        // The moment itself, by the clock the product reads, is what passes.
+        SpinWait.SpinUntil(() => DateTimeOffset.Now > moment);
 
         UndoOutcome undone = list.Door().Undo();
 

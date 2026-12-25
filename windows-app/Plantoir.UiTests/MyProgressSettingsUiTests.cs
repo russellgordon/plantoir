@@ -15,7 +15,7 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class MyProgressSettingsUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private const string Code = CourseFixtures.NeverAsked;
     private const string Field = "successCriteriaHeadingField";
 

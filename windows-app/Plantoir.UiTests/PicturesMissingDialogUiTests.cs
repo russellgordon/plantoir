@@ -21,7 +21,7 @@ namespace Plantoir.UiTests;
 public class PicturesMissingDialogUiTests
 {
     private const string Code = "WPM3U";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private static JsonObject Wording =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "course-management.json")))!

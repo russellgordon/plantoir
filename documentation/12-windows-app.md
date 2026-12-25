@@ -317,8 +317,16 @@ gives a view its `XamlRoot` through `Loaded`.
 
 - **The Section menu's dialog** (`SectionVerbDialog.Show`, ten tries 150 ms
   apart): the one dialog that has not joined the line below.
-- **The automation hooks' 1.5 s** (`MainWindow.RunAutomationHooks`): the
-  window's first `Activated` or `Loaded`. Every UI suite starts through them.
+
+**The automation hooks** (`MainWindow.RunAutomationHooks`) act when the
+window's content is `Loaded`, then wait for the folder to be ready.
+
+**The window tests wait the same way (#1126).** A test waits with
+`DrivenApp.Until` for what it is about to check, up to `DrivenApp.LongEnough`
+(60 s, reached only when the thing never comes), never for a fixed pause.
+`WindowTestsWaitOnTheThingTests` counts the pauses that are left, file by file,
+and the counts only go down. No one test starts the app more than twice: a
+test still going at the runner's limit is stopped as hung.
 
 **One line for a window's one dialog (#1022, #1126).** WinUI shows one
 ContentDialog in a window and throws for a second. A dialog that must not be

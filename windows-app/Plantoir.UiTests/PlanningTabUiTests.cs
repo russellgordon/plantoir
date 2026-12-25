@@ -23,7 +23,7 @@ namespace Plantoir.UiTests;
 public class PlanningTabUiTests
 {
     private const string Code = "SNC2D", WithNone = "SPH3U";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     internal static void WithAnAssistant(Action drive) => WithAssistants(codexToo: false, drive);
 

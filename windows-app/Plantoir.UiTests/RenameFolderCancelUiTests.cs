@@ -20,7 +20,7 @@ public sealed class RenameFolderCancelUiTests : IDisposable
 
     private const string Code = "RFC3U";
     private const string HoldArgument = "--rename-folder-holds-its-plan-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-rename-cancel-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;

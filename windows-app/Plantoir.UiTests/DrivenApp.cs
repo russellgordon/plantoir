@@ -267,7 +267,37 @@ public sealed class DrivenApp : IDisposable
     /// <summary>How long to wait for the interface to catch up. Generous: a
     /// cold first launch loads the Windows App SDK, and a machine under load
     /// is slow rather than broken.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The most a window test waits for a thing it knows is coming (#1126). It
+    /// is reached only when the thing never comes, so it costs a passing test
+    /// nothing; 20 s was too short on a busy VM (2026-12-25), and the tests
+    /// that said so were right about everything but the time.
+    /// </summary>
+    public static readonly TimeSpan LongEnough = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Waits until <paramref name="isSo"/>, and fails with <paramref name="otherwise"/>
+    /// if it never is. A look the tree did not answer is only looked at again.
+    /// </summary>
+    public static void Until(Func<bool> isSo, string otherwise)
+    {
+        string lastError = "";
+        bool came = Retry.WhileFalse(() =>
+        {
+            try { lastError = ""; return isSo(); }
+            catch (Exception error) { lastError = " (the last look failed: " + error.Message + ")"; return false; }
+        }, LongEnough, TimeSpan.FromMilliseconds(100)).Result;
+        if (!came) throw new InvalidOperationException(otherwise + lastError);
+    }
+
+    /// <summary>Gives an element the keyboard, and waits until it has it.</summary>
+    public static void FocusOn(AutomationElement element, string describedAs)
+    {
+        element.Focus();
+        Until(() => element.Properties.HasKeyboardFocus.ValueOrDefault, $"{describedAs} never took the keyboard focus");
+    }
 
     /// <summary>How long a launch may take to show a window: past 30 s was seen in a VM beside two others at work (2026-12-24).</summary>
     private static readonly TimeSpan LaunchPatience = TimeSpan.FromSeconds(90);

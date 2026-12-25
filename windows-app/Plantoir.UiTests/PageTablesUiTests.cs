@@ -125,7 +125,15 @@ public class PageTablesUiTests
     {
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.SPACE);
-        Thread.Sleep(400);
+        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+    }
+
+    /// <summary>Waits for a box to be as a key or a click should leave it, then looks again once all of the input is taken: a second flip shows.</summary>
+    private static void Becomes(DrivenApp app, int index, bool ticked, string otherwise)
+    {
+        DrivenApp.Until(() => Ticked(app, index) == ticked, otherwise);
+        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+        Assert.True(Ticked(app, index) == ticked, otherwise);
     }
 
     /// <summary>A held Space: what the keyboard sends while the key is held — more downs, no up — then the release.</summary>
@@ -134,7 +142,7 @@ public class PageTablesUiTests
         CopyAPageEscapeUiTests.Front(app);
         // Six downs: the first, then five repeats 33 ms apart after 500 ms.
         HeldKeys.HoldWithRepeats(VirtualKeyShort.SPACE, firstDelayMs: 500, repeats: 5, repeatMs: 33);
-        Thread.Sleep(400);
+        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
     }
 
     /// <summary>Select a row AND give it the keyboard focus.</summary>
@@ -142,8 +150,7 @@ public class PageTablesUiTests
     {
         var row = WaitFor(app, rowId, rowId);
         row.Patterns.SelectionItem.Pattern.Select();
-        row.Focus();
-        Thread.Sleep(300);
+        DrivenApp.FocusOn(row, rowId);
         return row;
     }
 
@@ -196,26 +203,25 @@ public class PageTablesUiTests
 
         // Space ticks the selected row, once; again unticks it.
         Space(app);
-        Assert.True(Ticked(app, 1), "Space on the selected row did not tick it");
+        Becomes(app, 1, true, "Space on the selected row did not tick it");
         Assert.Equal("ticked", Status(WaitFor(app, "sectionVerbPageRow1", "row 1")));
         Space(app);
-        Assert.False(Ticked(app, 1), "a second Space did not untick it (or the first flipped it twice)");
+        Becomes(app, 1, false, "a second Space did not untick it (or the first flipped it twice)");
         Assert.False(Ticked(app, 0) || Ticked(app, 2) || Ticked(app, 3), "Space ticked a row that was not selected");
 
         // A held Space ticks once: its repeats never flicker the box.
         HeldSpace(app);
-        Assert.True(Ticked(app, 1), "a held Space did not tick the row exactly once (its repeats flipped it back)");
+        Becomes(app, 1, true, "a held Space did not tick the row exactly once (its repeats flipped it back)");
         Space(app);
-        Assert.False(Ticked(app, 1), "Space after a held Space did not untick it");
+        Becomes(app, 1, false, "Space after a held Space did not untick it");
 
         // A click on the box ticks it — then Space, with the focus ON the box,
         // flips it exactly once (a box clicks on key-up; the table takes both).
         var box = WaitFor(app, "sectionVerbPage2", "box 2");
         app.ClickMiddleOf(box);
-        Thread.Sleep(400);
-        Assert.True(Ticked(app, 2), "a click on the box did not tick it");
+        Becomes(app, 2, true, "a click on the box did not tick it");
         Space(app);
-        Assert.False(Ticked(app, 2), "Space after the click did not flip the box exactly once");
+        Becomes(app, 2, false, "Space after the click did not flip the box exactly once");
         MenuBar.CloseDialog(app);
     }
 
@@ -244,9 +250,8 @@ public class PageTablesUiTests
         app.ClickMiddleOf(find);
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type("Day 1 ");
-        Thread.Sleep(600);
-        Assert.Equal("Day 1 ", find.AsTextBox().Text);
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 2, TimeSpan.FromSeconds(5)).Result,
+        DrivenApp.Until(() => find.AsTextBox().Text == "Day 1 ", "Find a page does not hold what was typed");
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 2, DrivenApp.LongEnough).Result,
                     "the search did not leave one page and its unit");
         Assert.False(Ticked(app, 0), "Space typed in Find a Page ticked the row the search left");
         Assert.Equal(before, table.BoundingRectangle.Height);

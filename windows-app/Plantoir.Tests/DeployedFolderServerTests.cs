@@ -110,7 +110,7 @@ public sealed class DeployedFolderServerTests : IDisposable
                 silent.Add(Connect(server.Port));
                 Thread.Sleep(5);
             }
-            WaitFor(() => server.OpenConnections == DeployedFolderServer.MaximumConnections, TimeSpan.FromSeconds(5));
+            WaitFor(() => server.OpenConnections == DeployedFolderServer.MaximumConnections, TimeSpan.FromSeconds(60));
             Assert.Equal(DeployedFolderServer.MaximumConnections, server.OpenConnections);
 
             var response = Exchange(server.Port, Get("/", server.Port, "Connection: close\r\n"), false, TimeSpan.Zero);
@@ -272,7 +272,7 @@ public sealed class DeployedFolderServerTests : IDisposable
     {
         var server = Start();
         using var socket = Connect(server.Port);
-        WaitFor(() => server.OpenConnections == 1, TimeSpan.FromSeconds(5));
+        WaitFor(() => server.OpenConnections == 1, TimeSpan.FromSeconds(60));
         server.Stop();
         Assert.True(ClosesWithin(socket, TimeSpan.FromSeconds(2)));
         Assert.Equal(0, server.OpenConnections);
@@ -287,7 +287,7 @@ public sealed class DeployedFolderServerTests : IDisposable
         // socket goes, without Stop being called.
         var listener = (TcpListener)typeof(DeployedFolderServer).GetField("_listener", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(server)!;
         listener.Stop();
-        WaitFor(() => Volatile.Read(ref ended) == 1, TimeSpan.FromSeconds(5));
+        WaitFor(() => Volatile.Read(ref ended) == 1, TimeSpan.FromSeconds(60));
         Assert.Equal(1, ended);
         Assert.True(server.IsStopped);
     }
@@ -302,7 +302,7 @@ public sealed class DeployedFolderServerTests : IDisposable
         Directory.Delete(_root, recursive: true);
         Assert.Equal(404, Exchange(server.Port, Get("/", server.Port), false, TimeSpan.Zero).Status);
         Assert.Equal(404, Exchange(server.Port, Get("/", server.Port), false, TimeSpan.Zero).Status);
-        WaitFor(() => Volatile.Read(ref gone) == 1, TimeSpan.FromSeconds(5));
+        WaitFor(() => Volatile.Read(ref gone) == 1, TimeSpan.FromSeconds(60));
         Thread.Sleep(200);
         Assert.Equal(1, gone);
         Assert.Equal(3, server.Requests);
@@ -420,7 +420,7 @@ public sealed class DeployedFolderReadersTests : IDisposable
                 reader.Send(Encoding.ASCII.GetBytes($"GET /big.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{server.Port}\r\n\r\n"));
                 readers.Add(reader);
             }
-            DeployedFolderServerTests.WaitFor(() => server.OpenConnections == DeployedFolderServer.MaximumConnections, TimeSpan.FromSeconds(5));
+            DeployedFolderServerTests.WaitFor(() => server.OpenConnections == DeployedFolderServer.MaximumConnections, TimeSpan.FromSeconds(60));
             // Measured from the moment every place is taken by a reader, so the
             // time it takes this PC to open 64 connections is not counted.
             var clock = Stopwatch.StartNew();

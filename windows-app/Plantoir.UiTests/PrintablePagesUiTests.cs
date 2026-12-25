@@ -40,8 +40,9 @@ public class CourseSettingsPrintingUiTests
     {
         using var app = new DrivenApp(Fixtures);
         app.SelectCourse(CourseFixtures.NeverAsked);
-        Thread.Sleep(1500);
-        app.Find("printBlank_class_number", "the Class # switch").AsToggleButton().Toggle();
+        var classNumber = app.Find("printBlank_class_number", "the Class # switch").AsToggleButton();
+        DrivenApp.Until(() => classNumber.IsEnabled, "the Class # switch was never offered");
+        classNumber.Toggle();
         // The sketch's four corners are TextBlocks with ids of their own: the
         // box around them is a Border, which UI Automation never sees.
         string Corners() => string.Join(" | ", new[] { "topLeft", "topRight", "bottomLeft", "bottomRight" }

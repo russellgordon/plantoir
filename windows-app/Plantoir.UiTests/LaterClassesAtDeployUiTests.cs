@@ -97,6 +97,24 @@ public class LaterClassesAtDeployUiTests
         dialog.FindFirstDescendant(cf => cf.ByAutomationId(buttonId))!.AsButton().Invoke();
     }
 
+    /// <summary>
+    /// Presses Cancel and waits until the deploy has taken it: its line on the
+    /// trail, and Deploy offered again. A deploy that went on would start a
+    /// build, then deploy.ps1; the trail names each.
+    /// </summary>
+    private static void CancelAndSeeNothingDeployed(DrivenApp app, Fixture fixture, int flagged)
+    {
+        int BuildsStarted() => MenuBar.Trail(app).Split($"started preview.ps1 {Code} 1 --build-only").Length - 1;
+        int buildsBefore = BuildsStarted();
+        Press(app, "CloseButton");
+        DrivenApp.Until(() => MenuBar.Trail(app).Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — {flagged} flagged, cancelled"),
+                        "the trail never said that Deploy was cancelled");
+        DrivenApp.Until(() => app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy was not offered again after Cancel");
+        Assert.Equal(buildsBefore, BuildsStarted());
+        Assert.DoesNotContain($"started deploy.ps1 {Code} 1", MenuBar.Trail(app));
+        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+    }
+
     /// <summary>Wait for a deploy to finish well, answering any other dialog (the links checklist) with Close.</summary>
     private static void WaitForTheDeploy(DrivenApp app, Fixture fixture)
     {
@@ -125,9 +143,7 @@ public class LaterClassesAtDeployUiTests
         Assert.All(rows, row => Assert.True(row.AsCheckBox().IsChecked, $"{row.Name} was not ticked to go out"));
         Assert.Contains("Unit 1, Day 3", rows[0].Name);
         Assert.Contains("Unit 1, Day 4", rows[1].Name);
-        Press(app, "CloseButton");
-        Thread.Sleep(3000);
-        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+        CancelAndSeeNothingDeployed(app, fixture, flagged: 2);
         Assert.NotNull(EndToEnd.ServedFrontPage(fixture.Front));
         Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 2 flagged, cancelled",
                         MenuBar.Trail(app));
@@ -177,17 +193,15 @@ public class LaterClassesAtDeployUiTests
         Assert.StartsWith("Unit 1, Day 3, ", row.Name);
         Assert.Equal("ticked", row.Properties.ItemStatus.ValueOrDefault);
         row.Patterns.SelectionItem.Pattern.Select();
-        row.Focus();
-        Thread.Sleep(300);
+        DrivenApp.FocusOn(row, "the question's first row");
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.SPACE);
-        Thread.Sleep(400);
+        DrivenApp.Until(() => rows[0].AsCheckBox().IsChecked == false, "Space on the selected row did not untick it");
+        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
         Assert.False(rows[0].AsCheckBox().IsChecked, "Space on the selected row did not untick it (or flipped it twice)");
         Assert.True(rows[1].AsCheckBox().IsChecked, "Space unticked a row that was not selected");
         Assert.Equal("not ticked", row.Properties.ItemStatus.ValueOrDefault);
-        Press(app, "CloseButton");
-        Thread.Sleep(2000);
-        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+        CancelAndSeeNothingDeployed(app, fixture, flagged: 2);
     }
 
     /// <summary>Return, with every class left ticked: all of them go out and are kept, and the next Deploy asks nothing.</summary>
@@ -202,8 +216,7 @@ public class LaterClassesAtDeployUiTests
         var row = app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("laterClassRow0"))
                   ?? throw new Xunit.Sdk.XunitException("the question's first row has no laterClassRow0");
         row.Patterns.SelectionItem.Pattern.Select();
-        row.Focus();
-        Thread.Sleep(300);
+        DrivenApp.FocusOn(row, "the question's first row");
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.RETURN);
         WaitForTheDeploy(app, fixture);
@@ -263,9 +276,7 @@ public class LaterClassesAtDeployUiTests
         var rows = DeployAndMeetTheQuestion(app);
         Assert.Equal(3, rows.Count);
         Assert.Contains("Unit 1, Day 5", rows[2].Name);
-        Press(app, "CloseButton");
-        Thread.Sleep(2000);
-        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+        CancelAndSeeNothingDeployed(app, fixture, flagged: 3);
     }
 
     private static void PressWhenAvailable(DrivenApp app, string what)

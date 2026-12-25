@@ -93,7 +93,7 @@ public class AllBackupsUiTests
         Assert.True(File.Exists(Path.Combine(dir, Names[2])));
         // All Backups closed with its Delete button; Done only if it is still up.
         if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { Name: "Done" } done) done.AsButton().Invoke();
-        Thread.Sleep(1500);
+        DrivenApp.Until(() => app.OpenDialog() is null, "All Backups stayed up");
         var group = app.Find("backupsGroup", "the Backups group");
         if (group.Patterns.ExpandCollapse.IsSupported
             && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
@@ -148,7 +148,8 @@ public class AllBackupsUiTests
         Assert.True(app.Find("allBackups-" + Names[1], "the middle backup's line").AsListBoxItem().IsSelected,
                     "the right-click did not select the row it was on");
         Keyboard.Type(VirtualKeyShort.ESCAPE);   // the menu
-        Thread.Sleep(500);
+        DrivenApp.Until(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.MenuItem))) is null,
+                        "Escape left the line's menu open");
         if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { Name: "Done" } done) done.AsButton().Invoke();
     }
 

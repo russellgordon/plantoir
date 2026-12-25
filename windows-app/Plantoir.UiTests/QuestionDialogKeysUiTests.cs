@@ -27,7 +27,7 @@ namespace Plantoir.UiTests;
 public class QuestionDialogKeysUiTests
 {
     private const string Code = "QKY2O";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private static void Press(DrivenApp app, VirtualKeyShort key)
     {

@@ -17,7 +17,7 @@ namespace Plantoir.UiTests;
 public class AssistantRemoveQuestionUiTests
 {
     private const string Code = "ARQ3U";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private static AutomationElement? QuestionIn(AutomationElement settings) =>
         settings.FindAllDescendants(cf => cf.ByClassName("Popup"))

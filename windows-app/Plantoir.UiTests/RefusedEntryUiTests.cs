@@ -18,7 +18,7 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public sealed class RefusedEntryUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private const string Code = CourseFixtures.NeverAsked;
 
     /// <summary>Where the sign is drawn in <paramref name="box"/>, or null: Narrator passes over it, so it is in the raw view alone.</summary>

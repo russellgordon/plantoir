@@ -134,7 +134,7 @@ public sealed class ToolchainReadinessTests : IDisposable
                 ToolchainReadiness.Copier = copy.Copy;
                 while (heard.TryDequeue(out _)) { }
                 await ToolchainReadiness.Ensure(_folder, "bundled");
-                Assert.True(SpinWait.SpinUntil(() => heard.Count >= 2, TimeSpan.FromSeconds(5)));
+                Assert.True(SpinWait.SpinUntil(() => heard.Count >= 2, TimeSpan.FromSeconds(60)));
                 Assert.Equal(new[] { ToolchainReadiness.State.Copying, ToolchainReadiness.State.Ready }, heard.ToArray());
             }
         }
@@ -467,7 +467,7 @@ public sealed class ToolchainReadinessTests : IDisposable
         var running = ToolchainReadiness.Ensure(_folder, "bundled");
 
         string marker = ToolchainReadiness.MarkerPath(_folder, Environment.ProcessId);
-        Assert.True(SpinWait.SpinUntil(() => File.Exists(marker), TimeSpan.FromSeconds(10)));
+        Assert.True(SpinWait.SpinUntil(() => File.Exists(marker), TimeSpan.FromSeconds(60)));
         Assert.True(ToolchainReadiness.AnotherProgramIsGettingReady(_folder));
         Assert.EndsWith(Path.Combine("courses", ".internal", "activity", "toolchain-copying." + Environment.ProcessId), marker);
 
@@ -608,7 +608,7 @@ public sealed class ToolchainReadinessTests : IDisposable
             ToolchainReadiness.Copier = copy.Copy;
 
             var running = ToolchainReadiness.Ensure(_folder, "bundled");
-            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref looks) >= 3, TimeSpan.FromSeconds(10)), "it never waited");
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref looks) >= 3, TimeSpan.FromSeconds(60)), "it never waited");
             Assert.Equal(0, copy.Runs);
             Assert.Equal(ToolchainReadiness.State.Copying, ToolchainReadiness.StateOf(_folder));   // the banner's state meanwhile
             Assert.True(File.Exists(ToolchainReadiness.MarkerPath(_folder, Environment.ProcessId)), "its own marker comes FIRST");
@@ -775,7 +775,7 @@ public sealed class ToolchainReadinessTests : IDisposable
             folder == _folder ? first.Copy(folder, bundled) : other.Copy(folder, bundled);
         var a = ToolchainReadiness.Ensure(_folder, "bundled");
         var b = ToolchainReadiness.Ensure(second, "bundled");
-        Assert.True(SpinWait.SpinUntil(() => first.Runs == 1 && other.Runs == 1, TimeSpan.FromSeconds(10)));
+        Assert.True(SpinWait.SpinUntil(() => first.Runs == 1 && other.Runs == 1, TimeSpan.FromSeconds(60)));
         Assert.True(ToolchainReadiness.AnyCopyIsWriting);
 
         var closing = ToolchainReadiness.WhenWritingCopiesFinish();
@@ -801,7 +801,7 @@ public sealed class ToolchainReadinessTests : IDisposable
             copy.LetGo();
             ToolchainReadiness.Copier = copy.Copy;
             var running = ToolchainReadiness.Ensure(_folder, "bundled");
-            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref looks) >= 2, TimeSpan.FromSeconds(10)));
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref looks) >= 2, TimeSpan.FromSeconds(60)));
             Assert.False(ToolchainReadiness.AnyCopyIsWriting);   // waiting is not writing
 
             await ToolchainReadiness.WhenWritingCopiesFinish().WaitAsync(TimeSpan.FromSeconds(5));   // nothing to wait for
@@ -810,7 +810,7 @@ public sealed class ToolchainReadinessTests : IDisposable
             // the waiting copy must not start now, or the exit would cut it.
             File.Delete(ToolchainReadiness.MarkerPath(_folder, other.Id));
             int at = Volatile.Read(ref looks);
-            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref looks) >= at + 3, TimeSpan.FromSeconds(10)));
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref looks) >= at + 3, TimeSpan.FromSeconds(60)));
             Assert.Equal(0, copy.Runs);
 
             // The close did not quit after all (a new window): it goes ahead.
@@ -836,7 +836,7 @@ public sealed class ToolchainReadinessTests : IDisposable
 
         await ToolchainReadiness.WhenWritingCopiesFinish().WaitAsync(TimeSpan.FromSeconds(5));   // the hold is now set
         var later = ToolchainReadiness.Ensure(_folder, "bundled");
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref looks) >= 3, TimeSpan.FromSeconds(10)));
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref looks) >= 3, TimeSpan.FromSeconds(60)));
         Assert.False(later.IsCompleted, "a copy started while a closing window held copies back");
         Assert.Equal(0, copy.Runs);
 
@@ -878,7 +878,7 @@ public sealed class ToolchainReadinessTests : IDisposable
         int pauses = 0;
         using var pausing = HeldFiles.PausingWith(_ => { Interlocked.Increment(ref pauses); Volatile.Read(ref holder)?.Dispose(); });
         var running = ToolchainReadiness.Ensure(_folder, "bundled");
-        Assert.True(SpinWait.SpinUntil(() => copy.Runs == 1, TimeSpan.FromSeconds(10)));
+        Assert.True(SpinWait.SpinUntil(() => copy.Runs == 1, TimeSpan.FromSeconds(60)));
         string marker = ToolchainReadiness.MarkerPath(_folder, Environment.ProcessId);
         Assert.True(File.Exists(marker));
 
@@ -899,7 +899,7 @@ public sealed class ToolchainReadinessTests : IDisposable
         try
         {
             var running = ToolchainReadiness.Ensure(_folder, "bundled");
-            Assert.True(SpinWait.SpinUntil(() => copy.Runs == 1, TimeSpan.FromSeconds(10)));
+            Assert.True(SpinWait.SpinUntil(() => copy.Runs == 1, TimeSpan.FromSeconds(60)));
             var closing = ToolchainReadiness.WhenWritingCopiesFinish();
             copy.LetGo();
             await running;

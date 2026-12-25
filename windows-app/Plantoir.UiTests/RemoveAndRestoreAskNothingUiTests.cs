@@ -18,7 +18,7 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class RemoveAndRestoreAskNothingUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private const string Section = "sidebar-ICS3U-section2";
 
     private static void TwoSections(string coursesDir)

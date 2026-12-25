@@ -91,7 +91,7 @@ public class CopyAPageDialogUiTests
         // is under the pointer and in front: see DrivenApp.ClickMiddleOf.
         app.ClickMiddleOf(picker);
         Keyboard.Type("Big");
-        Thread.Sleep(500);
+        DrivenApp.Until(() => CopyAPageEscapeUiTests.ListIsDrawn(app), "typing in the page picker drew no list");
         Keyboard.Type(VirtualKeyShort.DOWN);
         Keyboard.Type(VirtualKeyShort.RETURN);
 
@@ -192,7 +192,7 @@ public class CopyAPageDialogUiTests
             Assert.True(picker is not null, "window 2 shows no Copy a Page dialog");
             app.ClickMiddleOf(picker!, second);
             Keyboard.Type("Big");
-            Thread.Sleep(500);
+            DrivenApp.Until(() => CopyAPageEscapeUiTests.ListIsDrawn(app), "typing in window 2's page picker drew no list");
             Keyboard.Type(VirtualKeyShort.DOWN);
             Keyboard.Type(VirtualKeyShort.RETURN);
             AutomationElement? Copy() => FirstIn(second, cf => cf.ByAutomationId(CopyAPageDialogIds.Primary));

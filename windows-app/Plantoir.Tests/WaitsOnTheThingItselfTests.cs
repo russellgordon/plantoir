@@ -102,4 +102,19 @@ public class WaitsOnTheThingItselfTests
         Assert.Contains("await WaitUntilClosedAsync(threeSeconds.Token);", quitting);
         Assert.DoesNotContain("Task.Delay", quitting);
     }
+
+    /// <summary>The app's own hooks act once the window is on screen, however long that takes.</summary>
+    [Fact]
+    public void TheAutomationHooksWaitForTheWindow()
+    {
+        string window = Source("Plantoir", "MainWindow.xaml.cs");
+        int start = window.IndexOf("private void RunAutomationHooks()", StringComparison.Ordinal);
+        string hooks = window[start..window.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        Assert.DoesNotContain("Task.Delay", hooks);
+        Assert.Equal(hooks.Split("DispatcherQueue.TryEnqueue(async () =>").Length, hooks.Split("await WindowIsUpAsync();").Length);
+        start = window.IndexOf("private Task WindowIsUpAsync()", StringComparison.Ordinal);
+        string isUp = window[start..window.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        Assert.Contains("root.Loaded += Loaded;", isUp);
+        Assert.Contains("root.IsLoaded", isUp);
+    }
 }

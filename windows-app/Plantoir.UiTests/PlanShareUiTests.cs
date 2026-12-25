@@ -19,7 +19,7 @@ public class PlanShareUiTests
 
     private const string Code = "SNC2D";
     private const string Address = "https://plans.invalid/";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     // MARK: - Functions
 

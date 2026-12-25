@@ -22,7 +22,7 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
     private const string Part = "sectionVerbLeftPartWay";
     /// <summary><c>AssistWorkspace.AnotherProgramSavesSuffix</c>, which only a Debug build has.</summary>
     private const string AnotherProgramSaves = ".saves";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private readonly string _letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
 
     public void Dispose()
@@ -48,7 +48,7 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         ?? throw new Xunit.Sdk.XunitException($"{automationId} never appeared; the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
 
     private static void Until(Func<bool> holds, string otherwise) =>
-        Assert.True(Retry.WhileFalse(holds, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
+        Assert.True(Retry.WhileFalse(holds, Patience, TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
 
     /// <summary>A unit of <paramref name="days"/> hidden classes.</summary>
     private DrivenApp Launch(int days, params string[] more) => new(courses =>
@@ -284,14 +284,14 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
     }
 
     /// <summary>
-    /// The dialog at 3, 8, 9 and 40 rows: taller to eight, then a part of the
-    /// ninth, and at forty as at nine. The headings stay as the rows scroll.
+    /// How tall the dialog is with each number of rows, from its sentence to
+    /// its buttons' end. Each is a launch of its own, so a test asks for two at
+    /// most: a test still going after five minutes is stopped as hung.
     /// </summary>
-    [UiFact]
-    public void TheDialogIsNoTallerAtFortyRowsThanAtNine()
+    private Dictionary<int, int> HowTallWith(params int[] rows)
     {
         var tall = new Dictionary<int, int>();
-        foreach (int days in new[] { 3, 8, 9, 40 })
+        foreach (int days in rows)
         {
             File.Delete(_letGo);
             using var app = Launch(days);
@@ -300,15 +300,41 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
             TheButtonsAreInReach(app);
             tall[days] = Button(app, "CloseButton").BoundingRectangle.Bottom - WaitFor(app, Part + "Message").BoundingRectangle.Top;
             Console.WriteLine($"{days} rows: from the sentence to the buttons' end {tall[days]}, the list {table.BoundingRectangle.Height}");
-            if (days < 40) continue;
-            var heading = WaitFor(app, Part + "PageColumn");
-            int before = heading.BoundingRectangle.Top;
-            table.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
-            Until(() => !WaitFor(app, Part + "PageRow39").IsOffscreen, "the last page cannot be scrolled to");
-            Assert.False(heading.IsOffscreen, "the headings scrolled away");
-            Assert.Equal(before, heading.BoundingRectangle.Top);
+            if (days == 40) TheRowsScrollUnderTheirHeadings(app, table);
         }
-        Assert.True(tall[3] < tall[8] && tall[8] < tall[9], string.Join(", ", tall));
+        return tall;
+    }
+
+    private static void TheRowsScrollUnderTheirHeadings(DrivenApp app, AutomationElement table)
+    {
+        var heading = WaitFor(app, Part + "PageColumn");
+        int before = heading.BoundingRectangle.Top;
+        table.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
+        Until(() => !WaitFor(app, Part + "PageRow39").IsOffscreen, "the last page cannot be scrolled to");
+        Assert.False(heading.IsOffscreen, "the headings scrolled away");
+        Assert.Equal(before, heading.BoundingRectangle.Top);
+    }
+
+    [UiFact]
+    public void TheDialogIsTallerAtEightRowsThanAtThree()
+    {
+        var tall = HowTallWith(3, 8);
+        Assert.True(tall[3] < tall[8], string.Join(", ", tall));
+    }
+
+    /// <summary>A part of the ninth row shows.</summary>
+    [UiFact]
+    public void TheDialogIsTallerAtNineRowsThanAtEight()
+    {
+        var tall = HowTallWith(8, 9);
+        Assert.True(tall[8] < tall[9], string.Join(", ", tall));
+    }
+
+    /// <summary>At forty as at nine; and the headings stay as the rows scroll.</summary>
+    [UiFact]
+    public void TheDialogIsNoTallerAtFortyRowsThanAtNine()
+    {
+        var tall = HowTallWith(9, 40);
         Assert.InRange(tall[40], tall[9] - 1, tall[9] + 1);
     }
 
