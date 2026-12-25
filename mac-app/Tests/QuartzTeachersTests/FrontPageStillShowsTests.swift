@@ -372,7 +372,7 @@ final class FrontPageStillShowsTests: XCTestCase {
                 XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 1]]"), "a plan wrote")
 
                 let done: AssistToolOutcome = await AssistFixture.run("publish_pages", with: asked, on: made.runner)
-                XCTAssertTrue(done.summary.contains("already published"), "\(what): \(done.summary)")
+                XCTAssertTrue(done.summary.contains("already been published"), "\(what): \(done.summary)")
                 XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 3]]"), what)
                 XCTAssertEqual(otherPages(of: made.course), written, what)
                 XCTAssertEqual(try stepsOnTheList(), steps, what)
@@ -390,6 +390,7 @@ final class FrontPageStillShowsTests: XCTestCase {
         _ = await AssistFixture.run("publish_pages", with: asked, on: made.runner)
         try unlock(frontPage(of: made.course))
         _ = await AssistFixture.run("publish_pages", with: asked, on: made.runner)
+        XCTAssertTrue(try text(of: frontPage(of: made.course)).contains("![[Unit 1, Day 3]]"))
         XCTAssertEqual(made.runner.changeCount, 1)
         _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
         XCTAssertTrue(try text(of: AssistFixture.pageURL(of: "Unit 1, Day 3", in: made.course)).contains("publish: false"))
