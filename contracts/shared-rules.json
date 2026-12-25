@@ -47045,6 +47045,11 @@
         "beforeFile": {
           "path": "courses/<CODE>/.cloudflare_sites/plans-<year>.before",
           "rule": "Written (mode 600; Windows has no such mode, and the file holds no secret) before the share asks its question, removed when the share ends. `phase` says how far the share had got; `marker` is the marker's exact text, null when there was none; `share` this share's id; `asked` protected or open; `staging` the staged folder; and once Cloudflare is about to be asked for anything `name`, `projectWasThere` and `live` (the copy that was live, null for none). Never a username, a password, a token or an account id.",
+          "inAReferenceCopy": {
+            "rule": "However a reference course is made, neither this file nor one waiting as .before-kept (otherPlanWork.keptRecord) is in it, for any school year (#1181): the share they belong to is the live course's, which keeps both as they are. Removed, not renamed aside as the marker is: they say only what is still to be done to the live course's plans. `left` is what stays of `found`: a name of any other shape is not this rule's.",
+            "found": ["plans-2025.before-kept", "plans-2026.before", "plans-2026.before-kept", "plans-26.before", "section1.json"],
+            "left": ["plans-26.before", "section1.json"]
+          },
           "phases": {
             "asking": "Nothing has been asked of Cloudflare: the marker's text is put back and that is all. The app says nothing of it. A Change Password's too (otherPlanWork), until its password is saved.",
             "stopping": "A Stop Sharing whose delete is on its way (otherPlanWork): --put-back finishes the stop, saying steps.tooLateToCancel first. Not due for a later try, and says nothing in the Planning tab, whose words are the marker's.",
@@ -47148,7 +47153,18 @@
             {"phase": "closing", "lookOnceMore": false, "atTheOpening": true, "later": true},
             {"phase": "putBack", "lookOnceMore": true, "atTheOpening": true, "later": false},
             {"phase": "putBack", "lookOnceMore": false, "atTheOpening": false, "later": false}
-          ]
+          ],
+          "referenceCourses": {
+            "rule": "A reference course never has a share waiting to be put back (#1181): the launcher refuses one before it asks Cloudflare anything, so a try could never succeed. No school year of a course with kept_for_reference is due, whatever its file says, a copy made before beforeFile.inAReferenceCopy held included. `due` is whether the year of a file that says `phase` is among those a round tries.",
+            "cases": [
+              {"keptForReference": false, "phase": "sending", "lookOnceMore": false, "isTheOpening": true, "due": true},
+              {"keptForReference": false, "phase": "putBack", "lookOnceMore": true, "isTheOpening": true, "due": true},
+              {"keptForReference": true, "phase": "sending", "lookOnceMore": false, "isTheOpening": true, "due": false},
+              {"keptForReference": true, "phase": "sending", "lookOnceMore": false, "isTheOpening": false, "due": false},
+              {"keptForReference": true, "phase": "closing", "lookOnceMore": false, "isTheOpening": true, "due": false},
+              {"keptForReference": true, "phase": "putBack", "lookOnceMore": true, "isTheOpening": true, "due": false}
+            ]
+          }
         }
       },
       "interruptionCases": {

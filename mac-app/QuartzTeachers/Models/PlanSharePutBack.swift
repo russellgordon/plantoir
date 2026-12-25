@@ -88,6 +88,12 @@ nonisolated struct PlanShareBefore: Equatable {
         return from(data)
     }
 
+    /// Whether a file's name is a school year's record, or that of one
+    /// waiting beside it as `.before-kept` (beforeFile.inAReferenceCopy).
+    static func isARecordsName(_ name: String) -> Bool {
+        return name.wholeMatch(of: /plans-[0-9]{4}\.before(-kept)?/) != nil
+    }
+
     /// Every school year of a course that has one, by year.
     static func all(courseDirectory: URL) -> [Int: PlanShareBefore] {
         let folder: URL = courseDirectory.appendingPathComponent(PlanSharing.markerFolderName, isDirectory: true)

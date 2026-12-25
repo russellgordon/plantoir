@@ -72,6 +72,9 @@ public static partial class PlanSharing
 
     private static readonly Regex MarkerName = new(@"^plans-([0-9]{4})\.json\z", RegexOptions.CultureInvariant);
 
+    /// <summary>A stopped share's record, and one waiting beside it (<see cref="PlanShareBefore"/>).</summary>
+    private static readonly Regex WaitingShareName = new(@"^plans-[0-9]{4}\.before(?:-kept)?\z", RegexOptions.CultureInvariant);
+
     // MARK: - The files
 
     /// <summary>
@@ -347,7 +350,9 @@ public static partial class PlanSharing
     /// as its sections' markers are: never deleted, so the copy cannot reach
     /// this year's plans and their address is still on disk. One another
     /// program holds is asked for again (#1037); one that still cannot be moved
-    /// throws, and the course is then not made.
+    /// throws, and the course is then not made. The records of a share still to
+    /// be put back are the live course's alone, and are removed
+    /// (<c>stopPutsBack.beforeFile.inAReferenceCopy</c>, #1181).
     /// </summary>
     /// <param name="stamp">The moment, as <c>yyyy-MM-dd_HHmmss</c>.</param>
     public static void ReleasePlanMarkers(string courseFolder, string stamp)
@@ -356,6 +361,11 @@ public static partial class PlanSharing
         if (!Directory.Exists(folder)) return;
         foreach (string marker in Directory.GetFiles(folder))
         {
+            if (WaitingShareName.IsMatch(Path.GetFileName(marker)))
+            {
+                HeldFiles.WhileHeld(() => File.Delete(marker), marker);
+                continue;
+            }
             Match name = MarkerName.Match(Path.GetFileName(marker));
             if (!name.Success) continue;
             string kept = Path.Combine(folder, $"plans-{name.Groups[1].Value}.previous-{stamp}.json");
