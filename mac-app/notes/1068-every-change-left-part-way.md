@@ -71,6 +71,6 @@ Places: `AssistWorkspace.cs` where `PartWayWhat` is used for Publish, Hide, Make
 
 `ChangeLeftPartWayTests` (eight new, five changed). Rows that must fail: `vm-tools/guest/223-e-mustfail.json` (16).
 
-All eight seen red, then green. Last run: 172 tests in eleven classes, 0 failures, 1 skipped. `ClubWordsTests`, `StoppedChangeAlertTests`, `AlertIconShownTests`, `AlertLookTests`, `MakeRoomForClassesTests` and `UndoMakeRoomLinkedPageTests` were green in the run before the hidden-file fix, and not run after it. No picture was taken: the alert's rows are read from the alert itself in `testTheAlertHasItsThreeButtons`.
+Seven of the eight seen red, then green; `testOnePageByItselfHasNoTitleHere` pins what was already so. Last run: 172 tests in ten classes, 0 failures, 1 skipped. `ClubWordsTests`, `StoppedChangeAlertTests`, `AlertIconShownTests`, `AlertLookTests`, `MakeRoomForClassesTests` and `UndoMakeRoomLinkedPageTests` were green in the run before the hidden-file fix, and not run after it. No picture was taken: the alert's rows are read from the alert itself in `testTheAlertHasItsThreeButtons`.
 
 NOT measured: a drive really taken out, macOS 15, VoiceOver.
