@@ -8,6 +8,9 @@ What it does and where is in `documentation/09-mac-app.md` ("A front page a chan
 
 - **The record's `version` is the number 1**, as in every other record this app writes; it is never read. Read back whatever the spacing, line ends or type of `version`.
 - **Rebuild Preview counts as a preview the teacher asked for**, from the menu and from an assistant. The rebuild that follows a change does not.
+- **Preview Again is pressed by the teacher**, after a repair and in Course Settings, so the front page is put right there too, once the old preview has stopped. Make the Map on the Coverage tab changes nothing: the ruling names previews and deploys.
+- **A record that names no class is removed**; one that cannot be read just now is kept.
+- **Nothing is written for a course kept for reference**, at Done either: such a course is never written, whatever asks.
 - **A front page that cannot be read is still remembered**, since it tells nothing.
 - **Cancel at Deploy** takes back a hide of which nothing was remembered, so what an earlier change left behind stays remembered (`judged: .takingBack`).
 - **A conversation or window forgets with the course.** Once the course no longer remembers it, being asked again does not move a class the teacher has put back since.

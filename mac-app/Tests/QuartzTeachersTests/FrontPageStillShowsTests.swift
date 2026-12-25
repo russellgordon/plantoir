@@ -1572,6 +1572,26 @@ final class FrontPageStillShowsTests: XCTestCase {
         XCTAssertTrue(try text(of: place).contains("![[Unit 3, Day 3]]"))
     }
 
+    /// A record that names no class is of no use, so it goes, and the front
+    /// page is left alone. One that cannot be read just now is kept.
+    func testARecordThatNamesNoClassIsRemoved() async throws {
+        let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .menu)
+        try await leaveTheFrontPageBehind(in: made)
+        try unlock(frontPage(of: made.course))
+        let before: String = try text(of: frontPage(of: made.course))
+        let record: URL = FrontPageLeftBehind.fileURL(courseDirectory: made.course.directoryURL, section: 1)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: record.path)
+        XCTAssertFalse(FrontPageLeftBehind.putRight(forSection: 1, in: made.course))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: record.path)
+        for unusable in ["not a record", "{\"version\": 1}"] {
+            try Data(unusable.utf8).write(to: record)
+            XCTAssertFalse(FrontPageLeftBehind.putRight(forSection: 1, in: made.course))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: record.path), unusable)
+        }
+        XCTAssertEqual(try text(of: frontPage(of: made.course)), before)
+    }
+
     /// A course kept for reference is never written, neither its front page
     /// nor what is remembered.
     func testACourseKeptForReferenceIsNeverWritten() async throws {
@@ -1628,9 +1648,28 @@ final class FrontPageStillShowsTests: XCTestCase {
             return one.lowerBound < other.lowerBound
         }
         XCTAssertEqual(view.components(separatedBy: putRight).count - 1, 2)
+        let rightBefore: String = "putTheFrontPageRightBeforeAPreview()"
+        let looks: String = try DeployAsksAboutLaterClassesTests.body(of: "func \(rightBefore)", in: view)
+        XCTAssertTrue(try isBefore("guard frontPageQuestionMayBeAsked()", putRight, in: looks))
         let press: String = try DeployAsksAboutLaterClassesTests.body(of: "func pressPreview(opensAt:", in: view)
-        XCTAssertTrue(try isBefore("frontPageQuestionMayBeAsked()", putRight, in: press))
-        XCTAssertTrue(try isBefore(putRight, "todaysClassOffer()", in: press))
+        XCTAssertTrue(try isBefore(rightBefore, "todaysClassOffer()", in: press))
+        // Preview Again is pressed too: after a repair, and in Course Settings.
+        let repair: String = try DeployAsksAboutLaterClassesTests.body(of: "func rebuildAfterRepair()", in: view)
+        XCTAssertTrue(try isBefore("await stopPreviewAndWait()", rightBefore, in: repair))
+        XCTAssertTrue(try isBefore(rightBefore, "startPreview()", in: repair))
+        XCTAssertTrue(view.contains("putTheFrontPageRight: { \(rightBefore) }"))
+        XCTAssertEqual(
+            view.components(separatedBy: rightBefore).count - 1, 4,
+            "declared once, and called at the button, after a repair and for Course Settings"
+        )
+        let settings: String = try DeployAsksAboutLaterClassesTests.body(
+            of: "func previewAgain(sections:",
+            in: DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+                "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
+            ))
+        )
+        XCTAssertTrue(try isBefore("await controller.stopPreview()", "controller.putTheFrontPageRight()", in: settings))
+        XCTAssertTrue(try isBefore("controller.putTheFrontPageRight()", "controller.startPreview()", in: settings))
         let deploy: String = try DeployAsksAboutLaterClassesTests.body(of: "func deployAndWait(", in: view)
         XCTAssertTrue(try isBefore("WorkLeaseRegistry.claimAPublish(", putRight, in: deploy))
         XCTAssertTrue(try isBefore("if run.runner.isRunning", putRight, in: deploy))

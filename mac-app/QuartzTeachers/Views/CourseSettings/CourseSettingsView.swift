@@ -1110,6 +1110,7 @@ struct CourseSettingsView: View {
                     continue
                 }
                 await controller.stopPreview()
+                controller.putTheFrontPageRight()
                 controller.startPreview()
                 rebuilt.append(String(section))
             }

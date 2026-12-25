@@ -1093,7 +1093,9 @@ struct SectionDetailView: View {
                             await workspace.openInObsidianAndWait(course: course, sectionNumber: sectionNumber)
                         },
                         // #793: the Coverage tab's own button.
-                        makeTheCoverageMapAgain: { makeTheCoverageMapAgain() }
+                        makeTheCoverageMapAgain: { makeTheCoverageMapAgain() },
+                        // #1175: Preview Again in Course Settings.
+                        putTheFrontPageRight: { putTheFrontPageRightBeforeAPreview() }
                     )
                 )
                 // A command asked for from a menu before this window was
@@ -1500,6 +1502,7 @@ struct SectionDetailView: View {
                     await stopPreviewAndWait()
                 },
                 start: {
+                    putTheFrontPageRightBeforeAPreview()
                     startPreview()
                 }
             )
@@ -1755,18 +1758,27 @@ struct SectionDetailView: View {
         // Held through the question, which may change it (#504): a Show on
         // Front Page that wrote the page opens the front page.
         pendingPreviewRequest = PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun)
-        if frontPageQuestionMayBeAsked() {
-            // First, so the question reads the page as it then is (#1175).
-            if FrontPageLeftBehind.putRight(forSection: sectionNumber, in: course) {
-                refreshEditedMarker()
-            }
-            if let offer = todaysClassOffer() {
-                previewAlert = .todaysClass(offer)
-                previewAlertIsUp = true
-                return
-            }
+        // First, so the question reads the page as it then is (#1175).
+        putTheFrontPageRightBeforeAPreview()
+        if frontPageQuestionMayBeAsked(), let offer = todaysClassOffer() {
+            previewAlert = .todaysClass(offer)
+            previewAlertIsUp = true
+            return
         }
         startPreview(at: PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun))
+    }
+
+    /// A front page an earlier change left behind (#1175), before a preview
+    /// the teacher pressed for: the Preview button, and Preview Again after a
+    /// repair or in Course Settings. Not while the preview would be refused or
+    /// a build writes the same file.
+    func putTheFrontPageRightBeforeAPreview() {
+        guard frontPageQuestionMayBeAsked() else {
+            return
+        }
+        if FrontPageLeftBehind.putRight(forSection: sectionNumber, in: course) {
+            refreshEditedMarker()
+        }
     }
 
     /// The question for this section today, or nil.

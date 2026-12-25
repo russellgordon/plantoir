@@ -74,10 +74,17 @@ enum FrontPageLeftBehind {
     }
 
     /// Forgets it once the front page has gone in, is right, or shows
-    /// another class than the one it was refused with.
+    /// another class than the one it was refused with; and a record that was
+    /// read and names no class. One that cannot be read just now is kept.
     static func forgetUnlessStillBehind(forSection sectionNumber: Int, in course: Course) {
-        guard !course.isKeptForReference,
-              let shown = refusedWith(courseDirectory: course.directoryURL, section: sectionNumber) else {
+        guard !course.isKeptForReference else {
+            return
+        }
+        guard let shown = refusedWith(courseDirectory: course.directoryURL, section: sectionNumber) else {
+            let place: URL = fileURL(courseDirectory: course.directoryURL, section: sectionNumber)
+            if (try? Data(contentsOf: place)) != nil {
+                forget(courseDirectory: course.directoryURL, section: sectionNumber)
+            }
             return
         }
         if SectionIndexPointer.lookAgain(atOneShowing: shown, forSection: sectionNumber, in: course) == .noLongerBehind {
