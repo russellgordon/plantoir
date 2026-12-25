@@ -63,30 +63,37 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         XCTAssertLessThan(held.lowerBound, stops.lowerBound, "asked before the preview is stopped")
     }
 
-    /// #533: the answer is written once the hide's outcome is known, so a
-    /// hide that left a class visible never reads "N hidden". MUST FAIL with
-    /// the line written before the hide.
-    func testTheAnswerIsWrittenOnceTheHideIsKnown() throws {
+    /// The window's own lines for the answer: Deploy Ticked and Try Again
+    /// hide through the sheet's model, and the deploy goes ahead only after
+    /// the hide, with the day the question was put. Everything the model does
+    /// is run in `DeployOffersTryAgainTests`. MUST FAIL with a class kept
+    /// before the hide, and with Try Again only closing the sheet.
+    func testTheWindowHidesBeforeTheDeployGoesAhead() throws {
         let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
             "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
         ))
+        XCTAssertFalse(verbs.contains("ClassesDatedLater.keep("), "a class is kept before the hide has worked")
+        XCTAssertFalse(verbs.contains(".laterClassesAsked"), "one place writes the line: the sheet's model")
         let answer: String = try DeployAsksAboutLaterClassesTests.body(of: "    func answerAtDeploy(", in: verbs)
-        XCTAssertFalse(answer.contains("ActivityTrail.note("), "one place writes the line: noteLaterClassesAnswer")
-        let hides: Range<String.Index> = try XCTUnwrap(answer.range(of: "await verbs.perform("))
+        let hides: Range<String.Index> = try XCTUnwrap(
+            answer.range(of: "await model.hideTheUntickedClasses(with: verbs, isTryingAgain: isTryingAgain)")
+        )
         let beforeTheHide: String = String(answer[..<hides.lowerBound])
         let afterTheHide: String = String(answer[hides.upperBound...])
-        // Before the hide the line is written only where no hide follows:
-        // nothing was unticked, or there is nothing to hide with.
-        XCTAssertEqual(beforeTheHide.components(separatedBy: "noteLaterClassesAnswer(").count - 1, 2)
-        let nothingToHide: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "if hidden.isEmpty {"))
-        let firstLine: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "noteLaterClassesAnswer("))
-        XCTAssertLessThan(nothingToHide.lowerBound, firstLine.lowerBound)
-
-        let stillShowing: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "if stillShowing {"))
-        let failed: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)"))
-        let worked: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "noteLaterClassesAnswer(model, hidden: hidden.count, kept: kept.count, cancelled: false)"))
-        XCTAssertLessThan(stillShowing.lowerBound, failed.lowerBound, "a hide that failed reads as cancelled")
-        XCTAssertLessThan(failed.lowerBound, worked.lowerBound)
+        // Before the hide it goes ahead only where no hide follows.
+        XCTAssertTrue(beforeTheHide.contains("if model.laterHidden.isEmpty {\n            model.letTheDeployGoAhead()"))
+        XCTAssertEqual(beforeTheHide.components(separatedBy: "letTheDeployGoAhead()").count - 1, 1)
+        let stays: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "guard let hide else {"))
+        let goesAhead: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "model.letTheDeployGoAhead()"))
+        XCTAssertLessThan(stays.lowerBound, goesAhead.lowerBound)
+        let again: String = try DeployAsksAboutLaterClassesTests.body(of: "    func tryAgain(", in: verbs)
+        XCTAssertTrue(again.contains(
+            "if model.answerAtDeploy != nil {\n            answerAtDeploy(model, isTryingAgain: theSaveStopped)"
+        ), "Try Again does not hide the classes")
+        let cancel: String = try DeployAsksAboutLaterClassesTests.body(of: "    func cancelVerbSheet(", in: verbs)
+        XCTAssertTrue(cancel.contains("model.cancelTheDeploy()"))
+        let ask: String = try DeployAsksAboutLaterClassesTests.body(of: "    func askAboutClassesDatedLater(route: String", in: verbs)
+        XCTAssertTrue(ask.contains("model.dayAsked = today"))
     }
 
     /// #532: the held-back line is the contract's `line`, nobody named —

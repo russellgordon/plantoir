@@ -172,9 +172,11 @@ extension SectionVerbSheetModel {
         ChangesLeftPartWay.shared.notNow(left)
     }
 
-    /// The sheet has gone. Without a button pressed, that is Not Now.
+    /// The sheet has gone. Without a button pressed, that is Not Now, and a
+    /// deploy still waiting on the sheet's question is cancelled.
     func theSheetWentAway() {
         sheetHasGone = true
+        cancelTheDeploy()
         notNow()
     }
 }

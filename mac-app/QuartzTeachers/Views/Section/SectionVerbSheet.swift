@@ -212,6 +212,10 @@ final class SectionVerbSheetModel: Identifiable {
     var laterTicked: Set<String> = []
     var nextClassDay: String = ""
 
+    /// The day the question was put, which decides it to the end: a Try Again
+    /// after midnight is still about the classes listed then.
+    var dayAsked: CalendarDay = CalendarDay.today()
+
     /// The plan's card, or the tool's answer.
     var body: String = ""
 
@@ -1137,15 +1141,9 @@ struct SectionVerbSheet: View {
                 }
             )
             // The table of pages left part way, gone without an answer, is
-            // Not Now.
+            // Not Now. #475's question at Deploy, gone without one — the
+            // window closed under it, say — is a Cancel: nothing deploys.
             .modifier(ToldWhenItsSheetGoes(model: model))
-            // #475's question at Deploy, gone without an answer — the window
-            // closed under it, say — is a Cancel: nothing deploys.
-            .onDisappear {
-                if model.kind == .laterClassesAtDeploy {
-                    model.answerAtDeploy?(.cancelled)
-                }
-            }
         }
     }
 

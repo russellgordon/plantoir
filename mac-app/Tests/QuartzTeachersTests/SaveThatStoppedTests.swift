@@ -94,6 +94,7 @@ final class SaveThatStoppedTests: XCTestCase {
             "severalHidden": SaveThatStopped.Wording.hidden("{what}", several: true),
             "pagesYouTicked": SaveThatStopped.Wording.pagesYouTicked,
             "pagesYouNamed": SaveThatStopped.Wording.pagesYouNamed,
+            "classesYouUnticked": SaveThatStopped.Wording.classesYouUnticked(nouns: "{nouns}"),
             "duplicated": SaveThatStopped.Wording.duplicated,
             "madeRoom": SaveThatStopped.Wording.madeRoom(nouns: "{nouns}"),
             "reDated": SaveThatStopped.Wording.reDated(nouns: "{nouns}"),
@@ -122,7 +123,7 @@ final class SaveThatStoppedTests: XCTestCase {
         let classes: [ClassPageSummary] = ClassPages.list(forSection: 1, in: made.course)
         XCTAssertEqual(classes.count, 4)
         let cases: [[String: Any]] = try XCTUnwrap(rules()["whatCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 8)
+        XCTAssertGreaterThanOrEqual(cases.count, 13)
         // A numbered course: every page of it reads as unit 1 inside Plantoir.
         let numbered: ClassPageNaming = ClassPageNaming(word: "Meeting", scheme: .numbered)
         var meetings: [ClassPageSummary] = []
@@ -143,9 +144,11 @@ final class SaveThatStoppedTests: XCTestCase {
             for title in try XCTUnwrap(each["pages"] as? [String]) {
                 files.append(AssistFixture.pageURL(of: title, in: made.course))
             }
+            let from: String = try XCTUnwrap(each["from"] as? String)
             let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.whatWasAsked(
                 for: files, classes: isNumbered ? meetings : classes, unitWord: isNumbered ? "Meeting" : "Unit",
-                fromASheet: each["from"] as? String == "sheet"
+                fromASheet: from != "assistant", untickedAtDeploy: from == "deploy",
+                noun: each["noun"] as? String == "meeting" ? .meeting : .class
             )
             XCTAssertEqual(asked.what, each["expect"] as? String, name)
             XCTAssertEqual(asked.isSeveral, each["several"] as? Bool, name)

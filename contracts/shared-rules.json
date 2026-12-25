@@ -31041,8 +31041,8 @@
     "askedFrom": "The section window's Deploy - its toolbar button and, on the mac, Section > Deploy... (the menu item IS the button). The in-app assistant's deploy_section, in that section's window, BEFORE it stops the preview (the director's ruling on #457 batch B's plan review).",
     "neverAskedFrom": "A scheduled deploy: it goes out as it is - nobody is awake to answer at half six, and holding it would fail the teacher worse - and the trail records the places (laterClassesWentOut). Section > Publish Pages...: publishing changes only the local preview, where a teacher publishes next week's classes precisely to check them before anyone sees them, and students see nothing until a deploy; a Deploy from the window or the in-app assistant asks, and a scheduled deploy goes out as it is and records the places (laterClassesWentOut), so a class published for a preview check before a scheduled deploy goes online at it unasked (measured 2026-11-01 for #694: the launcher a scheduled run calls reads nothing of this rule). Nothing is recorded as kept (laterClassesKept) either, or a class published for a preview check would silently skip the Deploy question (#694, Russell 2026-10-25). An assistant working from another app (MCP): refused before anything is stopped, wording.deployHasClassesDatedLater, trail laterClassesHeldADeployBack; once the question has been answered in the window (laterClassesKept, or the classes hidden) it deploys. The in-app assistant with NO window showing the section: the same refusal in the teacher's words, wording.deployHasClassesDatedLaterAndNoWindow. A terminal deploy.sh: as it is. The links checklist (#379): a class the teacher publishes from it is one they chose, so it is recorded as kept at its date, as Publish Class for a Date... records one. Section > Publish Class for a Date... and the assistants' publish_class_on: the teacher NAMED the date, so the class they publish is recorded as kept (file-formats.json -> laterClassesKept) and never asked about at that date. Section > Hide Pages...: hiding is the answer, not the question. A course kept for reference: never deployed.",
     "order": "At Deploy: deployAndWait's own refusals FIRST (a course kept for reference, a deploy already preparing or running, a copy being zipped, a destination that cannot be deployed to, another program building the course) - read without claiming anything, so a deploy that will be refused is refused with no question and nothing hidden, because a refusal never follows a change; THEN the question; THEN the deploy, whose build may offer the links checklist (#379) afterwards - hiding changes which links exist, so the checklist must see the hidden classes as hidden. In the in-app assistant's deploy: its own refusals (reference course, another program building) and then the question, before the preview is stopped, so Cancel leaves the preview exactly as it was.",
-    "answers": "The rows are the flagged classes by date then title, every one TICKED to go out: a ticked box always means included, in this sheet and in every checklist in the app (Russell's ruling 1 on #694, 2026-10-25). One button beside Cancel: Deploy Ticked (wording.deployTickedButton, the default, Return): the ticked classes are recorded as kept at their dates (laterClassesKept); the UNTICKED ones are hidden with the SAME call Section > Hide Pages... makes (unpublish_pages: a copy of the course first, Edit > Undo takes it back, and pages only those classes link to are hidden with them), with no preview first - the deploy builds the site straight after - so the local preview is left in the same state as the deployed site (Russell's ruling 2); then the deploy. If an unticked class is still visible afterwards, nothing is deployed and the sheet says what the hide said. Return with every row left ticked keeps every listed class at its date and hides nothing, so a course that publishes its whole term ahead is asked ONCE, and never again until a date changes - every pre-populated course ships every class published, dated across the semester (61 classes flagged in 33 of the 39 payloads on 2026-10-08, measured by #457 batch B's implementation review). Unticking every row hides them all and still deploys. Cancel, Escape, or the window closing under the question: nothing is written, nothing deployed; to the in-app assistant it is wording.deployWasCancelled.",
-    "theDayAsked": "Decided once, when the question is put, on the teacher's clock: an answer given after midnight hides the unticked classes that were listed, never a list worked out afresh.",
+    "answers": "The rows are the flagged classes by date then title, every one TICKED to go out: a ticked box always means included, in this sheet and in every checklist in the app (Russell's ruling 1 on #694, 2026-10-25). One button beside Cancel: Deploy Ticked (wording.deployTickedButton, the default, Return): the ticked classes are recorded as kept at their dates (laterClassesKept), once the hide has worked and never after a Cancel; the UNTICKED ones are hidden first, with the SAME call Section > Hide Pages... makes (unpublish_pages: a copy of the course first, Edit > Undo takes it back, and pages only those classes link to are hidden with them), with no preview first - the deploy builds the site straight after - so the local preview is left in the same state as the deployed site (Russell's ruling 2); then the deploy. When the hide was stopped with nothing changed, the backup made first could not be made (course-management.json -> backups.stoppedByTheBackup, hidePages) or a page could not be saved, or another change is still being made (undo.savesOfSeveralPages), the deploy WAITS and the teacher reads the message Hide Pages has, with Cancel and Try Again (ruling 225.10): on a Mac the system's alert over the question, which stays as it was behind it, on Windows the dialog. Its title when classes were unticked is undo.savesOfSeveralPages.wording.classesYouUnticked's, never ticked (ruling 226.1). Try Again hides the same classes, those unticked when Deploy Ticked was pressed, never a list worked out afresh, and then goes on with the deploy; a try that is stopped again says so again. Cancel, or Escape, closes the question as well: nothing is hidden, nothing kept, nothing deployed. The activity line is written once, at the last answer, never at each try. A hide left part way is undo.savesOfSeveralPages.whenPuttingBackFails, and the deploy is cancelled. If for any other reason an unticked class is still visible afterwards, nothing is deployed and the sheet says what the hide said. Return with every row left ticked keeps every listed class at its date and hides nothing, so a course that publishes its whole term ahead is asked ONCE, and never again until a date changes - every pre-populated course ships every class published, dated across the semester (61 classes flagged in 33 of the 39 payloads on 2026-10-08, measured by #457 batch B's implementation review). Unticking every row hides them all and still deploys. Cancel, Escape, or the window closing under the question: nothing is written, nothing deployed; to the in-app assistant it is wording.deployWasCancelled.",
+    "theDayAsked": "Decided once, when the question is put, on the teacher's clock: an answer given after midnight hides the unticked classes that were listed, never a list worked out afresh. Whether they are hidden afterwards is judged by the same day, and so is every Try Again.",
     "whenTheWindowIsBusy": "The in-app assistant's deploy does not wait on a window that already has a sheet, an alert or another question up: it is refused with wording.deployWaitsForAnOpenQuestion, and nothing is stopped (the director's ruling: do not wait).",
     "afterwardsInTheLinksChecklist": "A class hidden at Deploy is a hidden class like any other: when a later build offers the links checklist (#379) it may appear among the classes not yet published, UNTICKED, as every class row starts. Publishing it from there is a choice, so the class is recorded as kept at its date (file-formats.json -> laterClassesKept) and the next Deploy does not offer to hide it again - without that, the two questions undid each other: hidden at Deploy, its link dead, offered back by the checklist, published, flagged again (#457 batch B's implementation review, finding 2).",
     "rejected": [
@@ -57809,6 +57809,7 @@
           {"change": "hidden", "what": "Unit 3", "several": false, "listIsBusy": false, "expect": "Unit 3 could not be hidden because another change to ICS3U is still being made."},
           {"change": "hidden", "what": "The pages you ticked", "several": true, "listIsBusy": false, "expect": "The pages you ticked could not be hidden because another change to ICS3U is still being made."},
           {"change": "hidden", "what": "The pages you ticked", "several": true, "listIsBusy": true, "expect": "The pages you ticked could not be hidden because another change is still being made."},
+          {"change": "hidden", "what": "The classes you unticked", "several": true, "listIsBusy": false, "expect": "The classes you unticked could not be hidden because another change to ICS3U is still being made."},
           {"change": "duplicated", "listIsBusy": false, "expect": "The page could not be duplicated because another change to ICS3U is still being made."},
           {"change": "duplicated", "listIsBusy": true, "expect": "The page could not be duplicated because another change is still being made."},
           {"change": "madeReady", "listIsBusy": false, "expect": "ICS3U Section 1 could not be made ready for the start of the year because another change to ICS3U is still being made."},
@@ -57825,6 +57826,7 @@
           "onlySomeTickedHidden": "Only some of the pages you ticked were hidden.",
           "onlySomeNamedPublished": "Only some of the pages you named were published.",
           "onlySomeNamedHidden": "Only some of the pages you named were hidden.",
+          "onlySomeUntickedHidden": "Only some of the {nouns} you unticked were hidden.",
           "onlyPartlyDuplicated": "The page was only partly duplicated.",
           "roomOnlyPartlyMade": "Room was only partly made for {nouns}.",
           "onlySomeReDated": "Only some of the {nouns} were re-dated.",
@@ -57861,14 +57863,14 @@
         },
         "saidFor": {
           "published": "a whole unit (onlySomePublished), the pages ticked or named (onlySomeTickedPublished, onlySomeNamedPublished), and one page by itself (couldNotFinishPublishing)",
-          "hidden": "a whole unit (onlySomeHidden), the pages ticked or named (onlySomeTickedHidden, onlySomeNamedHidden), and one page by itself (couldNotFinishHiding)",
+          "hidden": "a whole unit (onlySomeHidden), the pages ticked or named (onlySomeTickedHidden, onlySomeNamedHidden), the classes unticked at Deploy (onlySomeUntickedHidden), and one page by itself (couldNotFinishHiding)",
           "madeReady": "always",
           "duplicated": "always",
           "madeRoom": "always",
           "reDated": "always",
           "added": "always; severalOnlyPartlyAdded when more than one was to be added"
         },
-        "saidForNote": "Rulings 223.6 and 223.8. Ticked is a sheet's list, named an assistant, as undo.savesOfSeveralPages.wording pagesYouTicked and pagesYouNamed tell them apart; {noun} and {nouns} are the course's word, class or meeting. The banner has the same titles. When the step cannot be found again on its list, so that it can be neither put back nor finished from here, the title is said alone, and never that nothing was changed. For published and hidden the pages the step CHANGES decide, not the pages asked for (titleCases, pagesChanged; the front page is not one of them): one page alone is ruling 224.G3's, with its own name, also when a whole unit was asked for and the rest of it was right already; two or more are \"some of\" the pages, also when one class was asked for and a page it links to came with it. When the step cannot be found again and one page was asked for, that page is named. A page another program wrote into at the same moment is not said here but by undo.savesOfSeveralPages.whenAnotherProgramChangedAPage. Roll Over is not here either (subjectMenus.rollOverSheet.whenItCannotFinish). The silent put-back is for every change.",
+        "saidForNote": "Rulings 223.6, 223.8 and 226.1. Ticked is a sheet's list, named an assistant, unticked the hide at Deploy (classesDatedLater; untickedAtDeploy in titleCases), as undo.savesOfSeveralPages.wording pagesYouTicked, pagesYouNamed and classesYouUnticked tell them apart; {noun} and {nouns} are the course's word, class or meeting. The banner has the same titles. When the step cannot be found again on its list, so that it can be neither put back nor finished from here, the title is said alone, and never that nothing was changed. For published and hidden the pages the step CHANGES decide, not the pages asked for (titleCases, pagesChanged; the front page is not one of them): one page alone is ruling 224.G3's, with its own name, also when a whole unit was asked for and the rest of it was right already; two or more are \"some of\" the pages, also when one class was asked for and a page it links to came with it. When the step cannot be found again and one page was asked for, that page is named. A page another program wrote into at the same moment is not said here but by undo.savesOfSeveralPages.whenAnotherProgramChangedAPage. Roll Over is not here either (subjectMenus.rollOverSheet.whenItCannotFinish). The silent put-back is for every change.",
         "titleCases": [
           { "change": "published", "what": "Unit 3", "isAWholeUnit": true, "expect": "Only some of Unit 3 was published." },
           { "change": "hidden", "what": "Unit 3", "isAWholeUnit": true, "expect": "Only some of Unit 3 was hidden." },
@@ -57894,7 +57896,12 @@
           { "change": "published", "what": "Unit 3, Day 1", "fromASheet": false, "pagesChanged": ["Unit 3, Day 1", "Ohm's Law"], "expect": "Only some of the pages you named were published." },
           { "change": "hidden", "what": "Unit 3, Day 1", "fromASheet": true, "pagesChanged": ["Unit 3, Day 1", "Ohm's Law"], "expect": "Only some of the pages you ticked were hidden." },
           { "change": "hidden", "what": "Unit 3, Day 1", "fromASheet": false, "pagesChanged": ["Unit 3, Day 1", "Ohm's Law"], "expect": "Only some of the pages you named were hidden." },
-          { "change": "published", "what": "Unit 3, Day 1", "expect": "Plantoir could not finish publishing “Unit 3, Day 1”." }
+          { "change": "published", "what": "Unit 3, Day 1", "expect": "Plantoir could not finish publishing “Unit 3, Day 1”." },
+          { "change": "hidden", "what": "The classes you unticked", "untickedAtDeploy": true, "noun": "class", "expect": "Only some of the classes you unticked were hidden." },
+          { "change": "hidden", "what": "The meetings you unticked", "untickedAtDeploy": true, "noun": "meeting", "expect": "Only some of the meetings you unticked were hidden." },
+          { "change": "hidden", "what": "Unit 3", "isAWholeUnit": true, "untickedAtDeploy": true, "expect": "Only some of Unit 3 was hidden." },
+          { "change": "hidden", "what": "Unit 3, Day 1", "untickedAtDeploy": true, "pagesChanged": ["Unit 3, Day 1"], "expect": "Plantoir could not finish hiding “Unit 3, Day 1”." },
+          { "change": "hidden", "what": "Unit 3, Day 1", "untickedAtDeploy": true, "pagesChanged": ["Unit 3, Day 1", "Ohm's Law"], "expect": "Only some of the classes you unticked were hidden." }
         ],
         "rows": {
           "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden the teacher reads a table with a row for each page (table), and an assistant, which has no table, a row that names its pages, in the order the Finder sorts them, as pageListCases; for every other change a row counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted. One page alone, published or hidden, has likelyCause and no other row (ruling 224.G3): driveDisconnected, or driveOrAnotherProgram when something another program wrote is beside the page after all (mayPutBackSilently).",
@@ -57935,7 +57942,7 @@
           ]
         },
         "table": {
-          "note": "Ruling 224.1, page ten, question 1. When only some of the pages of a publish or a hide were changed, a whole unit or the pages ticked, the teacher reads, in this order: the title, wording.canPutBackOrFinish, a table of two columns, pageColumn and nowColumn, one page to a row by its whole name, the likely cause as a row under the table, and the three buttons. It is a step of the same sheet or dialog, never a second one over it. nowColumn is what the page is now, wording.published or wording.hidden: for a hide the finished pages read Hidden. The rows are in the order the Finder sorts the names over the whole table, not the finished ones first; of two pages of one name, each a row of its own, the finished one is first. On a Mac it shows up to mostRowsShown.mac rows, then scrolls; on Windows mostRowsShown.windows rows and part of the next, then scrolls, and the headings stay in view. When a button did not work, the same step again with the rows as they are now. The sheet gone without a button pressed, its window closed say, is notNow. At Deploy, the classes the teacher unticked are hidden first (classesDatedLater): that hide left part way is this table too, in the question's own sheet, and the deploy is cancelled. Never for a change that is counted.",
+          "note": "Ruling 224.1, page ten, question 1. When only some of the pages of a publish or a hide were changed, a whole unit or the pages ticked, the teacher reads, in this order: the title, wording.canPutBackOrFinish, a table of two columns, pageColumn and nowColumn, one page to a row by its whole name, the likely cause as a row under the table, and the three buttons. It is a step of the same sheet or dialog, never a second one over it. nowColumn is what the page is now, wording.published or wording.hidden: for a hide the finished pages read Hidden. The rows are in the order the Finder sorts the names over the whole table, not the finished ones first; of two pages of one name, each a row of its own, the finished one is first. On a Mac it shows up to mostRowsShown.mac rows, then scrolls; on Windows mostRowsShown.windows rows and part of the next, then scrolls, and the headings stay in view. When a button did not work, the same step again with the rows as they are now. The sheet gone without a button pressed, its window closed say, is notNow. At Deploy, the classes the teacher unticked are hidden first (classesDatedLater): that hide left part way is this table too, in the question's own sheet, and the deploy is cancelled, its title wording.onlySomeUntickedHidden for more than one page (ruling 226.1). Never for a change that is counted.",
           "columns": ["pageColumn", "nowColumn"],
           "mostRowsShown": {"mac": 16, "windows": 8, "why": "The drawing says 20 on a Mac. With 20 the sheet is 697 points tall and its buttons are off the screen of a 13-inch MacBook Air set to Larger Text, which leaves about 654; no sheet of the app is to pass 620. With 16 it is 601."},
           "howToRun": "`done` and `toDo` are the pages, by name, the step has done and has still to do. `expect` is the rows, top first: the page, and what it is now.",
@@ -58144,6 +58151,7 @@
         "severalHidden": "{what} were not hidden.",
         "pagesYouTicked": "The pages you ticked",
         "pagesYouNamed": "The pages you named",
+        "classesYouUnticked": "The {nouns} you unticked",
         "duplicated": "The page was not duplicated.",
         "madeRoom": "Room was not made for {nouns}.",
         "reDated": "The {nouns} were not re-dated.",
@@ -58159,7 +58167,7 @@
         "tryAgainButton": "Try Again",
         "asSentences": "{title} {nothingChanged} {label}: {value}."
       },
-      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged. It is said for every cause but a page locked or read-only and a full disk, whose asAnAssistant is said (ruling 221.7).",
+      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list, pagesYouNamed from an assistant, and classesYouUnticked for the hide at Deploy (ruling 226.1), whose classes the teacher UNticked in the question about classes dated later (classesDatedLater): nothing said at Deploy says ticked, also when another change is still being made (anotherChange). {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged. It is said for every cause but a page locked or read-only and a full disk, whose asAnAssistant is said (ruling 221.7).",
       "whatCases": [
         {
           "name": "every page of a numbered course, which has no units",
@@ -58245,9 +58253,63 @@
           "from": "assistant",
           "expect": "The pages you named",
           "several": true
+        },
+        {
+          "name": "classes unticked at Deploy",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2"
+          ],
+          "from": "deploy",
+          "expect": "The classes you unticked",
+          "several": true
+        },
+        {
+          "name": "meetings unticked at Deploy, in a club",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2"
+          ],
+          "from": "deploy",
+          "noun": "meeting",
+          "expect": "The meetings you unticked",
+          "several": true
+        },
+        {
+          "name": "every page of a numbered course, unticked at Deploy",
+          "numbered": true,
+          "pages": [
+            "Meeting 1",
+            "Meeting 2",
+            "Meeting 3"
+          ],
+          "from": "deploy",
+          "noun": "meeting",
+          "expect": "The meetings you unticked",
+          "several": true
+        },
+        {
+          "name": "every class of a unit, unticked at Deploy",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2",
+            "Unit 3, Day 3"
+          ],
+          "from": "deploy",
+          "expect": "Unit 3",
+          "several": false
+        },
+        {
+          "name": "one class unticked at Deploy",
+          "pages": [
+            "Unit 3, Day 1"
+          ],
+          "from": "deploy",
+          "expect": "Unit 3, Day 1",
+          "several": false
         }
       ],
-      "whatCasesHow": "With numbered true the section's classes are Meeting 1 to Meeting 3, in a course whose pages carry one number. Otherwise: The section's classes are Unit 3, Day 1 to Day 3 and Unit 4, Day 1; Watt is a page that is not a class.",
+      "whatCasesHow": "from is where the pages were chosen: a sheet's ticks, an assistant, or deploy, the classes unticked in the question about classes dated later; noun is the course's word, class when it is left out. With numbered true the section's classes are Meeting 1 to Meeting 3, in a course whose pages carry one number. Otherwise: The section's classes are Unit 3, Day 1 to Day 3 and Unit 4, Day 1; Watt is a page that is not a class.",
       "rowCases": [
         {
           "name": "no program known",
