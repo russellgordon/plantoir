@@ -22,7 +22,7 @@ As the packet says. 223-E is in: the names stayed a list until `ChangeLeftPartWa
 - **The table, one view for 224-C too:** `Views/Helpers/PageListTable.swift`, `PageListTable(rows:pageHeading:saysHeading:identifier:)`. Leave `saysHeading` out for a table of names alone. A row (`PageListRow`) is known by its place, never its name.
 - **The rows:** `ChangeLeftPartWay.pageRows`, the Finder's order over the whole table. `isSaidInATable` tells a publish or a hide from a change that is counted.
 - **The step:** `SectionVerbSheetModel.Stage.leftPartWay`, drawn by `Views/Section/ChangeLeftPartWayStep.swift`: the change's title as the sheet's, the sentence, the table, "Likely cause", the three buttons.
-- **The sheet gone without a button** is Not Now, once (`theSheetWentAway`), also when its window closed while a button was at work.
+- **The sheet gone without a button** is Not Now, once (`theSheetWentAway`), also when its window closed while a button was at work. It is told by AppKit's own events, the sheet ended or its parent window closing (`ToldWhenItsSheetGoes`): in the test host `onDisappear` alone was told of neither within five seconds.
 - **Put back elsewhere** (`wasPutBackElsewhere`) stays the ordinary alert with Try Again.
 - **The alert** never joins names any more (`paragraphsUnderTheTitle` leaves them out). `Row.value` still does, for an assistant only: follow-up 1 is the owner's.
 
@@ -34,7 +34,7 @@ The counted changes, the banner, an assistant's words and one page alone are not
 
 | Key | To do on Windows |
 |---|---|
-| `wording.pageColumn`, `wording.nowColumn` | Two new words. `TheWordsAreTheContracts` is red until they are there (it is red already for 223-E's) |
+| `wording.pageColumn`, `wording.nowColumn` | Two new words. `TheWordsAreTheContracts` is red until they are there |
 | `table.columns`, `table.note` | A step of the same dialog: title, sentence, table, Likely cause, Finish, Put Everything Back, Not Now |
 | `table.mostRowsShown.windows` (8) | Eight rows and part of the next; the headings stay in view |
 | `table.cases` (3) | Run them: the Finder's order over the whole table, a finished hide reads Hidden, two pages of one name |
@@ -43,7 +43,7 @@ The counted changes, the banner, an assistant's words and one page alone are not
 
 ## For the owner
 
-- **On the smallest screen, a long unit's sheet is tall.** See "Tests" for its height with 20 rows, which is what was drawn. The app's other lists are kept to 620 points, for a 13-inch MacBook Air set to Larger Text.
+- **On the smallest screen, a long unit's sheet may not fit.** With the 20 rows drawn it is 697 points tall. A 13-inch MacBook Air set to Larger Text has about 654, so its buttons could be out of reach; at the usual setting it fits. The app's plans are kept to 620. Recommended: 16 rows (601 points). Built with 20, as drawn.
 
 ## Set aside
 
@@ -51,7 +51,15 @@ The counted changes, the banner, an assistant's words and one page alone are not
 - A page changed by hand while the table is up: its row says what it was when the table came.
 - The course is deployed from elsewhere while the table is up: Put Everything Back and Finish do nothing and the table comes again (as the alert did). The banner's two are grey then.
 - A change that is counted, whose window closes while its alert is up or a button is at work: no banner, as before this packet.
+- The question about later classes at Deploy counts on `onDisappear` to be a Cancel when its window closes (`SectionVerbSheet`). In the test host `onDisappear` was not told, so the deploy may be left waiting. Older than this packet, not looked into.
 - The section's front page is a row, "Front page" (follow-up 2 is with the owner).
 
 ## Tests
 
+`ChangeLeftPartWayTests`: nine new, four changed. Five tests seen red before the change (`w224a-red2`: the words, the message, and three of the sheet), each for its own reason. The rest came with the code and were not seen red: their rows that must fail are in `vm-tools/guest/224-a-mustfail.json` (11), none run.
+
+Heights measured by `testTheTableShowsTwentyRowsAndTheSheetComesBackToItsSize`: 337 points with 5 rows, 697 with 20 and with 21.
+
+Last run (`w224a-g4`, second Mac): 230 tests in twelve classes, 0 failures.
+
+NOT measured: a drive really taken out, macOS 15, VoiceOver, and the look on the screen: no picture was taken.
