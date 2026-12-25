@@ -122,11 +122,13 @@ final class UndoMakeRoomLinkedPageTests: XCTestCase {
         for op in record.step.ops {
             opsPlanned.append(String(decoding: try encoder.encode(op), as: UTF8.self))
         }
-        // Recorded from a run on the base, 99499d6b7, before #1055 M1.
+        // Recorded from a run on the base, 99499d6b7, before #1055 M1. The new
+        // page's hash (Day 2, `afterSha`) is of the note's sentence since
+        // ruling 222.5: "This page is hidden from students." (#1151).
         let opsOfTheBase: [String] = [
             #"{"afterSha":"66d54ec13166a9502d70887b73974626f348418fad3f189e9d7317b63cc88e48","blobs":["66d54ec13166a9502d70887b73974626f348418fad3f189e9d7317b63cc88e48"],"kind":"writeFile","path":"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md"}"#,
             #"{"afterSha":"3ec46cb7c9c5c6c5fd277ce9500f0ec009c806252a7c885fd517d2620a45d5ed","beforeSha":"974948dd6817bfe1e04a29c938357c14ddb3f9f7b56f9852ceb96af9de8fde33","blobs":["974948dd6817bfe1e04a29c938357c14ddb3f9f7b56f9852ceb96af9de8fde33","3ec46cb7c9c5c6c5fd277ce9500f0ec009c806252a7c885fd517d2620a45d5ed"],"kind":"writeFile","path":"courses/ICS3U/section1/All Classes/Unit 1, Day 3.md"}"#,
-            #"{"afterSha":"49b98c16209ffd0ac63cfc14227e8feb6a10d4c9eecf7b2652538f95be462556","beforeSha":"766e3d2b3e7b13e9ba2f1d29df6ef2daf8f352f79a6163aa35bef8e46c23634c","blobs":["766e3d2b3e7b13e9ba2f1d29df6ef2daf8f352f79a6163aa35bef8e46c23634c","49b98c16209ffd0ac63cfc14227e8feb6a10d4c9eecf7b2652538f95be462556"],"kind":"writeFile","path":"courses/ICS3U/section1/All Classes/Unit 1, Day 2.md"}"#,
+            #"{"afterSha":"aff299468348904e88b8aff4072eb8b008556bff1d71fde930e4717d53cb3f31","beforeSha":"766e3d2b3e7b13e9ba2f1d29df6ef2daf8f352f79a6163aa35bef8e46c23634c","blobs":["766e3d2b3e7b13e9ba2f1d29df6ef2daf8f352f79a6163aa35bef8e46c23634c","aff299468348904e88b8aff4072eb8b008556bff1d71fde930e4717d53cb3f31"],"kind":"writeFile","path":"courses/ICS3U/section1/All Classes/Unit 1, Day 2.md"}"#,
         ]
         XCTAssertEqual(opsPlanned, opsOfTheBase)
     }

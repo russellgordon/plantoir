@@ -200,9 +200,9 @@ extension UndoMainActorNeverWaitsTests {
     }
 
     /// Whether a function's code awaits a step's `maker` (a function of
-    /// `JournaledStep`).
+    /// `JournaledStep`), whatever it passes.
     func awaits(_ maker: String, in body: String) -> Bool {
-        let call: String = "\\bawait (\\w+\\.)?" + maker + "\\(\\)"
+        let call: String = "\\bawait (\\w+\\.)?" + maker + "\\("
         return codeOnly(body).range(of: call, options: .regularExpression) != nil
     }
 
@@ -215,6 +215,27 @@ extension UndoMainActorNeverWaitsTests {
             }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// Whether the door `makeTryingAgain()` awaits makes the step on a thread
+    /// of its own: `make` is called only inside what it hands to
+    /// `onAThreadOfItsOwn`, and that runs what it is given only inside a
+    /// `Thread`.
+    func theDoorOfTryingAgainKeepsOff() throws -> Bool {
+        let file: String = "Models/Undo/JournaledStep.swift"
+        let door: String = codeOnly(try body(of: "makeOffTheMainActorSettlingARaceOnOnePage", in: file))
+        let thread: String = codeOnly(try body(of: "onAThreadOfItsOwn<Answer: Sendable>", in: file))
+        guard let handedOver = door.range(of: "await onAThreadOfItsOwn {"),
+              let threadBegins = thread.range(of: "Thread {") else {
+            return false
+        }
+        let beforeTheHandOver: String = String(door[..<handedOver.lowerBound])
+        let beforeTheThread: String = String(thread[..<threadBegins.lowerBound])
+        let insideTheThread: String = String(thread[threadBegins.upperBound...])
+        return !callsTheBlockingMake(beforeTheHandOver)
+            && !callsTheBlockingMake(thread)
+            && !beforeTheThread.contains("makeTheStep()")
+            && insideTheThread.contains("makeTheStep()")
     }
 
     /// 2. Live, for a save made again for a few seconds (#1068): the main
@@ -238,10 +259,11 @@ extension UndoMainActorNeverWaitsTests {
 
     /// 3. None of the assistant runner's seven step makers waits for the
     /// lock on the main actor: each awaits `makeOffTheMainActor()`, itself
-    /// or through `makeTryingAgain()` (#1068), whose own body is held to the
-    /// same rule here, and none calls `make()`. (The four with fixtures of
-    /// their own also run the probe in their own classes.) MUST FAIL with
-    /// any of them, or `makeTryingAgain()`, on `make()`.
+    /// or through `makeTryingAgain()` (#1068), whose own body, and the door it
+    /// awaits, are held to the same rule here, and none calls `make()`. (The
+    /// four with fixtures of their own also run the probe in their own
+    /// classes.) MUST FAIL with any of them, `makeTryingAgain()` or its door
+    /// on `make()`.
     func testTheRunnersSevenStepMakersAwaitTheList() throws {
         let makers: [(function: String, file: String)] = [
             ("apply", "Models/ClassInsertionPlanner.swift"),
@@ -255,14 +277,18 @@ extension UndoMainActorNeverWaitsTests {
         var waiting: [String] = []
         let tryingAgain: String = try body(of: "makeTryingAgain", in: "Models/Undo/SaveThatStopped.swift")
         let tryingAgainKeepsOff: Bool = !callsTheBlockingMake(tryingAgain)
-            && awaits("makeOffTheMainActor", in: tryingAgain)
+            && awaits("makeOffTheMainActorSettlingARaceOnOnePage", in: tryingAgain)
+        let theDoorKeepsOff: Bool = try theDoorOfTryingAgainKeepsOff()
+        if !theDoorKeepsOff {
+            waiting.append("Models/Undo/JournaledStep.swift makeOffTheMainActorSettlingARaceOnOnePage")
+        }
         if !tryingAgainKeepsOff {
             waiting.append("Models/Undo/SaveThatStopped.swift makeTryingAgain")
         }
         for maker in makers {
             let text: String = try body(of: maker.function, in: maker.file)
             let keepsOff: Bool = awaits("makeOffTheMainActor", in: text)
-                || (awaits("makeTryingAgain", in: text) && tryingAgainKeepsOff)
+                || (awaits("makeTryingAgain", in: text) && tryingAgainKeepsOff && theDoorKeepsOff)
             if callsTheBlockingMake(text) || !keepsOff {
                 waiting.append(maker.file + " " + maker.function)
             }
