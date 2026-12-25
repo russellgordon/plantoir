@@ -345,7 +345,7 @@ public class QuestionDialogScanTests
         ["changeOnlyPartlyMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["anotherChangeIsStillBeingMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["sectionNotRolledOver"] = "Roll Over's own dialog says it (AStepThatReportsAProblemHasNoSymbol)",
-        ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, and a full disk or a page in use in a message of its own (AStepThatReportsAProblemHasNoSymbol)",
+        ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, and a full disk, a page in use or a backup that could not be made in a message of its own (AStepThatReportsAProblemHasNoSymbol)",
     };
 
     /// <summary>

@@ -271,6 +271,7 @@ public sealed class BackupStoppedTests : IDisposable
         "duplicateAClassFromTheMenu" => [("menuCopy", AssistSurface.Menu)],
         "addCurriculumMentions" => [("curriculum", AssistSurface.LocalWindow), ("curriculum", AssistSurface.Outside)],
         "rollOverFromAnAssistant" => [("rollOver", AssistSurface.LocalWindow), ("rollOver", AssistSurface.Outside)],
+        "renameUnitWord" => [("renameUnitWord", AssistSurface.LocalWindow)],   // Course Settings asks: no assistant and no menu does
         _ => throw new Xunit.Sdk.XunitException($"no such place here: {place}"),
     };
 
@@ -324,7 +325,7 @@ public sealed class BackupStoppedTests : IDisposable
     }
 
     /// <summary>The change, ready to be asked for once the store refuses, and what it then says; null when that is not the ruled message.</summary>
-    private static Func<Task<BackupStopped?>> Stopped(AssistWorkspace workspace, string action)
+    private Func<Task<BackupStopped?>> Stopped(AssistWorkspace workspace, string action)
     {
         switch (action)
         {
@@ -340,6 +341,18 @@ public sealed class BackupStoppedTests : IDisposable
                 var row = new LinksChecklistRow("section1/All Classes/Unit 1, Day 2", "class", true, [], "Unit 1, Day 2", "2026-09-08", null, null);
                 LinksChecklistSheet links = workspace.OpenLinksChecklist(new LinksChecklistOffer(Code, 1, "build-1", [row]));
                 return () => Task.FromResult(Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(links)).BackupStopped);
+            case "renameUnitWord":
+                Course course = TheCourse();
+                UnitWordRenamePlan word = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
+                return () =>
+                {
+                    // Carried as the sheet the Rename dialog gives way to, buttons and all.
+                    FactsQuestion? shown = Assert.Throws<UnitWordRenameProblem>(() => UnitWordRenamer.Rename(word, course, CoursesFolder)).OwnMessage;
+                    if (shown is null) return Task.FromResult<BackupStopped?>(null);
+                    Assert.Equal(Wording["tryAgainButton"]!.ToString(), shown.Action);
+                    Assert.Equal(Wording["cancelButton"]!.ToString(), shown.Cancel);
+                    return Task.FromResult<BackupStopped?>(new BackupStopped(shown.Title, shown.Message, shown.Rows));
+                };
             default:
                 Func<Task> change = Change(workspace, action);
                 return async () => (await Assert.ThrowsAsync<AssistRefusal>(change)).BackupStopped;

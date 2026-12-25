@@ -171,7 +171,7 @@ public sealed class ARefusedCopyTests : IDisposable
         Assert.Equal(before, SectionSwapFixture.Snapshot(_fixture.CourseDir));
     }
 
-    /// <summary>The unit word rename throws the store's problem: no page and no setting changed, no zip. A guard.</summary>
+    /// <summary>The unit word rename says the backup's own message (ruling 225.2), never the store's sentence: no page and no setting changed, no zip.</summary>
     [Fact]
     public void TheUnitWordIsNotRenamedWhenItsCopyIsRefused()
     {
@@ -181,9 +181,15 @@ public sealed class ARefusedCopyTests : IDisposable
         var before = SectionSwapFixture.Snapshot(_fixture.CourseDir);
         RefuseEveryCopy();
 
-        SharedMediaProblem problem = Assert.Throws<SharedMediaProblem>(() => UnitWordRenamer.Rename(plan, course, _fixture.CoursesDir));
+        UnitWordRenameProblem problem = Assert.Throws<UnitWordRenameProblem>(() => UnitWordRenamer.Rename(plan, course, _fixture.CoursesDir));
 
-        Assert.Equal(StoresSentence, problem.Message);
+        JsonNode words = ContractLoader.LoadJson("course-management.json")["backups"]!["stoppedByTheBackup"]!["wording"]!;
+        FactsQuestion message = Assert.IsType<FactsQuestion>(problem.OwnMessage);
+        Assert.Equal(words["title"]!.GetValue<string>().Replace("{CODE}", Code, StringComparison.Ordinal)
+            .Replace("{NOT_DONE}", words["notDone"]!["nothingRenamed"]!.GetValue<string>(), StringComparison.Ordinal), message.Title);
+        Assert.Equal(words["anyOther"]!.GetValue<string>(), message.Message);
+        Assert.Empty(message.Rows);
+        Assert.False(problem.ChangedTheCourse);
         Assert.Equal(before, SectionSwapFixture.Snapshot(_fixture.CourseDir));
         Assert.Empty(ZipsOfTheCourse());
     }

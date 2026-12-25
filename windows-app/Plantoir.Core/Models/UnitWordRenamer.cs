@@ -165,7 +165,9 @@ public static class UnitWordRenamer
     /// <summary>
     /// The rename refused because another program holds a page (ruling
     /// 224.G5): the page and the one program using it, or null when what is
-    /// held is no page a teacher sees, which keeps the line it had.
+    /// held is no page a teacher sees. Every page goes by the name File
+    /// Explorer shows, so a section's front page is "index" here (ruling
+    /// 225.12) and "Front page" in every other message (ruling 221.6).
     /// </summary>
     /// <param name="fullPath">The held file; a page this rename moves is named as it is still called, never by the new name.</param>
     internal static UnitWordRenameProblem? PageInUse(UnitWordRenamePlan plan, string workingFolder, string fullPath, IProgramUsingAFile programs)
@@ -175,8 +177,8 @@ public static class UnitWordRenamer
         {
             if (string.Equals(Path.GetFullPath(rename.ToPath), held, StringComparison.OrdinalIgnoreCase)) held = Path.GetFullPath(rename.FromPath);
         }
-        if (SaveThatStopped.PageName(Path.GetRelativePath(workingFolder, held)) is not { } page) return null;
-        return WithItsOwnMessage(UnitWordRenameWording.PageInUse(page, programs.WhoHolds(held).Name));
+        if (SaveThatStopped.PageName(Path.GetRelativePath(workingFolder, held)) is null) return null;
+        return WithItsOwnMessage(UnitWordRenameWording.PageInUse(Path.GetFileNameWithoutExtension(held), programs.WhoHolds(held).Name));
     }
 
     /// <summary>
@@ -248,11 +250,13 @@ public static class UnitWordRenamer
         string backup;
         try { backup = CourseArchiver.BackUpCourse(course, coursesDirectory, new BackupOccasion.BeforeAnAction()); }
         catch (Exception error) when (ReferenceImport.TheDiskIsFull(error)) { throw DiskIsFull(); }
-        catch (Exception error) when (BackupStopped.FileThatWasHeld(error) is not null)
+        catch (Exception error)
         {
-            // A held file that is no page keeps what the backup says.
-            if (PageInUse(plan, pathsAreFrom, BackupStopped.FileThatWasHeld(error)!, programs) is { } inUse) throw inUse;
-            throw;
+            if (BackupStopped.FileThatWasHeld(error) is { } held && PageInUse(plan, pathsAreFrom, held, programs) is { } inUse) throw inUse;
+            // Anything else is the backup's own message (ruling 225.2), a held
+            // file that is no page too. The backup has written its line in the
+            // activity record already.
+            throw WithItsOwnMessage(BackupStopped.For(course, BackupStopped.NotDone.NothingRenamed, error, programs).AsQuestion);
         }
         UnitWordRenameCourseFacts facts = Facts(course);
 
@@ -596,6 +600,6 @@ public sealed class UnitWordRenameProblem(string sentence, int pagesRenamed, int
     public int LinksRewritten { get; } = linksRewritten;
     public bool ChangedTheCourse { get; } = changedTheCourse;
 
-    /// <summary>The message this problem has of its own (rulings 224.3 and 224.G5: a full disk, a page in use); null for one the Rename dialog says in a line.</summary>
+    /// <summary>The message this problem has of its own (rulings 224.3, 224.G5 and 225.2: a full disk, a page in use, a backup that could not be made); null for one the Rename dialog says in a line.</summary>
     public FactsQuestion? OwnMessage { get; init; }
 }
