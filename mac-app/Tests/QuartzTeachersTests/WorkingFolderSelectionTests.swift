@@ -165,7 +165,7 @@ final class WorkingFolderSelectionTests: XCTestCase {
         workspace.obsidianRenameRequest = CourseRenamer.ObsidianRequest(
             course: course, requestedCode: "EXC3O", openVaultPaths: [course.directoryURL.path]
         )
-        workspace.renameProblem = CourseRenamer.CouldNotRename(course: course, message: "Could not rename EXC2O.")
+        workspace.renameProblem = CourseRenamer.CouldNotRename(course: course, message: "There is already something called EXC3O in this working folder.")
         workspace.renameNotice = CourseRenamer.Notice(
             title: "Renamed", message: "The scheduled publish was turned off."
         )

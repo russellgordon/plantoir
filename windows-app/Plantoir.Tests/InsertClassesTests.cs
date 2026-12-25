@@ -476,6 +476,26 @@ public sealed class InsertClassesTests : IDisposable
         Assert.Equal(2, answered.Split(lookItOver).Length);
     }
 
+    /// <summary>
+    /// Ruling 223.11: a class deleted since the plan was shown is nothing to
+    /// look over, so it is not named as one Make Room could not move (the
+    /// mac's <c>testMakingRoomDoesNotNameAClassDeletedSinceThePlan</c>).
+    /// </summary>
+    [Fact]
+    public void AClassDeletedSinceThePlanIsNotNamed()
+    {
+        FourClasses();
+        var workspace = Open();
+        var plan = workspace.PlanInsertClasses("ICS3U", 1, unit: 1, atDay: 2, count: 1);
+        File.Delete(ClassPath("Unit 2, Day 1"));
+
+        string answered = workspace.ApplyInsertClasses(plan).Message;
+
+        Assert.Contains("Renamed 1, moved 2 onto later class days", answered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Unit 2, Day 1", answered, StringComparison.Ordinal);
+        Assert.DoesNotContain("couldn’t finish", answered, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ApplyingMovesTheDatesOntoRealClassDays()
     {

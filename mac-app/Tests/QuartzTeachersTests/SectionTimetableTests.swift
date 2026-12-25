@@ -214,6 +214,53 @@ final class SectionTimetableTests: XCTestCase {
         XCTAssertTrue(third.description.contains("This replaces the 2 dates"))
     }
 
+    // MARK: - From an assistant, with no backup
+
+    /// Ruling 224.2: an assistant's class dates are not saved when the backup
+    /// made first could not be, and it says so; the same dates again are still
+    /// answered first, with no backup asked for; and a backup this conversation
+    /// has already still counts. MUST FAIL with the dates saved.
+    @MainActor
+    func testAnAssistantsClassDatesAreNotSavedWithoutABackup() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp)
+        useThrowawayTrail(prefix: "class-dates-without-a-backup-trail")
+        try DuplicateAsNextClassTests.rememberTimetable(["2026-09-08", "2026-09-10"], in: made.course)
+        let datesURL: URL = made.course.directoryURL.appendingPathComponent(".internal/timetable/section1.json")
+        let before: Data = try Data(contentsOf: datesURL)
+        RollOverFromTheMenuSafetyTests.failEveryCopy(of: made)
+
+        let theSame: AssistToolOutcome = await AssistFixture.run(
+            "remember_timetable", with: ["dates": "2026-09-08; 2026-09-10", "source": "timetable.xlsx, block H"],
+            on: made.runner
+        )
+        XCTAssertNil(theSame.backupStopped, theSame.summary)
+        XCTAssertEqual(theSame.summary, "Those dates were already remembered.")
+
+        let newDates: [String: Any] = ["dates": "2026-10-05; 2026-10-07"]
+        let stopped: AssistToolOutcome = await AssistFixture.run("remember_timetable", with: newDates, on: made.runner)
+        XCTAssertEqual(
+            stopped.summary,
+            "ICS3U could not be backed up, so no dates were changed.\n\n"
+                + "Make sure your working folder is available and has free space, then try again."
+        )
+        XCTAssertEqual(stopped.detail, stopped.summary)
+        XCTAssertFalse(stopped.shouldContinue)
+        XCTAssertEqual(try Data(contentsOf: datesURL), before, "the dates were saved without a backup")
+
+        made.runner.backUpACourse = { (course: Course, folder: URL, occasion: BackupOccasion) in
+            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+        }
+        _ = await AssistFixture.run("remember_timetable", with: newDates, on: made.runner)
+        XCTAssertEqual(try SectionTimetableStore.read(forSection: 1, in: made.course)?.datesText, ["2026-10-05", "2026-10-07"])
+
+        RollOverFromTheMenuSafetyTests.failEveryCopy(of: made)
+        let later: AssistToolOutcome = await AssistFixture.run(
+            "remember_timetable", with: ["dates": "2026-11-02"], on: made.runner
+        )
+        XCTAssertNil(later.backupStopped, later.summary)
+        XCTAssertEqual(try SectionTimetableStore.read(forSection: 1, in: made.course)?.datesText, ["2026-11-02"])
+    }
+
     // MARK: - It travels with the course
 
     /// The whole reason the file lives inside the course rather than beside

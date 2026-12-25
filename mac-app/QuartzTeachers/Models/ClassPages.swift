@@ -146,6 +146,12 @@ struct ClassChangeOutcome {
     /// the conversation's words for the same pages, is the model's.
     var leftUndoneFromTheMenu: String = ""
 
+    /// The classes whose new date had nowhere to go, by name.
+    var notDated: [String] = []
+
+    /// The classes the change could not finish, each once, by name.
+    var notFinished: [String] = []
+
     /// Whether any file was actually written — a page created, renamed,
     /// re-dated or a link updated. Make Room carries every failed write past
     /// rather than throwing, so a run can return having written nothing; the
@@ -154,11 +160,41 @@ struct ClassChangeOutcome {
 
     // MARK: - Initializer
 
-    init(message: String, created: [URL] = [], leftUndoneFromTheMenu: String = "", wroteSomething: Bool = false) {
+    init(message: String, created: [URL] = [], leftUndoneFromTheMenu: String = "",
+         notDated: [String] = [], notFinished: [String] = [], wroteSomething: Bool = false) {
         self.message = message
         self.created = created
         self.leftUndoneFromTheMenu = leftUndoneFromTheMenu
+        self.notDated = notDated
+        self.notFinished = notFinished
         self.wroteSomething = wroteSomething
+    }
+
+    // MARK: - Functions
+
+    /// The same classes in the conversation's words, to follow a line the
+    /// assistant window shows or a refusal (ruling 223.11): a space first, and
+    /// empty when every class was done. A page the line has named already
+    /// (`alreadyNamed`) is not named again.
+    func leftUndoneToFollow(alreadyNamed: String? = nil) -> String {
+        var said: String = ""
+        var undated: [String] = []
+        for name in notDated where name != alreadyNamed {
+            undated.append(name)
+        }
+        if !undated.isEmpty {
+            said += " " + AssistPublishPlan.sayingPagesWhoseNewDateCouldNotBeSet(named: undated)
+        }
+        var unfinished: [String] = []
+        for name in notFinished where name != alreadyNamed {
+            unfinished.append(name)
+        }
+        if !unfinished.isEmpty {
+            said += " " + AssistWording.pagesAChangeCouldNotFinish(
+                AssistPublishPlan.listingAFew(unfinished), count: unfinished.count
+            )
+        }
+        return said
     }
 }
 
@@ -422,7 +458,7 @@ enum ClassPages {
         date is what puts them in order under All Classes, so a new page needs
         one of its own.
 
-        This page is unpublished. Write it, then publish it when it is ready.
+        \(AssistWording.newClassPageNote)
         Delete this comment when you do — comments never reach the site either.
         %%
 
@@ -463,7 +499,7 @@ enum ClassPages {
         The `created:` date is what puts them in order under \(folderName), so a
         new page needs one of its own.
 
-        This page is unpublished. Write it, then publish it when it is ready.
+        \(AssistWording.newClassPageNote)
         Delete this comment when you do — comments never reach the site either.
         %%
 

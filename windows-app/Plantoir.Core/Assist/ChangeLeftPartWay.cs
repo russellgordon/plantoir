@@ -31,6 +31,8 @@ public sealed record ChangeLeftPartWay
     public const string CanPutBackOrFinish = "Plantoir can put everything back as it was, or finish the job.";
     public const string PublishedLabel = "Published";
     public const string HiddenLabel = "Hidden";
+    public const string PageColumn = "Page";
+    public const string NowColumn = "Now";
     public const string DoneLabel = "Done";
     public const string StillToDoLabel = "Still to do";
     public const string LikelyCause = "Likely cause";
@@ -48,6 +50,7 @@ public sealed record ChangeLeftPartWay
         ["onlyPartlyDuplicated"] = OnlyPartlyDuplicated, ["roomOnlyPartlyMade"] = RoomOnlyPartlyMade, ["onlySomeReDated"] = OnlySomeReDated,
         ["onlyPartlyAdded"] = OnlyPartlyAdded, ["severalOnlyPartlyAdded"] = SeveralOnlyPartlyAdded,
         ["canPutBackOrFinish"] = CanPutBackOrFinish, ["published"] = PublishedLabel, ["hidden"] = HiddenLabel,
+        ["pageColumn"] = PageColumn, ["nowColumn"] = NowColumn,
         ["done"] = DoneLabel, ["stillToDo"] = StillToDoLabel, ["likelyCause"] = LikelyCause,
         ["driveOrAnotherProgram"] = DriveOrAnotherProgram, ["notNowButton"] = NotNowButton,
         ["putEverythingBackButton"] = PutEverythingBackButton, ["finishButton"] = FinishButton,
@@ -58,8 +61,8 @@ public sealed record ChangeLeftPartWay
     /// <summary>
     /// One row under the title. Which pages is a list of their names until it
     /// is said: <see cref="Value"/> is the only place that puts them into words,
-    /// for the dialog (<see cref="AsQuestion"/>) and for an assistant
-    /// (<see cref="AsSentences"/>) alike.
+    /// and only for an assistant (<see cref="AsSentences"/>). A teacher reads
+    /// them as a table (<see cref="PageRows"/>, ruling 224.1).
     /// </summary>
     public sealed record Row
     {
@@ -85,6 +88,9 @@ public sealed record ChangeLeftPartWay
             _words = words;
         }
     }
+
+    /// <summary>One row of the table: a page by its whole name, and what it is now, <see cref="PublishedLabel"/> or <see cref="HiddenLabel"/>.</summary>
+    public sealed record PageRow(string Page, string Now);
 
     // ---- Stored properties -----------------------------------------------------------
 
@@ -137,13 +143,54 @@ public sealed record ChangeLeftPartWay
     /// <summary>The same change for the model, which reads the class form (#267).</summary>
     public ChangeLeftPartWay InTheClassForm => this with { Title = TitleOf(Change, ClassNoun.Class) ?? Title };
 
-    /// <summary>The same as the standard dialog: Finish first and the default, Not Now last and Escape's.</summary>
+    /// <summary>
+    /// Whether the pages are a table, a row for each (<c>table</c>, ruling
+    /// 224.1): several pages, or a whole unit, published or hidden. Every other
+    /// change is counted.
+    /// </summary>
+    public bool IsSaidInATable => Change switch
+    {
+        SaveThatStopped.Change.Published(var asked) => asked.IsAWholeUnit || asked.IsSeveral,
+        SaveThatStopped.Change.Hidden(var asked) => asked.IsAWholeUnit || asked.IsSeveral,
+        _ => false,
+    };
+
+    /// <summary>
+    /// The table's rows, top first: File Explorer's order over the whole table,
+    /// never the finished pages first. Of two pages of one name the finished
+    /// one is first, and each is a row. Empty for a change that is counted.
+    /// </summary>
+    public IReadOnlyList<PageRow> PageRows
+    {
+        get
+        {
+            if (!IsSaidInATable) return [];
+            var inOrder = new List<(PageRow Row, int Place)>();
+            foreach (Row row in Rows)
+                foreach (string page in row.Pages) inOrder.Add((new PageRow(page, row.Label), inOrder.Count));
+            // The place breaks a tie, since the sort itself keeps no order.
+            inOrder.Sort((one, other) =>
+            {
+                int order = StrCmpLogicalW(one.Row.Page, other.Row.Page);
+                return order != 0 ? order : one.Place.CompareTo(other.Place);
+            });
+            var rows = new List<PageRow>();
+            foreach ((PageRow row, _) in inOrder) rows.Add(row);
+            return rows;
+        }
+    }
+
+    /// <summary>
+    /// The same as the standard dialog: Finish first and the default, Not Now
+    /// last and Escape's. Pages that are a table are no fact here.
+    /// </summary>
     public FactsQuestion AsQuestion
     {
         get
         {
             var facts = new List<FactsQuestionRow>();
-            foreach (Row row in Rows) facts.Add(new FactsQuestionRow(row.Label, row.Value));
+            foreach (Row row in Rows)
+                if (!IsSaidInATable || row.Pages.Count == 0) facts.Add(new FactsQuestionRow(row.Label, row.Value));
             return new FactsQuestion(Title, CanPutBackOrFinish, facts, FinishButton, NotNowButton, PutEverythingBackButton);
         }
     }

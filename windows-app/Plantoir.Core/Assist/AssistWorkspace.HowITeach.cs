@@ -257,13 +257,16 @@ public sealed partial class AssistWorkspace
             : HowITeachPage.NewPageText(planned.Text);
 
         // A backup wants a section; the page is the course's, so the lowest
-        // stands in (the mac's choice; the zip holds the whole course). A copy
-        // that cannot be made does not stop the save — the trail says so, as
-        // the mac's does.
+        // stands in (the mac's choice; the zip holds the whole course). When it
+        // cannot be made nothing is saved, and the answer says so (ruling
+        // 224.2, as every other change).
         int standIn = planned.Course.SectionNumbers.DefaultIfEmpty(1).Min();
-        string? backup = null;
+        string backup;
         try { backup = BackUpOnceForThisConversation(planned.Course, standIn); }
-        catch (Exception) { /* recorded on the trail below */ }
+        catch (Exception error)
+        {
+            throw RefusalForACopyThatStopped(planned.Course, BackupStopped.NotDone.PageNotChanged, error);
+        }
 
         // ONE step through the door (#899 W7b2-4; the mac's write_how_i_teach),
         // held by the course: the page belongs to no section. Its before is
@@ -322,7 +325,7 @@ public sealed partial class AssistWorkspace
         int? wordsBefore = planned.ExistingIsWritten ? HowITeachPage.WordCount(planned.ExistingText!) : null;
         ActivityTrail.Note(ActivityTrail.Event.HowITeachPageWritten,
             ActivityTrail.Place(planned.Course.Code, 0) + HowITeachPage.TrailLineForAWrite(
-                wordsBefore, HowITeachPage.WordCount(newText), backup is null ? null : Path.GetFileName(backup)));
+                wordsBefore, HowITeachPage.WordCount(newText), Path.GetFileName(backup)));
 
         string saved = AssistWording.HowITeachSaved(planned.Course.Code);
         if (landing is not null)

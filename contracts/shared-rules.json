@@ -411,7 +411,7 @@
       },
       {
         "event": "making room did not finish every page",
-        "carries": "which course and section, how many pages making room for a class could not finish, and how many of each kind: not renamed (the new name was already taken, or the save failed), not re-dated (the save failed), pages whose links to the renamed classes could not be saved, and new classes not added (their name was still taken, by a class whose rename did not happen) - never which pages, which are the teacher's own names",
+        "carries": "which course and section, how many pages making room for a class could not finish, and how many of each kind: not renamed (the new name was already taken, or the save failed), not re-dated (the page could not be read, or the save failed; a class deleted since the plan was shown is not counted), pages whose links to the renamed classes could not be saved, and new classes not added (their name was still taken, by a class whose rename did not happen) - never which pages, which are the teacher's own names",
         "line": "making room for a class did not finish {N page|N pages}: {N} not renamed, {N} not re-dated, {N} with links not updated, {N} new not added",
         "lineForAMeeting": "making room for a meeting did not finish {N page|N pages}: {N} not renamed, {N} not re-dated, {N} with links not updated, {N} new not added",
         "why": "Added from Windows with #422 (parity bundle 10, 2026-10-01). Making room renames later classes, moves their dates and follows every link to them; a write in the middle that fails used to be swallowed by a bare catch on Windows, and the reply still counted it from the plan ('Renamed 3') - a section half renamed with nothing saying so. Now the reply counts what was written and names the pages it could not finish (Windows' own sentence, AssistWording.PagesAChangeCouldNotFinish, proposed to the mac as wording.pagesAChangeCouldNotFinish); this line is what is still there next week when 'two of my classes have the same name' arrives. One line per act, none when nothing failed. Adopted on the mac with #425 (2026-10-03, Russell's decision): ClassInsertionPlanner.apply now carries past a failed write instead of throwing with earlier renames already on disk, counts what was written, names the pages with wording.pagesAChangeCouldNotFinish (whose mac words became the source), and writes this line - so it is no longer Windows-only."
@@ -27420,7 +27420,7 @@
       ],
       "planAndWriteAgree": "plan_write_how_i_teach refuses exactly what write_how_i_teach refuses, so a plan cannot promise what the write will refuse.",
       "oneUndoEntry": "The write records one change (the whole file, before and after), so 'undo that' takes back THIS write rather than the previous change, and taking it back never stops or rebuilds a preview: the page is never on the site.",
-      "backedUpFirst": "Once per conversation, as every write is. The backup is named for the course's lowest section, as the assistant's backups are - cosmetic; the zip holds the whole course.",
+      "backedUpFirst": "Once per conversation, as every write is. When the backup cannot be made nothing is saved, and the answer is course-management.json backups.stoppedByTheBackup, place writeHowITeach (ruling 224.2 of 2026-12-24); a backup this conversation has already still counts. The backup is named for the course's lowest section, as the assistant's backups are - cosmetic; the zip holds the whole course.",
       "appliesOn": [
         "mac",
         "windows"
@@ -50106,13 +50106,14 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174). Both forms read a video's and a PDF's ending in any capitals (IMG_1234.MOV, ruling 222.6). What follows the # of a PDF (#page=3) stays in the address in both forms, so the PDF opens at that page (ruling 222.7), and is never part of the name; a PDF with nothing after a # has no # in its address. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174). Both forms read a video's and a PDF's ending in any capitals (IMG_1234.MOV, ruling 222.6). A video whose name ends in .m4v is shown in its player in both forms (ruling 225.G4). What follows the # of a PDF (#page=3) stays in the address in both forms, so the PDF opens at that page (ruling 222.7), and is never part of the name; a PDF with nothing after a # has no # in its address. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
       "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
       "Russell, 2026-12-24 (ruling 220.9, #1174), of a PDF or a sound file written the way a picture is: \"Make both work, as a video does. A screen reader says the words you typed.\"",
       "Russell, 2026-12-24 (ruling 222.6), of a video whose name ends in capitals, ![Our experiment](Media/IMG_1234.MOV): \"Make it work.\"",
       "Russell, 2026-12-24 (ruling 222.7): \"Open the PDF at the page you typed, and add the line to Help.\"",
+      "Russell, 2026-12-24 (ruling 225.G4), of a video whose name ends in .m4v, ![[clip.m4v]] and ![Our experiment](Media/clip.m4v): \"both ways will play\"",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -51059,6 +51060,56 @@
           "video": {
             "label": "IMG_1234.MP4",
             "src": "Media/IMG_1234.MP4"
+          }
+        }
+      },
+      {
+        "name": "a video whose name ends in .m4v, in Obsidian's own form, is shown in its player (ruling 225.G4)",
+        "page": "![[clip.m4v]]",
+        "expect": {
+          "video": {
+            "label": "clip.m4v",
+            "src": "clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, with words and a width typed",
+        "page": "![[Media/clip.m4v|Our experiment|400]]",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, its name ending in capitals",
+        "page": "![[IMG_1234.M4V|Our experiment]]",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "IMG_1234.M4V"
+          }
+        }
+      },
+      {
+        "name": "a video whose name ends in .m4v, written the way a picture is",
+        "page": "![Our experiment](Media/clip.m4v)",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, its name ending in capitals, written the way a picture is",
+        "page": "![Our experiment](Media/IMG_1234.M4V)",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/IMG_1234.M4V"
           }
         }
       },
@@ -57894,7 +57945,7 @@
         ]
       },
       "whenPuttingBackFails": {
-        "note": "#1068, page four, drawings 25b, 25c and 26b (accepted by ruling 132; the vocabulary is ruling 131's, published and hidden; the full stop is ruling 211.F4). A step left part way: a page could not be saved, and a page already changed could not be put back. Before anything is said the app puts everything back by itself, trying for retry.forSeconds; when that works, the stop is the ordinary one above (nothingChanged). It does so only when nothing another program wrote is beside a page (mayPutBackSilently): then, what the teacher reads is this. On a Mac it is the system's own alert over the sheet (rulings 219.1 and 221.1): the title, wording.canPutBackOrFinish, then the rows, each a line “{label}: {value}”, and three buttons, notNowButton (Escape), putEverythingBackButton, finishButton (Return). On Windows the dialog itself, the same words and buttons. A row with no page is left out.",
+        "note": "#1068, page four, drawings 25b, 25c and 26b (accepted by ruling 132; the vocabulary is ruling 131's, published and hidden; the full stop is ruling 211.F4). A step left part way: a page could not be saved, and a page already changed could not be put back. Before anything is said the app puts everything back by itself, trying for retry.forSeconds; when that works, the stop is the ordinary one above (nothingChanged). It does so only when nothing another program wrote is beside a page (mayPutBackSilently): then, what the teacher reads is this. On a Mac it is the system's own alert over the sheet (rulings 219.1 and 221.1): the title, wording.canPutBackOrFinish, then the rows, each a line “{label}: {value}”, and three buttons, notNowButton (Escape), putEverythingBackButton, finishButton (Return). On Windows the dialog itself, the same words and buttons. A row with no page is left out. For published and hidden the pages are a table instead, a step of the sheet itself on both platforms (table, ruling 224.1).",
         "wording": {
           "onlySomePublished": "Only some of {what} was published.",
           "onlySomeHidden": "Only some of {what} was hidden.",
@@ -57911,6 +57962,8 @@
           "canPutBackOrFinish": "Plantoir can put everything back as it was, or finish the job.",
           "published": "Published",
           "hidden": "Hidden",
+          "pageColumn": "Page",
+          "nowColumn": "Now",
           "done": "Done",
           "stillToDo": "Still to do",
           "likelyCause": "Likely cause",
@@ -57948,7 +58001,7 @@
           { "change": "added", "count": 3, "noun": "meeting", "expect": "The meetings were only partly added." }
         ],
         "rows": {
-          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden a row names its pages, in the order the Finder sorts them, as pageListCases; for every other change it counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted.",
+          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden the teacher reads a table with a row for each page (table), and an assistant, which has no table, a row that names its pages, in the order the Finder sorts them, as pageListCases; for every other change a row counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted.",
           "published": [
             "published",
             "hidden",
@@ -57983,6 +58036,40 @@
             "done",
             "stillToDo",
             "likelyCause"
+          ]
+        },
+        "table": {
+          "note": "Ruling 224.1, page ten, question 1. When only some of the pages of a publish or a hide were changed, a whole unit or the pages ticked, the teacher reads, in this order: the title, wording.canPutBackOrFinish, a table of two columns, pageColumn and nowColumn, one page to a row by its whole name, the likely cause as a row under the table, and the three buttons. It is a step of the same sheet or dialog, never a second one over it. nowColumn is what the page is now, wording.published or wording.hidden: for a hide the finished pages read Hidden. The rows are in the order the Finder sorts the names over the whole table, not the finished ones first; of two pages of one name, each a row of its own, the finished one is first. On a Mac it shows up to mostRowsShown.mac rows, then scrolls; on Windows mostRowsShown.windows rows and part of the next, then scrolls, and the headings stay in view. When a button did not work, the same step again with the rows as they are now. The sheet gone without a button pressed, its window closed say, is notNow. At Deploy, the classes the teacher unticked are hidden first (classesDatedLater): that hide left part way is this table too, in the question's own sheet, and the deploy is cancelled. Never for a change that is counted.",
+          "columns": ["pageColumn", "nowColumn"],
+          "mostRowsShown": {"mac": 16, "windows": 8, "why": "The drawing says 20 on a Mac. With 20 the sheet is 697 points tall and its buttons are off the screen of a 13-inch MacBook Air set to Larger Text, which leaves about 654; no sheet of the app is to pass 620. With 16 it is 601."},
+          "howToRun": "`done` and `toDo` are the pages, by name, the step has done and has still to do. `expect` is the rows, top first: the page, and what it is now.",
+          "cases": [
+            {
+              "name": "a unit of thirteen pages, the first nine published",
+              "change": "published",
+              "done": ["Unit 3, Day 1", "Unit 3, Day 2", "Unit 3, Day 3", "Unit 3, Day 4", "Unit 3, Day 5", "Unit 3, Day 6", "Unit 3, Day 7", "Unit 3, Day 8", "Unit 3, Day 9"],
+              "toDo": ["Unit 3, Day 10", "Unit 3, Day 11", "Unit 3, Day 12", "Unit 3, Day 13"],
+              "expect": [
+                ["Unit 3, Day 1", "Published"], ["Unit 3, Day 2", "Published"], ["Unit 3, Day 3", "Published"],
+                ["Unit 3, Day 4", "Published"], ["Unit 3, Day 5", "Published"], ["Unit 3, Day 6", "Published"],
+                ["Unit 3, Day 7", "Published"], ["Unit 3, Day 8", "Published"], ["Unit 3, Day 9", "Published"],
+                ["Unit 3, Day 10", "Hidden"], ["Unit 3, Day 11", "Hidden"], ["Unit 3, Day 12", "Hidden"], ["Unit 3, Day 13", "Hidden"]
+              ]
+            },
+            {
+              "name": "a hide, and the finished pages are not the first by name",
+              "change": "hidden",
+              "done": ["Unit 3, Day 10", "Ohm's Law"],
+              "toDo": ["Unit 3, Day 2"],
+              "expect": [["Ohm's Law", "Hidden"], ["Unit 3, Day 2", "Published"], ["Unit 3, Day 10", "Hidden"]]
+            },
+            {
+              "name": "two pages of one name, in two folders",
+              "change": "published",
+              "done": ["Circuits"],
+              "toDo": ["Circuits", "Batteries"],
+              "expect": [["Batteries", "Hidden"], ["Circuits", "Published"], ["Circuits", "Hidden"]]
+            }
           ]
         },
         "countCasesHow": "Each file of the step: its name, what it held before (null: it was not there), what the step writes (null: it is taken away), what it holds now, and for one taken away because its page has a new name, newName. The expected counts are of pages.",
@@ -58043,7 +58130,7 @@
         "buttons": {
           "putEverythingBack": "Every page the step changed gets back exactly what it held before the command, from what the Undo list kept, and the step is off the list. Never the backup.",
           "finish": "The pages still to do get what the step was to write, and the step is made: one step on Edit > Undo, as if it had never stopped.",
-          "notNow": "Changes nothing. The banner stays on the section.",
+          "notNow": "Changes nothing. The banner stays on the section. It is also what the table's sheet does when it goes without a button pressed.",
           "whenItCannot": "The same message again, its rows as they are now.",
           "anotherProgramsVersion": "What another program had written into a page at the moment of the stop is given the visible name of undo.rule.aRaceOnOneFile, “{page} (kept by Undo)”, beside its page, by either button."
         },
@@ -62513,8 +62600,8 @@
     "rule": "Rulings 219 and 221.1 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's large icon, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The system draws the icon by itself only on an alert that stands alone, so on a Mac Plantoir sets it on every alert: on a window, over a sheet or alone. Where the icon and the words stand is the system's own layout, and is left alone. The caution triangle, the system's critical alert, always comes with the icon, and is shown only where `critical` below is true: something of the teacher's could be lost, and no ruling says otherwise. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
     "appliesTo": "Every alert the system draws for Plantoir. Marks beside a row, banners and status lines in a window, a task's outcome line and the question sheets are not alerts and are not here.",
     "onWindows": "No icon and no symbol in any of these dialogs, critical or not: the standard look there.",
-    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet, ruling 220.16; reportCouldNotBeSaved) are the row's own, letter for letter, and each app's tests read them here. `saysForAClub`, on couldNotRename alone, is the title when what is being renamed is a club (ruling 222.13): a club is known by its CODE as it was before the rename, by course-management.json courseCode.clubDetection, never by the word it uses for its meetings, so a club that calls them classes reads it too. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
-    "aTitleThatIsASentence": "An alert's or dialog's title that is a whole sentence has small letters and a full stop (ruling 211.F4). A question keeps its question mark. A title that is not a whole sentence (\"Could not rename course\", \"Cannot Deploy Yet\", a sheet's name) has neither. Each app has a test that looks in its source for one without its full stop.",
+    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet, ruling 220.16; reportCouldNotBeSaved) are the row's own, letter for letter, and each app's tests read them here. couldNotRename is one title for a course and a club (ruling 225.9, which replaces 222.13's two): `{course}` is the name the sidebar shows, as it was before the rename, and no word says which of the two it is. It is the title of every refusal of a rename, one made at the click included. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
+    "aTitleThatIsASentence": "An alert's or dialog's title that is a whole sentence has small letters and a full stop (ruling 211.F4). A question keeps its question mark. A title that is not a whole sentence (\"Could not restore\", \"Cannot Deploy Yet\", a sheet's name) has neither. Each app has a test that looks in its source for one without its full stop.",
     "afterRenamingACourse": {
       "note": "The title of the alert after a course is renamed: every scheduled deploy of it was turned off, or one could not be. Both apps held the words in code alone until #1001; only the full stop is new (ruling 211.F4).",
       "turnedOff": "Deploying on a schedule was turned off.",
@@ -62526,7 +62613,6 @@
       "sectionNotDeployedYet": "This section can't be deployed yet.",
       "backedUp": "{course} is backed up.",
       "courseBusyNow": "{course} is busy right now.",
-      "courseBusy": "Course is busy.",
       "backupKept": "This backup is kept.",
       "backupsKept": "These backups are kept.",
       "notScheduled": "That couldn't be scheduled.",
@@ -62572,7 +62658,7 @@
       { "id": "reviseWithCannotStart", "says": "Why Revise With cannot start on this course, from the sidebar", "couldBeLost": null, "critical": false },
       { "id": "sectionNotAdded", "says": "Could not add a section", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianAndRename", "says": "course-management.json renamingWhileOpenInObsidian.wording.title", "couldBeLost": null, "critical": false },
-      { "id": "couldNotRename", "says": "Could not rename course", "saysForAClub": "Could not rename club", "couldBeLost": null, "critical": false },
+      { "id": "couldNotRename", "says": "{course} could not be renamed.", "couldBeLost": null, "critical": false },
       { "id": "renameChangedAScheduledDeploy", "says": "shared-rules.json problemMessages.afterRenamingACourse", "couldBeLost": null, "critical": false },
       { "id": "folderCouldNotBeOpened", "says": "shared-rules.json workingFolderReach.wording.headline", "couldBeLost": null, "critical": false },
       { "id": "coursePagesAreLocked", "says": "About this course's pages", "couldBeLost": null, "critical": false },

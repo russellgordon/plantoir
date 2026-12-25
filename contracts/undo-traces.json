@@ -1340,8 +1340,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "3bbb4a509ccf64bfe461fa4a99f30ba041eb339a248c354f9fdf1532859b0409"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "3bbb4a509ccf64bfe461fa4a99f30ba041eb339a248c354f9fdf1532859b0409"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "b6ffa3504140d206879fd91261ee825b409ea96528c27d935e5dab358d06fc4c"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "b6ffa3504140d206879fd91261ee825b409ea96528c27d935e5dab358d06fc4c"}
     },
     {
       "name": "action-026",
@@ -1362,7 +1362,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "f0dc49970a0342738c23cf162029e804d0cfef5e7da14d05213e836cbf6caaa0"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "8c2bd93a92875d5be356e60318d2916a53e3c6a1034206a9d64bb47251b70148"}
     },
     {
       "name": "action-027",
@@ -1384,7 +1384,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "f0dc49970a0342738c23cf162029e804d0cfef5e7da14d05213e836cbf6caaa0"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "8c2bd93a92875d5be356e60318d2916a53e3c6a1034206a9d64bb47251b70148"}
     },
     {
       "name": "action-028",
@@ -1404,7 +1404,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "f0dc49970a0342738c23cf162029e804d0cfef5e7da14d05213e836cbf6caaa0"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "8c2bd93a92875d5be356e60318d2916a53e3c6a1034206a9d64bb47251b70148"}
     },
     {
       "name": "action-029",
@@ -1426,8 +1426,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "4f9cb64dc9f19e3217991628831a72546dc5bbdaded43d3a65d1156753120a17"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "4f9cb64dc9f19e3217991628831a72546dc5bbdaded43d3a65d1156753120a17"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "8850a64ce16b30d279ba9dcb31dbf372cd4e7a8c52d031310b3da9e6239cd2f2"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "8850a64ce16b30d279ba9dcb31dbf372cd4e7a8c52d031310b3da9e6239cd2f2"}
     },
     {
       "name": "action-030",
@@ -1449,8 +1449,8 @@
         {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/section1/All Classes/Unit 2, Day 2.md", "others": 0, "clearedTheList": true, "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "9536f64f81b640d4106d6b74203cb1d0d0afcabd709fd32a056ce53fee5caa5a"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "9536f64f81b640d4106d6b74203cb1d0d0afcabd709fd32a056ce53fee5caa5a"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "16dbb181ead5372946044a27ec530ae446c668fc2e04c015e39099b94c19e5b7"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "16dbb181ead5372946044a27ec530ae446c668fc2e04c015e39099b94c19e5b7"}
     },
     {
       "name": "action-031",
@@ -1466,8 +1466,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "52db3f2c634593a03a340ce49f5232ed92155deb3e3bec1b3a2a9731f9ee23e9"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "52db3f2c634593a03a340ce49f5232ed92155deb3e3bec1b3a2a9731f9ee23e9"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "39305f4a404cfa8b6ef9dd4bf0c220efde43ed812102b6c848f1b169f1f0a1c9"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "39305f4a404cfa8b6ef9dd4bf0c220efde43ed812102b6c848f1b169f1f0a1c9"}
     },
     {
       "name": "action-032",
@@ -1486,7 +1486,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "63ecdcbf6dcd379fd0f7505783d637dc282972789f80213fa9066be3926c3166"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "f7adfecce7d92f3d0de4f6b463d568e9d588c1cd4fe3d3300bd195eca596b56c"}
     },
     {
       "name": "action-033",
@@ -1509,7 +1509,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "63ecdcbf6dcd379fd0f7505783d637dc282972789f80213fa9066be3926c3166"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "f7adfecce7d92f3d0de4f6b463d568e9d588c1cd4fe3d3300bd195eca596b56c"}
     },
     {
       "name": "action-034",
@@ -1524,7 +1524,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "63ecdcbf6dcd379fd0f7505783d637dc282972789f80213fa9066be3926c3166"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "f7adfecce7d92f3d0de4f6b463d568e9d588c1cd4fe3d3300bd195eca596b56c"}
     },
     {
       "name": "action-035",
@@ -1540,7 +1540,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "63ecdcbf6dcd379fd0f7505783d637dc282972789f80213fa9066be3926c3166"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "f7adfecce7d92f3d0de4f6b463d568e9d588c1cd4fe3d3300bd195eca596b56c"}
     },
     {
       "name": "action-036",
@@ -1561,8 +1561,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "52db3f2c634593a03a340ce49f5232ed92155deb3e3bec1b3a2a9731f9ee23e9"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "52db3f2c634593a03a340ce49f5232ed92155deb3e3bec1b3a2a9731f9ee23e9"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "39305f4a404cfa8b6ef9dd4bf0c220efde43ed812102b6c848f1b169f1f0a1c9"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 3, Day 1.md": "39305f4a404cfa8b6ef9dd4bf0c220efde43ed812102b6c848f1b169f1f0a1c9"}
     },
     {
       "name": "action-037",
@@ -1580,8 +1580,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "7d94d9a18157dc514e7ce450fe2324749bd6e4d5cce72d6abcddbcac07051a7e", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "b65d3d145fcaa4316c3474828dfa565054ceae0d7871e5dff9ec834831d1d436"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "7d94d9a18157dc514e7ce450fe2324749bd6e4d5cce72d6abcddbcac07051a7e", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "b65d3d145fcaa4316c3474828dfa565054ceae0d7871e5dff9ec834831d1d436"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "ef28d28fc088f6bdccd709b41b84a141a16e37bf3dba2ee5bdc2195dd36f64fc", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "f2489d03ecb47dd4e87f89d5af3e9389cc69c22f2bcd98d8cc2e6b31e3aa968a"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "ef28d28fc088f6bdccd709b41b84a141a16e37bf3dba2ee5bdc2195dd36f64fc", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "f2489d03ecb47dd4e87f89d5af3e9389cc69c22f2bcd98d8cc2e6b31e3aa968a"}
     },
     {
       "name": "action-038",
@@ -1602,8 +1602,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null, "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "40dc3e424c31247e335d72ecd61b3db8eeaa466e083ba4c52d8814cda2f353bb"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null, "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "40dc3e424c31247e335d72ecd61b3db8eeaa466e083ba4c52d8814cda2f353bb"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null, "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "20592130865c3b3b0e0158d2c81632c1898e908a879fc5abd387944f526a32c9"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null, "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "20592130865c3b3b0e0158d2c81632c1898e908a879fc5abd387944f526a32c9"}
     },
     {
       "name": "action-039",
@@ -1618,7 +1618,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null, "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "eee4f54f2788716e0a91ccd8664e742ad873151f5a38efef517f29ce45e9bd0f", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "e2b11ac38aab28d4d8f209f662234f94ecbdfa3c1687894fde3494b0f99f1670"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "52b8f4e104c53a71117030906262c3fc65f5172f5dd416ed97d3c83246ea33e2", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "e636d8e459b757be066ed67322dfadce4c01e37ff6fec930f25fd34180427d9a"}
     },
     {
       "name": "action-040",
@@ -1630,8 +1630,8 @@
         {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md", "others": 0, "clearedTheList": true, "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "eee4f54f2788716e0a91ccd8664e742ad873151f5a38efef517f29ce45e9bd0f", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "b65d3d145fcaa4316c3474828dfa565054ceae0d7871e5dff9ec834831d1d436"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "eee4f54f2788716e0a91ccd8664e742ad873151f5a38efef517f29ce45e9bd0f", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "b65d3d145fcaa4316c3474828dfa565054ceae0d7871e5dff9ec834831d1d436"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "52b8f4e104c53a71117030906262c3fc65f5172f5dd416ed97d3c83246ea33e2", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "f2489d03ecb47dd4e87f89d5af3e9389cc69c22f2bcd98d8cc2e6b31e3aa968a"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "52b8f4e104c53a71117030906262c3fc65f5172f5dd416ed97d3c83246ea33e2", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "f2489d03ecb47dd4e87f89d5af3e9389cc69c22f2bcd98d8cc2e6b31e3aa968a"}
     },
     {
       "name": "action-041",
@@ -1653,7 +1653,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null, "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "eee4f54f2788716e0a91ccd8664e742ad873151f5a38efef517f29ce45e9bd0f", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "e2b11ac38aab28d4d8f209f662234f94ecbdfa3c1687894fde3494b0f99f1670"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "52b8f4e104c53a71117030906262c3fc65f5172f5dd416ed97d3c83246ea33e2", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "e636d8e459b757be066ed67322dfadce4c01e37ff6fec930f25fd34180427d9a"}
     },
     {
       "name": "action-042",
@@ -1675,7 +1675,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": null, "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": null},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "eee4f54f2788716e0a91ccd8664e742ad873151f5a38efef517f29ce45e9bd0f", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "e2b11ac38aab28d4d8f209f662234f94ecbdfa3c1687894fde3494b0f99f1670"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 2, Day 2.md": "52b8f4e104c53a71117030906262c3fc65f5172f5dd416ed97d3c83246ea33e2", "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md": "e636d8e459b757be066ed67322dfadce4c01e37ff6fec930f25fd34180427d9a"}
     },
     {
       "name": "action-043",
@@ -1691,7 +1691,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": null, "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "2e370baa54f07eaebd1bf15709d45073d3641b6ccfc061be85d5ac136500d2c9", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "97827cde61f2814911aea106567a4c0272f7db61792c36813673c6ffe05ac7c7", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "c60dae3e57f5a8304271ca7f1342e6e85f6d12e61ba1369c42dec2e7accd9675"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "6ffd34fec74322081be786cd340a6ebad2246e6fdf3fbe8c34eaf5d2a7b8b2b2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "49b98c16209ffd0ac63cfc14227e8feb6a10d4c9eecf7b2652538f95be462556", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "6ffd34fec74322081be786cd340a6ebad2246e6fdf3fbe8c34eaf5d2a7b8b2b2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "aff299468348904e88b8aff4072eb8b008556bff1d71fde930e4717d53cb3f31", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
     },
     {
       "name": "action-044",
@@ -1705,7 +1705,7 @@
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
       "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": null, "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "2e370baa54f07eaebd1bf15709d45073d3641b6ccfc061be85d5ac136500d2c9", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "97827cde61f2814911aea106567a4c0272f7db61792c36813673c6ffe05ac7c7", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "c60dae3e57f5a8304271ca7f1342e6e85f6d12e61ba1369c42dec2e7accd9675"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "6ffd34fec74322081be786cd340a6ebad2246e6fdf3fbe8c34eaf5d2a7b8b2b2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "49b98c16209ffd0ac63cfc14227e8feb6a10d4c9eecf7b2652538f95be462556", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
+      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "6ffd34fec74322081be786cd340a6ebad2246e6fdf3fbe8c34eaf5d2a7b8b2b2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "aff299468348904e88b8aff4072eb8b008556bff1d71fde930e4717d53cb3f31", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
     },
     {
       "name": "action-045",
@@ -1727,8 +1727,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "466248bb622d72ec1113aceac44a91ee0e557b2305ef7b8a32e54e149b4b5b88", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "5964453289ecc2294da34b333798355f482a7ef514d6db8d504897d8c7c8e6b5", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "5d81b47701b8b9b134945c4f8836c21a4915e39b9804d2fcd1eae18c726a65df"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "466248bb622d72ec1113aceac44a91ee0e557b2305ef7b8a32e54e149b4b5b88", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "5964453289ecc2294da34b333798355f482a7ef514d6db8d504897d8c7c8e6b5", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "5d81b47701b8b9b134945c4f8836c21a4915e39b9804d2fcd1eae18c726a65df"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "466248bb622d72ec1113aceac44a91ee0e557b2305ef7b8a32e54e149b4b5b88", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "2696231a1c2528bef9b6e37c286c479079ceabfef18e82a0a9b920ae1fda1fc8", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "5d81b47701b8b9b134945c4f8836c21a4915e39b9804d2fcd1eae18c726a65df"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "466248bb622d72ec1113aceac44a91ee0e557b2305ef7b8a32e54e149b4b5b88", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "2696231a1c2528bef9b6e37c286c479079ceabfef18e82a0a9b920ae1fda1fc8", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "5d81b47701b8b9b134945c4f8836c21a4915e39b9804d2fcd1eae18c726a65df"}
     },
     {
       "name": "action-046",
@@ -1741,8 +1741,8 @@
         {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md", "others": 0, "clearedTheList": true, "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "eb5f23cbaacdfd33db8189ac703d7968865e13df3f0c774a5ae266dbca290f85", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "49b98c16209ffd0ac63cfc14227e8feb6a10d4c9eecf7b2652538f95be462556", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "eb5f23cbaacdfd33db8189ac703d7968865e13df3f0c774a5ae266dbca290f85", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "49b98c16209ffd0ac63cfc14227e8feb6a10d4c9eecf7b2652538f95be462556", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "eb5f23cbaacdfd33db8189ac703d7968865e13df3f0c774a5ae266dbca290f85", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "aff299468348904e88b8aff4072eb8b008556bff1d71fde930e4717d53cb3f31", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "eb5f23cbaacdfd33db8189ac703d7968865e13df3f0c774a5ae266dbca290f85", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "aff299468348904e88b8aff4072eb8b008556bff1d71fde930e4717d53cb3f31", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
     },
     {
       "name": "action-047",
@@ -1757,8 +1757,8 @@
         {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md", "others": 1, "clearedTheList": true, "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": null, "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "5964453289ecc2294da34b333798355f482a7ef514d6db8d504897d8c7c8e6b5", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": null, "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "5964453289ecc2294da34b333798355f482a7ef514d6db8d504897d8c7c8e6b5", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": null, "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "2696231a1c2528bef9b6e37c286c479079ceabfef18e82a0a9b920ae1fda1fc8", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "ce748ffc20aa1cf51b12dc271e2f3004fcf0e60a370960bf73f58dd97648c4ce", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": null, "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "2696231a1c2528bef9b6e37c286c479079ceabfef18e82a0a9b920ae1fda1fc8", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
     },
     {
       "name": "action-048",
@@ -1774,8 +1774,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "3926075c11e36d8569d0bd983a962e7b29014e2afb7ebb96b269d645b18e9ad0", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "6ffd34fec74322081be786cd340a6ebad2246e6fdf3fbe8c34eaf5d2a7b8b2b2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "49b98c16209ffd0ac63cfc14227e8feb6a10d4c9eecf7b2652538f95be462556", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"},
-      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "3926075c11e36d8569d0bd983a962e7b29014e2afb7ebb96b269d645b18e9ad0", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "6ffd34fec74322081be786cd340a6ebad2246e6fdf3fbe8c34eaf5d2a7b8b2b2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "49b98c16209ffd0ac63cfc14227e8feb6a10d4c9eecf7b2652538f95be462556", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
+      "afterUndoingAll": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "3926075c11e36d8569d0bd983a962e7b29014e2afb7ebb96b269d645b18e9ad0", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "6ffd34fec74322081be786cd340a6ebad2246e6fdf3fbe8c34eaf5d2a7b8b2b2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "aff299468348904e88b8aff4072eb8b008556bff1d71fde930e4717d53cb3f31", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"},
+      "final": {"courses/ICS3U/section1/All Classes/Unit 1, Day 4.md": "3926075c11e36d8569d0bd983a962e7b29014e2afb7ebb96b269d645b18e9ad0", "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md": "6ffd34fec74322081be786cd340a6ebad2246e6fdf3fbe8c34eaf5d2a7b8b2b2", "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md": "aff299468348904e88b8aff4072eb8b008556bff1d71fde930e4717d53cb3f31", "courses/ICS3U/section1/All Classes/Unit 2, Day 1.md": "fff0eb280afeca03c05b955ba701ed742ce3e739de6075841415d4ca7380e9cf"}
     },
     {
       "name": "action-049",
