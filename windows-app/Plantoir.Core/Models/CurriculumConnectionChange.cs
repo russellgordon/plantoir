@@ -9,15 +9,28 @@ namespace Plantoir.Core.Models;
 
 /// <summary>
 /// A page of the course is there and cannot be read, though no other program
-/// holds it (#1070): the whole change stops and nothing is changed. What a
-/// teacher reads of it is not ruled yet (<c>connectionForms.owed</c>,
-/// <c>aPageThatCannotBeRead</c>), so it is thrown, naming the page, and never
-/// said in another message's words.
+/// holds it (#1070): the whole change stops and nothing is changed. Its words
+/// are the contract's own (<c>courseChange.message.wording.pageCouldNotBeRead</c>,
+/// ruling 234.6), never another message's.
 /// </summary>
 internal sealed class CurriculumPageNotReadException(string page, string systemWords) : IOException(systemWords)
 {
     /// <summary>The page, by its full path.</summary>
     internal string Page { get; } = page;
+}
+
+/// <summary>
+/// A folder of the course whose pages the change would read cannot be opened
+/// (#1070, ruling 238): the whole change stops and nothing is changed. Passed
+/// over, its pages would keep the old form and nobody would be told.
+/// </summary>
+internal sealed class CurriculumFolderNotOpenedException(string folder, string systemWords) : IOException(systemWords)
+{
+    /// <summary>What a teacher reads of it, by its key in <c>connectionForms.courseChange.message.wording</c>.</summary>
+    internal const string WordingKey = "folderCouldNotBeOpened";
+
+    /// <summary>The folder, by its full path.</summary>
+    internal string Folder { get; } = folder;
 }
 
 /// <summary>
@@ -57,6 +70,7 @@ internal static class CurriculumConnectionChange
     /// <param name="lists">This process's lists by default; a test's own in a test.</param>
     /// <param name="programs">Who holds a file; Windows' own answer when null.</param>
     /// <exception cref="CurriculumPageNotReadException">A page cannot be read though no program holds it: nothing was changed.</exception>
+    /// <exception cref="CurriculumFolderNotOpenedException">A folder among those read cannot be opened: nothing was changed.</exception>
     /// <exception cref="ChangeOutsideUndoNotPutBackException">This change or an earlier one stopped part way and cannot be put back yet: the
     /// next opening, launch or press tries again. Some pages have the new form, so "Nothing was changed." is never said of it; what is said is not
     /// ruled (<c>connectionForms.owed</c>, <c>aChangeLeftPartWay</c>).</exception>
@@ -118,6 +132,11 @@ internal static class CurriculumConnectionChange
             {
                 leftPartWay = null;
             }
+            catch (CurriculumFolderNotOpenedException) when (ThereIsTime())
+            {
+                // Met while planning, once anything left part way was put back.
+                leftPartWay = null;
+            }
             // Tried once more at least. Another program's version of a page is left for the teacher to be told of.
             catch (UndoStepLeftPartWayException partWay) when (partWay.Left is { MayBePutBackSilently: true } && (leftPartWay is null || ThereIsTime()))
             {
@@ -131,7 +150,7 @@ internal static class CurriculumConnectionChange
     /// <summary>
     /// Reads every page of the course and plans each one the rewrite changes,
     /// then the setting. A class page is left as it is, and so is a page that
-    /// is not UTF-8. The class folders are the file's own, read with the
+    /// is not UTF-8. A folder that cannot be opened stops it. The class folders are the file's own, read with the
     /// setting, so nothing here touches the window's copy.
     /// </summary>
     private static Made Plan(Facts facts, CurriculumConnectionForm chosen, UndoActionStep step)
@@ -143,7 +162,8 @@ internal static class CurriculumConnectionChange
         IReadOnlyList<string> classFolders = ClassFolderRule.Names(asItIs.ClassFolder, asItIs.PerSectionFolders);
 
         int pagesWritten = 0;
-        foreach (string page in PagePaths.MarkdownPages(facts.CourseFolder, descendsIntoLinks: false))
+        foreach (string page in PagePaths.MarkdownPages(facts.CourseFolder, descendsIntoLinks: false,
+                     folderNotOpened: (folder, systemWords) => throw new CurriculumFolderNotOpenedException(folder, systemWords)))
         {
             if (ClassFolderRule.IsClassPage(Path.GetRelativePath(facts.CourseFolder, page), classFolders)) continue;
             HeldFiles.FileBytes read = HeldFiles.ReadBytes(page);

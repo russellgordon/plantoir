@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Win32.SafeHandles;
 using Newtonsoft.Json.Linq;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
@@ -145,8 +147,9 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
     /// <summary>
     /// Every row of <c>courseChange.cases</c> that Windows can meet: the pages
     /// written, every other file as it was to the byte, the setting, and the
-    /// button. One that is stopped says the contract's message, and the same
-    /// button pressed again once nothing is in the way changes the course.
+    /// button. One that is stopped says the contract's message, or is thrown
+    /// with the page or the folder that could not be read, and the same button
+    /// pressed again once nothing is in the way changes the course.
     /// </summary>
     [Fact]
     public async Task EveryCourseChangeCase()
@@ -157,6 +160,9 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             string name = one!["name"]!.ToString();
             JsonNode? stoppedBy = one["stoppedBy"];
             if (stoppedBy?["platform"]?.ToString() == "mac") continue;
+            string because = stoppedBy?["because"]?.ToString() ?? "";
+            // An administrator reads past a deny rule, as over SSH; APageThatCannotBeReadStopsTheChange says so where it is skipped.
+            if (because == "cannotBeRead" && !DenyBitesFactAttribute.Bites) continue;
             run++;
             var notUtf8 = new HashSet<string>(StringComparer.Ordinal);
             foreach (JsonNode? page in one["notUTF8"]?.AsArray() ?? new JsonArray()) notUtf8.Add(page!.ToString());
@@ -171,8 +177,17 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             CurriculumConnectionForm chosen = FormNamed(one["chosen"]);
             CurriculumConnectionsChoice choice = Choice(course);
 
-            SaveThatStopped? said;
-            using (InTheWay(stoppedBy)) said = await choice.ChooseAsync(chosen);
+            SaveThatStopped? said = null;
+            using (InTheWay(stoppedBy))
+            {
+                if (because == "cannotBeRead")
+                    Assert.Equal(FileOf(stoppedBy!["path"]!.ToString()),
+                        (await Assert.ThrowsAsync<CurriculumPageNotReadException>(() => choice.ChooseAsync(chosen))).Page, ignoreCase: true);
+                else if (because == "cannotBeOpened")
+                    Assert.Equal(FileOf(stoppedBy!["folder"]!.ToString()),
+                        (await Assert.ThrowsAsync<CurriculumFolderNotOpenedException>(() => choice.ChooseAsync(chosen))).Folder, ignoreCase: true);
+                else said = await choice.ChooseAsync(chosen);
+            }
 
             var expected = new SortedDictionary<string, string>(before, StringComparer.Ordinal);
             foreach ((string page, JsonNode? text) in one["written"]!.AsObject())
@@ -195,16 +210,19 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             }
 
             stoppedHere++;
-            Assert.NotNull(said);
-            Assert.Equal(Contract["message"]!["titles"]![one["chosen"]!.ToString()]!.ToString(), said!.Title);
-            Assert.Equal(Path.GetFileNameWithoutExtension(stoppedBy["path"]!.ToString()), said.Row?.Value.Replace(", by " + Program, ""));
-            Assert.Equal(stoppedBy["because"]!.ToString() == "readOnly", said.PageIsReadOnly);
+            if (because is not ("cannotBeRead" or "cannotBeOpened"))
+            {
+                Assert.NotNull(said);
+                Assert.Equal(Contract["message"]!["titles"]![one["chosen"]!.ToString()]!.ToString(), said!.Title);
+                Assert.Equal(Path.GetFileNameWithoutExtension(stoppedBy["path"]!.ToString()), said.Row?.Value.Replace(", by " + Program, ""));
+                Assert.Equal(because == "readOnly", said.PageIsReadOnly);
+            }
             Assert.Null(await choice.ChooseAsync(chosen));
             Assert.Equal(chosen, choice.Form);
             Assert.Equal(one["chosen"]!.ToString(), SettingOnDisk);
         }
-        Assert.True(run >= 10, $"only {run} of the contract's courses were run");
-        Assert.Equal(3, stoppedHere);
+        Assert.True(run >= 12, $"only {run} of the contract's courses were run");
+        Assert.Equal(DenyBitesFactAttribute.Bites ? 5 : 4, stoppedHere);
     }
 
     private sealed class Ending(Action end) : IDisposable
@@ -216,6 +234,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
     private IDisposable? InTheWay(JsonNode? stoppedBy)
     {
         if (stoppedBy is null) return null;
+        if (stoppedBy["because"]!.ToString() == "cannotBeOpened") return AFolderHeld(FileOf(stoppedBy["folder"]!.ToString()));
         string page = FileOf(stoppedBy["path"]!.ToString());
         switch (stoppedBy["because"]!.ToString())
         {
@@ -226,10 +245,38 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
                 // Shared for reading it can be read and never replaced; shared for nothing it cannot be read either.
                 FileShare share = stoppedBy["at"]?.ToString() == "read" ? FileShare.None : FileShare.ReadWrite;
                 return new FileStream(page, FileMode.Open, FileAccess.Read, share);
+            case "cannotBeRead":
+                return Denied(new FileInfo(page));
             default:
                 throw new InvalidOperationException("a cause this test does not know: " + stoppedBy);
         }
     }
+
+    /// <summary>This account may not read the page until it is let go, though no program holds it. Only where a deny rule bites (<see cref="DenyBitesFactAttribute"/>).</summary>
+    private static Ending Denied(FileInfo page)
+    {
+        var deny = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ReadData, AccessControlType.Deny);
+        FileSecurity rights = page.GetAccessControl();
+        rights.AddAccessRule(deny);
+        page.SetAccessControl(rights);
+        return new Ending(() =>
+        {
+            rights.RemoveAccessRule(deny);
+            page.SetAccessControl(rights);
+        });
+    }
+
+    /// <summary>A folder that cannot be opened until it is let go: held, and shared with nobody, which stops an administrator too.</summary>
+    private static SafeFileHandle AFolderHeld(string folder)
+    {
+        const uint listDirectory = 1, openExisting = 3, backupSemantics = 0x02000000;
+        SafeFileHandle handle = CreateFileW(folder, listDirectory, 0, IntPtr.Zero, openExisting, backupSemantics, IntPtr.Zero);
+        Assert.False(handle.IsInvalid, $"{folder} could not be held: error {Marshal.GetLastPInvokeError()}");
+        return handle;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
 
     // ---- Tests: what is said -----------------------------------------------------------
 
@@ -405,8 +452,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
 
     /// <summary>
     /// A page that cannot be read though no program holds it: nothing is
-    /// changed, and it is thrown with its page, for what is said of it is not
-    /// ruled (<c>owed</c>, <c>aPageThatCannotBeRead</c>).
+    /// changed, and it is thrown with its page (ruling 234.6).
     /// </summary>
     [DenyBitesFact]
     public async Task APageThatCannotBeReadStopsTheChange()
@@ -414,23 +460,71 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
         SortedDictionary<string, string> before = Files();
         var page = new FileInfo(FileOf("Tasks/Testing Conductivity.md"));
-        var deny = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ReadData, AccessControlType.Deny);
-        FileSecurity rights = page.GetAccessControl();
-        rights.AddAccessRule(deny);
-        page.SetAccessControl(rights);
-        try
+        using (Denied(page))
         {
             var stopped = await Assert.ThrowsAsync<CurriculumPageNotReadException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
             Assert.Equal(page.FullName, stopped.Page, ignoreCase: true);
         }
-        finally
-        {
-            rights.RemoveAccessRule(deny);
-            page.SetAccessControl(rights);
-        }
         Assert.Equal(before, Files());
         Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
     }
+
+    /// <summary>A folder this account may not open, by its permissions: nothing is changed, and the folder is named (ruling 238).</summary>
+    [DenyBitesFact]
+    public async Task AFolderThatMayNotBeOpenedStopsTheChange()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        SortedDictionary<string, string> before = Files();
+        var folder = new DirectoryInfo(FileOf("Tasks"));
+        var deny = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        DirectorySecurity rights = folder.GetAccessControl();
+        rights.AddAccessRule(deny);
+        folder.SetAccessControl(rights);
+        try
+        {
+            var stopped = await Assert.ThrowsAsync<CurriculumFolderNotOpenedException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
+            Assert.Equal(folder.FullName, stopped.Folder, ignoreCase: true);
+        }
+        finally
+        {
+            rights.RemoveAccessRule(deny);
+            folder.SetAccessControl(rights);
+        }
+        Assert.Equal(before, Files());
+        Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
+        Assert.Empty(ChangesLeft());
+    }
+
+    /// <summary>A folder whose pages are never read stops nothing, though it cannot be opened.</summary>
+    [Theory]
+    [InlineData(".obsidian")]
+    [InlineData("_backups")]
+    [InlineData("node_modules")]
+    public async Task AFolderThatIsNeverReadStopsNothing(string name)
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        Directory.CreateDirectory(FileOf(name));
+        using (AFolderHeld(FileOf(name))) Assert.Null(await choice.ChooseAsync(CurriculumConnectionForm.Folded));
+        AssertPagesAre(Folded);
+        Assert.Equal("folded", SettingOnDisk);
+    }
+
+    /// <summary>Every other walk of a course's pages passes over a folder that cannot be opened, and finds the rest.</summary>
+    [Fact]
+    public void AnyOtherWalkPassesOverAFolderThatCannotBeOpened()
+    {
+        AnOrdinaryCourse();
+        using (AFolderHeld(FileOf("Tasks")))
+        {
+            Assert.Equal(new[] { FileOf("Concepts/Loops.md") }, PagePaths.MarkdownPages(CourseFolder));
+            Assert.Equal(new[] { FileOf("Concepts/Loops.md") }, PagePaths.MarkdownPages(CourseFolder, descendsIntoLinks: false));
+        }
+    }
+
+    /// <summary>The contract has the words the folder's problem names.</summary>
+    [Fact]
+    public void TheContractHasTheFoldersWords() =>
+        Assert.Contains("{folder}", Contract["message"]!["wording"]![CurriculumFolderNotOpenedException.WordingKey]!.ToString());
 
     // ---- Tests: the choice -------------------------------------------------------------
 
