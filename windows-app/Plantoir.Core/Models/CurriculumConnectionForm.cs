@@ -40,6 +40,9 @@ public static class CurriculumConnectionForms
     /// <summary>What stands before the words of a box Plantoir writes.</summary>
     private const string BoxOpening = "> [!INFO]- ";
 
+    /// <summary>How the heading of a page's list of things to do begins.</summary>
+    private const string ThingsToDo = "## Things to do";
+
     /// <summary>The words that name a connection, singular or with an s (<c>printablePages.curriculumConnection.headingWords</c>).</summary>
     private const string Words = "curriculum connection";
 
@@ -133,6 +136,62 @@ public static class CurriculumConnectionForms
         return title == Words || title == Words + "s";
     }
 
+    // ---- What the assistant adds -------------------------------------------------------
+
+    /// <summary>Whether the page has a connection already, in either form, with markers or without, in Plantoir's words or the teacher's.</summary>
+    public static bool HasAConnection(string text) => new PageLines(text).FirstConnection() is not null;
+
+    /// <summary>
+    /// A teacher's page with <paramref name="codes"/> added to its Curriculum
+    /// connection (<c>connectionForms.assistant</c>; written out in
+    /// <c>scripts/test_folded_curriculum_connection.py</c>,
+    /// <c>with_expectations</c>). A page that has a connection keeps that one
+    /// and its form, whatever the course's; a page with none gets one in
+    /// <paramref name="form"/>, the course's, between markers. The caller
+    /// leaves out what the page points at already, and class pages.
+    /// </summary>
+    public static string WithExpectations(this CurriculumConnectionForm form, string text, IReadOnlyList<string> codes)
+    {
+        if (codes.Count == 0) return text;
+        var page = new PageLines(text);
+        string carriageReturn = text.Contains("\r\n", StringComparison.Ordinal) ? "\r" : "";
+        if (page.FirstConnection() is not { } connection) return WithANewConnection(form, page, text, codes, carriageReturn + "\n");
+
+        var lines = new List<string>(page.Lines);
+        var added = new List<string>();
+        foreach (string code in codes)
+        {
+            added.Add((connection.IsABox ? ">" : "") + carriageReturn);
+            added.Add((connection.IsABox ? "> " : "") + Embedded(code) + carriageReturn);
+        }
+        if (connection.End == lines.Count)
+        {
+            // The page's last line has no line end, and the new last line gets none.
+            lines[^1] += carriageReturn;
+            added[^1] = WithoutLineEnd(added[^1]);
+        }
+        lines.InsertRange(connection.End, added);
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>In front of the list of things to do, or at the end of the page when it has none.</summary>
+    private static string WithANewConnection(CurriculumConnectionForm form, PageLines page, string text, IReadOnlyList<string> codes, string lineEnd)
+    {
+        string listed = FolderScaffold.CurriculumBlockStart + "\n" + Heading + "\n\n"
+                        + string.Join("\n\n", codes.Select(Embedded)) + "\n" + FolderScaffold.CurriculumBlockEnd + "\n";
+        string made = form.AppliedToATeachersPage(listed).Replace("\n", lineEnd, StringComparison.Ordinal);
+        int start = 0;
+        foreach (string line in page.Lines)
+        {
+            if (line.StartsWith(ThingsToDo, StringComparison.OrdinalIgnoreCase))
+                return text[..start] + made + lineEnd + text[start..];
+            start += line.Length + 1;
+        }
+        return text.TrimEnd() + lineEnd + lineEnd + made;
+    }
+
+    private static string Embedded(string code) => $"![[{code}]]";
+
     private static string InABox(PageLines page)
     {
         var result = new List<string>();
@@ -160,6 +219,8 @@ public static class CurriculumConnectionForms
                 string held = page.Lines[index];
                 result.Add((WithoutLineEnd(held).Length == 0 ? ">" : "> ") + held);
             }
+            // Without a line between them, the box would take in the teacher's own line under the mark.
+            if (after > end && page.WouldJoinTheBox(after)) result.Add(" " + carriageReturn);
             index = after;
         }
         return string.Join("\n", result);
@@ -178,7 +239,7 @@ public static class CurriculumConnectionForms
                 index++;
                 continue;
             }
-            // The two lines folding puts in, each known by its one space.
+            // The lines folding puts in, each known by its one space: this one above the box, one under its title, one below it.
             if (index > 0 && WithoutLineEnd(page.Lines[index - 1]) == " " && StandsUnderAQuote(page.Lines, index))
                 result.RemoveAt(result.Count - 1);
             result.Add(HeadingOpening + line[opening.Length..]);
@@ -190,7 +251,9 @@ public static class CurriculumConnectionForms
                 string held = page.Lines[index];
                 result.Add(held.StartsWith("> ", StringComparison.Ordinal) ? held[2..] : held[1..]);
             }
-            if (page.NeedsTheMark(end)) result.Add(FolderScaffold.CurriculumBlockEnd + (line.EndsWith('\r') ? "\r" : ""));
+            if (!page.NeedsTheMark(end)) continue;
+            result.Add(FolderScaffold.CurriculumBlockEnd + (line.EndsWith('\r') ? "\r" : ""));
+            if (WithoutLineEnd(page.Lines[end]) == " " && page.WouldJoinTheBox(end)) index++;
         }
         return string.Join("\n", result);
     }
@@ -216,6 +279,15 @@ public static class CurriculumConnectionForms
         /// <summary>What opens a box: a teacher's may be in any capitals, and may start open.</summary>
         private static readonly Regex AnyBoxOpening =
             new(@"^> \[!info\][-+]? ", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// What begins something of its own under a box, with no empty line
+        /// between: a heading, a list, a rule, code, a quote. Anything else the
+        /// box takes in, a table and a tag among it (<c>rewrite.theLinePutIn</c>).
+        /// </summary>
+        private static readonly Regex StartsItsOwn = new(
+            @"^ {0,3}(?:#{1,6}(?:[ \t]|\z)|(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\z)|(?<rule>[-*_])(?:[ \t]*\k<rule>){2,}[ \t]*\z|`{3,}[^`]*\z|~~~|>)",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         private readonly int[] _start;
         private readonly List<(int Start, int End)> _comments;
@@ -254,6 +326,17 @@ public static class CurriculumConnectionForms
             return opening.Success && !_isInCodeOrAComment[index] && NamesAConnection(Lines[index][opening.Length..]) ? opening.Value : null;
         }
 
+        /// <summary>The first connection on the page: just past its last line that is not empty, and whether it is a box; null when there is none.</summary>
+        internal (int End, bool IsABox)? FirstConnection()
+        {
+            for (int index = 0; index < Lines.Length; index++)
+            {
+                if (IsHeading(index)) return (EndOfSection(index), false);
+                if (OpeningOfBox(index) is not null) return (EndOfBox(index), true);
+            }
+            return null;
+        }
+
         /// <summary>The line is <paramref name="marker"/>. A marker is itself a comment, so only code hides it.</summary>
         private bool IsMarker(int index, string marker) => Lines[index].Trim() == marker && !_isInCode[index];
 
@@ -276,6 +359,17 @@ public static class CurriculumConnectionForms
             bool isShown = false;
             for (; index < Lines.Length && !EndsAConnection(index); index++) isShown = isShown || IsShown(index);
             return isShown && !(index < Lines.Length && IsMarker(index, FolderScaffold.CurriculumBlockEnd));
+        }
+
+        /// <summary>
+        /// Whether the line at <paramref name="index"/>, passing over every line
+        /// of one space, is one that a box straight above it would take in
+        /// (<c>rewrite.theLinePutIn</c>).
+        /// </summary>
+        internal bool WouldJoinTheBox(int index)
+        {
+            while (index < Lines.Length && WithoutLineEnd(Lines[index]) == " ") index++;
+            return index < Lines.Length && IsShown(index) && !StartsItsOwn.IsMatch(WithoutLineEnd(Lines[index]));
         }
 
         /// <summary>

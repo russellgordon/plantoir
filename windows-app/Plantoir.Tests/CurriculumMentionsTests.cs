@@ -1,6 +1,12 @@
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using ModelContextProtocol.Protocol;
+using Newtonsoft.Json.Linq;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Undo;
+using Plantoir.Mcp;
 
 namespace Plantoir.Tests;
 
@@ -20,19 +26,8 @@ public sealed class CurriculumMentionsTests : IDisposable
         Directory.CreateDirectory(Path.Combine(course, "Curriculum"));
         File.WriteAllText(Path.Combine(_folder, "preview.ps1"), "# marker");
         File.WriteAllText(Path.Combine(_folder, "deploy.ps1"), "# marker");
-        File.WriteAllText(Path.Combine(course, "course_config.json"),
-            """
-            {
-              "course_code": "ADA1O",
-              "course_name": "Drama",
-              "deploy_target": "netlify",
-              "num_sections": 1,
-              "shared_folders": ["Curriculum"],
-              "per_section_folders": ["All Classes"],
-              "per_section_files": [],
-              "section_numbers": [1]
-            }
-            """);
+        Directory.CreateDirectory(Path.Combine(course, "Concepts"));
+        Settings(null, "All Classes");
 
         Expectation("A1.1", "use a variety of print and non-print sources to generate and focus ideas");
         Expectation("A2.2", "use a variety of drama conventions to develop character and atmosphere");
@@ -41,15 +36,29 @@ public sealed class CurriculumMentionsTests : IDisposable
             "---\npublishForSection1: true\n---\nThe strand heading.\n");
     }
 
+    /// <summary>The course's settings, with the form of its connections (null: none recorded) and its class folders.</summary>
+    private void Settings(string? connections, params string[] classFolders)
+    {
+        var settings = new JObject
+        {
+            ["course_code"] = "ADA1O", ["course_name"] = "Drama", ["deploy_target"] = "netlify", ["num_sections"] = 1,
+            ["shared_folders"] = new JArray("Curriculum", "Concepts"), ["per_section_folders"] = new JArray(classFolders),
+            ["per_section_files"] = new JArray(), ["section_numbers"] = new JArray(1),
+        };
+        if (connections is not null) settings["curriculum_connections"] = connections;
+        File.WriteAllText(Path.Combine(_folder, "courses", "ADA1O", "course_config.json"), settings.ToString());
+    }
+
     private void Expectation(string code, string text) =>
         File.WriteAllText(Path.Combine(_folder, "courses", "ADA1O", "Curriculum", code + ".md"),
             $"---\npublishForSection1: true\ntranscludeTitleSize: h4\n---\n{text} ^text\n");
 
-    private string ClassPath(string title) =>
-        Path.Combine(_folder, "courses", "ADA1O", "section1", "All Classes", title + ".md");
+    private string ActivityPath(string title) =>
+        Path.Combine(_folder, "courses", "ADA1O", "Concepts", title + ".md");
 
-    private void ClassPage(string title, string body) =>
-        File.WriteAllText(ClassPath(title), $"---\ntitle: {title}\npublish: true\n---\n{body}");
+    /// <summary>A page a class links to: connections never go on the class page itself (ruling 145).</summary>
+    private void Activity(string title, string body) =>
+        File.WriteAllText(ActivityPath(title), $"---\ntitle: {title}\npublish: true\n---\n{body}");
 
     public void Dispose()
     {
@@ -90,7 +99,7 @@ public sealed class CurriculumMentionsTests : IDisposable
     [Fact]
     public void ThePlanQuotesWhatEachExpectationSays()
     {
-        ClassPage("Movement Concepts", "## Agenda\n\n1. Work.\n");
+        Activity("Movement Concepts", "## Agenda\n\n1. Work.\n");
 
         var plan = Open().PlanCurriculumMentions("ADA1O", 1, "Movement Concepts", new[] { "A2.2" });
 
@@ -103,7 +112,7 @@ public sealed class CurriculumMentionsTests : IDisposable
     [Fact]
     public void ACodeThatIsNotAnExpectationIsNamedRatherThanDropped()
     {
-        ClassPage("Movement Concepts", "Body.\n");
+        Activity("Movement Concepts", "Body.\n");
 
         var plan = Open().PlanCurriculumMentions("ADA1O", 1, "Movement Concepts", new[] { "A2.2", "Z9.9" });
 
@@ -115,7 +124,7 @@ public sealed class CurriculumMentionsTests : IDisposable
     [Fact]
     public void AnExpectationAlreadyOnThePageIsLeftAlone()
     {
-        ClassPage("Movement Concepts", "%%curriculum-start%%\n![[A2.2]]\n%%curriculum-end%%\n");
+        Activity("Movement Concepts", "%%curriculum-start%%\n![[A2.2]]\n%%curriculum-end%%\n");
 
         var plan = Open().PlanCurriculumMentions("ADA1O", 1, "Movement Concepts", new[] { "A2.2" });
 
@@ -133,7 +142,7 @@ public sealed class CurriculumMentionsTests : IDisposable
     [Fact]
     public void AMentionAlreadyOnThePageMakesNoStepAndNoWrite()
     {
-        ClassPage("Movement Concepts", "We moved.\n\n![[A2.2]]\n");
+        Activity("Movement Concepts", "We moved.\n\n![[A2.2]]\n");
         string list = Path.Combine(_folder, "state-undo");
         var workspace = new AssistWorkspace(_folder, _launcher)
         {
@@ -152,13 +161,13 @@ public sealed class CurriculumMentionsTests : IDisposable
     [Fact]
     public void TransclusionsGoInsideTheCurriculumMarkers()
     {
-        ClassPage("Movement Concepts", "## Agenda\n\n1. Work.\n\n## Things to do before our next class\n\n- [ ] Read.\n");
+        Activity("Movement Concepts", "## Agenda\n\n1. Work.\n\n## Things to do before our next class\n\n- [ ] Read.\n");
 
         var workspace = Open();
         var plan = workspace.PlanCurriculumMentions("ADA1O", 1, "Movement Concepts", new[] { "A1.1", "A2.2" });
         workspace.ApplyCurriculumMentions(plan);
 
-        string text = File.ReadAllText(ClassPath("Movement Concepts"));
+        string text = File.ReadAllText(ActivityPath("Movement Concepts"));
         // The markers matter: a course installed without curriculum has this
         // whole block stripped at build time, so a transclusion outside them
         // would leave a dangling reference on the site.
@@ -172,37 +181,34 @@ public sealed class CurriculumMentionsTests : IDisposable
     [Fact]
     public void ANewBlockGoesBeforeTheThingsToDoList()
     {
-        ClassPage("Movement Concepts", "## Agenda\n\n1. Work.\n\n## Things to do before our next class\n\n- [ ] Read.\n");
+        Activity("Movement Concepts", "## Agenda\n\n1. Work.\n\n## Things to do before our next class\n\n- [ ] Read.\n");
 
         var workspace = Open();
         var plan = workspace.PlanCurriculumMentions("ADA1O", 1, "Movement Concepts", new[] { "A1.1" });
         workspace.ApplyCurriculumMentions(plan);
 
-        string text = File.ReadAllText(ClassPath("Movement Concepts"));
+        string text = File.ReadAllText(ActivityPath("Movement Concepts"));
         // The curriculum note belongs with the lesson, not after the homework.
         Assert.True(text.IndexOf("%%curriculum-start%%", StringComparison.Ordinal) <
                     text.IndexOf("## Things to do", StringComparison.Ordinal));
     }
 
     /// <summary>
-    /// A block on a page already is recognised by its markers, whichever line
-    /// opens it: "Today's work points here:" on a page Windows wrote before
-    /// #1039, the Mac's heading on one written since. The opening line is
-    /// left exactly as it was; an existing page is never rewritten.
+    /// A connection on a page already is added to, and its opening line is
+    /// left exactly as it was: an existing page is never rewritten.
     /// </summary>
-    [Theory]
-    [InlineData("Today's work points here:")]
-    [InlineData("## Curriculum connection")]
-    public void AnExistingBlockIsAddedToRatherThanReplaced(string openingLine)
+    [Fact]
+    public void AnExistingBlockIsAddedToRatherThanReplaced()
     {
-        ClassPage("Movement Concepts",
+        const string openingLine = "## Curriculum connection";
+        Activity("Movement Concepts",
             $"%%curriculum-start%%\n{openingLine}\n\n![[A1.1]]\n%%curriculum-end%%\n");
 
         var workspace = Open();
         var plan = workspace.PlanCurriculumMentions("ADA1O", 1, "Movement Concepts", new[] { "A2.2" });
         workspace.ApplyCurriculumMentions(plan);
 
-        string text = File.ReadAllText(ClassPath("Movement Concepts"));
+        string text = File.ReadAllText(ActivityPath("Movement Concepts"));
         Assert.Contains("![[A1.1]]", text);      // what was there stays
         Assert.Contains("![[A2.2]]", text);
         // One block, not two: a second set of markers would build as two
@@ -231,19 +237,19 @@ public sealed class CurriculumMentionsTests : IDisposable
         string after = macFile.GetProperty("after").GetString()!;
         string code = Regex.Match(after, @"!\[\[([^\]]+)\]\]").Groups[1].Value;
         Assert.Equal("A1.1", code);   // an expectation this fixture's course has
-        File.WriteAllText(ClassPath("Loops"), before);
+        File.WriteAllText(ActivityPath("Loops"), before);
 
         var workspace = Open();
         var plan = workspace.PlanCurriculumMentions("ADA1O", 1, "Loops", new[] { code });
         workspace.ApplyCurriculumMentions(plan);
 
-        Assert.Equal(after, File.ReadAllText(ClassPath("Loops")));
+        Assert.Equal(after, File.ReadAllText(ActivityPath("Loops")));
     }
 
     [Fact]
     public void ApplyingBacksUpFirstAndChangesNoVisibility()
     {
-        ClassPage("Movement Concepts", "Body.\n");
+        Activity("Movement Concepts", "Body.\n");
 
         var workspace = Open();
         var plan = workspace.PlanCurriculumMentions("ADA1O", 1, "Movement Concepts", new[] { "A1.1" });
@@ -251,7 +257,119 @@ public sealed class CurriculumMentionsTests : IDisposable
 
         Assert.True(result.Succeeded);
         Assert.NotNull(result.BackupPath);
-        Assert.Contains("publish: true", File.ReadAllText(ClassPath("Movement Concepts")));
+        Assert.Contains("publish: true", File.ReadAllText(ActivityPath("Movement Concepts")));
         Assert.Contains("no page's visibility changes", plan.Describe());
+    }
+
+    // ---- The connection the page has (#1070, rulings 145 and 234) ----------
+
+    private static JsonNode Assistant =>
+        ContractLoader.LoadJson("shared-rules.json")["curriculumRules"]!["connectionForms"]!["assistant"]!;
+
+    private static bool AreTheBytes(string text, string file) =>
+        Encoding.UTF8.GetBytes(text).AsSpan().SequenceEqual(File.ReadAllBytes(file));
+
+    /// <summary>
+    /// Every <c>assistant.cases</c> row on a real page of a course whose
+    /// setting is the row's: what is written, to the byte, then Undo and Redo,
+    /// to the byte. The answer speaks of the markers only when they were put
+    /// in: a connection that was there may have none.
+    /// </summary>
+    [Fact]
+    public void EveryAssistantCaseIsWrittenUndoneAndRedoneToTheByte()
+    {
+        JsonArray cases = Assistant["cases"]!.AsArray();
+        Assert.True(cases.Count >= 15, $"assistant.cases has shrunk to {cases.Count} cases");
+        foreach (string code in new[] { "B1.1", "B1.2" }) Expectation(code, "share findings clearly");
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state-undo"), null);
+        var workspace = new AssistWorkspace(_folder, _launcher) { UndoList = list };
+        int number = 0;
+        foreach (JsonNode? one in cases)
+        {
+            string name = one!["name"]!.ToString(), text = one["text"]!.ToString(), after = one["after"]!.ToString();
+            List<string> codes = one["codes"]!.AsArray().Select(code => code!.ToString()).ToList();
+            string title = $"Case {++number}";
+            Settings(one["setting"]!.ToString(), "All Classes");
+            File.WriteAllText(ActivityPath(title), text);
+
+            CurriculumMentionsPlan plan = workspace.PlanCurriculumMentions("ADA1O", 1, title, codes);
+            Assert.True(codes.SequenceEqual(plan.Adding.Select(expectation => expectation.Code)), name);
+            AssistResult result = workspace.ApplyCurriculumMentions(plan);
+
+            Assert.True(result.Succeeded, $"{name}: {result.Message}");
+            Assert.True(AreTheBytes(after, ActivityPath(title)),
+                $"{name}\nexpected:\n{after}\nwritten:\n{File.ReadAllText(ActivityPath(title))}");
+            bool madeAConnection = after.Split("%%curriculum-start%%").Length > text.Split("%%curriculum-start%%").Length;
+            Assert.True(madeAConnection == !plan.HasBlockAlready, name);
+            Assert.True(madeAConnection == result.Message.Contains("curriculum markers", StringComparison.Ordinal), $"{name}: {result.Message}");
+
+            Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+            Assert.True(AreTheBytes(text, ActivityPath(title)), name + ", undone");
+            Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+            Assert.True(AreTheBytes(after, ActivityPath(title)), name + ", redone");
+        }
+    }
+
+    /// <summary>
+    /// Every <c>assistant.classPageCases</c> row, through both tools: on a
+    /// class page each answers ruling 145's sentence and nothing else happens,
+    /// no copy of the course, no step, no write; the plan offers no Go. Any
+    /// other page is written to.
+    /// </summary>
+    [Fact]
+    public void EveryClassPageCaseIsRefusedByBothToolsWithNothingDone()
+    {
+        string refusal = Assistant["onAClassPage"]!.ToString();
+        Assert.Equal(refusal, AssistWording.CurriculumConnectionsGoOnActivities);
+        JsonArray cases = Assistant["classPageCases"]!.AsArray();
+        Assert.True(cases.Count >= 4, $"assistant.classPageCases has shrunk to {cases.Count} cases");
+        int number = 0;
+        foreach (JsonNode? one in cases)
+        {
+            string path = one!["path"]!.ToString();
+            Settings(null, one["classFolders"]!.AsArray().Select(folder => folder!.ToString()).ToArray());
+            string page = Path.Combine(_folder, "courses", "ADA1O", path.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+            File.WriteAllText(page, "Words.\n");
+            string listFolder = Path.Combine(_folder, $"state-undo-{++number}");
+            var workspace = new AssistWorkspace(_folder, _launcher) { UndoList = new UndoForThisProcess(listFolder, null) };
+            var tools = new PlantoirTools(workspace);
+            List<string> before = WindowsActionsOnTheMacFixture.EveryFileBut(_folder, listFolder);
+
+            CallToolResult planned = tools.PlanCurriculumMentions("ADA1O", 1, "courses/ADA1O/" + path, "A1.1");
+            Assert.Equal(before, WindowsActionsOnTheMacFixture.EveryFileBut(_folder, listFolder));
+            CallToolResult added = tools.AddCurriculumMentions("ADA1O", 1, "courses/ADA1O/" + path, "A1.1");
+
+            bool isAPlan = planned.Meta?[AssistToolAnswer.IsPlanKey]?.GetValue<bool>() == true;
+            if (one["refused"]!.GetValue<bool>())
+            {
+                foreach (CallToolResult answered in new[] { planned, added })
+                {
+                    Assert.Equal(refusal, answered.Summary());
+                    Assert.Equal(refusal, answered.Detail());
+                }
+                Assert.False(isAPlan, path);
+                Assert.Null(workspace.ConversationBackupPath);
+                Assert.Equal(0, WindowsActionsOnTheMacFixture.Begins(listFolder));
+                Assert.Equal(before, WindowsActionsOnTheMacFixture.EveryFileBut(_folder, listFolder));
+            }
+            else
+            {
+                Assert.True(isAPlan, $"{path}: {planned.Summary()}");
+                Assert.Contains("![[A1.1]]", File.ReadAllText(page));
+                Assert.Equal(1, WindowsActionsOnTheMacFixture.Begins(listFolder));
+            }
+        }
+    }
+
+    /// <summary>One expectation asked for twice, typed two ways, is added once, as on the Mac.</summary>
+    [Fact]
+    public void OneExpectationTypedTwoWaysIsAddedOnce()
+    {
+        Activity("Movement Concepts", "Body.\n");
+
+        var plan = Open().PlanCurriculumMentions("ADA1O", 1, "Movement Concepts", new[] { "a2.2", "A2.2" });
+
+        Assert.Equal("A2.2", Assert.Single(plan.Adding).Code);
     }
 }
