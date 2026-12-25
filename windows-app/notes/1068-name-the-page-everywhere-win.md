@@ -20,7 +20,7 @@
 ## What was built
 
 - `UndoStepRefusedException.IsForAFullDisk`: at the Undo list or at a file, by the system's error only.
-- Two places where that cause was lost are mended in `UndoSwap` and `UndoTreeReading.Make`: a whole new folder being staged (Copy a Page's pictures into a course with no Media folder yet), and a folder made for a move.
+- Two places where that cause was lost are mended in `UndoSwap` and `UndoTreeReading.Make`: a whole new folder being staged (Copy a Page's pictures into a course with no Media folder yet), and a folder made for a move (`UndoCarryingMoveTests`, through a new seam, `AsTheFolderOfAMoveIsMade`).
 - `RollOverLastStep.Stop.AFullDisk`: no record. Asked first, and only of the step, so the backup saved first is not touched.
 - `SaveThatStopped.WhatToDoAndAskAgain`: the three assistant changes say their opening, then this. Null for anything else, which keeps its words. No sentence of `SaveThatStopped` changed.
 - Copy a Page: `CopyStoppedByAFullDisk` (what is said and how tall), `CopyPageStoppedPanel` (how it looks), and `CopyAPageDialog` goes back to the very panel Copy was pressed on, ticks kept. Copy tries again with no second backup.
@@ -39,9 +39,14 @@
 
 ## Tests
 
-`CopyAPageFullDiskTests` (the contract's five cases; heights at 1, 3, 4, 5, 8, 9 and 81 rows; the real copy stopped at a page, a picture and the list, then going in), `RollOverLastStepTests`, `UndoActionStepsOnWindowsTests`, `UndoHowITeachStepTests`. `CopyAPageFullDiskUiTests` measures the real dialog at the smallest window with the disk really filled: **a VM only**. Three existing tests expected the old words and now expect the contract's.
+`CopyAPageFullDiskTests` (the contract's five cases; heights at 1, 3, 4, 5, 8, 9 and 81 rows; the real copy stopped at a page, a picture and the list, then going in), `RollOverLastStepTests`, `UndoActionStepsOnWindowsTests`, `UndoHowITeachStepTests`. `CopyAPageFullDiskUiTests` measures the real dialog at the smallest window with the disk really filled: **a VM only**, with no other job. Its filler is held open with `FileOptions.DeleteOnClose`, so Windows removes it even when the run is killed. `UnitWordRenameFullDiskUiTests` and `ReferenceNameTakenUiTests` fill the disk the older way and would leave their filler behind; they are not changed here. Three existing tests expected the old words and now expect the contract's.
 
-Proof: `vm-tools/guest/222-k-win-proof.json`, 15 must-fail rows. The checklist's 200 cap has no row: at the smallest window the window decides, not the cap.
+Proof: `vm-tools/guest/222-k-win-proof.json`, 16 must-fail rows. The checklist's 200 cap has no row: at the smallest window the window decides, not the cap.
+
+## To judge with the picture
+
+- Each row repeats a whole sentence under "Page", and a long one is cut at its end with its whole text in a tooltip. The contract asks for these lines.
+- Exactly four rows show, with no part of a fifth.
 
 ## Set aside
 

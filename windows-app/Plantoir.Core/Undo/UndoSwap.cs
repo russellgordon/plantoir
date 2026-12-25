@@ -142,6 +142,9 @@ internal sealed class UndoSeams
     /// <summary>Told the two full paths of each rename the swap makes: an error number is that rename's answer and nothing is moved, null lets it go ahead (the mac's exclusiveRenameFails; a full disk, #595).</summary>
     internal Func<string, string, int?>? RenameAnswers { get; init; }
 
+    /// <summary>Called as the folder a move goes into is about to be made: a test throws there what a full disk would (#1068, ruling 222.1).</summary>
+    internal Action? AsTheFolderOfAMoveIsMade { get; init; }
+
     /// <summary>The POSIX-semantics rename answers "not supported" (87), as on a network share, so every swap takes the fallback (M5).</summary>
     internal bool PosixRenameIsNotSupported { get; init; }
 
@@ -764,7 +767,11 @@ internal static class UndoSwap
                 if (atFrom != UndoMoveSide.HoldsTheContent || atTarget != UndoMoveSide.Free)
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, move.FromRelative);
                 // Noted, so a refused swap leaves no empty folder it made (#958).
-                try { MakeTheFolderOf(target.FullPath, foldersMade); }
+                try
+                {
+                    seams?.AsTheFolderOfAMoveIsMade?.Invoke();
+                    MakeTheFolderOf(target.FullPath, foldersMade);
+                }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
                     return new UndoRefusal(UndoRefusalKind.CouldNotWrite, move.FromRelative) { DiskIsFull = Models.RestoreSwap.SaysTheDiskIsFull(error) };
