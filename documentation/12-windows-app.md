@@ -19745,7 +19745,8 @@ teacher neither the cause nor the cure. What differs from the mac:
 - **The message comes once Obsidian's vaults are open again**, so Try Again finds
   Obsidian as the teacher had it.
 - The refusals that trying again would not help (a code that cannot be used, a
-  course that is previewing or deploying) keep their own words and OK.
+  course that is previewing or deploying, an assistant's session, a folder of the
+  course being renamed) keep their own words and OK.
 
 Rejected: telling the cause from the error's words, which change with Windows'
 language. Tests: `CourseRenameStoppedTests`, `RefusedForAnotherChangeTests`; in a

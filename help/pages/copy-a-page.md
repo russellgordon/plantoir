@@ -78,17 +78,19 @@ The {{sheet}} says when a page will be left where it is. These are never copied:
 
 - **The {{sheet}} says there is no other course to copy into yet.** A page is copied into a course you teach, so you need one besides the course you selected.
 - **The {{sheet}} says the course is deploying right now.** Wait until the deploy of the course you are copying into has finished, then copy.
-- **The disk is full.** Nothing is copied. The {{sheet}} names each page the full disk stopped, and says what to do:
 
 {{mac}}
+- **The disk is full.** Nothing is copied. The {{sheet}} names each page the full disk stopped, and says what to do:
   {{say:shared-rules#copyingAPageBetweenCourses.whenTheDiskIsFull.sentences.mac ; page = Lab safety}}
+  Your choices are still on the {{sheet}}. Make some room on the disk, then press {{control:copyAPageSheetCopyButton}} again.
 {{/mac}}
 
 {{windows}}
+- **The disk is full.** Nothing is copied. The {{sheet}} names each page the full disk stopped, and says what to do:
   {{say:shared-rules#copyingAPageBetweenCourses.whenTheDiskIsFull.sentences.windows ; page = Lab safety}}
+  Your choices are still on the {{sheet}}. Make some room on the disk, then press {{control:copyAPageSheetCopyButton}} again.
 {{/windows}}
 
-  Your choices are still on the {{sheet}}. Make some room on the disk, then press {{control:copyAPageSheetCopyButton}} again.
 - **The copy of the course could not be saved first.** A full disk can cause this too. Nothing is copied, and the {{sheet}} says:
   {{say:shared-rules#copyingAPageBetweenCourses.wording.theCopyOfTheCourseCouldNotBeSaved ; course = ICS4U}}
 - **No page matches what you typed.** The {{sheet}} says so. Type a different part of the page's name.
