@@ -124,7 +124,7 @@ A page can end with a part named Curriculum connection, which lists the expectat
 
 A picture under each choice shows the difference. When you choose one, Plantoir changes the course's pages to match. Class pages are left as they are. A page you copy from another course takes this course's choice.
 
-This change is not one that {{menu:editUndo}} takes back. To go back, choose the other one, and your pages are as you had them.
+This change is not one that {{menu:editUndo}} takes back. To go back, choose the other one.
 
 The setting changes only how this part of a page looks. The course's curriculum map counts the same expectations either way.
 
@@ -148,5 +148,11 @@ Renaming a folder and renaming the unit word each happen when you press the butt
 - **You changed a setting while the course was being deployed.** That deploy uses the settings from before the change:
   {{say:shared-rules#specialNames.settingsSavedWhilePublishing.message}}
 - **An alert says a setting could not be changed.** A change, or a rename of a folder no section has yet, stopped part way and Plantoir could not finish it. Choose {{control:settingNotChangedPutItBack}} to return to what the alert names. {{control:settingNotChangedNotNow}} leaves it, and Plantoir settles it the next time it opens.
+- **An alert says the curriculum connections were not changed.** Its title is the one for the choice you made:
+  {{say:shared-rules#curriculumRules.connectionForms.courseChange.message.titles.folded}}
+  {{say:shared-rules#curriculumRules.connectionForms.courseChange.message.titles.listed}}
+  Plantoir changes every page or none. If one page cannot be changed, no page is, and the setting goes back to the choice you had. The alert says so, then says what stopped the change and names the page. Another program may have the page open, or the page may be locked. Put that right, then make the choice again. A page or a folder that could not be read is named this way:
+  {{say:shared-rules#curriculumRules.connectionForms.courseChange.message.wording.pageCouldNotBeRead ; page = Testing Conductivity}}
+  {{say:shared-rules#curriculumRules.connectionForms.courseChange.message.wording.folderCouldNotBeOpened ; folder = Labs}}
 - **A heading in the {{control:myProgressHeadings}} list is marked.** The heading is already in the list, and a sentence under the list says so. The list is saved as it was before you typed. Type a different heading, or press Escape.
 - **A folder you removed here, and made again in Obsidian, is not on the site.** Anything removed in these settings stays off the site until you add it back here. Other new folders and files made in Obsidian are added to the site at the next preview.

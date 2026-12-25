@@ -54,9 +54,10 @@ The {{sheet}} says three things about the copies:
 
 {{say:shared-rules#copyingAPageBetweenCourses.wording.datesAreKept}}
 
-Two more things to know:
+Three more things to know:
 
 - **Pictures and files come too.** A picture with the same name as one already there, but different contents, comes in under a new name. The result says so.
+- **The curriculum connection looks as it does in the course you copy into.** That course's setting decides whether it is listed in full or folded into a box. See [Change a course's settings](page:course-settings).
 - **Some links may lead nowhere yet.** The result names any link in the copied pages that does not lead anywhere yet.
 
 ## Then publish and deploy

@@ -62,11 +62,14 @@ A page that addresses several expectations ends with a long run of curriculum te
 > ![[D2.1]]
 ```
 
-Look in the course's settings to see which one your course is set to, and write a new page's connection in that form. When you choose one, Plantoir changes the pages of the course to match. To go back, choose the other one, and your pages are as you had them. A page you copy from another course takes the choice of the course it comes into.
+Look in the course's settings to see which one your course is set to, and write a new page's connection in that form. When you choose one, Plantoir changes the pages of the course to match. To go back, choose the other one. A page you copy from another course takes the choice of the course it comes into.
 
 Both count the same on the map, and neither is printed. [Change a course's settings](page:course-settings) says where the setting is.
 
-You can write words of your own after a connection. Under a folded box, leave an empty line first, so that your words stay outside the box. On [a page that prints](page:printing), they are printed.
+You can write words of your own after a connection. On [a page that prints](page:printing), this decides whether they are printed:
+
+- **Under a folded box**, they are printed when an empty line comes first.
+- **Under a connection listed in full**, give them a heading of their own, written with `##` as the connection's is, and they are printed.
 
 On some pages you will meet this line:
 
@@ -74,7 +77,7 @@ On some pages you will meet this line:
 %%curriculum-end%%
 ```
 
-Plantoir put it there to show where the connection ends. Leave it where it is. Students do not see it, and your words after it are printed. Without it, words under a connection listed in full count as part of the connection, and are not printed.
+Plantoir put it there to show where the connection ends. Leave it where it is. Students do not see it, and your words after it are printed. They need no heading of their own there.
 
 ## Which pages count
 
