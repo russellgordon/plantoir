@@ -171,7 +171,7 @@ class WordsForAPlotThatFailedTests(WithQuartz):
         rules = json.loads(shared.read_text(encoding="utf-8"))
         for reason in rules["plotFences"]["errors"]["reasons"]:
             reason["words"] = "WORDS FOR " + reason["reason"]
-        rules["plotFences"]["errors"]["whatStudentsSee"]["words"] = "WORDS FOR STUDENTS"
+        rules["plotFences"]["errors"]["whatStudentsSee"] = {"words": "WORDS FOR STUDENTS"}
         for check in rules["siteHealth"]["checks"]:
             if check["name"] == "figuresCouldNotBeDrawn":
                 check["kinds"]["statplot"] = "KIND"

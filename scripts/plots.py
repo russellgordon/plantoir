@@ -73,12 +73,18 @@ def rules(*keys):
     return contracts.section("shared-rules", "plotFences", *keys)
 
 
+def _mark(rule: dict):
+    """What a rule not built yet is marked with, or None: a line the owner has
+    not answered (`awaits`), or one he has and no piece has built (`owed`)."""
+    return rule.get("awaits") or rule.get("owed")
+
+
 def _awaited(*place) -> str:
-    """Which line of plotFences.owed the rule at `place` waits for."""
+    """The mark of the rule at `place`."""
     rule = rules(*place)
-    if "awaits" not in rule:
+    if _mark(rule) is None:
         raise NotBuilt(f"plotFences.{'.'.join(place)} is settled, and plots.py does not build it yet")
-    return rule["awaits"]
+    return _mark(rule)
 
 
 def plots_on_page(text: str) -> list:
@@ -219,11 +225,11 @@ def _settings_and_rows(body: str):
 def _what_waits(kind, lines_of: dict):
     """The line of plotFences.owed this block waits for, or None. `kind` is
     the contract's entry, None when the block names no kind there is."""
-    if kind is not None and "awaits" in kind:
-        return kind["awaits"]
+    if kind is not None and _mark(kind) is not None:
+        return _mark(kind)
     for setting in rules("settings"):
-        if setting["name"] in lines_of and "awaits" in setting:
-            return setting["awaits"]
+        if setting["name"] in lines_of and _mark(setting) is not None:
+            return _mark(setting)
     if kind is not None and kind["data"] == "pairs":
         if "file" in lines_of or "column" in lines_of:
             return _awaited("file", "fileColumns")

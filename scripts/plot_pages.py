@@ -138,6 +138,8 @@ def hand_over(found: list, answers: dict):
         if plot["problem"] is not None:
             problems.append((plot, plot["problem"]))
         by_page.setdefault(unicodedata.normalize("NFC", plot["path"]), {})[plot["key"]] = entry
+    students = plots.rules("errors", "whatStudentsSee")
     words = {"data": plots.rules("dataLine", "word"),
-             "failed": plots.rules("errors", "whatStudentsSee", "words")}
+             # Not until the sentence can stand alone, as ruled.
+             "failed": None if "owed" in students else students["words"]}
     return {"plots": by_page, "plotWords": words}, svgs, problems

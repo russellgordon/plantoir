@@ -294,7 +294,7 @@ class PlotPagesTests(unittest.TestCase):
         errors = contract["plotFences"]["errors"]
         for reason in errors["reasons"]:
             reason["words"] = "WORDS FOR " + reason["reason"] + " {value}"
-        errors["whatStudentsSee"]["words"] = "WORDS FOR STUDENTS"
+        errors["whatStudentsSee"] = {"words": "WORDS FOR STUDENTS"}
         for check in contract["siteHealth"]["checks"]:
             if check["name"] == "figuresCouldNotBeDrawn":
                 check["kinds"]["statplot"] = "KIND"

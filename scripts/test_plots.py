@@ -201,7 +201,7 @@ class ReadingABlock(PlotsTestCase):
     def test_every_reason_is_the_contracts(self):
         source = Path(plots.__file__).read_text(encoding="utf-8")
         for error in plots.rules("errors", "reasons"):
-            if not error.get("fromTheEngine") and error["reason"] != "dataNotUsed":
+            if not error.get("fromTheEngine") and "owed" not in error:
                 self.assertIn(f'"{error["reason"]}"', source)
 
 
@@ -234,15 +234,15 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         that stops, loudly, and draws nothing."""
         for kind in contracts.section("shared-rules", "plotFences", "kinds"):
             if kind["type"] == "normal":
-                del kind["awaits"]
+                del kind["owed"]
         with self.assertRaises(plots.NotBuilt):
             typed("type: normal")
-        del contracts.section("shared-rules", "plotFences", "histogram", "noInterval")["awaits"]
+        del contracts.section("shared-rules", "plotFences", "histogram", "noInterval")["owed"]
         with self.assertRaises(plots.NotBuilt):
             typed("type: histogram\n---\n1")
 
     def test_the_heading_of_a_residual_plot_stops_when_it_is_settled(self):
-        del contracts.section("shared-rules", "plotFences", "dataLine", "residualHeading")["awaits"]
+        del contracts.section("shared-rules", "plotFences", "dataLine", "residualHeading")["owed"]
         with self.assertRaises(plots.NotBuilt):
             typed("type: residuals\n---\n0, 1\n1, 3")
 

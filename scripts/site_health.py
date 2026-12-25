@@ -270,10 +270,10 @@ def plot_reason_words(problem: dict, seconds):
     """
     Why one statistical plot was not drawn (#1093), or None while
     plotFences.errors.reasons, the one place its sentences are, has none for
-    this reason.
+    this reason. A list of sentences (errors.saying) is not said yet.
     """
     for entry in contracts.section(CONTRACT_FILE, "plotFences", "errors", "reasons"):
-        if entry["reason"] == problem.get("reason") and entry["words"]:
+        if entry["reason"] == problem.get("reason") and isinstance(entry["words"], str):
             fill = {"seconds": seconds}
             for name in ("name", "value", "fileRow", "said"):
                 fill[name] = "" if problem.get(name) is None else problem[name]

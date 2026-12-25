@@ -452,7 +452,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    must pass with nothing skipped (PowerShell: set
    `$env:PLANTOIR_RELEASE_CHECK = "1"` first). While
    `contracts/shared-rules.json` → `plotFences.errors`, or the word for a plot
-   in `figuresCouldNotBeDrawn`, has no words, a plot that is not drawn puts
+   in `figuresCouldNotBeDrawn`, has no words, or a rule of `plotFences` still
+   has an `owed` mark (ruled and not built), a plot that is not drawn puts
    nothing on the Problems tab, and the teacher is never told. The suite skips
    it while v2.0.0 is being built.
 1a. **Cloudflare Pages vs Workers — every minor release (x.y.0), skip for
