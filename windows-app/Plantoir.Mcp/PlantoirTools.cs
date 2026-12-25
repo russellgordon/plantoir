@@ -441,8 +441,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         {
             var outcome = workspace.PrepareForStartOfYear(course, section, planCode, StartOfYearAskedFrom.AnOutsideAssistant);
             if (outcome.Changed) return WithTheFrontPage(outcome.FrontPageStillShows, Answering(outcome.Message));
-            // Nothing was left to hide, and the front page is still behind: only that (#1175).
+            // Nothing was left to hide, and the front page is still behind, or has just followed: only that (#1175).
             if (outcome.FrontPageStillShows is { } behind) return Answering(behind.AsSentences);
+            if (outcome.FrontPageNowShows is not null) return Answering(outcome.Message);
             // Not Changed: refused before anything changed, or stopped part way
             // (#899 W7b2-5: the part-way sentence names what was kept). Either
             // way the sentence, then the plan as it stands NOW with its code,
@@ -1405,11 +1406,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // description promises it cuts the section loose, and a Claude Code
             // session calling it has chosen already. The QUESTION belongs to
             // the card phrasing, which reaches re_date_classes instead.
-            var (aboutTheWebsite, behind) = plan.ChangesNothing
+            var (aboutTheWebsite, frontPage) = plan.ChangesNothing
                 ? RollOverWithTheDatesAlreadyRight(found, section, "new", "yes", address_word, newWebsite)
-                : (SettleTheWebsiteAfterARollover(found, section, "new", "yes", address_word, newWebsite), result.FrontPageStillShows);
-            // "Already" is not said while the front page is behind (#1175).
-            var text = new StringBuilder(plan.ChangesNothing && behind is not null ? "" : result.Message + "\n");
+                : (SettleTheWebsiteAfterARollover(found, section, "new", "yes", address_word, newWebsite), new FrontPageTry(result.FrontPageStillShows, null, Written: false));
+            // "Already" is not said while the front page is behind, nor once it has just followed (#1175).
+            string? ofTheFrontPage = frontPage.AsSentences;
+            var text = new StringBuilder(plan.ChangesNothing && ofTheFrontPage is not null ? "" : result.Message + "\n");
             text.Append(aboutTheWebsite);
             text.Append("\n\nNothing was hidden. Preview the section and check the dates and structure look right, " +
                         "then decide what students should see.");
@@ -1420,7 +1422,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 foreach (string problem in plan.Problems) text.AppendLine("  • " + problem);
             }
             // Under what became of the website, never in its place (ruling 223.4).
-            return behind is null ? text.ToString() : FrontPageStillShows.Under(text.ToString().TrimEnd(), behind);
+            return ofTheFrontPage is null ? text.ToString() : text.ToString().TrimEnd() + "\n\n" + ofTheFrontPage;
         }
         catch (AssistRefusal refusal) { return refusal.Message; }
     }
@@ -1531,10 +1533,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 if (plan.ChangesNothing)
                 {
                     if (!isRollover) return PlanWithNothingToDo(already, found.Code, number);
-                    // The front page this conversation left behind is said in place
-                    // of "already", and tried when this goes ahead (#1175).
-                    if (!workspace.SpeaksFromTheMenu && workspace.ClassLeftOnTheFrontPage(found.Code, number) is { } shown)
-                        already = FrontPageStillShows.TitleFor(shown);
+                    // What the front page this conversation left behind would show
+                    // is said in place of "already", and first (#1175, ruling 227.4).
+                    if (!workspace.SpeaksFromTheMenu && workspace.PlanForTheFrontPageOnly(found.Code, number) is { } wouldShow)
+                        already = wouldShow;
                     // A ROLLOVER with no answer yet, on a section whose dates
                     // are already right. Found by review, and it is the mirror
                     // of the trap above: with confirmation ON - the default -
@@ -1590,11 +1592,11 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 workspace.BackUpBeforeARolloverFromTheMenu(course, section);
                 // A front page an earlier command of this window left behind is
                 // tried too, and said over this answer (#1175).
-                var (settledFromTheMenu, stillBehind) = RollOverWithTheDatesAlreadyRight(
+                var (settledFromTheMenu, triedFromTheMenu) = RollOverWithTheDatesAlreadyRight(
                     found, number, website, rollover, addressWord,
                     TheWebsiteReleased(found, number, website, rollover, addressWord));
                 string saidFromTheMenu = settledFromTheMenu.Length == 0 ? already : already + "\n\n" + settledFromTheMenu;
-                return WithTheFrontPage(stillBehind, Answering(saidFromTheMenu, saidFromTheMenu));
+                return WithTheFrontPage(triedFromTheMenu.StillBehind, Answering(saidFromTheMenu, saidFromTheMenu));
             }
 
             if (plan.ChangesNothing)
@@ -1609,15 +1611,19 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // that looks like it worked is worse than no offer at all.
                 //
                 // So is a front page an earlier change of this conversation left
-                // behind (#1175): "already" is not said while it still is.
-                var (aboutTheWebsiteOnly, left) = isRollover
+                // behind (#1175): "already" is not said while it still is, nor
+                // once it has just followed (ruling 227.3).
+                var (aboutTheWebsiteOnly, frontPage) = isRollover
                     ? RollOverWithTheDatesAlreadyRight(found, number, website, rollover, addressWord,
                                                        TheWebsiteReleased(found, number, website, rollover, addressWord))
-                    : ("", workspace.TryTheFrontPageWhenAskedAgain(found.Code, number, AssistWorkspace.AReDateOf(found, isARollover: false)).StillBehind);
-                if (left is not null && !workspace.SpeaksFromTheMenu)
-                    return aboutTheWebsiteOnly.Length == 0 ? Answering(left.AsSentences)
-                        : WithTheFrontPage(left, Answering(ForTheTeacher(aboutTheWebsiteOnly, found), aboutTheWebsiteOnly));
-                if (aboutTheWebsiteOnly.Length == 0) return WithTheFrontPage(left, Answering(already));
+                    : ("", workspace.TryTheFrontPageWhenAskedAgain(found.Code, number, AssistWorkspace.AReDateOf(found, isARollover: false)));
+                if (workspace.SpeaksFromTheMenu && frontPage.StillBehind is { } left) return WithTheFrontPage(left, Answering(already));
+                // What became of the website first, then the front page.
+                if (frontPage.AsSentences is { } ofTheFrontPage)
+                    return aboutTheWebsiteOnly.Length == 0 ? Answering(ofTheFrontPage)
+                        : Answering(ForTheTeacher(aboutTheWebsiteOnly, found) + "\n\n" + ofTheFrontPage,
+                                    aboutTheWebsiteOnly + "\n\n" + ofTheFrontPage);
+                if (aboutTheWebsiteOnly.Length == 0) return Answering(already);
                 return Answering(already + "\n\n" + ForTheTeacher(aboutTheWebsiteOnly, found),
                                  already + "\n\n" + aboutTheWebsiteOnly);
             }
@@ -1900,13 +1906,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// A rollover whose dates are right already: the published-pages record and
     /// the website in a step of their own, since there is no re-date write for
     /// them to join, then a front page left behind earlier. What to say of the
-    /// website, and the front page when it is still behind (#1175).
+    /// website, and what became of the front page (#1175).
     /// </summary>
-    private (string AboutTheWebsite, FrontPageStillShows? Behind) RollOverWithTheDatesAlreadyRight(
+    private (string AboutTheWebsite, FrontPageTry FrontPage) RollOverWithTheDatesAlreadyRight(
         Course course, int sectionNumber, string website, string rollover, string addressWord, AssistWorkspace.WebsiteRelease? newWebsite)
     {
-        FrontPageStillShows? behind = workspace.ReleasePublishedPagesForARollover(course, sectionNumber, newWebsite);
-        return (SettleTheWebsiteAfterARollover(course, sectionNumber, website, rollover, addressWord, newWebsite), behind);
+        FrontPageTry frontPage = workspace.ReleasePublishedPagesForARollover(course, sectionNumber, newWebsite);
+        return (SettleTheWebsiteAfterARollover(course, sectionNumber, website, rollover, addressWord, newWebsite), frontPage);
     }
 
     /// <summary>
@@ -2745,38 +2751,42 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     }
 
     /// <summary>What a plan with nothing to do was asked for.</summary>
-    private static FrontPageStillShows.After AskedOf(PublishPlan plan) => new(Hidden: !plan.Publishes, IsSeveral: plan.Named.Count() != 1);
+    private static FrontPageStillShows.After AskedOf(PublishPlan plan) =>
+        FrontPageStillShows.After.PublishedOrHid(hidden: !plan.Publishes, plan.Named.Select(page => page.Title).ToList());
 
     /// <summary>
     /// The answer when every page is as asked: <paramref name="already"/>,
     /// unless this conversation's front page was refused earlier and still
-    /// cannot be written. When it can, it is written and nothing else is. A
+    /// cannot be written. When it can, it is written and nothing else is, and
+    /// the class it now shows is the whole answer (ruling 227.3). A
     /// front page that was never refused is not touched, whatever class it shows.
     /// </summary>
     private async Task<CallToolResult> EverythingIsAsAsked(string already, FrontPageStillShows.After asked, string course, int section,
                                                            bool preview, IProgress<ProgressNotificationValue> progress,
                                                            CancellationToken cancellation)
     {
-        var (behind, written) = workspace.TryTheFrontPageWhenAskedAgain(course, section, asked);
-        if (behind is not null)
+        FrontPageTry tried = workspace.TryTheFrontPageWhenAskedAgain(course, section, asked);
+        if (tried.StillBehind is { } behind)
             return workspace.SpeaksFromTheMenu ? WithTheFrontPage(behind, Answering(already)) : Answering(behind.AsSentences);
-        if (written && preview
+        string said = tried.AsSentences ?? already;
+        if (tried.Written && preview
             && await workspace.BuildThePreviewAfterTheFrontPage(course, section, Relay(progress), cancellation) is { } note)
-            return Answering(already, $"{already} {note}");
-        return Answering(already);
+            return Answering(said, $"{said} {note}");
+        return Answering(said);
     }
 
     /// <summary>
     /// A plan for pages that are all as asked. A plan changes nothing, so
-    /// after a front page was refused in this conversation it says that the
-    /// page is behind and is agreed to like any other; the change then writes
-    /// the front page alone. From the menu only Publish Class for a Date does
-    /// so, which the contract names; Publish Pages says what it always has
-    /// (the mac's <c>planForTheFrontPageOnly</c>; the owner has it to answer).
+    /// after a front page was refused in this conversation it says what the
+    /// front page would show, with no table (ruling 227.4), and is agreed to
+    /// like any other; the change then writes the front page alone. From
+    /// the menu only Publish Class for a Date does so, which the contract
+    /// names. Any other says "already", and the section's next preview or
+    /// deploy puts the front page right (ruling 227.5).
     /// </summary>
     private CallToolResult PlanWithNothingToDo(string already, string course, int section, bool byItsDate = false) =>
-        (byItsDate || !workspace.SpeaksFromTheMenu) && workspace.ClassLeftOnTheFrontPage(course, section) is { } shown
-            ? Proposing(FrontPageStillShows.TitleFor(shown))
+        (byItsDate || !workspace.SpeaksFromTheMenu) && workspace.PlanForTheFrontPageOnly(course, section) is { } wouldShow
+            ? Proposing(wouldShow)
             : Answering(already);
 
     /// <summary>

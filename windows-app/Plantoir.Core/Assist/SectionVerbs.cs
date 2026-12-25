@@ -365,10 +365,10 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// Try Again on a front page that could not follow a change of the pages
     /// (#1175, the mac's <c>SectionVerbs.tryTheFrontPageAgain</c>), with the
     /// section held as <see cref="Perform"/> holds it. Nothing but the front
-    /// page is written, and no server is needed. Null once it is right.
+    /// page is written, and no server is needed.
     /// </summary>
     /// <param name="item">Where the item that moved the pages is in the menus.</param>
-    public async Task<FrontPageStillShows?> TryTheFrontPageAgain(FrontPageStillShows behind, string item)
+    public async Task<FrontPageTry> TryTheFrontPageAgain(FrontPageStillShows behind, string item)
     {
         await _oneAtATime.WaitAsync();
         Interlocked.Increment(ref _running);
@@ -377,11 +377,11 @@ public sealed class SectionVerbs : IAsyncDisposable
         try
         {
             var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
-            var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
-            if (stillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
-            if (written && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
-            NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
-            return stillBehind;
+            FrontPageTry tried = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            if (tried.StillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
+            if (tried.Written && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
+            NoteRan(item, tried.Written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
+            return tried;
         }
         finally
         {

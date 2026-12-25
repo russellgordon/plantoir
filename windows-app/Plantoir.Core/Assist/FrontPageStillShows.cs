@@ -21,6 +21,20 @@ internal abstract record FrontPageFollowing
 }
 
 /// <summary>
+/// What became of a front page that was tried by itself (#1175, ruling 227.3).
+/// The default is one that was not tried, or needed nothing: it was put right
+/// by hand meanwhile, so the ordinary answer is the answer.
+/// </summary>
+/// <param name="StillBehind">What is still so; null once it is right.</param>
+/// <param name="NowShows">The class it shows now, where it showed another before; null when it was not changed, or only its date was.</param>
+/// <param name="Written">The page was written.</param>
+public readonly record struct FrontPageTry(FrontPageStillShows? StillBehind, string? NowShows, bool Written)
+{
+    /// <summary>What an assistant says of it, in place of "already"; null when there is nothing to say.</summary>
+    public string? AsSentences => StillBehind?.AsSentences ?? (NowShows is { } shown ? FrontPageStillShows.NowShows(shown) : null);
+}
+
+/// <summary>
 /// What a teacher reads when a change moved a section's pages and the front
 /// page could not follow (#1175, rulings 222.3, 223.4 and 223.5; the mac's
 /// <c>FrontPageStillShows</c>): which class it still shows, why, and how to
@@ -41,14 +55,27 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public enum Act { PublishedOrHid, ReDated, RolledOver, MadeReady }
 
     /// <summary>What was done to the pages.</summary>
-    /// <param name="Hidden">They were hidden, not published. False for the three changes of ruling 223.4.</param>
-    /// <param name="IsSeveral">Not one page alone, pages that links led to counted. False for those three.</param>
-    public readonly record struct After(bool Hidden, bool IsSeveral)
+    public readonly record struct After
     {
         public Act Act { get; private init; }
 
-        /// <summary>What the sentence names: the course's plural noun for Re-date Classes, the code as the sidebar shows it for the other two; null for a publish or a hide.</summary>
+        /// <summary>They were hidden, not published. False for the three changes of ruling 223.4.</summary>
+        public bool Hidden { get; private init; }
+
+        /// <summary>Not one page alone, pages that links led to counted. False for those three.</summary>
+        public bool IsSeveral { get; private init; }
+
+        /// <summary>
+        /// What the sentence names: the one page published (ruling 227.1), the
+        /// course's plural noun for Re-date Classes, the code as the sidebar
+        /// shows it for the other two; null for several pages, and for one
+        /// hidden, which the title names already.
+        /// </summary>
         public string? Named { get; private init; }
+
+        /// <param name="pages">Every page whose place on the site changed, by title.</param>
+        public static After PublishedOrHid(bool hidden, IReadOnlyCollection<string> pages) =>
+            new() { Hidden = hidden, IsSeveral = pages.Count != 1, Named = !hidden && pages.Count == 1 ? pages.First() : null };
 
         public static After ReDated(ClassNoun noun) => ReDatedThe(ClassPageSchemes.Say(noun, "classes", "meetings"));
 
@@ -63,7 +90,8 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
         /// <summary>As <see cref="FrontPageStillShows.FromJson"/> reads one; null when the act is not known or names nothing it should, never taken for a publish.</summary>
         internal static After? From(string act, string? named, bool hidden, bool isSeveral) => (act, named) switch
         {
-            (nameof(FrontPageStillShows.Act.PublishedOrHid), _) => new After(hidden, isSeveral),
+            (nameof(FrontPageStillShows.Act.PublishedOrHid), _) when hidden || isSeveral => new After { Hidden = hidden, IsSeveral = isSeveral },
+            (nameof(FrontPageStillShows.Act.PublishedOrHid), { } page) => PublishedOrHid(hidden: false, [page]),
             (nameof(FrontPageStillShows.Act.ReDated), { } nouns) => ReDatedThe(nouns),
             (nameof(FrontPageStillShows.Act.RolledOver), { } shown) => RolledOver(shown),
             (nameof(FrontPageStillShows.Act.MadeReady), { } shown) => MadeReady(shown),
@@ -74,8 +102,8 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     // ---- The contract's words --------------------------------------------------------
 
     public const string TitleTemplate = "The section’s front page still shows “{class}”.";
-    public const string OnePublishedReadOnly = "The page was published, but the front page is read-only.";
-    public const string OnePublishedAnyOther = "The page was published, but the front page could not be changed.";
+    public const string OnePublishedReadOnly = "“{page}” was published, but the front page is read-only.";
+    public const string OnePublishedAnyOther = "“{page}” was published, but the front page could not be changed.";
     public const string SeveralPublishedReadOnly = "The pages were published, but the front page is read-only.";
     public const string SeveralPublishedAnyOther = "The pages were published, but the front page could not be changed.";
     public const string OneHiddenReadOnly = "The page was hidden, but the front page is read-only.";
@@ -89,10 +117,31 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public const string MadeReadyReadOnly = "{course} Section {section} is ready for the start of the year, but the front page is read-only.";
     public const string MadeReadyAnyOther = "{course} Section {section} is ready for the start of the year, but the front page could not be changed.";
     public const string ItIsReadOnly = "It is read-only.";
+    public const string NowShowsTemplate = "The section’s front page now shows “{class}”.";
+    public const string WouldShowTemplate = "The section’s front page would show “{class}” instead of “{shown}”.";
     public const string DoneButton = "Done";
     public const string TryAgainButton = "Try Again";
 
     public static string TitleFor(string shown) => TitleTemplate.Replace("{class}", shown, StringComparison.Ordinal);
+
+    /// <summary>The whole answer once a front page left behind has followed (ruling 227.3).</summary>
+    /// <param name="shown">The class it shows now.</param>
+    public static string NowShows(string shown) => NowShowsTemplate.Replace("{class}", shown, StringComparison.Ordinal);
+
+    /// <summary>The whole plan when only the front page is left to change (ruling 227.4).</summary>
+    /// <param name="newest">The class the rule would put there.</param>
+    /// <param name="shown">The class there now.</param>
+    public static string WouldShow(string newest, string shown) => WouldShowTemplate
+        .Replace("{shown}", shown, StringComparison.Ordinal).Replace("{class}", newest, StringComparison.Ordinal);
+
+    // ---- Stored properties -----------------------------------------------------------
+
+    /// <summary>
+    /// Every page was as asked already, so the front page was all there was to
+    /// change: the answer this comes over says "already", which gives way to
+    /// the class shown once Try Again has worked (ruling 227.3).
+    /// </summary>
+    public bool IsAskedAgain { get; init; }
 
     // ---- Computed properties ---------------------------------------------------------
 
@@ -111,10 +160,12 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
         .Replace("{section}", Section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
         .Replace("{course}", Change.Named, StringComparison.Ordinal);
 
+    private string NamingThePage(string template) => template.Replace("{page}", Change.Named, StringComparison.Ordinal);
+
     private string PublishedOrHidden => (Change.Hidden, Change.IsSeveral, IsReadOnly) switch
     {
-        (false, false, true) => OnePublishedReadOnly,
-        (false, false, false) => OnePublishedAnyOther,
+        (false, false, true) => NamingThePage(OnePublishedReadOnly),
+        (false, false, false) => NamingThePage(OnePublishedAnyOther),
         (false, true, true) => SeveralPublishedReadOnly,
         (false, true, false) => SeveralPublishedAnyOther,
         (true, false, true) => OneHiddenReadOnly,
@@ -143,6 +194,10 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
             ? new FrontPageStillShows(change, shown, refused.IsReadOnly, courseCode, section)
             : null;
 
+    /// <summary>What the window says once Try Again has put it right: the change's own <paramref name="answer"/>, or the class shown now where nothing else was changed.</summary>
+    public string AnswerAfter(FrontPageTry tried, string answer) =>
+        IsAskedAgain && tried.NowShows is { } shown ? NowShows(shown) : answer;
+
     /// <summary><paramref name="answer"/>, a blank line, then the front page: how an assistant says it.</summary>
     public static string Under(string answer, FrontPageStillShows? behind) =>
         behind is null ? answer : answer + "\n\n" + behind.AsSentences;
@@ -160,6 +215,7 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
         ["isReadOnly"] = IsReadOnly,
         ["course"] = CourseCode,
         ["section"] = Section,
+        ["isAskedAgain"] = IsAskedAgain,
     };
 
     /// <summary>Back out of a <c>_meta</c> value; null when missing or not this shape.</summary>
@@ -169,8 +225,9 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
             || !Read(sent["stillShows"], out string? shown) || !Read(sent["isReadOnly"], out bool isReadOnly)
             || !Read(sent["course"], out string? course) || !Read(sent["section"], out int section)) return null;
         _ = Read(sent["named"], out string? named);   // null for a publish or a hide
+        _ = Read(sent["isAskedAgain"], out bool isAskedAgain);
         return After.From(act!, named, hidden, isSeveral) is { } change
-            ? new FrontPageStillShows(change, shown!, isReadOnly, course!, section) : null;
+            ? new FrontPageStillShows(change, shown!, isReadOnly, course!, section) { IsAskedAgain = isAskedAgain } : null;
     }
 
     private static bool Read<T>(JsonNode? node, out T? value)

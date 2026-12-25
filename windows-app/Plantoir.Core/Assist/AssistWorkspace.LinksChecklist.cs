@@ -560,13 +560,13 @@ public sealed partial class AssistWorkspace
     /// before it, for the step can still be refused; it joins that earlier
     /// change (#1175).
     /// </summary>
-    /// <returns>The front page when it is still behind; null otherwise.</returns>
-    public FrontPageStillShows? ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
+    /// <returns>What became of that front page; the default when none was left behind.</returns>
+    public FrontPageTry ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
     {
         bool triesTheFrontPage = ClassLeftOnTheFrontPage(course.Code, section) is not null;
         // Before anything is written. The menu saved its own a moment ago.
         if (triesTheFrontPage && !SpeaksFromTheMenu) BackUpBeforeTheFrontPage(course, section);
-        FrontPageStillShows? behind = null;
+        FrontPageTry frontPage = default;
         // A rollover onto a new website plans its records into this same
         // step (#949 S7b2a). A refusal is said as the mac says it here
         // (AssistToolRunner 5347-5353): "Nothing was changed: …", an
@@ -609,15 +609,15 @@ public sealed partial class AssistWorkspace
                 // A refused step puts the bring-in back first (#949 S7b3b).
                 throw RefusalForARolloverThatStopped(error, "the section's record and website", course.Code, section, released, []);
             }
-            if (triesTheFrontPage) behind = TheFrontPageAfterARolloverOfTheRest(course, section);
+            if (triesTheFrontPage) frontPage = TheFrontPageAfterARolloverOfTheRest(course, section);
             if (SpeaksFromTheMenu)
                 DoneAsTheMenusRollover(recording);
             else
                 recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released, newWebsite));
         }
-        else if (triesTheFrontPage) behind = TheFrontPageAfterARolloverOfTheRest(course, section);
+        else if (triesTheFrontPage) frontPage = TheFrontPageAfterARolloverOfTheRest(course, section);
         if (newWebsite is not null) newWebsite.Released = released;
-        return behind;
+        return frontPage;
     }
 
     /// <summary>The one entry of today's undo a rollover from the menu keeps (the mac's <c>menuRolloverChange</c>, AssistToolRunner 5240; no contract key holds it).</summary>

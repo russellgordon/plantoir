@@ -161,7 +161,7 @@ public sealed partial class MainWindow
     {
         // Another working folder may have a course of the same code.
         if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return behind;
-        return await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(item, Workspace.ClassNounOf(behind.CourseCode)));
+        return (await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(item, Workspace.ClassNounOf(behind.CourseCode)))).StillBehind;
     }
 
     /// <summary>

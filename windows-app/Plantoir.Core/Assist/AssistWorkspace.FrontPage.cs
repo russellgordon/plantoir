@@ -34,11 +34,27 @@ public sealed partial class AssistWorkspace
     public string? ClassLeftOnTheFrontPage(string courseCode, int sectionNumber)
     {
         var course = Course(courseCode);
-        int section = Section(course, sectionNumber);
-        return _refusedFrontPages.TryGetValue(FrontPageKey(course.Code, section), out string? left)
-               && ClassShownInstead(IndexChangeFor(course, section, [], [])) is { } shown
-               && string.Equals(shown, left, StringComparison.OrdinalIgnoreCase) ? shown : null;
+        return ChangeLeftToTheFrontPage(course, Section(course, sectionNumber))?.FromClass;
     }
+
+    /// <summary>
+    /// The whole plan when only the front page is left to change (ruling
+    /// 227.4): which class the rule would put there now, instead of which. Null
+    /// where <see cref="ClassLeftOnTheFrontPage"/> is. Whether the page can be
+    /// written is not asked: the change finds that out.
+    /// </summary>
+    public string? PlanForTheFrontPageOnly(string courseCode, int sectionNumber)
+    {
+        var course = Course(courseCode);
+        return ChangeLeftToTheFrontPage(course, Section(course, sectionNumber)) is { FromClass: { } shown } index
+            ? FrontPageStillShows.WouldShow(index.ToClass, shown) : null;
+    }
+
+    private IndexChange? ChangeLeftToTheFrontPage(Course course, int section) =>
+        _refusedFrontPages.TryGetValue(FrontPageKey(course.Code, section), out string? left)
+        && IndexChangeFor(course, section, [], []) is { } index
+        && ClassShownInstead(index) is { } shown
+        && string.Equals(shown, left, StringComparison.OrdinalIgnoreCase) ? index : null;
 
     private static string FrontPageKey(string courseCode, int section) => $"{courseCode} Section {section}";
 
@@ -173,17 +189,16 @@ public sealed partial class AssistWorkspace
     /// it follows puts it back, as that step says
     /// (<see cref="UndoActionStep.KeepsTheFrontPageTrue"/>).
     /// </summary>
-    /// <returns>What is still so, null once it is right; and whether the page was written.</returns>
-    public (FrontPageStillShows? StillBehind, bool Written) TryTheFrontPageAgain(FrontPageStillShows behind)
+    public FrontPageTry TryTheFrontPageAgain(FrontPageStillShows behind)
     {
         try
         {
             var course = Course(behind.CourseCode);
-            return ChangeTheFrontPageOnly(behind.Change, course, Section(course, behind.Section));
+            return StillAskedAgain(ChangeTheFrontPageOnly(behind.Change, course, Section(course, behind.Section)), behind.IsAskedAgain);
         }
         catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException)
         {
-            return (behind, false);
+            return new FrontPageTry(behind, null, Written: false);
         }
     }
 
@@ -193,15 +208,18 @@ public sealed partial class AssistWorkspace
     /// backed up first, as before any change. Any other front page is left
     /// alone, whatever class it shows.
     /// </summary>
-    public (FrontPageStillShows? StillBehind, bool Written) TryTheFrontPageWhenAskedAgain(string courseCode, int sectionNumber,
-                                                                                         FrontPageStillShows.After change)
+    public FrontPageTry TryTheFrontPageWhenAskedAgain(string courseCode, int sectionNumber, FrontPageStillShows.After change)
     {
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
-        if (ClassLeftOnTheFrontPage(course.Code, section) is null) return (null, false);
+        if (ClassLeftOnTheFrontPage(course.Code, section) is null) return default;
         BackUpBeforeTheFrontPage(course, section);
-        return ChangeTheFrontPageOnly(change, course, section);
+        return StillAskedAgain(ChangeTheFrontPageOnly(change, course, section), isAskedAgain: true);
     }
+
+    /// <summary>Refused as often as it may be, the message goes on knowing whether "already" is the answer under it.</summary>
+    private static FrontPageTry StillAskedAgain(FrontPageTry tried, bool isAskedAgain) =>
+        tried.StillBehind is { } behind ? tried with { StillBehind = behind with { IsAskedAgain = isAskedAgain } } : tried;
 
     private void BackUpBeforeTheFrontPage(Course course, int section)
     {
@@ -214,27 +232,30 @@ public sealed partial class AssistWorkspace
 
     /// <summary>
     /// A front page left behind earlier in this conversation, once a rollover
-    /// with the dates already right has made its step: what is still so. Never
+    /// with the dates already right has made its step: what became of it. Never
     /// throws for a file, since the record and the website are in.
     /// </summary>
-    private FrontPageStillShows? TheFrontPageAfterARolloverOfTheRest(Course course, int section)
+    private FrontPageTry TheFrontPageAfterARolloverOfTheRest(Course course, int section)
     {
-        try { return ChangeTheFrontPageOnly(AReDateOf(course, isARollover: true), course, section).StillBehind; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        try { return ChangeTheFrontPageOnly(AReDateOf(course, isARollover: true), course, section); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return default; }
     }
 
-    private (FrontPageStillShows? StillBehind, bool Written) ChangeTheFrontPageOnly(FrontPageStillShows.After change, Course course, int section)
+    private FrontPageTry ChangeTheFrontPageOnly(FrontPageStillShows.After change, Course course, int section)
     {
-        if (IndexChangeFor(course, section, [], []) is not { } index) return (null, false);
+        if (IndexChangeFor(course, section, [], []) is not { } index) return default;
         FrontPageFollowing following = FollowTheNewestClass(index, course, section);
+        string? nowShows = null;
         if (following is FrontPageFollowing.Changed written)
         {
             NoteAChangeWithNoUndoEntry();
             _undo?.AddToTheNewestChange(written.Path, written.Before, written.After, $"{course.Code} Section {section}");
+            // Put right by hand meanwhile, only its date was behind: the class is not what changed.
+            if (ClassShownInstead(index) is not null) nowShows = index.ToClass;
         }
         FrontPageStillShows? behind = FrontPageStillShows.For(following, change, course.Code, section);
         Remember(behind, course, section);
-        return (behind, following is FrontPageFollowing.Changed);
+        return new FrontPageTry(behind, nowShows, Written: following is FrontPageFollowing.Changed);
     }
 
     /// <summary>
