@@ -22,7 +22,14 @@ HIG, Sheets, read live: "The Back button lets people navigate to a previous step
 
 - One old date is "1 date remembered on …", as today's sentence has "the 1 date".
 
+## Run
+
+2026-12-24, through `xlock.sh`. Red first, with the sentences back in the sheet, the first year always left out and "from … to …" for one date: 43 failures in the two new tests. Then green over fifteen classes: 172 tests, 2 skipped (they take the front to press real keys), the one failure being the new `testTheClassDatesSheetsSecondStepIsRows`, which read a row's name where macOS gives its words as the value. Corrected, and its class and `ScheduleRulesContractTests` run again: 19 tests, 0 failures.
+
+**No picture was taken**: `plantoir-shot.sh` answered "could not create image from window" six times. The second step is 560 by 276 points as macOS lays it out; nobody has looked at it.
+
 ## Owed
 
+- A look at the second step, in Light and Dark.
 - Help, `class-dates.md`, step 7: true as it is; the picture of the second step is to be taken again.
 - Mac must-fail rows: 11 to 17 of `vm-tools/guest/222-l-mustfail.json`.

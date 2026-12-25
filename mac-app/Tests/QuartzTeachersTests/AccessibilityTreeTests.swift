@@ -141,7 +141,7 @@ final class AccessibilityTreeTests: XCTestCase {
             )
             var spoken: [String] = []
             for element in read.elements(identifiedAs: "sectionSchedulePlanRow") {
-                spoken.append(contentsOf: element.names)
+                spoken.append(element.value)
             }
             var expected: [String] = []
             for row in testCase["expectRows"] as? [[String: String]] ?? [] {
