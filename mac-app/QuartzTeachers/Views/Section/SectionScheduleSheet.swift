@@ -407,15 +407,22 @@ struct SectionScheduleSheet: View {
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
     }
 
+    /// The second step: what would be remembered, in rows (ruling 222.12),
+    /// or the one sentence that says nothing would change.
     func confirmation(of plan: RememberTimetablePlan) -> some View {
         ScrollView {
-            Text(plan.description(noun: noun))
-                .font(.callout)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("sectionSchedulePlan")
+            if plan.changesNothing {
+                Text(plan.alreadyRecorded(noun: noun))
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("sectionSchedulePlan")
+            } else {
+                FactsQuestionFacts(rows: plan.rowsToCheck, identifier: "sectionSchedulePlan")
+            }
         }
-        .frame(minHeight: 180)
+        .frame(minHeight: 110)
     }
 
     var buttons: some View {
@@ -455,8 +462,9 @@ struct SectionScheduleSheet: View {
                         await remember(plan)
                     }
                 }
-                // Off the accent while it waits (#364).
-                .defaultButton(isEnabled: !rememberWait.isWaiting)
+                // Greyed when nothing would change, and while it waits; off
+                // the accent then too (#364).
+                .defaultButton(isEnabled: !plan.changesNothing && !rememberWait.isWaiting)
                 .accessibilityIdentifier("sectionScheduleRememberButton")
                 .greyedWithASpinner(whileWaiting: rememberWait.isWaiting)
             } else if question == nil {

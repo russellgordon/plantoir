@@ -89,7 +89,7 @@ public static partial class AssistWording
     public static string ClassDatesAlreadyRecordedForAMeeting(int count, string course, string section) =>
         ClassDatesAlreadyRecorded(count, course, section, ClassNoun.Meeting);
 
-    /// <summary>The proposal's first line; the dialog's status once the dates are read.</summary>
+    /// <summary>The proposal's first line, for an assistant's card: the dialog shows rows (<see cref="ClassDatesDialogWords.Rows"/>).</summary>
     /// <param name="first">Written "2026-09-08 (Tuesday)".</param>
     public static string ClassDatesToRemember(int count, string course, string section, string first, string last,
                                               ClassNoun noun = ClassNoun.Class) =>
@@ -97,10 +97,10 @@ public static partial class AssistWording
     public static string ClassDatesToRememberForAMeeting(int count, string course, string section, string first, string last) =>
         ClassDatesToRemember(count, course, section, first, last, ClassNoun.Meeting);
 
-    /// <summary>Where a list of dates came from: a line of the dialog's plan, and of the answer that shows a section's dates.</summary>
+    /// <summary>Where a list of dates came from: a line of the answer that shows a section's dates.</summary>
     public static string ClassDatesCameFrom(string source) => $"Where they came from: {source}.";
 
-    /// <summary>The plan's line about the dates it would replace.</summary>
+    /// <summary>What a plan on the mac says about the dates it would replace; here the dialog has a row for it. Kept for the shared contract.</summary>
     /// <param name="recorded">The day they were recorded, "2026-09-01", or null when it is not known.</param>
     public static string ClassDatesReplace(int count, string? recorded, string source) =>
         $"This replaces the {count} {(count == 1 ? "date" : "dates")} already remembered{(recorded is null ? "" : $", recorded {recorded}")} — from {source}.";
@@ -155,29 +155,43 @@ public static class ClassDatesDialogWords
     public static string Remembered(int count, Course course, int section) =>
         AssistWording.RememberedTheClassDates(count, $"{course.Code} Section {section}", course.Configuration.ClassNoun);
 
-    /// <summary>The status once the dates are read: what Remember These Dates would remember.</summary>
-    public static string Found(IReadOnlyList<DateOnly> dates, Course course, int section) =>
-        AssistWording.ClassDatesToRemember(dates.Count, course.Code, section.ToString(),
-                                           $"{DateText.Iso(dates[0])} ({dates[0].DayOfWeek})",
-                                           $"{DateText.Iso(dates[^1])} ({dates[^1].DayOfWeek})",
-                                           course.Configuration.ClassNoun);
-
     /// <summary>
-    /// The whole plan the dialog shows once the dates are read, the mac's
-    /// (<c>RememberTimetablePlan.description</c>, word for word): what would be
-    /// remembered, where the dates came from, and what they replace — or that
-    /// nothing would change. Its last line, that the dates travel with the
-    /// course, is already the dialog's <see cref="Purpose"/>.
+    /// What the dialog asks the teacher to check once the dates are read, in
+    /// rows (rulings 222.12 and 223.19; <c>schedule-rules.json</c>
+    /// <c>rowsBeforeRemembering</c>; the mac's
+    /// <c>RememberTimetablePlan.rowsToCheck</c>). None when nothing would
+    /// change: the dialog then says <see cref="AlreadyRecorded"/>.
     /// </summary>
+    /// <param name="dates">In order, at least one.</param>
     /// <param name="replacing">What is remembered for the section now, or null.</param>
-    public static string Plan(IReadOnlyList<DateOnly> dates, string source, TimetableMemory? replacing, Course course, int section)
+    public static IReadOnlyList<FactsQuestionRow> Rows(IReadOnlyList<DateOnly> dates, string source, TimetableMemory? replacing)
     {
-        if (replacing is not null && replacing.Source == source && replacing.Dates.SequenceEqual(dates))
-            return AssistWording.ClassDatesAlreadyRecorded(dates.Count, course.Code, section.ToString(), course.Configuration.ClassNoun);
+        if (replacing is not null && replacing.Source == source && replacing.Dates.SequenceEqual(dates)) return [];
 
-        string plan = Found(dates, course, section) + "\n\n" + AssistWording.ClassDatesCameFrom(source);
-        if (replacing is null) return plan;
-        string? recorded = replacing.Recorded == default ? null : DateText.Iso(replacing.Recorded);
-        return plan + "\n\n" + AssistWording.ClassDatesReplace(replacing.Dates.Count, recorded, replacing.Source);
+        var rows = new List<FactsQuestionRow> { new("Dates", DatesValue(dates)), new("From", source) };
+        if (replacing is not null) rows.Add(new("Replaces", ReplacesValue(replacing)));
+        return rows;
     }
+
+    /// <summary>"12, from Tuesday 8 September to Tuesday 15 December 2026": the first date has its year only when the last one's differs.</summary>
+    private static string DatesValue(IReadOnlyList<DateOnly> dates)
+    {
+        DateOnly first = dates[0], last = dates[^1];
+        string lastInFull = DateText.Invariant(last, "dddd d MMMM yyyy");
+        if (dates.Count == 1) return $"1, on {lastInFull}";
+        string firstInWords = DateText.Invariant(first, first.Year == last.Year ? "dddd d MMMM" : "dddd d MMMM yyyy");
+        return $"{dates.Count}, from {firstInWords} to {lastInFull}";
+    }
+
+    /// <summary>"12 dates remembered on 1 September 2026, from timetable.csv", the day left out when it is not known.</summary>
+    private static string ReplacesValue(TimetableMemory replacing)
+    {
+        string dates = replacing.Dates.Count == 1 ? "1 date" : $"{replacing.Dates.Count} dates";
+        string day = replacing.Recorded == default ? "" : $" on {DateText.Invariant(replacing.Recorded, "d MMMM yyyy")}";
+        return $"{dates} remembered{day}, from {replacing.Source}";
+    }
+
+    /// <summary>Said in place of the rows when the same dates from the same place are already remembered.</summary>
+    public static string AlreadyRecorded(int count, Course course, int section) =>
+        AssistWording.ClassDatesAlreadyRecorded(count, course.Code, section.ToString(), course.Configuration.ClassNoun);
 }

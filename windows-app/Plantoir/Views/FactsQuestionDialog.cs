@@ -97,7 +97,7 @@ public static class FactsQuestionDialog
     }
 
     /// <summary>The facts: the label's column is as wide as its longest label, and each value wraps in its own.</summary>
-    private static Border TheFacts(IReadOnlyList<FactsQuestionRow> rows, string identifier)
+    internal static Border TheFacts(IReadOnlyList<FactsQuestionRow> rows, string identifier)
     {
         var table = new Grid { ColumnSpacing = 12, RowSpacing = 7 };
         table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

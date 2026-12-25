@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
 
@@ -160,6 +161,101 @@ public class ScheduleRulesContractTests
         Assert.Contains("Text = SectionScheduleSource.FileCaption,", dialog);
         Assert.DoesNotContain("GetStringAsync", dialog);   // it throws away a refusal's page
         Assert.Contains("throw new AssistRefusal(SectionScheduleSource.CouldNotFetch(error));", dialog);
+    }
+
+    /// <summary>What a teacher checks before the dates are remembered (rulings 222.12 and 223.19), every case.</summary>
+    [Fact]
+    public void TheRowsBeforeRememberingAreTheContracts()
+    {
+        static List<DateOnly> Days(JsonNode? written) =>
+            written!.AsArray().Select(day => DateOnly.ParseExact(day!.ToString(), DateText.IsoDay, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+
+        var cases = ContractLoader.LoadJson("schedule-rules.json")["rowsBeforeRemembering"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 10);
+        foreach (var one in cases)
+        {
+            TimetableMemory? replacing = one!["replacing"] is not { } old ? null : new TimetableMemory
+            {
+                Dates = Days(old["dates"]),
+                Source = old["source"]!.ToString(),
+                Recorded = old["recorded"] is { } day
+                    ? DateOnly.ParseExact(day.ToString(), DateText.IsoDay, System.Globalization.CultureInfo.InvariantCulture)
+                    : default,
+            };
+            var expected = new List<FactsQuestionRow>();
+            if (one["expectRows"] is { } rows)
+                foreach (var row in rows.AsArray()) expected.Add(new(row!["label"]!.ToString(), row["value"]!.ToString()));
+            Assert.Equal(expected, ClassDatesDialogWords.Rows(Days(one["dates"]), one["source"]!.ToString(), replacing));
+        }
+    }
+
+    /// <summary>The contract's own <c>labels</c>, <c>values</c> and <c>days</c> make the rows its cases expect, so none of them can say something else.</summary>
+    [Fact]
+    public void TheRowsFormsMakeTheRowsOfTheCases()
+    {
+        var section = ContractLoader.LoadJson("schedule-rules.json")["rowsBeforeRemembering"]!;
+        string Label(string key) => section["labels"]![key]!.ToString();
+        // Each form of a day is an example in September 2026.
+        string Written(string iso, string form)
+        {
+            var day = DateOnly.ParseExact(iso, DateText.IsoDay, System.Globalization.CultureInfo.InvariantCulture);
+            string dayAndMonth = DateText.Invariant(day, "d MMMM");
+            return section["days"]![form]!.ToString().Replace("Tuesday", DateText.Invariant(day, "dddd"))
+                .Replace("8 September", dayAndMonth).Replace("1 September", dayAndMonth).Replace("2026", DateText.Invariant(day, "yyyy"));
+        }
+
+        var used = new HashSet<string>();
+        string Value(string key) { used.Add(key); return section["values"]![key]!.ToString(); }
+        foreach (var one in section["cases"]!.AsArray())
+        {
+            if (one!["expectRows"] is not { } expected) continue;
+            var dates = one["dates"]!.AsArray().Select(day => day!.ToString()).ToList();
+            string form = dates.Count == 1 ? "oneDate" : dates[0][..4] == dates[^1][..4] ? "datesInOneYear" : "datesInTwoYears";
+            var made = new List<FactsQuestionRow>
+            {
+                new(Label("dates"), Value(form).Replace("{count}", dates.Count.ToString())
+                    .Replace("{firstWithoutItsYear}", Written(dates[0], "withoutItsYear"))
+                    .Replace("{first}", Written(dates[0], "withItsYear")).Replace("{last}", Written(dates[^1], "withItsYear"))),
+                new(Label("from"), one["source"]!.ToString()),
+            };
+            if (one["replacing"] is { } old)
+            {
+                int count = old["dates"]!.AsArray().Count;
+                string? recorded = old["recorded"]?.ToString();
+                string words = Value(count == 1 ? (recorded is null ? "replacesOneWithNoDay" : "replacesNamingOne")
+                                                : (recorded is null ? "replacesWithNoDay" : "replaces"));
+                words = words.Replace("{count}", count.ToString()).Replace("{source}", old["source"]!.ToString());
+                if (recorded is not null) words = words.Replace("{recorded}", Written(recorded, "recorded"));
+                made.Add(new(Label("replaces"), words));
+            }
+            Assert.Equal(expected.AsArray().Select(row => new FactsQuestionRow(row!["label"]!.ToString(), row["value"]!.ToString())), made);
+        }
+        Assert.Equal(section["values"]!.AsObject().Select(form => form.Key).Order(), used.Order());   // no form that no case uses
+    }
+
+    /// <summary>
+    /// The dialog's half, by its source: the rows, or one sentence, never the
+    /// two together, and the rows follow the source box. The part that scrolls
+    /// holds both, so a long list of refused lines leaves the buttons on screen.
+    /// </summary>
+    [Fact]
+    public void TheClassDatesDialogShowsItsPlanInRows()
+    {
+        string dialog = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionScheduleDialog.cs")).Replace("\r\n", "\n");
+        Assert.Contains("_planRows.Children.Add(FactsQuestionDialog.TheFacts(rows, \"sectionSchedulePlan\"));", dialog);
+        Assert.Contains("_sourceBox.TextChanged += (_, _) => ShowThePlan();", dialog);
+        // The buttons follow the source box too: Remember These Dates is greyed when nothing would change.
+        Assert.Contains("        if (_parsedDates is not { Count: > 0 } dates) return;\n        RefreshButtons();\n", dialog);
+        Assert.Contains("ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing).Count == 0;", dialog);
+        Assert.DoesNotContain("AssistWording.ClassDatesToRemember", dialog);
+        Assert.DoesNotContain("AssistWording.ClassDatesCameFrom", dialog);
+        Assert.DoesNotContain("AssistWording.ClassDatesReplace", dialog);
+        // Every sentence goes through Say, which takes the rows away.
+        Assert.Equal(2, dialog.Split("_statusBlock.Text = ").Length);
+        Assert.Contains("        _planRows.Children.Clear();\n        _planRows.Visibility = Visibility.Collapsed;\n        _statusBlock.Text = words;", dialog);
+        Assert.Contains("answer.Children.Add(_statusBlock);\n        answer.Children.Add(_planRows);\n", dialog);
+        Assert.Contains("new ScrollViewer { Content = answer, MaxHeight = MostOfAnAnswer };", dialog);
     }
 
     private static void WithAFile(string name, string holding, Action<string> check)

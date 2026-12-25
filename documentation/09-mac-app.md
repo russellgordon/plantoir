@@ -8201,9 +8201,13 @@ itself has a `classDates…` key with its `…ForAMeeting` twin
 `SectionScheduleSheet.sentence(for:noun:)`, which asks
 `SectionTimetableStore.Problem` or `SectionScheduleSource.Problem` for
 `sentence(noun:)`; their `errorDescription`, which every tool result the model
-reads is built from, stays the class form, as #267 requires. The proposal is
-`RememberTimetablePlan.description(noun:)` on the sheet and `.description`
-(class) in tool results. The trail line when remembered dates are set aside
+reads is built from, stays the class form, as #267 requires. The sheet's second
+step is `RememberTimetablePlan.rowsToCheck`, rows that name no class
+(`schedule-rules.json`, `rowsBeforeRemembering`; rulings 222.12 and 223.19), or
+`alreadyRecorded(noun:)` when nothing would change, with Remember These Dates
+greyed. An assistant's plan keeps
+its sentences: `description(noun:)` on its card and `.description` (class) in
+tool results. The trail line when remembered dates are set aside
 is said in the course's noun by the reader, which holds the course; the
 missing-course line knows a club by its code (`ClubCodeRule`), since the
 course's settings are gone. `ClubNounTests.testTheClassDatesSheetSaysMeetingInAClub`
