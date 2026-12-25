@@ -275,8 +275,8 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
 
     // MARK: - Tests: after a button (ruling 223.9)
 
-    /// Either button, in the alert: the version kept is said once, and OK
-    /// closes the sheet.
+    /// Either button of the table: the version kept is said once, never the
+    /// table again, and OK closes the sheet.
     func testAButtonSaysWhichVersionWasKept() async throws {
         for button in ["Put Everything Back", "Finish"] {
             let closed: Closed = Closed()
@@ -287,8 +287,15 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
             openTheDoor()
             let (model, host): (SectionVerbSheetModel, SheetHost) = aSheet(on: made, closed: closed)
             model.show(finished: outcome)
-            let first: NSWindow = try await theAlert(of: host, default: "Finish")
-            press(button, in: first)
+            // The three buttons are the table's own (ruling 224.1).
+            let left: ChangeLeftPartWay = try XCTUnwrap(model.leftPartWay, "no table")
+            let hasNothingToSay: Bool = await model.settle(left, button == "Finish" ? .everythingMade : .everythingBack)
+            XCTAssertFalse(hasNothingToSay, button)
+            // It has worked, so "Only some of Unit 1" is over, though the
+            // change handed back still has its page rows.
+            XCTAssertTrue(left.isSaidInATable)
+            XCTAssertNil(model.leftPartWay, "the table again, though nothing is left part way")
+            XCTAssertFalse(model.waitsForAnAnswer, button)
             let second: NSWindow = try await theAlert(of: host, default: "OK")
             XCTAssertEqual(StoppedChangeAlertTests.keys(in: second), ["OK": "\r", "Show in Finder": ""], button)
             let words: String = StoppedChangeAlertTests.words(in: second).joined(separator: "|")
@@ -301,6 +308,7 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
             XCTAssertTrue(isClosed, button)
             XCTAssertEqual(closed.times, 1, button)
             XCTAssertNil(host.sheet?.attachedSheet, "said twice")
+            XCTAssertNil(banner(of: made), button)
             XCTAssertEqual(try isPublished("Unit 1, Day 3", in: made), button == "Finish")
         }
     }
@@ -330,6 +338,137 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
         XCTAssertEqual(said.filesToShow.count, 1)
         XCTAssertEqual(said.filesToShow.first?.lastPathComponent, "Unit 1, Day 1 (kept by Undo).md")
         XCTAssertNil(banner(of: made))
+    }
+
+    // MARK: - Tests: closed by something other than a button (ruling 223.9)
+
+    /// Not Now, then another window opens the working folder, which settles
+    /// the step: the version has its name at once, Plantoir's own try leaves
+    /// the telling to the banner's button, and the button tells it, once.
+    func testAnotherWindowOpeningTheFolderKeepsTheVersionInSight() async throws {
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer {
+            UndoMaintainers.forget("sectionFrontPage")
+        }
+        for wish in [UndoSettleWish.everythingBack, .everythingMade] {
+            let (made, left): (AssistFixture.Made, ChangeLeftPartWay) = try await aUnitAnotherProgramWroteInto()
+            let root: URL = made.root
+            ChangesLeftPartWay.shared.notNow(left)
+            let settled: Int = await UndoRecovery.recoverAndRederive(
+                UndoJournalLocation.theOneListOfATest(), resolveRoot: { (_: UndoWorkingFolder) in root },
+                settlingStepsLeftHere: true
+            )
+            XCTAssertEqual(settled, 1)
+            try theVersionIsInSight(in: made)
+            try await theBannerTellsItOnce(wish, in: made)
+        }
+    }
+
+    /// The unit is published again while the banner stands, which closes the
+    /// first change; so does asking again for the page it had done alone.
+    func testPublishedAgainKeepsTheVersionInSight() async throws {
+        for pages in [["Unit 1"], ["Unit 1, Day 1"]] {
+            for wish in [UndoSettleWish.everythingBack, .everythingMade] {
+                let (made, left): (AssistFixture.Made, ChangeLeftPartWay) = try await aUnitAnotherProgramWroteInto()
+                ChangesLeftPartWay.shared.notNow(left)
+                _ = await change(pages, publishes: true, on: made)
+                try theVersionIsInSight(in: made)
+                try await theBannerTellsItOnce(wish, in: made)
+                XCTAssertTrue(try isPublished("Unit 1, Day 1", in: made), "the later change was taken back")
+                XCTAssertEqual(
+                    try isPublished("Unit 1, Day 3", in: made), pages == ["Unit 1"] || wish == .everythingMade
+                )
+            }
+        }
+    }
+
+    /// Only some of the unit is published again: the version beside that page
+    /// is in sight at once, and the rest waits for a button.
+    func testSomeOfItPublishedAgainStillWaitsForTheButton() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu, days: [1, 2, 3], published: false)
+        race(into: "Unit 1, Day 2.md")
+        let outcome: AssistToolOutcome = await change(["Unit 1"], publishes: true, on: made)
+        openTheDoor()
+        let left: ChangeLeftPartWay = try XCTUnwrap(outcome.leftPartWay, outcome.detail)
+        ChangesLeftPartWay.shared.notNow(left)
+        _ = await change(["Unit 1, Day 2"], publishes: true, on: made)
+        let silently: [UndoKeptVersion]? = await left.left.settleOffTheMainActor(.everythingBack, silently: true)
+        XCTAssertNil(silently, "Plantoir's own try spoke for the button")
+        let standing: ChangeLeftPartWay = try XCTUnwrap(banner(of: made))
+        let after: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(standing)
+        XCTAssertEqual(
+            after?.anotherProgramsVersion?.title, "Another program changed “Unit 1, Day 2” at the same moment."
+        )
+        try noHiddenFileIsLeft(in: made)
+        XCTAssertTrue(try isPublished("Unit 1, Day 2", in: made))
+        XCTAssertFalse(try isPublished("Unit 1, Day 1", in: made))
+    }
+
+    /// A page changed by hand meanwhile stops the put-back, and the step is
+    /// closed for it: the version beside the other page is in sight as well.
+    func testAStepClosedForAPageInTheWayKeepsTheVersionInSight() async throws {
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer {
+            UndoMaintainers.forget("sectionFrontPage")
+        }
+        let (made, left): (AssistFixture.Made, ChangeLeftPartWay) = try await aUnitAnotherProgramWroteInto()
+        let root: URL = made.root
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "later", body: "Day 2, by hand.", in: made.course)
+        ChangesLeftPartWay.shared.notNow(left)
+        _ = await UndoRecovery.recoverAndRederive(
+            UndoJournalLocation.theOneListOfATest(), resolveRoot: { (_: UndoWorkingFolder) in root },
+            settlingStepsLeftHere: true
+        )
+        XCTAssertTrue(try UndoJournalLocation.theOneListOfATest().read().inFlight.isEmpty)
+        try theVersionIsInSight(in: made)
+        try await theBannerTellsItOnce(.everythingBack, in: made)
+    }
+
+    /// What Plantoir itself kept is not another program's: nothing is said of
+    /// a drive that went, whoever closes the step.
+    func testADriveThatWentIsNotSaidAsAnotherProgram() async throws {
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer {
+            UndoMaintainers.forget("sectionFrontPage")
+        }
+        let made: AssistFixture.Made = try aSection(surface: .menu, days: [1], published: false)
+        let root: URL = made.root
+        theDriveGoes()
+        let outcome: AssistToolOutcome = await change(["Unit 1, Day 1"], publishes: true, on: made)
+        let left: ChangeLeftPartWay = try XCTUnwrap(outcome.leftPartWay, outcome.detail)
+        try theDriveIsBack(in: made)
+        ChangesLeftPartWay.shared.notNow(left)
+        _ = await UndoRecovery.recoverAndRederive(
+            UndoJournalLocation.theOneListOfATest(), resolveRoot: { (_: UndoWorkingFolder) in root },
+            settlingStepsLeftHere: true
+        )
+        try noHiddenFileIsLeft(in: made)
+        XCTAssertFalse(try names(in: made).contains("Unit 1, Day 1 (kept by Undo).md"))
+        let after: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        XCTAssertNil(after)
+    }
+
+    // MARK: - Tests: the banner's own alert
+
+    /// The banner has gone by the time there is something to say, so the
+    /// alert comes up from a stack with nothing in it.
+    func testTheAlertOfABannerThatHasGone() async throws {
+        let state: BannerState = BannerState()
+        let host: SheetHost = SheetHost(BannerLikeTheSections(state: state))
+        hosts.append(host)
+        await host.settle()
+        state.hasBanner = false
+        await host.settle()
+        let page: URL = URL(fileURLWithPath: "/x/Unit 1, Day 1 (kept by Undo).md")
+        state.stopped = StoppedChange(AnotherProgramChangedAPage(
+            moment: .afterAButton, page: "Unit 1, Day 1", pageURL: page, versionsKept: [page]
+        ))
+        let alert: NSWindow = try await theAlert(of: host, default: "OK")
+        let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
+        XCTAssertTrue(words.contains(AnotherProgramChangedAPageTests.keptRow), words)
+        press("OK", in: alert)
+        let isLetGo: Bool = await until { return state.stopped == nil }
+        XCTAssertTrue(isLetGo)
     }
 
     /// Both buttons of the banner say it: read from the view's own source.
@@ -379,6 +518,40 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// Unit 1 published, another program saving Day 1 as it went in: only
+    /// Day 1 is done, with the other program's version hidden beside it.
+    private func aUnitAnotherProgramWroteInto() async throws -> (AssistFixture.Made, ChangeLeftPartWay) {
+        let made: AssistFixture.Made = try aSection(surface: .menu, days: [1, 2, 3], published: false)
+        race(into: "Unit 1, Day 1.md")
+        let outcome: AssistToolOutcome = await change(["Unit 1"], publishes: true, on: made)
+        openTheDoor()
+        return (made, try XCTUnwrap(outcome.leftPartWay, outcome.detail))
+    }
+
+    private func theVersionIsInSight(in made: AssistFixture.Made) throws {
+        XCTAssertTrue(
+            try names(in: made).contains("Unit 1, Day 1 (kept by Undo).md"),
+            "the other program's version is only in a hidden file"
+        )
+        try noHiddenFileIsLeft(in: made)
+        XCTAssertTrue(try text(of: "Unit 1, Day 1 (kept by Undo)", in: made).contains("Edited in Obsidian"))
+    }
+
+    /// Plantoir's own try leaves the banner standing; the button tells it.
+    private func theBannerTellsItOnce(_ wish: UndoSettleWish, in made: AssistFixture.Made) async throws {
+        let standing: ChangeLeftPartWay = try XCTUnwrap(banner(of: made), "the banner went with nothing said")
+        let silently: [UndoKeptVersion]? = await standing.left.settleOffTheMainActor(.everythingBack, silently: true)
+        XCTAssertNil(silently, "Plantoir's own try let the change go with nothing said")
+        let after: ChangeLeftPartWay? = wish == .everythingMade
+            ? await ChangesLeftPartWay.shared.finish(standing) : await ChangesLeftPartWay.shared.putEverythingBack(standing)
+        let said: AnotherProgramChangedAPage = try XCTUnwrap(after?.anotherProgramsVersion, "the button says nothing")
+        XCTAssertEqual(said.title, "Another program changed “Unit 1, Day 1” at the same moment.")
+        XCTAssertEqual(said.filesToShow.first?.lastPathComponent, "Unit 1, Day 1 (kept by Undo).md")
+        XCTAssertNil(banner(of: made))
+        let again: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(standing)
+        XCTAssertNil(again?.anotherProgramsVersion, "said twice")
+    }
 
     private func rules() throws -> [String: Any] {
         let saves: [String: Any] = try XCTUnwrap(UndoContractReplay.undoBlock()["savesOfSeveralPages"] as? [String: Any])
@@ -537,5 +710,42 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(20))
         }
         return condition()
+    }
+}
+
+/// What the section's page holds for its banner's alert.
+@Observable
+@MainActor
+private final class BannerState {
+
+    // MARK: - Stored properties
+
+    var hasBanner: Bool = true
+    var stopped: StoppedChange?
+}
+
+/// The banner's stack with its alert, arranged as `changeLeftPartWayNotice`.
+private struct BannerLikeTheSections: View {
+
+    // MARK: - Stored properties
+
+    var state: BannerState
+
+    // MARK: - Body
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                if state.hasBanner {
+                    Text("The banner")
+                }
+            }
+            .stoppedChangeAlert(state.stopped, leave: {
+                state.stopped = nil
+            }, tryAgain: {
+            })
+            Text("The section")
+                .frame(width: 400, height: 300)
+        }
     }
 }

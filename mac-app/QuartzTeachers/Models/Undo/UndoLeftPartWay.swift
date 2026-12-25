@@ -16,6 +16,112 @@ nonisolated struct UndoKeptVersion: Equatable, Sendable {
     let kept: URL
 }
 
+/// Another program's version of a page, never left in a hidden file once the
+/// step beside it is closed (#1068, ruling 223.9): whatever closes the step,
+/// a button, a recovery or a later change, gives it its visible name here.
+/// Those of a step this process left part way are held until a button tells
+/// the teacher of them, once; Plantoir's own try leaves them for it.
+nonisolated enum UndoVersionsKept {
+
+    // MARK: - Stored properties
+
+    /// By step (`UndoStepsLeftHere.key`): named, and not yet told.
+    private static let untold: Mutex<[String: [UndoKeptVersion]]> = Mutex([:])
+
+    // MARK: - Functions
+
+    /// Inside the list's lock, once the step is closed and tidied: names each
+    /// version beside a page of `step`. Not one: a copy of its page, content
+    /// the list holds or recorded, and what Plantoir itself read or wrote
+    /// there. The pages of `inTheWay` were changed by hand since, so what is
+    /// kept beside them is the teacher's own (`keepPagesWhosePlaceIsTaken`).
+    static func nameEach(of step: UndoStep, inTheWay: [String] = [], root: URL, journal: UndoJournal) {
+        let hidden: [String] = UndoRecovery.keptOriginalsLeft(of: step, root: root)
+        if hidden.isEmpty {
+            return
+        }
+        let key: String = UndoStepsLeftHere.key(step.seq, in: journal)
+        let recorded: [String] = UndoRecovery.keptOriginalsOfWhatWasRecorded(hidden, of: step, root: root)
+        let listHolds: (URL, URL) -> Bool = UndoRecovery.listHolds(step, root: root, from: journal)
+        var versions: [UndoKeptVersion] = []
+        for path in pages(of: step) where !inTheWay.contains(path) {
+            let page: URL = UndoPlacePath.url(root: root, relative: path)
+            for kept in UndoRecovery.keptOriginalFiles(of: step, beside: page) {
+                guard case .file(let data) = UndoItem.read(at: kept) else {
+                    continue
+                }
+                if recorded.contains(UndoPlacePath.lastPart(of: kept.path))
+                    || UndoSwap.isACopyOfItsPlace(kept, place: page) || listHolds(kept, page)
+                    || UndoLeftPartWay.isPlantoirsOwn(data, ofPageAt: path, step: key) {
+                    continue
+                }
+                if let version = name(kept, beside: page, relativePath: path, of: step, root: root) {
+                    versions.append(version)
+                }
+            }
+        }
+        if UndoStepsLeftHere.holds(step.seq, in: journal) {
+            hold(versions, step: key)
+        }
+    }
+
+    /// Gives one hidden file the first visible name beside its page that
+    /// nothing holds. Nil when it could not be renamed.
+    static func name(_ kept: URL, beside page: URL, relativePath: String, of step: UndoStep, root: URL) -> UndoKeptVersion? {
+        var visibleURL: URL? = nil
+        let isNamed: Bool = UndoSwap.renameToAVisibleName(
+            kept, place: page, isAPage: relativePath.hasSuffix(".md"), tellingFirst: { (candidate: URL) in
+                visibleURL = candidate
+                UndoTrailHook.keptAPageLine?(
+                    step.course ?? "", step.section, relativePath, UndoRecovery.insideTheFolder(candidate, root: root)
+                )
+            }
+        )
+        guard isNamed, let visibleURL else {
+            return nil
+        }
+        return UndoKeptVersion(
+            page: SaveThatStopped.pageName(atPath: relativePath),
+            relativePath: relativePath, fileURL: page, kept: visibleURL
+        )
+    }
+
+    /// Keeps them for the next button.
+    static func hold(_ versions: [UndoKeptVersion], step key: String) {
+        if versions.isEmpty {
+            return
+        }
+        untold.withLock { (held: inout [String: [UndoKeptVersion]]) -> Void in
+            held[key] = (held[key] ?? []) + versions
+        }
+    }
+
+    static func holdsAny(ofStep key: String) -> Bool {
+        return untold.withLock { (held: inout [String: [UndoKeptVersion]]) -> Bool in
+            return held[key] != nil
+        }
+    }
+
+    /// Those held, for a button to tell: they are held no more.
+    static func take(ofStep key: String) -> [UndoKeptVersion] {
+        return untold.withLock { (held: inout [String: [UndoKeptVersion]]) -> [UndoKeptVersion] in
+            return held.removeValue(forKey: key) ?? []
+        }
+    }
+
+    /// The pages the step itself changes: not one it keeps true by a rule,
+    /// and no file that is not a page.
+    private static func pages(of step: UndoStep) -> [String] {
+        var paths: [String] = []
+        for op in step.ops where op.knownKind != .recompute {
+            for path in op.pathsNamed where path.hasSuffix(".md") && !paths.contains(path) {
+                paths.append(path)
+            }
+        }
+        return paths
+    }
+}
+
 /// How a step that changed one page alone went in while another program saved
 /// that page (`whenAnotherProgramChangedAPage.onePageAlone`): the page holds
 /// what the step wrote, and the step is on the Undo list.
@@ -168,15 +274,19 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
     /// to see, when the step is settled, by this or by anything else since;
     /// nil when it stands as it did and can be tried again. `silently` leaves
     /// it so while such a version is there, since nobody would be told of it
-    /// (`mayPutBackSilently`). Waits for the list's lock, so never on the
-    /// main actor.
+    /// (`mayPutBackSilently`), and answers nil when the step is closed with
+    /// one still to be told: the banner's button tells it. Waits for the
+    /// list's lock, so never on the main actor.
     func settle(_ wish: UndoSettleWish, silently: Bool = false) -> [UndoKeptVersion]? {
         do {
             return try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer -> [UndoKeptVersion]? in
                 UndoLaterChange.setAsideWhatLaterStepsWrote(writer, resolveRoot: UndoReach.root)
+                if silently && UndoVersionsKept.holdsAny(ofStep: key) {
+                    return nil
+                }
                 guard let record = UndoStoppedStep.inFlightRecord(seq, writer) else {
                     UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
-                    return []
+                    return UndoVersionsKept.take(ofStep: key)
                 }
                 if UndoLaterChange.isUnderWay(over: record, writer) {
                     return nil
@@ -200,7 +310,14 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
                     return nil
                 }
                 UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
-                return nameWhatAnotherProgramWrote(record.step, folder: folder)
+                let versions: [UndoKeptVersion] = UndoVersionsKept.take(ofStep: key)
+                    + nameWhatIsStillHidden(record.step, folder: folder)
+                if silently && !versions.isEmpty {
+                    // It wrote again during this very try.
+                    UndoVersionsKept.hold(versions, step: key)
+                    return nil
+                }
+                return versions
             }
         } catch {
             return nil
@@ -211,7 +328,11 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
     /// after every recovery.
     @concurrent
     func settleOffTheMainActor(_ wish: UndoSettleWish, silently: Bool = false) async -> [UndoKeptVersion]? {
-        guard let kept = settle(wish, silently: silently) else {
+        let wasHeldAlready: Bool = UndoVersionsKept.holdsAny(ofStep: key)
+        let kept: [UndoKeptVersion]? = settle(wish, silently: silently)
+        // Closed silently, with a version still to be told, is closed too.
+        let isClosedAndUntold: Bool = !wasHeldAlready && UndoVersionsKept.holdsAny(ofStep: key)
+        guard kept != nil || isClosedAndUntold else {
             return nil
         }
         await UndoMaintainers.rederive(stepNumbered: seq, in: journal, resolveRoot: UndoReach.root)
@@ -258,27 +379,18 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
         return false
     }
 
-    /// Another program's version of a page, still hidden beside it once the
-    /// step is settled, gets a name the teacher can see.
-    private func nameWhatAnotherProgramWrote(_ step: UndoStep, folder: URL) -> [UndoKeptVersion] {
+    /// What is still hidden beside the step's files once a button has settled
+    /// it (`UndoVersionsKept.nameEach` has named the pages' versions): a file
+    /// that is no page, say. It gets a name the teacher can see too.
+    private func nameWhatIsStillHidden(_ step: UndoStep, folder: URL) -> [UndoKeptVersion] {
         var versions: [UndoKeptVersion] = []
         for change in changes {
             let page: URL = UndoPlacePath.url(root: folder, relative: change.relativePath)
             for kept in UndoRecovery.keptOriginalFiles(of: step, beside: page) {
-                var visibleURL: URL? = nil
-                let isNamed: Bool = UndoSwap.renameToAVisibleName(
-                    kept, place: page, isAPage: change.relativePath.hasSuffix(".md"), tellingFirst: { (candidate: URL) in
-                        visibleURL = candidate
-                        UndoTrailHook.keptAPageLine?(
-                            course, section, change.relativePath, UndoRecovery.insideTheFolder(candidate, root: folder)
-                        )
-                    }
-                )
-                if isNamed, let visibleURL {
-                    versions.append(UndoKeptVersion(
-                        page: SaveThatStopped.pageName(atPath: change.relativePath),
-                        relativePath: change.relativePath, fileURL: page, kept: visibleURL
-                    ))
+                if let version = UndoVersionsKept.name(
+                    kept, beside: page, relativePath: change.relativePath, of: step, root: folder
+                ) {
+                    versions.append(version)
                 }
             }
         }
@@ -337,6 +449,23 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
         let wanted: String = place(course: course, section: section, root: root)
         return left.withLock { (held: inout [String: UndoLeftPartWay]) -> UndoLeftPartWay? in
             return held[wanted]
+        }
+    }
+
+    /// Whether `data` is what the page held before the step numbered so, or
+    /// what the step wrote there: Plantoir's own copy, never another
+    /// program's version. False for a step of another process, whose content
+    /// this one never read.
+    static func isPlantoirsOwn(_ data: Data, ofPageAt path: String, step key: String) -> Bool {
+        return left.withLock { (held: inout [String: UndoLeftPartWay]) -> Bool in
+            for (_, change) in held where change.key == key {
+                for file in change.changes where file.relativePath == path {
+                    if data == file.before || data == file.after {
+                        return true
+                    }
+                }
+            }
+            return false
         }
     }
 

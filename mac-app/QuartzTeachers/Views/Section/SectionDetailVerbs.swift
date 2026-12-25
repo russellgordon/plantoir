@@ -51,7 +51,7 @@ extension SectionDetailView {
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
         return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
-            || deployRefusal != nil || folderNotOpened != nil || workspace.sheetIsUp
+            || deployRefusal != nil || folderNotOpened != nil || anotherProgramsChange != nil || workspace.sheetIsUp
     }
 
     // MARK: - Running a function

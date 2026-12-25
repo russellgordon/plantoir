@@ -55,6 +55,9 @@ extension SectionDetailView {
         }
         .stoppedChangeAlert(anotherProgramsChange, leave: {
             anotherProgramsChange = nil
+            // What waited for this alert to go (`showAnythingWaiting`).
+            showAnythingWaiting()
+            showAVerbResultIfWaiting()
         }, tryAgain: {
         })
     }

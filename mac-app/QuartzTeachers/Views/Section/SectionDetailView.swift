@@ -1354,7 +1354,7 @@ struct SectionDetailView: View {
         // Waits while the Coverage tab shows (#793), and is asked again when
         // the teacher leaves it.
         if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil
-            || folderNotOpened != nil {
+            || folderNotOpened != nil || anotherProgramsChange != nil {
             return
         }
         if let waiting = pendingRepairOutcome {
