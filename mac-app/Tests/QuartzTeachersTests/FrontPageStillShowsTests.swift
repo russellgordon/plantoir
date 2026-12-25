@@ -1151,6 +1151,44 @@ final class FrontPageStillShowsTests: XCTestCase {
         XCTAssertNil(quiet.stoppedChange)
     }
 
+    /// The trail says that nothing was changed only when nothing was: not
+    /// where Get Ready asked for again changed the front page.
+    func testTheTrailDoesNotSayNothingWasChangedWhenTheFrontPageWas() async throws {
+        for surface in [AssistToolRunner.Surface.local, .mcp] {
+            let made: AssistFixture.Made = try aYearToGetReady(surface: surface)
+            try lock(frontPage(of: made.course))
+            let source: String = surface == .mcp ? "mcp" : "assistant"
+            let line: String = ActivityTrail.startOfYearNotDoneLine(source: source, reason: "nothingToDo")
+            var linesExpected: Int = 0
+            for step in ["made ready", "still refused", "changed", "nothing left"] {
+                if step == "changed" {
+                    try unlock(frontPage(of: made.course))
+                }
+                let planned: AssistToolOutcome = await AssistFixture.run(
+                    "plan_prepare_for_start_of_year", with: [:], on: made.runner
+                )
+                var code: String = StartOfYearPlanner.planCode(in: planned.detail) ?? ""
+                if code.isEmpty {
+                    guard case .success(let plan) = StartOfYearPlanner.plan(
+                        forSection: 1, in: made.course, workspaceURL: made.root, today: made.runner.today,
+                        scheduledDeploy: nil
+                    ) else {
+                        return XCTFail("\(surface) \(step): no plan")
+                    }
+                    code = plan.fingerprint
+                }
+                _ = await AssistFixture.run("prepare_for_start_of_year", with: ["planCode": code], on: made.runner)
+                if step == "still refused" || step == "nothing left" {
+                    linesExpected += 1
+                }
+                let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+                XCTAssertEqual(
+                    trail.components(separatedBy: line).count - 1, linesExpected, "\(surface) \(step): \(trail)"
+                )
+            }
+        }
+    }
+
     /// From an assistant: under the answer; asked again, its plan carries a
     /// code, and the front page is tried before "nothing to do".
     func testAnAssistantsGetReadyAskedAgainTriesTheFrontPage() async throws {
@@ -1169,9 +1207,9 @@ final class FrontPageStillShowsTests: XCTestCase {
 
             let plan: AssistToolOutcome = await AssistFixture.run("plan_prepare_for_start_of_year", with: [:], on: made.runner)
             XCTAssertTrue(plan.isPlan, "\(surface): \(plan.summary)")
-            XCTAssertTrue(
-                plan.forTheCard.hasPrefix(try wouldShow("Unit 1, Day 1", insteadOf: "Unit 1, Day 3") + "\n\n"),
-                "\(surface): \(plan.forTheCard)"
+            XCTAssertEqual(
+                plan.forTheCard, try wouldShow("Unit 1, Day 1", insteadOf: "Unit 1, Day 3"),
+                "\(surface): the teacher's card is the sentence alone"
             )
             let secondCode: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: plan.detail), "\(surface): no code")
             let again: AssistToolOutcome = await AssistFixture.run(
