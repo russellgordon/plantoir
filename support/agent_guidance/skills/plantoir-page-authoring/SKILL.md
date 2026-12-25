@@ -404,16 +404,37 @@ ticked on each page of the course - for their eyes only.
 **What the student sees.** One My Progress page per section, listed in the
 sidebar directly after the class folder (All Classes in a course), so second
 on most sites, and as the first bullet of Key Links. The page itself shows
-no date. It lists every page that has success criteria, each row reading
+no date beside a page or a class. It lists every page that has success criteria, each row reading
 done / total ("2 / 5") with a link back to the page, so a student ticks
 boxes only on the page itself, with the lesson in view - My Progress has no
 boxes of its own. Rows are grouped by the class page that first linked
-each page (the earliest class that links it directly), one closed table per
+each page (the earliest class that links it directly), one table per
 unit with totals at the top; pages no class links directly (or only a
 hidden or undated class does) come last, under **Other pages**. The ticks live in the student's own browser - nothing is
 sent anywhere, and a different browser or device starts again. Until a
 student ticks something, each row counts only the items the teacher wrote
 already ticked (`[x]`): a page with none reads "0 / n".
+
+**Opening and closing.** On a first visit everything starts closed. A unit
+opens to its classes, a class to its pages, and a page to its items: each
+item's words with a mark that shows whether it is ticked, linked to its
+heading on the page. A sub-heading under the success-criteria heading is
+shown above its items. The browser remembers what the student left open.
+
+**Two menus** at the top show less of the page. The first is named with the
+course's own word for a unit ("Unit:") and opens on **All Units**; the
+second, "Dates:", opens on **All Dates** and offers **Last 7 Days**, **Last
+30 Days** and **Custom Dates**, which adds a From and a To box. The tables and
+every count follow the choice. A page goes by the date of the class it is
+listed under, so pages under Other pages show only with both menus on All.
+The choice is not remembered. A club has the dates menu alone, and a page
+with nothing but Other pages has neither.
+
+**On paper** the page prints as it stands on the screen, with the student's
+own ticks, in the light and the dark look alike. What is open prints open
+and a closed table prints closed, so a student who wants the items on paper
+opens them first. There is no Print button, and it needs no `printable:
+true`: the browser's own Print command does it.
 
 **My Progress appears only when there is something to show**: Plantoir adds
 the page, its sidebar entry and its Key Links bullet only once at least one
@@ -445,9 +466,11 @@ The slope of a line is $m = \frac{\Delta y}{\Delta x}$.
 - **The heading** is one of `Success criteria`, `Test of success` or `Tests
   of success`, at any level (`##`, `###`, ...). Capitals and a trailing
   colon or full stop do not matter (`### Tests of success:` counts). A
-  course can use its own list of headings instead - the
-  `success_criteria_headings` list in `courses/<CODE>/course_config.json`,
-  which REPLACES the three; if it is there, use one of its headings.
+  course can use its own list of headings instead, which REPLACES the
+  three: **Success criteria headings** in Plantoir's Course Settings, under
+  **My progress** (`success_criteria_headings` in
+  `courses/<CODE>/course_config.json`). If that list has any, use one of
+  them.
 - **The items** are task lines, `- [ ] I can ...`, each with words after
   the box, from that heading down to the next heading of the same or a
   higher level; a deeper heading stays inside it. The same words twice on
@@ -468,8 +491,9 @@ The slope of a line is $m = \frac{\Delta y}{\Delta x}$.
   counted), items under another heading, a page held back with
   `publish: false`, and every page of a section where My Progress is
   switched off (the page is then not built at all). That switch is
-  `include_my_progress` in `courses/<CODE>/course_config.json`, read the
-  same way as `include_curriculum_coverage`: `false` turns it off for every
+  **Include the My progress page** in Course Settings, which turns it on or
+  off for the whole course (`include_my_progress` in
+  `courses/<CODE>/course_config.json`), read the same way as `include_curriculum_coverage`: `false` turns it off for every
   section, or a map turns it off for one section - `{"sections": {"section2":
   false}}` (or `{"section2": false}`, or `{"default": false}` for every
   section the map does not name). No key, or a map that does not name the

@@ -20,11 +20,14 @@
 //   a link's preview. Drawn again from scratch, every level as remembered.
 // * A generation counter drops a fetch that comes back after the student has
 //   moved on, so a slow answer never draws onto another page.
+// * Two menus (#595) show less of the page: one unit, or the classes in a span
+//   of dates. They stay in place while what is under them is drawn again, and
+//   every visit starts from everything: the choice is not remembered.
 // * Drawn with the DOM only (textContent), never as HTML: a page's title is
 //   the teacher's words.
 
 import { siteRootFrom } from "../../plugins/transformers/taskRules"
-import { Manifest, ManifestPage, rollUp } from "../../plugins/emitters/progressRules"
+import { DateChoice, dateSpan, dayOf, keepChosen, Manifest, ManifestPage, rollUp, Span } from "../../plugins/emitters/progressRules"
 
 const HOLDER = "[data-plantoir-progress]"
 const PREVIEW = ".popover, .preview-container"
@@ -84,11 +87,23 @@ function rememberedOpen(root: string): Set<string> {
   return open
 }
 
-function rememberOpen(holder: HTMLElement, root: string) {
+// `everything`: whether the menus leave the whole page. When they do not, a
+// level that is not drawn keeps the place it had (#595).
+function rememberOpen(holder: HTMLElement, root: string, everything: boolean) {
+  const drawn = new Set<string>()
   const open: string[] = []
   for (const details of holder.querySelectorAll<HTMLDetailsElement>("details[data-level]")) {
+    const level = details.dataset.level ?? ""
+    drawn.add(level)
     if (details.open) {
-      open.push(details.dataset.level ?? "")
+      open.push(level)
+    }
+  }
+  if (!everything) {
+    for (const level of rememberedOpen(root)) {
+      if (!drawn.has(level)) {
+        open.push(level)
+      }
     }
   }
   try {
@@ -202,11 +217,127 @@ function rowsOf(root: string, pages: ManifestPage[], totals: { done: number; tot
   return rows
 }
 
+// ---- The two menus (#595) -----------------------------------------------------
+
+function choice(value: string, words: string): HTMLOptionElement {
+  const made = element("option", "", words) as HTMLOptionElement
+  made.value = value
+  return made
+}
+
+// A word and the menu or date box it names, side by side.
+function named(words: string, control: HTMLElement): HTMLElement {
+  const label = element("label", "plantoir-progress-choice")
+  label.append(element("span", "", words), control)
+  return label
+}
+
+// Today where the student is, as the class dates are written.
+function today(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, "0")
+  const day = String(now.getDate()).padStart(2, "0")
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+function dateBox(value: string): HTMLInputElement {
+  const box = element("input", "") as HTMLInputElement
+  box.type = "date"
+  box.value = value
+  return box
+}
+
+// The browser's own menus. `changed` is told what they now ask for.
+function menusOf(words: Record<string, string>, manifest: Manifest, changed: (unit: string, span: Span) => void): HTMLElement {
+  const menus = element("div", "plantoir-progress-menus")
+  const unitMenu = element("select", "") as HTMLSelectElement
+  unitMenu.append(choice("", words.allUnits ?? ""))
+  const days: string[] = []
+  for (const unit of manifest.units) {
+    unitMenu.append(choice(unit.label, unit.label))
+    for (const known of unit.classes) {
+      days.push(dayOf(known))
+    }
+  }
+  days.sort()
+  const datesMenu = element("select", "") as HTMLSelectElement
+  datesMenu.append(
+    choice("allDates", words.allDates ?? ""),
+    choice("last7Days", words.last7Days ?? ""),
+    choice("last30Days", words.last30Days ?? ""),
+    element("hr", ""),
+    choice("customDates", words.customDates ?? ""),
+  )
+  const from = dateBox(days[0] ?? "")
+  const to = dateBox(days[days.length - 1] ?? "")
+  const customDates = element("div", "plantoir-progress-custom-dates")
+  customDates.append(named(words.customFrom ?? "", from), named(words.customTo ?? "", to))
+
+  const choose = () => {
+    if (datesMenu.value !== "customDates") {
+      customDates.remove()
+    } else if (!customDates.isConnected) {
+      menus.append(customDates)
+    }
+    changed(unitMenu.value, dateSpan(datesMenu.value as DateChoice, today(), from.value, to.value))
+  }
+  for (const control of [unitMenu, datesMenu, from, to]) {
+    control.addEventListener("change", choose)
+  }
+  // A club has no units, so no word for the menu (myProgress.filter.words).
+  if ((words.unitMenu ?? "") !== "") {
+    menus.append(named(words.unitMenu, unitMenu))
+  }
+  menus.append(named(words.datesMenu ?? "", datesMenu))
+  return menus
+}
+
+function anythingTouched(manifest: Manifest, root: string): boolean {
+  const totals = { done: 0, total: 0, touched: 0 }
+  for (const unit of manifest.units) {
+    for (const known of unit.classes) {
+      rowsOf(root, known.pages, totals)
+    }
+  }
+  rowsOf(root, manifest.other.pages, totals)
+  return totals.touched > 0
+}
+
 function draw(holder: HTMLElement, manifest: Manifest, root: string) {
   const words = manifest.words ?? {}
-  const overall = { done: 0, total: 0, touched: 0 }
+  const intro = element("p", "plantoir-progress-intro", words.intro ?? "")
+  if (manifest.units.length === 0 && manifest.other.pages.length === 0) {
+    holder.replaceChildren(intro, element("p", "plantoir-progress-empty", words.nothingYet ?? ""))
+    return
+  }
+  const touched = anythingTouched(manifest, root)
+  const results = element("div", "plantoir-progress-results")
+  // The totals, or the sentence in their place, in ONE element that stays put
+  // while what is in it changes: a screen reader then says what a choice did
+  // to the counts, and does not read every table again.
+  const counts = element("div", "plantoir-progress-counts")
+  counts.setAttribute("role", "status")
+  const tables = element("div", "plantoir-progress-tables")
+  results.append(counts, tables)
+  const show = (unit: string, span: Span) => {
+    results.dataset.everything = unit === "" && span === null ? "yes" : "no"
+    drawResults(counts, tables, keepChosen(manifest, unit, span), root, touched)
+  }
+  holder.replaceChildren(intro)
+  // With no class on the page there is no unit and no date to choose.
+  if (manifest.units.length > 0) {
+    holder.append(menusOf(words, manifest, show))
+  }
+  holder.append(results)
+  show("", null)
+}
+
+// The totals and the tables, for the part of the page the menus leave.
+function drawResults(counts: HTMLElement, tables: HTMLElement, manifest: Manifest, root: string, touched: boolean) {
+  const words = manifest.words ?? {}
+  const overall = { done: 0, total: 0 }
   const sections: { label: string; done: number; total: number; groups: { label: string | null; rows: Row[] }[] }[] = []
-  for (const unit of manifest.units ?? []) {
+  for (const unit of manifest.units) {
     const totals = { done: 0, total: 0, touched: 0 }
     const groups: { label: string | null; rows: Row[] }[] = []
     for (const known of unit.classes) {
@@ -214,24 +345,21 @@ function draw(holder: HTMLElement, manifest: Manifest, root: string) {
     }
     overall.done += totals.done
     overall.total += totals.total
-    overall.touched += totals.touched
     sections.push({ label: unit.label, done: totals.done, total: totals.total, groups })
   }
-  const otherPages = manifest.other?.pages ?? []
+  const otherPages = manifest.other.pages
   if (otherPages.length > 0) {
     const totals = { done: 0, total: 0, touched: 0 }
     const rows = rowsOf(root, otherPages, totals)
     overall.done += totals.done
     overall.total += totals.total
-    overall.touched += totals.touched
     sections.push({ label: manifest.other.label, done: totals.done, total: totals.total, groups: [{ label: null, rows }] })
   }
 
   const drawn: HTMLElement[] = []
-  drawn.push(element("p", "plantoir-progress-intro", words.intro ?? ""))
   if (sections.length === 0) {
-    drawn.push(element("p", "plantoir-progress-empty", words.nothingYet ?? ""))
-    holder.replaceChildren(...drawn)
+    counts.replaceChildren(element("p", "plantoir-progress-empty", words.noMatches ?? ""))
+    tables.replaceChildren()
     return
   }
   const totals = element("ul", "plantoir-progress-totals")
@@ -243,8 +371,8 @@ function draw(holder: HTMLElement, manifest: Manifest, root: string) {
     line.append(element("span", "", section.label), pill(words, section.done, section.total))
     totals.append(line)
   }
-  drawn.push(totals)
-  if (overall.touched === 0) {
+  counts.replaceChildren(totals)
+  if (!touched) {
     drawn.push(element("p", "plantoir-progress-hint", words.noTicksYet ?? ""))
   }
   for (const section of sections) {
@@ -255,10 +383,10 @@ function draw(holder: HTMLElement, manifest: Manifest, root: string) {
     details.append(summary, ...unitContent(words, root, section.label, section.groups))
     drawn.push(details)
   }
-  holder.replaceChildren(...drawn)
+  tables.replaceChildren(...drawn)
   // As the student left them; nothing remembered, everything folded.
   const open = rememberedOpen(root)
-  for (const details of holder.querySelectorAll<HTMLDetailsElement>("details[data-level]")) {
+  for (const details of tables.querySelectorAll<HTMLDetailsElement>("details[data-level]")) {
     details.open = open.has(details.dataset.level ?? "")
   }
 }
@@ -331,7 +459,10 @@ document.addEventListener("nav", async () => {
     // holder (a drawing again of the same holder keeps the one listener).
     if (holder.dataset.remembering !== "yes") {
       holder.dataset.remembering = "yes"
-      holder.addEventListener("toggle", () => rememberOpen(holder, root), true)
+      holder.addEventListener("toggle", () => {
+        const everything = holder.querySelector<HTMLElement>(".plantoir-progress-results")?.dataset.everything !== "no"
+        rememberOpen(holder, root, everything)
+      }, true)
     }
   } catch {
     holder.replaceChildren(element("p", "plantoir-progress-empty", unreadable))

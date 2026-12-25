@@ -371,6 +371,7 @@ class RealWindowsHelpTests(unittest.TestCase):
         "printButton", "printPaper", "printPortrait", "printLandscape", "printQuestionsOnly", "printAnswersOnly",
         "printBoth", "codeRun", "codeStop", "codeReset", "codeOutput", "quizCheck", "quizShowAnswer",
         "myProgressTitle", "coverageHeading", "pictureEnlargerClose",
+        "myProgressAllDates", "myProgressLast7Days", "myProgressLast30Days", "myProgressCustomDates",
         # Put together from parts, with the unit's word or a number in them.
         "addClassWayNextInThisUnit", "addClassWayInANewUnit", "addClassWayAsACopy",
         "sidebarRestoreQuestionRestoreSectionButton",

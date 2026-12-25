@@ -2399,7 +2399,7 @@ def _prepare_my_progress(content_root: Path, output_dir: Path, config: dict, sec
         slug = _quartz_segment_slug(title) if reason == my_progress.BUILT else ""
         my_progress.write_plan(output_dir, my_progress.plan(
             reason == my_progress.BUILT, reason, _quartz_segment_slug(title), headings,
-            classes, first_class_of, gate))
+            classes, first_class_of, gate, my_progress.words_for(_unit_word, numbered)))
         if reason == my_progress.BUILT:
             (content_root / my_progress.PAGE_FILE).write_text(my_progress.page_text(created), encoding="utf-8")
             my_progress.link_from_key_links(content_root)
