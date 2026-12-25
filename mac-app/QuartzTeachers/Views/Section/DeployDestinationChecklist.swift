@@ -18,6 +18,7 @@ struct DeployDestinationChecklist: View {
             ForEach(legs) { leg in
                 HStack(spacing: 4) {
                     Image(systemName: DeployDestinationChecklist.symbolName(for: leg))
+                        .fontWeight(DeployDestinationChecklist.weight(for: leg))
                         .foregroundStyle(DeployDestinationChecklist.tint(for: leg))
                         // The state in words as well as colour (#993, D19):
                         // VoiceOver reads "Netlify, Done" rather than a
@@ -43,11 +44,17 @@ struct DeployDestinationChecklist: View {
 
     static func symbolName(for leg: MultiDestinationDeployRunner.Leg) -> String {
         if leg.isFinished {
-            // A place that failed wears a plain cross, as on Windows; the red
-            // circle is the outcome line's below (ruling 223.14).
-            return leg.succeeded ? "checkmark.circle.fill" : "xmark"
+            // A plain tick and a plain cross, as on Windows (rulings 223.14
+            // and 225.G3); the red circle is the outcome line's below.
+            return leg.succeeded ? "checkmark" : "xmark"
         }
         return leg.runner.isRunning ? "arrow.triangle.2.circlepath.circle.fill" : "circle"
+    }
+
+    /// The tick and the cross are one weight, heavy enough to be seen without
+    /// a circle round them (ruling 225.G3). The other two marks are as they were.
+    static func weight(for leg: MultiDestinationDeployRunner.Leg) -> Font.Weight {
+        return leg.isFinished ? .bold : .regular
     }
 
     /// What a destination's symbol means, in a word, for VoiceOver (#993,
@@ -67,11 +74,8 @@ struct DeployDestinationChecklist: View {
 
     static func tint(for leg: MultiDestinationDeployRunner.Leg) -> AnyShapeStyle {
         if leg.isFinished {
-            if leg.succeeded {
-                return AnyShapeStyle(StatusColour.finished.style)
-            }
-            // The cross is the colour of ordinary words, as on Windows
-            // (ruling 223.14): its shape says the place failed.
+            // The tick and the cross are the colour of ordinary words, as on
+            // Windows (rulings 223.14 and 225.G3): the shape says which.
             return AnyShapeStyle(Color.primary)
         }
         if leg.runner.isRunning {

@@ -4881,12 +4881,16 @@ final class AssistToolRunner {
                 course: request.located.course.code, section: request.located.sectionNumber
             )
             let backupName: String? = conversationBackups[request.located.course.code]?.lastPathComponent
+            // The room made, and any other class left where it was named
+            // (ruling 223.11); the refusal names the copy's place itself.
+            let leftUndone: String = outcome.leftUndoneToFollow(alreadyNamed: request.newTitle)
             return AssistToolOutcome.refused(
-                AssistWording.thePlaceForTheCopyIsStillTaken(page: request.newTitle, backupNamed: backupName),
+                AssistWording.thePlaceForTheCopyIsStillTaken(page: request.newTitle, backupNamed: backupName)
+                    + leftUndone,
                 showingTheTeacher: AssistWording.thePlaceForTheCopyIsStillTaken(
                     page: request.newTitle, backupNamed: backupName,
                     noun: request.located.course.configuration.classNoun
-                )
+                ) + leftUndone
             )
         }
 
@@ -4985,11 +4989,11 @@ final class AssistToolRunner {
             return AssistToolOutcome.refused(
                 AssistWording.theCopyCouldNotBeMadeHidden(
                     page: request.sourceTitle, as: request.newTitle, backupNamed: backupName
-                ),
+                ) + outcome.leftUndoneToFollow(),
                 showingTheTeacher: AssistWording.theCopyCouldNotBeMadeHidden(
                     page: request.sourceTitle, as: request.newTitle, backupNamed: backupName,
                     noun: request.located.course.configuration.classNoun
-                )
+                ) + outcome.leftUndoneToFollow()
             )
         }
 
@@ -5050,7 +5054,8 @@ final class AssistToolRunner {
         detail += "\n\n" + AssistToolRunner.backedUpNote
 
         return AssistToolOutcome.wrote(
-            AssistWording.duplicated(page: request.sourceTitle, as: request.newTitle),
+            AssistWording.duplicated(page: request.sourceTitle, as: request.newTitle)
+                + outcome.leftUndoneToFollow(),
             detail: detail
         )
     }
@@ -7218,11 +7223,16 @@ final class AssistToolRunner {
                 count: asked.count, at: asked.plan.positionTitle,
                 noun: asked.located.course.configuration.classNoun
             )
-            // The Section menu shows only this line, so the pages that could
-            // not be dated or finished are said in it, in its own voice
-            // (#457 batch B's review, note 6); the model reads them in `detail`.
-            if surface == .menu && !outcome.leftUndoneFromTheMenu.isEmpty {
-                said += " " + outcome.leftUndoneFromTheMenu
+            // The Section menu and the assistant's window show only this line,
+            // so the pages that could not be dated or finished are said in it,
+            // each in its own voice (#457 batch B's review, note 6; ruling
+            // 223.11); the model reads them in `detail`.
+            if surface == .menu {
+                if !outcome.leftUndoneFromTheMenu.isEmpty {
+                    said += " " + outcome.leftUndoneFromTheMenu
+                }
+            } else {
+                said += outcome.leftUndoneToFollow()
             }
             return AssistToolOutcome.wrote(said, detail: detail)
         }
