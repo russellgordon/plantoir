@@ -21982,6 +21982,28 @@ from a step number outside the folder: the store's holds,
 `computer-id` is the list's. What follows says "the list"; read it as the
 folder's list.
 
+**One change outside Undo has a list of its own (#1070, piece K, ruling
+231).** Changing a course's Curriculum connections rewrites pages all over
+the course and is not on Edit > Undo, but a crash midway must not leave the
+course in two forms. `ChangeOutsideUndo.make` carries such a change: every
+file of it is written or none is. It uses the one door (`JournaledStep`,
+with `UndoStepMaker.outsideUndo`) on a list at
+`undo/outside-undo/<folder id>/<change id>/`, one folder for each change
+(`OutsideUndoLists`), which goes whole when the change ends. What a process
+that is gone left part way is settled at launch, when the folder is opened,
+and before that course's next such change; a live process's is left to it.
+The claim (`CourseActivity.beginChangeOutsideUndo`) is taken first, then
+everything that could be at work on the course is asked, then the first page
+is read, so two that meet always see each other. While it runs the course is
+greyed as for an Undo, with no line of its own, and other programs read a
+`build` lease. Rejected: the folder's own list (it would cut Redo and need a
+step no menu may show); the outside assistant's throwaway list in the
+temporary folder (nothing finds it after a crash); one list per folder for
+all such changes (the first to end would take a second's way back with it).
+Deleting `.lock` is safe only because no later change uses that folder:
+`UndoJournal.isMadeOnce` never makes it again, and a lock granted on a file
+already removed is refused (`theListIsGone`).
+
 **The Edit menu reads the front window's folder's list (#899 M2).**
 `UndoMenuState` reads the list of the front window's working folder only:
 the topmost window in `NSApp.orderedWindows` that has a folder open

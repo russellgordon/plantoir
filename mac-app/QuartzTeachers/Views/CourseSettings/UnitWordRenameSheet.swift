@@ -197,7 +197,7 @@ struct UnitWordRenameSheet: View {
         if CourseActivity.courseIsRenamingAFolder(folderPath: workingFolderPath, courseCode: courseCode) {
             return CourseActivity.folderRenameIsUnderWay(course: displayCode)
         }
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workingFolderPath, courseCode: courseCode) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: workingFolderPath, courseCode: courseCode) {
             return RefusedForAnotherChange.said(RefusedForAnotherChange.unitWord(course: displayCode, listIsBusy: false))
         }
         if CourseActivity.courseIsBusy(folderPath: workingFolderPath, courseCode: courseCode) {

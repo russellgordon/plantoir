@@ -156,6 +156,17 @@ enum CourseActivity {
         let owner: UUID
     }
 
+    /// A change of a whole course made outside Undo (#1070,
+    /// `ChangeOutsideUndo`), from any window: taken before anything is asked
+    /// or read, and let go on every way out. It writes a course-wide `build`
+    /// lease, holds an Undo of the course, and greys what an Undo of it
+    /// greys, with no line of its own, for the moment it lasts.
+    struct ChangeOutsideUndoClaim: Equatable {
+        let folderPath: String
+        let courseCode: String
+        let owner: UUID
+    }
+
     /// The backing store is observable for the same reason as
     /// `PreviewLeases.Store`: views reading `courseIsBusy` must
     /// re-render the moment a publish begins or ends.
@@ -171,6 +182,8 @@ enum CourseActivity {
         var activeFolderRenames: [FolderRenameRecord] = []
         /// Every Rename Unit Word under way (#899 u7-19b).
         var activeUnitWordRenames: [UnitWordRenameClaim] = []
+        /// Every change of a whole course made outside Undo (#1070).
+        var activeChangesOutsideUndo: [ChangeOutsideUndoClaim] = []
         /// The lease each Undo or Redo running now holds (#899 u7-12).
         var activeUndoMoves: [UndoStepLease] = []
         /// Whoever waits for an Undo or Redo of their section to end (#899 u7-12b).
@@ -259,7 +272,7 @@ enum CourseActivity {
     /// its claim, or nil when one is already under way for the course, in
     /// any window: one rename of the word at a time per course.
     static func beginUnitWordRename(folderPath: String, courseCode: String) -> UnitWordRenameClaim? {
-        if courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {
+        if anotherChangeHoldsTheCourse(folderPath: folderPath, courseCode: courseCode) {
             return nil
         }
         let claim: UnitWordRenameClaim = UnitWordRenameClaim(folderPath: folderPath, courseCode: courseCode, owner: UUID())
@@ -292,6 +305,61 @@ enum CourseActivity {
         return false
     }
 
+    /// The changes of a whole course being made outside Undo now, in any
+    /// window (#1070).
+    static var activeChangesOutsideUndo: [ChangeOutsideUndoClaim] {
+        return store.activeChangesOutsideUndo
+    }
+
+    /// Records that a change of the whole course outside Undo has begun, and
+    /// returns its claim, or nil when the course already has one. What else
+    /// may be under way is asked once this is held
+    /// (`ChangeOutsideUndo.somethingElseIsUnderWay`), never before.
+    static func beginChangeOutsideUndo(folderPath: String, courseCode: String) -> ChangeOutsideUndoClaim? {
+        if courseIsChangingOutsideUndo(folderPath: folderPath, courseCode: courseCode) {
+            return nil
+        }
+        let claim: ChangeOutsideUndoClaim = ChangeOutsideUndoClaim(folderPath: folderPath, courseCode: courseCode, owner: UUID())
+        store.activeChangesOutsideUndo.append(claim)
+        WorkLeaseRegistry.reconcile()
+        return claim
+    }
+
+    /// Records that such a change has ended, however it ended, and lets go on
+    /// whoever waited for it as for an Undo. Safe to call twice.
+    static func endChangeOutsideUndo(_ claim: ChangeOutsideUndoClaim) {
+        var remaining: [ChangeOutsideUndoClaim] = []
+        for existing in store.activeChangesOutsideUndo {
+            if existing.owner != claim.owner {
+                remaining.append(existing)
+            }
+        }
+        store.activeChangesOutsideUndo = remaining
+        WorkLeaseRegistry.reconcile()
+        wakeWhoeverWaitsForAnUndoMove()
+    }
+
+    /// Whether a change of this course outside Undo is under way, in any
+    /// window (#1070).
+    static func courseIsChangingOutsideUndo(folderPath: String, courseCode: String) -> Bool {
+        for change in store.activeChangesOutsideUndo {
+            if change.courseCode.uppercased() == courseCode.uppercased()
+                && FolderIdentity.isSameFolder(change.folderPath, folderPath) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether a rename of the course's Unit word, or a change of the whole
+    /// course outside Undo, is under way in any window: what an act on the
+    /// course is refused for at the click with "another change to … is still
+    /// being made" (`RefusedForAnotherChange`), which is true of both.
+    static func anotherChangeHoldsTheCourse(folderPath: String, courseCode: String) -> Bool {
+        return courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode)
+            || courseIsChangingOutsideUndo(folderPath: folderPath, courseCode: courseCode)
+    }
+
     /// The leases the Undos and Redos running now hold (#899 u7-12).
     static var activeUndoMoves: [UndoStepLease] {
         return store.activeUndoMoves
@@ -310,7 +378,9 @@ enum CourseActivity {
     /// Read from `CourseActivity.store`, which is observable, so a button or
     /// menu that asks it redraws the moment the move begins and ends, as the
     /// rename's claim does. Nothing that asks it says why: no sentence names
-    /// an Undo under way, and the move lasts a moment.
+    /// an Undo under way, and the move lasts a moment. A change of the whole
+    /// course outside Undo counts as one (#1070): it is as short, and no
+    /// sentence names it either.
     static func sectionIsBeingUndone(folderPath: String, courseCode: String, section: Int?) -> Bool {
         var asked: Int? = nil
         if let section, section > 0 {
@@ -321,7 +391,7 @@ enum CourseActivity {
                 return true
             }
         }
-        return false
+        return courseIsChangingOutsideUndo(folderPath: folderPath, courseCode: courseCode)
     }
 
     /// True while an Undo or Redo of this copy is moving any part of the course.
@@ -358,6 +428,11 @@ enum CourseActivity {
         }
         store.activeUndoMoves = remaining
         WorkLeaseRegistry.reconcile()
+        wakeWhoeverWaitsForAnUndoMove()
+    }
+
+    /// Wakes whoever waits in `untilNoUndoMoveMeets`: each asks again.
+    private static func wakeWhoeverWaitsForAnUndoMove() {
         let waiters: [CheckedContinuation<Void, Never>] = store.undoMoveWaiters
         store.undoMoveWaiters = []
         for waiter in waiters {
@@ -1201,6 +1276,7 @@ enum CourseActivity {
         store.activeRestores = []
         store.activeFolderRenames = []
         store.activeUnitWordRenames = []
+        store.activeChangesOutsideUndo = []
         store.activeUndoMoves = []
         let undoWaiters: [CheckedContinuation<Void, Never>] = store.undoMoveWaiters
         store.undoMoveWaiters = []

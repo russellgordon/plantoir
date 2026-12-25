@@ -251,6 +251,11 @@ nonisolated enum UndoRecovery {
                 return results
             }
         } catch {
+            // A change made outside Undo, settled and removed by another
+            // process meanwhile (#1070): nothing to do, and nothing to say.
+            if case UndoJournalError.theListIsGone = error {
+                return 0
+            }
             // The list could not be locked or read: nothing was settled, and
             // the next opening tries again; the trail says so once per
             // launch (#1083, Round 30).

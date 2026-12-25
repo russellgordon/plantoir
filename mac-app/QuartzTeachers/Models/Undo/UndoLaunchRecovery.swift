@@ -77,6 +77,7 @@ enum UndoLaunchRecovery {
         // no-folder list, one after another, each in its own lock.
         UndoLaunchRecovery.start(
             journals: UndoJournalLocation.everyList(),
+            outsideUndo: OutsideUndoLists.everyList(),
             removingLongUnused: true,
             resolveRoot: { folder in
                 return UndoReach.root(for: folder)
@@ -100,9 +101,13 @@ enum UndoLaunchRecovery {
     ///
     /// `removingLongUnused` first removes each list long unused
     /// (`UndoListsLongUnused`), as the app's launch does.
+    ///
+    /// `outsideUndo` is each change made outside Undo and left on this
+    /// computer (#1070): settled in the same run, its folder then removed.
     @discardableResult
     static func start(
         journals: [UndoJournal],
+        outsideUndo: [UndoJournal] = [],
         removingLongUnused: Bool = false,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) -> Task<Void, Never> {
@@ -117,6 +122,10 @@ enum UndoLaunchRecovery {
             }
             for journal in listsLeft {
                 let settled: Int = await UndoLaunchRecovery.recover(journal, resolveRoot: resolveRoot)
+                UndoLaunchRecovery.settledSoFar += settled
+            }
+            for list in outsideUndo {
+                let settled: Int = await OutsideUndoLists.settle(list, resolveRoot: resolveRoot)
                 UndoLaunchRecovery.settledSoFar += settled
             }
             UndoLaunchRecovery.hasRun = true
@@ -167,10 +176,18 @@ enum UndoLaunchRecovery {
     /// steps this process left part way in that folder and is no longer
     /// making (live only, as only live notes them). One recovery settles a
     /// record; the reading settles after it.
+    ///
+    /// Opening a folder settles its changes made outside Undo too (#1070), a
+    /// process that is gone having left them: with the folder's drive away at
+    /// launch, the launch could not reach their pages.
     static func recoveryAReadingWaitsFor(workingFolderAt root: URL, opening: Bool) -> Task<Void, Never>? {
         if aReadingWaits {
             return Task { @MainActor in
                 await UndoLaunchRecovery.untilItHasRun()
+                if opening, let folderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) {
+                    let settled: Int = await OutsideUndoLists.settleEveryChange(inWorkingFolderAt: root, id: folderID)
+                    UndoLaunchRecovery.settledSoFar += settled
+                }
             }
         }
         // Any reading, an opening or not, waits for a settle already under
@@ -187,7 +204,8 @@ enum UndoLaunchRecovery {
         }
         // Only this folder's own list holds its steps (#899 M1).
         let journal: UndoJournal = UndoJournalLocation.journal(forWorkingFolderID: folderID)
-        if !UndoStepsLeftHere.holdsAny(in: journal) {
+        let holdsStepsLeftHere: Bool = UndoStepsLeftHere.holdsAny(in: journal)
+        if !holdsStepsLeftHere && OutsideUndoLists.lists(forWorkingFolderID: folderID).isEmpty {
             return nil
         }
         // Only this folder's steps: "the next time THIS working folder is
@@ -199,11 +217,18 @@ enum UndoLaunchRecovery {
             return nil
         }
         let task: Task<Void, Never> = Task { @MainActor in
-            let settled: Int = await UndoRecoveryLeases.recoverHolding(
-                journal, resolveRoot: resolveRoot, settlingStepsLeftHere: true
-            )
+            var settled: Int = 0
+            if holdsStepsLeftHere {
+                settled += await UndoRecoveryLeases.recoverHolding(
+                    journal, resolveRoot: resolveRoot, settlingStepsLeftHere: true
+                )
+            }
+            settled += await OutsideUndoLists.settleEveryChange(inWorkingFolderAt: root, id: folderID)
             UndoLaunchRecovery.settledSoFar += settled
             UndoLaunchRecovery.settlingStepsLeftHere = nil
+            if !holdsStepsLeftHere {
+                return
+            }
             // A deploy's Undo cut off after its website was set: settled
             // through the host in the background, awaited by no reading.
             UndoWebsiteRecovery.startSettling(journal, resolveRoot: resolveRoot)

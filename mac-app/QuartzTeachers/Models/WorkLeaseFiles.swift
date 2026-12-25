@@ -178,6 +178,9 @@ nonisolated enum WorkLeaseFiles {
     static let previewKind: String = "preview"
     static let publishKind: String = "publish"
 
+    /// A course being copied. This app only reads it.
+    static let copyKind: String = "copy"
+
     /// The lease an assistant session holds on the course it is revising —
     /// on the mac, `Plantoir --mcp-stdio` holds it on the course the Claude or
     /// Codex door named in `AssistMCPServer.doorCourseVariable` (#458), as

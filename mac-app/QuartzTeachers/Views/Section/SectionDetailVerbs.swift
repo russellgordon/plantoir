@@ -660,7 +660,7 @@ extension SectionDetailView {
             return true
         }
         // Nor while its Unit word is being renamed (#899 u7-19c).
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspaceURL.path, courseCode: course.code) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: workspaceURL.path, courseCode: course.code) {
             return true
         }
         let uses: (

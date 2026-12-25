@@ -1289,6 +1289,9 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     /// A hand-over of the no-folder list (#899 M5) has appended its steps
     /// to the working folder's list and has not cleared the no-folder list.
     case afterTheHandOverAppended
+    /// A change made outside Undo (#1070) has ended, and the folder of its
+    /// list has not gone yet.
+    case beforeAnOutsideUndoListGoes
 }
 
 nonisolated enum UndoKillPoints {
@@ -1865,6 +1868,8 @@ nonisolated enum UndoTrailHook {
                 return "the working folder's identifier was being made"
             case .namesTwoWorkingFolders:
                 return "the change named a place outside its working folder"
+            case .theListIsGone:
+                return "the list was gone"
             }
         }
         return "the list could not be written"

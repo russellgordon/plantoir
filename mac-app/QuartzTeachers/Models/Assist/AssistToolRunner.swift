@@ -5364,7 +5364,7 @@ final class AssistToolRunner {
             return nil
         }
         let course: Course = located.course
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: course.workingFolderPath, courseCode: course.code) {
             return AssistToolOutcome.refused(RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
                 noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
             )))
