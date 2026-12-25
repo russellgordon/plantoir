@@ -45,6 +45,9 @@ struct AssistCurriculumMentionsPlan {
     /// Whether the page already has a curriculum block to add to.
     let hasBlockAlready: Bool
 
+    /// Said of a page that has a connection to add to.
+    static let theyJoinTheConnection: String = "They join the curriculum block already on the page."
+
     // MARK: - Computed properties
 
     var changesNothing: Bool {
@@ -91,7 +94,7 @@ struct AssistCurriculumMentionsPlan {
 
         lines.append("")
         lines.append(hasBlockAlready
-                     ? "They join the curriculum block already on the page."
+                     ? AssistCurriculumMentionsPlan.theyJoinTheConnection
                      : "A curriculum block is added for them, before the list of things to do.")
         lines.append("Nothing else on the page changes, and no page's visibility changes.")
         return lines.joined(separator: "\n")
@@ -159,6 +162,10 @@ enum AssistCurriculumMentions {
     /// lesson rather than after the homework, so a new block goes in front of
     /// it when there is one.
     private static let thingsToDoHeading: String = "## Things to do"
+
+    /// Said after adding, of a connection made with its markers.
+    static let wrappedInTheMarkers: String =
+        "They are wrapped in the curriculum markers, so a course installed without curriculum still builds."
 
     // MARK: - Reading the curriculum
 

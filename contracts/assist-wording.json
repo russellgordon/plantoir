@@ -20,6 +20,7 @@
     "title" : "the Edit menu item's own title for the step, as the menu drew it: Undo Add Section, Redo Add Section"
   },
   "staysClass" : {
+    "curriculumConnectionsGoOnActivities" : "ruling 145, word for word: one sentence about where connections go, in a course and in a club",
     "howITeachDraftingBrief" : "read only by the model: it is appended to a tool result's detail",
     "instructionsSayMeeting" : "read only by the model, in a club: the line that tells it to say meeting",
     "menuAddClassGreyedRenameHoldsANewUnit" : "about a new unit: a club numbers its pages without units",
@@ -123,6 +124,7 @@
     "courseIsBeingCopied" : "A copy of {course} is being saved in Plantoir. Wait for that to finish, then ask again.",
     "courseIsBeingCopiedFromTheMenu" : "A copy of {course} is being saved in Plantoir. Wait for that to finish, then try again.",
     "courseIsBusy" : "{course} is busy in Plantoir — a preview or a deploy is running. Wait for that to finish, then ask again.",
+    "curriculumConnectionsGoOnActivities" : "Curriculum connections go on the activities a class page links to, not on the class page itself, so nothing was added.",
     "datesForTheNextPage" : "Adding the next class page needs to know which days this section meets.",
     "datesForTheNextPageForAMeeting" : "Adding the next meeting page needs to know which days this section meets.",
     "datesNotGivenYet" : "Right you are. I will not be able to date new classes until I have them — say “I have a revised list of class dates” whenever you would like to give them.",

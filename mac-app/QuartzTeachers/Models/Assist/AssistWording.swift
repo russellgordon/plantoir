@@ -2379,6 +2379,16 @@ nonisolated enum AssistWording {
     static let howITeachListedAsWritten: String = "  How I Teach page: yes"
     static let howITeachListedAsNotWritten: String = "  How I Teach page: not written yet"
 
+    // MARK: - Curriculum connections (#1070)
+
+    /// Asked to add expectations to a class page, or to plan it (ruling 145,
+    /// word for word; `shared-rules.json` →
+    /// `curriculumRules.connectionForms.assistant.onAClassPage`). The same in
+    /// a club: it has one wording.
+    static let curriculumConnectionsGoOnActivities: String =
+        "Curriculum connections go on the activities a class page links to, not on the class page itself, "
+        + "so nothing was added."
+
     // MARK: - Shared fragments
 
     /// One phrasing for "go and look at what happened", because it was two:

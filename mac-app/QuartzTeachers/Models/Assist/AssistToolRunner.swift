@@ -7684,8 +7684,7 @@ final class AssistToolRunner {
                 + "“\(asked.plan.pageTitle)”."
             var detail: String = asked.plan.describe() + "\n\nDone: \(summary.dropLast()) — "
                 + AssistCurriculumMentions.codeList(of: asked.plan.adding) + "."
-            detail += "\n\nThey are wrapped in the curriculum markers, so a course installed without "
-                    + "curriculum still builds. Look the page over in Plantoir."
+            detail += "\n\n" + AssistCurriculumMentions.wrappedInTheMarkers + " Look the page over in Plantoir."
             detail += "\n\n" + AssistToolRunner.backedUpNote
             detail += "\n\nThis changed the teacher's files. It did not put anything in front of students — "
                     + "deploying does that, and only when they ask."
