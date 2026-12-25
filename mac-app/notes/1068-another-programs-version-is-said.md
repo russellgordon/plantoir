@@ -9,7 +9,7 @@ Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth
 - 223-E is in: `ChangeLeftPartWay.title(of:)` was nil for one page, which said "Only part of …" with a hidden file's name, and Done.
 - **The front page is never a file of the step**, as the packet feared: it is a `recompute` op, and the command repoints it afterwards. What does make a step of one page two files is the section's own record of dates, which Publish Class for a Date writes with it. So pages are counted, not files.
 - **Plantoir's own try behind the banner did not look at `mayPutBackSilently`**, as the packet says it does. It put everything back, and gave the other program's version its visible name with nothing said. Now it leaves such a change to the buttons, looking again at each try.
-- 224-A (the table) is not in the tree. Nothing here depends on it: these messages are alerts, as ruled.
+- 224-A (the table) is joined in here (d86aed9ef). In `SectionVerbSheetModel.settle` another program's version is asked for FIRST: a change that a button has settled still has its page rows, and would be the table again.
 
 ## Interface (Apple's HIG, read live 2026-12-24)
 
@@ -33,7 +33,32 @@ Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth
 
 `UndoLeftPartWay` (`settle`, `settleARaceOnItsOnePage`, `pagesChanged`), `JournaledStep.makeOffTheMainActorSettlingARaceOnOnePage`, `AnotherProgramChangedAPage`, `ChangeLeftPartWay`, `StoppedChangeAlert`.
 
+## After the review (the fix round, 2026-12-24)
+
+**Invariant: another program's version of a page is never left in a hidden file with nothing said: on every path that closes the step it gets its visible name, and the teacher is told once.**
+
+| What closes the step | The version | Who tells the teacher |
+|---|---|---|
+| Put Everything Back or Finish | Named | That button |
+| A second window opens the folder | Named | The banner stays; its button |
+| The same pages published or hidden again, all of them or only that page | Named | The banner stays; its button |
+| A page changed by hand meanwhile, so the put-back stops | Named | The banner stays; its button |
+| Another program writes again during Plantoir's own try | Named | The banner stays; its button |
+| The next launch | Named | Nobody (see "For the owner") |
+
+- `UndoVersionsKept` (`Models/Undo/UndoLeftPartWay.swift`): `nameEach`, called by `UndoRecovery.settle` and, for a later change, by `UndoRestoreSetAside.setAside`. What is named and not yet told is held by its step in memory, and `settle` hands it to the next button. Plantoir's own try answers nil while something is held, so the packet's trap stands: it shows no message.
+- What Plantoir itself read or wrote (`isPlantoirsOwn`) is not such a version.
+- After the sheet at Deploy, the message is alone on the window: what else waits is shown once it has gone (review L3; no test covers it).
+- Review L1 (one class hidden at Deploy, its drive gone) is settled by 224-A: the deploy is cancelled and the banner has the buttons.
+
 ## What Windows owes (224-D)
+
+224-D must also:
+
+1. **Take the fix above.** `banner.note`, `buttons.anotherProgramsVersion`, `afterAButton` and `undo.rule.recovery` say it. The `recoveryCases` row "a step whose first page was edited in place by another program…" has changed for both computers: `keptVisibleAs` and `keptPageLines` in place of `keptOriginalsBeside`; it is red on Windows (`UndoRecoveryContractTests`) until then.
+2. **Remove `ChangeLeftPartWayTests.OnePageByItselfHasNoTitleHere`**: 224.G3 gives that page a title, and it would go on passing.
+3. **Ask for another program's version first** where 224-B's table is shown again after a button.
+
 
 `contracts/shared-rules.json`, `undo.savesOfSeveralPages`:
 
@@ -60,7 +85,17 @@ Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth
 - One class asked for, with a page it links to, left part way: 223.6's title, "Only some of the pages you ticked were published."
 - A unit of which one page was left to publish: that page's message.
 
+## For the owner
+
+- After Not Now, if Plantoir is quit and opened again, the page is put back and the other program's version is beside it under its visible name, "Unit 3, Day 1 (kept by Undo)", with nothing said. Should the teacher also be told at that launch? Not decided here; behaviour at launch is as the rulings have it.
+- When something else has closed the step, the banner stays so that its button can tell of the version, and still reads "Only some of Unit 1 was published.", though that is over. No ruled words say anything else.
+
 ## Set aside
+
+- Finish pressed after a second window put everything back, with a version kept: the version is told, and not that nothing was published.
+- The window is closed while a button is at work: the version has its name, and nobody is there to be told.
+- An outside assistant's change, whose own list goes with it, put back at once while another program writes again: named, not told.
+- A restore of the course from a backup while the banner stands: what is hidden beside the pages is left as a restore leaves it.
 
 - More than one version kept after a button: nothing is said until 224-C (ruling 224.G1).
 - Another program's version of a file that is no page (the section's record of dates): it gets its visible name, and nothing is said; the ruled title names a page.
@@ -73,6 +108,8 @@ Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth
 - First run of those two: 41 tests, 7 assertion failures, all in the new class. One was a real fault: the version kept was matched to its page by file address, which differed, so the Also kept row was missing and Show in Finder selected the page alone. It is now matched by its place in the working folder. The other was the test's own page, which was no linked page.
 - After that: those two and the 14 classes nearest to what was touched, 294 tests, 0 failures. Then the assistant's own (`AssistToolRunnerTests`, `AssistScenarioTests`): 154 tests, 0 failures.
 - With the tree merged in again: all of those, 223-A's two classes, `RollOverFromTheMenuSafetyTests` and `DataRaceOptOutTripwireTests`, 463 tests, 0 failures.
-- **Must-fail rows:** 17, in `vm-tools/guest/223-f-mustfail.json`, for `mac-proof.py`. Written, not run: none has been seen red.
+- **After the review**, with 224-A and the tree (11d788380) joined in, on the main Mac: 598 tests in 28 classes, 0 failures. The new tests were not seen red here before the fix (the lock was not to be had); the reviewer saw the two they come from red.
+- **Must-fail rows**, `vm-tools/guest/223-f-mustfail.json`: 11, 10, 5, 1, 2 and 6 run, all red for their own reason. **Row 7 stayed green:** `testAClassWithALinkedPageIsTwoPages` races only one of the two pages, probably the one the step names second. A test that races each in turn is written and not run: `vm-tools/guest/223-f-fix-row7-test.patch`.
+- **Owed:** row 7 with that patch, rows 13, 3, 4, 8, 9, 12 and 14 to 17, and the seven new ones for this round, 18 to 24, in `vm-tools/guest/223-f-fix-mustfail.json` (18 to 20 are H1, 22 is the join with 224-A). None of those has been run.
 - `testPlantoirsOwnTryKeepsNothingUnsaid` waits 300 ms on purpose, as `ChangeLeftPartWayTests` does: some fifteen tries are made in it, and none may act.
 - Not measured: the whole suite, and the alerts and banner by eye (no picture was taken).
