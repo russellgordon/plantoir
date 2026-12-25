@@ -243,6 +243,33 @@ final class ClubShortLabelTests: XCTestCase {
         XCTAssertEqual(made.configuration.customShortName, "Debating and")
     }
 
+    /// Course Settings offers the box to a club alone (#1185): a British
+    /// Columbia course's code has no digit in fourth place, and its form has
+    /// no such box.
+    func testCourseSettingsOffersNoShortLabelToACourseThatIsNotAClub() throws {
+        for code in ["MTEL-12", "ESLAO", "GSA"] {
+            let made: Course = try CourseSettingsGestureScript.makeCourse(
+                in: rootURL.appendingPathComponent(code, isDirectory: true)
+            )
+            made.configuration.setCourseCode(code)
+            made.configuration.courseName = "The course's name"
+            made.configuration.customShortName = "Mine"
+            let window: NSWindow = show(CourseDetailContent(
+                course: made, session: CourseSettingsSession(), showsPlanning: false
+            ) {
+                Color.white
+            })
+            defer {
+                window.close()
+            }
+            let content: NSView = try XCTUnwrap(window.contentView)
+            XCTAssertTrue(runUntil {
+                return editableField(under: content, showing: "The course's name") != nil
+            }, "\(code): the form never showed its first box")
+            XCTAssertNil(editableField(under: content, showing: "Mine"), "\(code) is offered a club's short label")
+        }
+    }
+
     /// The third box down, once a club's code is typed: the code, the name,
     /// the short label.
     func testTheBoxInTheNewCourseWindow() throws {
