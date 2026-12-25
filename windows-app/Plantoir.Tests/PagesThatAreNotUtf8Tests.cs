@@ -202,7 +202,8 @@ public sealed class PagesThatAreNotUtf8Tests : IDisposable
         UnitWordRenameOutcome outcome = ChangeTheWord();
 
         Assert.Equal(before, File.ReadAllBytes(Loops));
-        Assert.Equal(0, outcome.LinksRewritten);
+        // The front page's link to Unit 1, Day 1; never the old page's.
+        Assert.Equal(1, outcome.LinksRewritten);
         Assert.True(File.Exists(ClassPath("Module 1, Day 2")), "the classes were not renamed");
     }
 
