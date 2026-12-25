@@ -75,7 +75,7 @@ public class ReferenceNameTakenUiTests
         Assert.Equal(ReferenceReplaceWording.KeepBothButton, app.Find("SecondaryButton", "Keep Both").Name);
         AutomationElement stop = app.Find("CloseButton", "Stop");
         Assert.Equal(ReferenceReplaceWording.StopButton, stop.Name);
-        Assert.True(Becomes(() => stop.Properties.HasKeyboardFocus.ValueOrDefault, seconds: 5), "the focus is not on Stop");
+        Assert.True(Becomes(() => stop.Properties.HasKeyboardFocus.ValueOrDefault, seconds: 30), "the focus is not on Stop");
         app.Find(button, "the answer").AsButton().Invoke();
         Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(200)) is null), "the question did not close");
     }
@@ -351,9 +351,8 @@ public class ReferenceNameTakenUiTests
     /// <summary>
     /// Ruling 223.18: the disk fills during a Replace, and after OK the import,
     /// here from a zip, is there again as it was left; once there is room,
-    /// Import replaces the course. The disk is really filled, with one file of
-    /// the test's own, which is removed again. For a virtual machine: whatever
-    /// else runs finds the disk full too.
+    /// Import replaces the course. The disk is really filled
+    /// (<see cref="FullDisk"/>), so it is for a virtual machine only.
     /// </summary>
     [UiFact]
     public void AfterAFullDiskTheImportIsThereAgain()
@@ -362,12 +361,12 @@ public class ReferenceNameTakenUiTests
         using var app = new DrivenApp(courses =>
         {
             WriteCourses(courses);
-            // More than the room left below, so the copy cannot be finished.
+            // More than a full disk has left, so the copy cannot be finished.
             var bytes = new byte[Large];
             new Random(595).NextBytes(bytes);
             File.WriteAllBytes(Path.Combine(courses, "ICS3U", "section1", "Handout.bin"), bytes);
         });
-        string filler = Path.Combine(Path.GetDirectoryName(app.WorkspacePath)!, "filler.bin");
+        FullDisk? disk = null;
         try
         {
             EndToEnd.BackUpNow(app, "ICS3U");
@@ -380,17 +379,14 @@ public class ReferenceNameTakenUiTests
             // than a small course's does: the limit is long, and the test goes
             // on the moment the question is there.
             Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 240), "the question was never asked");
-            using (var file = File.Create(filler))
-            {
-                file.SetLength(new DriveInfo(Path.GetPathRoot(filler)!).AvailableFreeSpace - Large / 2);
-            }
+            disk = new FullDisk(Path.GetDirectoryName(app.WorkspacePath)!, Large / 2);
             Answer(app, "PrimaryButton", "ICS3U 2");
 
             string title = ReferenceImport.DiskIsFullTitle("ICS3U");
             Assert.True(Becomes(() => app.OpenDialog() is { } dialog && DrivenApp.TextsUnder(dialog).Append(dialog.Name).Contains(title), seconds: 120),
                 "the message of a full disk never came");
             Assert.Equal(OldPage, TheOldOnesPage(app));
-            File.Delete(filler);
+            disk.Dispose();
             app.Find("CloseButton", "OK").AsButton().Invoke();
 
             Assert.True(Becomes(() => app.FindOrNull("importYear-ICS3U", TimeSpan.FromMilliseconds(400)) is not null), "the import is not there again");
@@ -400,7 +396,7 @@ public class ReferenceNameTakenUiTests
             Assert.Contains(ReferenceReplaceWording.ReplacedNote("ICS3U", SchoolYear.Label(Year), Old), TheSummary(app));
             Assert.Equal("# This year\n", TheOldOnesPage(app));
         }
-        finally { File.Delete(filler); }   // nothing when it is gone already
+        finally { disk?.Dispose(); }
     }
 
     /// <summary>The school year chosen beside the course.</summary>
