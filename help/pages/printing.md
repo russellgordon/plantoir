@@ -88,7 +88,7 @@ alt: A printed handout, with the questions on one sheet and the answer key on a 
 
 ## What is left off the paper
 
-- A part of the page under the heading Curriculum connection is never printed.
+- The part of the page named Curriculum connection is never printed, whether it is listed in full under a heading or folded into a box.
 - A question students check themselves prints its question only. See [Questions students check themselves](page:quizzes).
 
 ## A PDF of your own instead
