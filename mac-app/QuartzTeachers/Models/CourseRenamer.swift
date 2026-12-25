@@ -38,7 +38,6 @@ enum CourseRenamer {
         case codeCannotBeUsed(String)
         case somethingIsAlreadyThere(String)
         case settingsCouldNotBeWritten(String)
-        case folderCouldNotBeMoved(String)
 
         var errorDescription: String? {
             switch self {
@@ -48,8 +47,6 @@ enum CourseRenamer {
                 return "There is already something called \(code) in this working folder."
             case .settingsCouldNotBeWritten(let reason):
                 return "The course's settings could not be saved: \(reason)"
-            case .folderCouldNotBeMoved(let reason):
-                return "The course's folder could not be renamed: \(reason)"
             }
         }
     }
@@ -155,29 +152,52 @@ enum CourseRenamer {
     }
 
     /// How making a rename's step ended (#899 pm-5): made, with each
-    /// schedule launchd would not let go, or refused, with what it said.
+    /// schedule launchd would not let go, or stopped, with the cause.
     nonisolated enum MadeStep: Sendable {
         case made(schedulesNotLetGo: [String])
-        case refused(said: String)
-        /// Refused because the Undo list is held by another change to the
-        /// course (#899 u7-22): nothing moved.
-        case refusedForAnotherChange(listIsBusy: Bool)
+        case stopped(because: CourseRenameStopped.Cause)
     }
 
     /// Why a rename could not go ahead, with the title for the course it was
     /// asked of: the selection may have moved on by the time it is shown.
-    struct CouldNotRename: Equatable {
+    struct CouldNotRename {
 
         // MARK: - Stored properties
 
-        let title: String
-        let message: String
+        let course: Course
+
+        /// The name that was typed, for Try Again. Nil for a refusal that has
+        /// only OK.
+        let requestedCode: String?
+
+        /// What the alert says, with its buttons.
+        let said: StoppedChange
+
+        // MARK: - Computed properties
+
+        var title: String {
+            return said.title
+        }
+
+        var message: String {
+            return said.paragraphs.joined(separator: "\n\n")
+        }
 
         // MARK: - Initializer
 
+        /// A refusal in words of its own, with OK alone: a code that cannot
+        /// be used, or a course something else is using.
         init(course: Course, message: String) {
-            self.title = CourseRenamer.couldNotRenameTitle(course: course.displayCode)
-            self.message = message
+            self.course = course
+            self.requestedCode = nil
+            self.said = StoppedChange.courseNotRenamed(course: course.displayCode, message: message)
+        }
+
+        /// Another change, or the folder itself: Cancel and Try Again.
+        init(course: Course, requestedCode: String, stopped: CourseRenameStopped) {
+            self.course = course
+            self.requestedCode = requestedCode
+            self.said = StoppedChange.courseNotRenamed(because: stopped)
         }
     }
 
@@ -305,9 +325,7 @@ enum CourseRenamer {
             return step.moveFolder(sourceURL, to: destinationURL)
         }.value
         if !moveIsPlanned {
-            let refusal: UndoRefusal = .cannotTellNow(path: sourceURL.path)
-            let refused: JournaledStepError = .refused(refusal, fileName: sourceURL.lastPathComponent)
-            throw Problem.folderCouldNotBeMoved(refused.localizedDescription)
+            throw CourseRenameStopped(course: course, cause: .anyOther)
         }
 
         // `course_code`, from the bytes read now, named at its new place.
@@ -347,18 +365,14 @@ enum CourseRenamer {
         stepIsPlanned?()
         let plannedCount: Int = schedules.planned.count
         let made: MadeStep = await Task.detached(priority: .userInitiated) {
-            return CourseRenamer.make(step, lettingGoOfUpTo: plannedCount)
+            return CourseRenamer.make(step, moving: sourceURL, lettingGoOfUpTo: plannedCount)
         }.value
         let notTurnedOff: [String]
         switch made {
         case .made(let schedulesNotLetGo):
             notTurnedOff = schedulesNotLetGo
-        case .refused(let said):
-            throw Problem.folderCouldNotBeMoved(said)
-        case .refusedForAnotherChange(let listIsBusy):
-            throw RefusedForAnotherChange(
-                firstParagraph: RefusedForAnotherChange.renameCourse(course: course.displayCode, listIsBusy: listIsBusy)
-            )
+        case .stopped(let cause):
+            throw CourseRenameStopped(course: course, cause: cause)
         }
         course.configuration.finishRecord(plannedCode, changeTheCode)
 
@@ -385,8 +399,10 @@ enum CourseRenamer {
     /// Makes the planned step, off the main actor (#899 pm-5). launchd may
     /// refuse to let a schedule go: the rest of the step is then made
     /// without it, and it is named as not turned off, as the rollover does,
-    /// at most once per schedule planned.
-    nonisolated static func make(_ step: JournaledStep, lettingGoOfUpTo plannedCount: Int) -> MadeStep {
+    /// at most once per schedule planned. `folder` is the course's own.
+    nonisolated static func make(
+        _ step: JournaledStep, moving folder: URL, lettingGoOfUpTo plannedCount: Int
+    ) -> MadeStep {
         var notTurnedOff: [String] = []
         var tries: Int = 0
         while true {
@@ -399,10 +415,7 @@ enum CourseRenamer {
                 step.forgetExternal(path)
                 notTurnedOff.append(path)
             } catch {
-                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    return .refusedForAnotherChange(listIsBusy: RefusedForAnotherChange.listIsBusy(error))
-                }
-                return .refused(said: error.localizedDescription)
+                return .stopped(because: CourseRenameStopped.Cause(of: error, making: step, folder: folder))
             }
         }
     }

@@ -127,7 +127,28 @@ struct StoppedChange: Identifiable, Equatable {
         }
     }
 
+    /// A course refused a rename in words of its own, with OK alone.
+    private init(title: String, onlyToRead message: String) {
+        self.title = title
+        paragraphs = [message]
+        leaveButton = FolderAwayWording.okButton
+        tryAgainButton = ""
+    }
+
     // MARK: - Functions
+
+    /// A course or a club not renamed because of another change, or of its
+    /// folder itself (rulings 227.6 and 227.7).
+    static func courseNotRenamed(because stopped: CourseRenameStopped) -> StoppedChange {
+        return StoppedChange(
+            title: CourseRenamer.couldNotRenameTitle(course: stopped.course), paragraphs: stopped.paragraphs
+        )
+    }
+
+    /// The other refusals of a rename, for which trying again would not help.
+    static func courseNotRenamed(course: String, message: String) -> StoppedChange {
+        return StoppedChange(title: CourseRenamer.couldNotRenameTitle(course: course), onlyToRead: message)
+    }
 
     /// The working folder is away (#1068, ruling 225.5), with one line on the
     /// trail each time it is said, as Open Recent has.
@@ -233,13 +254,17 @@ struct StoppedChangeAlert: ViewModifier {
             .alertLook(
                 .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,
                 .sectionNotRolledOver, .unitWordNotRenamed, .anotherChangeReachedAPage, .anotherProgramsVersionWasKept,
-                .commandNeedsTheFolder
+                .commandNeedsTheFolder, .couldNotRename
             )
             .onChange(of: stopped, initial: true) {
                 if let stopped {
                     said = stopped
                     answer = nil
                     isUp = true
+                } else if answer == nil {
+                    // Taken away with no button pressed: the window has gone
+                    // to another working folder, and it is not about that one.
+                    isUp = false
                 }
             }
             .onChange(of: isUp) {

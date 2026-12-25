@@ -3085,17 +3085,6 @@ private struct CourseRenameAlerts: ViewModifier {
         )
     }
 
-    private var renameProblemBinding: Binding<Bool> {
-        return Binding(
-            get: { workspace.renameProblem != nil },
-            set: { isPresented in
-                if !isPresented {
-                    workspace.renameProblem = nil
-                }
-            }
-        )
-    }
-
     private var renameNoticeIsPresented: Binding<Bool> {
         return Binding(
             get: { workspace.renameNotice != nil },
@@ -3133,14 +3122,14 @@ private struct CourseRenameAlerts: ViewModifier {
                 Text(CourseRenamer.obsidianQuestion(openVaultCount: request.openVaultPaths.count))
             }
             .alertLook(.closeObsidianAndRename)
-            .alert(workspace.renameProblem?.title ?? "", isPresented: renameProblemBinding) {
-                Button("OK") {
-                    workspace.renameProblem = nil
-                }
-            } message: {
-                Text(workspace.renameProblem?.message ?? "")
-            }
-            .alertLook(.couldNotRename)
+            // Cancel and Try Again, or OK alone (ruling 227.6). Try Again acts
+            // once this alert has gone, so the question about Obsidian, or the
+            // next refusal, can be shown.
+            .stoppedChangeAlert(workspace.renameProblem?.said, leave: {
+                workspace.renameProblem = nil
+            }, tryAgain: {
+                workspace.tryTheRenameAgain()
+            })
             // Shown only when the rename had a consequence beyond itself. An
             // ordinary rename says nothing at all: a teacher who has just watched
             // the row change does not need an alert to confirm it.
