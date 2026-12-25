@@ -50,6 +50,7 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
     override func tearDown() async throws {
         UndoKillPoints.stagingWriteFailsAt = nil
         UndoKillPoints.asALineIsWritten = nil
+        UndoKillPoints.makingAFolderFails = nil
         for page in changedPages {
             try? RollOverLastStepTests.putRight(page)
         }
@@ -342,17 +343,21 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
         }
     }
 
-    /// A copy the disk stopped, at a page and at the Undo list: nothing is
+    /// A copy the disk stopped, at a page, at a picture, at the Media folder
+    /// made for a course that has none, and at the Undo list: nothing is
     /// made, every page says so, no picture is listed, and the same copy goes
     /// in once there is room. MUST FAIL with "could not be copied." alone.
     func testACopyStoppedByAFullDiskSaysSoAndCanBeTriedAgain() async throws {
         try smallDisk.mountASmallDisk()
-        for place in ["page", "theList"] {
+        for place in ["page", "picture", "aNewMediaFolder", "theList"] {
             try copies.freshStart()
-            let request: CoursePageCopyRequest = try copies.buildTwoPagesAndAPicture()
+            let request: CoursePageCopyRequest = try copies.buildTwoPagesAndAPicture(withoutMedia: place == "aNewMediaFolder")
             let list: URL? = UndoJournalLocation.folderOverride
             if place == "page" {
                 UndoKillPoints.stagingWriteFailsAt = { (index: Int) -> Bool in return index == 1 }
+            } else if place == "picture" || place == "aNewMediaFolder" {
+                // After the two pages.
+                UndoKillPoints.stagingWriteFailsAt = { (index: Int) -> Bool in return index == 2 }
             } else {
                 fillTheDiskAtTheList()
             }
@@ -375,10 +380,112 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
             XCTAssertEqual(stopped.rows.count, 1, place)
             XCTAssertTrue(said.hasSuffix("This Mac’s disk is full. Make some room, then try again."), said)
             XCTAssertFalse(FileManager.default.fileExists(atPath: copies.destinationPath + "/Concepts/Loops.md"), place)
+            XCTAssertEqual(
+                FileManager.default.fileExists(atPath: copies.destinationPath + "/Media"), place != "aNewMediaFolder", place
+            )
 
             let again: CoursePageCopyOutcome = await CoursePageCopier.copying(request)
             XCTAssertEqual(again.pagesCreated.count, 2, place)
             XCTAssertNil(CopyPageSheet.whatAFullDiskStopped(again, leftOutOnTheChecklist: [], noun: .class), place)
+        }
+    }
+
+    // MARK: - Every step of staging
+
+    /// A step in a working folder of its own, at `root`.
+    private func step(in root: URL) -> JournaledStep {
+        return JournaledStep(workingFolder: root, maker: UndoStepMaker(madeBy: "menu", action: "copyAPage"))
+    }
+
+    /// What `step` was refused with.
+    private func refusal(of step: JournaledStep, _ why: String) throws -> UndoRefusal {
+        do {
+            try step.make()
+        } catch JournaledStepError.refused(let refusal, _) {
+            return refusal
+        }
+        return try XCTUnwrap(nil, "\(why): the step went in")
+    }
+
+    /// A whole new folder on a disk that is really full: the system's own
+    /// error is said as a full disk, nothing is left, and the same folder goes
+    /// in once there is room. MUST FAIL with the error not told.
+    func testANewFolderOnADiskThatIsReallyFullSaysSo() throws {
+        try smallDisk.mountASmallDisk()
+        let root: URL = smallDisk.diskURL.appendingPathComponent("wf", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("courses/ICS4U"), withIntermediateDirectories: true
+        )
+        let media: URL = root.appendingPathComponent("courses/ICS4U/Media", isDirectory: true)
+        let picture: Data = Data(repeating: 0x41, count: 1_000_000)
+        let stopped: JournaledStep = step(in: root)
+        stopped.makeTree(at: media, folders: [], files: ["one.png": picture])
+        ReferenceImportDiskFullTests.fillTheDisk(with: smallDisk.diskURL.appendingPathComponent("holiday.mov"))
+
+        XCTAssertEqual(
+            try refusal(of: stopped, "a full disk"), .couldNotWrite(path: "courses/ICS4U/Media", diskIsFull: true)
+        )
+
+        makeRoomAgain()
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("courses/ICS4U").path), []
+        )
+        let again: JournaledStep = step(in: root)
+        again.makeTree(at: media, folders: [], files: ["one.png": picture])
+        try again.make()
+        XCTAssertEqual(try Data(contentsOf: media.appendingPathComponent("one.png")), picture)
+    }
+
+    /// The disk fills as a FOLDER is made: on the way to a new folder, inside
+    /// it, or on the way to where a file or a folder moves. Each says the full
+    /// disk; any other error says what it did before. MUST FAIL with the
+    /// folder's own error lost to the rename after it.
+    func testAFolderThatCouldNotBeMadeSaysTheDiskIsFull() throws {
+        for place in ["onTheWayToANewFolder", "insideANewFolder", "aFileMoved", "aFolderMoved"] {
+            for systemError in [ENOSPC, EDQUOT, EIO] {
+                let why: String = "\(place), \(systemError)"
+                try copies.freshStart()
+                let course: URL = copies.root.appendingPathComponent("courses/ICS4U", isDirectory: true)
+                try FileManager.default.createDirectory(
+                    at: course.appendingPathComponent("Old"), withIntermediateDirectories: true
+                )
+                try Data("Body.\n".utf8).write(to: course.appendingPathComponent("Old/Loops.md"))
+                let stopped: JournaledStep = step(in: copies.root)
+                var otherwise: UndoRefusal = .couldNotWrite(path: "courses/ICS4U/New/Media")
+                var path: String = "courses/ICS4U/New/Media"
+                var folderThatFails: String = "New"
+                switch place {
+                case "onTheWayToANewFolder":
+                    stopped.makeTree(at: course.appendingPathComponent("New/Media"), folders: [], files: ["a.md": Data("A".utf8)])
+                case "insideANewFolder":
+                    stopped.makeTree(at: course.appendingPathComponent("New/Media"), folders: ["Inside"], files: [:])
+                    folderThatFails = "Inside"
+                case "aFileMoved":
+                    XCTAssertTrue(stopped.move(
+                        course.appendingPathComponent("Old/Loops.md"), to: course.appendingPathComponent("New/Loops.md")
+                    ), why)
+                    path = "courses/ICS4U/Old/Loops.md"
+                    otherwise = .fileIsInUse(path: path)
+                default:
+                    XCTAssertTrue(stopped.moveFolder(
+                        course.appendingPathComponent("Old"), to: course.appendingPathComponent("New/Old")
+                    ), why)
+                    path = "courses/ICS4U/Old"
+                    otherwise = .fileIsInUse(path: path)
+                }
+                let failing: String = folderThatFails
+                UndoKillPoints.makingAFolderFails = { (folder: String) -> Int32? in
+                    return folder.hasSuffix("/" + failing) ? systemError : nil
+                }
+                let refused: UndoRefusal = try refusal(of: stopped, why)
+                UndoKillPoints.makingAFolderFails = nil
+
+                XCTAssertEqual(refused, systemError == EIO ? otherwise : .couldNotWrite(path: path, diskIsFull: true), why)
+                XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: course.path), ["Old"], why)
+                XCTAssertEqual(
+                    try Data(contentsOf: course.appendingPathComponent("Old/Loops.md")), Data("Body.\n".utf8), why
+                )
+            }
         }
     }
 
