@@ -27,6 +27,7 @@ What it does and where is in `documentation/09-mac-app.md` ("A front page a chan
 ## After the review (ML1, ML3): written, not built
 
 - The sheet gone with its message up remembers the front page, from the menus and Get Ready. Not the message that holds a deploy: that is its Cancel. To run: `FrontPageStillShowsTests`, `ChangeLeftPartWayTests`, `DeployOffersTryAgainTests`, `StartOfYearTests`, `StartOfYearLeftPartWayTests`, `StoppedChangeAlertTests`, `SectionVerbsTests`, `SheetConventionScanTests`, `SheetTitleScanTests`.
+- Row 23 takes the call out of `deployAndWait`; rows 24 to 26 are for the sheet.
 
 ## Tests
 
