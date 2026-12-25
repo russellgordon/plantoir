@@ -9,7 +9,7 @@ no answer for then stops with exit 3 and never waits. Run by hand it asks as
 it always did, and prints no such line.
 
 The Mac's launchers and the shared Python are held here. The three `.ps1`
-launchers' rows are read, not checked: Windows owes them.
+launchers' rows are held by windows-app's ScriptQuestionsContractTests.
 
 No Docker, no network, no credentials: see test_deploy_sh_questions.py, whose
 copied launcher, shut network and stubs this file uses.

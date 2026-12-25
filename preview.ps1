@@ -187,6 +187,25 @@ if ($FOR_DEPLOY -and -not $BUILD_ONLY) {
     exit 1
 }
 
+# >>> NAME THE QUESTION >>>
+# Run by the app (PLANTOIR_RUN_BY_APP=1), every question is NAMED on one line
+# before it is asked, so the app never has to guess from its words which one
+# it is (#1019). $Id is the question, $Facts its facts as name and value pairs.
+# Run by hand in a terminal it prints nothing.
+# contracts/app-rules.json -> scriptQuestions. The three launchers carry this
+# function word for word; ScriptQuestionsContractTests holds them equal.
+function Write-QuestionName([string]$Id, [string[]]$Facts = @()) {
+  if ($env:PLANTOIR_RUN_BY_APP -cne '1') { return }
+  $written = @()
+  for ($k = 0; $k + 1 -lt $Facts.Count; $k += 2) {
+    $value = [regex]::Replace($Facts[$k + 1], '[\x00-\x1F\x7F]', '')
+    $value = $value.Replace('\', '\\').Replace('"', '\"')
+    $written += ('"' + $Facts[$k] + '": "' + $value + '"')
+  }
+  Write-Host ('PLANTOIR_QUESTION: ' + $Id + ' {' + ($written -join ', ') + '}')
+}
+# <<< NAME THE QUESTION <<<
+
 # Called immediately before every question this script asks, and only ever on
 # the line directly above the Read-Host — a guard further away is one somebody
 # moves code past, and a test pins the placement.
@@ -195,26 +214,39 @@ if ($FOR_DEPLOY -and -not $BUILD_ONLY) {
 # knowing. That script asks its course-code question BEFORE its flag parser
 # runs, so it has to look for --non-interactive twice; this one parses every
 # flag above, before asking anything, exactly as deploy.ps1 does.
-function Assert-CanAsk([string]$question, [string]$whatToDo) {
-    if (-not $NON_INTERACTIVE) { return }
+#
+# $whatToDo is empty when nothing in Plantoir would answer it.
+# $id is the question's name in contracts/app-rules.json -> scriptQuestions, and
+# $facts its facts as name and value pairs. Run by the app, the question is
+# named first, and one the app has no answer for stops there with the same
+# status: it can never sit waiting (#1019).
+function Assert-CanAsk([string]$id, [string]$question, [string]$whatToDo, [string[]]$facts = @()) {
+    Write-QuestionName $id $facts
+    if (-not $NON_INTERACTIVE) {
+        if ($env:PLANTOIR_RUN_BY_APP -ceq '1' -and @('courseCodeZero', 'sectionNotListed') -ccontains $id) { exit 3 }
+        return
+    }
     Write-Host ""
     Write-Host "This build was set to happen on its own, so nobody is here to answer:"
     Write-Host ("   {0}" -f $question)
-    Write-Host (" {0}" -f $whatToDo)
+    if ($whatToDo) { Write-Host (" {0}" -f $whatToDo) }
     Write-Host " Nothing was built."
     exit 3
 }
 
 # ---- Guardrail: course codes ending with zero vs letter O ----
-if ($COURSE -match '^[A-Z]{3}[0-9]0$') {
+# A course of that very code is taken as typed: nothing is asked about it, and
+# --stop stops that course's own section (#1019, S3). This runs before the
+# script moves to its own folder, so the course is looked for beside the script.
+if ($COURSE -match '^[A-Z]{3}[0-9]0$' -and -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "courses\$COURSE") -PathType Container)) {
     $SUGGESTED = $COURSE.Substring(0, $COURSE.Length - 1) + 'O'
     Write-Host ""
     Write-Host "It looks like you entered '$COURSE' (ends with zero)."
     Write-Host "Ontario 'Open' level course codes end with the LETTER 'O' (oh)."
-    if ((Test-Path -LiteralPath ("courses/{0}/course_config.json" -f $SUGGESTED)) -and -not (Test-Path -LiteralPath ("courses/{0}/course_config.json" -f $COURSE))) {
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot "courses\$SUGGESTED\course_config.json")) {
         Write-Host "I see setup data for '$SUGGESTED' on disk."
     }
-    Assert-CanAsk ("Fix course code to '{0}'? [Y/n]" -f $SUGGESTED) "Preview this section once from Plantoir, where you can answer it."
+    Assert-CanAsk courseCodeZero ("Fix course code to '{0}'? [Y/n]" -f $SUGGESTED) "" @('course', $COURSE, 'suggested', $SUGGESTED)
     $ans = Read-Host ("Fix course code to '{0}'? [Y/n]" -f $SUGGESTED)
     if (($ans -eq '') -or ($ans -match '^(?i:y)$')) {
         $COURSE = $SUGGESTED
@@ -930,7 +962,7 @@ if ($allowed) {
         # scheduled publish builds first, and this one's default is "no", so an
         # unattended build of a section that is not listed would simply exit 1
         # saying "Cancelled." with nobody to read it.
-        Assert-CanAsk "Continue anyway? [y/N]" "Add this section to the course in Plantoir, or preview it once yourself to answer this."
+        Assert-CanAsk sectionNotListed "Continue anyway? [y/N]" "Add this section to the course in Plantoir, or preview it once yourself to answer this." @('course', $COURSE, 'section', $SECTION)
         $c = Read-Host "Continue anyway? [y/N]"
         if ($c -notmatch '^(?i:y)$') { Write-Host "Cancelled."; exit 1 }
     }

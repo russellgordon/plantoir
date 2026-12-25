@@ -88,6 +88,25 @@ public class LauncherEnvironmentTests
     }
 
     /// <summary>
+    /// Every script is told the app is running it (<c>scriptQuestions</c>,
+    /// #1019), the scheduled deploy's wrapper included, whatever it inherited.
+    /// </summary>
+    [Fact]
+    public void EveryScriptIsToldTheAppIsRunningIt()
+    {
+        var rules = ContractLoader.LoadJson("app-rules.json")["scriptQuestions"]!;
+        string name = rules["variable"]!.ToString();
+        Assert.Equal(name, LauncherEnvironment.RunByAppVariable);
+        var info = new ProcessStartInfo("powershell.exe");
+        info.EnvironmentVariables[name] = "0";
+
+        LauncherEnvironment.Apply(info);
+
+        Assert.Equal(rules["value"]!.ToString(), info.EnvironmentVariables[name]);
+        Assert.Equal(rules["value"]!.ToString(), ScheduledRun.WrapperStartInfo(@"C:\scheduled\x.ps1").EnvironmentVariables[name]);
+    }
+
+    /// <summary>
     /// #702: the scheduled publish's wrapper is handed the runtime of the app
     /// running the task, not only the trail, so a task registered from a Debug
     /// build no longer falls back to the INSTALLED copy's runtime. Through the

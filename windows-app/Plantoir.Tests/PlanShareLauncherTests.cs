@@ -115,7 +115,7 @@ public sealed class PlanShareLauncherTests : IDisposable
             "$env:LOCALAPPDATA = " + Quoted(_root) + "\n" +
             "$env:PLANTOIR_SCRIPTS_DIR = " + Quoted(_root) + "\n" +
             "function Enter-NativeRuntime { return " + Quoted(stub) + " }\n" +
-            "function Assert-CanAsk($question, $what) { if ($NON_INTERACTIVE) { exit 3 } }\n";
+            "function Assert-CanAsk($id, $question, $what, $facts) { if ($NON_INTERACTIVE) { exit 3 } }\n";
         return Run(prelude + Block("Deploy flags") + "\n" + Block("Plan credential") + "\n" + Block("Plan share run"),
                    "SNC2D --plans --year 2026 " + flags);
     }

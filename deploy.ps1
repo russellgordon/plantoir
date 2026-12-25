@@ -152,6 +152,25 @@ $KEY_FILE       = Join-Path -Path $ScriptDir -ChildPath 'courses\.internal\.key'
 # once the helper functions are defined (PowerShell reads top to bottom).
 $script:IMAGE_REF = $null
 
+# >>> NAME THE QUESTION >>>
+# Run by the app (PLANTOIR_RUN_BY_APP=1), every question is NAMED on one line
+# before it is asked, so the app never has to guess from its words which one
+# it is (#1019). $Id is the question, $Facts its facts as name and value pairs.
+# Run by hand in a terminal it prints nothing.
+# contracts/app-rules.json -> scriptQuestions. The three launchers carry this
+# function word for word; ScriptQuestionsContractTests holds them equal.
+function Write-QuestionName([string]$Id, [string[]]$Facts = @()) {
+  if ($env:PLANTOIR_RUN_BY_APP -cne '1') { return }
+  $written = @()
+  for ($k = 0; $k + 1 -lt $Facts.Count; $k += 2) {
+    $value = [regex]::Replace($Facts[$k + 1], '[\x00-\x1F\x7F]', '')
+    $value = $value.Replace('\', '\\').Replace('"', '\"')
+    $written += ('"' + $Facts[$k] + '": "' + $value + '"')
+  }
+  Write-Host ('PLANTOIR_QUESTION: ' + $Id + ' {' + ($written -join ', ') + '}')
+}
+# <<< NAME THE QUESTION <<<
+
 # Called immediately before every question this script asks. Under
 # --non-interactive there is nobody to answer it - the deploy was set to
 # happen on its own, at half six, with the app closed - so it REFUSES and says
@@ -161,12 +180,22 @@ $script:IMAGE_REF = $null
 # Exit code 3 means that and nothing else, matching deploy.py's NEEDS_AN_ANSWER;
 # the scheduled wrapper reads it and leaves a note for the app to show the
 # teacher. Every other exit in this script is 0 or 1.
-function Assert-CanAsk([string]$question, [string]$whatToDo) {
-  if (-not $NON_INTERACTIVE) { return }
+#
+# $whatToDo is empty when nothing in Plantoir would answer it.
+# $id is the question's name in contracts/app-rules.json -> scriptQuestions, and
+# $facts its facts as name and value pairs. Run by the app, the question is
+# named first, and one the app has no answer for stops there with the same
+# status: it can never sit waiting (#1019).
+function Assert-CanAsk([string]$id, [string]$question, [string]$whatToDo, [string[]]$facts = @()) {
+  Write-QuestionName $id $facts
+  if (-not $NON_INTERACTIVE) {
+    if ($env:PLANTOIR_RUN_BY_APP -ceq '1' -and @('courseCodeZero', 'settingsToken') -ccontains $id) { exit 3 }
+    return
+  }
   Write-Host ""
   Write-Host "This deploy was set to happen on its own, so nobody is here to answer:"
   Write-Host ("   {0}" -f $question)
-  Write-Host (" {0}" -f $whatToDo)
+  if ($whatToDo) { Write-Host (" {0}" -f $whatToDo) }
   Write-Host " Nothing was deployed."
   exit 3
 }
@@ -461,7 +490,7 @@ This is the only time you will be asked for it.
   # The ▸ is spelled as a character code: this file has no byte-order mark and
   # Windows PowerShell 5.1 reads it in the system code page, where a literal
   # one arrives garbled (#490; the [char] convention used for · and — above).
-  Assert-CanAsk "Paste Cloudflare Account ID" ("Add your Cloudflare Account ID in Plantoir {0} Settings {0} Deploying, then deploy again." -f [char]0x25B8)
+  Assert-CanAsk cloudflareAccountID "Paste Cloudflare Account ID" ("Add your Cloudflare Account ID in Plantoir {0} Settings {0} Deploying, then deploy again." -f [char]0x25B8)
   $entered = (Read-Host "Paste Cloudflare Account ID").Trim()
   if ($entered -notmatch '^[0-9a-fA-F]{32}$') {
     Write-Host "That does not look like an Account ID (it should be 32 letters and digits)."
@@ -542,8 +571,8 @@ function Prune-LegacyNetlifyEntry {
 
 # Asked only where a person is at the keyboard; guarded on the line above the
 # question, as every question here is. The answer is in memory only.
-function Read-PastedToken([string]$Question, [string]$WhatToDo = 'Deploy this section once from Plantoir, where you can paste it. It is saved afterwards.') {
-  Assert-CanAsk $Question $WhatToDo
+function Read-PastedToken([string]$Id, [string]$Question, [string]$WhatToDo = 'Deploy this section once from Plantoir, where you can paste it. It is saved afterwards.') {
+  Assert-CanAsk $Id $Question $WhatToDo
   $typed = Read-Host -AsSecureString $Question
   $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($typed)
   try     { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
@@ -954,7 +983,7 @@ function Invoke-TokenMode([string[]]$Arguments) {
   if ([Console]::IsInputRedirected) {
     $pasted = Read-PipedToken
   } else {
-    $pasted = Read-PastedToken "Paste the token" ("Save the token with Change Token{0} in Plantoir {1} Settings {1} Deploying." -f [char]0x2026, [char]0x25B8)
+    $pasted = Read-PastedToken settingsToken "Paste the token" ("Save the token with Change Token{0} in Plantoir {1} Settings {1} Deploying." -f [char]0x2026, [char]0x25B8)
   }
   $tidied = Get-TidiedToken $pasted
   $pasted = $null
@@ -1169,18 +1198,18 @@ if (-not $NATIVE_RUNTIME) {
   exit 1
 }
 
-# Friendly guard: 'Open' course code ended with zero
-if ($COURSE_CODE -match '^[A-Z]{3}[0-9]0$') {
+# Friendly guard: 'Open' course code ended with zero. A course of that very
+# code is taken as typed: nothing is asked about it (#1019, S3).
+if ($COURSE_CODE -match '^[A-Z]{3}[0-9]0$' -and -not (Test-Path -LiteralPath (Join-Path $ScriptDir "courses\$COURSE_CODE") -PathType Container)) {
   $suggested = $COURSE_CODE.Substring(0, $COURSE_CODE.Length-1) + 'O'
   Write-Host ""
   Write-Host ("It looks like you entered '{0}' (ends with zero)." -f $COURSE_CODE)
   Write-Host "Ontario 'Open' level course codes end with the LETTER 'O' (oh)."
   $suggestedCfg = Join-Path -Path $ScriptDir -ChildPath ("courses\{0}\course_config.json" -f $suggested)
-  $originalCfg  = Join-Path -Path $ScriptDir -ChildPath ("courses\{0}\course_config.json" -f $COURSE_CODE)
-  if ((Test-Path $suggestedCfg) -and -not (Test-Path $originalCfg)) {
+  if (Test-Path -LiteralPath $suggestedCfg) {
     Write-Host ("I see setup data for '{0}' on disk." -f $suggested)
   }
-  Assert-CanAsk ("Fix course code to '{0}'? [Y/n]" -f $suggested) "Deploy this section once from Plantoir, where you can answer it."
+  Assert-CanAsk courseCodeZero ("Fix course code to '{0}'? [Y/n]" -f $suggested) "" @('course', $COURSE_CODE, 'suggested', $suggested)
   $ans = Read-Host ("Fix course code to '{0}'? [Y/n]" -f $suggested)
   if (-not $ans) { $ans = 'Y' }
   if ($ans -match '^[Yy]$') {
@@ -2510,7 +2539,7 @@ this computer.
   8. Copy the long code Cloudflare shows you - it is only shown once - and
      paste it below. Nothing appears as you paste; that is normal.
 "@ | Out-Host
-    $plain = Read-PastedToken "Paste Cloudflare token"
+    $plain = Read-PastedToken cloudflareToken "Paste Cloudflare token"
     # The paste rule (#696, deployTokens.paste) before anything is sent.
     $tidied = Get-TidiedToken $plain
     $plain = $null
@@ -2633,7 +2662,7 @@ this computer.
      it is only shown once.
   6. Paste it below. Nothing appears as you paste; that is normal.
 "@ | Out-Host
-  $plain = Read-PastedToken "Paste Netlify token"
+  $plain = Read-PastedToken netlifyToken "Paste Netlify token"
   # The paste rule (#696, deployTokens.paste) before anything is sent.
   $tidied = Get-TidiedToken $plain
   $plain = $null
@@ -2696,8 +2725,8 @@ function Test-PlansWereProtected([string]$MarkerPath) {
 
 # One answer read without echo, exactly as typed (spaces at either end kept).
 # Read-Host puts ": " after the prompt itself.
-function Read-PlanAnswer([string]$Prompt) {
-  Assert-CanAsk $Prompt "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards."
+function Read-PlanAnswer([string]$Id, [string]$Prompt) {
+  Assert-CanAsk $Id $Prompt "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards." @('course', $COURSE_CODE)
   $typed = Read-Host -AsSecureString $Prompt
   $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($typed)
   try     { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
@@ -2705,17 +2734,21 @@ function Read-PlanAnswer([string]$Prompt) {
 }
 
 function Read-PlanCredential {
-  Assert-CanAsk "Choose a username for these unit plans" "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards."
+  # Refused before the lines below are printed. When it is asked, Read-PlanAnswer
+  # names it, so that it is named once.
+  if ($NON_INTERACTIVE) {
+    Assert-CanAsk unitPlanUsername "Choose a username for these unit plans" "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards." @('course', $COURSE_CODE)
+  }
   Write-Host ""
   Write-Host "Colleagues will be asked for this username and password before the plans open."
   Write-Host "Choose ones made for them, not the password to your own accounts."
-  $username = Read-PlanAnswer "Choose a username for these unit plans"
+  $username = Read-PlanAnswer unitPlanUsername "Choose a username for these unit plans"
   while ($username -cnotmatch '^[A-Za-z0-9._-]{1,32}\z') {
-    $username = Read-PlanAnswer "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores"
+    $username = Read-PlanAnswer unitPlanUsername "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores"
   }
-  $password = Read-PlanAnswer "Choose a password for these unit plans (8 to 64 characters)"
+  $password = Read-PlanAnswer unitPlanPassword "Choose a password for these unit plans (8 to 64 characters)"
   while ($password -cnotmatch '^[ -~]{8,64}\z') {
-    $password = Read-PlanAnswer "Please choose a password of 8 to 64 letters, digits, spaces or symbols"
+    $password = Read-PlanAnswer unitPlanPassword "Please choose a password of 8 to 64 letters, digits, spaces or symbols"
   }
   return ($username + ':' + $password)
 }
