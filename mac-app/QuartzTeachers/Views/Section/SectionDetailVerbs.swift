@@ -363,7 +363,8 @@ extension SectionDetailView {
             goAhead(model)
         case .finished:
             verbSheet = nil
-        case .working:
+        case .working, .leftPartWay:
+            // The table of pages left part way has buttons of its own.
             break
         }
     }
@@ -784,17 +785,22 @@ extension SectionDetailView {
             )
             verbs.toolRunner.previewFollowsAChange = true
             refreshEditedMarker()
-            var stillShowing: Bool = false
+            var stillShowing: Bool = outcome.leftPartWay != nil
             for page in ClassesDatedLater.flagged(forSection: sectionNumber, in: course, today: CalendarDay.today())
             where places.contains(page.place) {
                 stillShowing = true
             }
             if stillShowing {
                 noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
+                if let left = outcome.leftPartWay, left.isSaidInATable {
+                    model.showInTheTable(left)
+                    return
+                }
                 model.body = outcome.summary
                 model.stage = .finished
                 if let left = outcome.leftPartWay {
-                    // This sheet has no such buttons, so the banner has them.
+                    // One page alone, or a change that counts: this sheet
+                    // has no such buttons, so the banner has them.
                     ChangesLeftPartWay.shared.notNow(left)
                 }
                 model.answerAtDeploy?(.cancelled)

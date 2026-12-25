@@ -54,6 +54,9 @@ final class SectionVerbSheetModel: Identifiable {
         case askingAboutLaterClasses
         case planned
         case working
+        /// Only some of the pages were published or hidden: which, in a
+        /// table (`ChangeLeftPartWayStep`, ruling 224.1).
+        case leftPartWay(ChangeLeftPartWay)
         case finished
     }
 
@@ -132,8 +135,11 @@ final class SectionVerbSheetModel: Identifiable {
 
     var stage: Stage {
         didSet {
-            if stage != .working && stage != .finished {
+            switch stage {
+            case .choosing, .askingAboutLaterClasses, .planned:
                 stageLastRead = stage
+            case .working, .leftPartWay, .finished:
+                break
             }
         }
     }
@@ -229,6 +235,14 @@ final class SectionVerbSheetModel: Identifiable {
 
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
+
+    /// The table of pages left part way has been shown, and its three buttons
+    /// wait for an answer (`ChangeLeftPartWayStep`).
+    var hasShownPagesLeftPartWay: Bool = false
+    var waitsForAnAnswer: Bool = false
+
+    /// The sheet is no longer on its window.
+    var sheetHasGone: Bool = false
 
     /// The plan twin of `pendingCall`, kept for Try Again. None for a class
     /// added at once.
@@ -438,7 +452,7 @@ final class SectionVerbSheetModel: Identifiable {
             default:
                 return AssistWording.menuPublishButton
             }
-        case .working, .finished:
+        case .working, .finished, .leftPartWay:
             return AssistWording.menuDoneButton
         }
     }
@@ -1101,7 +1115,7 @@ struct SectionVerbSheet: View {
             .frame(minWidth: openingWidth, idealWidth: openingWidth, maxWidth: .infinity)
             // Grown to every stage's minimum, and fitted to the answer once
             // there is one (#654): the plan's height is the plan's alone.
-            .background(SheetGrowsToItsMinimum(fitsItsContent: model.stage == .finished).accessibilityHidden(true))
+            .background(SheetGrowsToItsMinimum(fitsItsContent: model.fitsItsContent).accessibilityHidden(true))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("sectionVerbSheet")
             // `.fitted` is what makes a sheet resizable at all — the default
@@ -1119,13 +1133,12 @@ struct SectionVerbSheet: View {
                 },
                 tryAgain: tryAgain,
                 settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
-                    Task { @MainActor in
-                        if await model.settle(left, wish) {
-                            cancel()
-                        }
-                    }
+                    settle(left, wish)
                 }
             )
+            // The table of pages left part way, gone without an answer, is
+            // Not Now.
+            .modifier(ToldWhenItsSheetGoes(model: model))
             // #475's question at Deploy, gone without an answer — the window
             // closed under it, say — is a Cancel: nothing deploys.
             .onDisappear {
@@ -1145,6 +1158,8 @@ struct SectionVerbSheet: View {
             choosing
         case .askingAboutLaterClasses:
             laterClasses
+        case .leftPartWay(let left):
+            ChangeLeftPartWayStep(change: left)
         case .planned where model.planTable != nil:
             planTable
         case .planned where model.showsItsChangesAsRows:
@@ -1525,6 +1540,9 @@ struct SectionVerbSheet: View {
     }
 
     var sheetTitle: String {
+        if let left = model.leftPartWay {
+            return left.title
+        }
         if model.stage == .choosing, let domain = rollOverDomainShowing {
             return AssistWording.rollOverDomainTitle(domain: domain.domain)
         }
@@ -1534,7 +1552,28 @@ struct SectionVerbSheet: View {
         return model.title
     }
 
+    @ViewBuilder
     var buttons: some View {
+        if let left = model.leftPartWay {
+            ChangeLeftPartWayButtons(
+                notNow: {
+                    model.notNow()
+                    cancel()
+                },
+                putEverythingBack: {
+                    settle(left, .everythingBack)
+                },
+                finish: {
+                    settle(left, .everythingMade)
+                }
+            )
+        } else {
+            stepButtons
+        }
+    }
+
+    /// Cancel, Back where there is one, and the default button.
+    var stepButtons: some View {
         HStack {
             // Roll Over has steps: Cancel is at the leading edge on every
             // one, apart from Back and Continue (#957).
@@ -1574,6 +1613,15 @@ struct SectionVerbSheet: View {
     }
 
     // MARK: - Functions
+
+    /// Put Everything Back or Finish; the sheet goes once it has worked.
+    func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) {
+        Task { @MainActor in
+            if await model.settle(left, wish) {
+                cancel()
+            }
+        }
+    }
 
     /// Whether the plan folds its already-right pages away (#622): only when
     /// there are some, and something else to read above them.
