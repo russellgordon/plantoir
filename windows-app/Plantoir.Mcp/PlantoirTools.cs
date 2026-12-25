@@ -1047,7 +1047,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             if (string.Equals(revise, "yes", StringComparison.OrdinalIgnoreCase))
             {
-                return Asking($"Here you are — the dates for {where} are open for editing. ");
+                return Asking(ClassDatesDialogWords.DatesAreOpenForEditing(found.Code, number));
             }
 
             var remembered = TimetableMemory.Read(workspace.FolderPath, found.Code, number);

@@ -6909,9 +6909,9 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   fi
   # #545: My Progress in a browser - Progress Fixture's own row, by name.
   if run_check node browser-checks/my_progress.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_my_progress.log 2>&1; then
-    pass "My Progress in a browser: second in the sidebar, first in Key Links, two ticks counted under the right class, kept across a reload, an untick seen after Back, the fixture's row at 1 / 4 on a fresh profile (the teacher's [x]), every total the manifest's, read-only - $(head -1 /tmp/verify_my_progress.log | sed 's/^OK: //') (#545, browser-checks/my_progress.mjs)"
+    pass "My Progress in a browser: second in the sidebar, first in Key Links, two ticks counted under the right class, kept across a reload, an untick seen after Back, the fixture's row at 1 / 4 on a fresh profile (the teacher's [x]), every total the manifest's, read-only, printed as it shows in the light and dark themes with its marks in ink, and the two menus leaving exactly the pages and counts they should - $(head -1 /tmp/verify_my_progress.log | sed 's/^OK: //') (#545, #595, browser-checks/my_progress.mjs)"
   else
-    fail "My Progress did not count a student's ticks in a browser as the contract says (browser-checks/my_progress.mjs, #545)"
+    fail "My Progress did not count, print or filter a student's ticks in a browser as the contract says (browser-checks/my_progress.mjs, #545, #595)"
     cat /tmp/verify_my_progress.log
   fi
 else

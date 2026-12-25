@@ -28,6 +28,8 @@ them in Node:
   gate reads the same cases in scripts/test_my_progress.py (#545 plan review
   F3: both readings, every case);
 * `rollUp.cases` through rollUp, with a store that throws where a case says;
+* `filter.spanCases` through dateSpan and `filter.cases` through keepChosen
+  (#595): which pages the two menus leave;
 * `sidebar.cases` through pinnedOrder;
 * `grouping.cases`: each case written out as a section's pages, the build's
   own date pass and plan (build_site._prepare_my_progress) run over them, and
@@ -97,7 +99,7 @@ import { Latex } from "QUARTZ_TRANSFORMERS/latex"
 import { PlantoirQuizzes } from "QUIZZES_TS"
 import { PlantoirTasks } from "TASKS_TS"
 import { taskItemId } from "TASK_RULES_TS"
-import { buildManifest, countedItems, normalisedHeading, pinnedOrder, rollUp } from "RULE_TS"
+import { buildManifest, countedItems, dateSpan, keepChosen, normalisedHeading, pinnedOrder, rollUp } from "RULE_TS"
 import { PlantoirProgress } from "EMITTER_TS"
 
 const rules = JSON.parse(readFileSync(process.argv[2], "utf-8"))
@@ -186,6 +188,31 @@ for (const c of rules.rollUp.cases) {
   for (const answer of ticked) if (answer === true) tickedCount += 1
   if (ticked.length !== c.total || tickedCount !== got.done) failures.push(`rollUp ${c.name}: ticked ${JSON.stringify(got.ticked)} disagrees with ${got.done} / ${got.total}`)
   if (c.ticked && !same(ticked, c.ticked)) failures.push(`rollUp ${c.name}: ticked ${JSON.stringify(got.ticked)}, expected ${JSON.stringify(c.ticked)}`)
+}
+
+// #595: the two menus.
+for (const c of rules.filter.spanCases) {
+  count += 1
+  const got = dateSpan(c.dates, c.today, c.from, c.to)
+  if (!same(got, c.span)) failures.push(`filter span ${c.name}: ${JSON.stringify(got)}, expected ${JSON.stringify(c.span)}`)
+}
+{
+  const asPages = (titles) => titles.map((title) => ({ title, slug: title, items: [{ id: "00000000", checked: false, text: "", anchor: "" }] }))
+  const units = rules.filter.units.map((unit) => ({ label: unit.label, classes: unit.classes.map((known) => ({ ...known, pages: asPages(known.pages) })) }))
+  const whole = { version: 1, words: {}, units, other: { label: "Other pages", pages: asPages(rules.filter.otherPages) } }
+  const before = JSON.stringify(whole)
+  for (const c of rules.filter.cases) {
+    count += 1
+    const kept = keepChosen(whole, c.unit, c.span)
+    const titles = []
+    for (const unit of kept.units) {
+      if (unit.classes.length === 0) failures.push(`filter ${c.name}: ${unit.label} is there with no class`)
+      for (const known of unit.classes) for (const page of known.pages) titles.push(page.title)
+    }
+    for (const page of kept.other.pages) titles.push(page.title)
+    if (!same(titles, c.expect)) failures.push(`filter ${c.name}: ${JSON.stringify(titles)}, expected ${JSON.stringify(c.expect)}`)
+    if (JSON.stringify(whole) !== before) failures.push(`filter ${c.name}: the manifest itself was changed`)
+  }
 }
 
 for (const c of rules.sidebar.cases) {

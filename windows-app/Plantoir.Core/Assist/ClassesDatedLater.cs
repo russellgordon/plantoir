@@ -177,9 +177,10 @@ public static class ClassesDatedLater
             {
                 if (string.Equals(Path.GetFileName(path), "index.md", StringComparison.OrdinalIgnoreCase)) continue;
                 if (PagePaths.IsKeptByUndo(course.DirectoryPath, path)) continue;   // #1068: never a class
-                string text;
-                try { text = readPage is null ? File.ReadAllText(path) : readPage(path); }
+                string? text;
+                try { text = readPage is null ? PageToRewrite.TextAt(path) : readPage(path); }
                 catch { continue; }
+                if (text is null) continue; // not UTF-8 (#1187)
                 bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, path);
                 found.Add(new Page(
                     PlaceOf(course.DirectoryPath, path),

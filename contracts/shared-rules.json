@@ -42475,7 +42475,7 @@
     ]
   },
   "myProgress": {
-    "note": "My Progress (#545, v1.8.2): one page per section, for the student alone, counting the task boxes they have ticked (#519) under each page's success-criteria heading, by page and by the class that first linked the page directly. Nothing is sent anywhere. Three halves: scripts/my_progress.py (before Quartz runs: whether the section gets the page, the page, its Key Links entry, quartz/plantoir_progress.json), support/quartz/plugins/emitters/plantoirProgress.ts with progressRules.ts (the manifest, from the built pages' stamps) and support/quartz/components/scripts/progress.inline.ts (the student's ticks added up in the browser). All in the shared toolchain, so Windows inherits the page with the build; scripts/test_my_progress.py runs the Python cases on both platforms and scripts/check_progress_rules_against_the_site.py runs the site's cases in the image. The Course Settings switch and heading list are settings, below. Left for #595: the date and unit filter, the print check and the skill notes. documentation/06-quartz-customizations.md -> L.",
+    "note": "My Progress (#545, v1.8.2): one page per section, for the student alone, counting the task boxes they have ticked (#519) under each page's success-criteria heading, by page and by the class that first linked the page directly. Nothing is sent anywhere. Three halves: scripts/my_progress.py (before Quartz runs: whether the section gets the page, the page, its Key Links entry, quartz/plantoir_progress.json), support/quartz/plugins/emitters/plantoirProgress.ts with progressRules.ts (the manifest, from the built pages' stamps) and support/quartz/components/scripts/progress.inline.ts (the student's ticks added up in the browser). All in the shared toolchain, so Windows inherits the page with the build; scripts/test_my_progress.py runs the Python cases on both platforms and scripts/check_progress_rules_against_the_site.py runs the site's cases in the image. The Course Settings switch and heading list are settings, below. The two menus are filter, below (#595). documentation/06-quartz-customizations.md -> L.",
     "why": "Russell, 2026-10-16: a student who ticks the items under a page's success criteria should see, in one place and for their eyes only, how they are doing across every page they have worked through.",
     "config": {
       "keys": {
@@ -43516,14 +43516,223 @@
     },
     "manifest": {
       "plan": "quartz/plantoir_progress.json, written by the build on EVERY build (sorted keys, the same bytes for the same input): {version, page (whether the section gets the page), reason (built | switchedOff | noSuccessCriteria | teachersOwnPage), slug, headings (normalised), words, notes, classes: [{path, title, date, unit, unitOrder}] in the date pass's order, firstClassOf: {page path: class path}, gate: [page paths the build read as having counted items]}. Paths are the page's place in the site's content with forward slashes, in Unicode's composed form - the name Quartz knows the file by (relativePath).",
-      "file": "public/progress-manifest.json, written by the emitter only when `page` is true: {version, words, units: [{label, classes: [{label, date, pages: [{title, slug, items: [{id, checked, text, anchor, group?}]}]}]}], other: {label, pages}}; `text` and `anchor` are sections.rule's (#603), read off the built page, so the page lists each page's items with no fetch beyond the manifest's own. Only pages with at least one counted item; a class with no such page, and a unit with no class left, are left out. Hidden pages (publish: false) are skipped by the emitter itself, since a rebuild in a preview hands it every page (#545 plan review F8). The dates are carried for #595's filter and not shown in v1.8.2 (ruling Q6).",
+      "file": "public/progress-manifest.json, written by the emitter only when `page` is true: {version, words, units: [{label, classes: [{label, date, pages: [{title, slug, items: [{id, checked, text, anchor, group?}]}]}]}], other: {label, pages}}; `text` and `anchor` are sections.rule's (#603), read off the built page, so the page lists each page's items with no fetch beyond the manifest's own. Only pages with at least one counted item; a class with no such page, and a unit with no class left, are left out. Hidden pages (publish: false) are skipped by the emitter itself, since a rebuild in a preview hands it every page (#545 plan review F8). The dates are carried for the Dates menu (filter) and not shown (ruling Q6).",
       "why": "A preview is ONE `quartz build --serve` process, so a Python pass after the build would never run there: the manifest is an emitter's, re-run with every page on each rebuild. Ids come from the built pages' stamps, never the Markdown (#519's comment on #545, review F1)."
     },
     "page": {
       "rule": "`My Progress.md` at the top of the build's content, written AFTER the page list the app reads and after every pass that reads links, so the app never lists it as the teacher's and no date pass, coverage map or links checklist meets it: title My Progress (Russell, 2026-10-19, wherever the words appear), the first class's date as every build-written page carries, words.description as its `description:` (the meta description and search summary, #545 fixes review 4 - not page text, so still no date line), `publish: true`, `excludeBacklinks: true`, and one EMPTY element (`data-plantoir-progress`) carrying words.placeholder and words.unreadable as attributes (dateLine). No link of any kind. Read-only: no box on it can be ticked; each row links back to its page.",
-      "shown": "The intro (words.intro), then the totals - words.overall then each table's - then words.noTicksYet while nothing on the page has been touched, then one CLOSED table per unit and Other pages last, each summary its label and count; inside, one CLOSED level per class (#603, v1.8.3 - Russell: every level folded on load, no exception), its summary the class's name and words.count summed over its pages, as a unit's carries the unit's; inside that, a table of a row per page: its title linking back to it and words.count. Each page's title is the summary of its own CLOSED list (#603: the browser's open-and-close marker, as each table's), which opens to that page's items in page order: a box-like mark, ticked or not - words.itemTicked or words.itemNotTicked for a screen reader - from rollUp's `ticked`, then the item's words as a link to the page at its success-criteria heading (the page's top when the heading has no id). Read-only: the mark is no box to tick. A click on the title still follows its link. A plain click on a marker, or Enter or Space on a focused summary, opens or closes that level alone; Option-click (Alt), as in the Finder (Russell, #603), opens or closes that level and every level inside it together. Every count - the totals at the top, each unit's, each class's and each page's - sits in a pill (Quartz's tag-chip look, regular weight), so it reads apart from the title beside it; an item's words are body text (regular weight, the page's text colour), still a link (Russell's smoke test, #603: readability over consistency with the page's name, which keeps the link look). Which levels are open is REMEMBERED, per site, in this browser beside the ticks (`plantoir:progress-open:<site root>`: a JSON list of the open levels' names - `unit:<label>`, `class:<unit label><NUL><class label>`, `page:<slug>`), written on every open or close and never sent anywhere: drawn again on every page shown (Back, the site's links and a reload included), every level is as the student left it; a first visit, or storage refused, finds every level closed. A manifest that cannot be read (a site opened from a folder on disk) shows words.unreadable.",
+      "shown": "The intro (words.intro), then the two menus (filter, #595), then the totals - words.overall then each table's - then words.noTicksYet while nothing on the page has been touched, then one CLOSED table per unit and Other pages last, each summary its label and count; inside, one CLOSED level per class (#603, v1.8.3 - Russell: every level folded on load, no exception), its summary the class's name and words.count summed over its pages, as a unit's carries the unit's; inside that, a table of a row per page: its title linking back to it and words.count. Each page's title is the summary of its own CLOSED list (#603: the browser's open-and-close marker, as each table's), which opens to that page's items in page order: a box-like mark, ticked or not - words.itemTicked or words.itemNotTicked for a screen reader - from rollUp's `ticked`, then the item's words as a link to the page at its success-criteria heading (the page's top when the heading has no id). Read-only: the mark is no box to tick. A click on the title still follows its link. A plain click on a marker, or Enter or Space on a focused summary, opens or closes that level alone; Option-click (Alt), as in the Finder (Russell, #603), opens or closes that level and every level inside it together. Every count - the totals at the top, each unit's, each class's and each page's - sits in a pill (Quartz's tag-chip look, regular weight), so it reads apart from the title beside it; an item's words are body text (regular weight, the page's text colour), still a link (Russell's smoke test, #603: readability over consistency with the page's name, which keeps the link look). Which levels are open is REMEMBERED, per site, in this browser beside the ticks (`plantoir:progress-open:<site root>`: a JSON list of the open levels' names - `unit:<label>`, `class:<unit label><NUL><class label>`, `page:<slug>`), written on every open or close and never sent anywhere: drawn again on every page shown (Back, the site's links and a reload included), every level is as the student left it; a first visit, or storage refused, finds every level closed. A manifest that cannot be read (a site opened from a folder on disk) shows words.unreadable.",
       "dateLine": "The page shows NO date line and no reading time (Russell's Q6: no dates on the page). Quartz's ContentMeta draws its line only for a page with text, so the page carries none: the placeholder sentence is the element's `data-placeholder`, shown by the page's styles until the script draws (`:empty::before`), never page text. Measured in a real build: no `content-meta` in My-Progress.html.",
-      "printing": "Not checked in v1.8.2: #595 owns the print check. #519's ruling Q1 (paper shows the student's ticks) means this page is no exception."
+      "printing": "The page prints as it stands (#595): the browser's own Print command, no Print button and no `printable: true`, with the student's own ticks (#519's ruling Q1). Every word the page shows is on the paper; what is inside a level left closed is not. Each item's mark and its tick print in ink in the light and the dark theme: in the dark theme they take the same dark grey the page's own boxes do on paper (taskBoxes.print, #4e4e4e), because a browser darkens the words for white paper and never an edge (measured: no edge darker than 200 of 255). The two menus and the date boxes print in the browser's light look. browser-checks/my_progress.mjs prints the page both ways, open and closed, and reads the marks' ink back."
+    },
+    "filter": {
+      "why": "Accepted by Russell, 2026-10-16 (#545): a filter by a span of dates and by unit. The words and the menus are his ruling 230.5 (2026-12-25, page sixteen, 5a).",
+      "menus": "Under words.intro, two of the browser's own menus, each with its word in front of it. The unit menu (words.unitMenu): words.allUnits, then each unit table on the page, in order. The dates menu (words.datesMenu): words.allDates, words.last7Days, words.last30Days, a separator, words.customDates. The page opens on the first item of each, on every visit: the choice is NOT remembered (which levels are open still is, page.shown, and a level the choice leaves out keeps its place in that memory). With words.customDates two date boxes appear under the menus (words.customFrom, words.customTo), holding the days of the first and the last class on the page. A club has no units, so it has the dates menu alone. A page with no class on it (everything under Other pages) has neither.",
+      "rule": "What does not match is left out of the tables, the totals and the counts alike. The unit menu keeps one unit's table; the dates menu keeps the classes whose own calendar day (the first ten characters of the class's date, never moved to the student's time zone) is in the span, both ends included. Other pages belong to no class, so to no unit and no day: they show only with every unit and every date. Nothing left: words.noMatches (a club: words.noMatchesWithoutUnits) in place of the totals and the tables. words.noTicksYet follows the whole page, never the choice.",
+      "words": "The build fills {unit} with the course's own word for a unit and {units} with its plural (Unit, Units; Thread, Threads), in quartz/plantoir_progress.json, so the page's script puts nothing together. A club's plan has an empty unitMenu, which is how the page knows to draw no unit menu, and its noMatches is noMatchesWithoutUnits.",
+      "plurals": {
+        "rule": "s; es after s, x, z, ch and sh; ies for a y after a consonant.",
+        "cases": [
+          {
+            "word": "Unit",
+            "plural": "Units"
+          },
+          {
+            "word": "Thread",
+            "plural": "Threads"
+          },
+          {
+            "word": "Module",
+            "plural": "Modules"
+          },
+          {
+            "word": "Class",
+            "plural": "Classes"
+          },
+          {
+            "word": "Study",
+            "plural": "Studies"
+          },
+          {
+            "word": "Day",
+            "plural": "Days"
+          }
+        ]
+      },
+      "readers": "scripts/test_my_progress.py runs plurals.cases and the plan's words; scripts/check_progress_rules_against_the_site.py runs spanCases through progressRules.dateSpan and cases through progressRules.keepChosen in Node; browser-checks/my_progress.mjs chooses in a browser.",
+      "spanCases": [
+        {
+          "name": "every date",
+          "dates": "allDates",
+          "today": "2026-11-10",
+          "from": "",
+          "to": "",
+          "span": null
+        },
+        {
+          "name": "the last 7 days, today one of them",
+          "dates": "last7Days",
+          "today": "2026-11-10",
+          "from": "",
+          "to": "",
+          "span": {
+            "from": "2026-11-04",
+            "to": "2026-11-10"
+          }
+        },
+        {
+          "name": "the last 30 days, over a new year",
+          "dates": "last30Days",
+          "today": "2027-01-05",
+          "from": "",
+          "to": "",
+          "span": {
+            "from": "2026-12-07",
+            "to": "2027-01-05"
+          }
+        },
+        {
+          "name": "custom dates",
+          "dates": "customDates",
+          "today": "2026-11-10",
+          "from": "2026-11-02",
+          "to": "2026-11-09",
+          "span": {
+            "from": "2026-11-02",
+            "to": "2026-11-09"
+          }
+        },
+        {
+          "name": "a date box left empty is open on that side",
+          "dates": "customDates",
+          "today": "2026-11-10",
+          "from": "2026-11-02",
+          "to": "",
+          "span": {
+            "from": "2026-11-02",
+            "to": ""
+          }
+        }
+      ],
+      "units": [
+        {
+          "label": "Unit 1",
+          "classes": [
+            {
+              "label": "Unit 1, Day 1",
+              "date": "2026-11-02T09:00:00.000-0500",
+              "pages": [
+                "Fractions"
+              ]
+            },
+            {
+              "label": "Unit 1, Day 2",
+              "date": "2026-11-04T23:30:00.000-0500",
+              "pages": [
+                "Decimals",
+                "Ratios"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Unit 2",
+          "classes": [
+            {
+              "label": "Unit 2, Day 1",
+              "date": "2026-11-09T09:00:00.000-0500",
+              "pages": [
+                "Slope"
+              ]
+            }
+          ]
+        }
+      ],
+      "otherPages": [
+        "Study Skills"
+      ],
+      "cases": [
+        {
+          "name": "everything",
+          "unit": "",
+          "span": null,
+          "expect": [
+            "Fractions",
+            "Decimals",
+            "Ratios",
+            "Slope",
+            "Study Skills"
+          ]
+        },
+        {
+          "name": "one unit",
+          "unit": "Unit 1",
+          "span": null,
+          "expect": [
+            "Fractions",
+            "Decimals",
+            "Ratios"
+          ],
+          "why": "Other pages belong to no unit"
+        },
+        {
+          "name": "a span, both ends included",
+          "unit": "",
+          "span": {
+            "from": "2026-11-04",
+            "to": "2026-11-09"
+          },
+          "expect": [
+            "Decimals",
+            "Ratios",
+            "Slope"
+          ],
+          "why": "Other pages have no day; the class at 23:30 is on its own day wherever the student is"
+        },
+        {
+          "name": "a unit and a span together",
+          "unit": "Unit 1",
+          "span": {
+            "from": "2026-11-04",
+            "to": "2026-11-10"
+          },
+          "expect": [
+            "Decimals",
+            "Ratios"
+          ]
+        },
+        {
+          "name": "open at the start",
+          "unit": "",
+          "span": {
+            "from": "",
+            "to": "2026-11-02"
+          },
+          "expect": [
+            "Fractions"
+          ]
+        },
+        {
+          "name": "open at the end",
+          "unit": "",
+          "span": {
+            "from": "2026-11-05",
+            "to": ""
+          },
+          "expect": [
+            "Slope"
+          ]
+        },
+        {
+          "name": "nothing matches",
+          "unit": "Unit 1",
+          "span": {
+            "from": "2026-11-09",
+            "to": "2026-11-10"
+          },
+          "expect": []
+        }
+      ]
     },
     "keyLinks": {
       "rule": "In the BUILD's copy of Key Links only (the teacher's page is never touched): `- [[My Progress]]` as the FIRST bullet (Russell, 2026-10-19), with that bullet's indent; a page with no bullet gets it as a line of its own at the end. A copy that already links My Progress - `[[My Progress]]`, `[[My Progress|…]]` or `[[My Progress#…]]`, in any case; never a page whose name only begins with those words (#545 implementation review 1) - is left exactly as it is. Only when the section gets the page. The coverage map keeps its place after the last bullet.",
@@ -43736,7 +43945,7 @@
       ]
     },
     "words": {
-      "note": "What a student reads on the page, held against userFacingLabelWords.forbidden by scripts/test_my_progress.py. {done} and {total} are filled in.",
+      "note": "What a student reads on the page, held against userFacingLabelWords.forbidden by scripts/test_my_progress.py. {done} and {total} are filled in by the page; {unit} and {units} by the build (filter.words).",
       "title": "My Progress",
       "intro": "The boxes you’ve ticked under each page’s success criteria, counted. Only this browser knows them; nothing is sent anywhere.",
       "overall": "Overall",
@@ -43750,7 +43959,18 @@
       "placeholder": "Counting the boxes you’ve ticked…",
       "itemTicked": "Ticked",
       "itemNotTicked": "Not ticked",
-      "description": "Your own progress on this section’s success criteria, kept in your browser only."
+      "description": "Your own progress on this section’s success criteria, kept in your browser only.",
+      "unitMenu": "{unit}:",
+      "allUnits": "All {units}",
+      "datesMenu": "Dates:",
+      "allDates": "All Dates",
+      "last7Days": "Last 7 Days",
+      "last30Days": "Last 30 Days",
+      "customDates": "Custom Dates",
+      "customFrom": "From:",
+      "customTo": "To:",
+      "noMatches": "No pages match these choices. To see everything, choose All {units} and All Dates.",
+      "noMatchesWithoutUnits": "No pages match these choices. To see everything, choose All Dates."
     },
     "notes": {
       "note": "What a teacher reads on a `plantoir: note:` line from the emitter, after the page's place in the site, when the build's gate and the site's own reading of a page disagree (#545 plan review F3): a tick is never dropped without a word.",
@@ -43764,7 +43984,7 @@
       "A dash the site's parser turns into a typographic one (-- into –) in a heading is a different word to the course's list.",
       "A page reached only through another page, or only from a hidden or undated class, is under Other pages, not under a class (the date pass's own rule).",
       "One of the 39 example courses has task items under one of the default headings: GLC2O, whose seven task pages each close with tick boxes under a Success criteria heading since #878 (2026-11-13; measured with my_progress.page_has_counted_items over every page of every payload: GLC2O's seven, its held-back task template, and no other), so a course made from GLC2O gets the page. The other 38 have none (104 headings matched on #545's plan review, all over tables), so none of them gets the page until its pages say so.",
-      "Class dates are in the manifest and not on the page (ruling Q6); the date and unit filter is #595's.",
+      "Class dates are in the manifest and not on the page (ruling Q6); the Dates menu (filter) reads them.",
       "Three shapes the two readings still read differently, each said on a `plantoir: note:` line (notes) when a real page has it (#545 implementation review 3, measured): a heading written in HTML (`<h2>Success criteria</h2>`) - the site counts its section, the build's gate does not; a task line inside a `$$` maths block - the gate counts it, the site draws maths; a callout whose TITLE holds `[!quiz]` - the gate reads it as a quiz, the site does not."
     ],
     "rejected": [

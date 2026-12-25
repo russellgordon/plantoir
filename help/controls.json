@@ -4545,6 +4545,42 @@
     "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
+  "myProgressAllDates": {
+   "label": "All Dates",
+   "mac": {
+    "say": "shared-rules#myProgress.words.allDates"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.allDates"
+   }
+  },
+  "myProgressLast7Days": {
+   "label": "Last 7 Days",
+   "mac": {
+    "say": "shared-rules#myProgress.words.last7Days"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.last7Days"
+   }
+  },
+  "myProgressLast30Days": {
+   "label": "Last 30 Days",
+   "mac": {
+    "say": "shared-rules#myProgress.words.last30Days"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.last30Days"
+   }
+  },
+  "myProgressCustomDates": {
+   "label": "Custom Dates",
+   "mac": {
+    "say": "shared-rules#myProgress.words.customDates"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.customDates"
+   }
+  },
   "myProgressInclude": {
    "label": "Include the My progress page",
    "mac": {
