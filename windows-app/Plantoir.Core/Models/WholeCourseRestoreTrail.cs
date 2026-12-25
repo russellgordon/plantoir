@@ -41,7 +41,6 @@ public static class WholeCourseRestoreTrail
     {
         DidNotGoAhead.FolderRename => "refused: a folder of the course is being renamed",
         DidNotGoAhead.UnitWordRename => "refused: the course's Unit word is being renamed",
-        DidNotGoAhead.AnotherChange => "refused: another change to the course is being made",
         DidNotGoAhead.Busy => "refused: the course is previewing or deploying here",
         DidNotGoAhead.OutsideSession => "refused: an outside assistant's session holds the course",
         DidNotGoAhead.AnotherRestore => "refused: another restore of the course has not finished",
@@ -84,11 +83,19 @@ public static class WholeCourseRestoreTrail
     /// THE one writer of <c>course restore left as it was</c> (the mac's
     /// <c>noteDidNotGoAhead</c>): which course, which backup, why, the item's
     /// name for a lock at the top, when a refusal was asked, and where
-    /// newcomers were kept. A stop part way writes its own line instead.
+    /// newcomers were kept. A stop part way writes its own line instead, and
+    /// another change to the course (#1070) is the contract's whole line,
+    /// <c>restoreCourseTrailLine</c>, with no phrase.
     /// </summary>
     public static void NoteDidNotGoAhead(DidNotGoAhead kind, string courseCode, string backupFileName,
         string? detail = null, AskedWhen? asked = null, string? newcomersKeptAt = null)
     {
+        if (kind == DidNotGoAhead.AnotherChange)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                Plantoir.Core.Undo.RefusedForAnotherChange.RestoreCourseTrailLine(courseCode, listIsBusy: false), courseCode, 0);
+            return;
+        }
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
             ActivityTrail.CourseRestoreLeftAsItWasLine(backupFileName, Phrase(kind), detail,
                 asked is { } when ? Phrase(when) : null, newcomersKeptAt),
