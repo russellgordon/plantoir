@@ -2627,6 +2627,8 @@ check_baked scripts/print_settings.py     /opt/scripts/print_settings.py
 # helper, its lockfile and the site's transformer, script and styles.
 check_baked scripts/figures.py            /opt/scripts/figures.py
 check_baked scripts/geogebra.py           /opt/scripts/geogebra.py
+# Statistical plots (#1093): the reader of a block, and the arithmetic.
+check_baked scripts/plots.py              /opt/scripts/plots.py
 # PhET simulations (#674): the pass, and the folder every download is kept in.
 check_baked scripts/phet.py               /opt/scripts/phet.py
 check_baked scripts/kept_downloads.py     /opt/scripts/kept_downloads.py

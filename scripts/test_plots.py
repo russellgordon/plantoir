@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""
+Statistical plots (#1093): what the contract's own cases do not reach.
+
+scripts/test_plots_contract.py runs every case in plotFences. Here: the shape
+scripts/plots.py hands to the drawing step, the numbers worked out by hand for
+awkward data, and that nothing waiting for the owner is ever built.
+
+Stdlib only, no Node. Run with:
+
+    python3 -B scripts/test_plots.py
+"""
+import json
+import tempfile
+import unittest
+from fractions import Fraction
+from pathlib import Path
+
+import contracts
+import plots
+import toolchain_paths
+
+
+def use_the_repository_contract():
+    repo_contracts = Path(__file__).resolve().parent.parent / "contracts"
+    if repo_contracts.is_dir():
+        toolchain_paths.CONTRACTS_DIR = repo_contracts
+    contracts.reset_cache()
+
+
+def typed(body):
+    return plots.work_out(body, "Lesson.md", "/nowhere")
+
+
+class PlotsTestCase(unittest.TestCase):
+
+    def setUp(self):
+        use_the_repository_contract()
+
+    def problem(self, body, expected):
+        result = typed(body)
+        self.assertEqual(result, {"state": "mistake", "type": result["type"], "problem": expected})
+
+    def waits(self, body, line):
+        self.assertEqual(typed(body), {"state": "waits", "awaits": line, "body": body})
+
+
+class TheShapeHandedToTheDrawingStep(PlotsTestCase):
+    """The whole answer for one plot of each kind. The drawing step reads
+    exactly this, so a change here is a change there."""
+
+    def test_a_histogram(self):
+        result = typed("type: histogram\ntitle: Quiz\nxLabel: Mark\nyLabel: Students\ninterval: 2.5\n---\n1, 2.5, 6")
+        self.assertEqual(result, {
+            "state": "plot", "type": "histogram", "title": "Quiz", "xLabel": "Mark", "yLabel": "Students",
+            "file": None,
+            "drawn": {"interval": 2.5, "bars": [
+                {"from": 0, "to": 2.5, "count": 1},
+                {"from": 2.5, "to": 5, "count": 1},
+                {"from": 5, "to": 7.5, "count": 1}]},
+            "table": {"header": ["Mark"], "rows": [["1, 2.5, 6"]]},
+            "leftOut": [],
+        })
+
+    def test_box_plots(self):
+        result = typed("type: boxplot\n---\nBus: 0, 2, 4, 6, 8, 20\n1, 2")
+        self.assertEqual(result, {
+            "state": "plot", "type": "boxplot", "title": None, "xLabel": None, "yLabel": None, "file": None,
+            "drawn": {"boxes": [
+                {"name": "Bus", "q1": 2, "median": 5, "q3": 8, "fences": [-7, 17], "whiskers": [0, 8],
+                 "outliers": [20]},
+                {"name": None, "q1": 1, "median": 1.5, "q3": 2, "fences": [-0.5, 3.5], "whiskers": [1, 2],
+                 "outliers": []}]},
+            "table": {"header": [None, None], "rows": [["Bus", "0, 2, 4, 6, 8, 20"], [None, "1, 2"]]},
+            "leftOut": [],
+        })
+
+    def test_box_plots_with_no_outliers(self):
+        box = typed("type: boxplot\noutliers: no\n---\n0, 2, 4, 6, 8, 20")["drawn"]["boxes"][0]
+        self.assertEqual((box["whiskers"], box["outliers"]), ([0, 20], []))
+
+    def test_a_scatter_plot(self):
+        body = "type: scatter\nxLabel: Hours\nyLabel: Mark\n---\n0, 1\n2, 2"
+        result = typed(body)
+        self.assertEqual(result["drawn"], {"points": [[0, 1], [2, 2]], "line": None})
+        self.assertEqual(result["leftOut"], [])
+        result = typed(body.replace("\n---", "\nline: best fit\n---"))
+        self.assertEqual(result["drawn"], {"points": [[0, 1], [2, 2]], "line": {"slope": 0.5, "intercept": 1}})
+        self.assertEqual(result["leftOut"], ["bestFitEnds"])
+
+    def test_a_residual_plot(self):
+        # y = x + 4/3 by hand: the means are 1 and 7/3, and the slope is 2/2.
+        result = typed("type: residuals\nxLabel: Hours\nyLabel: Residual\n---\n0, 1\n1, 3\n2, 3")
+        points = result["drawn"].pop("points")
+        self.assertEqual(result["drawn"], {})
+        for point, expected in zip(points, [[0, -1 / 3], [1, 2 / 3], [2, -1 / 3]]):
+            self.assertAlmostEqual(point[0], expected[0])
+            self.assertAlmostEqual(point[1], expected[1])
+        self.assertEqual(result["table"]["header"], ["Hours", None])
+        self.assertEqual(result["leftOut"], ["residualHeading"])
+
+    def test_residuals_of_points_on_a_line_are_exactly_0(self):
+        result = typed("type: residuals\n---\n0.1, 0.3\n0.2, 0.6\n0.3, 0.9")
+        self.assertEqual(result["drawn"]["points"], [[0.1, 0], [0.2, 0], [0.3, 0]])
+
+    def test_a_dot_plot(self):
+        result = typed("type: dotplot\n---\n3, 1.50, 1.5, −2")
+        self.assertEqual(result["drawn"], {"stacks": [[-2, 1], [1.5, 2], [3, 1]]})
+        self.assertEqual(result["table"]["rows"], [["3, 1.50, 1.5, −2"]])
+
+    def test_a_stem_and_leaf_plot(self):
+        result = typed("type: stemleaf\n---\n9, 12, 31, 12")
+        self.assertEqual(result["drawn"], {"stems": [[0, [9]], [1, [2, 2]], [2, []], [3, [1]]]})
+        self.assertEqual(result["leftOut"], ["stemleafKey"])
+
+    def test_a_hidden_table_leaves_no_heading_owed(self):
+        result = typed("type: residuals\ndata: hide\n---\n0, 1\n1, 3")
+        self.assertIsNone(result["table"])
+        self.assertEqual(result["leftOut"], [])
+
+    def test_it_is_all_plain_data(self):
+        for body in ("type: histogram\ninterval: 0.1\n---\n0.1, 0.3", "type: boxplot\n---\n1.1, 1.2",
+                     "type: scatter\nline: best fit\n---\n0, 1\n3, 2", "type: residuals\n---\n0, 1\n3, 2",
+                     "type: dotplot\n---\n0.1", "type: stemleaf\n---\n0.1", "type: normal", "type: pie"):
+            with self.subTest(body=body):
+                result = typed(body)
+                self.assertEqual(json.loads(json.dumps(result)), result)
+
+
+class TheArithmeticByHand(PlotsTestCase):
+
+    def box(self, *values):
+        found = plots.box([Fraction(value) for value in values], "yes")
+        return [found["q1"], found["median"], found["q3"]]
+
+    def test_quartiles(self):
+        self.assertEqual(self.box("7"), [7, 7, 7])
+        self.assertEqual(self.box("9", "4"), [4, Fraction("6.5"), 9])
+        self.assertEqual(self.box("5", "3", "1"), [1, 3, 5])
+        self.assertEqual(self.box("1", "2", "3", "4", "5", "6", "7"), [2, 4, 6])
+        self.assertEqual(self.box("1", "2", "3", "4", "5", "6", "7", "8"), [Fraction("2.5"), Fraction("4.5"), Fraction("6.5")])
+        self.assertEqual(self.box("-8", "-6", "-3", "-1"), [-7, Fraction("-4.5"), -2])
+        self.assertEqual(self.box("2", "2", "2", "9", "9"), [2, 2, 9])
+
+    def test_a_limit_in_tenths_is_met_exactly(self):
+        # Q1 0.1, Q3 0.3: the limit is 0.6, which binary decimals miss.
+        found = plots.box([Fraction(value) for value in ("0", "0.1", "0.1", "0.2", "0.3", "0.6")], "yes")
+        self.assertEqual(found["fences"], [Fraction("-0.2"), Fraction("0.6")])
+        self.assertEqual(found["outliers"], [])
+
+    def test_bars_below_0_and_one_number(self):
+        self.assertEqual(plots.bars([Fraction(-20), Fraction("-0.5")], Fraction(10)), (-20, [1, 1]))
+        self.assertEqual(plots.bars([Fraction(7)], Fraction(5)), (5, [1]))
+
+
+class ReadingABlock(PlotsTestCase):
+
+    def test_windows_line_ends(self):
+        body = "type: boxplot\ntitle: Trips\n---\nBus: 1, 2\nCar: 3"
+        self.assertEqual(typed(body.replace("\n", "\r\n")), typed(body))
+        self.problem("type: dotplot\r\n---\r\n1, 2\r\nthree\r\n",
+                     {"reason": "notANumber", "line": 4, "value": "three"})
+
+    def test_a_decimal_comma_is_two_numbers_or_a_mistake(self):
+        """`1,5` for 1.5 cannot be told from two numbers in a list. In a point
+        it can: there are three."""
+        self.assertEqual(typed("type: dotplot\n---\n1,5")["drawn"]["stacks"], [[1, 1], [5, 1]])
+        self.problem("type: scatter\n---\n1,5, 52", {"reason": "notAPair", "line": 3})
+
+    def test_a_point_with_one_number_and_a_comma(self):
+        self.problem("type: scatter\n---\n1, 52\n2,", {"reason": "notAPair", "line": 4})
+
+    def test_what_is_not_a_number(self):
+        for text in ("1.", "+5", "1e3", "5%", "$5", "1/2", "--5", "1 200", "nan", "inf", "٣"):
+            with self.subTest(text=text):
+                self.problem(f"type: dotplot\n---\n{text}", {"reason": "notANumber", "line": 3, "value": text})
+
+    def test_a_number_nobody_types_is_a_mistake_and_no_error(self):
+        for text in ("9" * 400, "9" * 5000, "0." + "1" * 5000):
+            with self.subTest(length=len(text)):
+                self.problem(f"type: dotplot\n---\n{text}", {"reason": "notANumber", "line": 3, "value": text})
+                self.problem(f"type: histogram\ninterval: {text}\n---\n1",
+                             {"reason": "badValue", "line": 2, "name": "interval", "value": text})
+        self.assertEqual(typed("type: dotplot\n---\n" + "9" * 50)["state"], "plot")
+
+    def test_a_column_and_an_empty_file(self):
+        self.problem("type: dotplot\nfile:\ncolumn: Mark\n---\n1", {"reason": "settingMissing", "line": 3, "name": "file"})
+
+    def test_a_group_with_no_numbers(self):
+        self.problem("type: boxplot\n---\nBus:", {"reason": "notANumber", "line": 3, "value": ""})
+
+    def test_the_first_mistake_by_line(self):
+        self.problem("type: stemleaf\n---\n4, -3\nten", {"reason": "negativeInStemAndLeaf", "line": 3, "value": "-3"})
+        self.problem("type: stemleaf\n---\nten\n4, −3", {"reason": "notANumber", "line": 3, "value": "ten"})
+        self.problem("type: residuals\n---\n2, 1\n2, x", {"reason": "notANumber", "line": 4, "value": "x"})
+
+    def test_the_same_first_number_matters_only_to_a_line(self):
+        self.assertEqual(typed("type: scatter\n---\n2, 1\n2, 3")["state"], "plot")
+        self.problem("type: residuals\n---\n2, 1", {"reason": "sameAcross", "line": None})
+
+    def test_every_reason_is_the_contracts(self):
+        source = Path(plots.__file__).read_text(encoding="utf-8")
+        for error in plots.rules("errors", "reasons"):
+            if not error.get("fromTheEngine") and error["reason"] != "dataNotUsed":
+                self.assertIn(f'"{error["reason"]}"', source)
+
+
+class NothingThatWaitsIsBuilt(PlotsTestCase):
+
+    def test_the_kinds(self):
+        self.waits("type: normal\nmean: 32\nsd: 10.2\nxLabel: Height (cm)", "normalSettings")
+        self.waits("type: bar\n---\nBus: 11\nWalk: 9", "barData")
+        self.waits("type: probability\n---\n0, 0.5\n1, 0.5", "barData")
+
+    def test_a_setting(self):
+        self.waits("type: dotplot\nalt: Marks from 5 to 10.\n---\n5, 10", "altSetting")
+        self.waits("type: dotplot\nalt:\n---\n5, 10", "altSetting")
+        self.waits("type: dotplot\nmean: 5\n---\n5, 10", "normalSettings")
+
+    def test_a_histogram_with_no_interval(self):
+        self.waits("type: histogram\n---\n5, 10", "noInterval")
+        # With no line of its own, this mistake might come second to a missing
+        # interval; one on a line comes first whatever he decides.
+        self.waits("type: histogram", "noInterval")
+        self.problem("type: histogram\n---\n5, ten", {"reason": "notANumber", "line": 3, "value": "ten"})
+
+    def test_two_columns_of_a_file(self):
+        for kind in ("scatter", "residuals"):
+            self.waits(f"type: {kind}\nfile: Survey.csv\ncolumn: Minutes", "fileColumns")
+        self.waits("type: scatter\ncolumn: Minutes\n---\n1, 2", "fileColumns")
+
+    def test_a_mark_that_is_gone_is_not_guessed_past(self):
+        """He answers and the contract's mark goes before the code is written:
+        that stops, loudly, and draws nothing."""
+        for kind in contracts.section("shared-rules", "plotFences", "kinds"):
+            if kind["type"] == "normal":
+                del kind["awaits"]
+        with self.assertRaises(plots.NotBuilt):
+            typed("type: normal")
+        del contracts.section("shared-rules", "plotFences", "histogram", "noInterval")["awaits"]
+        with self.assertRaises(plots.NotBuilt):
+            typed("type: histogram\n---\n1")
+
+    def test_the_heading_of_a_residual_plot_stops_when_it_is_settled(self):
+        del contracts.section("shared-rules", "plotFences", "dataLine", "residualHeading")["awaits"]
+        with self.assertRaises(plots.NotBuilt):
+            typed("type: residuals\n---\n0, 1\n1, 3")
+
+
+class ReadingAFile(PlotsTestCase):
+
+    def from_file(self, raw, kind="dotplot", column="Minutes"):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "Survey.csv").write_bytes(raw)
+            return plots.work_out(f"type: {kind}\nfile: Survey.csv\ncolumn: {column}", "Lesson.md", folder)
+
+    def test_a_byte_order_mark_before_the_column_used(self):
+        result = self.from_file(b"\xef\xbb\xbfMinutes,How\r\n12,Bus\r\n4.50,Walk\r\n")
+        self.assertEqual(result["drawn"]["stacks"], [[4.5, 1], [12, 1]])
+        self.assertEqual(result["table"], {"header": [None], "rows": [["12, 4.50"]]})
+        self.assertEqual(result["file"], "Survey.csv")
+
+    def test_a_byte_order_mark_before_a_name_in_quotation_marks(self):
+        result = self.from_file(b'\xef\xbb\xbf"Minutes","How"\r\n"12","Bus, then ""walk"""\r\n')
+        self.assertEqual(result["drawn"]["stacks"], [[12, 1]])
+
+    def test_ordinary_quotation_marks_are_read(self):
+        raw = b'How,Minutes\n"Bus,\nthen walk",12\n6" step,15\n"",18\n'
+        self.assertEqual(self.from_file(raw)["drawn"]["stacks"], [[12, 1], [15, 1], [18, 1]])
+
+    def test_a_quotation_mark_never_closed(self):
+        for rest in (b"15,Walk\n", b"15,Walk\n" * 30000):
+            with self.subTest(length=len(rest)):
+                self.assertEqual(self.from_file(b'Minutes,How\n12,"Bus\n' + rest)["problem"],
+                                 {"reason": "quotationMarkInFile", "line": None, "fileRow": 2})
+        self.assertEqual(self.from_file(b'"Minutes,How\n12,Bus\n')["problem"],
+                         {"reason": "quotationMarkInFile", "line": None, "fileRow": 1})
+        # The word on row 2 comes first.
+        self.assertEqual(self.from_file(b'Minutes,How\nten,Bus\n12,"Bus\n')["problem"]["reason"], "notANumber")
+
+    def test_a_box_plot_is_one_box_with_no_name(self):
+        result = self.from_file(b"Minutes\n1\n2\n3\n", kind="boxplot")
+        self.assertEqual([box["name"] for box in result["drawn"]["boxes"]], [None])
+        self.assertEqual(result["table"], {"header": [None], "rows": [["1, 2, 3"]]})
+
+    def test_a_mistake_names_its_line_or_its_row(self):
+        self.assertEqual(self.from_file(b"Minutes\n1\n", column="Time")["problem"],
+                         {"reason": "columnNotFound", "line": 3, "value": "Time"})
+        self.assertEqual(self.from_file(b"Minutes\n")["problem"], {"reason": "noData", "line": 3})
+        self.assertEqual(self.from_file(b"Minutes\n1\nabsent\n")["problem"],
+                         {"reason": "notANumber", "line": None, "fileRow": 3, "value": "absent"})
+        self.assertEqual(self.from_file(b"Minutes\n1\n-2\nabsent\n", kind="stemleaf")["problem"],
+                         {"reason": "negativeInStemAndLeaf", "line": None, "fileRow": 3, "value": "-2"})
+
+    def test_what_waits_in_a_file(self):
+        self.assertEqual(self.from_file(b"Minutes,How\n1,Bus\n,Walk\n")["awaits"], "emptyCell")
+        self.assertEqual(self.from_file(b"How,Minutes\nBus,1\nWalk\n")["awaits"], "emptyCell")
+        self.assertEqual(self.from_file(b"Minutes,Dur\xe9e\n1,2\n")["awaits"], "csvEncoding")
+        # A word above the empty cell is the first mistake whatever he decides.
+        self.assertEqual(self.from_file(b"Minutes,How\nten,Bus\n,Walk\n")["problem"]["reason"], "notANumber")
+
+
+if __name__ == "__main__":
+    unittest.main()

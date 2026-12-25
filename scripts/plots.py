@@ -1,0 +1,694 @@
+#!/usr/bin/env python3
+"""
+Statistical plots from a page's own ```plot blocks (#1093): the reader and the
+arithmetic.
+
+A teacher writes, on a page:
+
+    ```plot
+    type: histogram
+    xLabel: Minutes
+    interval: 10
+    ---
+    12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
+    ```
+
+This module turns that into finished numbers: how high each bar is, where a
+box begins and ends. It draws nothing and says nothing. The step that draws
+gives Vega-Lite these numbers and lets it count nothing of its own, because
+its quartiles are not the ones Plantoir's courses teach (ruling 232.7).
+
+`work_out` answers one of three dictionaries, all plain data:
+
+    {"state": "plot", "type", "title", "xLabel", "yLabel", "file", "drawn",
+     "table", "leftOut"}
+    {"state": "mistake", "type", "problem"}
+    {"state": "waits", "awaits", "body"}
+
+**plot**: `drawn` depends on the kind (each `_draw_...` function below shows
+its own), `table` is what the Data line opens to, or None when it is hidden,
+and `file` is where the CSV file was found, or None for typed data. `leftOut`
+names what the plot still lacks because the owner has not settled it.
+
+**mistake**: `problem` is {"reason", "line"} and, where they apply, "name",
+"value" and "fileRow". The reasons are plotFences.errors.reasons. `line`
+counts from the first line inside the block, and is None where the mistake
+has no line there. There is no sentence here: the words are the contract's.
+
+**waits**: the block uses something the owner has not settled. It is handed on
+as it was typed, and `awaits` names the line of plotFences.owed. Nothing is
+guessed.
+
+Every rule is in contracts/shared-rules.json -> plotFences, and
+scripts/test_plots_contract.py runs its cases through this module.
+
+All arithmetic is in fractions: in binary decimals 0.3 / 0.1 is a little less
+than 3, and 0.3 would land in the wrong bar.
+"""
+
+import csv
+import io
+import math
+import re
+from fractions import Fraction
+from pathlib import Path
+
+import contracts
+import figures
+import geogebra
+import markdown_code
+
+LANGUAGE = "plot"
+TRUE_MINUS = "\u2212"
+_NUMBER = re.compile(r"[-\u2212]?([0-9]+(\.[0-9]+)?|\.[0-9]+)")
+
+
+class NotBuilt(Exception):
+    """The contract asks for something this module has no code for: a mark
+    that said it waits was taken away before the code was written. Never a
+    teacher's mistake."""
+
+
+def rules(*keys):
+    return contracts.section("shared-rules", "plotFences", *keys)
+
+
+def _awaited(*place) -> str:
+    """Which line of plotFences.owed the rule at `place` waits for."""
+    rule = rules(*place)
+    if "awaits" not in rule:
+        raise NotBuilt(f"plotFences.{'.'.join(place)} is settled, and plots.py does not build it yet")
+    return rule["awaits"]
+
+
+def plots_on_page(text: str) -> list:
+    """The plots on one page, in order: [{"block" (from 1), "line" (the
+    opening fence's), "body"}] (plotFences.fences)."""
+    found = []
+    for block in markdown_code.fenced_blocks_the_site_shows(text):
+        if block["lang"] == LANGUAGE and not block["nested"]:
+            found.append({"block": len(found) + 1, "line": block["line"], "body": block["body"]})
+    return found
+
+
+# ---- Numbers -------------------------------------------------------------------
+
+def number(text: str):
+    """The number `text` is, or None (plotFences.numbers)."""
+    if len(text) > rules("numbers", "longest") or _NUMBER.fullmatch(text) is None:
+        return None
+    return Fraction(text.replace(TRUE_MINUS, "-"))
+
+
+def _numbers(texts: list) -> list:
+    found = []
+    for text in texts:
+        found.append(number(text))
+    return found
+
+
+def _wrong_with(text: str, kind: str):
+    """The reason `text` cannot be used by this kind of plot, or None."""
+    value = number(text)
+    if value is None:
+        return "notANumber"
+    if kind == "stemleaf" and value < 0:
+        return "negativeInStemAndLeaf"
+    return None
+
+
+# ---- Reading a block -------------------------------------------------------------
+
+def read_block(body: str) -> dict:
+    """
+    One block as typed: {"type", "settings", "data", "problem", "awaits"}.
+    Every number stays the text the teacher typed. `data` is None for a plot
+    from a file, and whenever there is a problem. When `awaits` is not None
+    the block is not to be drawn, and no problem is given.
+    """
+    settings, lines_of, problems, rows = _settings_and_rows(body)
+    kinds = {}
+    for item in rules("kinds"):
+        kinds[item["type"]] = item
+    kind = settings.get("type")
+    if kind is None:
+        problems.append({"reason": "settingMissing", "line": None, "name": "type"})
+    elif kind not in kinds:
+        problems.append({"reason": "unknownKind", "line": lines_of["type"], "value": kind})
+        kind = None
+
+    block = {"type": kind, "settings": settings, "data": None, "problem": None, "awaits": None}
+    block["awaits"] = _what_waits(kinds.get(kind), lines_of)
+    if block["awaits"] is not None:
+        return block
+    if kind is not None and kind not in _DRAW:
+        raise NotBuilt(f"plots.py has no code for a plot of the kind '{kind}'")
+
+    problems.extend(_problems_with_settings(kind, settings, lines_of))
+    data = None
+    if kind is not None:
+        if "file" in settings:
+            if rows:
+                problems.append({"reason": "dataAndFile", "line": rows[0][0]})
+            if "column" not in settings:
+                problems.append({"reason": "settingMissing", "line": lines_of["file"], "name": "column"})
+        elif "column" in settings:
+            problems.append({"reason": "settingMissing", "line": lines_of["column"], "name": "file"})
+        elif not rows:
+            problems.append({"reason": "noData", "line": None})
+        else:
+            data, wrong = _typed_data(kind, kinds[kind]["data"], rows)
+            problems.extend(wrong)
+    if not problems and data is not None and _needs_a_line(kind, settings):
+        if best_fit(_points(data["pairs"])) is None:
+            problems.append({"reason": "sameAcross", "line": None})
+
+    problem = _first(problems)
+    if kind == "histogram" and "interval" not in settings and (problem is None or problem["line"] is None):
+        # If the owner asks for an interval, its absence is a mistake with no
+        # line of its own: a mistake on a line is said before it either way.
+        block["awaits"] = _awaited("histogram", "noInterval")
+        problem = None
+    block["problem"] = problem
+    if problem is None:
+        block["data"] = data
+    return block
+
+
+def _settings_and_rows(body: str):
+    """
+    (settings, lines_of, problems, rows): `lines_of` has the line of every
+    setting written, one left empty too, which `settings` leaves out; `rows`
+    is [(line, text)] of what is under the dashes.
+    """
+    known = set()
+    for setting in rules("settings"):
+        known.add(setting["name"])
+    settings = {}
+    lines_of = {}
+    problems = []
+    rows = []
+    in_data = False
+    for line, raw in enumerate(body.split("\n"), start=1):
+        text = figures.js_trim(raw)
+        if not text:
+            continue
+        if in_data:
+            rows.append((line, text))
+        elif text == "---":
+            in_data = True
+        elif ":" not in text:
+            problems.append({"reason": "notASetting", "line": line})
+        else:
+            name, value = text.split(":", 1)
+            name = figures.js_trim(name)
+            value = figures.js_trim(value)
+            if name not in known:
+                problems.append({"reason": "unknownSetting", "line": line, "name": name})
+            elif name in lines_of:
+                problems.append({"reason": "settingTwice", "line": line, "name": name})
+            else:
+                lines_of[name] = line
+                if value:
+                    settings[name] = value
+    return settings, lines_of, problems, rows
+
+
+def _what_waits(kind, lines_of: dict):
+    """The line of plotFences.owed this block waits for, or None. `kind` is
+    the contract's entry, None when the block names no kind there is."""
+    if kind is not None and "awaits" in kind:
+        return kind["awaits"]
+    for setting in rules("settings"):
+        if setting["name"] in lines_of and "awaits" in setting:
+            return setting["awaits"]
+    if kind is not None and kind["data"] == "pairs":
+        if "file" in lines_of or "column" in lines_of:
+            return _awaited("file", "fileColumns")
+    return None
+
+
+def _problems_with_settings(kind, settings: dict, lines_of: dict) -> list:
+    problems = []
+    for setting in rules("settings"):
+        name = setting["name"]
+        if name not in settings:
+            continue
+        if kind is not None and setting["for"] != "all" and kind not in setting["for"]:
+            problems.append({"reason": "settingNotForThisKind", "line": lines_of[name], "name": name})
+        elif not _is_a_value(setting["value"], settings[name]):
+            problems.append({"reason": "badValue", "line": lines_of[name], "name": name, "value": settings[name]})
+    return problems
+
+
+def _is_a_value(allowed, text: str) -> bool:
+    """`allowed` is the contract's: a list of words, or what it must be."""
+    if isinstance(allowed, list):
+        return text in allowed
+    if allowed == "text":
+        return True
+    if allowed == "number above 0":
+        value = number(text)
+        return value is not None and value > 0
+    raise NotBuilt(f"plots.py cannot check a value that is a '{allowed}'")
+
+
+def _first(problems: list):
+    """The one mistake that is said (plotFences.errors): the first by line, one
+    with no line after them all, and then in the order of `reasons`."""
+    order = []
+    for error in rules("errors", "reasons"):
+        order.append(error["reason"])
+
+    def place(problem):
+        has_no_line = problem["line"] is None
+        return has_no_line, problem["line"] or 0, order.index(problem["reason"])
+
+    if not problems:
+        return None
+    return min(problems, key=place)
+
+
+def _typed_data(kind: str, shape: str, rows: list):
+    """(data, problems) of what is under the dashes (plotFences.dataShapes)."""
+    problems = []
+    if shape == "numbers":
+        found = []
+        for line, text in rows:
+            found.extend(_list_of_numbers(text, line, kind, problems))
+        return {"numbers": found}, problems
+    if shape == "groups":
+        groups = []
+        for line, text in rows:
+            name = None
+            if ":" in text:
+                name, text = text.rsplit(":", 1)
+                name = figures.js_trim(name) or None
+            groups.append({"name": name, "numbers": _list_of_numbers(text, line, kind, problems)})
+        return {"groups": groups}, problems
+    if shape == "pairs":
+        pairs = []
+        for line, text in rows:
+            pair = _cells(text)
+            if len(pair) != 2 or pair[1] == "":
+                problems.append({"reason": "notAPair", "line": line})
+                continue
+            _check(pair, line, kind, problems)
+            pairs.append(pair)
+        return {"pairs": pairs}, problems
+    raise NotBuilt(f"plots.py cannot read data of the shape '{shape}'")
+
+
+def _cells(text: str) -> list:
+    cells = []
+    for cell in text.split(","):
+        cells.append(figures.js_trim(cell))
+    return cells
+
+
+def _list_of_numbers(text: str, line: int, kind: str, problems: list) -> list:
+    cells = _cells(text)
+    if len(cells) > 1 and cells[-1] == "":
+        # A comma at the end of a line is allowed.
+        cells.pop()
+    _check(cells, line, kind, problems)
+    return cells
+
+
+def _check(cells: list, line: int, kind: str, problems: list):
+    """Notes the first of `cells` that cannot be used."""
+    for cell in cells:
+        reason = _wrong_with(cell, kind)
+        if reason is not None:
+            problems.append({"reason": reason, "line": line, "value": cell})
+            return
+
+
+# ---- Reading a file ----------------------------------------------------------------
+
+def find_file(value: str, page_path: str, content_root):
+    """Where `file:` leads, as a path in the course's content, or None
+    (plotFences.file.where). A file the site never publishes is found too:
+    only its numbers are used."""
+    return geogebra.find_in_content(value, page_path, content_root)
+
+
+def read_column(raw: bytes, column: str, kind: str = "dotplot") -> dict:
+    """
+    One column of a CSV file (plotFences.file): {"numbers", "problem",
+    "awaits"}, two of them None. The numbers are the file's own text. Rows are
+    counted from 1, the names of the columns being row 1.
+    """
+    answer = {"numbers": None, "problem": None, "awaits": None}
+    try:
+        # "utf-8-sig" leaves out the mark Excel puts first.
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        answer["awaits"] = _awaited("file", "olderText")
+        return answer
+    names = []
+    found = []
+    # Strict: otherwise a quotation mark that is never closed takes every row
+    # after it into one cell, and the plot is drawn without them.
+    reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+    row_number = 0
+    while True:
+        row_number += 1
+        try:
+            row = next(reader)
+        except StopIteration:
+            break
+        except csv.Error:
+            answer["problem"] = {"reason": "quotationMarkInFile", "fileRow": row_number}
+            return answer
+        cells = []
+        for cell in row:
+            cells.append(figures.js_trim(cell))
+        if row_number == 1:
+            names = cells
+            if column not in names:
+                break
+            continue
+        if not any(cells):
+            continue
+        place = names.index(column)
+        cell = cells[place] if place < len(cells) else ""
+        if cell == "":
+            answer["awaits"] = _awaited("file", "emptyCell")
+            return answer
+        reason = _wrong_with(cell, kind)
+        if reason is not None:
+            answer["problem"] = {"reason": reason, "fileRow": row_number, "value": cell}
+            return answer
+        found.append(cell)
+    if column not in names:
+        answer["problem"] = {"reason": "columnNotFound", "value": column}
+    elif not found:
+        answer["problem"] = {"reason": "noData"}
+    else:
+        answer["numbers"] = found
+    return answer
+
+
+# ---- The arithmetic ------------------------------------------------------------------
+# Each function takes numbers as fractions and answers fractions.
+
+def bars(values: list, interval: Fraction):
+    """(where the first bar starts, how many numbers each bar holds). A number
+    on an edge is in the bar that starts there (plotFences.histogram)."""
+    first = math.floor(min(values) / interval)
+    last = math.floor(max(values) / interval)
+    counts = [0] * (last - first + 1)
+    for value in values:
+        counts[math.floor(value / interval) - first] += 1
+    return first * interval, counts
+
+
+def median(ordered: list) -> Fraction:
+    middle = len(ordered) // 2
+    if len(ordered) % 2 == 1:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def box(values: list, outliers: str) -> dict:
+    """The numbers of one box plot (plotFences.boxPlot). `outliers` is the
+    setting: "no" runs the lines to the lowest and highest numbers."""
+    ordered = sorted(values)
+    half = len(ordered) // 2
+    if half == 0:
+        q1 = ordered[0]
+        q3 = ordered[0]
+    else:
+        # With an odd count the middle number is in neither half (232.7).
+        q1 = median(ordered[:half])
+        q3 = median(ordered[-half:])
+    reach = Fraction(3, 2) * (q3 - q1)
+    lowest_allowed = q1 - reach
+    highest_allowed = q3 + reach
+    reached = []
+    apart = []
+    for value in ordered:
+        # One exactly on the limit is not an outlier (232.8).
+        if outliers == "no" or lowest_allowed <= value <= highest_allowed:
+            reached.append(value)
+        else:
+            apart.append(value)
+    return {
+        "q1": q1, "median": median(ordered), "q3": q3,
+        "fences": [lowest_allowed, highest_allowed],
+        "whiskers": [reached[0], reached[-1]],
+        "outliers": apart,
+    }
+
+
+def best_fit(points: list):
+    """(slope, intercept) of the line of best fit, or None when every point has
+    the same first number (plotFences.bestFit)."""
+    mean_x = Fraction(sum(x for x, _ in points), len(points))
+    mean_y = Fraction(sum(y for _, y in points), len(points))
+    across = Fraction(0)
+    together = Fraction(0)
+    for x, y in points:
+        across += (x - mean_x) ** 2
+        together += (x - mean_x) * (y - mean_y)
+    if across == 0:
+        return None
+    slope = together / across
+    return slope, mean_y - slope * mean_x
+
+
+def residuals(points: list) -> list:
+    """[(x, how far the point is above the line of best fit)]."""
+    slope, intercept = best_fit(points)
+    found = []
+    for x, y in points:
+        found.append((x, y - (slope * x + intercept)))
+    return found
+
+
+def stacks(values: list) -> list:
+    """[[number, how many]], from the lowest (plotFences.dotPlot)."""
+    counts = {}
+    for value in values:
+        counts[value] = counts.get(value, 0) + 1
+    found = []
+    for value in sorted(counts):
+        found.append([value, counts[value]])
+    return found
+
+
+def stems(texts: list) -> list:
+    """[[stem, [leaves]]], an empty stem too (plotFences.stemAndLeaf). Takes
+    the numbers as typed, because their decimal places decide the leaf."""
+    places = 0
+    for text in texts:
+        if "." in text:
+            places = max(places, len(text.split(".")[1]))
+    leaves_of = {}
+    for text in texts:
+        whole = int(number(text) * 10 ** places)
+        leaves_of.setdefault(whole // 10, []).append(whole % 10)
+    found = []
+    for stem in range(min(leaves_of), max(leaves_of) + 1):
+        found.append([stem, sorted(leaves_of.get(stem, []))])
+    return found
+
+
+# ---- What is handed to the drawing step ----------------------------------------------
+
+def _points(pairs: list) -> list:
+    points = []
+    for across, up in pairs:
+        points.append((number(across), number(up)))
+    return points
+
+
+def _needs_a_line(kind: str, settings: dict) -> bool:
+    return kind == "residuals" or (kind == "scatter" and "line" in settings)
+
+
+def _draw_histogram(settings: dict, data: dict) -> dict:
+    """{"interval", "bars": [{"from", "to", "count"}]}, an empty bar too."""
+    interval = number(settings["interval"])
+    start, counts = bars(_numbers(data["numbers"]), interval)
+    found = []
+    for index, count in enumerate(counts):
+        left = start + index * interval
+        found.append({"from": left, "to": left + interval, "count": count})
+    return {"interval": interval, "bars": found}
+
+
+def _draw_boxplot(settings: dict, data: dict) -> dict:
+    """{"boxes": [{"name" (or None), "q1", "median", "q3", "fences",
+    "whiskers", "outliers"}]}, the first at the top. `fences` are the limits
+    an outlier is past, and are not drawn."""
+    outliers = settings.get("outliers", _default("outliers"))
+    boxes = []
+    for group in data["groups"]:
+        found = {"name": group["name"]}
+        found.update(box(_numbers(group["numbers"]), outliers))
+        boxes.append(found)
+    return {"boxes": boxes}
+
+
+def _draw_scatter(settings: dict, data: dict) -> dict:
+    """{"points": [[x, y]], "line": {"slope", "intercept"} or None}. Where the
+    line begins and ends is left out (bestFitEnds)."""
+    points = _points(data["pairs"])
+    line = None
+    if _needs_a_line("scatter", settings):
+        slope, intercept = best_fit(points)
+        line = {"slope": slope, "intercept": intercept}
+    return {"points": points, "line": line}
+
+
+def _draw_residuals(settings: dict, data: dict) -> dict:
+    """{"points": [[x, residual]]}."""
+    return {"points": residuals(_points(data["pairs"]))}
+
+
+def _draw_dotplot(settings: dict, data: dict) -> dict:
+    """{"stacks": [[number, how many]]}."""
+    return {"stacks": stacks(_numbers(data["numbers"]))}
+
+
+def _draw_stemleaf(settings: dict, data: dict) -> dict:
+    """{"stems": [[stem, [leaves]]]}. The key is left out (stemleafKey)."""
+    return {"stems": stems(data["numbers"])}
+
+
+_DRAW = {
+    "histogram": _draw_histogram,
+    "boxplot": _draw_boxplot,
+    "scatter": _draw_scatter,
+    "residuals": _draw_residuals,
+    "dotplot": _draw_dotplot,
+    "stemleaf": _draw_stemleaf,
+}
+
+
+def _default(name: str):
+    for setting in rules("settings"):
+        if setting["name"] == name:
+            return setting["default"]
+    raise NotBuilt(f"plotFences.settings has no '{name}'")
+
+
+def _table(kind: str, settings: dict, data: dict):
+    """What the Data line opens to, as typed, or None when it is hidden
+    (plotFences.dataLine): {"header", "rows"}. A heading with no label is
+    None, and a list of numbers is one cell."""
+    if settings.get("data") == "hide":
+        return None
+    across = settings.get("xLabel")
+    if "numbers" in data:
+        return {"header": [across], "rows": [[", ".join(data["numbers"])]]}
+    if "pairs" in data:
+        # A residual plot's yLabel must never stand over the numbers typed:
+        # they are not residuals.
+        up = None if kind == "residuals" else settings.get("yLabel")
+        return {"header": [across, up], "rows": data["pairs"]}
+    has_names = False
+    for group in data["groups"]:
+        if group["name"] is not None:
+            has_names = True
+    rows = []
+    for group in data["groups"]:
+        numbers = ", ".join(group["numbers"])
+        rows.append([group["name"], numbers] if has_names else [numbers])
+    return {"header": [None, across] if has_names else [across], "rows": rows}
+
+
+def _left_out(kind: str, settings: dict, table) -> list:
+    """The lines of plotFences.owed this plot still lacks something for."""
+    if kind == "stemleaf":
+        return [_awaited("stemAndLeaf", "key")]
+    if kind == "scatter" and _needs_a_line(kind, settings):
+        return [_awaited("bestFit", "ends")]
+    if kind == "residuals" and table is not None:
+        return [_awaited("dataLine", "residualHeading")]
+    return []
+
+
+def _plain(value):
+    """`value` with every fraction made an ordinary number."""
+    if isinstance(value, Fraction):
+        return int(value) if value.denominator == 1 else float(value)
+    if isinstance(value, dict):
+        plain = {}
+        for key, item in value.items():
+            plain[key] = _plain(item)
+        return plain
+    if isinstance(value, (list, tuple)):
+        plain = []
+        for item in value:
+            plain.append(_plain(item))
+        return plain
+    return value
+
+
+def work_out(body: str, page_path: str, content_root) -> dict:
+    """
+    One block's finished numbers, its mistake, or what it waits for: the three
+    answers at the top of this file. `page_path` is the page's place under
+    `content_root`, the folder a `file:` is looked for in.
+    """
+    block = read_block(body)
+    kind = block["type"]
+    settings = block["settings"]
+    data = block["data"]
+    if block["awaits"] is not None:
+        return {"state": "waits", "awaits": block["awaits"], "body": body}
+    if block["problem"] is not None:
+        return {"state": "mistake", "type": kind, "problem": block["problem"]}
+
+    file = None
+    if "file" in settings:
+        file, column = _column_of(settings, kind, page_path, content_root)
+        if column["awaits"] is not None:
+            return {"state": "waits", "awaits": column["awaits"], "body": body}
+        if column["problem"] is not None:
+            problem = {"line": _line_in_block(column["problem"], body)}
+            problem.update(column["problem"])
+            return {"state": "mistake", "type": kind, "problem": problem}
+        if kind == "boxplot":
+            data = {"groups": [{"name": None, "numbers": column["numbers"]}]}
+        else:
+            data = {"numbers": column["numbers"]}
+
+    table = _table(kind, settings, data)
+    return {
+        "state": "plot",
+        "type": kind,
+        "title": settings.get("title"),
+        "xLabel": settings.get("xLabel"),
+        "yLabel": settings.get("yLabel"),
+        "file": file,
+        "drawn": _plain(_DRAW[kind](settings, data)),
+        "table": table,
+        "leftOut": _left_out(kind, settings, table),
+    }
+
+
+def _column_of(settings: dict, kind: str, page_path: str, content_root):
+    """(where the file was found, what read_column answers)."""
+    missing = {"numbers": None, "awaits": None,
+               "problem": {"reason": "fileNotFound", "value": settings["file"]}}
+    found = find_file(settings["file"], page_path, content_root)
+    if found is None:
+        return None, missing
+    try:
+        raw = Path(content_root, found).read_bytes()
+    except OSError:
+        return None, missing
+    return found, read_column(raw, settings["column"], kind)
+
+
+def _line_in_block(problem: dict, body: str):
+    """The line of the block a file's mistake is about: its `file` or its
+    `column`. None when the mistake is on a row of the file."""
+    if "fileRow" in problem:
+        return None
+    lines_of = _settings_and_rows(body)[1]
+    return lines_of["file" if problem["reason"] == "fileNotFound" else "column"]
