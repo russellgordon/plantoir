@@ -3303,6 +3303,10 @@ nonisolated enum AssistWording {
         return "The \(noun.plural) this deploy is meant to carry:"
     }
 
+    /// Of a named class students cannot see, after its title (rulings 131 and
+    /// 225.G1: "hidden", never "not published").
+    static let hiddenSoTheDeployShipsWithoutIt: String = "hidden, so the deploy would ship without it."
+
     /// The end of the sentence about a Mac asleep at a deploy's time.
     static func couldBeWellAfterTheClass(noun: ClassNoun = .class) -> String {
         return "which could be well after the \(noun.singular) it was meant for."

@@ -27,9 +27,19 @@ Not touched: tool names and descriptions, words a teacher may type, `%%` text in
 - Apple, Writing: "Create a list of common terms, and reference that list to keep your language consistent."
 - Microsoft Writing Style Guide, Use simple words, concise sentences: "Use one term consistently to represent one concept."
 
+## After the review (L1)
+
+Planning a deploy for a time, a named class students cannot see is now "hidden, so the deploy would ship without it." (was "NOT published, ..."; ruling 131 lists those words, 225.G1). New contract key `hiddenSoTheDeployShipsWithoutIt`, the same on both platforms; a club needs no form of its own, since the sentence has no noun. Must-fail rows: Mac 7 (the red on the old sentence), Windows 7. Green after it: 9 classes, 260 tests, 0 failures.
+
 ## Joining 224-E
 
-`BackupStoppedTests.cs` will conflict: 224-E's `TheMacsPlaces` keeps only `"classDatesFromAnAssistant"`, and the last line stays `Assert.Equal(TheMacsPlaces, notOnWindows)`. In `course-management.json` keep 224-E's two new rows and this branch's `duplicateAClassFromAnAssistant` without `appliesOn`.
+`BackupStoppedTests.cs` will conflict in three places:
+
+1. `TheMacsPlaces` keeps only `"classDatesFromAnAssistant"`, and its comment loses "an assistant's Duplicate, until it is ruled for a PC".
+2. Over `EachPlaceSaysTheRuledMessage` keep 224-E's comment ("The rows left out are named..."); this branch's "No row is left out: every place applies here" is false after the join.
+3. The last line stays `Assert.Equal(TheMacsPlaces, notOnWindows)`.
+
+ In `course-management.json` keep 224-E's two new rows and this branch's `duplicateAClassFromAnAssistant` without `appliesOn`.
 
 ## Runs (this Mac)
 
@@ -39,7 +49,7 @@ Not touched: tool names and descriptions, words a teacher may type, `%%` text in
 
 ## Must-fail rows
 
-Mac: `vm-tools/guest/225-m-mustfail.json`, 6 rows. Windows: `vm-tools/guest/225-m-win-mustfail.json`, 6 rows, run by `225-m-win-proof.json` (10 classes). Broken: "was unpublished", "you hidden", "you unpublished", "hideed", a publish said to be a hide, and the old contract example (Mac) or "nothing was moved" for Duplicate (Windows).
+Mac: `vm-tools/guest/225-m-mustfail.json`, 7 rows. Windows: `vm-tools/guest/225-m-win-mustfail.json`, 7 rows, run by `225-m-win-proof.json` (13 classes). Broken: "was unpublished", "you hidden", "you unpublished", "hideed", a publish said to be a hide, and the old contract example (Mac) or "nothing was moved" for Duplicate (Windows).
 
 ## Set aside
 

@@ -4934,7 +4934,8 @@ final class AssistToolRunnerTests: XCTestCase {
                         "when": "2030-09-09 06:30", "classes": "Unit 1, Day 1"]
         ))
         XCTAssertTrue(planned.shouldContinue, "A plan is a read.")
-        XCTAssertTrue(planned.detail.contains("NOT published, so the deploy would ship without it."))
+        XCTAssertTrue(planned.detail.contains(" — hidden, so the deploy would ship without it."), planned.detail)
+        XCTAssertFalse(planned.detail.contains("NOT published"), planned.detail)
         // The MCP path is clean of the section-wide list (#396): the class
         // the caller named is checked, and nothing else is listed.
         XCTAssertFalse(planned.detail.contains("Unit 1, Day 2"), planned.detail)

@@ -4012,7 +4012,7 @@ final class AssistToolRunner {
                 named.append("  \(page.displayTitle) — "
                              + (page.isVisibleToStudents
                                 ? "published, so the deploy would carry it."
-                                : "NOT published, so the deploy would ship without it."))
+                                : AssistWording.hiddenSoTheDeployShipsWithoutIt))
             }
             lines.append("")
             lines.append(AssistWording.theClassesThisDeployCarries())

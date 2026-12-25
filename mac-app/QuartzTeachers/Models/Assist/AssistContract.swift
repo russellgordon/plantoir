@@ -783,6 +783,7 @@ enum AssistContract {
             "linkedOnlyFromHiddenClassesWhatToDoForAMeeting": AssistWording.linkedOnlyFromHiddenClassesWhatToDo(noun: .meeting),
             "nothingToAddEveryClassExists": AssistWording.nothingToAddEveryClassExists(where: "{where}", noun: .class),
             "nothingToAddEveryClassExistsForAMeeting": AssistWording.nothingToAddEveryClassExists(where: "{where}", noun: .meeting),
+            "hiddenSoTheDeployShipsWithoutIt": AssistWording.hiddenSoTheDeployShipsWithoutIt,
             "theClassesThisDeployCarries": AssistWording.theClassesThisDeployCarries(noun: .class),
             "theClassesThisDeployCarriesForAMeeting": AssistWording.theClassesThisDeployCarries(noun: .meeting),
             "couldBeWellAfterTheClass": AssistWording.couldBeWellAfterTheClass(noun: .class),
