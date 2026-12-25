@@ -229,7 +229,7 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     public void EveryRewriteCaseBothWaysAndTwiceOver()
     {
         var cases = Forms["rewrite"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 46, $"rewrite.cases has shrunk to {cases.Count} cases");
+        Assert.True(cases.Count >= 47, $"rewrite.cases has shrunk to {cases.Count} cases");
         foreach (JsonNode? one in cases)
             AssertBothWays(one!["name"]!.ToString(), one["listed"]!.ToString(), one["folded"]!.ToString());
     }
@@ -297,7 +297,7 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     public void EveryOneWayCase()
     {
         var cases = Forms["rewrite"]!["oneWayCases"]!.AsArray();
-        Assert.True(cases.Count >= 10, $"rewrite.oneWayCases has shrunk to {cases.Count} cases");
+        Assert.True(cases.Count >= 13, $"rewrite.oneWayCases has shrunk to {cases.Count} cases");
         foreach (JsonNode? one in cases)
         {
             string name = one!["name"]!.ToString(), after = one["after"]!.ToString();
