@@ -235,7 +235,12 @@ function finish(code, message) {
   finished = true
   console.log(message)
   chrome.once("exit", () => {
-    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    // Chrome may still be letting go of its profile folder: a folder left behind must never change the verdict.
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    } catch (error) {
+      console.log(`(the check's own folder could not be removed: ${error.code ?? error})`)
+    }
     process.exit(code)
   })
   chrome.kill()
