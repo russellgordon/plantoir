@@ -976,7 +976,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertTrue(isClosed, "Return did not finish")
         XCTAssertEqual(try publishedDays(made), [1, 2, 3])
         host.presentation.isShown = false
-        await host.settle()
+        let isGone: Bool = await until { return model.sheetHasGone }
+        XCTAssertTrue(isGone)
         XCTAssertNil(banner(of: made), "the banner stands though the change is made")
     }
 
@@ -994,7 +995,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertNotNil(banner(of: made), "no banner after Not Now")
         XCTAssertEqual(try publishedDays(made), [1])
         host.presentation.isShown = false
-        await host.settle()
+        let isGone: Bool = await until { return model.sheetHasGone }
+        XCTAssertTrue(isGone)
         XCTAssertEqual(ChangesLeftPartWay.shared.waiting.count, 1)
     }
 
@@ -1008,9 +1010,23 @@ final class ChangeLeftPartWayTests: XCTestCase {
         await host.settle()
         XCTAssertNil(banner(of: made))
         host.presentation.isShown = false
-        await host.settle()
-        XCTAssertNotNil(banner(of: made), "the sheet went, and nothing says it any more")
+        let isSaid: Bool = await until { return banner(of: made) != nil }
+        XCTAssertTrue(isSaid, "the sheet went, and nothing says it any more")
         XCTAssertEqual(try publishedDays(made), [1])
+    }
+
+    /// The window itself closes, with the sheet still asked for.
+    func testTheWindowClosedUnderTheTableIsNotNow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: Closed())
+        model.show(finished: outcome)
+        await host.settle()
+        XCTAssertNil(banner(of: made))
+        host.window.close()
+        let isSaid: Bool = await until { return banner(of: made) != nil }
+        XCTAssertTrue(isSaid, "the window closed, and nothing says it any more")
     }
 
     // MARK: - Helpers
