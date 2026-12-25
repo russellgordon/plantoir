@@ -35716,7 +35716,7 @@
       {"name": "xColumn", "for": ["scatter", "residuals"], "value": "text", "default": null, "source": "page twenty-two", "rule": "Which column of the file goes across.", "owed": "fileColumns"},
       {"name": "yColumn", "for": ["scatter", "residuals"], "value": "text", "default": null, "source": "page twenty-two", "rule": "Which column of the file goes up.", "owed": "fileColumns"},
       {"name": "groupColumn", "for": ["boxplot"], "value": "text", "default": null, "source": "page twenty-two", "rule": "Which column of the file names the boxes: one box for each different word, in the order they first come, the first at the top. Without it a file gives one box.", "owed": "fileColumns"},
-      {"name": "unit", "for": ["stemleaf"], "value": "text", "default": null, "source": "page twenty-two", "rule": "The word at the end of the key (stemAndLeaf.key).", "owed": "stemleafKey"},
+      {"name": "unit", "for": ["stemleaf"], "value": "text", "default": null, "source": "page twenty-two", "rule": "The word at the end of the key (stemAndLeaf.key)."},
       {"name": "bars", "for": ["bar"], "value": "names with commas between them", "default": null, "source": "page twenty-two", "rule": "Names the bars when there are two groups or more (twoGroups)."},
       {"name": "stacked", "for": ["bar"], "value": ["yes", "no"], "default": "no", "source": "page twenty-two", "rule": "`yes` stacks each group into one bar that reaches 100 (twoGroups)."},
       {"name": "alt", "for": "all", "value": "text", "default": null, "source": "page twenty-two", "rule": "The teacher's own description, for a screen reader, in place of Plantoir's (description)."},
@@ -35782,7 +35782,7 @@
       {"name": "a fraction where there is no probability", "source": "page twenty-two", "body": "type: bar\n---\nBus: 1/2", "problem": {"reason": "notANumber", "line": 3, "value": "1/2"}},
       {"name": "the page's frequency polygon", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: yes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "histogram", "settings": {"type": "histogram", "title": "Getting to school", "xLabel": "Minutes", "yLabel": "Students", "interval": "10", "polygon": "yes"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
       {"name": "a polygon that is not yes or no", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: none\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "problem": {"reason": "badValue", "line": 6, "name": "polygon", "value": "none"}},
-      {"name": "the page's stem-and-leaf plot with its unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\nunit: minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "stemleaf", "settings": {"type": "stemleaf", "title": "Getting to school", "unit": "minutes"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null, "owed": "stemleafKey"},
+      {"name": "the page's stem-and-leaf plot with its unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\nunit: minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "stemleaf", "settings": {"type": "stemleaf", "title": "Getting to school", "unit": "minutes"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
       {"name": "the page's own description", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\nalt: Most trips take 10 to 30 minutes. One takes 52.\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "histogram", "settings": {"type": "histogram", "title": "Getting to school", "xLabel": "Minutes", "yLabel": "Students", "interval": "10", "alt": "Most trips take 10 to 30 minutes. One takes 52."}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
       {"name": "the page's scatter plot from a file", "source": "page twenty-two", "body": "type: scatter\nfile: Study Survey.csv\nxColumn: Hours\nyColumn: Mark\nxLabel: Hours of study\nyLabel: Mark", "type": "scatter", "settings": {"type": "scatter", "file": "Study Survey.csv", "xColumn": "Hours", "yColumn": "Mark", "xLabel": "Hours of study", "yLabel": "Mark"}, "data": null, "problem": null, "owed": "fileColumns"},
       {"name": "a scatter plot with one of its columns", "source": "page twenty-two", "body": "type: scatter\nfile: Study Survey.csv\nxColumn: Hours", "problem": {"reason": "settingMissing", "line": 2, "name": "yColumn"}, "owed": "fileColumns"}
@@ -35963,8 +35963,7 @@
           {"name": "the page's example", "source": "page", "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"], "key": [1, 2, "12"]},
           {"name": "decimals", "source": "writer", "numbers": ["1.5", "2", "1.2"], "key": [1, 2, "1.2"]},
           {"name": "one digit", "source": "writer", "numbers": ["3", "11"], "key": [0, 3, "3"]}
-        ],
-        "owed": "stemleafKey"
+        ]
       }
     },
     "twoGroups": {
@@ -35988,8 +35987,8 @@
         {"name": "a histogram with no interval", "source": "page twenty-two", "body": "type: histogram\nxLabel: Minutes\nyLabel: Students\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"interval": 5}},
         {"name": "a frequency polygon", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: yes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"polygon": [[5, 0], [15, 5], [25, 4], [35, 1], [45, 0], [55, 1], [65, 0]]}},
         {"name": "the ends of the line of best fit", "source": "writer", "body": "type: scatter\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "drawn": {"line": {"slope": 3.5157894736842104, "intercept": 49.17894736842105, "from": [0.6, 51.28842105263158], "to": [9.4, 82.22736842105263]}}, "owed": "bestFitEnds"},
-        {"name": "the key with its unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\nunit: minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"key": "1 | 2 means 12 minutes"}, "owed": "stemleafKey"},
-        {"name": "the key with no unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school (minutes)\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"key": "1 | 2 means 12"}, "owed": "stemleafKey"}
+        {"name": "the key with its unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\nunit: minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"key": "1 | 2 means 12 minutes"}},
+        {"name": "the key with no unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school (minutes)\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"key": "1 | 2 means 12"}}
       ]
     },
     "file": {
@@ -36168,7 +36167,6 @@
       {"id": "failedPlotWords", "ruled": "236.5", "line": "Students see the sentence alone."},
       {"id": "descriptionWords", "ruled": "236.4", "line": "What a screen reader says with no alt: line."},
       {"id": "barData", "ruled": "236.1, items 2, 3 and 10", "line": "Bus: 11; a probability as a fraction or a decimal; a bar chart from a file counts words."},
-      {"id": "stemleafKey", "ruled": "236.1, item 5", "line": "unit: minutes, for the key."},
       {"id": "bestFitEnds", "ruled": "236.1, item 7", "line": "A little past the first and last points."},
       {"id": "residualHeading", "ruled": "236.1, item 8", "line": "The second column has no heading."},
       {"id": "fileColumns", "ruled": "236.1, item 9", "line": "xColumn:, yColumn: and groupColumn:; and message 25, a spreadsheet that is not CSV."},

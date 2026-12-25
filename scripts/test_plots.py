@@ -125,8 +125,18 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
 
     def test_a_stem_and_leaf_plot(self):
         result = typed("type: stemleaf\n---\n9, 12, 31, 12")
-        self.assertEqual(result["drawn"], {"stems": [[0, [9]], [1, [2, 2]], [2, []], [3, [1]]]})
-        self.assertEqual(result["leftOut"], ["stemleafKey"])
+        self.assertEqual(result["drawn"], {"stems": [[0, [9]], [1, [2, 2]], [2, []], [3, [1]]],
+                                           "key": "0 | 9 means 9"})
+        self.assertEqual(result["leftOut"], [])
+
+    def test_the_key_says_the_number_the_leaf_means(self):
+        """In the decimal places the plot uses, exactly, however long; and the
+        unit as typed, braces and all."""
+        for numbers, expected in (("0, 12", "0 | 0 means 0"), ("0.05, 1", "0 | 5 means 0.05"),
+                                  ("7.25, 7.3", "72 | 5 means 7.25"), ("9" * 50, "9" * 49 + " | 9 means " + "9" * 50)):
+            with self.subTest(numbers=numbers):
+                self.assertEqual(typed(f"type: stemleaf\n---\n{numbers}")["drawn"]["key"], expected)
+        self.assertEqual(typed("type: stemleaf\nunit: {cm}\n---\n12")["drawn"]["key"], "1 | 2 means 12 {cm}")
 
     def test_a_normal_curve(self):
         result = typed("type: normal\nxLabel: Height (cm)\nmean: 32\nstandard deviation: 10.2\nshade: 38 to 24")

@@ -150,11 +150,6 @@ class TheRules:
             past = (max(across) - min(across)) / 20
             ends = [[x, slope * x + intercept] for x in (min(across) - past, max(across) + past)]
             return {"line": {"slope": slope, "intercept": intercept, "from": ends[0], "to": ends[1]}}
-        texts = below.split(", ")
-        if kind == "stemleaf":
-            stem, leaf, number = TheRules.key(texts)
-            words = rules("stemAndLeaf", "key", "words" if "unit" in given else "wordsWithNoUnit")
-            return {"key": words.format(stem=stem, leaf=leaf, number=number, unit=given.get("unit"))}
 
     @staticmethod
     def sentence(reason, facts):
@@ -172,14 +167,6 @@ class TheRules:
                     shown["value"] = f"{int(facts['value']):,}"
                 return one["words"].format(**shown)
         return None
-
-    @staticmethod
-    def key(texts):
-        places = max(len(text.split(".")[1]) if "." in text else 0 for text in texts)
-        for stem, leaves in plots.stems(texts):
-            if leaves:
-                means = Fraction(stem * 10 + leaves[0], 10 ** places)
-                return [stem, leaves[0], f"{float(means):.{places}f}"]
 
 
 class PlotContractTests(unittest.TestCase):
@@ -463,7 +450,7 @@ class PlotContractTests(unittest.TestCase):
     def test_the_key_of_a_stem_and_leaf_plot(self):
         for case in rules("stemAndLeaf", "key", "cases"):
             with self.subTest(case=case["name"]):
-                self.assertEqual(TheRules.key(case["numbers"]), case["key"])
+                self.assertEqual(plots.first_leaf(case["numbers"]), case["key"])
         first = rules("stemAndLeaf", "key", "cases")[0]["key"]
         self.assertTrue(rules("stemAndLeaf", "key", "drawn").startswith("{} | {} means {} ".format(*first)))
 

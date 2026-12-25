@@ -670,6 +670,20 @@ def stems(texts: list) -> list:
     return found
 
 
+def first_leaf(texts: list) -> list:
+    """[stem, leaf, the number they mean] of the first leaf there is, for the
+    key (plotFences.stemAndLeaf.key). The number is text, with the decimal
+    places every number was taken to."""
+    places = _decimal_places(texts)
+    # The first stem always has a leaf: it is the lowest number's.
+    stem, leaves = stems(texts)[0]
+    digits = str(stem * 10 + leaves[0])
+    if places:
+        digits = digits.rjust(places + 1, "0")
+        digits = digits[:-places] + "." + digits[-places:]
+    return [stem, leaves[0], digits]
+
+
 # ---- What is handed to the drawing step ----------------------------------------------
 
 def _points(pairs: list) -> list:
@@ -736,8 +750,11 @@ def _draw_dotplot(settings: dict, data: dict) -> dict:
 
 
 def _draw_stemleaf(settings: dict, data: dict) -> dict:
-    """{"stems": [[stem, [leaves]]]}. The key is left out (stemleafKey)."""
-    return {"stems": stems(data["numbers"])}
+    """{"stems": [[stem, [leaves]]], "key"}, the key in its finished words."""
+    stem, leaf, means = first_leaf(data["numbers"])
+    words = rules("stemAndLeaf", "key", "words" if "unit" in settings else "wordsWithNoUnit")
+    return {"stems": stems(data["numbers"]),
+            "key": words.format(stem=stem, leaf=leaf, number=means, unit=settings.get("unit"))}
 
 
 def _draw_bar(settings: dict, data: dict) -> dict:
@@ -833,8 +850,6 @@ def _table(kind: str, settings: dict, data):
 
 def _left_out(kind: str, settings: dict, table) -> list:
     """The lines of plotFences.owed this plot still lacks something for."""
-    if kind == "stemleaf":
-        return [_awaited("stemAndLeaf", "key")]
     if kind == "scatter" and _needs_a_line(kind, settings):
         return [_awaited("bestFit", "ends")]
     if kind == "residuals" and table is not None:
