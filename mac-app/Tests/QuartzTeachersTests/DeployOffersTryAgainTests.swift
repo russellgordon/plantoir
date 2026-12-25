@@ -140,11 +140,11 @@ final class DeployOffersTryAgainTests: XCTestCase {
     /// Unit 2, Days 3 to 6, asked about on the day of Day 3: Days 5 and 6 are
     /// dated later. `unticked` are the places the teacher unticks.
     private func asking(
-        unticked: [String], of made: AssistFixture.Made, folder: URL? = nil
+        unticked: [String], of made: AssistFixture.Made, folder: URL? = nil, flaggedCount: Int = 2
     ) throws -> Asking {
         let today: CalendarDay = try XCTUnwrap(CalendarDay(year: 2026, month: 9, day: 8))
         let flagged: [ClassesDatedLater.Flagged] = ClassesDatedLater.flagged(forSection: 1, in: made.course, today: today)
-        XCTAssertEqual(flagged.count, 2)
+        XCTAssertEqual(flagged.count, flaggedCount)
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: .laterClassesAtDeploy, course: made.course, sectionNumber: 1,
             title: AssistWording.laterClassesTitle(noun: made.course.configuration.classNoun), item: nil
@@ -381,6 +381,31 @@ final class DeployOffersTryAgainTests: XCTestCase {
     private func press(_ title: String, in alert: NSWindow) {
         for button in StoppedChangeAlertTests.buttons(in: alert) where button.title == title {
             button.performClick(nil)
+        }
+    }
+
+    /// One of the table's buttons, by the contract's name, as the sheet does it.
+    private func press(
+        _ button: String, of left: ChangeLeftPartWay, in asking: Asking, works: Bool, _ what: String
+    ) async throws {
+        if button == "notNowButton" {
+            asking.model.notNow()
+            asking.cancel()
+            return
+        }
+        let wishes: [String: UndoSettleWish] = ["finishButton": .everythingMade, "putEverythingBackButton": .everythingBack]
+        let wish: UndoSettleWish = try XCTUnwrap(wishes[button], "a button this test does not know: \(button)")
+        let hasWorked: Bool = await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+            return await asking.model.settle(left, wish)
+        }
+        XCTAssertEqual(hasWorked, works, what)
+        guard hasWorked else {
+            return
+        }
+        if asking.model.finishHasWorkedAtDeploy {
+            await asking.end(await asking.model.goOnAfterFinish(with: asking.verbs))
+        } else {
+            asking.cancel()
         }
     }
 
@@ -942,6 +967,62 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertEqual(asking.answers, [], "the deploy did not wait")
         await shown.settle()
         XCTAssertEqual(shown.tables().first?.numberOfRows, 2)
+    }
+
+    /// `classesDatedLater.leftPartWay.cases`: Days 5 and 6 unticked, one of
+    /// them hidden, and Day 7 ticked. Each button, working or not: what the
+    /// classes are afterwards, whether the deploy goes on, and whether the
+    /// ticked class is kept. One that did not work leaves the deploy waiting,
+    /// and the sheet closed then ends it.
+    func testEachButtonOfTheTableDoesWhatTheContractSays() async throws {
+        let rule: [String: Any] = try XCTUnwrap(
+            try SharedRulesContractTests.section("classesDatedLater")["leftPartWay"] as? [String: Any]
+        )
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 5)
+        for testCase in cases {
+            let button: String = try XCTUnwrap(testCase["button"] as? String)
+            let works: Bool = try XCTUnwrap(testCase["works"] as? Bool)
+            let what: String = "\(button), works: \(works)"
+            UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let made: AssistFixture.Made = try aSection()
+            try AssistFixture.write(
+                page: "Unit 2, Day 7", publish: "true", date: "2026-09-16", body: "Day 7.", in: made.course
+            )
+            let asking: Asking = try asking(
+                unticked: [DeployOffersTryAgainTests.dayFive, DeployOffersTryAgainTests.daySix], of: made, flaggedCount: 3
+            )
+            StartOfYearLeftPartWayTests.Door([
+                "fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true,
+            ]).shut()
+            await asking.hide()
+            let left: ChangeLeftPartWay = try XCTUnwrap(asking.model.leftPartWay, "\(what): no table")
+            if works {
+                StartOfYearLeftPartWayTests.Door.open()
+            }
+            try await press(button, of: left, in: asking, works: works, what)
+
+            var hiddenCount: Int = 0
+            for title in ["Unit 2, Day 5", "Unit 2, Day 6"] {
+                if try isHidden(title, in: made) {
+                    hiddenCount += 1
+                }
+            }
+            let expectedHidden: [String: Int] = ["hidden": 2, "some of them hidden": 1, "published": 0]
+            let unticked: String = try XCTUnwrap(testCase["unticked"] as? String)
+            XCTAssertEqual(hiddenCount, try XCTUnwrap(expectedHidden[unticked], unticked), what)
+            if !works {
+                XCTAssertEqual(asking.answers, [], "\(what): the deploy did not wait")
+                XCTAssertNotNil(asking.model.leftPartWay, "\(what): the same message is not said again")
+                asking.model.theSheetWentAway()
+            }
+            let deploys: Bool = try XCTUnwrap(testCase["deploys"] as? Bool)
+            XCTAssertEqual(asking.answers, [deploys ? .goAhead : .cancelled], what)
+            let tickedAreKept: Bool = try XCTUnwrap(testCase["tickedAreKept"] as? Bool)
+            XCTAssertEqual(kept(in: made), tickedAreKept ? ["section1/All Classes/Unit 2, Day 7"] : [], what)
+            StartOfYearLeftPartWayTests.Door.open()
+            ChangesLeftPartWay.shared.forgetAll()
+        }
     }
 
     // MARK: - Tests: one class alone, left part way (ruling 224.G3)
