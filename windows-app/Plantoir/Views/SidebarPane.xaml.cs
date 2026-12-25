@@ -3197,26 +3197,26 @@ public sealed partial class SidebarPane : UserControl
         // review, MEDIUM 2; the mac's rename): Round 15's sentence.
         if (CourseRenamer.UnitWordRenameRefusal(folder, course.Code) is { } unitWord)
         {
-            await ShowError(AlertTitles.CourseBusy, unitWord);
+            await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), unitWord);
             return;
         }
         // A Rename folder of the course first, at the click (#899 W8b-19a2).
         if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
         {
-            await ShowError(AlertTitles.CourseBusy, renaming);
+            await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), renaming);
             return;
         }
         if (CourseActivity.IsPreviewingOrPublishing(folder, course.Code)
             || CourseActivity.IsBeingDeployedElsewhere(folder, course.Code))   // another program's deploy too (ruling 209.19)
         {
-            await ShowError(AlertTitles.CourseBusy, $"{course.Code} is previewing or deploying right now. Stop that first, then rename.");
+            await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), $"{course.Code} is previewing or deploying right now. Stop that first, then rename.");
             return;
         }
         // Until #468 an assistant's hold was told "is previewing or deploying"
         // here too — the wrong cause. Each now in its own words.
         if (CourseActivity.AssistHoldRefusal(folder, course.Code, CourseActivity.StructuralWork.Rename) is { } held)
         {
-            await ShowError(AlertTitles.CourseBusy, held);
+            await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), held);
             return;
         }
 
@@ -3379,7 +3379,7 @@ public sealed partial class SidebarPane : UserControl
         {
             // For the course asked about, not the row selected by now; in its
             // turn, since the window stays live while the course renames.
-            await ShowError(CourseRenamer.CouldNotRenameTitleFor(course.Code, CourseNameCatalogs.Shared), ex.Message, waitForTheSlot: true);
+            await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), ex.Message, waitForTheSlot: true);
         }
     }
 }

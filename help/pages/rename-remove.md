@@ -81,7 +81,7 @@ To take the removal back, choose {{menu:editUndo}}.
 
 - **{{menu:courseRename}} is greyed.** The course is kept for reference, or it is being previewed or deployed. Stop the preview, or wait for the deploy to finish.
 - **Text under the field says the code cannot be used.** It says why. Type a different code.
-- **An alert titled {{control:renameCourseCouldNotRename}} appears.** It gives the reason. One reason is that the working folder already has something with that code.
+- **An alert says the course could not be renamed.** It gives the reason. One reason is that the working folder already has something with that code.
 - **An alert says the course or section could not be renamed or removed, because another change is still being made.** Nothing was changed. The alert ends: {{say:shared-rules#undo.wording.refusedForAnotherChange.waitAMoment}}
 - **An alert says a scheduled deploy may still run.** Plantoir could not turn off a deploy that was scheduled under the old code. It may still try to deploy under that code. After the scheduled time, look at the section's website, and deploy the section yourself if you need to.
 - **{{menu:removeCourse}} or {{menu:removeSection}} is greyed.** A copy of the course is being saved. Wait until it has finished. A section of a reference course cannot be removed.

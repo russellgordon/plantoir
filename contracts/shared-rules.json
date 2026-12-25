@@ -27342,7 +27342,7 @@
       ],
       "planAndWriteAgree": "plan_write_how_i_teach refuses exactly what write_how_i_teach refuses, so a plan cannot promise what the write will refuse.",
       "oneUndoEntry": "The write records one change (the whole file, before and after), so 'undo that' takes back THIS write rather than the previous change, and taking it back never stops or rebuilds a preview: the page is never on the site.",
-      "backedUpFirst": "Once per conversation, as every write is. The backup is named for the course's lowest section, as the assistant's backups are - cosmetic; the zip holds the whole course.",
+      "backedUpFirst": "Once per conversation, as every write is. When the backup cannot be made nothing is saved, and the answer is course-management.json backups.stoppedByTheBackup, place writeHowITeach (ruling 224.2 of 2026-12-24); a backup this conversation has already still counts. The backup is named for the course's lowest section, as the assistant's backups are - cosmetic; the zip holds the whole course.",
       "appliesOn": [
         "mac",
         "windows"
@@ -50118,13 +50118,14 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174). Both forms read a video's and a PDF's ending in any capitals (IMG_1234.MOV, ruling 222.6). What follows the # of a PDF (#page=3) stays in the address in both forms, so the PDF opens at that page (ruling 222.7), and is never part of the name; a PDF with nothing after a # has no # in its address. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174). Both forms read a video's and a PDF's ending in any capitals (IMG_1234.MOV, ruling 222.6). A video whose name ends in .m4v is shown in its player in both forms (ruling 225.G4). What follows the # of a PDF (#page=3) stays in the address in both forms, so the PDF opens at that page (ruling 222.7), and is never part of the name; a PDF with nothing after a # has no # in its address. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
       "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
       "Russell, 2026-12-24 (ruling 220.9, #1174), of a PDF or a sound file written the way a picture is: \"Make both work, as a video does. A screen reader says the words you typed.\"",
       "Russell, 2026-12-24 (ruling 222.6), of a video whose name ends in capitals, ![Our experiment](Media/IMG_1234.MOV): \"Make it work.\"",
       "Russell, 2026-12-24 (ruling 222.7): \"Open the PDF at the page you typed, and add the line to Help.\"",
+      "Russell, 2026-12-24 (ruling 225.G4), of a video whose name ends in .m4v, ![[clip.m4v]] and ![Our experiment](Media/clip.m4v): \"both ways will play\"",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -51071,6 +51072,56 @@
           "video": {
             "label": "IMG_1234.MP4",
             "src": "Media/IMG_1234.MP4"
+          }
+        }
+      },
+      {
+        "name": "a video whose name ends in .m4v, in Obsidian's own form, is shown in its player (ruling 225.G4)",
+        "page": "![[clip.m4v]]",
+        "expect": {
+          "video": {
+            "label": "clip.m4v",
+            "src": "clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, with words and a width typed",
+        "page": "![[Media/clip.m4v|Our experiment|400]]",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, its name ending in capitals",
+        "page": "![[IMG_1234.M4V|Our experiment]]",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "IMG_1234.M4V"
+          }
+        }
+      },
+      {
+        "name": "a video whose name ends in .m4v, written the way a picture is",
+        "page": "![Our experiment](Media/clip.m4v)",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/clip.m4v"
+          }
+        }
+      },
+      {
+        "name": "the same, its name ending in capitals, written the way a picture is",
+        "page": "![Our experiment](Media/IMG_1234.M4V)",
+        "expect": {
+          "video": {
+            "label": "Our experiment",
+            "src": "Media/IMG_1234.M4V"
           }
         }
       },
@@ -62525,8 +62576,8 @@
     "rule": "Rulings 219 and 221.1 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's large icon, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The system draws the icon by itself only on an alert that stands alone, so on a Mac Plantoir sets it on every alert: on a window, over a sheet or alone. Where the icon and the words stand is the system's own layout, and is left alone. The caution triangle, the system's critical alert, always comes with the icon, and is shown only where `critical` below is true: something of the teacher's could be lost, and no ruling says otherwise. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
     "appliesTo": "Every alert the system draws for Plantoir. Marks beside a row, banners and status lines in a window, a task's outcome line and the question sheets are not alerts and are not here.",
     "onWindows": "No icon and no symbol in any of these dialogs, critical or not: the standard look there.",
-    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet, ruling 220.16; reportCouldNotBeSaved) are the row's own, letter for letter, and each app's tests read them here. `saysForAClub`, on couldNotRename alone, is the title when what is being renamed is a club (ruling 222.13): a club is known by its CODE as it was before the rename, by course-management.json courseCode.clubDetection, never by the word it uses for its meetings, so a club that calls them classes reads it too. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
-    "aTitleThatIsASentence": "An alert's or dialog's title that is a whole sentence has small letters and a full stop (ruling 211.F4). A question keeps its question mark. A title that is not a whole sentence (\"Could not rename course\", \"Cannot Deploy Yet\", a sheet's name) has neither. Each app has a test that looks in its source for one without its full stop.",
+    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet, ruling 220.16; reportCouldNotBeSaved) are the row's own, letter for letter, and each app's tests read them here. couldNotRename is one title for a course and a club (ruling 225.9, which replaces 222.13's two): `{course}` is the name the sidebar shows, as it was before the rename, and no word says which of the two it is. It is the title of every refusal of a rename, one made at the click included. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
+    "aTitleThatIsASentence": "An alert's or dialog's title that is a whole sentence has small letters and a full stop (ruling 211.F4). A question keeps its question mark. A title that is not a whole sentence (\"Could not restore\", \"Cannot Deploy Yet\", a sheet's name) has neither. Each app has a test that looks in its source for one without its full stop.",
     "afterRenamingACourse": {
       "note": "The title of the alert after a course is renamed: every scheduled deploy of it was turned off, or one could not be. Both apps held the words in code alone until #1001; only the full stop is new (ruling 211.F4).",
       "turnedOff": "Deploying on a schedule was turned off.",
@@ -62538,7 +62589,6 @@
       "sectionNotDeployedYet": "This section can't be deployed yet.",
       "backedUp": "{course} is backed up.",
       "courseBusyNow": "{course} is busy right now.",
-      "courseBusy": "Course is busy.",
       "backupKept": "This backup is kept.",
       "backupsKept": "These backups are kept.",
       "notScheduled": "That couldn't be scheduled.",
@@ -62584,7 +62634,7 @@
       { "id": "reviseWithCannotStart", "says": "Why Revise With cannot start on this course, from the sidebar", "couldBeLost": null, "critical": false },
       { "id": "sectionNotAdded", "says": "Could not add a section", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianAndRename", "says": "course-management.json renamingWhileOpenInObsidian.wording.title", "couldBeLost": null, "critical": false },
-      { "id": "couldNotRename", "says": "Could not rename course", "saysForAClub": "Could not rename club", "couldBeLost": null, "critical": false },
+      { "id": "couldNotRename", "says": "{course} could not be renamed.", "couldBeLost": null, "critical": false },
       { "id": "renameChangedAScheduledDeploy", "says": "shared-rules.json problemMessages.afterRenamingACourse", "couldBeLost": null, "critical": false },
       { "id": "folderCouldNotBeOpened", "says": "shared-rules.json workingFolderReach.wording.headline", "couldBeLost": null, "critical": false },
       { "id": "coursePagesAreLocked", "says": "About this course's pages", "couldBeLost": null, "critical": false },
