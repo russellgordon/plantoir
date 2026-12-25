@@ -21,6 +21,7 @@ final class HowITeachTests: XCTestCase {
     var runner: AssistToolRunner = AssistToolRunner(workspace: WorkspaceModel())
     var live: Course = HowITeachTests.placeholder()
     var reference: Course = HowITeachTests.placeholder()
+    var backupsAskedFor: Int = 0
 
     static func placeholder() -> Course {
         return Course(
@@ -116,6 +117,15 @@ final class HowITeachTests: XCTestCase {
 
     private var pageURL: URL {
         return live.directoryURL.appendingPathComponent(HowITeachPage.fileName)
+    }
+
+    /// Every backup from now on fails, and is counted.
+    private func failEveryBackup() {
+        backupsAskedFor = 0
+        runner.backUpACourse = { (course: Course, coursesDirectoryURL: URL, occasion: BackupOccasion) in
+            self.backupsAskedFor += 1
+            throw NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "the disk is full"])
+        }
     }
 
     private func bytes(_ url: URL) -> Data? {
@@ -311,6 +321,67 @@ final class HowITeachTests: XCTestCase {
         )
         XCTAssertEqual(wrongMark.summary, AssistWording.howITeachChangedSincePlanned(course: "ICS4U"))
         XCTAssertEqual(bytes(pageURL), original)
+    }
+
+    /// Ruling 224.2: with no backup nothing is saved, whether the course has a
+    /// page or none, and the answer says so. MUST FAIL with the page written.
+    func testThePageIsNotSavedWhenTheBackupCannotBeMade() async throws {
+        let original: Data = Data("My own words.\n".utf8)
+        let started: Data = Data("---\npublish: false\n---\n\n".utf8)
+        let pagesBefore: [Data?] = [nil, started, original]
+        for before in pagesBefore {
+            try prepare()
+            var arguments: [String: Any] = ["course": "ICS4U", "text": "Theirs."]
+            if let before {
+                try before.write(to: pageURL)
+                arguments["replacing"] = HowITeachPage.mark(of: before)
+            }
+            failEveryBackup()
+            let writesBefore: Int = runner.writesWithNoNewUndoEntry
+            let changesBefore: Int = runner.changeCount
+
+            let stopped: AssistToolOutcome = await run("write_how_i_teach", arguments)
+            XCTAssertEqual(
+                stopped.summary,
+                "ICS4U could not be backed up, so the page was not changed.\n\n"
+                    + "Make sure your working folder is available and has free space, then try again."
+            )
+            XCTAssertEqual(stopped.detail, stopped.summary)
+            XCTAssertFalse(stopped.shouldContinue)
+            XCTAssertEqual(bytes(pageURL), before, "the page was saved without a backup")
+            XCTAssertEqual(runner.changeCount, changesBefore)
+            XCTAssertEqual(runner.writesWithNoNewUndoEntry, writesBefore)
+            XCTAssertFalse(trail().contains("How I Teach page ("), trail())
+        }
+    }
+
+    /// A page already written is still answered first, with no backup asked for.
+    func testAPageAlreadyWrittenIsAnsweredBeforeAnyBackup() async throws {
+        try prepare()
+        try Data("My own words.\n".utf8).write(to: pageURL)
+        failEveryBackup()
+        let refused: AssistToolOutcome = await run("write_how_i_teach", ["course": "ICS4U", "text": "Theirs."])
+        XCTAssertEqual(refused.summary, AssistWording.howITeachAlreadyWritten(course: "ICS4U"))
+        XCTAssertEqual(backupsAskedFor, 0)
+    }
+
+    /// The backup of the same conversation still counts: a second save goes
+    /// ahead though none could be made now, and the record names that backup.
+    func testASecondSaveInOneConversationIsNotStopped() async throws {
+        try prepare()
+        _ = await run("write_how_i_teach", ["course": "ICS4U", "text": "First."])
+        let backupName: String = try XCTUnwrap(runner.conversationBackupURL?.lastPathComponent)
+        let first: Data = try XCTUnwrap(bytes(pageURL))
+        failEveryBackup()
+        let second: AssistToolOutcome = await run(
+            "write_how_i_teach", ["course": "ICS4U", "text": "Second.", "replacing": HowITeachPage.mark(of: first)]
+        )
+        XCTAssertEqual(second.summary, AssistWording.howITeachSaved(course: "ICS4U"))
+        XCTAssertEqual(try String(contentsOf: pageURL, encoding: .utf8), "---\npublish: false\n---\n\nSecond.\n")
+        XCTAssertEqual(backupsAskedFor, 0)
+        XCTAssertTrue(trail().contains(
+            "an outside assistant replaced the How I Teach page (1 → 1 word), after backing up the course as \(backupName)"
+        ), trail())
     }
 
     func testThePlanGivesTheMarkThatReplaces() async throws {

@@ -2,9 +2,9 @@ import XCTest
 @testable import QuartzTeachers
 
 /// A change that saves a backup first changes nothing when that backup could
-/// not be made, and says so (rulings 223.2 and 224.G4): Publish Pages, Hide
-/// Pages, Re-date Classes, Make Room, Add Class, Duplicate, curriculum
-/// mentions, and Roll Over from an assistant. The endings are
+/// not be made, and says so (rulings 223.2, 224.G4 and 224.2): Publish Pages,
+/// Hide Pages, Re-date Classes, Make Room, Add Class, Duplicate, and an
+/// assistant's curriculum mentions, Roll Over, How I Teach page and class dates. The endings are
 /// `course-management.json` → `backups.stoppedByTheBackup.places`.
 ///
 /// MUST FAIL with any of them going on, with the preview stopped first, with
@@ -133,7 +133,21 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
             Change(place: "rollOverFromAnAssistant", title: nothingChanged, surface: .local, call: toolCall(
                 "re_date_classes", ["rollover": "yes", "website": "same"]
             )),
+            Change(place: "writeHowITeach", title: pageNotChanged, surface: .mcp, call: toolCall(
+                "write_how_i_teach", ["text": "I teach by asking first."]
+            )),
+            Change(place: "classDatesFromAnAssistant", title: noDatesChanged, surface: .mcp, call: toolCall(
+                "remember_timetable", ["dates": "2026-10-05; 2026-10-07"]
+            )),
         ]
+    }
+
+    /// Every page of the course, and the section's class dates as saved.
+    private func pagesAndClassDates(in course: Course) -> [String: String] {
+        var saved: [String: String] = DuplicateAsNextClassTests.everyPage(in: course)
+        let datesURL: URL = course.directoryURL.appendingPathComponent(".internal/timetable/section1.json")
+        saved["class dates"] = try? String(contentsOf: datesURL, encoding: .utf8)
+        return saved
     }
 
     /// Every backup from now on is made, and counted.
@@ -157,7 +171,7 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
             let made: AssistFixture.Made = try aSection(surface: change.surface)
             FakePreview.shared.register(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1)
             RollOverFromTheMenuSafetyTests.failEveryCopy(of: made)
-            let before: [String: String] = DuplicateAsNextClassTests.everyPage(in: made.course)
+            let before: [String: String] = pagesAndClassDates(in: made.course)
             let changesBefore: Int = made.runner.changeCount
             let writesBefore: Int = made.runner.writesWithNoNewUndoEntry
 
@@ -167,7 +181,7 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
             XCTAssertEqual(stopped.summary, change.title + "\n\n" + NoChangeWithoutItsBackupTests.whatToDo, what)
             XCTAssertEqual(stopped.detail, stopped.summary, what)
             XCTAssertFalse(stopped.shouldContinue, what)
-            XCTAssertEqual(DuplicateAsNextClassTests.everyPage(in: made.course), before, "\(what): a page was changed")
+            XCTAssertEqual(pagesAndClassDates(in: made.course), before, "\(what): a page or the class dates were changed")
             XCTAssertEqual(made.runner.changeCount, changesBefore, what)
             XCTAssertEqual(made.runner.writesWithNoNewUndoEntry, writesBefore, what)
             XCTAssertEqual(FakePreview.shared.events, [], "\(what): the preview was touched")
@@ -176,7 +190,7 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
             let again: AssistToolOutcome = await made.runner.run(call: change.call)
             XCTAssertNil(again.backupStopped, "\(what): \(again.summary)")
             XCTAssertEqual(copies(), 1, "\(what): no backup was made the second time")
-            XCTAssertNotEqual(DuplicateAsNextClassTests.everyPage(in: made.course), before, "\(what): \(again.summary)")
+            XCTAssertNotEqual(pagesAndClassDates(in: made.course), before, "\(what): \(again.summary)")
             FakePreview.shared.forget()
         }
     }

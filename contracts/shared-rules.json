@@ -27342,7 +27342,7 @@
       ],
       "planAndWriteAgree": "plan_write_how_i_teach refuses exactly what write_how_i_teach refuses, so a plan cannot promise what the write will refuse.",
       "oneUndoEntry": "The write records one change (the whole file, before and after), so 'undo that' takes back THIS write rather than the previous change, and taking it back never stops or rebuilds a preview: the page is never on the site.",
-      "backedUpFirst": "Once per conversation, as every write is. The backup is named for the course's lowest section, as the assistant's backups are - cosmetic; the zip holds the whole course.",
+      "backedUpFirst": "Once per conversation, as every write is. When the backup cannot be made nothing is saved, and the answer is course-management.json backups.stoppedByTheBackup, place writeHowITeach (ruling 224.2 of 2026-12-24); a backup this conversation has already still counts. The backup is named for the course's lowest section, as the assistant's backups are - cosmetic; the zip holds the whole course.",
       "appliesOn": [
         "mac",
         "windows"
