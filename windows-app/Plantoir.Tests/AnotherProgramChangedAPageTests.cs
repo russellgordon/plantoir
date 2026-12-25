@@ -560,18 +560,30 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
         Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<UndoKeptVersion>>(closed.Settle(UndoSettleWish.EverythingBack, silently: true)));
     }
 
-    /// <summary>A copy Plantoir itself read is never said to be another program's, though its page was changed by hand since.</summary>
+    /// <summary>
+    /// A copy Plantoir itself read is never said to be another program's, though its page was changed by hand since.
+    /// The step is made without the menu's own tries, which take that copy away: the list holds what is in it.
+    /// </summary>
     [Fact]
     public async Task PlantoirsOwnCopyIsNotAnotherProgramsVersion()
     {
+        string before = File.ReadAllText(PageOf(1));
         using var door = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
-        ChangeLeftPartWay left = await TheUnitHalfDone(door);
+        var step = new UndoActionStep(new UndoStepMaker("menu", "publishPages"), _folder, Code, 1, door: new UndoDoor(_list.Journal, seams: door.Seams));
+        step.Write(PageOf(1), "Published by Plantoir.\n");
+        step.Write(PageOf(2), "Published by Plantoir too.\n");
+        ChangeLeftPartWay left = Assert.IsType<ChangeLeftPartWay>(
+            ChangeLeftPartWay.For(Assert.Throws<UndoStepLeftPartWayException>(step.Make), TheUnit, ClassNoun.Class));
+        Assert.Equal(before, File.ReadAllText(Assert.Single(StillHidden())));
         Assert.True(left.Left.MayBePutBackSilently);
         Assert.Empty(left.Left.VersionsSeen);
         door.LetGo();
         File.WriteAllText(PageOf(1), "Written by hand.\n");
-        Assert.Null((await Registry().PutEverythingBack(left))?.AnotherProgramsVersion);
+        Assert.Null(await Registry().PutEverythingBack(left));
         Assert.Equal("Written by hand.\n", File.ReadAllText(PageOf(1)));
+        // Kept where the teacher can see it, since her page was changed, and not said to be another program's.
+        Assert.Equal(before, File.ReadAllText(KeptOf(1)));
+        Assert.Empty(StillHidden());
     }
 
     // ---- Functions: the dialogs, read from source --------------------------------------------

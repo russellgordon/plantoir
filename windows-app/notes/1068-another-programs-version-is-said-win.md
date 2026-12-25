@@ -44,6 +44,12 @@
 
 `vm-tools/guest/224-d-win-proof.json`; must-fail rows `vm-tools/guest/224-d-win-mustfail.json`, never run. New: `AnotherProgramChangedAPageTests`, and four window tests in `ChangeLeftPartWayTableUiTests` (for one page alone, a Debug build's server saves another program's content into the page: `<file>.saves` beside the file of `--menu-change-stops-part-way-for-tests`). Changed because the rule changed: `ChangeLeftPartWayTests` (`OnePageByItselfHasNoTitleHere` is gone), `PublishStoppedPartWayTests`, `UndoRecoveryTests`, `UndoRecoveryContractTests` (the changed `recoveryCases` row).
 
+**First build, 2026-12-25 (8ab73d47e on the PC): 705 of 709 passed; must-fail rows 1 to 23 red.** Three tests were wrong, the product was not, and they are corrected (written, not built):
+
+- `QuestionDialogScanTests`: nine messages report a problem, not eight; the ninth is this piece's, rightly without a picture, and it is on the list of steps now.
+- `UndoWriterScanTests`: the sixth write in `AssistWorkspace.cs` is `SeamsThatStopPartWay`'s, a Debug build's UI test playing the other program, so it is named with its reason.
+- `PlantoirsOwnCopyIsNotAnotherProgramsVersion`: it looked for a hidden copy after the menu's own tries, which take away a copy the list holds. The step is now made without those tries, so the copy is there when the button is pressed.
+
 NOT covered by a window test: the message at Deploy and in Get Ready's dialog; a file gone at the press; Narrator.
 
 ## For the owner
