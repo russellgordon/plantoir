@@ -35,6 +35,7 @@ struct WindowRootView: View {
         MainWindowView()
             .environment(workspace)
             .focusedSceneValue(\.workspace, workspace)
+            .modifier(EscapeClosesTheTip(workspace: workspace))
             .onAppear {
                 WorkspaceModel.registerWindowModel(workspace)
                 // Every window installs it; any live one opens the next.

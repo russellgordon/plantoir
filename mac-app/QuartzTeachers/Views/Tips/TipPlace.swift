@@ -39,10 +39,11 @@ struct TipPlace: ViewModifier {
 
     private var isShown: Binding<Bool> {
         return Binding(
-            get: { return !model.showing(at: place).isEmpty },
+            get: { return model.showing(at: place) != nil },
             set: { (shown: Bool) in
-                if !shown && !model.showing(at: place).isEmpty {
-                    model.closeAll()
+                // The system took it away, which is not the teacher closing it.
+                if !shown && model.showing(at: place) != nil {
+                    model.itsPlaceWent()
                 }
             }
         )
@@ -53,16 +54,18 @@ struct TipPlace: ViewModifier {
     func body(content: Content) -> some View {
         content
             .popover(isPresented: isShown, attachmentAnchor: anchor, arrowEdge: edge) {
-                TipsAtOnePlace(tips: model.showing(at: place), model: model)
-                    .tipBackground(Color.clear)
-                    .frame(width: TipPlace.width)
-                    // A click elsewhere closes nothing: a tip closed is gone
-                    // for good. "On macOS, disabling interactive dismissal in
-                    // a popover makes the popover nontransient" (Apple).
-                    .interactiveDismissDisabled()
-                    .onAppear {
-                        TipsAtOnePlace.announce(model.showing(at: place))
-                    }
+                if let shown = model.showing(at: place) {
+                    // One that follows another is a view of its own, in the
+                    // same popover, which takes its size.
+                    OneTip(tip: shown, model: model)
+                        .id(model.showingID)
+                        .tipBackground(Color.clear)
+                        .frame(width: TipPlace.width)
+                        // A click elsewhere closes nothing (237.2). "On
+                        // macOS, disabling interactive dismissal in a popover
+                        // makes the popover nontransient" (Apple).
+                        .interactiveDismissDisabled()
+                }
             }
             .onAppear {
                 tellTheModel()
@@ -87,6 +90,40 @@ struct TipPlace: ViewModifier {
         } else {
             model.placeHasGone(place)
         }
+    }
+}
+
+/// Escape closes the tip that points at something in this window, when
+/// nothing in the page takes the key for itself (#851). The close button is
+/// what shows that it can be closed.
+struct EscapeClosesTheTip: ViewModifier {
+
+    // MARK: - Stored properties
+
+    let workspace: WorkspaceModel
+
+    @Environment(TipsModel.self) private var givenModel: TipsModel?
+
+    // MARK: - Computed properties
+
+    private var model: TipsModel {
+        return givenModel ?? TipsModel.shared
+    }
+
+    /// Nil while no tip points, so the key goes on to whatever had it.
+    private var closeTheTip: (() -> Void)? {
+        guard let tip = model.tipThatPoints(in: workspace) else {
+            return nil
+        }
+        return {
+            model.close(tip, .closed)
+        }
+    }
+
+    // MARK: - Body
+
+    func body(content: Content) -> some View {
+        content.onExitCommand(perform: closeTheTip)
     }
 }
 
@@ -131,26 +168,21 @@ struct TipsAtTheFootOfTheSidebar: View {
         return !course.isKeptForReference
     }
 
-    private var tips: [PlantoirTip] {
-        return model.showing(at: helpPlace) + model.showing(at: revisePlace)
+    private var tip: PlantoirTip? {
+        return model.showing(at: helpPlace) ?? model.showing(at: revisePlace)
     }
 
     // MARK: - Body
 
     var body: some View {
-        VStack(spacing: 6) {
-            ForEach(tips, id: \.self) { tip in
+        VStack(spacing: 0) {
+            if let tip {
                 OneTip(tip: tip, model: model)
+                    .id(model.showingID)
                     .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
             }
         }
-        .onChange(of: tips) { (before: [PlantoirTip], now: [PlantoirTip]) in
-            // Not when one of two is closed.
-            if before.isEmpty {
-                TipsAtOnePlace.announce(now)
-            }
-        }
-        .padding(.vertical, tips.isEmpty ? 0 : 6)
         .frame(maxWidth: .infinity)
         .onAppear {
             model.placeIsHere(helpPlace, for: .findAnswersInHelp, in: workspace, isReady: true)

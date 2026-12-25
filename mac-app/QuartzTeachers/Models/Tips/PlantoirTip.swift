@@ -24,8 +24,8 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
         case new
         /// A teacher who used an earlier version.
         case earlier
-        /// Shown together with the first `earlier` tip, never alone.
-        case withTheFirst
+        /// Opens where the first `earlier` tip was, when that one goes.
+        case afterTheFirst
     }
 
     /// A tip's own button, for the tips that have one.
@@ -55,7 +55,7 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
              .revisePagesWithAnAssistant, .printAPageAsAHandout, .seeTheWebsiteInYourFolder:
             return .earlier
         case .tipsCanBeTurnedOff:
-            return .withTheFirst
+            return .afterTheFirst
         }
     }
 
@@ -68,6 +68,20 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
              .tipsCanBeTurnedOff:
             return false
         }
+    }
+
+    /// Whether it is drawn at the foot of the sidebar, pointing at nothing.
+    var isAtTheFootOfTheSidebar: Bool {
+        return self == .findAnswersInHelp || self == .revisePagesWithAnAssistant
+    }
+
+    /// What VoiceOver says when the tip comes: a full stop between the two,
+    /// or it runs them together.
+    var spoken: String {
+        if title.hasSuffix("?") {
+            return title + " " + text
+        }
+        return title + ". " + text
     }
 
     var title: String {

@@ -53,54 +53,6 @@ enum TipDrawing {
     }()
 }
 
-/// The tips at one place, one above the other, each with its own close
-/// button: usually one, and two the first time ("Tips can be turned off"
-/// comes with an earlier teacher's first tip).
-///
-/// Both are in the one popover, never in two: "Show one popover at a time"
-/// (HIG, Popovers), and a second one covered the first one's close button.
-struct TipsAtOnePlace: View {
-
-    // MARK: - Stored properties
-
-    let tips: [PlantoirTip]
-    let model: TipsModel
-
-    // MARK: - Body
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(tips, id: \.self) { tip in
-                if tip != tips.first {
-                    Divider()
-                }
-                OneTip(tip: tip, model: model)
-            }
-        }
-    }
-
-    // MARK: - Functions
-
-    /// Tells VoiceOver of tips that have come: the keyboard's focus stays
-    /// where it was (measured, for a popover too). ONE announcement, because
-    /// a second in the same moment cuts the first off.
-    static func announce(_ tips: [PlantoirTip]) {
-        if !tips.isEmpty {
-            AccessibilityNotification.Announcement(spoken(tips)).post()
-        }
-    }
-
-    /// What VoiceOver says of them, in the order they are drawn.
-    static func spoken(_ tips: [PlantoirTip]) -> String {
-        var sentences: [String] = []
-        for tip in tips {
-            sentences.append(tip.title)
-            sentences.append(tip.text)
-        }
-        return sentences.joined(separator: " ")
-    }
-}
-
 /// One tip, drawn by TipKit, with its close button and its own button.
 struct OneTip: View {
 
@@ -129,11 +81,20 @@ struct OneTip: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tip-\(tip.rawValue)")
+        // Escape, while the keyboard is in it.
+        .onExitCommand {
+            model.close(tip, .closed)
+        }
+        // The keyboard's focus stays where it was (measured, for a popover
+        // too), so VoiceOver is told.
+        .onAppear {
+            AccessibilityNotification.Announcement(tip.spoken).post()
+        }
         // The close button is TipKit's, and this is how it says it was used.
         .task(id: drawn.id) {
             for await status in drawn.statusUpdates {
                 if case .invalidated = status {
-                    model.close(tip, withItsButton: false)
+                    model.close(tip, .closed)
                     return
                 }
             }
@@ -146,7 +107,7 @@ struct OneTip: View {
         guard let button = tip.button else {
             return
         }
-        model.close(tip, withItsButton: true)
+        model.close(tip, .itsButton)
         switch button.opens {
         case .helpPage(let anchor):
             PlantoirHelpPage.open(anchor: anchor)

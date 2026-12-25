@@ -50,7 +50,7 @@ final class TipsModel {
     private(set) var lastShown: Date?
 
     /// The tips on screen now.
-    private(set) var showing: [PlantoirTip] = []
+    private(set) var showing: PlantoirTip?
 
     /// The place `showing` is drawn at, and in no other.
     private(set) var placeShowing: UUID?
@@ -160,40 +160,37 @@ final class TipsModel {
     /// seen, however it goes away. One that is showing stays: nothing comes
     /// until it has gone.
     func showWhatIsDue(placesReady: Set<PlantoirTip>, now: Date = Date()) {
-        if !showing.isEmpty {
+        if showing != nil {
             return
         }
-        let due: [PlantoirTip] = TipRules.tipsToShow(facts(placesReady: placesReady, now: now))
-        if due.isEmpty {
-            return
+        if let due = TipRules.tipToShow(facts(placesReady: placesReady, now: now)) {
+            show(due, now: now)
         }
-        showing = due
-        showingID = UUID()
-        for tip in due {
-            seen.append(tip.rawValue)
-        }
-        lastShown = now
-        remember()
-        ActivityTrail.note(.tipShown, TipsTrail.shownLine(due))
     }
 
-    /// Takes a tip away: its close button, its own button, its feature used
-    /// or its place gone. Changes nothing that is kept.
-    func close(_ tip: PlantoirTip, withItsButton: Bool) {
-        var stillShowing: [PlantoirTip] = []
-        for shownTip in showing {
-            if shownTip != tip {
-                stillShowing.append(shownTip)
-            }
-        }
-        if stillShowing.count == showing.count {
+    /// Shows one tip. Every showing is a new one, with a line of its own.
+    private func show(_ tip: PlantoirTip, now: Date) {
+        showing = tip
+        showingID = UUID()
+        seen.append(tip.rawValue)
+        lastShown = now
+        remember()
+        ActivityTrail.note(.tipShown, TipsTrail.shownLine(tip))
+    }
+
+    /// Takes a tip away, and opens the one that follows it, if one does, in
+    /// the same place at once. A tip that is not showing is left alone.
+    func close(_ tip: PlantoirTip, _ going: TipRules.Going, now: Date = Date()) {
+        if showing != tip {
             return
         }
-        showing = stillShowing
-        if showing.isEmpty {
+        showing = nil
+        ActivityTrail.note(.tipClosed, TipsTrail.closedLine(tip, withItsButton: going == .itsButton))
+        if let next = TipRules.tipToFollow(tipThatWent: tip, going, facts(placesReady: [], now: now)) {
+            show(next, now: now)
+        } else {
             placeShowing = nil
         }
-        ActivityTrail.note(.tipClosed, TipsTrail.closedLine(tip, withItsButton: withItsButton))
     }
 
     /// The teacher turned the switch in Settings off or on. Turned on again,
@@ -221,17 +218,14 @@ final class TipsModel {
     /// The teacher used the feature this tip is about (`usedWhen`), so its
     /// tip does not come (233.5), and goes if it is showing. Kept once.
     ///
-    /// Nothing calls this for `printAPageAsAHandout`: whether a page an
-    /// assistant marked counts is not ruled (`usedOwed`).
+    /// Nothing calls this for `printAPageAsAHandout` yet: its use is read
+    /// from the pages (`subjectTips.usedInPages`), which is not built.
     func noteUse(ofTheFeatureOf tip: PlantoirTip) {
-        if showing.contains(tip) {
-            close(tip, withItsButton: false)
+        if !used.contains(tip.rawValue) {
+            used.append(tip.rawValue)
+            remember()
         }
-        if used.contains(tip.rawValue) {
-            return
-        }
-        used.append(tip.rawValue)
-        remember()
+        close(tip, .used)
     }
 
     /// Help ▸ Show Tips Again: tips are on, and every tip comes back, seen or
@@ -248,20 +242,20 @@ final class TipsModel {
     }
 
     /// Takes away what is showing, with no line of its own: what did it has
-    /// one.
+    /// one. Nothing follows.
     private func takeAway() {
-        showing = []
+        showing = nil
         placeShowing = nil
     }
 
     // MARK: - Functions: the places
 
-    /// The tips to draw at a place, none when they are drawn at another.
-    func showing(at place: UUID) -> [PlantoirTip] {
+    /// The tip to draw at a place, nil when it is drawn at another.
+    func showing(at place: UUID) -> PlantoirTip? {
         if placeShowing == place {
             return showing
         }
-        return []
+        return nil
     }
 
     /// A tip's place is on screen in this window, or whether it can be used
@@ -276,7 +270,7 @@ final class TipsModel {
     func placeHasGone(_ place: UUID) {
         places.removeValue(forKey: place)
         if placeShowing == place {
-            closeAll()
+            itsPlaceWent()
         }
     }
 
@@ -291,16 +285,30 @@ final class TipsModel {
             return
         }
         if let itsWindow = place.workspace?.window, itsWindow === window {
-            closeAll()
+            itsPlaceWent()
         }
     }
 
-    /// The place has gone: every tip there is closed. A click elsewhere
-    /// closes nothing.
-    func closeAll() {
-        for tip in showing {
-            close(tip, withItsButton: false)
+    /// What the tip is beside is no longer on screen, so it goes, and
+    /// nothing follows it.
+    func itsPlaceWent() {
+        if let showing {
+            close(showing, .placeGone)
         }
+    }
+
+    /// The tip in this window's popover, for Escape to close; nil for none.
+    /// Tab does not reach a popover that is not transient (measured), so
+    /// Escape is the keyboard's way to close it. Tab does reach the tips at
+    /// the foot of the sidebar, which are in the window itself.
+    func tipThatPoints(in workspace: WorkspaceModel?) -> PlantoirTip? {
+        guard let placeShowing, let place = places[placeShowing], place.workspace === workspace else {
+            return nil
+        }
+        if place.tip.isAtTheFootOfTheSidebar {
+            return nil
+        }
+        return showing
     }
 
     /// Asks what is due once everything now changing has changed: a page
@@ -328,7 +336,7 @@ final class TipsModel {
     /// comes to the front asks then (`WindowRootView`).
     func askNow(now: Date = Date()) {
         // One that is showing keeps its place, whichever window asks.
-        if !showing.isEmpty || NSApp.modalWindow != nil {
+        if showing != nil || NSApp.modalWindow != nil {
             return
         }
         for window in NSApp.orderedWindows {
@@ -359,8 +367,8 @@ final class TipsModel {
             return
         }
         showWhatIsDue(placesReady: Set(placeOfTip.keys), now: now)
-        if let first = showing.first {
-            placeShowing = placeOfTip[first]
+        if let showing {
+            placeShowing = placeOfTip[showing]
         }
     }
 

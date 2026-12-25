@@ -68,6 +68,19 @@ nonisolated enum TipRules {
         }
     }
 
+    /// How a tip that was showing went. Turning tips off and Show Tips Again
+    /// take one away too, and nothing follows them.
+    nonisolated enum Going: Sendable {
+        /// Its close button, or Escape.
+        case closed
+        /// Its own button.
+        case itsButton
+        /// The teacher used the feature it is about (237.3).
+        case used
+        /// What it was beside is no longer on screen.
+        case placeGone
+    }
+
     // MARK: - Stored properties
 
     /// The release whose new features the `earlier` tips are about.
@@ -81,16 +94,16 @@ nonisolated enum TipRules {
 
     // MARK: - Functions
 
-    /// The tips to show now, in order; empty for none.
-    static func tipsToShow(_ facts: Facts) -> [PlantoirTip] {
+    /// The tip to show now, or nil for none. Asked while none is showing.
+    static func tipToShow(_ facts: Facts) -> PlantoirTip? {
         if !facts.tipsAreOn || facts.heldForThisRun {
-            return []
+            return nil
         }
         if let hours = facts.hoursSinceLastTip, hours < hoursBetweenTips {
-            return []
+            return nil
         }
         guard let audience = audience(firstRelease: facts.firstRelease, runningRelease: facts.runningRelease) else {
-            return []
+            return nil
         }
         for tip in PlantoirTip.allCases {
             if tip.audience != audience || facts.seen.contains(tip.rawValue) || !facts.placesReady.contains(tip) {
@@ -99,14 +112,27 @@ nonisolated enum TipRules {
             if facts.used.contains(tip.rawValue) {
                 continue
             }
-            var tipsShownNow: [PlantoirTip] = [tip]
-            let switchTip: PlantoirTip = .tipsCanBeTurnedOff
-            if audience == .earlier && !facts.seen.contains(switchTip.rawValue) {
-                tipsShownNow.append(switchTip)
-            }
-            return tipsShownNow
+            return tip
         }
-        return []
+        return nil
+    }
+
+    /// The tip that opens where one has just gone, or nil for none
+    /// (`tips.whenATipIsShowing`, 237.1): how to turn tips off, once, the
+    /// first time an earlier teacher is done with a tip. Not when its place
+    /// went: the teacher may not have read it. The day rule is not asked.
+    static func tipToFollow(tipThatWent: PlantoirTip, _ going: Going, _ facts: Facts) -> PlantoirTip? {
+        let switchTip: PlantoirTip = .tipsCanBeTurnedOff
+        if going == .placeGone || tipThatWent == switchTip || !facts.tipsAreOn {
+            return nil
+        }
+        if facts.seen.contains(switchTip.rawValue) {
+            return nil
+        }
+        if audience(firstRelease: facts.firstRelease, runningRelease: facts.runningRelease) != .earlier {
+            return nil
+        }
+        return switchTip
     }
 
     /// Whose tips this teacher gets, or nil for neither: what is new retires

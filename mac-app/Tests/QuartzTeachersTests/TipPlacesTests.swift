@@ -21,6 +21,7 @@ final class TipPlacesTests: XCTestCase {
         var tabs: [(tab: Int, title: String)] = [(tab: 1, title: "Website"), (tab: 2, title: "Coverage")]
         var page: Bool = true
         var sheet: Bool = false
+        var words: String = ""
         var columns: NavigationSplitViewVisibility = .detailOnly
     }
 
@@ -90,6 +91,7 @@ final class TipPlacesTests: XCTestCase {
                         tabWithATip: (tab: 2, tip: tip)
                     )
                 }
+                TextField("A box on the page", text: $shown.words)
                 Spacer()
             }
             .sheet(isPresented: $shown.sheet) {
@@ -240,7 +242,7 @@ final class TipPlacesTests: XCTestCase {
         let model: TipsModel = try model(leaving: nil, newTeacher: true)
         let made = try sidebar(model)
         assertDrawnAndRead(.newToPlantoir, on: made.screen)
-        XCTAssertEqual(model.showing, [.newToPlantoir])
+        XCTAssertEqual(model.showing, .newToPlantoir)
     }
 
     func testTheHelpTipIsAtTheFootOfTheSidebar() throws {
@@ -260,12 +262,12 @@ final class TipPlacesTests: XCTestCase {
         let model: TipsModel = try model(leaving: .revisePagesWithAnAssistant)
         let made = try sidebar(model)
         settle()
-        XCTAssertEqual(model.showing, [], "no section is selected")
+        XCTAssertNil(model.showing, "no section is selected")
         made.workspace.selection = .section(made.courseCode, 1)
         assertDrawnAndRead(.revisePagesWithAnAssistant, on: made.screen)
         made.workspace.selection = .course(made.courseCode)
         made.screen.wait("the tip goes with its place") {
-            return model.showing.isEmpty && !isDrawn(.revisePagesWithAnAssistant, on: made.screen)
+            return model.showing == nil && !isDrawn(.revisePagesWithAnAssistant, on: made.screen)
         }
     }
 
@@ -305,13 +307,13 @@ final class TipPlacesTests: XCTestCase {
             TabPage(shown: shown, tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
         )
         settle()
-        XCTAssertEqual(model.showing, [])
+        XCTAssertNil(model.showing)
         XCTAssertFalse(model.seen.contains(PlantoirTip.seeWhatYourCourseCovers.rawValue), "it still comes in its turn")
         shown.tabs = [(tab: 1, title: "Website"), (tab: 2, title: "Coverage")]
         assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
         shown.tabs = [(tab: 1, title: "Website")]
         screen.wait("the tip goes with its tab") {
-            return model.showing.isEmpty
+            return model.showing == nil
         }
     }
 
@@ -336,27 +338,98 @@ final class TipPlacesTests: XCTestCase {
             windowInFront = screen.window
             model.askSoon()
             screen.wait("the tip is at the button on the toolbar") {
-                return model.showing == [tip] && model.placeShowing != nil
+                return model.showing == tip && model.placeShowing != nil
             }
         }
     }
 
-    // MARK: - Tests: two at once
+    // MARK: - Tests: one after the other
 
-    /// An earlier teacher's first tip has "Tips can be turned off" with it:
-    /// one under the other in one popover, neither over the other.
-    func testTheFirstTipAndHowToTurnThemOffAreBothInView() throws {
+    /// 237.1: the first alone, and when it is closed the one about turning
+    /// tips off opens in the same place, at once. Nothing follows that one.
+    func assertOneAfterTheOther(
+        _ first: PlantoirTip, on screen: ScreenUnderTest, model: TipsModel,
+        file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        assertDrawnAndRead(first, on: screen, file: file, line: line)
+        XCTAssertFalse(isDrawn(.tipsCanBeTurnedOff, on: screen), "never two at once", file: file, line: line)
+        XCTAssertFalse(model.seen.contains(PlantoirTip.tipsCanBeTurnedOff.rawValue), file: file, line: line)
+        let place: UUID = try XCTUnwrap(model.placeShowing, file: file, line: line)
+        try pressClose(of: first, on: screen)
+        assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen, file: file, line: line)
+        screen.wait("the first has gone", file: file, line: line) {
+            return !isDrawn(first, on: screen)
+        }
+        XCTAssertEqual(model.placeShowing, place, "in the same place", file: file, line: line)
+        model.close(.tipsCanBeTurnedOff, .closed)
+        screen.wait("the second goes, and nothing follows", file: file, line: line) {
+            return model.showing == nil && !isDrawn(.tipsCanBeTurnedOff, on: screen)
+        }
+    }
+
+    func testTheSecondOpensWhereTheFirstWasAtATab() throws {
         let model: TipsModel = try model(leaving: nil)
         let screen: ScreenUnderTest = show(
             TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
         )
+        try assertOneAfterTheOther(.seeWhatYourCourseCovers, on: screen, model: model)
+    }
+
+    func testTheSecondOpensWhereTheFirstWasInTheSidebar() throws {
+        let model: TipsModel = try model(leaving: nil)
+        let made = try sidebar(model)
+        try assertOneAfterTheOther(.findAnswersInHelp, on: made.screen, model: model)
+    }
+
+    /// The page left before the first is closed: nothing follows.
+    func testNothingFollowsWhenThePageIsLeft() throws {
+        let model: TipsModel = try model(leaving: nil)
+        let shown: Shown = Shown()
+        let screen: ScreenUnderTest = show(
+            TabPage(shown: shown, tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
+        )
         assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
+        shown.page = false
+        screen.wait("the tip goes with its page") {
+            return model.showing == nil
+        }
+        XCTAssertFalse(model.seen.contains(PlantoirTip.tipsCanBeTurnedOff.rawValue))
+    }
+
+    /// Escape, with the keyboard in a box on the page: Tab does not reach a
+    /// tip that points.
+    func testEscapeClosesATipThatPointsAndTheOtherFollows() throws {
+        let model: TipsModel = try model(leaving: nil)
+        let workspace: WorkspaceModel = emptyWorkspace()
+        let screen: ScreenUnderTest = show(
+            TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers).modifier(EscapeClosesTheTip(workspace: workspace)),
+            workspace: workspace, model: model
+        )
+        assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
+        let content: NSView = try XCTUnwrap(screen.window.contentView)
+        let box: NSTextField = try XCTUnwrap(textField(under: content))
+        XCTAssertTrue(screen.window.makeFirstResponder(box))
+        let escape: NSEvent = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: screen.window.windowNumber, context: nil, characters: "\u{1b}",
+            charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
+        ))
+        screen.window.sendEvent(escape)
+        XCTAssertEqual(model.showing, .tipsCanBeTurnedOff)
         assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen)
-        let read: AccessibilityTree = tree(screen)
-        let first: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-seeWhatYourCourseCovers").first).frame
-        let second: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-tipsCanBeTurnedOff").first).frame
-        XCTAssertFalse(first.insetBy(dx: 1, dy: 1).intersects(second), "\(first) \(second)")
-        XCTAssertGreaterThan(second.minY, first.minY)
+        XCTAssertNil(model.tipThatPoints(in: emptyWorkspace()), "not from another window")
+    }
+
+    func textField(under view: NSView) -> NSTextField? {
+        if let field = view as? NSTextField, field.isEditable {
+            return field
+        }
+        for child in view.subviews {
+            if let found = textField(under: child) {
+                return found
+            }
+        }
+        return nil
     }
 
     // MARK: - Tests: what takes a tip away
@@ -368,21 +441,21 @@ final class TipPlacesTests: XCTestCase {
         let model: TipsModel = try model(leaving: .findAnswersInHelp)
         let made = try sidebar(model)
         assertDrawnAndRead(.findAnswersInHelp, on: made.screen)
-        try pressClose(on: made.screen)
+        try pressClose(of: .findAnswersInHelp, on: made.screen)
         made.screen.wait("the close button closes it") {
-            return model.showing.isEmpty && !isDrawn(.findAnswersInHelp, on: made.screen)
+            return model.showing == nil && !isDrawn(.findAnswersInHelp, on: made.screen)
         }
         model.askSoon()
         settle()
-        XCTAssertEqual(model.showing, [], "it does not come back")
+        XCTAssertNil(model.showing, "it does not come back")
 
         model.showTipsAgain()
         assertDrawnAndRead(.findAnswersInHelp, on: made.screen)
     }
 
     /// Presses TipKit's own close button: the first button inside the tip,
-    /// which has none of its own.
-    func pressClose(on screen: ScreenUnderTest) throws {
+    /// for a tip that has none of its own.
+    func pressClose(of tip: PlantoirTip, on screen: ScreenUnderTest) throws {
         let application: AXUIElement = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
         for window in AccessibilityTree.elementList(of: application, attribute: kAXWindowsAttribute) {
             if AccessibilityTree.text(of: window, attribute: kAXTitleAttribute) != screen.window.title {
@@ -390,9 +463,9 @@ final class TipPlacesTests: XCTestCase {
             }
             var tips: [AXUIElement] = []
             AccessibilityTree.collectElements(
-                identifiedAs: "tip-findAnswersInHelp", under: window, into: &tips, depth: 0
+                identifiedAs: "tip-\(tip.rawValue)", under: window, into: &tips, depth: 0
             )
-            if let tip = tips.first, let button = firstButton(under: tip) {
+            if let drawn = tips.first, let button = firstButton(under: drawn) {
                 XCTAssertEqual(AXUIElementPerformAction(button, kAXPressAction as CFString), .success)
                 return
             }
@@ -423,10 +496,10 @@ final class TipPlacesTests: XCTestCase {
         assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
         model.askNow(now: Date(timeIntervalSinceNow: 60 * 60 * 48))
         settle()
-        XCTAssertEqual(model.showing, [.seeWhatYourCourseCovers])
+        XCTAssertEqual(model.showing, .seeWhatYourCourseCovers)
         shown.page = false
         screen.wait("the tip goes with its place") {
-            return model.showing.isEmpty
+            return model.showing == nil
         }
     }
 
@@ -446,7 +519,7 @@ final class TipPlacesTests: XCTestCase {
         let screen: ScreenUnderTest = show(
             TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
         )
-        assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen)
+        assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
         // Read once it is drawn: SwiftUI opens every popover as transient.
         screen.wait("the popover has opened") {
             return popover != nil
@@ -461,11 +534,11 @@ final class TipPlacesTests: XCTestCase {
             NSApp.sendEvent(event)
         }
         settle()
-        XCTAssertEqual(model.showing, [.seeWhatYourCourseCovers, .tipsCanBeTurnedOff])
+        XCTAssertEqual(model.showing, .seeWhatYourCourseCovers)
         XCTAssertTrue(isDrawn(.seeWhatYourCourseCovers, on: screen))
     }
 
-    /// Its feature used, it goes; the one that came with it stays.
+    /// 237.3: its feature used, it goes, and the other follows.
     func testUsingTheFeatureTakesItsTipAway() throws {
         let model: TipsModel = try model(leaving: nil)
         let screen: ScreenUnderTest = show(
@@ -473,21 +546,11 @@ final class TipPlacesTests: XCTestCase {
         )
         assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
         model.noteUse(ofTheFeatureOf: .seeWhatYourCourseCovers)
-        XCTAssertEqual(model.showing, [.tipsCanBeTurnedOff])
+        XCTAssertEqual(model.showing, .tipsCanBeTurnedOff)
         screen.wait("its tip goes") {
             return !isDrawn(.seeWhatYourCourseCovers, on: screen)
         }
-        XCTAssertTrue(isDrawn(.tipsCanBeTurnedOff, on: screen))
-    }
-
-    /// Both of a pair in one announcement, the first one first.
-    func testVoiceOverIsToldOfBothAtOnce() {
-        let first: PlantoirTip = .findAnswersInHelp
-        let second: PlantoirTip = .tipsCanBeTurnedOff
-        XCTAssertEqual(
-            TipsAtOnePlace.spoken([first, second]),
-            [first.title, first.text, second.title, second.text].joined(separator: " ")
-        )
+        assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen)
     }
 
     func testTurningTipsOffTakesItOffTheScreen() throws {
@@ -516,7 +579,7 @@ final class TipPlacesTests: XCTestCase {
         }
         shown.page = true
         settle()
-        XCTAssertEqual(model.showing, [], "behind a sheet")
+        XCTAssertNil(model.showing, "behind a sheet")
         shown.sheet = false
         screen.wait("the sheet has gone") {
             return screen.window.attachedSheet == nil
@@ -532,12 +595,12 @@ final class TipPlacesTests: XCTestCase {
         let shown: Shown = Shown()
         let screen: ScreenUnderTest = show(SplitPage(shown: shown), workspace: emptyWorkspace(), model: model)
         settle()
-        XCTAssertEqual(model.showing, [], "the sidebar is hidden")
+        XCTAssertNil(model.showing, "the sidebar is hidden")
         shown.columns = .all
         assertDrawnAndRead(.findAnswersInHelp, on: screen)
         shown.columns = .detailOnly
         screen.wait("the tip goes with the sidebar") {
-            return model.showing.isEmpty
+            return model.showing == nil
         }
     }
 
@@ -551,7 +614,7 @@ final class TipPlacesTests: XCTestCase {
             TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
         )
         settle()
-        XCTAssertEqual(model.showing, [], "behind another window")
+        XCTAssertNil(model.showing, "behind another window")
         XCTAssertFalse(model.seen.contains(PlantoirTip.seeWhatYourCourseCovers.rawValue))
         XCTAssertFalse(TipsModel.isInFront(behind.window), "the app's own answer, for a window that is not key")
         windowInFront = behind.window
@@ -581,11 +644,13 @@ final class TipPlacesTests: XCTestCase {
     /// Read from the source, because neither Obsidian, an assistant nor a
     /// deployed folder is on every Mac that runs this: each tip is at the
     /// place the contract names, and each feature's use is noticed where the
-    /// teacher uses it. The printable page's is not (`usedOwed`).
+    /// teacher uses it. The printable page's is read from the
+    /// pages, which is not built.
     func testEachPlaceAndEachUseIsWhereTheContractSays() throws {
         let places: [(path: String, words: String)] = [
             ("Views/SidebarView.swift", ".tipPlace(.newToPlantoir"),
             ("Views/SidebarView.swift", "TipsAtTheFootOfTheSidebar()"),
+            ("App/WindowRootView.swift", ".modifier(EscapeClosesTheTip(workspace: workspace))"),
             ("Views/CourseSettings/CourseDetailView.swift", "tabWithATip: (tab: .planning, tip: .planYourUnits)"),
             ("Views/Section/SectionDetailView.swift", "tabWithATip: (tab: .coverage, tip: .seeWhatYourCourseCovers)"),
             ("Views/Section/SectionDetailView.swift", """

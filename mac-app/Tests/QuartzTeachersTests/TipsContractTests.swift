@@ -123,12 +123,13 @@ final class TipsContractTests: XCTestCase {
 
     func testEveryCaseIsAnsweredAsTheContractSays() throws {
         let cases: [[String: Any]] = try TipsContractTests.list("cases")
-        XCTAssertEqual(cases.count, 25)
+        XCTAssertEqual(cases.count, 26)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let expected: [PlantoirTip] = try TipsContractTests.tips(try XCTUnwrap(testCase["expect"] as? [String], name))
             let facts: TipRules.Facts = try TipsContractTests.facts(of: testCase)
-            XCTAssertEqual(TipRules.tipsToShow(facts), expected, name)
+            XCTAssertLessThanOrEqual(expected.count, 1, "never two (237.1): \(name)")
+            XCTAssertEqual(TipRules.tipToShow(facts), expected.first, name)
         }
     }
 
@@ -147,7 +148,7 @@ final class TipsContractTests: XCTestCase {
             let lines: [String] = trailLines {
                 model.showWhatIsDue(placesReady: facts.placesReady, now: now)
             }
-            XCTAssertEqual(model.showing, expected, name)
+            XCTAssertEqual(model.showing, expected.first, name)
             XCTAssertEqual(lines.count, expected.isEmpty ? 0 : 1, name)
         }
     }
@@ -240,7 +241,7 @@ final class TipsContractTests: XCTestCase {
 
     func testEachActionChangesWhatTheContractSays() throws {
         let cases: [[String: Any]] = try TipsContractTests.list("actionCases")
-        XCTAssertEqual(cases.count, 13)
+        XCTAssertEqual(cases.count, 14)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let before: [String: Any] = try TipsContractTests.state("before", of: testCase)
@@ -253,32 +254,51 @@ final class TipsContractTests: XCTestCase {
             let seenBefore: [String] = try XCTUnwrap(before["seen"] as? [String])
             let usedBefore: [String] = try XCTUnwrap(before["used"] as? [String])
             let hoursBefore: Int? = before["hoursSinceLastTip"] as? Int
-            // Only a tip that is showing can be closed, so that case reaches
-            // its `before` by showing the tip, not by writing it in the store.
-            if action["closed"] == nil {
+            // Only a tip that is showing can be closed, and only one that went
+            // is followed, so such a case reaches its `before` by a tip shown
+            // at that time, not by writing it in the store.
+            let tipsActedOn: [PlantoirTip] = try TipsContractTests.tips(
+                (action["shown"] as? [String]) ?? (action["closed"] as? [String]) ?? []
+            )
+            XCTAssertLessThanOrEqual(tipsActedOn.count, 1, "never two (237.1): \(name)")
+            var tipShownBefore: PlantoirTip?
+            if action["closed"] != nil {
+                tipShownBefore = tipsActedOn.first
+            } else if tipsActedOn.first == .tipsCanBeTurnedOff {
+                tipShownBefore = PlantoirTip(rawValue: try XCTUnwrap(seenBefore.last, name))
+            }
+            if let tipShownBefore {
+                var seenBeforeThat: [String] = []
+                for id in seenBefore {
+                    if id != tipShownBefore.rawValue {
+                        seenBeforeThat.append(id)
+                    }
+                }
+                write(tipsAreOn: tipsAreOnBefore, seen: seenBeforeThat, used: usedBefore, hours: nil, into: defaults)
+            } else {
                 write(tipsAreOn: tipsAreOnBefore, seen: seenBefore, used: usedBefore, hours: hoursBefore, into: defaults)
             }
             let model: TipsModel = model(suite)
             var runningAfterwards: String = "2.0.0"
             XCTAssertEqual(action.count, 1, name)
             _ = try trailLines {
-                if let shown = action["shown"] as? [String] {
-                    let tips: [PlantoirTip] = try TipsContractTests.tips(shown)
-                    model.showWhatIsDue(placesReady: [tips[0]], now: now)
-                    XCTAssertEqual(model.showing, tips, name)
-                } else if let closed = action["closed"] as? [String] {
-                    let tips: [PlantoirTip] = try TipsContractTests.tips(closed)
+                if let tipShownBefore {
                     let shownAt: Date = now.addingTimeInterval(-3600 * Double(try XCTUnwrap(hoursBefore, name)))
-                    model.showWhatIsDue(placesReady: [tips[0]], now: shownAt)
+                    model.showWhatIsDue(placesReady: [tipShownBefore], now: shownAt)
+                    XCTAssertEqual(model.showing, tipShownBefore, name)
                     let factsBefore: TipRules.Facts = model.facts(placesReady: [], now: now)
                     XCTAssertEqual(factsBefore.tipsAreOn, tipsAreOnBefore, name)
-                    XCTAssertEqual(factsBefore.seen, seenBefore, name)
+                    XCTAssertEqual(Set(factsBefore.seen), Set(seenBefore), name)
                     XCTAssertEqual(factsBefore.hoursSinceLastTip, hoursBefore, name)
-                    for tip in tips {
-                        XCTAssertTrue(model.showing.contains(tip), "\(name): \(tip) is showing")
-                        model.close(tip, withItsButton: false)
-                        XCTAssertFalse(model.showing.contains(tip), "\(name): \(tip) has gone")
+                    model.close(tipShownBefore, .closed, now: now)
+                }
+                if action["shown"] != nil {
+                    if tipShownBefore == nil {
+                        model.showWhatIsDue(placesReady: Set(tipsActedOn), now: now)
                     }
+                    XCTAssertEqual(model.showing, tipsActedOn.first, name)
+                } else if action["closed"] != nil {
+                    XCTAssertNil(model.showing, name)
                 } else if action["turnedOff"] as? Bool == true {
                     model.changeTheSwitch(to: false)
                 } else if action["turnedOn"] as? Bool == true {
@@ -301,7 +321,7 @@ final class TipsContractTests: XCTestCase {
             for (reader, whose) in [(model, "this launch"), (nextLaunch, "the next launch")] {
                 let facts: TipRules.Facts = reader.facts(placesReady: [], now: now)
                 XCTAssertEqual(facts.tipsAreOn, after["tipsAreOn"] as? Bool, "\(name), \(whose)")
-                XCTAssertEqual(facts.seen, after["seen"] as? [String], "\(name), \(whose)")
+                XCTAssertEqual(facts.seen.sorted(), (after["seen"] as? [String])?.sorted(), "\(name), \(whose)")
                 XCTAssertEqual(facts.hoursSinceLastTip, after["hoursSinceLastTip"] as? Int, "\(name), \(whose)")
                 XCTAssertEqual(facts.used, after["used"] as? [String], "\(name), \(whose)")
             }
@@ -323,8 +343,8 @@ final class TipsContractTests: XCTestCase {
         let first: PlantoirTip = .printAPageAsAHandout
         let second: PlantoirTip = .tipsCanBeTurnedOff
         let shown: String = try XCTUnwrap(templates[ActivityTrail.Event.tipShown.rawValue])
-            .replacingOccurrences(of: "[ and “{title}”]", with: " and “\(second.title)”")
-            .replacingOccurrences(of: "{title}", with: first.title)
+        let firstShown: String = shown.replacingOccurrences(of: "{title}", with: first.title)
+        let secondShown: String = shown.replacingOccurrences(of: "{title}", with: second.title)
         let closed: String = try XCTUnwrap(templates[ActivityTrail.Event.tipClosed.rawValue])
         let closedWithItsButton: String = closed
             .replacingOccurrences(of: "[, with {button}]", with: ", with Show How in Help")
@@ -342,15 +362,15 @@ final class TipsContractTests: XCTestCase {
         let model: TipsModel = model(suite)
         let lines: [String] = trailLines {
             model.showWhatIsDue(placesReady: [first], now: now)
-            model.close(first, withItsButton: true)
-            model.close(first, withItsButton: true)
-            model.close(second, withItsButton: false)
+            model.close(first, .itsButton, now: now)
+            model.close(first, .itsButton, now: now)
+            model.close(second, .closed, now: now)
             model.changeTheSwitch(to: false)
             model.changeTheSwitch(to: false)
             model.changeTheSwitch(to: true)
             model.showTipsAgain()
         }
-        XCTAssertEqual(lines, [shown, closedWithItsButton, closedPlainly, turnedOff, turnedOn, shownAgain])
+        XCTAssertEqual(lines, [firstShown, closedWithItsButton, secondShown, closedPlainly, turnedOff, turnedOn, shownAgain])
     }
 
     /// `actionRule`: turning tips off takes away the tip that is showing.
@@ -358,10 +378,10 @@ final class TipsContractTests: XCTestCase {
         let model: TipsModel = model(freshSuite())
         _ = trailLines {
             model.showWhatIsDue(placesReady: [.newToPlantoir], now: now)
-            XCTAssertEqual(model.showing, [.newToPlantoir])
+            XCTAssertEqual(model.showing, .newToPlantoir)
             model.changeTheSwitch(to: false)
         }
-        XCTAssertEqual(model.showing, [])
+        XCTAssertNil(model.showing)
     }
 
     /// A tip left open for days stays: the next one waits for it to go.
@@ -371,13 +391,133 @@ final class TipsContractTests: XCTestCase {
         let model: TipsModel = model(suite)
         _ = trailLines {
             model.showWhatIsDue(placesReady: [.planYourUnits], now: now)
-            model.close(.tipsCanBeTurnedOff, withItsButton: false)
             model.showWhatIsDue(placesReady: [.findAnswersInHelp], now: now.addingTimeInterval(60 * 60 * 48))
-            XCTAssertEqual(model.showing, [.planYourUnits])
-            model.close(.planYourUnits, withItsButton: false)
+            XCTAssertEqual(model.showing, .planYourUnits)
+            model.close(.planYourUnits, .placeGone, now: now)
             model.showWhatIsDue(placesReady: [.findAnswersInHelp], now: now.addingTimeInterval(60 * 60 * 48))
-            XCTAssertEqual(model.showing, [.findAnswersInHelp])
+            XCTAssertEqual(model.showing, .findAnswersInHelp)
         }
+    }
+
+    // MARK: - Tests: while a tip is showing
+
+    /// `whenATipIsShowing`: what takes a tip away, and what follows it, each
+    /// case through the model with the tip on screen. A click elsewhere and a
+    /// greyed control call nothing here: `TipPlacesTests` has them in a window.
+    func testWhatTakesATipAwayAndWhatFollowsIt() throws {
+        let block: [String: Any] = try XCTUnwrap(try TipsContractTests.block()["whenATipIsShowing"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 16)
+        var kindsMet: Set<String> = []
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let tip: PlantoirTip = try XCTUnwrap(PlantoirTip(rawValue: try XCTUnwrap(testCase["showing"] as? String)), name)
+            let happens: String = try XCTUnwrap(testCase["happens"] as? String, name)
+            var expected: PlantoirTip?
+            if let id = testCase["expect"] as? String {
+                expected = try XCTUnwrap(PlantoirTip(rawValue: id), name)
+            }
+            var given: [String: Any] = (testCase["given"] as? [String: Any]) ?? [:]
+            let seen: [String] = (given["seen"] as? [String]) ?? [tip.rawValue]
+            given["seen"] = seen
+            let facts: TipRules.Facts = try TipsContractTests.facts(of: ["given": given])
+
+            // The tip is brought on screen as a teacher meets it: due, or
+            // following one that was closed.
+            let suite: String = freshSuite()
+            let defaults: UserDefaults = PlantoirDefaults.defaults(for: .suite(name: suite))
+            var seenBefore: [String] = []
+            for id in seen {
+                if id != tip.rawValue {
+                    seenBefore.append(id)
+                }
+            }
+            var firstToShow: PlantoirTip = tip
+            if tip == .tipsCanBeTurnedOff {
+                firstToShow = try XCTUnwrap(PlantoirTip(rawValue: try XCTUnwrap(seenBefore.popLast(), name)))
+            }
+            write(tipsAreOn: facts.tipsAreOn, seen: seenBefore, used: facts.used, hours: nil, into: defaults)
+            defaults.set(facts.firstRelease, forKey: TipsModel.firstReleaseKey)
+            let model: TipsModel = model(suite, running: facts.runningRelease)
+            let place: UUID = UUID()
+            var idBefore: UUID = model.showingID
+            let lines: [String] = trailLines {
+                model.placeIsHere(place, for: firstToShow, in: nil, isReady: true)
+                model.showWhatIsDue(placesReady: [firstToShow], now: now)
+                if firstToShow != tip {
+                    model.close(firstToShow, .closed, now: now)
+                }
+                XCTAssertEqual(model.showing, tip, name)
+                XCTAssertEqual(Set(model.seen), Set(seen), name)
+                idBefore = model.showingID
+                switch happens {
+                case "closed":
+                    model.close(tip, .closed, now: now)
+                case "itsButton":
+                    model.close(tip, .itsButton, now: now)
+                case "used":
+                    model.noteUse(ofTheFeatureOf: tip)
+                    XCTAssertTrue(model.used.contains(tip.rawValue), "\(name): kept too")
+                case "anotherFeatureUsed":
+                    model.noteUse(ofTheFeatureOf: tip == .planYourUnits ? .findAnswersInHelp : .planYourUnits)
+                case "placeGone":
+                    model.close(tip, .placeGone, now: now)
+                case "greyed":
+                    model.placeIsHere(place, for: firstToShow, in: nil, isReady: false)
+                case "turnedOff":
+                    model.changeTheSwitch(to: false)
+                case "shownAgain":
+                    model.showTipsAgain()
+                    XCTAssertEqual(model.seen, [], name)
+                case "clickElsewhere":
+                    break
+                default:
+                    XCTFail("\(name): something the mac does not know: \(happens)")
+                }
+            }
+            kindsMet.insert(happens)
+            XCTAssertEqual(model.showing, expected, name)
+            if let expected, expected != tip {
+                XCTAssertNotEqual(model.showingID, idBefore, "\(name): a showing of its own")
+                XCTAssertTrue(model.seen.contains(expected.rawValue), name)
+                XCTAssertNotNil(model.lastShown, name)
+                XCTAssertEqual(lines.last, TipsTrail.shownLine(expected), "\(name): a line of its own")
+            }
+        }
+        XCTAssertTrue(kindsMet.isSuperset(of: ["closed", "itsButton", "used", "placeGone", "turnedOff", "anotherFeatureUsed", "greyed"]))
+    }
+
+    /// At 2.1 nothing follows: how to turn tips off retired with the seven.
+    /// No contract case runs at 2.1, so it is asked of the rule itself.
+    func testNothingFollowsAtALaterRelease() throws {
+        let facts: TipRules.Facts = try TipsContractTests.facts(
+            of: ["given": ["runningRelease": "2.1.0", "seen": ["planYourUnits"], "hoursSinceLastTip": 0]]
+        )
+        XCTAssertNil(TipRules.tipToFollow(tipThatWent: .planYourUnits, .closed, facts))
+    }
+
+    /// Show Tips Again takes the tip away, and it is due again at once.
+    func testShowTipsAgainTakesAwayTheTipAndNothingFollows() {
+        let suite: String = freshSuite()
+        UserDefaults(suiteName: suite)?.set("1.9.0", forKey: TipsModel.firstReleaseKey)
+        let model: TipsModel = model(suite)
+        let lines: [String] = trailLines {
+            model.showWhatIsDue(placesReady: [.seeWhatYourCourseCovers], now: now)
+            model.showTipsAgain()
+            XCTAssertNil(model.showing)
+            model.showWhatIsDue(placesReady: [.seeWhatYourCourseCovers], now: now)
+        }
+        XCTAssertEqual(model.showing, .seeWhatYourCourseCovers)
+        XCTAssertEqual(lines, [
+            TipsTrail.shownLine(.seeWhatYourCourseCovers), TipsTrail.shownAgainLine,
+            TipsTrail.shownLine(.seeWhatYourCourseCovers),
+        ])
+    }
+
+    /// VoiceOver's words, a full stop between the two parts.
+    func testWhatVoiceOverSays() {
+        XCTAssertEqual(PlantoirTip.tipsCanBeTurnedOff.spoken, "Tips can be turned off. Use the switch in Settings.")
+        XCTAssertTrue(PlantoirTip.newToPlantoir.spoken.hasPrefix("New to Plantoir? "))
     }
 
     // MARK: - Tests: the switch as a step
@@ -400,11 +540,11 @@ final class TipsContractTests: XCTestCase {
             model.showTipsAgain()
             XCTAssertEqual(try journal.read().records.count, 2, "Show Tips Again turned them on: the switch's step")
             model.showWhatIsDue(placesReady: [.newToPlantoir], now: now)
-            XCTAssertEqual(model.showing, [.newToPlantoir])
+            XCTAssertEqual(model.showing, .newToPlantoir)
             XCTAssertEqual(journal.undoNewest(resolveRoot: { _ in nil }, places: places), .undone(seq: 2))
         }
         XCTAssertFalse(model.tipsAreOn)
-        XCTAssertEqual(model.showing, [], "the Undo took the tip away")
+        XCTAssertNil(model.showing, "the Undo took the tip away")
         XCTAssertEqual(model.used, [], "what Show Tips Again forgot stays forgotten")
         XCTAssertEqual(model.seen, ["newToPlantoir"])
         XCTAssertEqual(try journal.read().records.count, 2, "showing the Undo made no step")
@@ -419,20 +559,5 @@ final class TipsContractTests: XCTestCase {
         XCTAssertEqual(TipsWording.settingLabel, settingsSwitch["label"] as? String)
         XCTAssertEqual(TipsWording.paneTitle, settingsSwitch["pane"] as? String)
         XCTAssertEqual(TipsWording.menuItem, (block["helpMenu"] as? [String: Any])?["item"] as? String)
-    }
-
-    // MARK: - Tests: what is not ruled
-
-    /// The one answer the contract still owes: whether a page an assistant
-    /// marked as printable counts as the teacher's use. Red when it is ruled:
-    /// build the noticing then, and take this out.
-    func testWhatIsNotRuledIsStillOwed() throws {
-        var tipsWhoseUseIsOwed: [String] = []
-        for tip in try TipsContractTests.list("tips") {
-            if tip["usedOwed"] != nil {
-                tipsWhoseUseIsOwed.append(try XCTUnwrap(tip["id"] as? String))
-            }
-        }
-        XCTAssertEqual(tipsWhoseUseIsOwed, ["printAPageAsAHandout"])
     }
 }

@@ -3,7 +3,7 @@
 Started 2026-12-25, 08:21; hard stop 10:51. Contract: `shared-rules.json` → `tips`. The views, the switch and the menu item are in `851-tips-views.md`.
 
 - `Models/Tips/PlantoirTip.swift`: the eight tips and their words.
-- `TipRules.swift`: `tipsToShow(_:)`, the only place that decides; the first release; which runs show none. `--ui-test-show-tips` asks for tips in such a run.
+- `TipRules.swift`: `tipToShow(_:)` and `tipToFollow`, the only places that decide; the first release; which runs show none. `--ui-test-show-tips` asks for tips in such a run.
 - `TipsModel.swift`: what was seen and used, when, and what is showing, in `PlantoirDefaults` (so in `--state-dir`). It reads the switch from `AppSettings.tipsAreOn`.
 - `TipsTrail.swift`: the four lines. `AppUpdates.noteIfThisIsANewVersion` records the first release before the version last launched is rewritten.
 

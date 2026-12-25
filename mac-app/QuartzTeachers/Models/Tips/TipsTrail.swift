@@ -16,14 +16,9 @@ nonisolated enum TipsTrail {
         return "Settings ▸ tips turned " + (on ? "on" : "off")
     }
 
-    /// `tip shown`: one title, or two when the tip about turning tips off
-    /// comes with the first.
-    static func shownLine(_ tips: [PlantoirTip]) -> String {
-        var titles: [String] = []
-        for tip in tips {
-            titles.append("“\(tip.title)”")
-        }
-        return "showed the tip " + titles.joined(separator: " and ")
+    /// `tip shown`: one line for each tip.
+    static func shownLine(_ tip: PlantoirTip) -> String {
+        return "showed the tip “\(tip.title)”"
     }
 
     /// `tip closed`, naming the tip's own button when that was pressed.
