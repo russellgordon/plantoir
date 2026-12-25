@@ -22,8 +22,9 @@ final class UnitWordRenameRowsTests: XCTestCase {
         return try XCTUnwrap(rename["rows"] as? [String: Any])
     }
 
-    /// The sheet as it stands once the pages have been looked over, laid out
-    /// with no window, so that nothing looks them over again.
+    /// The sheet as it stands once the pages have been looked over. It is
+    /// measured before the run loop turns, so the sheet's own look over the
+    /// course's pages, which would replace what it is given, cannot have begun.
     private func height(
         word: String, pages: Int, sections: [Int], links: Int, interruptedTarget: String? = nil
     ) throws -> CGFloat {
@@ -33,7 +34,10 @@ final class UnitWordRenameRowsTests: XCTestCase {
             survey: UnitWordSurvey(pages: pages, sections: sections, links: links),
             interruptedTarget: interruptedTarget
         )
-        return PageTablesSheetTests.fittingSize(of: sheet).height
+        let hostingView: NSHostingView = NSHostingView(rootView: sheet)
+        hostingView.frame = NSRect(x: 0, y: 0, width: 460, height: 2000)
+        hostingView.layoutSubtreeIfNeeded()
+        return hostingView.fittingSize.height
     }
 
     /// What VoiceOver says for each row, top to bottom.
@@ -171,7 +175,7 @@ final class UnitWordRenameRowsTests: XCTestCase {
         }
 
         let otherWords: Set<String> = [
-            UnitWordRenameWording.sheetTitle(for: "Unit"), UnitWordRenameWording.fieldLabel,
+            UnitWordRenameWording.sheetTitle(for: "Unit"), UnitWordRenameWording.fieldLabel, host.window.title,
         ]
         for element in typed.elements(withRole: "AXStaticText") {
             let said: String = element.names.first ?? element.value
@@ -196,5 +200,6 @@ final class UnitWordRenameRowsTests: XCTestCase {
         XCTAssertGreaterThan(four, three + 10, "the fourth row has no room")
         XCTAssertGreaterThan(most, four + 40, "a long value is cut off")
         XCTAssertLessThanOrEqual(most, 620)
+        print("Rename sheet heights: three rows \(three), four \(four), the most \(most)")
     }
 }
