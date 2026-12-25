@@ -44,6 +44,13 @@ public static class ClubFill
         "Ontario Curriculum", "College Board Curriculum", "Curriculum",
     };
 
+    /// <summary>
+    /// Where "Show the grade in the site title" stands in the New Course window
+    /// (<c>wizard.clubToggle.gradeInTitle</c>, ruling 238.6): off for a club and
+    /// on for a course, until the teacher sets it.
+    /// </summary>
+    public static bool ShowsGradeInTitle(bool isClub, bool? teachersChoice) => teachersChoice ?? !isClub;
+
     public static ClubFillFields Applying(bool isClub, ClubFillFields fields, bool usesLcsTerminology)
     {
         var leaving = isClub ? ClubVocabulary.Course : ClubVocabulary.Club;

@@ -75,7 +75,7 @@
       {
         "key": "custom_short_name",
         "type": "string",
-        "why": "What a club shows beside its emoji in place of its code. Both apps' boxes take at most 12 characters (shared-rules.json → clubShortLabel)."
+        "why": "What a course recorded as a club shows beside its emoji in place of its code, whatever the code, and what a course with no grade in its code shows when it has one saved (shared-rules.json → clubShortLabel.onTheWebsite). Empty means the code; setup never fills it in (leftEmpty). Both apps' boxes take at most 12 characters (shared-rules.json → clubShortLabel)."
       },
       {
         "key": "deploy_folder_path",
@@ -177,7 +177,8 @@
       },
       {
         "key": "show_grade_in_title",
-        "type": "per-section map of booleans"
+        "type": "per-section map of booleans",
+        "why": "Whether a section's site title starts with the grade its code names. ABSENT means yes. Written as false for every section of a new club unless its teacher turned it on, and for a section added to a course whose every section is saved as off (shared-rules.json → wizard.clubToggle.gradeInTitle)."
       },
       {
         "key": "show_reading_time",

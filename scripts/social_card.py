@@ -24,6 +24,7 @@ _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toolchain_paths
 import contracts
 import course_names
+import scheme_colours
 import json
 import unicodedata
 
@@ -63,7 +64,8 @@ def _find_support_dir():
 
 
 def _load_scheme_colors(scheme_id):
-    """The light-mode palette for a scheme id, or {} when unavailable."""
+    """The light-mode palette for a scheme id, or {} when unavailable. Its
+    colours are the site's own, a faint one made readable (#1195)."""
     support = _find_support_dir()
     if not support:
         return {}
@@ -74,7 +76,7 @@ def _load_scheme_colors(scheme_id):
         return {}
     for scheme in schemes:
         if scheme.get("id") == scheme_id:
-            return scheme.get("colors", {}).get("lightMode", {})
+            return scheme_colours.readable_look(scheme.get("colors", {}).get("lightMode", {}))
     return {}
 
 

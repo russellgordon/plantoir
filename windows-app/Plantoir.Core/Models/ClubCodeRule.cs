@@ -5,9 +5,9 @@ namespace Plantoir.Core.Models;
 /// <summary>
 /// Whether a course code names a CLUB rather than a course.
 ///
-/// It decides two things a teacher can see: whether the New Course wizard
-/// offers a "Short label" field, and whether custom_short_name is written
-/// into course_config.json. Both apps ask it, so it is a contract case
+/// It decides whether "This is a club" starts ticked in the New Course wizard,
+/// and is one of the things that put the "Short label" field on screen
+/// (<see cref="ClubShortLabel.HasABox"/>). Both apps ask it, so it is a contract case
 /// (contracts/course-management.json -&gt; courseCode.clubDetection) rather
 /// than a private idea inside either wizard. Mirrors the mac's
 /// ClubCodeRule.swift.

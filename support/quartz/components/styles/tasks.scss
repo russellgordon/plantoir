@@ -32,7 +32,8 @@
 // The look (#519 Q3, the default pending Russell): Quartz draws an unticked
 // box's edge in --lightgray (1.18-1.52:1 against the page in all 43 colour
 // schemes - a control needs 3:1), fills a ticked one with --secondary and
-// draws its tick in --light (as low as 1.06:1), and greys a ticked item's
+// draws its tick in --light (as low as 1.06:1 before #1195 made a too faint
+// --secondary readable), and greys a ticked item's
 // words to --gray (1.76:1 in the default light scheme - unreadable on a list
 // a student is working through). Here the edge and the tick are --darkgray
 // with no fill (at least 6.06:1 everywhere), and a ticked item's words stay

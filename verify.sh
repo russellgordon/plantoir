@@ -793,6 +793,13 @@ else
   cat /tmp/verify_colour_scheme_names_test.log
 fi
 
+if (cd scripts && python3 "$(ran_by_name test_scheme_colours.py)") >/tmp/verify_scheme_colours_test.log 2>&1; then
+  pass "links, folder names, buttons and plots: at least 4.5:1 on the page in every colour scheme, light and dark, and a look that already was is unchanged (scripts/test_scheme_colours.py, #1195)"
+else
+  fail "links, folder names, buttons and plots: a colour too faint in a colour scheme, or a look changed that did not need it (scripts/test_scheme_colours.py, #1195)"
+  cat /tmp/verify_scheme_colours_test.log
+fi
+
 if (cd scripts && replay_or_run python3 "$(ran_by_name test_sidebar_page_marker.py)") >/tmp/verify_sidebar_page_marker_test.log 2>&1; then
   pass "the sidebar's page dot: at least 3:1 on the sidebar in every colour scheme, light and dark, and no rule on a link, its hover or the current page (scripts/test_sidebar_page_marker.py, #515)"
 else
@@ -2585,6 +2592,7 @@ check_baked support/favicon/icon.png      /opt/support/favicon/icon.png
 # the guidance the app writes into each working folder.
 check_baked scripts/page_features.py      /opt/scripts/page_features.py
 check_baked scripts/print_settings.py     /opt/scripts/print_settings.py
+check_baked scripts/scheme_colours.py     /opt/scripts/scheme_colours.py
 # Diagrams and graphs (#485 E1): the build's pass, and (in the loop) the
 # helper, its lockfile and the site's transformer, script and styles.
 check_baked scripts/figures.py            /opt/scripts/figures.py

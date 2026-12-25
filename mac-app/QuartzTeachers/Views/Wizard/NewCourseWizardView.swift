@@ -104,8 +104,9 @@ struct NewCourseWizardView: View {
     @State var colourSchemeID: String = "quartz-standard"
     @State var showsSectionMarker: Bool = true
 
-    /// Whether the site title leads with the grade ("Grade 12 …").
-    @State var showsGradeInTitle: Bool = true
+    /// The teacher's own setting of "Show the grade in the site title", once
+    /// they have made one; until then it follows "This is a club".
+    @State var teachersGradeChoice: Bool? = nil
 
     /// Whether the new course starts with the ready-made example content
     /// written for its course code (when the app has some).
@@ -254,6 +255,24 @@ struct NewCourseWizardView: View {
     var isClubCourse: Bool {
         return ClubCodeRule.isTicked(
             code: courseCode, teachersChoice: teachersClubChoice, cameForReference: cameForReference
+        )
+    }
+
+    /// Whether the site title leads with the grade ("Grade 12 …").
+    var showsGradeInTitle: Bool {
+        return ClubFill.showsGradeInTitle(isClub: isClubCourse, teachersChoice: teachersGradeChoice)
+    }
+
+    /// The grade switch's binding: a setting of the teacher's own is theirs
+    /// from then on, whatever the club box becomes.
+    var gradeInTitleBinding: Binding<Bool> {
+        return Binding(
+            get: {
+                return showsGradeInTitle
+            },
+            set: { newValue in
+                teachersGradeChoice = newValue
+            }
         )
     }
 
@@ -683,13 +702,12 @@ struct NewCourseWizardView: View {
         return nil
     }
 
-    /// Whether this code names a club rather than a course — which is what
-    /// puts the "Short label" field on screen and what decides whether
-    /// `custom_short_name` is written into `course_config.json`. The rule
-    /// itself lives in `ClubCodeRule`, and is a contract case, because
-    /// Windows asks the same question and had the same bug.
-    var isClubCode: Bool {
-        return ClubCodeRule.isClub(courseCode)
+    /// Whether the "Short label" field is on screen, and `custom_short_name`
+    /// written into `course_config.json`: while "This is a club" is on,
+    /// whatever the code (ruling 233.6), and for a club's code however the
+    /// switch is set. The rule is Course Settings' own (`ClubShortLabel`).
+    var hasAShortLabelBox: Bool {
+        return ClubShortLabel.hasABox(code: courseCode, isRecordedAsAClub: isClubCourse, savedLabel: "")
     }
 
     /// Whether the course will take the ready-made pages written for its
@@ -1289,7 +1307,7 @@ struct NewCourseWizardView: View {
                             .font(.callout)
                         }
                     }
-                    if isClubCode {
+                    if hasAShortLabelBox {
                     // The same shape as Course Name and Timetable Section
                     // Numbers: an explicit `LabeledContent` so the label
                     // sits in the leading column and the typed text reads
@@ -1483,7 +1501,7 @@ struct NewCourseWizardView: View {
                     ExampleCaption(WizardWording.panelWords(isClub: isClubCourse).sectionMarkerCaption)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Show the grade in the site title", isOn: $showsGradeInTitle)
+                    Toggle("Show the grade in the site title", isOn: gradeInTitleBinding)
                         .accessibilityLabel(Text("Show the grade in the site title"))
                     if let warning = CourseConfiguration.gradeInTitleWarning(
                         courseName: courseName,
@@ -2342,7 +2360,7 @@ struct NewCourseWizardView: View {
         var config: [String: Any] = [
             "course_code": code,
             "course_name": CourseName.cleaned(name),
-            "custom_short_name": NewCourseWizardView.shortLabelToWrite(typed: customShortName, isClub: isClubCode),
+            "custom_short_name": NewCourseWizardView.shortLabelToWrite(typed: customShortName, isClub: hasAShortLabelBox),
             "locale": locale,
             "emojis": ["sections": emojiMap],
             "num_sections": sectionNumbers.count,

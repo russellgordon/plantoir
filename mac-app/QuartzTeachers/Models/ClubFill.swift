@@ -85,6 +85,16 @@ enum ClubFill {
 
     // MARK: - Functions
 
+    /// Where "Show the grade in the site title" stands in the New Course
+    /// window (`wizard.clubToggle.gradeInTitle`, ruling 238.6): off for a club
+    /// and on for a course, until the teacher sets it.
+    static func showsGradeInTitle(isClub: Bool, teachersChoice: Bool?) -> Bool {
+        if let teachersChoice {
+            return teachersChoice
+        }
+        return !isClub
+    }
+
     static func applying(
         isClub: Bool, to fields: ClubFillFields, usesLCSTerminology: Bool
     ) -> ClubFillFields {
