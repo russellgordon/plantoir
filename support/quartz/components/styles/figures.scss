@@ -27,10 +27,11 @@
   }
 
   // A figure that could not be drawn says so, plainly, in its place
-  // (ruling E1-7), in the page's own quiet grey.
+  // (ruling E1-7), in the page's own quiet grey
+  // for words (#1195, scheme_colours.word_colours).
   .pl-figure-message {
     margin: 0.5rem 0;
-    color: var(--gray);
+    color: var(--pl-grey-words);
     font-style: italic;
   }
 }
@@ -133,6 +134,8 @@
     --light: #fff;
     --lightgray: #e5e5e5;
     --gray: #b8b8b8;
+    // That grey, dark enough for words on white (#1195).
+    --pl-grey-words: #767676;
     --darkgray: #4e4e4e;
     --dark: #000;
     break-inside: avoid;

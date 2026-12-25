@@ -17,7 +17,8 @@ documentation/06-quartz-customizations.md, section V.
 
 `word_colours` makes the colours a scheme has no name for, the same way: the
 page you are on, in the list at the side, against the band behind it, and the
-link pointed at against the page (ruling 239.2).
+link pointed at against the page (ruling 239.2), and the grey of small words
+against the page (ruling 239.3).
 """
 
 import colorsys
@@ -129,14 +130,15 @@ def band_colour(look: dict):
 
 def word_colours(look: dict) -> dict:
     """The colours for words that a look has no name for, each made from one
-    it has. The scheme's own `tertiary` is left as it is: a plot's
-    third bar and the marker over selected words wear it too."""
+    it has. The scheme's own `tertiary` and `gray` are left as
+    they are: a plot's third bar wears the one, tables' lines the other."""
     page = look.get("light")
     band = band_colour(look)
     return {
         "pointed-at": _readable_on(look.get("tertiary"), page),
         "current-page": _readable_on(look.get("tertiary"), band),
         "current-page-band": band,
+        "grey-words": _readable_on(look.get("gray"), page),
     }
 
 

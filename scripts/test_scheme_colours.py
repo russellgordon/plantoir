@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 A scheme's links and folder names can be read (GitHub #1195, ruling 238.1
-and 238.2), and so can the page you are on, the link you point at
-(ruling 239.2).
+and 238.2), and so can the page you are on, the link you point at and the
+small grey words (rulings 239.2 and 239.3).
 
 In every look (a scheme in light or in dark), the colour that links, folder
 names, buttons and plots wear stands out from the page by at least 4.5 to 1
@@ -269,6 +269,39 @@ class ThePageYouAreOn(unittest.TestCase):
             self.assertIn("color: var(--pl-current-page) !important;", " ".join(rule_of(sheet, here + state)))
 
 
+class TheSmallGreyWords(unittest.TestCase):
+    """Ruling 239.3 (#1195): a grey of its own for words; lines keep `gray`."""
+
+    def test_in_every_look_they_read_and_are_quieter_than_the_page(self):
+        changed = 0
+        for scheme_id, listed, mode, _, used in looks():
+            scheme, made = site_colours(scheme_id, mode)
+            strength = ratio(made["--pl-grey-words"], scheme["light"])
+            self.assertGreaterEqual(strength, LEAST, f"{scheme_id} {mode}")
+            self.assertLess(strength, NOT_FAR_PAST, f"{scheme_id} {mode}")
+            self.assertGreater(ratio(scheme["darkgray"], scheme["light"]), strength + 1, f"{scheme_id} {mode}")
+            # `gray` itself, which lines wear, is as the scheme has it.
+            changed += listed and made["--pl-grey-words"] != used["gray"]
+        self.assertEqual(changed, 86)
+
+    def test_the_date_line_and_every_small_grey_word_of_ours_wear_it(self):
+        self.assertEqual(rule_of(a_stylesheet(), ".content-meta"), ["color: var(--pl-grey-words);"])
+        styles = HERE.parent / "support" / "quartz" / "components" / "styles"
+        worn = {}
+        for path in sorted(styles.glob("*.scss")):
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual(re.findall(r"(?m)^\s*color: var\(--gray\)", text), [], path.name)
+            count = len(re.findall(r"(?m)^\s*color: var\(--pl-grey-words\);", text))
+            if count:
+                worn[path.name] = count
+        self.assertEqual(worn, {"figures.scss": 1, "geogebra.scss": 3, "phet.scss": 2, "print.scss": 2})
+
+    def test_on_paper_a_figures_words_read_on_white(self):
+        text = (HERE.parent / "support/quartz/components/styles/figures.scss").read_text(encoding="utf-8")
+        paper = text.split("@media print", 1)[1]
+        self.assertGreaterEqual(ratio(re.search(r"--pl-grey-words: (#[0-9a-f]{6});", paper).group(1), "#ffffff"), LEAST)
+
+
 class TheSitesStylesheet(unittest.TestCase):
 
     def test_a_second_build_in_another_scheme_replaces_it_and_keeps_the_rest(self):
@@ -285,7 +318,7 @@ class TheSitesStylesheet(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("a { color: red; }\n"))
         self.assertEqual(text.count(build_site.word_colour_stylesheet(second)), 1)
-        self.assertEqual(text.count("--pl-pointed-at:"), 2)
+        self.assertEqual(text.count("--pl-grey-words:"), 2)
         self.assertEqual(text.count(build_site.COVERAGE_STYLES_MARKER), 1)
 
     def test_a_section_with_no_scheme_wears_the_standard_ones(self):
@@ -337,6 +370,7 @@ class TheRuleItself(unittest.TestCase):
             self.assertEqual(self.rule.readable_look(look), look)
             made = self.rule.word_colours(look)
             self.assertEqual(made["pointed-at"], look.get("tertiary"))
+            self.assertEqual(made["grey-words"], look.get("gray"))
         odd = [{"id": "no-colours"}, {"id": "odd", "colors": None}, {"id": "half", "colors": {"lightMode": None}}, "x"]
         self.assertEqual(self.rule.readable_schemes(odd), odd)
 

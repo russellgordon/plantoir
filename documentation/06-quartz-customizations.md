@@ -5918,6 +5918,15 @@ there because a mended name is about as dark as its neighbours; it shows the
 place by shape. `tertiary` itself is left alone: a plot's third bar, the
 keyboard's outlines and the marker over selected words wear it.
 
+**The small grey words** (ruling 239.3). The date line under a page's title,
+the notices and the line of credit under a GeoGebra sketch or a PhET
+simulation, the sentence shown where a figure could not be drawn, and the
+Print menu's notes wore `--gray`, 1.72 to 3.39 to 1. They wear
+`--pl-grey-words`: `gray` moved until it reads on `light`, 4.50 to 4.56, so
+still quieter than the page's own words (`--darkgray`, never under 6.06). All
+86 looks change. Lines, and the small pictures on the copy and enlarge
+buttons, keep `--gray`. On paper a figure's words have a grey made for white.
+
 `scheme_colours.word_colours` makes the colours, and
 `build_site.append_word_colour_styles` writes them, with the rules that wear
 them, into `base.scss` on EVERY build in place of the last build's. They are
@@ -5926,7 +5935,9 @@ colours) when none is chosen. Neither app shows these colours, so
 `contracts/scheme-colours.json` does not carry them.
 
 **Rejected.** The name mended with no band (2b): in 26 of the 30 looks it is
-then under 1.6 to 1 against the other names.
+then under 1.6 to 1 against the other names. The small words in the colour of
+the words around them (3b): nothing would then show that a date matters less.
+Mending `gray` itself: every table's lines would darken.
 
 ## E. Summary: what is *not* customized
 

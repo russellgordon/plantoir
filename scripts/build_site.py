@@ -7279,6 +7279,11 @@ a:focus-visible {
 .toc .toc-content ul > li > a:focus-visible {
   opacity: 1;
 }
+/* The date line under a page's title. The other small grey words are in
+   support/quartz/components/styles; lines keep --gray. */
+.content-meta {
+  color: var(--pl-grey-words);
+}
 /* The page you are on, in the list at the side. */
 .explorer .explorer-content ul li > a.active,
 .explorer .explorer-content ul li > a.active:hover,
@@ -7299,7 +7304,7 @@ a:focus-visible {
 
 def word_colour_stylesheet(colours: dict) -> str:
     """The rules above and the colours they wear, for one scheme's
-    {lightMode, darkMode} (#1195, ruling 239.2; scheme_colours.word_colours)."""
+    {lightMode, darkMode} (#1195, rulings 239.2 and 239.3; scheme_colours.word_colours)."""
     lines = [WORD_COLOURS_START]
     for selector, look in ((":root", "lightMode"), (':root[saved-theme="dark"]', "darkMode")):
         lines.append(selector + " {")

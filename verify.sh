@@ -794,9 +794,9 @@ else
 fi
 
 if (cd scripts && python3 "$(ran_by_name test_scheme_colours.py)") >/tmp/verify_scheme_colours_test.log 2>&1; then
-  pass "links, folder names, buttons and plots, the current page on its band and a link pointed at: at least 4.5:1 in every colour scheme, light and dark, and a look that already was is unchanged (scripts/test_scheme_colours.py, #1195)"
+  pass "links, folder names, buttons and plots, the current page on its band and a link pointed at, and the small grey words: at least 4.5:1 in every colour scheme, light and dark, and a look that already was is unchanged (scripts/test_scheme_colours.py, #1195)"
 else
-  fail "links, folder names, buttons, plots, the current page or a link pointed at: a colour too faint in a colour scheme, or a look changed that did not need it (scripts/test_scheme_colours.py, #1195)"
+  fail "links, folder names, buttons, plots, the current page, a link pointed at or the small grey words: a colour too faint in a colour scheme, or a look changed that did not need it (scripts/test_scheme_colours.py, #1195)"
   cat /tmp/verify_scheme_colours_test.log
 fi
 
