@@ -240,6 +240,8 @@ def check(family: str) -> list:
         problems.extend(text_fence_problems(relative, text))
         if connection_the_install_cannot_fold(text):
             problems.append(f"{relative}: {CONNECTION_RULE}")
+        if text.count("%%curriculum-start%%") != text.count("%%curriculum-end%%"):
+            problems.append(f"{relative}: unbalanced curriculum markers")
 
         if not fields:
             problems.append(f"{relative}: no frontmatter")

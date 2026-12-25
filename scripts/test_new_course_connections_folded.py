@@ -134,6 +134,11 @@ class SetUpACourseTests(unittest.TestCase):
         self.assertGreater(headings, 20)
         self.assertEqual(boxes, 0)
 
+    def test_a_page_in_a_hidden_folder_does_not_make_a_course_an_existing_one(self):
+        settings, pages = self.run_setup(
+            self.answers(), {".obsidian/plugins/x/README.md": "A plugin's own words.\n"})
+        self.assert_folded(settings, pages, 20)
+
     def test_a_course_that_names_its_form_gets_its_missing_pages_in_it(self):
         mine = {"Tasks/My Own Task.md": "Words.\n"}
         key = forms()["setting"]["key"]
@@ -170,17 +175,19 @@ class TurningAPageTests(unittest.TestCase):
 class TheLintTests(unittest.TestCase):
     """A shipped page whose connection the install could not turn is refused."""
 
-    def lint(self):
-        path = REPO / ".claude" / "skills" / "example-content" / "lint_payload.py"
+    def lint(self, name="lint_payload"):
+        path = REPO / ".claude" / "skills" / "example-content" / f"{name}.py"
         if not path.is_file():
             self.skipTest("the example-content linter is not in this copy")
-        spec = importlib.util.spec_from_file_location("lint_payload_for_1070", path)
+        spec = importlib.util.spec_from_file_location(f"{name}_for_1070", path)
         module = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(path.parent))
+        self.addCleanup(sys.path.remove, str(path.parent))
         spec.loader.exec_module(module)
-        return module.connection_the_install_cannot_fold
+        return module
 
     def test_the_one_form_passes_and_others_do_not(self):
-        refuses = self.lint()
+        refuses = self.lint().connection_the_install_cannot_fold
         good = f"%%curriculum-start%%\n{HEADING}\n\n![[A1.1]]\n%%curriculum-end%%\n"
         self.assertFalse(refuses(good))
         self.assertFalse(refuses("%%curriculum-start%%\n## In the Ministry's words\n\n![[A1.1]]\n%%curriculum-end%%\n"))
@@ -189,6 +196,19 @@ class TheLintTests(unittest.TestCase):
         self.assertTrue(refuses(good.replace(HEADING, "Words first.\n\n" + HEADING)))
         self.assertTrue(refuses(f"{HEADING}\n\n![[A1.1]]\n"))
         self.assertTrue(refuses(good.replace(HEADING, BOX)))
+
+    def test_a_start_marker_with_no_end_is_refused_in_a_skeleton(self):
+        lint = self.lint("lint_skeletons")
+        with tempfile.TemporaryDirectory() as temporary:
+            skeletons = Path(temporary)
+            shutil.copytree(REPO / "support" / "skeletons" / "general", skeletons / "general")
+            lint.SKELETONS = skeletons
+            template = skeletons / "general" / "shared" / "Concepts" / "_DUPLICATE ME.md"
+            text = template.read_text(encoding="utf-8")
+            self.assertEqual(lint.check("general"), [])
+            template.write_text(text.replace("%%curriculum-end%%\n", ""), encoding="utf-8")
+            problems = lint.check("general")
+        self.assertTrue([line for line in problems if "unbalanced curriculum markers" in line], problems)
 
 
 if __name__ == "__main__":
