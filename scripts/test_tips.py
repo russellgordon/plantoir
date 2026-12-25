@@ -28,8 +28,8 @@ def read_json(*parts):
 
 
 def feature_release(version):
-    """2.0.4 is of the feature release (2, 0)."""
-    numbers = version.split(".")
+    """2.0.4 is of the feature release (2, 0), and "1.4 (3)" of (1, 4)."""
+    numbers = version.split(" ")[0].split(".")
     return (int(numbers[0]), int(numbers[1]))
 
 
@@ -41,9 +41,10 @@ def tips_to_show(facts, tips, release):
         return []
     first = feature_release(facts["firstRelease"])
     running = feature_release(facts["runningRelease"])
-    if running != feature_release(release):
-        return []
     audience = "new" if first == running else "earlier"
+    # `release` belongs to the tips for what is new: only they retire.
+    if audience == "earlier" and running != feature_release(release):
+        return []
     for tip in tips:
         if tip["audience"] != audience:
             continue

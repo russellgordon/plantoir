@@ -1757,7 +1757,7 @@
       },
       {
         "event": "tips turned off or on",
-        "carries": "off or on, written when the teacher changes the switch in Settings, one line a change.",
+        "carries": "off or on, written when the teacher changes the switch in Settings, one line a change. Whether the switch can turn tips on is not ruled (tips.settingsSwitch.owed): the 'on' half waits for that answer.",
         "line": "Settings ▸ tips turned {off | on}",
         "why": "#851. A report that no tip ever shows, or that they still do, starts with this."
       },
@@ -63321,7 +63321,8 @@
     "note": "GitHub #851: a small set of tips, one for a teacher new to Plantoir and seven for a teacher who used an earlier version. Rulings: Russell, 2026-11-13 (on the issue), and ruling 127 of 2026-12-23 (prototype page four, section G: the words, as drawn). AUTHORED. The decision (which tip, if any, shows now) is each app's own plain function over the facts below; TipKit on the mac and the teaching tip on Windows only draw what it answers.",
     "rule": "A tip shows beside the thing it names, once, and no more than one a day. The one exception: the first tip an earlier teacher sees comes with the tip that says tips can be turned off. With tips off none appears anywhere, one that a later release adds included.",
     "release": "2.0",
-    "releaseRule": "The FEATURE release of a version is its first two numbers: 2.0.0 and 2.0.4 are both 2.0. Every tip here belongs to `release`. A tip for what is new shows only while the running feature release is its own, to a teacher whose first release is an earlier feature release; it retires at the next feature release, and a bug-fix update keeps it. The new teacher's tip shows only while the teacher's first feature release is the running one.",
+    "releaseRule": "The FEATURE release of a version is its first two numbers: 2.0.0 and 2.0.4 are both 2.0, and 1.4 (3), an older spelling a stored version may have, is 1.4. `release` belongs to the seven tips for what is new (`earlier` and `withTheFirst`), never to the new teacher's. A tip for what is new shows only while the running feature release is its own, to a teacher whose first release is an earlier feature release; it retires at the next feature release, and a bug-fix update keeps it. The new teacher's tip never retires: it shows while the teacher's first feature release is the running one, whichever release that is.",
+    "owed": "Not ruled, so no fact and no case here: whether a teacher who has already used a feature (opened Coverage, say) still gets its tip. HIG, Offering help: \"people who've already used a feature won't appreciate viewing a tip that describes it\". Do not build either answer before it is ruled.",
     "tips": [
       {
         "id": "newToPlantoir",
@@ -63711,6 +63712,40 @@
         "expect": []
       },
       {
+        "name": "a teacher whose first Plantoir is 2.1",
+        "given": {
+          "firstRelease": "2.1.0",
+          "runningRelease": "2.1.0",
+          "placesReady": [
+            "newToPlantoir",
+            "planYourUnits",
+            "seeWhatYourCourseCovers",
+            "findAnswersInHelp",
+            "revisePagesWithAnAssistant",
+            "printAPageAsAHandout",
+            "seeTheWebsiteInYourFolder"
+          ]
+        },
+        "expect": [
+          "newToPlantoir"
+        ],
+        "why": "Only what is new retires. The new teacher's tip is for whoever is new, whatever the release."
+      },
+      {
+        "name": "an earlier version kept in an older spelling",
+        "given": {
+          "firstRelease": "1.4 (3)",
+          "placesReady": [
+            "planYourUnits"
+          ]
+        },
+        "expect": [
+          "planYourUnits",
+          "tipsCanBeTurnedOff"
+        ],
+        "why": "Windows once kept its version as 1.4 (3); its feature release is 1.4."
+      },
+      {
         "name": "a run made by a test or for pictures",
         "given": {
           "heldForThisRun": true,
@@ -63742,6 +63777,13 @@
         "lastLaunched": "1.9.3",
         "running": "2.0.0",
         "expect": "1.9.3"
+      },
+      {
+        "name": "updated from a version kept in an older spelling",
+        "recorded": null,
+        "lastLaunched": "1.4 (3)",
+        "running": "2.0.0",
+        "expect": "1.4 (3)"
       },
       {
         "name": "a later launch of the same version",
@@ -63920,7 +63962,7 @@
     "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button and a click elsewhere only take it away. Turning tips off also takes away a tip that is showing.",
     "settingsSwitch": {
       "rule": "One switch in Settings turns every tip off. It is on for every teacher until turned off, and an update never writes it. Nothing Plantoir does by itself turns tips on again.",
-      "owed": "Not ruled, so not here: the switch's own words, the pane it is in, and whether turning it on again in Settings brings back the tips not yet seen (the ruling names Show Tips Again as the only thing that turns tips back on). Once the pane is known the switch is a row of undo.settingsSteps.steps, as every choice in Settings is."
+      "owed": "Not ruled, so not here: the switch's own words, the pane it is in, and whether turning it on again in Settings brings back the tips not yet seen (the ruling names Show Tips Again as the only thing that turns tips back on). Once the pane is known the switch is a row of undo.settingsSteps.steps."
     },
     "helpMenu": {
       "item": "Show Tips Again",
@@ -63935,7 +63977,7 @@
       ],
       "rule": "Each is a row of activityTrail.mustRecord. A tip is named by its title, never by anything of the teacher's."
     },
-    "higDiffers": "HIG, Offering help, Creating tips (read 2026-12-25): \"set the display frequency so tips display at a reasonable cadence — for example, once every 24 hours\". The first tip and the one about turning tips off come together: his ruling stands.",
+    "higDiffers": "HIG, Offering help, Creating tips (read 2026-12-25): \"set the display frequency so tips display at a reasonable cadence — for example, once every 24 hours\". The first tip and the one about turning tips off come together: his ruling stands. And \"avoid including content that’s promotional or related to a different feature or user flow\": the Planning tip also speaks of sharing plans. The words are his, approved (ruling 127), and stand.",
     "rejected": [
       "A chain of tips that walks a new teacher through Plantoir: the quick start in Help carries the sequence, and a tip says where to start (Russell, 2026-11-13).",
       "A tip for the new page blocks: offered, not chosen (the same day).",
