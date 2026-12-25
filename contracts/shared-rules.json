@@ -36129,8 +36129,8 @@
         {"name": "bar chart", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nBus: 11\nWalk: 9\nCar: 5\nBike: 3", "says": "Bar chart: Getting to school. Students. 4 bars: Bus, Walk, Car, Bike."},
         {"name": "probability histogram", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16", "says": "Probability histogram. Heads in 4 tosses, from 0 to 4. Probability."},
         {"name": "the numbers hidden", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\ndata: hide\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Histogram: Getting to school. Minutes, from 10 to 60. Students, from 0 to 6."},
-        {"name": "a title that is a question", "source": "director", "owed": "oneStopAtTheEnd", "body": "type: dotplot\ntitle: How long is the trip?\nxLabel: Minutes\n---\n12, 15, 15, 17, 18", "says": "Dot plot: How long is the trip? Minutes. 5 values, from 12 to 18."},
-        {"name": "a label that ends in a full stop", "source": "director", "owed": "oneStopAtTheEnd", "body": "type: dotplot\ntitle: Getting to school\nxLabel: Time in min.\n---\n12, 15, 15, 17, 18", "says": "Dot plot: Getting to school. Time in min. 5 values, from 12 to 18."},
+        {"name": "a title that is a question", "source": "director", "body": "type: dotplot\ntitle: How long is the trip?\nxLabel: Minutes\n---\n12, 15, 15, 17, 18", "says": "Dot plot: How long is the trip? Minutes. 5 values, from 12 to 18."},
+        {"name": "a label that ends in a full stop", "source": "director", "body": "type: dotplot\ntitle: Getting to school\nxLabel: Time in min.\n---\n12, 15, 15, 17, 18", "says": "Dot plot: Getting to school. Time in min. 5 values, from 12 to 18."},
         {"name": "the teacher's own", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\nalt: Most trips take 10 to 30 minutes. One takes 52.\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Most trips take 10 to 30 minutes. One takes 52."}
       ]
     },
@@ -36167,7 +36167,6 @@
     ],
     "ruledNotBuilt": [
       {"id": "failedPlotWords", "ruled": "236.5", "line": "Students see the sentence alone."},
-      {"id": "oneStopAtTheEnd", "ruled": "the director, from the review of P3a (P3a-L1)", "line": "A title or a label that ends its own sentence gets no second full stop."},
       {"id": "dataOnPaper", "ruled": "236, the page's note on paper", "line": "Only the plot prints."}
     ]
   },

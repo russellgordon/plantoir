@@ -9,6 +9,7 @@
 - **A probability may be typed `1 / 4`,** with spaces round the slash; the Data line shows it as typed.
 - **The heights are numbered by fours too** (0, 4, 8, 12), as the page has them; no other plot is. A probability axis writes 0 and never 0.0.
 - **The key** is above the plot, its small bars drawn by the code that draws the bars. The names of the groups are under the plot, on more lines when long, and nothing is cut off. `axes(plot)` gives None across for a bar chart.
+- **A description gets no second stop** after a title or a label that ends in a full stop, a question mark or an exclamation mark (`plot_words.description`, from the review of P3a).
 - Every kind in the contract is drawn now, and a test holds that.
 
 New classes in the SVG: `barNames_marks`, `names_marks`, `barsSolid_marks`, `barsLined_marks`, `barsLines_marks`, `barsPale_marks`, the same four with `key` for `bars`, `axisLine_marks`, `axisMarks_marks`.

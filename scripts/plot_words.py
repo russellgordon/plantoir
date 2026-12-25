@@ -127,7 +127,8 @@ def description(worked: dict, axes) -> str:
             # A part goes when its label, or what it counts, was not given.
             if None not in facts.values():
                 said.append(filled(words[part], facts))
-    return ". ".join(said) + "."
+    # A title that is a question has its own mark at the end.
+    return " ".join(words if words.endswith((".", "?", "!")) else words + "." for words in said)
 
 
 def _parts(kind: str) -> list:
