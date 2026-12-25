@@ -100,6 +100,15 @@ struct WindowRootView: View {
                     workspace.sheetIsUp = false
                 }
             }
+            // Whether the folder's drive is connected (#1068, ruling 225.5):
+            // looked at as the folder is set, when a drive is connected or
+            // disconnected, and when a window comes to the front.
+            .onChange(of: workspace.workspaceURL, initial: true) {
+                workspace.lookAtTheFoldersDrive()
+            }
+            .modifier(LooksAgainAtDeployFolders {
+                workspace.lookAtTheFoldersDrive()
+            })
             .onDisappear {
                 WorkspaceModel.unregisterWindowModel(workspace)
             }

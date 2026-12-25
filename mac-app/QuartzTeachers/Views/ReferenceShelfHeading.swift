@@ -66,11 +66,16 @@ struct ReferenceShelfHeadingMenu: View {
         // with the reference choice already made. The shelf is drawn only
         // when it holds a course or a group, so the wizard's own toggle is
         // the door for a teacher with neither.
-        Button(ReferenceCreationWording.newReferenceCourseMenuItem, systemImage: "plus") {
-            workspace.newCourseWizardIsForReference = true
-            workspace.isShowingNewCourseWizard = true
+        // Dimmed or left out while the folder's drive is not connected, as
+        // New Group… is (#1068, ruling 225.5).
+        if !workspace.folderIsAway || !isTheRightClickMenu {
+            Button(ReferenceCreationWording.newReferenceCourseMenuItem, systemImage: "plus") {
+                workspace.newCourseWizardIsForReference = true
+                workspace.isShowingNewCourseWizard = true
+            }
+            .disabled(workspace.folderIsAway)
+            .accessibilityIdentifier("newReferenceCourse")
         }
-        .accessibilityIdentifier("newReferenceCourse")
         if workspace.referenceGroupsMayChange || !isTheRightClickMenu {
             Button(ReferenceGroupWording.newGroupMenuItem, systemImage: "folder.badge.plus") {
                 workspace.newGroupThenMove = nil
@@ -83,7 +88,7 @@ struct ReferenceShelfHeadingMenu: View {
         // is here, said in a sentence by the button's menu; the right-click
         // menu gives no reasons (#1014). A newer version's arrangement is
         // left as it is.
-        if let refusal = workspace.referenceShelf.refusal {
+        if let refusal = workspace.referenceShelf.refusal, !workspace.folderIsAway {
             if !isTheRightClickMenu || workspace.referenceShelf.mayStartAgain {
                 Divider()
             }

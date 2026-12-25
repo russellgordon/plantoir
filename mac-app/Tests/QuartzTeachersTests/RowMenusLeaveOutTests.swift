@@ -305,6 +305,7 @@ final class RowMenusLeaveOutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(menus, 11, "the scan lost sight of a menu")
         XCTAssertEqual(found.sorted(), [
             // The Reference Courses heading: its visible button's menu only.
+            ".disabled(workspace.folderIsAway)",
             ".disabled(!workspace.referenceGroupsMayChange)",
             "Text(refusal)",
         ].sorted())
@@ -314,6 +315,7 @@ final class RowMenusLeaveOutTests: XCTestCase {
         let collapsed: String = FolderRenameGreysRowMenuTests.withSpacesCollapsed(heading)
         XCTAssertTrue(collapsed.contains("if !isTheRightClickMenu { Text(refusal) }"), "the right-click menu gives the reason")
         XCTAssertTrue(collapsed.contains("if workspace.referenceGroupsMayChange || !isTheRightClickMenu {"))
+        XCTAssertTrue(collapsed.contains("if !workspace.folderIsAway || !isTheRightClickMenu {"))
     }
 
     // MARK: - Functions: helpers

@@ -247,6 +247,7 @@ struct MainWindowView: View {
                     Button("Delete Archive") {
                         workspace.deleteArchive(item)
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteArchivedButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -275,6 +276,7 @@ struct MainWindowView: View {
                     Button("Delete Backup") {
                         workspace.requestDeleteBackup(item)
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteBackupButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -309,7 +311,7 @@ struct MainWindowView: View {
                 Button("New Course…") {
                     workspace.isShowingNewCourseWizard = true
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButton(isEnabled: !workspace.folderIsAway)
                 .accessibilityIdentifier("emptyStateAddCourseButton")
             }
             .navigationTitle(noneSelectedTitle)

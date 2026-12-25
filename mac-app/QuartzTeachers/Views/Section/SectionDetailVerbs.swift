@@ -83,7 +83,7 @@ extension SectionDetailView {
     /// (`sheetIsUp` follows AppKit's own notification), so that one flag is
     /// not asked; everything else is.
     func verbMayRunNow(_ item: SubjectMenuRules.Item, afterTheDates: Bool = false) -> Bool {
-        if workspace.sectionIsHeld(course.code, section: sectionNumber) {
+        if workspace.sectionIsHeld(course.code, section: sectionNumber) || workspace.folderIsAway {
             return false
         }
         if verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp || deployRefusal != nil {
