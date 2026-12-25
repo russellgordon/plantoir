@@ -2276,8 +2276,8 @@ public sealed partial class AssistWorkspace
             // Every page put back: which pages, and the one in the way (#1068).
             if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
                 throw RefusalForASaveThatStopped(error, ThePagesOf(plan, course, section), "the pages you named", course, section);
-            // Only some of it made, and not put back: a whole unit has words of its own (#1068).
-            if (RefusalForAChangeLeftPartWay(error, ThePagesOf(plan, course, section)) is { } leftPartWay) throw leftPartWay;
+            // Only some of it made, and not put back: one page asked for by itself has no words of its own there (#1068).
+            if (RefusalForAChangeLeftPartWay(error, ThePagesOf(plan, course, section), course.Configuration.ClassNoun) is { } leftPartWay) throw leftPartWay;
             StoppedWhileWriting(error is UndoStepLeftPartWayException, error);
             throw;
         }
@@ -2606,7 +2606,7 @@ public sealed partial class AssistWorkspace
             if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
                 throw RefusalForASaveThatStopped(error, askedFor, wholeUnit, course, section);
             // Only some of it made, and not put back (#1068, drawing 25b).
-            if (RefusalForAChangeLeftPartWay(error, askedFor) is { } leftPartWay) throw leftPartWay;
+            if (RefusalForAChangeLeftPartWay(error, askedFor, course.Configuration.ClassNoun) is { } leftPartWay) throw leftPartWay;
             StoppedWhileWriting(error is UndoStepLeftPartWayException, error);
             throw;
         }
@@ -4230,10 +4230,9 @@ public sealed partial class AssistWorkspace
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // All or none (#899 W7b1): "Nothing was changed" unless the door
-            // left a page holding its new date with its earlier content kept
-            // beside it, which is said as part way, naming each kept file
-            // (#550's list of pages written one by one is gone with the
-            // writing one by one). An AssistRefusal, so re_date_classes and
+            // left a page holding its new date, which has its own title (#1068,
+            // ruling 223.8), a rollover's apart: that names each kept file.
+            // An AssistRefusal, so re_date_classes and
             // roll_over_section both ANSWER it, each through its own catch.
             // Re-date refused for another change: Round 27 item 2's two
             // paragraphs, the course's own class word (#899 Win-36).
@@ -4241,7 +4240,7 @@ public sealed partial class AssistWorkspace
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
             // Every page put back: the classes' dates are as they were (#1068).
             if (!isARollover)
-                throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.ReDated(), PartWayWhat.TheSectionsClassDates, course, section);
+                throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.ReDated(), course);
             // A rollover puts its bring-in back first (#949 S7b3b).
             throw RefusalForARolloverThatStopped(error, PartWayWhat.TheSectionsClassDates, course.Code, section, released, plan.Changing);
         }
@@ -5259,7 +5258,7 @@ public sealed partial class AssistWorkspace
     /// for its links, that cannot be read is passed over; a page
     /// that cannot be written changes nothing ("Nothing was changed: …"), where #550 carried a failed
     /// write past and said the rest part way. A step the door leaves part way
-    /// says the part-way sentence, naming each kept file.
+    /// says that room was only partly made (#1068, ruling 223.8).
     /// </remarks>
     public AssistResult ApplyInsertClasses(InsertPlan plan, IProgress<string>? progress = null)
     {
@@ -5296,13 +5295,11 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // All or none: "Nothing was changed" unless the door left a page
-            // holding the new content, said as part way (the mac's
-            // saidWhenTheStepStopped, "the classes you made room among").
+            // All or none, or only some of it made and not put back (#1068, ruling 223.8).
             // Refused for another change: Round 27 item 2's two paragraphs (#899 Win-36).
             if (error is UndoStepAnotherChangeException another)
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.MakeRoomForClasses(nouns, section, course.Code, another.ListIsBusy));
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.MadeRoom(), PartWayWhat.TheClassesYouMadeRoomAmong, course, section);
+            throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.MadeRoom(), course);
         }
         return room.Reply(this, plan, course, section, backup);
     }
@@ -5375,7 +5372,7 @@ public sealed partial class AssistWorkspace
             // Not to be read (another program holds it): it keeps its name, and is named.
             if (TextIfItCanBeRead(step, rename.FromPath) is not { } text) { notFinished.Add(rename.From); notRenamed++; continue; }
             step.Write(rename.ToPath, PageFrontmatter.SetTitle(text, rename.To));
-            step.Remove(rename.FromPath);
+            step.Remove(rename.FromPath, nowAt: rename.ToPath);
             renamed.Add(rename);
         }
 
@@ -5701,10 +5698,8 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // All or none: "Nothing was changed" unless the door left a page
-            // holding the new content, said as part way (the mac's
-            // saidWhenTheStepStopped, "the classes and the copy").
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), PartWayWhat.TheClassesAndTheCopy, course, section);
+            // All or none, or only some of it made and not put back (#1068, ruling 223.8).
+            throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.Duplicated(), course);
         }
 
         string said = ClassChangeWording.CopiedTo(plan.SourceTitle, plan.NewTitle, plan.NewDate);
@@ -5728,7 +5723,7 @@ public sealed partial class AssistWorkspace
     /// The copy is refused once the room is planned: the room alone is made,
     /// in the same step (the mac's <c>duplicateStep.make()</c> before its
     /// refusal), and noted as a change with no undo entry when it wrote a file.
-    /// A step that stops says the page was not duplicated (#1068); one left part way says "the classes".
+    /// A step that stops says the page was not duplicated (#1068); one left part way says it was only partly duplicated.
     /// </summary>
     private void MakeTheRoomAlone(UndoActionStep step, Course course, int section)
     {
@@ -5738,7 +5733,7 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), PartWayWhat.TheClasses, course, section);
+            throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.Duplicated(), course);
         }
     }
 
@@ -6029,9 +6024,7 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // All or none: "Nothing was changed" unless the door left a page
-            // holding the new content, said as part way (the mac's
-            // saidWhenTheStepStopped, "the classes you asked for").
+            // All or none, or only some of it made and not put back (#1068, ruling 223.8).
             // Refused for another change: Add Class's own ruled sentence, the
             // model reading the class form, the teacher the course's own word.
             if (error is UndoStepAnotherChangeException another)
@@ -6041,7 +6034,7 @@ public sealed partial class AssistWorkspace
                     RefusedForAnotherChange.AddClass(course.Configuration.ClassNoun, course.Code, another.ListIsBusy));
                 throw new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
             }
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Added(plan.Classes.Count), PartWayWhat.TheClassesYouAskedFor, course, section);
+            throw RefusalForAChangeThatStopped(error, new SaveThatStopped.Change.Added(plan.Classes.Count), course);
         }
         recording.Done();
 

@@ -9523,7 +9523,7 @@ Preview's ending is the one that reads a sentence: it compares the answer with
 **Writes with no new undo entry, and Undo's three endings (#550, the mac's
 #531, 2026-10-16).** Five paths note a write that adds no entry, and each is
 pinned:
-- **Make Room for Classes**, when it wrote anything. Make Room for Classes and Duplicate Class are each one step (#899 W7b2-1 and W7b2-2, 2026-11-26): a page that cannot be planned or written changes nothing, the answer is "Nothing was changed: …" and the line says "changed nothing"; a step the door left part way says `PublishStoppedPartWay` naming each kept file. #550's failed save carried past and named, and `ApplyDuplicateClass` noting the change and throwing, are gone with the writing file by file
+- **Make Room for Classes**, when it wrote anything. Make Room for Classes and Duplicate Class are each one step (#899 W7b2-1 and W7b2-2, 2026-11-26): a page that cannot be planned or written changes nothing, the answer is "Nothing was changed: …" and the line says "changed nothing"; a step the door left part way says its own title with Finish, Put Everything Back and Not Now ("A change only partly made", #1068). #550's failed save carried past and named, and `ApplyDuplicateClass` noting the change and throwing, are gone with the writing file by file
   (`InsertClassesTests.MakeRoomWhoseNewPageCouldNotBeSaved_ChangesNothing`,
   `ADuplicateWhoseNewPageCouldNotBeSaved_ChangesNothingAndIsNotStillTaken`).
 - **A partial undo.** `UndoHistory.Undo` keeps the entry when any file was
@@ -9541,7 +9541,7 @@ pinned:
   existing `changedAnything`). On an `IOException` or
   `UnauthorizedAccessException`, `StoppedWhileWriting` notes the change and
   rethrows, so the teacher still hears `PublishStoppedPartWay`.
-- **Re-date Classes… that stopped part way** (`ApplyReDate`). Re-date Classes… is one step (#899 W7b1): a refusal says the mac's "Nothing was changed: …"; a step the door left part way says `PublishStoppedPartWay("the section's class dates", …)` naming each kept file. The list "The pages already re-dated:" is gone with the writing page by page.
+- **Re-date Classes… that stopped part way** (`ApplyReDate`). Re-date Classes… is one step (#899 W7b1): a refusal says the mac's "Nothing was changed: …"; a step the door left part way says its own title ("A change only partly made", #1068), and a rollover's re-date `PublishStoppedPartWay("the section's class dates", …)` naming each kept file. The list "The pages already re-dated:" is gone with the writing page by page.
   It is an `AssistRefusal` so that both callers ANSWER it, each through its
   own `catch (AssistRefusal)`: `re_date_classes` and `roll_over_section`.
   Neither goes through `Guarded`. (The plan said the re-date's error reached
@@ -19576,12 +19576,15 @@ Russell's rule (2026-11-27): "Plantoir can read OR write through a symbolic link
 
 ### A change only partly made (#1068, B2c, the mac's)
 
-A whole unit published or hidden, or Get Ready, stopped with some of its pages in and not put back, says so in the dialog that asked: Finish (primary, the default), Put Everything Back, Not Now (close, Escape), in Microsoft's order. Not Now leaves a banner on the section (`SectionDetailView.LeftPartWay.cs`), and `ChangesLeftPartWay` tries every 30 seconds to put everything back. This replaced the offer to restore the course (#899, W8c). The words and cases are `shared-rules.json` → `undo.savesOfSeveralPages.whenPuttingBackFails`.
+A whole unit or the pages ticked or named, published or hidden, Get Ready, Duplicate, Make Room, Re-date Classes or Add Class, stopped with some of its pages in and not put back, says so under its own title in the dialog that asked: Finish (primary, the default), Put Everything Back, Not Now (close, Escape), in Microsoft's order. Not Now leaves a banner on the section (`SectionDetailView.LeftPartWay.cs`), and `ChangesLeftPartWay` tries every 30 seconds to put everything back. This replaced the offer to restore the course (#899, W8c). The words and cases are `shared-rules.json` → `undo.savesOfSeveralPages.whenPuttingBackFails`.
 
 - **The step stays in flight on its own Undo list**, so both buttons work from what the list kept, never from the backup. The window settles a step its server made: the answer carries it in `_meta` (`AssistToolAnswer.LeftPartWayKey`), and each call to the server carries what still waits (`ChangesLeftPartWay.MetaKey`), so a later change made there is never taken back (`UndoLaterChange`).
 - **Told to the teacher, a step is settled by nothing else in that process** (`UndoProcessMemory.NoteLeftToTheTeacher`); at the next launch recovery settles it as any other.
 
-Notes: `windows-app/notes/1068-b2c-only-partly-done-win.md`.
+- **A page is counted once.** A page with a new name is two files on the Undo list: the planner says which (`UndoActionStep.Remove(path, nowAt)`), and `UndoDoor.StandingOf` counts the one under its new name, done once the old name is gone.
+- **Still the old sentence:** one page published or hidden by itself, Links to Hidden Pages, Class Dates, the curriculum mentions, page dates, and Roll Over.
+
+Notes: `windows-app/notes/1068-b2c-only-partly-done-win.md`, `1068-left-part-way-windows.md`.
 
 ### While a folder is renamed, the app refuses its course's other work at the click (#899, W8b pieces 19a1 and 19a2)
 

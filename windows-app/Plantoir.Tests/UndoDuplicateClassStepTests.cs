@@ -155,12 +155,12 @@ public sealed class UndoDuplicateClassStepTests : IDisposable
     }
 
     /// <summary>
-    /// The door leaves the step part way: the part-way sentence with "the
-    /// classes and the copy" (the mac's saidWhenTheStepStopped words), naming
-    /// the kept file, never "Nothing was changed" or "couldn’t be read".
+    /// The door leaves the step part way: the page was only partly duplicated
+    /// (#1068, ruling 223.8), the hidden file never named, and never "Nothing
+    /// was changed" or "couldn’t be read".
     /// </summary>
     [Fact]
-    public void APartWayStopSaysThePartWaySentence()
+    public void APartWayStopSaysThePageWasOnlyPartlyDuplicated()
     {
         WindowsActionsOnTheMacFixture.Lay(Folder, Recorded);
         var workspace = Workspace(new UndoSeams
@@ -178,10 +178,10 @@ public sealed class UndoDuplicateClassStepTests : IDisposable
 
         string answered = WindowsActionsOnTheMacFixture.Run(StepName, workspace);
 
-        Assert.StartsWith(AssistWording.PublishStoppedPartWay("the classes and the copy", ""), answered);
+        Assert.StartsWith("The page was only partly duplicated. " + ChangeLeftPartWay.CanPutBackOrFinish, answered);
         string classes = Path.GetDirectoryName(Page("Unit 1, Day 3"))!;
-        string kept = Assert.Single(Directory.GetFiles(classes, ".*.plantoir-undo-*-orig"));
-        Assert.Contains(Path.GetFileName(kept), answered, StringComparison.Ordinal);
+        Assert.Single(Directory.GetFiles(classes, ".*.plantoir-undo-*-orig"));
+        Assert.DoesNotContain(".plantoir-undo-", answered, StringComparison.Ordinal);
         Assert.DoesNotContain("Nothing was changed", answered, StringComparison.Ordinal);
         Assert.DoesNotContain("couldn’t be read", answered, StringComparison.Ordinal);
         Assert.Empty(_history.Entries);

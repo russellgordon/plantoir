@@ -158,7 +158,7 @@ public partial class StartOfYearTests
             ChangeLeftPartWay left = outcome.LeftPartWay ?? throw new Xunit.Sdk.XunitException($"{name}: not its own outcome: {outcome.Message}");
             Assert.Equal($"{Code} Section 1 is only partly ready for the start of the year.", left.Title);
             Assert.Equal(new[] { new FactsQuestionRow(ChangeLeftPartWay.DoneLabel, "1 page"), new FactsQuestionRow(ChangeLeftPartWay.StillToDoLabel, "2 pages"),
-                                 new FactsQuestionRow(ChangeLeftPartWay.LikelyCause, ChangeLeftPartWay.DriveOrAnotherProgram) }, left.Rows);
+                                 new FactsQuestionRow(ChangeLeftPartWay.LikelyCause, ChangeLeftPartWay.DriveOrAnotherProgram) }, left.AsQuestion.Rows);
             Assert.Contains(ActivityTrail.StartOfYearStoppedPartWayLine("from the app", Path.GetFileName(outcome.BackupPath!)), trail, StringComparison.Ordinal);
             Assert.DoesNotContain("nothing was changed", trail, StringComparison.Ordinal);
 
