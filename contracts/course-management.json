@@ -4792,7 +4792,7 @@
     ]
   },
   "renameCourseThatStopped": {
-    "note": "Rulings 227.6 and 227.7 (Russell, 2026-12-25, page thirteen, 6a and 7a; #1031): what a teacher reads when a course or a club could not be renamed because another change is still being made, or because its folder itself could not be renamed. Nothing was changed. Every other refusal of a rename (a code that cannot be used, a course that is previewing or deploying, one an assistant has open) keeps its own words and its OK.",
+    "note": "Rulings 227.6 and 227.7 (Russell, 2026-12-25, page thirteen, 6a and 7a; #1031): what a teacher reads when a course or a club could not be renamed because another change is still being made, or because its folder itself could not be renamed. Nothing was changed. A rename refused before its step is made because the course's unit word is being renamed is anotherChange too, with the same two buttons. The other refusals made before the step (a code that cannot be used, a course that is previewing or deploying, one an assistant has open) keep their own words and their OK.",
     "title": "shared-rules.json problemMessages, couldNotRename, whatever the cause: the name the sidebar still shows.",
     "words": "Under the title, and never a word for what the course is (course, club). anotherChange: two paragraphs, undo.wording.refusedForAnotherChange.renameCourse, or renameCourseWhenTheListIsBusy when the course of the other change cannot be told, then its waitAMoment. The other four are one paragraph each: diskFull is shared-rules.json undo.savesOfSeveralPages.aFullDisk.sentences; anyOther is backups.stoppedByTheBackup.wording.anyOther; locked and inUse are below. The system's own message is never shown.",
     "wording": {
@@ -4806,13 +4806,13 @@
       "tryAgainButton": "Try Again"
     },
     "fill": "{FOLDER} is the course's own folder, by the name it still has.",
-    "whichIsSaid": "Told by the system's error and by the folder as it now is, never by the error's words: anotherChange when the step was refused for another change; diskFull when the disk is full, wherever it filled, at the folder or at the Undo list; locked, on a Mac, when the course's folder is locked in the Finder; inUse, on Windows, when another program holds the folder or something in it; anyOther for everything else, a folder that cannot be read included. Plantoir never unlocks the folder.",
+    "whichIsSaid": "Told by the system's error and by the folder as it now is, never by the error's words: anotherChange when the step was refused for another change; diskFull when the disk is full, wherever it filled, at the folder or at the Undo list; locked, on a Mac, when the course's folder is locked in the Finder; inUse, on Windows, when another program holds the folder or something in it; anyOther for everything else that stops the step, a folder that cannot be read included. Plantoir never unlocks the folder.",
     "buttons": {
       "mac": ["cancelButton", "tryAgainButton"],
       "windows": ["tryAgainButton", "cancelButton"],
       "default": "tryAgainButton"
     },
-    "tryAgain": "Renames with the name that was typed, from the start, so whatever can stand in a rename's way is looked at again; the teacher does not type it again. Stopped again, it says what is true then.",
+    "tryAgain": "Renames with the name that was typed, from the start, so whatever can stand in a rename's way is looked at again; the teacher does not type it again. Refused at the click, before there was a name to type, it asks for the rename again as the command does. Stopped again, it says what is true then.",
     "cancel": "Cancel, or Escape: the course keeps its old name, and nothing was changed.",
     "casesNote": "`course` is the title's name and the folder's. `under` is each paragraph under the title. A case with a `platform` is that platform's alone.",
     "cases": [
