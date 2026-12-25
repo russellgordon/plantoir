@@ -463,6 +463,19 @@ class WorkspaceModel {
     /// on the picker, or as an alert when the window keeps a folder.
     var folderNotOpened: FolderNotOpened?
 
+    /// A command stopped because the working folder is away, for the
+    /// window's alert (#1068, ruling 225.5: `whenTheFolderIsThere`).
+    var commandStoppedByTheFolder: StoppedChange?
+
+    /// The command itself, which Try Again goes on with.
+    @ObservationIgnored var commandWaitingForTheFolder: (@MainActor () -> Void)?
+
+    /// Try Again was chosen, and the command has not gone on yet.
+    @ObservationIgnored var goesOnWhenTheMessageHasClosed: Bool = false
+
+    /// Asks the disk whether a folder is away. A test hands in its own.
+    @ObservationIgnored var lookForTheFolder: (String) -> FolderThatIsAway? = FolderThatIsAway.look(atPath:)
+
     /// The one alert about the space backups use, waiting for this window
     /// (#1063, `BackupSpaceAlert`).
     var backupSpaceNotice: BackupSpaceNotice?
@@ -1403,6 +1416,9 @@ class WorkspaceModel {
         /// folder that could NOT be opened: one that can goes through
         /// `chooseWorkspace` and writes "working folder opened".
         case openRecent = "a folder chosen from Open Recent"
+        /// A command chosen in a window whose folder is away (#1068, ruling
+        /// 225.5). Only ever written for a folder that could NOT be opened.
+        case command = "a command that needs it"
     }
 
     /// Reopens a folder remembered from last time — THE route by which a
@@ -2473,6 +2489,7 @@ class WorkspaceModel {
         if readingIsOwed || workspaceIsUnrecognized || workspaceCanBeInitialized {
             reloadCourses(keepingUnsavedEdits: true)
         }
+        goOnWithTheStoppedCommand()
     }
 
     /// Whether this window's folder is still getting ready (#476): its tools

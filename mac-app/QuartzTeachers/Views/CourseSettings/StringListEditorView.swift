@@ -132,6 +132,12 @@ struct StringListEditorView: View {
     /// rename moves a folder on it, so every way to Rename… waits for it.
     var folderIsAway: Bool = false
 
+    /// Begins a Rename… only when the working folder is there (#1068, ruling
+    /// 225.5). Given with `onRename`.
+    var whenTheFolderIsThere: (_ command: @escaping @MainActor () -> Void) -> Void = { command in
+        command()
+    }
+
     /// The answer to the alert a rename that could not finish shows (#899):
     /// the sentence the sheet shows when Put It Back fails too, nil
     /// otherwise.
@@ -339,7 +345,9 @@ struct StringListEditorView: View {
             if let item = ListTableMetrics.contextMenuTarget(forRowIDs: rowIDs, in: rows, isEnabled: isEnabled) {
                 if canBeginRename {
                     Button("Rename…") {
-                        beginRename(of: item)
+                        whenTheFolderIsThere {
+                            beginRename(of: item)
+                        }
                     }
                 }
                 // Left out with its divider for what the course needs, while
@@ -395,7 +403,9 @@ struct StringListEditorView: View {
             // cannot rename.
             if onRename != nil {
                 Button("Rename \(item)", systemImage: "pencil") {
-                    beginRename(of: item)
+                    whenTheFolderIsThere {
+                        beginRename(of: item)
+                    }
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)

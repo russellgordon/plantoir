@@ -247,7 +247,9 @@ struct ProblemsTableView: View {
             if tableRow.state == .current, tableRow.row.fixable, !course.isKeptForReference,
                let title = SiteHealthRepair.buttonTitle(for: [finding(for: tableRow.row)]) {
                 Button(title) {
-                    repair(finding(for: tableRow.row))
+                    workspace.whenTheFolderIsThere {
+                        repair(finding(for: tableRow.row))
+                    }
                 }
                 .controlSize(.small)
                 .disabled(workspace.folderIsAway)
@@ -269,6 +271,9 @@ struct ProblemsTableView: View {
     /// message, after the refusal Revise With ▸ makes at the click; and, once
     /// it has opened, says so on the trail.
     func fix(with assistant: FixWithAssistant.Assistant) {
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { fix(with: assistant) }) {
+            return
+        }
         let item: CourseActivity.ReviseItem = CourseActivity.reviseItem(for: assistant)
         if let refusal = workspace.reviseRefusal(item: item, courseCode: course.code, sectionNumber: nil) {
             reviseRefusal = refusal

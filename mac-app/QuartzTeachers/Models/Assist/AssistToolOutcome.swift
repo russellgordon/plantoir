@@ -102,10 +102,23 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// sheet says this over its answer. An assistant reads it in its answer.
     var anotherProgramChanged: AnotherProgramChangedAPage?
 
+    /// The working folder was away, so nothing was read or changed. Only for
+    /// the menu's own functions (`SectionVerbs`), never an assistant's answer
+    /// (#1068, ruling 225.5).
+    var folderAway: FolderThatIsAway?
+
     /// True when the section's window has already shown `summary` in its own
     /// alert, so the Section menu shows no sheet with the same words
     /// (#1033). The assistant's window says the summary either way.
     let isShownInTheWindow: Bool
+
+    // MARK: - Computed properties
+
+    /// Whether what stopped the change has a message of its own, which stays.
+    var saysWhatStoppedIt: Bool {
+        return saveStopped != nil || backupStopped != nil || leftPartWay != nil || rollOverStoppedAt != nil
+            || anotherProgramChanged != nil || isShownInTheWindow
+    }
 
     // MARK: - Initializer
 
@@ -140,6 +153,13 @@ struct AssistToolOutcome: Sendable, Equatable {
     }
 
     // MARK: - Functions
+
+    /// The working folder is away: nothing was done.
+    static func stopped(by away: FolderThatIsAway) -> AssistToolOutcome {
+        var outcome: AssistToolOutcome = AssistToolOutcome(summary: "", detail: "", shouldContinue: false)
+        outcome.folderAway = away
+        return outcome
+    }
 
     /// The same outcome of a write, saying as well what another program did
     /// to its page: in the menu's alert, or in an assistant's answer.

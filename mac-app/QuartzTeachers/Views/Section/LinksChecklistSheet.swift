@@ -116,6 +116,15 @@ final class LinksChecklistSheetModel: Identifiable {
         return course.configuration.classNoun
     }
 
+    /// Whether it opens on a sentence instead of a list, which a folder that
+    /// has just gone would make it do (#1068).
+    var hasNothingToList: Bool {
+        if case .problem = stage {
+            return true
+        }
+        return false
+    }
+
     var title: String {
         return LinksChecklistWording.sheetTitle(course: course.displayCode, section: String(sectionNumber))
     }
@@ -389,6 +398,11 @@ final class LinksChecklistSheetModel: Identifiable {
         case .published(let outcome):
             stage = .done(outcome)
         case .refused(let sentence):
+            if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
+                stage = .choosing
+                stoppedChange = StoppedChange.theFolderIsAway(away)
+                return
+            }
             stage = .problem(sentence)
         case .saveStopped(let stopped):
             stage = .saveStopped(stopped)

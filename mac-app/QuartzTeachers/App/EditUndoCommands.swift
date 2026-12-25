@@ -681,6 +681,15 @@ final class EditUndoCommandsModel {
         if direction == .backward {
             judged = menuState.judged.undo
         }
+        // The list is in the working folder, which may have been moved or
+        // unplugged since the item was judged (#1068, ruling 225.5).
+        if let chosenIn, chosenIn.stopsBecauseTheFolderIsAway(goingOnWith: {
+            Task { @MainActor in
+                await self.choose(direction)
+            }
+        }) {
+            return
+        }
         let result: EditUndoForTheWindow = await moveTheJudgedStep(
             direction, judged: judged, journal: journal, judgedFolderPath: judgedFolderPath, title: chosen.title, chosenIn: chosenIn
         )

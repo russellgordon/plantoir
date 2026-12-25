@@ -106,9 +106,15 @@ extension SectionDetailView {
     }
 
     /// Section ▸ Publish Pages… and the rest: what each one opens or does.
+    ///
+    /// Not while the working folder is away (#1068, ruling 225.5): the window
+    /// says so, and Try Again comes back here.
     func performVerb(_ item: SubjectMenuRules.Item, afterTheDates: Bool = false) {
         if !verbMayRunNow(item, afterTheDates: afterTheDates) {
             NSSound.beep()
+            return
+        }
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
             return
         }
         guard let verbs = workspace.sectionVerbs() else {
@@ -116,10 +122,16 @@ extension SectionDetailView {
         }
         switch item {
         case .publishPages, .hidePages:
-            verbSheet = SectionVerbSheetModel.choosingPages(
+            let model: SectionVerbSheetModel = SectionVerbSheetModel.choosingPages(
                 publishing: item == .publishPages, course: course, sectionNumber: sectionNumber,
                 workspaceURL: workspace.workspaceURL
             )
+            // No page to list, from a folder that has just gone, is not a
+            // section with none.
+            if model.pageRows.isEmpty && workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+                return
+            }
+            verbSheet = model
         case .publishClassForADate:
             let model: SectionVerbSheetModel = SectionVerbSheetModel(
                 kind: .publishClass, course: course, sectionNumber: sectionNumber,
@@ -263,6 +275,13 @@ extension SectionDetailView {
                 call, item: item, courseCode: course.code, sectionNumber: sectionNumber
             )
             refreshEditedMarker()
+            if let away = outcome.folderAway {
+                if working != nil && verbSheet?.id == working?.id {
+                    verbSheet = nil
+                }
+                workspace.say(away, goingOnWith: { performVerb(item) })
+                return
+            }
             if SectionDetailView.theTeacherHasSeenTheAnswer(
                 outcome, item: item, courseCode: course.code, sectionNumber: sectionNumber
             ) {
@@ -482,6 +501,11 @@ extension SectionDetailView {
     func tryAgain(_ model: SectionVerbSheetModel) {
         let theSaveStopped: Bool = model.saveStopped != nil
         model.letGoOfTheStop()
+        if model.kind == .laterClassesAtDeploy {
+            // The folder was away when the unticked classes were to be hidden.
+            answerAtDeploy(model)
+            return
+        }
         if model.hasNoPlanToTryAgain {
             goAhead(model, isTryingAgain: theSaveStopped)
             return
@@ -785,6 +809,12 @@ extension SectionDetailView {
             )
             verbs.toolRunner.previewFollowsAChange = true
             refreshEditedMarker()
+            if outcome.folderAway != nil {
+                // Nothing was hidden, and an empty folder shows no class: it
+                // must not read as every unticked class hidden (#1068).
+                model.show(finished: outcome)
+                return
+            }
             var stillShowing: Bool = outcome.leftPartWay != nil
             for page in ClassesDatedLater.flagged(forSection: sectionNumber, in: course, today: CalendarDay.today())
             where places.contains(page.place) {

@@ -875,7 +875,9 @@ struct SectionDetailView: View {
                         // for reference it re-locks the pages and shows the note
                         // the first time, as the row and the menu bar do.
                         // #518: the page the preview shows, while it shows one.
-                        workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: true)
+                        workspace.whenTheFolderIsThere {
+                            workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: true)
+                        }
                     }
                     .disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)
                     .help("Edit this section's pages in Obsidian")
@@ -2587,6 +2589,9 @@ struct SectionDetailView: View {
     /// The Deploy button. The work itself is `deployAndWait()`, so the
     /// assistant can press the same button and be told how it went.
     func startDeploy() {
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { startDeploy() }) {
+            return
+        }
         Task {
             // Classes dated after the next class (#475): asked AFTER the
             // deploy's own refusals — a refusal never follows a change — and

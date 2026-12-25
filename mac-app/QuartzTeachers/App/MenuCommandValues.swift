@@ -175,9 +175,15 @@ enum MenuRoute {
         return false
     }
 
+    /// The items that never ask whether the folder is there: those that need
+    /// none, and Back Up Now, whose own message is true
+    /// (`aCommandWhileTheFolderIsAway.keepTheirOwn`; Preview is among the first).
+    static let askNoDoor: Set<SubjectMenuRules.Item> = SubjectMenuRules.needNoFolder.union([.backUpNow])
+
     /// Runs `item` in `window`, unless a sheet or modal window is up, or the
-    /// item needs a folder whose drive is not connected.
-    static func run(_ item: SubjectMenuRules.Item, in window: NSWindow?, action: () -> Void) {
+    /// item needs a folder whose drive is not connected. An item that needs
+    /// the folder begins only when it is there (#1068, ruling 225.5).
+    static func run(_ item: SubjectMenuRules.Item, in window: NSWindow?, action: @escaping @MainActor () -> Void) {
         if !windowIsFree(window) || waitsForTheDrive(item, in: window) {
             NSSound.beep()
             return
@@ -185,6 +191,12 @@ enum MenuRoute {
         if let interceptForTests {
             interceptForTests(item)
             return
+        }
+        if !askNoDoor.contains(item), let window {
+            for model in WorkspaceModel.windowModels where model.window === window {
+                model.whenTheFolderIsThere(action)
+                return
+            }
         }
         action()
     }
