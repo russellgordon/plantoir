@@ -427,6 +427,29 @@ A browser refuses a module that is not sent as JavaScript, and a school's own
 web server may not know `.mjs` (07, "A school's own web server"), which would
 show every diagram as its text and report nothing.
 
+### `/opt/vendor/vega` (#1093, v2.0.0)
+
+Vega **6.4.4** and Vega-Lite **6.5.0** (both BSD-3-Clause), what draws a page's
+statistical plots **while the site is made**: `vega.min.js` (528,249 bytes),
+`vega-lite.min.js` (257,954 bytes), `LICENSE-vega` and `LICENSE-vega-lite`. Each
+is fetched from the npm registry by exact version and checked against its
+tarball's SHA-256. The folder is **never copied into a site**, so it is not in
+`page_features.GATED_ASSETS`: a site is sent the finished SVG.
+
+`support/figures/plot-engine.mjs` loads the two files in a bare script context
+(no `require`, no `process`, no `fetch`). It hashes the bytes it is about to run
+and refuses a file that is not the pinned one. Vega's own data loader is
+replaced by one that refuses every address, and a description that asked for
+one is an error: Vega alone only warns, and draws the empty axes.
+`plot-engine-smoke.mjs` beside it draws one small fixed plot and prints one
+line. verify.sh runs it inside the image with `--network none`, and Windows'
+`fetch-runtime.ps1` with the runtime's own node.
+
+**Rejected:** the npm packages (62 packages for Vega, 80 with Vega-Lite, 23 MB):
+the two minified files need nothing else. A canvas package, which Vega would
+use to measure text: it is native code for each platform, so without it text is
+measured by estimate.
+
 ### `/opt/vendor/function-plot` and `/opt/vendor/tikz-engine` (#485 E1, v1.7.0)
 
 Two more engines for the same folder, both for figures a teacher writes as
@@ -1168,7 +1191,7 @@ re-fetch, is in
 
 ### Known vulnerabilities in the image's npm packages (#667, v1.9.0)
 
-The image carries five JavaScript trees. `verify.sh` audits all five against
+The image carries eight JavaScript trees. `verify.sh` audits all eight against
 npm's advisory database at every run, inside the image and with the image's
 own npm. `scripts/npm_audit.py` then compares the result with an accepted
 list kept as authored text in `contracts/toolchain.json` → `npmAudit`. The
@@ -1189,15 +1212,18 @@ lockfile, so each tree needs one:
 | `pagedjs` | `/opt/vendor/pagedjs/paged.min.js` | built from the pin's version in an empty project | 18 |
 | `function-plot` | `/opt/vendor/function-plot/function-plot.js` | built from the pin's version | 28 |
 | `mermaid` (#566) | `/opt/vendor/mermaid/mermaid.min.js` | built from the pin's version | |
+| `vega` (#1093) | `/opt/vendor/vega/vega.min.js` | built from the pin's version | 62 |
+| `vega-lite` (#1093) | `/opt/vendor/vega/vega-lite.min.js` | built from the pin's version; npm adds the `vega` it asks for | 80 |
 
-**The limit on the last three.** They are prebuilt files. A lockfile built from
+**The limit on the last five.** They are prebuilt files. A lockfile built from
 the pin resolves the package's declared dependencies as they are TODAY. The
 file, though, bundles whatever those dependencies were when it was published.
-So an advisory against `pagedjs@0.4.3`, `function-plot@1.25.4` or
-`mermaid@11.4.0` themselves
+So an advisory against `pagedjs@0.4.3`, `function-plot@1.25.4`,
+`mermaid@11.4.0`, `vega@6.4.4` or `vega-lite@6.5.0` themselves
 is caught exactly, and their bundled dependencies only approximately. That is
-still worth doing: these are the three trees whose code runs in a student's
-browser. The versions passed in (`wrangler`, `pagedjs`, `functionPlot`, `mermaid`) are
+still worth doing: the first three are the trees whose code runs in a student's
+browser. The versions passed in (`wrangler`, `pagedjs`, `functionPlot`, `mermaid`,
+`vega`, `vegaLite`) are
 read from the pins, never retyped.
 
 **Not audited, and why.** GeoGebra's applet is a bundle with no npm tree.

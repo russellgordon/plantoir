@@ -577,7 +577,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    **On Windows, the same audit over the runtime** (#685): run
    `.\windows-app\audit-runtime.ps1` from the repository root, against the
    runtime the installer will carry (`-Runtime <folder>` for another one).
-   It audits the same six trees with the runtime's own npm and compares
+   It audits the same eight trees with the runtime's own npm and compares
    them through the same `scripts/npm_audit.py` and the same accepted list:
    exit 0 clean, 1 a blocking advisory or a tree not audited, 2 SKIPPED
    (offline — run it again with the network). It is opt-in and in no

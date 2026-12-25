@@ -962,6 +962,16 @@ else
   cat /tmp/verify_mermaid_assets_test.log
 fi
 
+# The engine that draws statistical plots (#1093): Vega and Vega-Lite pinned the
+# same in both recipes, a changed byte refused, nothing outside read. The real
+# two files run inside the image, in section 4. Stdlib only.
+if (cd scripts && python3 "$(ran_by_name test_plot_engine.py)") >/tmp/verify_plot_engine_test.log 2>&1; then
+  pass "statistical plots: Vega and Vega-Lite pinned the same for both platforms, a file that is not the pinned one refused, nothing outside the plot read (scripts/test_plot_engine.py, #1093)"
+else
+  fail "statistical plots: Vega and Vega-Lite pinned the same for both platforms, a file that is not the pinned one refused, nothing outside the plot read (scripts/test_plot_engine.py, #1093)"
+  cat /tmp/verify_plot_engine_test.log
+fi
+
 # KaTeX served by the site itself (#494): the copy from Quartz's own package
 # and the latex.ts patch that links it; and (#455) the edits that wire
 # Plantoir's additions into a section's Quartz copy. Stdlib only.
@@ -2703,6 +2713,17 @@ if [[ -z "$FIGURE_ENGINE_PROBLEMS" ]]; then
 else
   fail "The image's figure engines do not match contracts/toolchain.json: $FIGURE_ENGINE_PROBLEMS"
 fi
+# The engine that draws statistical plots (#1093), run as a build runs it: the
+# image's own Node, no network at all, the two files checked against their pins
+# as they load, one small fixed plot turned into SVG. And both licences.
+PLOT_ENGINE_SAID="$(docker run --rm --network none "$DEV_TEST_IMAGE" \
+  node /opt/support/figures/plot-engine-smoke.mjs --engine /opt/vendor/vega --toolchain /opt/contracts/toolchain.json 2>&1)" || true
+PLOT_ENGINE_LICENCES="$(docker run --rm "$DEV_TEST_IMAGE" sh -c 'grep -l "Interactive Data Lab" /opt/vendor/vega/LICENSE-vega /opt/vendor/vega/LICENSE-vega-lite' 2>/dev/null | wc -l | tr -d ' ')"
+if [[ "$PLOT_ENGINE_SAID" == "OK: "* && "$PLOT_ENGINE_LICENCES" == "2" ]]; then
+  pass "The image carries Vega and Vega-Lite at /opt/vendor/vega, the pinned bytes, with their licences, and draws a plot with no network (#1093)"
+else
+  fail "The image's plot engine did not draw, or a licence is missing ($PLOT_ENGINE_LICENCES of 2) (#1093): $PLOT_ENGINE_SAID"
+fi
 # Runnable code's engine (#455) and the site's own KaTeX (#494), by their
 # pins: exactly the five Pyodide files, each matching, with the README that
 # names the licence; and Quartz's katex at the pinned version, with the three
@@ -3066,7 +3087,8 @@ fi
 # that is accepted at a lower severity than it has now, FAILS. quartz and
 # tikz-engine have lockfiles; wrangler is a global install with none, so one is
 # built next to a copy of the installed tree (no network needed); pagedjs,
-# function-plot and mermaid are prebuilt files, so a lockfile is built from their pins.
+# function-plot, mermaid, vega and vega-lite are prebuilt files, so a lockfile is
+# built from their pins.
 # Only npm's STDOUT is read - offline npm prints its JSON there, an `npm error`
 # line on stderr, and exits 1 either way. The registry not answering is a SKIP
 # that says no tree counts as audited until every tree can be, never a pass; output that is not JSON, or a
@@ -3108,10 +3130,16 @@ if synthesise /tmp/a/f function-plot "$3"; then (cd /tmp/a/f && audit_here); els
 echo "=====TREE mermaid"
 mkdir -p /tmp/a/m
 if synthesise /tmp/a/m mermaid "$4"; then (cd /tmp/a/m && audit_here); else step_failed /tmp/a/m; fi
+echo "=====TREE vega"
+mkdir -p /tmp/a/v
+if synthesise /tmp/a/v vega "$5"; then (cd /tmp/a/v && audit_here); else step_failed /tmp/a/v; fi
+echo "=====TREE vega-lite"
+mkdir -p /tmp/a/vl
+if synthesise /tmp/a/vl vega-lite "$6"; then (cd /tmp/a/vl && audit_here); else step_failed /tmp/a/vl; fi
 """
 run = subprocess.run(["docker", "run", "--rm", sys.argv[1], "sh", "-c", inside, "sh",
                       pins["wrangler"]["value"], pins["pagedjs"]["value"], pins["functionPlot"]["value"],
-                      pins["mermaid"]["value"]],
+                      pins["mermaid"]["value"], pins["vega"]["value"], pins["vegaLite"]["value"]],
                      capture_output=True, text=True)
 out = Path("/tmp/verify_npm_audit")
 shutil.rmtree(out, ignore_errors=True)

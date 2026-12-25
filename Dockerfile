@@ -300,6 +300,27 @@ RUN curl -fsSL -o /tmp/mermaid.tgz https://registry.npmjs.org/mermaid/-/mermaid-
  && cp /tmp/mermaid/package/dist/mermaid.min.js /tmp/mermaid/package/LICENSE /opt/vendor/mermaid/ \
  && rm -rf /tmp/mermaid /tmp/mermaid.tgz
 
+# Vega 6.4.4 and Vega-Lite 6.5.0 (#1093): what draws a page's statistical plots
+# while the site is made, so a student's browser is sent a finished drawing and
+# never the engine. One minified file of each (786,203 bytes together), not the
+# npm packages with everything under them (23 MB): the two files need nothing
+# else, no browser and no canvas. Fetched by exact version and checked against
+# each tarball's SHA-256; contracts/toolchain.json -> pins -> vega and vegaLite
+# carry the why. NEVER copied into a site. BSD-3-Clause, each licence beside the
+# files under its own name. Late, its own layer, as Mermaid's is.
+RUN curl -fsSL -o /tmp/vega.tgz https://registry.npmjs.org/vega/-/vega-6.4.4.tgz \
+ && echo "bbe28283fb69db5380f45d6273570ae1ebfaf4fd6a792213743151697b53d62e  /tmp/vega.tgz" | sha256sum -c - \
+ && curl -fsSL -o /tmp/vega-lite.tgz https://registry.npmjs.org/vega-lite/-/vega-lite-6.5.0.tgz \
+ && echo "811230a6bfd2cdbfc359d0c38f624a90df86657b7f251b67be88bcc4eee32b7f  /tmp/vega-lite.tgz" | sha256sum -c - \
+ && mkdir -p /tmp/vega /tmp/vega-lite /opt/vendor/vega \
+ && tar -xzf /tmp/vega.tgz -C /tmp/vega package/build/vega.min.js package/LICENSE \
+ && tar -xzf /tmp/vega-lite.tgz -C /tmp/vega-lite package/build/vega-lite.min.js package/LICENSE \
+ && cp /tmp/vega/package/build/vega.min.js /opt/vendor/vega/vega.min.js \
+ && cp /tmp/vega/package/LICENSE /opt/vendor/vega/LICENSE-vega \
+ && cp /tmp/vega-lite/package/build/vega-lite.min.js /opt/vendor/vega/vega-lite.min.js \
+ && cp /tmp/vega-lite/package/LICENSE /opt/vendor/vega/LICENSE-vega-lite \
+ && rm -rf /tmp/vega /tmp/vega-lite /tmp/vega.tgz /tmp/vega-lite.tgz
+
 # Cloudflare's own deploy CLI, used by deploy.py for the Pages destination,
 # PINNED EXACTLY at the newest 4.x on 2026-10-31 (#699): the exact pin keeps
 # the image reproducible and stops an upstream CLI change from breaking

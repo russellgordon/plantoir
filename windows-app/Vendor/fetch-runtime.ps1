@@ -22,7 +22,9 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         asks for them (#496, #503, #568): pagedjs\ (Paged.js
                         0.4.3, and Latin Modern in pagedjs\fonts\),
                         function-plot\ (function-plot 1.25.4), mermaid\
-                        (Mermaid 11.4.0, for diagrams, #566), pyodide\
+                        (Mermaid 11.4.0, for diagrams, #566), vega\ (Vega
+                        6.4.4 and Vega-Lite 6.5.0, which draw statistical
+                        plots at build time only, #1093), pyodide\
                         (Pyodide 314.0.7's five runtime files, for runnable
                         Python), tikz-engine\ (node-tikzjax 1.0.5 and its
                         locked dependencies, run at build time only) and
@@ -109,6 +111,8 @@ $PagedjsVersion      = "0.4.3"
 $LatinModernVersion  = "2.005-1"
 $FunctionPlotVersion = "1.25.4"
 $MermaidVersion      = "11.4.0"
+$VegaVersion         = "6.4.4"
+$VegaLiteVersion     = "6.5.0"
 $NodeTikzjaxVersion  = "1.0.5"
 # The SHA-256 of support\figures\package-lock.json, read with LF line endings
 # (Git may check it out with CR LF): the engine's version stays 1.0.5 when only
@@ -131,6 +135,8 @@ $LatinModernUrl  = "https://deb.debian.org/debian/pool/main/l/lmodern/fonts-lmod
 $LatinModernSnapshotUrl = "https://snapshot.debian.org/archive/debian/20230101T000000Z/pool/main/l/lmodern/fonts-lmodern_2.005-1_all.deb"
 $FunctionPlotUrl = "https://registry.npmjs.org/function-plot/-/function-plot-1.25.4.tgz"
 $MermaidUrl      = "https://registry.npmjs.org/mermaid/-/mermaid-11.4.0.tgz"
+$VegaUrl         = "https://registry.npmjs.org/vega/-/vega-6.4.4.tgz"
+$VegaLiteUrl     = "https://registry.npmjs.org/vega-lite/-/vega-lite-6.5.0.tgz"
 $NodeTikzjaxSpec = "node-tikzjax@1.0.5"
 $PyodideUrl      = "https://github.com/pyodide/pyodide/releases/download/314.0.7/pyodide-core-314.0.7.tar.bz2"
 # GeoGebra's own host first, then plantoir.app's mirror of the SAME zip
@@ -144,6 +150,8 @@ foreach ($pair in @(
         @($LatinModernSnapshotUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
         @($FunctionPlotUrl, "function-plot-$FunctionPlotVersion.tgz"),
         @($MermaidUrl, "mermaid-$MermaidVersion.tgz"),
+        @($VegaUrl, "vega-$VegaVersion.tgz"),
+        @($VegaLiteUrl, "vega-lite-$VegaLiteVersion.tgz"),
         @($NodeTikzjaxSpec, "node-tikzjax@$NodeTikzjaxVersion"),
         @($PyodideUrl, "$PyodideVersion/pyodide-core-$PyodideVersion.tar.bz2"),
         @($GeogebraUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"),
@@ -258,6 +266,10 @@ $FunctionPlotTgzSha256 = "33974ca53165365f585601f3e304e882107b44aa8a360d0b2b089a
 $FunctionPlotJsSha256  = "4e3cc6d8015e517b0356178bc6409405db2b31385ac655b657aaad7120b802d1"
 $MermaidTgzSha256      = "26f7d5d5498cd889b32f911349b3772d517d99cb7c021f6a9cadca0d19f20e12"
 $MermaidJsSha256       = "1bca2e3c09f0e33ccc6e701e9c79d5cfa87d5e929b35d3a4aea4e1ec069dc87b"
+$VegaTgzSha256         = "bbe28283fb69db5380f45d6273570ae1ebfaf4fd6a792213743151697b53d62e"
+$VegaJsSha256          = "6ab760065de58bd8f906202f791679778a758ba20c76de15fbaf7720e08dea4c"
+$VegaLiteTgzSha256     = "811230a6bfd2cdbfc359d0c38f624a90df86657b7f251b67be88bcc4eee32b7f"
+$VegaLiteJsSha256      = "83e215e84e308ee8688fa6503ba0f1cf8a3c05c0d61df2841a0b92bf86809e00"
 $LatinModernFiles = [ordered]@{
     "lmroman10-regular.otf"    = "1aa18cfefa58132c52ce5de70db1fd1154201c19cd2b2cdaffba4906a33e6852"
     "lmroman10-bold.otf"       = "102fe06c430a8b681b2bf6876b7cd967ae4d47b4b6b41d915eb7913b726d9fb1"
@@ -313,6 +325,8 @@ $VendorPins = [ordered]@{
     latinModern  = $LatinModernVersion
     functionPlot = $FunctionPlotVersion
     mermaid      = $MermaidVersion
+    vega         = $VegaVersion
+    vegaLite     = $VegaLiteVersion
     nodeTikzjax  = $NodeTikzjaxVersion
     tikzLockfile = $TikzLockfileSha256
     pyodide      = $PyodideVersion
@@ -937,6 +951,35 @@ if missing:
     Copy-Item (Join-Path $mermaidTmp "package\LICENSE") $mermaidDir
     Assert-Sha256 (Join-Path $mermaidDir "mermaid.min.js") $MermaidJsSha256 2571838
     Write-Host "Mermaid $MermaidVersion in place." -ForegroundColor Green
+
+    # Vega 6.4.4 and Vega-Lite 6.5.0 (#1093): what draws statistical plots while
+    # a site is made. One file of each and its licence, as the Dockerfile takes
+    # them, in one folder; never copied into a site. Then one small plot is
+    # drawn with the runtime's own node, which checks both files against
+    # contracts\toolchain.json as it loads them.
+    $vegaDir = Join-Path $VendorOut "vega"
+    New-Item -ItemType Directory -Force $vegaDir | Out-Null
+    $vegaTgz = Join-Path $Temp "vega.tgz"
+    Fetch $VegaUrl $vegaTgz $VegaTgzSha256
+    $vegaTmp = Join-Path $Temp "vega"
+    New-Item -ItemType Directory -Force $vegaTmp | Out-Null
+    & $Tar -xzf $vegaTgz -C $vegaTmp package/build/vega.min.js package/LICENSE
+    if ($LASTEXITCODE -ne 0) { throw "Unpacking Vega failed" }
+    Copy-Item (Join-Path $vegaTmp "package\build\vega.min.js") $vegaDir
+    Copy-Item (Join-Path $vegaTmp "package\LICENSE") (Join-Path $vegaDir "LICENSE-vega")
+    Assert-Sha256 (Join-Path $vegaDir "vega.min.js") $VegaJsSha256 528249
+    $vegaLiteTgz = Join-Path $Temp "vega-lite.tgz"
+    Fetch $VegaLiteUrl $vegaLiteTgz $VegaLiteTgzSha256
+    $vegaLiteTmp = Join-Path $Temp "vega-lite"
+    New-Item -ItemType Directory -Force $vegaLiteTmp | Out-Null
+    & $Tar -xzf $vegaLiteTgz -C $vegaLiteTmp package/build/vega-lite.min.js package/LICENSE
+    if ($LASTEXITCODE -ne 0) { throw "Unpacking Vega-Lite failed" }
+    Copy-Item (Join-Path $vegaLiteTmp "package\build\vega-lite.min.js") $vegaDir
+    Copy-Item (Join-Path $vegaLiteTmp "package\LICENSE") (Join-Path $vegaDir "LICENSE-vega-lite")
+    Assert-Sha256 (Join-Path $vegaDir "vega-lite.min.js") $VegaLiteJsSha256 257954
+    & "$nodeDir\node.exe" (Join-Path $RepoRoot "support\figures\plot-engine-smoke.mjs") --engine $vegaDir --toolchain (Join-Path $RepoRoot "contracts\toolchain.json")
+    if ($LASTEXITCODE -ne 0) { throw "Vega and Vega-Lite did not draw with the runtime's node (the line above says why)" }
+    Write-Host "Vega $VegaVersion and Vega-Lite $VegaLiteVersion in place." -ForegroundColor Green
 
     # Pyodide 314.0.7 (#455, #568): runs a page's ```python run blocks in the
     # student's browser. Five files of the core tarball are kept - pyodide.mjs

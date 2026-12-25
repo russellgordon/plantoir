@@ -16,7 +16,7 @@ lockfile, output that is not JSON). Exit 2: SKIPPED, the advisory database
 did not answer - and then no tree counts as audited until every tree can be,
 never a pass.
 
-The six trees, as npmAudit.trees[].windowsRuntime names them:
+The eight trees, as npmAudit.trees[].windowsRuntime names them:
   quartz, tikz-engine   their own lockfiles, `npm audit --package-lock-only`.
   wrangler              the lockfile npm wrote beside its prefix install
                         (runtime\wrangler\package-lock.json). NOT verify.sh's
@@ -30,7 +30,7 @@ The six trees, as npmAudit.trees[].windowsRuntime names them:
                         never installed. The prefix's own lockfile names
                         exactly what is installed; `npm ls --all` is run first
                         and must agree, or the tree FAILS.
-  pagedjs, function-plot, mermaid
+  pagedjs, function-plot, mermaid, vega, vega-lite
                         prebuilt files, so a lockfile is built from the
                         pins in an empty project (`npm install
                         --package-lock-only --ignore-scripts`, needs the
@@ -136,6 +136,8 @@ else:
 outputs["pagedjs"] = synthesise(work / "pagedjs", "pagedjs", pins["pagedjs"]["value"])
 outputs["function-plot"] = synthesise(work / "function-plot", "function-plot", pins["functionPlot"]["value"])
 outputs["mermaid"] = synthesise(work / "mermaid", "mermaid", pins["mermaid"]["value"])
+outputs["vega"] = synthesise(work / "vega", "vega", pins["vega"]["value"])
+outputs["vega-lite"] = synthesise(work / "vega-lite", "vega-lite", pins["vegaLite"]["value"])
 
 audits = {}
 for tree, text in outputs.items():

@@ -150,7 +150,7 @@ public class ToolchainContractTests
         var doc = ContractLoader.LoadJson("toolchain.json");
         string recipe = File.ReadAllText(
             Path.Combine(RepoRoot, "windows-app", "Vendor", "fetch-runtime.ps1"));
-        var vendorPins = new[] { "pagedjs", "latinModern", "functionPlot", "mermaid", "nodeTikzjax", "pyodide", "geogebra" };
+        var vendorPins = new[] { "pagedjs", "latinModern", "functionPlot", "mermaid", "vega", "vegaLite", "nodeTikzjax", "pyodide", "geogebra" };
 
         foreach (string name in vendorPins)
         {

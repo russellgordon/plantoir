@@ -49,7 +49,7 @@ SEVERITY_ORDER = ["info", "low", "moderate", "high", "critical"]
 AUDIT_REQUEST_FAILED = re.compile(r"^request to \S+/-/npm/v1/security/\S+ failed")
 
 # What the lockfile step prints for a tree whose lockfile is built from its pin
-# (pagedjs, function-plot, mermaid) when the registry cannot be reached: "npm error code
+# (pagedjs, function-plot, mermaid, vega, vega-lite) when the registry cannot be reached: "npm error code
 # EAI_AGAIN" with --network none.
 NETWORK_ERROR = re.compile(r"\b(EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b")
 
@@ -107,7 +107,8 @@ def audit_state(audit: dict | None, entry: dict) -> tuple[str, str]:
 
     audited      metadata.vulnerabilities is there
     unreachable  the audit request failed, or a pin's lockfile could not be
-                 built for a network reason (pagedjs, function-plot, mermaid only)
+                 built for a network reason (pagedjs, function-plot, mermaid, vega and
+                 vega-lite only)
     failed       anything else: not JSON, no lockfile (ENOLOCK - the IMAGE
                  changed), or a shape this does not know. Never a skip, so a
                  half-audit cannot read as "offline"."""
