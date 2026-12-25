@@ -528,7 +528,9 @@ final class DeployOffersTryAgainTests: XCTestCase {
         close(theOtherChange)
         XCTAssertNotNil(asking.model.saveStopped, "the other change did not stop the hide")
 
-        await asking.hide(isTryingAgain: true)
+        try press("\r", code: 36, in: try await alert(over: shown, "the other change"))
+        let isHiddenNow: Bool = await until(shown) { return asking.tries == 2 }
+        XCTAssertTrue(isHiddenNow, "Return did not try again")
         let first: NSWindow = try await alert(over: shown, "the front page")
         XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Cancel": "\u{1b}", "Try Again": "\r"])
         let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
@@ -631,17 +633,30 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "publishPages"])
     }
 
-    /// The class was changed by hand under the message: it cannot be put
-    /// back, and nothing leaves the Undo list for it.
+    /// Whether the class is published was changed by hand under the message:
+    /// it cannot be put back, and nothing leaves the Undo list for it.
     func testACancelThatCannotPutTheClassBackKeepsTheUndoList() async throws {
         let (made, asking, _, _): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
         let page: URL = AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course)
-        let edited: String = try String(contentsOf: page, encoding: .utf8) + "\nAdded by hand.\n"
+        let edited: String = try String(contentsOf: page, encoding: .utf8)
+            .replacingOccurrences(of: "publish: false", with: "publish: tomorrow")
         try edited.write(to: page, atomically: true, encoding: .utf8)
         await cancelAndWait(asking)
         XCTAssertEqual(asking.answers, [.cancelled])
         XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), edited)
         XCTAssertEqual(try changesOnTheUndoList(), ["hidePages"], "a refused taking back cleared the list")
+    }
+
+    /// Words added to the class by hand under the message stay on it, as Undo
+    /// leaves them.
+    func testCancelKeepsWhatWasWrittenOnTheClassMeanwhile() async throws {
+        let (made, asking, _, before): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        let page: URL = AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course)
+        let added: String = "\nAdded by hand.\n"
+        try (try String(contentsOf: page, encoding: .utf8) + added).write(to: page, atomically: true, encoding: .utf8)
+        await cancelAndWait(asking)
+        XCTAssertEqual(try Data(contentsOf: page), before + Data(added.utf8))
+        XCTAssertEqual(try changesOnTheUndoList(), [])
     }
 
     /// A page that only the class links to is hidden with it: several pages.
