@@ -296,6 +296,132 @@ final class ClassPlanningTests: XCTestCase {
         XCTAssertFalse(trail.contains("Day 2"), "never which page: \(trail)")
     }
 
+    /// Ruling 223.11: a class that was only to be given another day, and
+    /// cannot be read, keeps its day and is NAMED, in the answer and in the
+    /// menu's line, with the ruling's own sentence; the trail counts it, in a
+    /// course's word and a club's.
+    /// MUST FAIL with the class passed over in silence, or not counted.
+    @MainActor
+    func testMakingRoomNamesAClassItCouldNotMoveToItsNewDay() async throws {
+        for noun in [ClassNoun.class, ClassNoun.meeting] {
+            let (root, _, course) = try makeWorkspace()
+            defer { try? FileManager.default.removeItem(at: root) }
+            course.configuration.classNoun = noun
+            let previousStore: ProblemReportStore = ActivityTrail.store
+            ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail"))
+            defer { ActivityTrail.store = previousStore }
+
+            try writeClass("Unit 1, Day 1", on: "2026-09-08", body: "one one", in: course)
+            try writeClass("Unit 1, Day 2", on: "2026-09-10", body: "one two", in: course)
+            try writeClass("Unit 2, Day 1", on: "2026-09-14", body: "two one", in: course)
+            let plan: ClassInsertionPlan = try ClassInsertionPlanner.plan(
+                unit: 1, atDay: 2, count: 1, forSection: 1, in: course
+            )
+            let unreadable: Data = try makeUnreadable("Unit 2, Day 1", in: course)
+
+            let outcome: ClassChangeOutcome = try await ClassInsertionPlanner.apply(plan, in: course)
+
+            XCTAssertTrue(outcome.message.contains("Renamed 1, moved 1 onto later class days,"), outcome.message)
+            XCTAssertTrue(outcome.message.hasSuffix(" " + AssistWording.pagesAChangeCouldNotFinish(
+                AssistPublishPlan.listingAFew(["Unit 2, Day 1"]), count: 1
+            )), outcome.message)
+            XCTAssertEqual(
+                outcome.leftUndoneFromTheMenu,
+                "“Unit 2, Day 1” could not be finished, so look it over in Obsidian before it goes on your website."
+            )
+            XCTAssertEqual(try bytes(ofClass: "Unit 2, Day 1", in: course), unreadable, "The page is left as it was.")
+            let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+            XCTAssertTrue(trail.contains(
+                "making room for a \(noun.singular) did not finish 1 page: 0 not renamed, 1 not re-dated, "
+                + "0 with links not updated, 0 new not added"
+            ), trail)
+            XCTAssertFalse(trail.contains("Unit 2"), "never which page: \(trail)")
+        }
+    }
+
+    /// Ruling 223.11: a class deleted since the plan was shown is nothing to
+    /// look over, so it is neither named nor counted.
+    /// MUST FAIL with every page that gives no text named.
+    @MainActor
+    func testMakingRoomDoesNotNameAClassDeletedSinceThePlan() async throws {
+        let (root, _, course) = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let previousStore: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail"))
+        defer { ActivityTrail.store = previousStore }
+
+        try writeClass("Unit 1, Day 1", on: "2026-09-08", body: "one one", in: course)
+        try writeClass("Unit 1, Day 2", on: "2026-09-10", body: "one two", in: course)
+        try writeClass("Unit 2, Day 1", on: "2026-09-14", body: "two one", in: course)
+        let plan: ClassInsertionPlan = try ClassInsertionPlanner.plan(
+            unit: 1, atDay: 2, count: 1, forSection: 1, in: course
+        )
+        try FileManager.default.removeItem(
+            at: ClassPages.folderURL(forSection: 1, in: course).appendingPathComponent("Unit 2, Day 1.md")
+        )
+
+        let outcome: ClassChangeOutcome = try await ClassInsertionPlanner.apply(plan, in: course)
+
+        XCTAssertTrue(outcome.message.contains("Renamed 1, moved 1 onto later class days,"), outcome.message)
+        XCTAssertFalse(outcome.message.contains("Unit 2, Day 1"), outcome.message)
+        XCTAssertEqual(outcome.leftUndoneFromTheMenu, "")
+        XCTAssertFalse(ActivityTrail.store.activityText(includingPrompts: true).contains("did not finish"))
+    }
+
+    /// Ruling 223.11: a class that could be neither renamed nor given its new
+    /// day is named ONCE, by the name it still has; the trail says both.
+    /// MUST FAIL with the names listed as they are met, or by the name the
+    /// class was to have.
+    @MainActor
+    func testAClassNeitherRenamedNorMovedIsNamedOnce() async throws {
+        let (root, _, course) = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let previousStore: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail"))
+        defer { ActivityTrail.store = previousStore }
+
+        try writeClass("Unit 1, Day 1", on: "2026-09-08", body: "one one", in: course)
+        try writeClass("Unit 1, Day 2", on: "2026-09-10", body: "one two", in: course)
+        try writeClass("Unit 1, Day 3", on: "2026-09-14", body: "one three", in: course)
+        let plan: ClassInsertionPlan = try ClassInsertionPlanner.plan(
+            unit: 1, atDay: 3, count: 1, forSection: 1, in: course
+        )
+        let unreadable: Data = try makeUnreadable("Unit 1, Day 3", in: course)
+
+        let outcome: ClassChangeOutcome = try await ClassInsertionPlanner.apply(plan, in: course)
+
+        XCTAssertEqual(
+            outcome.leftUndoneFromTheMenu,
+            "“Unit 1, Day 3” could not be finished, so look it over in Obsidian before it goes on your website."
+        )
+        XCTAssertEqual(outcome.message.components(separatedBy: "Unit 1, Day 3").count, 2, outcome.message)
+        XCTAssertFalse(outcome.message.contains("Unit 1, Day 4"), outcome.message)
+        XCTAssertEqual(try bytes(ofClass: "Unit 1, Day 3", in: course), unreadable)
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(trail.contains(
+            "did not finish 1 page: 1 not renamed, 1 not re-dated, 0 with links not updated, 1 new not added"
+        ), trail)
+    }
+
+    /// Leaves a class's page there and not to be read as text: a byte that is
+    /// no UTF-8. Returns what the page now holds.
+    @MainActor
+    private func makeUnreadable(_ title: String, in course: Course) throws -> Data {
+        var contents: Data = try bytes(ofClass: title, in: course)
+        contents.append(contentsOf: [0xFF, 0xFE, 0xFF])
+        try contents.write(
+            to: ClassPages.folderURL(forSection: 1, in: course).appendingPathComponent(title + ".md")
+        )
+        return contents
+    }
+
+    @MainActor
+    private func bytes(ofClass title: String, in course: Course) throws -> Data {
+        return try Data(
+            contentsOf: ClassPages.folderURL(forSection: 1, in: course).appendingPathComponent(title + ".md")
+        )
+    }
+
     @MainActor
     func testRenamesRunHighestDayFirst() async throws {
         let (root, _, course) = try makeWorkspace()

@@ -64,6 +64,9 @@ OWN_VIDEOS = [
      "expect": {"width": "400", "height": "300", "style": "width: 400px; max-width: 100%"}},
     {"page": "![[clip.webm|the finished game|400]]",
      "expect": {"width": "400", "height": None, "style": "width: 400px; max-width: 100%"}},
+    {"page": "![[clip.m4v]]", "expect": NO_SIZE},
+    {"page": "![[clip.m4v|400x300]]",
+     "expect": {"width": "400", "height": "300", "style": "width: 400px; max-width: 100%"}},
     {"page": "![[clip.mp4|the finished game]]", "expect": NO_SIZE},
     # A number that ends the words is not a size.
     {"page": "![[clip.mp4|Lesson 3]]", "expect": NO_SIZE},

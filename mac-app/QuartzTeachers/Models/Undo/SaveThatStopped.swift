@@ -152,12 +152,16 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         /// Whether `what` is a unit, every class of it (drawing 25b).
         var isAWholeUnit: Bool = false
 
+        /// Whether the one page of `what` was chosen in a sheet: pages it
+        /// links to may be changed with it.
+        var isFromASheet: Bool = false
+
         // MARK: - Computed properties
 
         /// Whether the pages are those ticked in a sheet, not those an
         /// assistant named.
         var isWhatWasTicked: Bool {
-            return what == Wording.pagesYouTicked
+            return isFromASheet || what == Wording.pagesYouTicked
         }
     }
 
@@ -325,7 +329,7 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     }
 
     /// Whether `path`, a step's path, is a section's own front page.
-    private static func isTheFrontPage(atPath path: String) -> Bool {
+    static func isTheFrontPage(atPath path: String) -> Bool {
         let parts: [String] = partsOf(path)
         guard parts.count > 1, parts.last == "index.md" else {
             return false
@@ -360,7 +364,9 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             asked.insert(file.standardizedFileURL.path)
         }
         if asked.count == 1, let only = pageFiles.first {
-            return WhatWasAsked(what: only.deletingPathExtension().lastPathComponent, isSeveral: false)
+            return WhatWasAsked(
+                what: only.deletingPathExtension().lastPathComponent, isSeveral: false, isFromASheet: fromASheet
+            )
         }
         if let unit = theWholeUnit(asked, classes: classes) {
             return WhatWasAsked(what: "\(unitWord) \(unit)", isSeveral: false, isAWholeUnit: true)
@@ -439,15 +445,19 @@ nonisolated extension JournaledStep {
     /// the same way before anything is said, and is then a refused one; when
     /// it cannot be, or another program's version of a page is beside it, it
     /// is thrown as left part way (`whenPuttingBackFails`).
-    func makeTryingAgain() async throws {
+    ///
+    /// `settlingARaceOnOnePage`: for a caller that says so when another
+    /// program saved the one page the step changes as it went in. The step is
+    /// then made, and the answer is what became of that page.
+    @discardableResult
+    func makeTryingAgain(settlingARaceOnOnePage: Bool = false) async throws -> UndoRaceOnOnePage? {
         let clock: ContinuousClock = ContinuousClock()
         let patience: Patience = JournaledStep.patience
         let giveUpAt: ContinuousClock.Instant = clock.now.advanced(by: patience.tryFor)
         let leftBefore: String? = newestLeftPartWay?.key
         while true {
             do {
-                try await makeOffTheMainActor()
-                return
+                return try await makeOffTheMainActorSettlingARaceOnOnePage(settlingARaceOnOnePage)
             } catch JournaledStepError.refused(let refusal, let fileName) {
                 guard JournaledStep.mayPassByItself(refusal), clock.now < giveUpAt, !Task.isCancelled else {
                     throw JournaledStepError.refused(refusal, fileName: fileName)
@@ -487,7 +497,7 @@ nonisolated extension JournaledStep {
         }
         let clock: ContinuousClock = ContinuousClock()
         while true {
-            if await left.settleOffTheMainActor(.everythingBack) {
+            if await left.settleOffTheMainActor(.everythingBack, silently: true) != nil {
                 left.forget()
                 return true
             }

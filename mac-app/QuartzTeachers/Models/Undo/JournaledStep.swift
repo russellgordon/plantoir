@@ -1131,13 +1131,36 @@ nonisolated final class JournaledStep: Sendable {
     /// another program's change to the step's one file (#1068): the answer
     /// is nil when there was none.
     func makeOffTheMainActor(settlingARace: Bool) async throws -> UndoRaceLanding? {
+        return try await onAThreadOfItsOwn {
+            return try self.make(settlingARace: settlingARace)
+        }
+    }
+
+    /// `makeOffTheMainActor()`, for a caller that says what became of another
+    /// program's change to the one PAGE the step changes, whatever other
+    /// files it holds (`whenAnotherProgramChangedAPage.onePageAlone`): the
+    /// answer is nil when there was none.
+    func makeOffTheMainActorSettlingARaceOnOnePage(_ settles: Bool) async throws -> UndoRaceOnOnePage? {
+        return try await onAThreadOfItsOwn {
+            var race: UndoRaceOnOnePage? = nil
+            _ = try self.make(settlingARace: false, whenLeftPartWay: { (left: UndoLeftPartWay) -> Bool in
+                race = settles ? left.settleARaceOnItsOnePage() : nil
+                return race != nil
+            })
+            return race
+        }
+    }
+
+    private func onAThreadOfItsOwn<Answer: Sendable>(
+        _ makeTheStep: @escaping @Sendable () throws -> Answer?
+    ) async throws -> Answer? {
         if isEmpty {
             return nil
         }
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UndoRaceLanding?, Error>) in
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Answer?, Error>) in
             let thread: Thread = Thread {
                 do {
-                    let landing: UndoRaceLanding? = try self.make(settlingARace: settlingARace)
+                    let landing: Answer? = try makeTheStep()
                     continuation.resume(returning: landing)
                 } catch {
                     continuation.resume(throwing: error)
@@ -1159,8 +1182,11 @@ nonisolated final class JournaledStep: Sendable {
     /// `make()`, for a caller that says what became of another program's
     /// change to the step's one file (`undo.rule.aRaceOnOneFile`, #1068): the
     /// answer is nil when there was none. Such a step is made and is on the
-    /// Undo list like any other.
-    func make(settlingARace: Bool) throws -> UndoRaceLanding? {
+    /// Undo list like any other. `whenLeftPartWay` is given a step left part
+    /// way while its list is still there, and answers whether it finished it.
+    func make(
+        settlingARace: Bool, whenLeftPartWay finishes: (UndoLeftPartWay) -> Bool = { (_: UndoLeftPartWay) in false }
+    ) throws -> UndoRaceLanding? {
         // One copy of the plan, made from with no lock held (#1094): nothing
         // plans into a step while it is made.
         let plan: Planned = copyOfThePlan()
@@ -1241,7 +1267,10 @@ nonisolated final class JournaledStep: Sendable {
                 in: journal, root: root, course: courseCode, section: section,
                 changes: changes, keptOriginals: keptOriginals, isOnAListOfItsOwn: maker.appendsNothing
             )
-            if maker.appendsNothing, let left, left.mayBePutBackSilently, left.settle(.everythingBack) {
+            if let left, finishes(left) {
+                return nil
+            }
+            if maker.appendsNothing, let left, left.mayBePutBackSilently, left.settle(.everythingBack) != nil {
                 // Its list goes with this call, so now is the only time.
                 throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
             }

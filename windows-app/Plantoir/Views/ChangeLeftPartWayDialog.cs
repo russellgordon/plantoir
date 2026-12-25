@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 
@@ -9,7 +10,8 @@ namespace Plantoir.Views;
 /// <summary>
 /// A change only some of which was made, said in the dialog that asked for it
 /// (#1068; page four, drawings 25b and 26b): what is done, what is not and the
-/// likely cause as rows, then Finish, Put Everything Back and Not Now. The
+/// likely cause as rows, or for a publish or a hide the pages as a table
+/// (<see cref="PutTheTableIn"/>, ruling 224.1), then Finish, Put Everything Back and Not Now. The
 /// order is Microsoft's (Dialog controls ▸ Specify buttons): "The 'do it'
 /// action button(s) should appear as the leftmost buttons. The safe,
 /// nondestructive action should appear as the rightmost button." Finish is the
@@ -33,8 +35,41 @@ internal static class ChangeLeftPartWayDialog
         dialog.SecondaryButtonText = ChangeLeftPartWay.PutEverythingBackButton;
         dialog.CloseButtonText = ChangeLeftPartWay.NotNowButton;
         dialog.PrimaryButtonStyle = null;
+        dialog.SecondaryButtonStyle = WithItsWordsWhole();
         dialog.DefaultButton = ContentDialogButton.Primary;
         CanBeSettled(dialog, ChangesLeftPartWay.Current.CanBeSettledNow(left));
+    }
+
+    /// <summary>
+    /// The pages of a publish or a hide as a table between the sentence and the
+    /// likely cause (<c>table</c>, ruling 224.1), or null, and nothing put in,
+    /// for a change that is counted.
+    /// </summary>
+    internal static PageListTable? PutTheTableIn(StackPanel body, ChangeLeftPartWay left, string identifier)
+    {
+        if (!left.IsSaidInATable) return null;
+        var rows = new List<IReadOnlyList<string>>();
+        foreach (ChangeLeftPartWay.PageRow row in left.PageRows) rows.Add([row.Page, row.Now]);
+        var table = new PageListTable(identifier + "Page", [ChangeLeftPartWay.PageColumn, ChangeLeftPartWay.NowColumn], rows);
+        body.Children.Insert(1, table.Table);   // the sentence is first, the likely cause after
+        return table;
+    }
+
+    /// <summary>
+    /// The three buttons are equal thirds of the dialog, and "Put Everything
+    /// Back" is wider than one with Windows' text made large: it takes a second
+    /// line there rather than being cut off.
+    /// </summary>
+    private static Style WithItsWordsWhole()
+    {
+        var style = new Style(typeof(Button)) { BasedOn = (Style)Application.Current.Resources["DefaultButtonStyle"] };
+        style.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, XamlReader.Load(
+            """
+            <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" />
+            </DataTemplate>
+            """)));
+        return style;
     }
 
     internal static void CanBeSettled(ContentDialog dialog, bool canBe)

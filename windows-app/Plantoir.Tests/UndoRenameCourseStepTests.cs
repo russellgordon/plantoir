@@ -79,9 +79,9 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     /// program is there, so it is read and removed (Win-25's fix round 2: a
     /// definition whose program is not there is cannot tell; found by Win-28).
     /// </summary>
-    private string Scheduled(int section)
+    private string Scheduled(int section, DateTimeOffset? when = null)
     {
-        string name = _scheduler.AddNew(Folder, "ICS3U", section);
+        string name = _scheduler.AddNew(Folder, "ICS3U", section, when);
         string program = Path.Combine(Folder, "deploy.ps1");
         _scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + program + "</Command></Exec></Actions></Task>";
         return name;
@@ -387,6 +387,145 @@ public sealed class UndoRenameCourseStepTests : IDisposable
         foreach (string file in files) Assert.True(File.Exists(Path.Combine(workspace, file)), file);
         Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.False(Directory.Exists(workspace));
+    }
+
+    // ---- A deploy set for later as well (#1158, #1180) -------------------------------
+
+    /// <summary>Runs one of the three moves on a course already set up for it, stopped at <paramref name="point"/>.</summary>
+    private void StopAt(UndoForThisProcess list, string move, string point)
+    {
+        UndoDoor stopping = DoorStoppingAt(list, point);
+        if (move == "rename")
+        {
+            Assert.Throws<UndoStepStoppedByATestException>(() =>
+                CourseRenamer.Rename(TheCourse(), "ICS3X", Courses, new[] { "ICS3U" }, list, stopping));
+            return;
+        }
+        UndoOutcome stopped = move == "undo" ? stopping.Undo() : stopping.Redo();
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, stopped.Kind);
+    }
+
+    private void AssertTheCourseIsUnder(string code, string notUnder)
+    {
+        Assert.True(File.Exists(Config(code)), $"the course is not under {code}");
+        Assert.False(Directory.Exists(Path.Combine(Courses, notUnder)), $"a course folder is left under {notUnder}");
+        Assert.Contains($"\"{code}\"", File.ReadAllText(Config(code)));
+    }
+
+    /// <summary>12. Undo puts the course, its built site and its deploy set for later back together, and Redo takes all three forward.</summary>
+    [Fact]
+    public void TheCourseItsSiteAndItsDeployForLaterGoTogether()
+    {
+        string one = Scheduled(1);
+        UndoExternalReading set = new UndoScheduledDeployPlaces().Read(UndoScheduledDeployPlaces.Family + one);
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+        Rename(list);
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        AssertTheCourseIsUnder("ICS3U", notUnder: "ICS3X");
+        AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3U", notUnder: "ICS3X");
+        Assert.True(new UndoScheduledDeployPlaces().Read(UndoScheduledDeployPlaces.Family + one).Matches(set.Value), "the deploy is not as it was");
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        AssertTheCourseIsUnder("ICS3X", notUnder: "ICS3U");
+        AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3X", notUnder: "ICS3U");
+        Assert.False(_scheduler.Tasks.ContainsKey(one));
+    }
+
+    /// <summary>13. With a deploy set for later, a move cut off just before or just after the site's is finished at the next opening, all three together.</summary>
+    [Theory]
+    [InlineData("rename", "beforeApplied")]
+    [InlineData("rename", "afterTheBuiltSiteMoved")]
+    [InlineData("undo", "beforeUndone")]
+    [InlineData("undo", "afterTheBuiltSiteMoved")]
+    [InlineData("redo", "beforeRedone")]
+    [InlineData("redo", "afterTheBuiltSiteMoved")]
+    public void AStopWithADeployForLaterIsFinishedWithAllThreeTogether(string move, string point)
+    {
+        string one = Scheduled(1);
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+        if (move != "rename") Rename(list);
+        if (move == "redo") Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+
+        StopAt(list, move, point);
+        RecoverAsTheNextOpeningDoes();
+
+        string current = move == "undo" ? "ICS3U" : "ICS3X";
+        string left = move == "undo" ? "ICS3X" : "ICS3U";
+        AssertTheCourseIsUnder(current, notUnder: left);
+        AssertTheBuiltSiteIsUnder(buildsRoot, current, notUnder: left);
+        Assert.Equal(move == "undo", _scheduler.Tasks.ContainsKey(one));
+    }
+
+    /// <summary>
+    /// 14. An Undo that left alone a deploy whose moment had gone by, cut off
+    /// before its closing line: the next opening puts the course back under
+    /// the new code, and its built site with it.
+    /// </summary>
+    [Theory]
+    [InlineData("beforeUndone")]
+    [InlineData("afterTheBuiltSiteMoved")]
+    public void AnUndoPutBackAtTheNextOpeningBringsTheBuiltSiteBackToo(string point)
+    {
+        string one = Scheduled(1, DateTimeOffset.Now.AddMinutes(-5));
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+        Rename(list);
+
+        StopAt(list, "undo", point);
+        AssertTheCourseIsUnder("ICS3U", notUnder: "ICS3X");
+        RecoverAsTheNextOpeningDoes();
+
+        AssertTheCourseIsUnder("ICS3X", notUnder: "ICS3U");
+        AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3X", notUnder: "ICS3U");
+        Assert.False(_scheduler.Tasks.ContainsKey(one));
+    }
+
+    /// <summary>
+    /// 15. A rename put back at the next opening (one of its two deploys still
+    /// set) with the other's moment gone by: that one stays off, and the
+    /// course and its built site go back.
+    /// </summary>
+    [Fact]
+    public void ARenamePutBackLeavesOffADeployWhoseMomentHasGoneBy()
+    {
+        string goneBy = Scheduled(1, DateTimeOffset.Now.AddMinutes(-5));
+        string toCome = Scheduled(2);
+        string target = UndoScheduledDeployPlaces.Family + toCome;
+        UndoExternalReading set = new UndoScheduledDeployPlaces().Read(target);
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+
+        StopAt(list, "rename", "afterTheBuiltSiteMoved");
+        Assert.True(new UndoScheduledDeployPlaces().Write(target, set.Value));
+        RecoverAsTheNextOpeningDoes();
+
+        AssertTheCourseIsUnder("ICS3U", notUnder: "ICS3X");
+        AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3U", notUnder: "ICS3X");
+        Assert.False(_scheduler.Tasks.ContainsKey(goneBy), "a deploy whose moment has gone by was set again");
+        Assert.True(_scheduler.Tasks.ContainsKey(toCome));
+    }
+
+    /// <summary>16. A put-back takes no site from the other code when the course's own never left.</summary>
+    [Fact]
+    public void APutBackLeavesAnotherSiteWhereItIsWhenTheCoursesOwnNeverLeft()
+    {
+        Scheduled(1, DateTimeOffset.Now.AddMinutes(-5));
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+        Rename(list);
+        string another = Path.Combine(BuildOutputLocation.ForCourse(buildsRoot, "ICS3U"), "section1", "index.html");
+
+        StopAt(list, "undo", "beforeUndone");
+        Directory.CreateDirectory(Path.GetDirectoryName(another)!);
+        File.WriteAllText(another, "another");
+        RecoverAsTheNextOpeningDoes();
+
+        AssertTheCourseIsUnder("ICS3X", notUnder: "ICS3U");
+        Assert.Equal("<html></html>", File.ReadAllText(Path.Combine(BuildOutputLocation.ForCourse(buildsRoot, "ICS3X"), "section1", "index.html")));
+        Assert.Equal("another", File.ReadAllText(another));
     }
 
     /// <summary>The course as the app reads it from the working folder.</summary>

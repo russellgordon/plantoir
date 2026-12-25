@@ -195,14 +195,12 @@ public static class HowITeachPage
                (cutShort ? ", more than one answer carries" : "") + ")";
     }
 
-    public static string TrailLineForAWrite(int? wordsBefore, int wordsAfter, string? backupName)
+    public static string TrailLineForAWrite(int? wordsBefore, int wordsAfter, string backupName)
     {
         string line = wordsBefore is { } before
             ? $"an outside assistant replaced the How I Teach page ({before} → {Counted(wordsAfter)})"
             : $"an outside assistant wrote a new How I Teach page ({Counted(wordsAfter)})";
-        return line + (backupName is not null
-            ? $", after backing up the course as {backupName}"
-            : ", with no backup, because one could not be made");
+        return line + $", after backing up the course as {backupName}";
     }
 
     private static string Counted(int words) => words == 1 ? "1 word" : $"{words} words";

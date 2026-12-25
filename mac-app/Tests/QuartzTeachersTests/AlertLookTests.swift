@@ -18,7 +18,6 @@ final class AlertLookTests: XCTestCase {
 
         let id: String
         let says: String
-        let saysForAClub: String?
         let couldBeLost: String?
         let isCritical: Bool
         let ruled: String?
@@ -53,7 +52,6 @@ final class AlertLookTests: XCTestCase {
             rows.append(Row(
                 id: try XCTUnwrap(message["id"] as? String),
                 says: try XCTUnwrap(message["says"] as? String),
-                saysForAClub: message["saysForAClub"] as? String,
                 couldBeLost: message["couldBeLost"] as? String,
                 isCritical: try XCTUnwrap(message["critical"] as? Bool),
                 ruled: message["ruled"] as? String
@@ -344,19 +342,23 @@ final class AlertLookTests: XCTestCase {
     /// The two titles Windows shares are the table's words (ruling 220.16).
     func testTheTwoSharedTitlesAreTheTables() throws {
         var says: [String: String] = [:]
-        var saysForAClub: [String: String] = [:]
         for row in try AlertLookTests.rows() {
             says[row.id] = row.says
-            saysForAClub[row.id] = row.saysForAClub
         }
-        XCTAssertEqual(CourseRenamer.couldNotRenameTitle, says["couldNotRename"])
-        XCTAssertEqual(saysForAClub, ["couldNotRename": CourseRenamer.couldNotRenameClubTitle])
+        XCTAssertEqual(CourseRenamer.couldNotRenameTitle(course: "{course}"), says["couldNotRename"])
         XCTAssertEqual(ProblemReportPresenter.nothingToReportYetTitle, says["nothingToReportYet"])
         XCTAssertEqual(ProblemReportPresenter.couldNotBeSavedTitle, says["reportCouldNotBeSaved"])
         let sidebar: String = try String(
             contentsOf: AlertLookTests.appFolder().appendingPathComponent("Views/SidebarView.swift"), encoding: .utf8
         )
-        XCTAssertTrue(sidebar.contains(".alert(workspace.renameProblem?.title ?? \"\", "))
+        let start = try XCTUnwrap(sidebar.range(of: ".alert(workspace.renameProblem?.title ?? \"\", "))
+        let end = try XCTUnwrap(
+            sidebar.range(of: ".alertLook(.couldNotRename)", range: start.upperBound..<sidebar.endIndex)
+        )
+        // OK alone, as drawn: no report is offered here.
+        let alert: String = String(sidebar[start.lowerBound..<end.lowerBound])
+        XCTAssertEqual(alert.components(separatedBy: "Button(").count, 2)
+        XCTAssertTrue(alert.contains("Button(\"OK\")"))
         let report: String = try String(
             contentsOf: AlertLookTests.appFolder().appendingPathComponent("App/ProblemReportCommands.swift"), encoding: .utf8
         )
@@ -374,8 +376,8 @@ final class AlertLookTests: XCTestCase {
     // MARK: - Tests: a title that is a sentence ends as one (ruling 211.F4)
 
     /// Whether `title` is a whole sentence with nothing at its end. A
-    /// sentence is told by its verb, in small letters: "Could not rename
-    /// course" and "Cannot Deploy Yet" have none, and are no sentences.
+    /// sentence is told by its verb, in small letters: "Could not
+    /// restore" and "Cannot Deploy Yet" have none, and are no sentences.
     static func lacksItsFullStop(_ title: String) -> Bool {
         let verbs: Set<String> = [
             "is", "are", "was", "were", "wasn’t", "did", "didn’t", "could", "couldn’t",
@@ -466,7 +468,6 @@ final class AlertLookTests: XCTestCase {
             } else if ["couldNotRename", "nothingToReportYet", "reportCouldNotBeSaved"].contains(row.id) {
                 titles[row.id] = row.says
             }
-            titles[row.id + "ForAClub"] = row.saysForAClub
         }
         for group in ["afterRenamingACourse", "titlesOnWindowsAlone"] {
             for (key, value) in try WorkLeaseLivenessTests.sharedRules(["problemMessages", group]) where key != "note" {

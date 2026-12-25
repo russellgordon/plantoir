@@ -107,7 +107,7 @@ public sealed class ChangesLeftPartWay
             {
                 await Task.Delay(KeepsTryingEvery, stopped).ConfigureAwait(false);
                 if (!IsWaiting(change)) return;
-                if (CanBeSettledNow(change) && await Settle(change, UndoSettleWish.EverythingBack).ConfigureAwait(false) is null) return;
+                if (CanBeSettledNow(change) && await Settle(change, UndoSettleWish.EverythingBack, silently: true).ConfigureAwait(false) is null) return;
             }
         }
         catch (OperationCanceledException) { }
@@ -122,10 +122,14 @@ public sealed class ChangesLeftPartWay
         }
     }
 
-    /// <summary>Null when every page is as it was before the command; otherwise the change as it stands now, to be said again.</summary>
+    /// <summary>
+    /// Null when every page is as it was before the command; otherwise the
+    /// change as it stands now, to be said again, unless it carries
+    /// <see cref="ChangeLeftPartWay.AnotherProgramsVersion"/>: then it worked, and that is what is said.
+    /// </summary>
     public Task<ChangeLeftPartWay?> PutEverythingBack(ChangeLeftPartWay change) => AButtonSettles(change, UndoSettleWish.EverythingBack);
 
-    /// <summary>Null when the change is wholly made; otherwise as it stands now.</summary>
+    /// <summary>Null when the change is wholly made; otherwise as <see cref="PutEverythingBack"/>.</summary>
     public Task<ChangeLeftPartWay?> Finish(ChangeLeftPartWay change) => AButtonSettles(change, UndoSettleWish.EverythingMade);
 
     private Task<ChangeLeftPartWay?> AButtonSettles(ChangeLeftPartWay change, UndoSettleWish wish)
@@ -133,41 +137,66 @@ public sealed class ChangesLeftPartWay
 #if DEBUG
         AButtonIsPressedForTests?.Invoke();
 #endif
-        return Settle(change, wish);
+        return Settle(change, wish, silently: false);
     }
 
-    private async Task<ChangeLeftPartWay?> Settle(ChangeLeftPartWay change, UndoSettleWish wish)
+    /// <param name="silently">Plantoir's own try, which tells nobody: it leaves the change, and its banner, while another program's version
+    /// of a page is still to be told of (<c>banner.note</c>, ruling 223.9).</param>
+    private async Task<ChangeLeftPartWay?> Settle(ChangeLeftPartWay asked, UndoSettleWish wish, bool silently)
     {
+        // As it waits now: a try of Plantoir's own may have added to what is still to be told.
+        ChangeLeftPartWay change = AsItWaits(asked);
         if (CourseActivity.IsBeingDeployed(change.Folder, change.CourseCode)) return change;
         lock (_guard)
         {
             if (!_beingSettled.Add(change.Id)) return change;
         }
         bool isSettled = false;
+        IReadOnlyList<UndoKeptVersion> versions = [];
         ChangeLeftPartWay now = change;
         try
         {
             Changed?.Invoke();
-            (isSettled, now) = await Task.Run(() =>
+            (isSettled, versions, now) = await Task.Run(() =>
             {
                 using var held = UndoHeldLeases.Take([new UndoStepLease(change.Folder, change.CourseCode.ToUpperInvariant(), change.Left.Section)]);
-                bool settled = change.Left.Settle(wish);
-                return (settled, change.AsItStandsNow());
+                IReadOnlyList<UndoKeptVersion>? kept = change.Left.Settle(wish, silently);
+                // Closed by this very try, and a version written meanwhile: still to be told, so the banner stays.
+                if (silently && kept is { Count: > 0 }) return (false, kept, change.StillToTellOf(kept));
+                return (kept is not null, kept ?? [], change.AsItStandsNow());
             }).ConfigureAwait(false);
         }
         finally
         {
             lock (_guard) _beingSettled.Remove(change.Id);
             if (isSettled) Forget(change.Id);
+            else if (versions.Count > 0) WaitsAs(now);
             Changed?.Invoke();
         }
         if (!isSettled) return now;
         if (ShowTheSectionAsItIsNow is { } show) await show(change).ConfigureAwait(false);
+        if (versions.Count > 0) return change.SettledWith(versions);
         // Finish, and not one page made: another program put it all back first.
         UndoStanding standing = await Task.Run(change.Left.StandingNow).ConfigureAwait(false);
         return wish == UndoSettleWish.EverythingMade && standing.Done.Count == 0 && standing.StillToDo.Count > 0
             ? change with { WasPutBackElsewhere = true, PreviewWasStopped = false }
             : null;
+    }
+
+    /// <summary>The change as it waits here now; as it was given when it does not wait.</summary>
+    private ChangeLeftPartWay AsItWaits(ChangeLeftPartWay change)
+    {
+        lock (_guard) return _waiting.LastOrDefault(other => other.Id == change.Id) is { } waiting
+            ? waiting with { PreviewWasStopped = change.PreviewWasStopped || waiting.PreviewWasStopped } : change;
+    }
+
+    private void WaitsAs(ChangeLeftPartWay now)
+    {
+        lock (_guard)
+        {
+            int place = _waiting.FindIndex(other => other.Id == now.Id);
+            if (place >= 0) _waiting[place] = now;
+        }
     }
 
     private void Forget(string id)

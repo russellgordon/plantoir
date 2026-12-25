@@ -1462,6 +1462,9 @@ nonisolated enum UndoRecovery {
                 label: label + "-recover", beside: urls, root: root, keepingOnlyCopies: true,
                 unlessTheListHolds: listHolds, keepingCopiesHolding: keptNotTaken
             )
+            // Another program's version of a page is never left hidden
+            // (#1068), whoever settles the step.
+            UndoVersionsKept.nameEach(of: step, root: root, journal: writer.journal)
             let kept: [String] = UndoRecovery.keptOriginalsLeft(of: step, root: root)
             if !kept.isEmpty {
                 UndoTrailHook.keptAnOriginalLine?(
@@ -1469,7 +1472,9 @@ nonisolated enum UndoRecovery {
                     UndoRecovery.keptOriginalsOfWhatWasRecorded(kept, of: step, root: root)
                 )
             }
-        case .interrupted, .leftAlone:
+        case .interrupted:
+            UndoVersionsKept.nameEach(of: step, inTheWay: inTheWay, root: root, journal: writer.journal)
+        case .leftAlone:
             break
         }
         // The files kept true by a rule are re-derived, whichever way the

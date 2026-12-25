@@ -1613,13 +1613,14 @@ final class AssistToolRunner {
                 return AssistToolOutcome.refused("Nothing was changed: \(error.localizedDescription)")
             }
         }
+        var raced: UndoRaceOnOnePage? = nil
         if changedAnything {
             unitStep.keepsTheFrontPageTrue(
                 of: located.sectionNumber,
                 at: SectionIndexPointer.indexURL(forSection: located.sectionNumber, in: located.course)
             )
             do {
-                try await unitStep.makeTryingAgain()
+                raced = try await unitStep.makeTryingAgain(settlingARaceOnOnePage: true)
             } catch {
                 // The door writes every class of the unit or none
                 // (`undo.rule.stagedThenSwapped`): a refusal wrote nothing.
@@ -1686,7 +1687,18 @@ final class AssistToolRunner {
             for: located.course, sectionNumber: located.sectionNumber
         ))
 
-        return AssistToolOutcome.wrote(said, detail: detail)
+        return telling(raced, publishes: publishing, in: AssistToolOutcome.wrote(said, detail: detail))
+    }
+
+    /// Says as well, once, that another program saved the one page published
+    /// or hidden at the same moment (#1068, ruling 223.7).
+    private func telling(
+        _ raced: UndoRaceOnOnePage?, publishes: Bool, in outcome: AssistToolOutcome
+    ) -> AssistToolOutcome {
+        guard let raced else {
+            return outcome
+        }
+        return outcome.telling(AnotherProgramChangedAPage(raced, publishes: publishes), inTheMenu: surface == .menu)
     }
 
     /// The trail line for pages whose settings were left as they were
@@ -2062,7 +2074,7 @@ final class AssistToolRunner {
     }
 
     /// A change that was not begun, because the backup saved first could not
-    /// be (rulings 223.1, 223.2 and 224.G4). Said straight after the backup
+    /// be (rulings 223.1, 223.2, 224.G4 and 224.2). Said straight after the backup
     /// fails, before the preview is stopped or a page is touched: the menu's
     /// sheet says it in an alert with Try Again, an assistant reads the same
     /// words as sentences.
@@ -2270,14 +2282,16 @@ final class AssistToolRunner {
         // as ONE step (`JournaledStep`). Today's history below is unchanged.
         let change: AssistChange
         var leftAlone: [String] = []
+        let raced: UndoRaceOnOnePage?
         do {
-            let applied: (change: AssistChange, leftAlone: [String]) = try await AssistPublishPlanner.apply(
+            let applied: (change: AssistChange, leftAlone: [String], raced: UndoRaceOnOnePage?) = try await AssistPublishPlanner.apply(
                 plan, forSection: sectionNumber, in: course,
                 by: undoMaker(planningAlso == nil ? (plan.publishes ? "publishPages" : "hidePages") : "publishClassForADate"),
                 planningAlso: planningAlso
             )
             change = applied.change
             leftAlone = applied.leftAlone
+            raced = applied.raced
         } catch {
             // "Nothing was changed", as before #412 and true again since U3
             // of #899: the pages are ONE step through the door, written all
@@ -2354,13 +2368,13 @@ final class AssistToolRunner {
             detail += "\n\n" + AssistToolRunner.changedTheirFiles
         }
 
-        return AssistToolOutcome.wrote(
+        return telling(raced, publishes: plan.publishes, in: AssistToolOutcome.wrote(
             AssistToolRunner.whatWasDone(
                 plan, declinedNow: declinedNow, countingOnlyThePagesNamed: countingOnlyThePagesNamed,
                 summary: summary, fromTheMenu: surface == .menu
             ),
             detail: detail
-        )
+        ))
     }
 
     /// A command that ends with "already published", or hidden, has said so
@@ -2573,8 +2587,7 @@ final class AssistToolRunner {
     /// (#1068): what was not done, that nothing was changed, and the page in
     /// the way or why, which the menu's sheet shows with Try Again. The model reads
     /// the class form, the teacher the course's own word. A step left part
-    /// way says so (`ChangeLeftPartWay`); one page by itself keeps its own
-    /// sentence (`saidWhenTheStepStopped`).
+    /// way says so (`ChangeLeftPartWay`).
     private func refusedWhenTheSaveStopped(
         _ error: Error, change: SaveThatStopped.Change, course: Course,
         nothing: String = "Nothing was changed", what: AssistWording.PartWayWhat, sectionNumber: Int
@@ -2587,11 +2600,13 @@ final class AssistToolRunner {
                 leftPartWay: saidOnTheBannerFromTheAssistant(left)
             )
         }
-        if ChangeLeftPartWay.isSomeOfItMade(error), let title = ChangeLeftPartWay.title(of: change, noun: noun),
-           let forTheModel = ChangeLeftPartWay.title(of: change, noun: .class) {
+        if ChangeLeftPartWay.isSomeOfItMade(error) {
             // The step cannot be found again to be put right: what is true.
             writesWithNoNewUndoEntry += 1
-            return AssistToolOutcome.refused(forTheModel, showingTheTeacher: title)
+            return AssistToolOutcome.refused(
+                ChangeLeftPartWay.title(of: change, noun: .class),
+                showingTheTeacher: ChangeLeftPartWay.title(of: change, noun: noun)
+            )
         }
         guard let stopped = SaveThatStopped.from(
                   error, change: change, noun: noun, course: course.displayCode, workingFolder: course.workingFolderURL
@@ -4438,6 +4453,9 @@ final class AssistToolRunner {
             let backedUp: Bool = await backUpOnceForThisConversation(
                 asked.located.course, forSection: asked.located.sectionNumber
             )
+            if !backedUp {
+                return refusedWithoutABackup(asked.located.course, notDone: .noDatesChanged)
+            }
             // Held again to the plan after the copy (#351's plan/write gap).
             guard case .success(let again) = timetablePlan(arguments),
                   again.plan.description == asked.plan.description else {
@@ -4470,9 +4488,7 @@ final class AssistToolRunner {
             var detail: String = asked.plan.description + "\n\nDone: \(summary)"
             detail += "\n\nNo page was touched and no student saw anything. New class pages take their "
                     + "dates from these, so this is worth reading back if a date ever looks wrong."
-            if backedUp {
-                detail += "\n\n" + AssistToolRunner.backedUpNote
-            }
+            detail += "\n\n" + AssistToolRunner.backedUpNote
             return AssistToolOutcome.wrote(teachersSummary, detail: detail)
         }
     }
@@ -4740,12 +4756,16 @@ final class AssistToolRunner {
                 course: request.located.course.code, section: request.located.sectionNumber
             )
             let backupName: String? = conversationBackups[request.located.course.code]?.lastPathComponent
+            // The room made, and any other class left where it was named
+            // (ruling 223.11); the refusal names the copy's place itself.
+            let leftUndone: String = outcome.leftUndoneToFollow(alreadyNamed: request.newTitle)
             return AssistToolOutcome.refused(
-                AssistWording.thePlaceForTheCopyIsStillTaken(page: request.newTitle, backupNamed: backupName),
+                AssistWording.thePlaceForTheCopyIsStillTaken(page: request.newTitle, backupNamed: backupName)
+                    + leftUndone,
                 showingTheTeacher: AssistWording.thePlaceForTheCopyIsStillTaken(
                     page: request.newTitle, backupNamed: backupName,
                     noun: request.located.course.configuration.classNoun
-                )
+                ) + leftUndone
             )
         }
 
@@ -4844,11 +4864,11 @@ final class AssistToolRunner {
             return AssistToolOutcome.refused(
                 AssistWording.theCopyCouldNotBeMadeHidden(
                     page: request.sourceTitle, as: request.newTitle, backupNamed: backupName
-                ),
+                ) + outcome.leftUndoneToFollow(),
                 showingTheTeacher: AssistWording.theCopyCouldNotBeMadeHidden(
                     page: request.sourceTitle, as: request.newTitle, backupNamed: backupName,
                     noun: request.located.course.configuration.classNoun
-                )
+                ) + outcome.leftUndoneToFollow()
             )
         }
 
@@ -4909,7 +4929,8 @@ final class AssistToolRunner {
         detail += "\n\n" + AssistToolRunner.backedUpNote
 
         return AssistToolOutcome.wrote(
-            AssistWording.duplicated(page: request.sourceTitle, as: request.newTitle),
+            AssistWording.duplicated(page: request.sourceTitle, as: request.newTitle)
+                + outcome.leftUndoneToFollow(),
             detail: detail
         )
     }
@@ -7077,11 +7098,16 @@ final class AssistToolRunner {
                 count: asked.count, at: asked.plan.positionTitle,
                 noun: asked.located.course.configuration.classNoun
             )
-            // The Section menu shows only this line, so the pages that could
-            // not be dated or finished are said in it, in its own voice
-            // (#457 batch B's review, note 6); the model reads them in `detail`.
-            if surface == .menu && !outcome.leftUndoneFromTheMenu.isEmpty {
-                said += " " + outcome.leftUndoneFromTheMenu
+            // The Section menu and the assistant's window show only this line,
+            // so the pages that could not be dated or finished are said in it,
+            // each in its own voice (#457 batch B's review, note 6; ruling
+            // 223.11); the model reads them in `detail`.
+            if surface == .menu {
+                if !outcome.leftUndoneFromTheMenu.isEmpty {
+                    said += " " + outcome.leftUndoneFromTheMenu
+                }
+            } else {
+                said += outcome.leftUndoneToFollow()
             }
             return AssistToolOutcome.wrote(said, detail: detail)
         }
@@ -7891,6 +7917,9 @@ final class AssistToolRunner {
         sections.sort()
         let standInSection: Int = sections.first ?? 1
         let backedUp: Bool = await backUpOnceForThisConversation(planned.course, forSection: standInSection)
+        guard backedUp, let backupURL = conversationBackups[planned.course.code] else {
+            return refusedWithoutABackup(planned.course, notDone: .pageNotChanged)
+        }
 
         // The copy is saved off the main actor (#351), and the teacher can be
         // typing in Obsidian while it runs: the page must still be the one
@@ -7936,16 +7965,12 @@ final class AssistToolRunner {
         if let existingText = planned.existingText, planned.existingIsWritten {
             wordsBefore = HowITeachPage.wordCount(of: existingText)
         }
-        var backupName: String? = nil
-        if backedUp, let backupURL = conversationBackups[planned.course.code] {
-            backupName = backupURL.lastPathComponent
-        }
         ActivityTrail.note(
             .howITeachPageWritten,
             "\(planned.course.code) · " + HowITeachPage.trailLineForAWrite(
                 wordsBefore: wordsBefore,
                 wordsAfter: HowITeachPage.wordCount(of: newText),
-                backupName: backupName
+                backupName: backupURL.lastPathComponent
             )
         )
 
@@ -7957,10 +7982,7 @@ final class AssistToolRunner {
                 saved += " " + AssistWording.howITeachOtherVersionKept(kept: name)
             }
         }
-        var detail: String = saved
-        if backedUp {
-            detail += "\n\n" + AssistToolRunner.backedUpNote
-        }
+        let detail: String = saved + "\n\n" + AssistToolRunner.backedUpNote
         return AssistToolOutcome.wrote(saved, detail: detail)
     }
 
