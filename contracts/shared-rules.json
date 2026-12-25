@@ -64812,7 +64812,7 @@
             "MWH-12"
           ]
         },
-        "britishColumbiaNote": "Every other code of its 117 gets no tip. Left out on purpose, being near one of the kinds: MDMD-12, MMEDD10 to 12 and MNMD-11 (media: the page says that list has no media arts tip); MCINF11 and MCINF12 (information systems), MADIT09 and MWBDV10 (nothing says Python or Swift is taught); MTROV12 (vehicles and drones); MTAMJ12, MTFAC12 and the woodwork codes (craft, as Ontario's construction codes get none); MSS--09, MSS--10, MEPO-12 and MINST12 (social studies, not a history course).",
+        "britishColumbiaNote": "Every other code of its 117 gets no tip. Left out on purpose, being near one of the kinds: MDMD-12, MMEDD10 to 12 and MNMD-11 (Media Design and New Media: the page draws Digital Media, MDMD-12, with no tip, and the others are treated the same); MCINF11 and MCINF12 (information systems), MADIT09 and MWBDV10 (nothing says Python or Swift is taught); MTROV12 (vehicles and drones); MTAMJ12, MTFAC12 and the woodwork codes (craft, as Ontario's construction codes get none); MSS--09, MSS--10, MEPO-12 and MINST12 (social studies, not a history course).",
         "cases": [
           {
             "code": "MDM4U",
@@ -64980,7 +64980,7 @@
           {
             "code": "MMEDD11",
             "expect": null,
-            "why": "British Columbia's Media Design: its list has no media arts, as it has no music, drama, dance or French."
+            "why": "British Columbia's Media Design 11, treated as the page treats Digital Media."
           },
           {
             "code": "  mdm4u ",
@@ -65042,7 +65042,7 @@
         ]
       },
       "place": {
-        "rule": "Which subject tip's place is ready in a window, if any, and so which id goes into tips.facts.placesReady. A club never has one (class_page_scheme is \"numbered\"), nor a course kept for reference. Ten of the tips are at Open in Obsidian, the same control as printAPageAsAHandout. showDatesInFrench is at Language and region in the course's settings, as page twenty-one draws it under 3a.",
+        "rule": "Which subject tip's place is ready in a window, if any, and so which id goes into tips.facts.placesReady. A club never has one (class_page_scheme is \"numbered\"), nor a course kept for reference. A tip with `waitsFor` never has its place ready, so it never comes; each app tests this with a loop over the tips, not with cases: for a code of each, the place is none while `waitsFor` is there, and the tip's id once it is taken out. Ten of the tips are at Open in Obsidian, the same control as printAPageAsAHandout. showDatesInFrench is at Language and region in the course's settings, as page twenty-one draws it under 3a.",
         "given": {
           "course_code": "the course's code",
           "class_page_scheme": "as contracts/file-formats.json",
@@ -65537,7 +65537,7 @@
         "rule": "What the ten tips about Obsidian and printAPageAsAHandout are about is written on a page, so its use is read from the pages (235.5). It counts whoever typed it: the teacher or an assistant. A page that Plantoir itself put there (a ready-made course's, the example course's, a new course's starting pages) does not count until the teacher or an assistant changes it. The pages read are those of every course in the working folder of the window, courses kept for reference left out. A page holds a feature when the feature's own reader finds it there, whether or not students can see the page.",
         "whenRead": "Only when such a tip is the next one to come, before it comes: its id then joins `used`, and the next tip in turn is asked about. And while such a tip is showing, each time its window comes to the front again: the teacher may have been in Obsidian doing what it says, and then it goes (237.3). Never on a clock, never on the thread that draws, and with tips off nothing is read.",
         "countingBegan": "The moment this teacher first ran a version that has tips, and from then on the moment Show Tips Again was last chosen, kept with what tips keep. A page counts only if its file was changed since. So Show Tips Again brings these tips back too, as page twenty-one says, although the pages are still there.",
-        "asItCame": "A page is as it came when its text below its settings, and its two settings `printable` and `codeRunner`, are what they were when Plantoir wrote it. Publishing it, or a new date, is not a change.",
+        "asItCame": "A page is as it came when its text below its settings, and its two settings `printable` and `codeRunner`, are what they were when Plantoir wrote it. Publishing it, or a new date, is not a change. When Plantoir itself later changes the text of a page that is still as it came (the unit word, the form of the curriculum connections), the page is still as it came: what is kept about it is renewed.",
         "frenchIsNotReadFromPages": "showDatesInFrench is used when the teacher chooses French for Language and region, in the course's settings or when making a course, noticed there as opening Planning is.",
         "holds": {
           "printAPageAsAHandout": "`printable: true` in the page's settings",

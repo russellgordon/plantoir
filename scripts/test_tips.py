@@ -113,11 +113,13 @@ def subject_tip_for(code, which, ontario, british_columbia):
     return found[0] if found else None
 
 
-def subject_place_ready(given, which, ontario, british_columbia):
+def subject_place_ready(given, which, ontario, british_columbia, waiting):
     """`tips.subjectTips.place.rule`."""
     if given["class_page_scheme"] == "numbered" or given["kept_for_reference"]:
         return None
     tip_id = subject_tip_for(given["course_code"], which, ontario, british_columbia)
+    if tip_id in waiting:
+        return None
     if tip_id == "showDatesInFrench":
         ready = given["selected"] == "courseSettings" and not given["locale"].startswith("fr")
     else:
@@ -354,8 +356,26 @@ class TheSubjectTips(unittest.TestCase):
             with self.subTest(case=case["name"]):
                 self.assertEqual(set(case["given"]) - set(place["given"]), set())
                 given = {**place["defaults"], **case["given"]}
-                answer = subject_place_ready(given, self.which, self.ontario, self.british_columbia)
-                self.assertEqual(answer, case["expect"])
+                self.assertEqual(self.place_ready(given, self.waiting()), case["expect"])
+
+    def waiting(self):
+        return {tip["id"] for tip in self.tips if "waitsFor" in tip}
+
+    def place_ready(self, given, waiting):
+        return subject_place_ready(given, self.which, self.ontario, self.british_columbia, waiting)
+
+    def test_a_tip_that_waits_for_its_feature_has_no_place(self):
+        # A loop, so the piece that takes `waitsFor` out changes nothing here.
+        for tip in self.tips:
+            beginning = self.which["ontario"][tip["id"]][0]
+            code = min(one for one in self.ontario if one.startswith(beginning))
+            selected = "courseSettings" if tip["id"] == "showDatesInFrench" else "section"
+            given = {**self.block["place"]["defaults"], "course_code": code, "selected": selected}
+            with self.subTest(tip=tip["id"], code=code):
+                expected = None if "waitsFor" in tip else tip["id"]
+                self.assertEqual(self.place_ready(given, self.waiting()), expected)
+                self.assertEqual(self.place_ready(given, self.waiting() | {tip["id"]}), None)
+                self.assertEqual(self.place_ready(given, self.waiting() - {tip["id"]}), tip["id"])
 
     def answer(self, given):
         self.assertEqual(set(given) - set(self.tips_block["factDefaults"]), set())
@@ -385,7 +405,7 @@ class TheSubjectTips(unittest.TestCase):
         # Every tip read from pages is named; every built one is found in a case.
         read_from_pages = set(self.ids) - {"showDatesInFrench"} | {"printAPageAsAHandout"}
         self.assertEqual(set(pages["holds"]), read_from_pages)
-        waiting = {tip["id"] for tip in self.tips if "waitsFor" in tip}
+        waiting = self.waiting()
         found = {tip_id for case in pages["holdsCases"] for tip_id in case["expect"]}
         self.assertEqual(found, read_from_pages - waiting)
 
