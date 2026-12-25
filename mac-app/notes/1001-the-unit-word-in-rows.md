@@ -39,7 +39,7 @@ The packet's drawing has three or four facts, each a label and a value, and no l
 
 ## Tests
 
-- Mac: `UnitWordRenameRowsTests` (new): the contract's words and cases; the real sheet, typed in, its rows read as VoiceOver reads them, each where it was, and nothing else to read; the sheet's height with three rows, four, and the most it can say, within 620 points. The tests were written with the code; the must-fail rows, `vm-tools/guest/225-b-mustfail.json`, are where they are seen red.
+- Mac: `UnitWordRenameRowsTests` (new): the contract's words and cases; the real sheet, typed in, its rows read as VoiceOver reads them, each where it was, and nothing else to read; the sheet's height with three rows, four, and the most it can say, within 620 points. The tests were written with the code; the must-fail rows, `vm-tools/guest/225-b-mustfail.json`, are where they are seen red. Run 2026-12-24 on the main Mac: 12 classes, 176 tests, none failed or skipped; all 7 rows red. Heights: three rows 227 points, four 249, the most 321. Pictures (three rows and four, light and dark): `vm-tools/runs/225-b-rows/`.
 - Windows, **written, not built, not run**: `UnitWordRenameContractTests.TheRowsAreTheContractsInEveryCase`, `QuestionDialogScanTests.TheRenameDialogForTheWordForAUnitSaysItsFactsInRows`, and a check of the row Narrator reads in `ClubSettingsUiTests`. List: `vm-tools/guest/225-b-win-proof.json`. Also owed to a clerk: a picture of the dialog at the smallest window.
 
 ## Set aside for the owner, not built
