@@ -1236,7 +1236,7 @@ public sealed partial class MainWindow : Window
     /// 2026-09-07 nothing here activated at all, and this comment described
     /// a behaviour that had never been built. May be called from any thread.
     /// </summary>
-    public void ShowPreviewFor(string courseCode, int section)
+    public void ShowPreviewFor(string courseCode, int section, bool isAskedFor = false)
     {
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -1251,7 +1251,7 @@ public sealed partial class MainWindow : Window
                 {
                     Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
                 }
-                if (DetailHost.Content is SectionDetailView detail) detail.StartPreviewIfIdle();
+                if (DetailHost.Content is SectionDetailView detail) detail.StartPreviewIfIdle(isAskedFor);
                 ComeForwardIfHidden();
             }
             catch (Exception ex)

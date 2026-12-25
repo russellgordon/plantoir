@@ -37,6 +37,9 @@ public sealed class UndoHistory
         /// <summary>The course and section of an entry a front page that follows late can join (#1175), where <see cref="Where"/> does not say them ("ICS3U Section 1"); null for any other entry.</summary>
         internal string? About { get; init; }
 
+        /// <summary>The front page this change was refused, as it was then (#1175); null when it followed, or the change moves none.</summary>
+        internal FrontPageLeftByAChange? FrontPageLeft { get; init; }
+
         /// <summary><see cref="Description"/> in the course's own noun (#1031); null where the two are the same words.</summary>
         internal string? ForTheTeacher { get; init; }
 
@@ -92,6 +95,7 @@ public sealed class UndoHistory
     private string? _where;
     private string? _about;
     private string? _forTheTeacher;
+    private FrontPageLeftByAChange? _frontPageLeft;
 
     /// <summary>How many operations back a teacher can go before the backups take over.</summary>
     private const int MostRemembered = 20;
@@ -119,6 +123,7 @@ public sealed class UndoHistory
         _where = null;
         _about = null;
         _forTheTeacher = null;
+        _frontPageLeft = null;
         return true;
     }
 
@@ -240,6 +245,12 @@ public sealed class UndoHistory
         _open[path] = state with { After = after };
     }
 
+    /// <summary>The change being recorded was refused the front page (#1175): undone, that is forgotten.</summary>
+    internal void LeavesTheFrontPageBehind(FrontPageLeftByAChange left)
+    {
+        if (_open is not null) _frontPageLeft = left;
+    }
+
     /// <summary>Finish recording. An operation that changed nothing is not remembered.</summary>
     public void End()
     {
@@ -248,7 +259,10 @@ public sealed class UndoHistory
             .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
         if (touched.Count > 0)
         {
-            var entry = new Entry(_description, DateTime.Now, touched) { Where = _where, About = _about, ForTheTeacher = _forTheTeacher };
+            var entry = new Entry(_description, DateTime.Now, touched)
+            {
+                Where = _where, About = _about, ForTheTeacher = _forTheTeacher, FrontPageLeft = _frontPageLeft,
+            };
             lock (_listGate)
             {
                 _entries.Add(entry);
@@ -278,7 +292,13 @@ public sealed class UndoHistory
         }
         lock (_listGate)
         {
-            if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where, About = _about, ForTheTeacher = _forTheTeacher });
+            if (first.Count > 0)
+            {
+                _entries.Add(new Entry(_description, DateTime.Now, first)
+                {
+                    Where = _where, About = _about, ForTheTeacher = _forTheTeacher, FrontPageLeft = _frontPageLeft,
+                });
+            }
             if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second) { About = _about ?? _where });
             while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         }
@@ -394,6 +414,7 @@ public sealed class UndoHistory
             LeftApart = leftApart,
             TheNewWebsiteIsOnline = theNewWebsiteIsOnline,
             DescriptionForTheTeacher = entry.ForTheTeacher ?? entry.Description,
+            FrontPageLeft = cameOff ? entry.FrontPageLeft : null,
         };
     }
 
@@ -492,6 +513,10 @@ public static class UndoVerdict
 /// </summary>
 public enum UndoAnswer { NothingToUndo, Undid, UndidPartly, CouldNotUndo, GaveUpOnTheWebsite }
 
+/// <summary>A front page a change was refused (#1175).</summary>
+/// <param name="WouldShow">The class it would have shown.</param>
+internal sealed record FrontPageLeftByAChange(string CourseCode, int Section, string WouldShow);
+
 /// <summary>How an undo went: what was written back, what was left alone, and what was already back.</summary>
 public sealed record UndoResult(
     bool Succeeded, string Description, IReadOnlyList<string> Restored, IReadOnlyList<string> Skipped,
@@ -502,6 +527,9 @@ public sealed record UndoResult(
 
     /// <summary>Whether a new website, named by a record now where last year's was, is what was given up on.</summary>
     public bool TheNewWebsiteIsOnline { get; init; }
+
+    /// <summary>The front page the change was refused, once the change is wholly undone (#1175); null otherwise.</summary>
+    internal FrontPageLeftByAChange? FrontPageLeft { get; init; }
 
     /// <summary><see cref="Description"/> as the teacher reads it, in the course's own noun (#1031).</summary>
     public string DescriptionForTheTeacher { get; init; } = Description;

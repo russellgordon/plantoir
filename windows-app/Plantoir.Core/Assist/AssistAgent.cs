@@ -732,6 +732,9 @@ public sealed class AssistAgent
     /// </summary>
     public Action? ShowPreviewInApp { get; set; }
 
+    /// <summary>The same for "show me the preview", which first changes a front page left refused (#1175, ruling 227.5). Null: <see cref="ShowPreviewInApp"/>.</summary>
+    public Action? ShowPreviewAskedForInApp { get; set; }
+
     /// <summary>
     /// Really rebuild the section's preview: stop a serving one and start it
     /// again (#489, Q1). Before this, <c>rebuild_preview</c> and "rebuild the
@@ -743,6 +746,9 @@ public sealed class AssistAgent
     /// Yet"; that sentence is then what the assistant says.</para>
     /// </summary>
     public Func<Task<string?>>? RebuildPreviewInApp { get; set; }
+
+    /// <summary>The same for a rebuild somebody asked for, which first changes a front page left refused (#1175, ruling 227.5); one Plantoir makes by itself does not. Null: <see cref="RebuildPreviewInApp"/>.</summary>
+    public Func<Task<string?>>? RebuildPreviewAskedForInApp { get; set; }
 
     /// <summary>
     /// #949 E5: Edit ▸ Undo (true) or Redo (false) on this window's working
@@ -1091,8 +1097,8 @@ public sealed class AssistAgent
                 string? refusedInTheWindow = null;
                 if (!menuIsChanging && !deploying)
                 {
-                    if (RebuildPreviewInApp is not null) refusedInTheWindow = await RebuildPreviewInApp.Invoke();
-                    else ShowPreviewInApp.Invoke();
+                    if ((RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuild) refusedInTheWindow = await rebuild.Invoke();
+                    else (ShowPreviewAskedForInApp ?? ShowPreviewInApp).Invoke();
                 }
                 string said = menuIsChanging
                     ? AssistWording.SectionIsChangingFromTheMenu(_courseCode, _section.ToString(), CourseNoun)
@@ -1880,8 +1886,8 @@ public sealed class AssistAgent
         string? refusedInTheWindow = null;
         if (!deploying && !menuIsChanging)
         {
-            if (rebuild && RebuildPreviewInApp is not null) refusedInTheWindow = await RebuildPreviewInApp.Invoke();
-            else ShowPreviewInApp.Invoke();
+            if (rebuild && (RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuildInApp) refusedInTheWindow = await rebuildInApp.Invoke();
+            else (ShowPreviewAskedForInApp ?? ShowPreviewInApp).Invoke();
         }
         string said = menuIsChanging
             ? AssistWording.SectionIsChangingFromTheMenu(_courseCode, _section.ToString(), CourseNoun)
@@ -2397,6 +2403,7 @@ public sealed class AssistAgent
             OnToolProgress = OnToolProgress,
             ShowPreviewInApp = ShowPreviewInApp,
             RebuildPreviewInApp = RebuildPreviewInApp,
+            RebuildPreviewAskedForInApp = RebuildPreviewAskedForInApp,
             EditUndoFromThisWindow = EditUndoFromThisWindow,
             SectionIsChangingFromTheMenu = SectionIsChangingFromTheMenu,
             CourseNoun = CourseNoun,

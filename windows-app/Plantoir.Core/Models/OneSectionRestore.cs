@@ -40,6 +40,7 @@ public static class OneSectionRestore
         new OutsideFile(".publish_state/section{N}.links-checklist-answered.json", false, Treatment.FromTheBackup),
         new OutsideFile(".publish_state/section{N}.later-classes-kept.json", false, Treatment.FromTheBackup),
         new OutsideFile(".publish_state/section{N}.front-page-not-today.json", false, Treatment.FromTheBackup),
+        new OutsideFile(".publish_state/section{N}.front-page-left-behind.json", false, Treatment.FromTheBackup),
         new OutsideFile(".publish_state/section{N}.links-checklist.json", false, Treatment.Discarded),
         new OutsideFile(".publish_state/section{N}.json", false, Treatment.LeftAsItIs),
         new OutsideFile(".netlify_sites/section{N}.json", false, Treatment.LeftAsItIs),

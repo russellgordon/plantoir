@@ -1847,6 +1847,9 @@ public sealed partial class AssistWorkspace
         // deploy, and grey what waits for one (#991).
         using var deploying = WorkLease.Take(_folder, course.Code, WorkLease.Publishing, section);
 
+        // A front page left refused is changed before the build is judged (#1175, ruling 230.1).
+        ChangeTheFrontPageLeftBehind(course.Code, section);
+
         // Built first only when something asks for it (#799, Russell's ruling
         // on #768: every way of deploying reuses the last build when nothing
         // has changed), as the Deploy button asks, and as the mac's
@@ -2092,6 +2095,7 @@ public sealed partial class AssistWorkspace
 
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         using var claim = ClaimTheBuildOrDecline(course, section, "an assistant's rebuild");
+        ChangeTheFrontPageLeftBehind(course.Code, section);   // left refused earlier (#1175)
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
         if (build.NeededAnAnswer)
             return new AssistResult(false,

@@ -893,6 +893,8 @@ internal sealed partial class UndoDoor
             UndoRecovery.RemoveSupersededKeptCopies(record.Step, root, notTaken.OutgoingOf, label);
         if (!notTaken.IsEmpty && root.Length > 0) SayWhatItKept(record.Step, root, label, notTaken, backward, uses);
         Rederive(record.Step.Ops, root);
+        // Not at Cancel over a deploy: that hide had no Done, so what is remembered is an earlier change's (#1175).
+        if (backward && !takesBack) UndoSectionFrontPage.ForgetWhatWasLeftBehind(record.Step.Ops, root);
         return new UndoOutcome(backward ? UndoOutcomeKind.Undone : UndoOutcomeKind.Redone, seq) { LeftApart = everyPlaceLeftApart };
     }
 

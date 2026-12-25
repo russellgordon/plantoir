@@ -452,6 +452,18 @@ public sealed class SectionVerbs : IAsyncDisposable
         catch (Exception error) when (error is AssistRefusal or ArgumentException or IOException or UnauthorizedAccessException) { return new FrontPageAtDeploy(null, CannotTell: true); }
     });
 
+    /// <summary>
+    /// Before a preview or a deploy somebody asked for, a scheduled one
+    /// included: a front page left refused is changed
+    /// (<see cref="AssistWorkspace.ChangeTheFrontPageLeftBehind"/>). On the
+    /// caller's thread, which a page held by another program may keep a moment.
+    /// </summary>
+    public static void ChangeTheFrontPageLeftBehind(string folder, string courseCode, int section)
+    {
+        try { TheMenusOwn(folder).ChangeTheFrontPageLeftBehind(courseCode, section); }
+        catch (Exception error) when (error is AssistRefusal or ArgumentException) { }   // no working folder: the run that follows says so
+    }
+
     private static AssistWorkspace TheMenusOwn(string folder) => new(folder, new NoLauncher()) { Surface = AssistSurface.Menu };
 
     /// <summary>Writing the front page runs no launcher.</summary>

@@ -93,6 +93,7 @@ public sealed partial class MainWindow
             WorkingFolder = folder,
             ShowPreviewInApp = () => ShowPreviewFor(code, section),
             RebuildPreviewInApp = () => RebuildPreviewFor(code, section),
+            RebuildPreviewAskedForInApp = () => RebuildPreviewFor(code, section, isAskedFor: true),
             PreviewIsShowing = () => PreviewLeases.Active.Any(lease =>
                 WorkingFolder.IsTheSame(lease.FolderPath, folder)
                 && string.Equals(lease.CourseCode, code, StringComparison.OrdinalIgnoreCase)
@@ -394,13 +395,14 @@ public sealed partial class MainWindow
     /// to promise and not do. Used by Rebuild Preview and by the in-app
     /// assistant's rebuild_preview alike.
     /// </summary>
+    /// <param name="isAskedFor">Somebody asked for it: a front page left refused is changed first (#1175). False for one Plantoir makes by itself after a change.</param>
     /// <returns>
     /// The start's answer, once it is decided (#928 review 2, M3): null when it
     /// went ahead, otherwise the sentence the window is showing under "Cannot
     /// Preview Yet", or that nothing was built (#1125), which the menu and the
     /// assistant then say instead of "rebuilding".
     /// </returns>
-    public Task<string?> RebuildPreviewFor(string courseCode, int section)
+    public Task<string?> RebuildPreviewFor(string courseCode, int section, bool isAskedFor = false)
     {
         var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         string nothingStarted = AssistWording.PreviewDidNotBuild(courseCode, section.ToString());
@@ -422,7 +424,7 @@ public sealed partial class MainWindow
                     Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
                 }
                 string? refused = nothingStarted;
-                if (DetailHost.Content is SectionDetailView detail) refused = await detail.RebuildPreviewAsync();
+                if (DetailHost.Content is SectionDetailView detail) refused = await detail.RebuildPreviewAsync(isAskedFor);
                 ComeForwardIfHidden();
                 decided.TrySetResult(refused);
             }

@@ -177,7 +177,7 @@ internal sealed class SectionVerbDialog
             if (args.Result != ContentDialogResult.Primary && _stage == Stage.Stopped && _frontPage is { } left)
             {
                 args.Cancel = true;
-                _frontPage = null;
+                LeaveTheFrontPage();
                 _dialog.Title = _title;
                 ShowResult(left.Answer);
                 return;
@@ -1750,6 +1750,12 @@ internal sealed class SectionVerbDialog
         _stage = Stage.Stopped;
         _changeThatStopped = null;
         _frontPage = (behind, answer);
+        // The window closed while the change, or Try Again, was at work: nobody is here to press Done.
+        if (_windowHasGone)
+        {
+            LeaveTheFrontPage();
+            return;
+        }
         var body = FactsQuestionDialog.Body(behind.AsQuestion, "sectionVerbFrontPage", reportsAProblem: true);
         body.MinWidth = 420;
         SetContent(body);
@@ -1759,6 +1765,18 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = FrontPageStillShows.DoneButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+    }
+
+    /// <summary>
+    /// Done, Escape, or the window went, with the front page still refused:
+    /// remembered in the course, so the section's next preview or deploy
+    /// changes it (ruling 227.5). Nothing when no such message is up.
+    /// </summary>
+    private void LeaveTheFrontPage()
+    {
+        if (_frontPage is not { } left) return;
+        _frontPage = null;
+        FrontPageLeftBehind.Remember(_course.DirectoryPath, _section, left.Behind.StillShows);
     }
 
     /// <summary>Try Again on the front page alone (#1175): the change's own answer once it is right, or the class shown now where the front page was all there was to change (ruling 227.3), else the same message again.</summary>
@@ -1959,6 +1977,7 @@ internal sealed class SectionVerbDialog
     /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying (drawing 25c).</summary>
     private void LeaveItForNow()
     {
+        LeaveTheFrontPage();
         _leftIsFollowed?.Dispose();
         if (_left is not { } left) return;
         _left = null;

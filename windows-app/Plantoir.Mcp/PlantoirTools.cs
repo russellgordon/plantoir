@@ -2295,6 +2295,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             return Answering(nothingToUndo);
         // #355: an undo of getting a section ready leaves its own line.
         AssistWorkspace.NoteIfItUndidAStartOfYear(result, StartOfYearAskedFrom.AnOutsideAssistant);
+        // #1175: what the change left on the front page is forgotten with it.
+        workspace.TheFrontPageAfterAnUndo(result);
 
         // Some files went back and the rest were kept, so the entry STAYS on
         // the list: a write with no new undo entry, which the menu's trail

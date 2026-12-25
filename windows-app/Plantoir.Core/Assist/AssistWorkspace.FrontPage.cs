@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Assist;
@@ -21,7 +22,18 @@ public sealed partial class AssistWorkspace
     /// Preview puts today's there while later ones are published), so a
     /// caller that asks again mends only one of these.
     /// </summary>
-    private readonly ConcurrentDictionary<string, string> _refusedFrontPages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, RefusedFrontPage> _refusedFrontPages = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <param name="Shown">The class it still showed.</param>
+    /// <param name="IsWrittenDown">Also in the course (<see cref="FrontPageLeftBehind"/>): gone from there, it is forgotten here too, since the app may have changed the front page, or undone the change, meanwhile.</param>
+    private readonly record struct RefusedFrontPage(string Shown, bool IsWrittenDown);
+
+    /// <summary>
+    /// A sheet of the app's own, with a Done: what it is refused is remembered
+    /// in the course at Done, not as it is said (ruling 230.1). The menu's
+    /// sheets have one too (<see cref="SpeaksFromTheMenu"/>); an assistant has none.
+    /// </summary>
+    public bool AnswersASheet { get; init; }
 
     // ---- Functions: what it shows ------------------------------------------------------
 
@@ -51,10 +63,11 @@ public sealed partial class AssistWorkspace
     }
 
     private IndexChange? ChangeLeftToTheFrontPage(Course course, int section) =>
-        _refusedFrontPages.TryGetValue(FrontPageKey(course.Code, section), out string? left)
+        _refusedFrontPages.TryGetValue(FrontPageKey(course.Code, section), out RefusedFrontPage left)
+        && (!left.IsWrittenDown || FrontPageLeftBehind.IsRemembered(course.DirectoryPath, section))
         && IndexChangeFor(course, section, [], []) is { } index
         && ClassShownInstead(index) is { } shown
-        && string.Equals(shown, left, StringComparison.OrdinalIgnoreCase) ? index : null;
+        && string.Equals(shown, left.Shown, StringComparison.OrdinalIgnoreCase) ? index : null;
 
     private static string FrontPageKey(string courseCode, int section) => $"{courseCode} Section {section}";
 
@@ -133,12 +146,15 @@ public sealed partial class AssistWorkspace
             if (change is not { } moved) return (null, index?.FromClass);
             if (index is null || ClassShownInstead(index) is null)
             {
-                Remember(null, course, section);
+                // No index: there is no published class, or the page cannot be read now, so what the course remembers stands.
+                if (index is null) _refusedFrontPages.TryRemove(FrontPageKey(course.Code, section), out _);
+                else Remember(null, course, section);
                 return (null, index?.FromClass);
             }
             FrontPageFollowing following = FollowTheNewestClass(index, course, section);
             FrontPageStillShows? behind = FrontPageStillShows.For(following, moved, course.Code, section);
             Remember(behind, course, section);
+            if (behind is not null) _undo?.LeavesTheFrontPageBehind(new FrontPageLeftByAChange(course.Code, section, index.ToClass));
             return (behind, following is FrontPageFollowing.Changed ? index.ToClass : index.FromClass);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -157,8 +173,72 @@ public sealed partial class AssistWorkspace
 
     private void Remember(FrontPageStillShows? behind, Course course, int section)
     {
-        if (behind is null) _refusedFrontPages.TryRemove(FrontPageKey(course.Code, section), out _);
-        else _refusedFrontPages[FrontPageKey(course.Code, section)] = behind.StillShows;
+        string key = FrontPageKey(course.Code, section);
+        if (behind is null)
+        {
+            _refusedFrontPages.TryRemove(key, out _);
+            FrontPageLeftBehind.Forget(course.DirectoryPath, section);
+            return;
+        }
+        // An assistant has no Done, so its refusal is remembered in the course as it is said (ruling 230.1).
+        bool isWrittenDown = !SpeaksFromTheMenu && !AnswersASheet
+                             && FrontPageLeftBehind.Remember(course.DirectoryPath, section, behind.StillShows);
+        _refusedFrontPages[key] = new RefusedFrontPage(behind.StillShows, isWrittenDown);
+    }
+
+    // ---- Functions: left behind, and changed later ---------------------------------------
+
+    /// <summary>
+    /// The section is about to be previewed or deployed, because somebody asked
+    /// (<c>whenItCannotFollow.afterDone</c>, rulings 227.5, 230.1 and 230.2): a
+    /// front page left refused is changed now, as Try Again changes it, with no
+    /// Undo step of its own and nothing said; the trail alone tells of it.
+    /// Only while it still shows the class it was refused with: another one is
+    /// the teacher's own choice. Refused again, or not to be read now, it is
+    /// tried the time after. Never throws for a file: the preview or the deploy goes on.
+    /// </summary>
+    public void ChangeTheFrontPageLeftBehind(string courseCode, int sectionNumber)
+    {
+        try
+        {
+            var course = Course(courseCode);
+            if (ReferenceCourse.IsKeptForReference(course)) return;   // never written
+            int section = Section(course, sectionNumber);
+            if (FrontPageLeftBehind.RefusedWith(course.DirectoryPath, section) is not { } refusedWith) return;
+            FrontPageAsRead page = LookAtTheFrontPage(course, section);
+            if (page.Text is not { } text || IndexChangeFor(course, section, [], [], text) is not { } index) return;
+            if (ClassShownInstead(index) is not { } shown || !string.Equals(shown, refusedWith, StringComparison.OrdinalIgnoreCase))
+            {
+                Remember(null, course, section);   // right by now, or the teacher's own choice
+                return;
+            }
+            if (FollowTheNewestClass(index, course, section) is not FrontPageFollowing.Changed written) return;
+            _undo?.AddToTheNewestChange(written.Path, written.Before, written.After, FrontPageKey(course.Code, section));
+            Remember(null, course, section);
+            ActivityTrail.Note(ActivityTrail.Event.ChangedAFrontPageLeftBehind,
+                               $"changed a front page left behind — {index.ToClass} in place of {shown}", course.Code, section);
+        }
+        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// An assistant's "undo that" took back the change a front page was refused
+    /// after: that is forgotten. Where the window has changed the front page
+    /// since, which this conversation's list does not know, it goes back with
+    /// its pages, as Edit ▸ Undo puts it back by its rule.
+    /// </summary>
+    public void TheFrontPageAfterAnUndo(UndoResult result)
+    {
+        if (result.FrontPageLeft is not { } left) return;
+        try
+        {
+            var course = Course(left.CourseCode);
+            Remember(null, course, left.Section);
+            if (IndexChangeFor(course, left.Section, [], []) is { } index && ClassShownInstead(index) is { } shown
+                && string.Equals(shown, left.WouldShow, StringComparison.OrdinalIgnoreCase))
+                FollowTheNewestClass(index, course, left.Section);
+        }
+        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException) { }
     }
 
     // ---- Functions: put right by the window --------------------------------------------
@@ -188,7 +268,7 @@ public sealed partial class AssistWorkspace
             if (page is JsonObject one && one["course"] is JsonValue course && course.TryGetValue(out string? code)
                 && one["section"] is JsonValue number && number.TryGetValue(out int section))
             {
-                if (one["stillShows"] is JsonValue named && named.TryGetValue(out string? shown)) _refusedFrontPages[FrontPageKey(code, section)] = shown;
+                if (one["stillShows"] is JsonValue named && named.TryGetValue(out string? shown)) _refusedFrontPages[FrontPageKey(code, section)] = new RefusedFrontPage(shown, IsWrittenDown: false);
                 else _refusedFrontPages.TryRemove(FrontPageKey(code, section), out _);
             }
         }

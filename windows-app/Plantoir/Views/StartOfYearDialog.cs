@@ -44,6 +44,7 @@ public static class StartOfYearDialog
         var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
         {
             Surface = AssistSurface.LocalWindow,   // in-process: Plantoir's own, never an outside assistant (fix round ruling 7)
+            AnswersASheet = true,   // a refused front page is remembered at Done, below (#1175)
 #if DEBUG
             StopsPartWayForUiTests = StopsPartWayForUiTests,
 #endif
@@ -291,6 +292,8 @@ public static class StartOfYearDialog
 
         await show(dialog);
         leftIsFollowed?.Dispose();
+        // Done, Escape, or the window went, with the front page still refused: the next preview or deploy tries it again (ruling 227.5).
+        if (behind is not null) FrontPageLeftBehind.Remember(course.DirectoryPath, section, behind.StillShows);
         if (changedSinceShown)
             return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,
                                     showInTurn, askForTheFolder, copyToReplace: copyToReplace);

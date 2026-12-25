@@ -1555,6 +1555,22 @@ public sealed partial class SectionDetailView : UserControl
         }
     }
 
+    /// <summary>
+    /// A front page left refused, by Done or by an assistant, is changed before
+    /// a preview or a deploy somebody asked for (#1175, rulings 227.5 and
+    /// 230.1), with nothing said. Off this thread, since another program may
+    /// hold the page.
+    /// </summary>
+    /// <returns>Whether it was waited for: then what the caller asked before may have changed. False, at once, when nothing is remembered.</returns>
+    private async Task<bool> AFrontPageLeftBehindIsChangedAsync(string folder)
+    {
+        string code = _course.Code;
+        int section = _sectionNumber;
+        if (!FrontPageLeftBehind.IsRemembered(_course.DirectoryPath, section)) return false;
+        await Task.Run(() => SectionVerbs.ChangeTheFrontPageLeftBehind(folder, code, section));
+        return true;
+    }
+
     /// <summary>Today's-class question launches nothing; anything that tries is refused.</summary>
     private sealed class NoLauncher : ILauncherRunner
     {
@@ -1884,12 +1900,13 @@ public sealed partial class SectionDetailView : UserControl
     /// edit on its own, and starting again would tear down and rebuild the
     /// very thing the teacher was being shown.
     /// </summary>
-    public void StartPreviewIfIdle()
+    /// <param name="isAskedFor">Somebody asked for it (<see cref="AFrontPageLeftBehindIsChangedAsync"/>).</param>
+    public void StartPreviewIfIdle(bool isAskedFor = false)
     {
         try
         {
             if (_previewRunner.IsRunning || _isWaitingForServer || _previewUrl is not null) return;
-            _ = StartAutomatedPreview();
+            _ = StartAutomatedPreview(isAskedFor);
         }
         catch (Exception ex)
         {
@@ -1907,15 +1924,16 @@ public sealed partial class SectionDetailView : UserControl
     /// was refused or failed. The build and its wait for the page go on after
     /// the answer.
     /// </summary>
-    private Task<string?> StartAutomatedPreview()
+    /// <param name="isAskedFor">Somebody asked for it (<see cref="AFrontPageLeftBehindIsChangedAsync"/>); not a rebuild Plantoir makes by itself.</param>
+    private Task<string?> StartAutomatedPreview(bool isAskedFor = false)
     {
         var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        RunTheAutomatedStart(decided, forTheMap: null);
+        RunTheAutomatedStart(decided, forTheMap: null, isAskedFor);
         return decided.Task;
     }
 
     /// <param name="forTheMap">Make the Map (Again)'s own start (#811): its refusals are said in the Coverage tab, never in a dialog.</param>
-    private async void RunTheAutomatedStart(TaskCompletionSource<string?> decided, StartForTheMap? forTheMap)
+    private async void RunTheAutomatedStart(TaskCompletionSource<string?> decided, StartForTheMap? forTheMap, bool isAskedFor = false)
     {
         // What this start took, for the catch below (the review's L2).
         PreviewLeases.Lease? heldLease = null;
@@ -1972,6 +1990,18 @@ public sealed partial class SectionDetailView : UserControl
                 if (SaidInTheTab(forTheMap, notReady)) return;
                 await _window.RefusedWhileTheFolderIsGettingReady(workspacePath, "Cannot Preview Yet");
                 return;
+            }
+            // Nothing is taken yet, so another start may begin meanwhile.
+            if (isAskedFor && await AFrontPageLeftBehindIsChangedAsync(workspacePath))
+            {
+                if (_isTornDown) return;
+                if (SaidAStartIsAlreadyUnderWay())
+                {
+                    decided.TrySetResult(PreviewStarts.AnswerToARebuildThatMet(
+                        _stopsUnderWay > 0 ? PreviewStarts.PressMeets.AStopUnderWay : PreviewStarts.PressMeets.AStartUnderWay,
+                        _course.Code, _sectionNumber.ToString()));
+                    return;
+                }
             }
             // Decided here, so the stop that follows names the same folder.
             _folderThisSectionWorksIn = workspacePath;
@@ -2071,7 +2101,8 @@ public sealed partial class SectionDetailView : UserControl
     /// serves, so "rebuilding" was said and nothing was rebuilt.
     /// </summary>
     /// <returns>The start's answer (<see cref="StartAutomatedPreview"/>): null only when a build is under way.</returns>
-    public async Task<string?> RebuildPreviewAsync()
+    /// <param name="isAskedFor">Somebody asked for it (<see cref="AFrontPageLeftBehindIsChangedAsync"/>); not a rebuild Plantoir makes by itself after a change.</param>
+    public async Task<string?> RebuildPreviewAsync(bool isAskedFor = false)
     {
         try
         {
@@ -2097,7 +2128,7 @@ public sealed partial class SectionDetailView : UserControl
             // The stop can take a while; a view replaced meanwhile must not
             // start a preview nobody can see (PreviewAgainAfterRepairAsync's reason).
             if (_isTornDown || !IsLoaded) return AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString());
-            return await StartAutomatedPreview();
+            return await StartAutomatedPreview(isAskedFor);
         }
         catch (Exception ex)
         {
@@ -2313,6 +2344,9 @@ public sealed partial class SectionDetailView : UserControl
             // (a preview that is going to be refused is refused with no
             // question first) and BEFORE anything is taken. The preview starts
             // after the question has gone, whatever the answer.
+            // First a front page left refused (#1175): the question reads the
+            // page as it then is. Where the preview opens does not change.
+            if (await AFrontPageLeftBehindIsChangedAsync(workspacePath) && (_isTornDown || SaidAStartIsAlreadyUnderWay())) return;
             bool frontPageWasJustChanged = await OfferTodaysClassAsync(workspacePath);
             if (_isTornDown) return;
 
@@ -3538,6 +3572,10 @@ public sealed partial class SectionDetailView : UserControl
             // started in. Only once it is over does this deploy become the
             // work this view is doing.
             run.Folder = workspacePath;
+
+            // After the question above and any hide, and before anything looks
+            // at what there is to build (#1175). This deploy holds the section.
+            await AFrontPageLeftBehindIsChangedAsync(workspacePath);
 
             // Said AFTER the stop, as on the mac: a deploy that began while
             // we were waiting is the one thing that still stands in the way.
