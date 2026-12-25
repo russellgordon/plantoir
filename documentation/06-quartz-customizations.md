@@ -969,6 +969,20 @@ verify.sh 6h, proven against the old build). Cost: `postscript.js` +1,068
 bytes and `index.css` +59 against the figures above; no page that does not
 opt in changes.
 
+**Folded into a box, it is left off the same way (#1070, v2.0.0).** A page may
+write the connection as `> [!INFO]- Curriculum connection` instead of the
+heading (`curriculumRules.connectionForms`; both forms are read for good).
+`leftOffPaper` takes a callout whose title passes the heading's own test,
+folded or open and whatever its kind, and leaves off that callout alone: the
+box says where the connection ends, so what follows prints. Measured with real
+Quartz 4.5.0 and Chrome for Testing 155 on the example course, its 71
+connections as they are and then all in boxes: the same 343 files, the
+Curriculum Coverage page byte for byte the same, every page's links the same,
+and a worksheet's three handouts and its ⌘P the same words. The one difference
+is the rule for every folded callout: ⌘P on a page that is NOT printable prints
+the box's title and not what is folded inside, where the heading form prints
+the expectations.
+
 ### F5. Plantoir's own preview
 
 A `WKWebView` inside the app shows no print dialog and opens no new windows

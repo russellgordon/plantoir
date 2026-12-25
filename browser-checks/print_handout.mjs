@@ -36,11 +36,15 @@
 // verify.sh runs it when a Chrome for Testing is found and says SKIPPED when
 // not. No packages: Node 22's own WebSocket speaks to Chrome directly.
 //
-//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>]
+//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>]
 //
 // The too-tall page holds a 60-line formula and a 90-line table row, which
 // cannot print whole: every way of printing it, on both papers, must be
 // REFUSED with printablePages.words.incomplete (#499 fix review B1).
+//
+// The folded page's only Curriculum connection is folded into a box (#1070):
+// neither a handout nor ⌘P may print it, and the words before and after it,
+// with no heading between, must both print.
 //
 // PLANTOIR_PRINT_CHECK_KEEP=<folder> keeps the PDFs there.
 
@@ -51,7 +55,7 @@ import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 
-const [chromePath, pageUrl, plainUrl, tooTallUrl] = process.argv.slice(2)
+const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl] = process.argv.slice(2)
 if (!chromePath || !pageUrl) {
   console.error("usage: node print_handout.mjs <chrome> <url> [<not-opted url>]")
   process.exit(2)
@@ -515,6 +519,25 @@ async function connect(chunk) {
       const plain = await printedText(plainUrl)
       report.notOptedCommandP = { curriculumOnPaper: CURRICULUM.test(plain.onPaper) }
       if (!report.notOptedCommandP.curriculumOnPaper) problems.push("the page that did not opt in no longer prints its Curriculum connection under ⌘P")
+    }
+    if (foldedUrl) {
+      const readFolded = (words) => ({
+        connection: CURRICULUM.test(words) || /Curriculum connection/i.test(words),
+        around: words.includes("plantoir-before-box") && words.includes("plantoir-after-box"),
+      })
+      const commandP = await printedText(foldedUrl)
+      await send("Emulation.setEmulatedMedia", { media: "", ...light })
+      await open(`${foldedUrl}#plantoir-print=questionsOnly&paper=portrait`)
+      const printed = await waitForPrint()
+      const handoutWords = (printed ? printed.html : "").replace(/<(style|script)[\s\S]*?<\/\1>/g, "").replace(/<[^>]*>/g, " ")
+      report.folded = {
+        onScreen: readFolded(commandP.onScreen), commandP: readFolded(commandP.onPaper), handout: readFolded(handoutWords),
+      }
+      if (!report.folded.onScreen.connection) problems.push("the folded page does not show its Curriculum connection on screen (#1070)")
+      for (const way of ["commandP", "handout"]) {
+        if (report.folded[way].connection) problems.push(`${way}: a Curriculum connection folded into a box is printed (#1070)`)
+        if (!report.folded[way].around) problems.push(`${way}: words beside the folded Curriculum connection are not printed (#1070)`)
+      }
     }
     clearTimeout(timer)
     const good = problems.length === 0

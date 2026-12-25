@@ -220,11 +220,22 @@ key, and not when the page is printed with the browser's own Print (⌘P or
 Control-P). It stays on the page on screen. Plantoir leaves off the heading
 and everything under it up to the next heading of the same or a higher level.
 
-- Keep that heading as it is ("Curriculum connection" or "Curriculum
+A course can have it folded into a box instead, and the box is left off the
+same way:
+
+```markdown
+> [!INFO]- Curriculum connection
+>
+> ![[A1.1]]
+```
+
+- Write it in the form the course's other pages use, and keep the heading or
+  the box's title as it is ("Curriculum connection" or "Curriculum
   connections", any capitals), so the expectations stay off paper and on the
   coverage map.
-- Put nothing students need below it - no questions, answers or
-  instructions - unless a new heading of the same level (`##`) comes first.
+- Put nothing students need inside the box, or below the heading - no
+  questions, answers or instructions - unless a new heading of the same level
+  (`##`) comes first.
 
 ## 7. Check it
 

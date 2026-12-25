@@ -1878,6 +1878,27 @@
     }
   },
   "curriculumRules": {
+    "connectionForms": {
+      "rule": "#1070 (v2.0.0, rulings of 2026-12-09 and 88, 92, 93): the two ways a page's Curriculum connection is written, and both are read for good. LISTED IN FULL is the heading `## Curriculum connection` with each expectation transcluded under it. FOLDED INTO A BOX is the callout titled exactly `> [!INFO]- Curriculum connection`, a `>` line, then each expectation on a `> ` line with a `>` line between. The markers %curriculum-start% and %curriculum-end%, where a page has them (the example content), stay OUTSIDE the box on lines of their own: a marker is one only when it is the whole line. The two forms give the SAME coverage map (mapCases: the expectations counted for a taught, published page holding either text), install the same way (installCases: what setup_course.strip_curriculum_blocks leaves with the curriculum pages and without them; an empty line takes a marker's place when the line kept before it is in a box and the next is neither empty nor a code fence), and neither is printed (printablePages.curriculumConnection). Class pages carry neither.",
+      "readBy": "scripts/test_folded_curriculum_connection.py runs every case against the build and the installer, and converts whole example courses. An app that writes or rewrites a connection writes these exact texts: each mapCases row is one page in both forms.",
+      "listedInFull": "## Curriculum connection\n\n![[A1.4]]\n\n![[B3.1]]\n",
+      "foldedIntoABox": "> [!INFO]- Curriculum connection\n>\n> ![[A1.4]]\n>\n> ![[B3.1]]\n",
+      "mapCases": [
+        {"name": "two expectations", "listedInFull": "## Curriculum connection\n\n![[A1.1]]\n\n![[B1.1]]\n", "foldedIntoABox": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n", "counted": ["A1.1", "B1.1"]},
+        {"name": "with the example content's markers, which stay outside the box", "listedInFull": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n", "foldedIntoABox": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "counted": ["A1.1"]},
+        {"name": "a plain link inside the markers counts too", "listedInFull": "%%curriculum-start%%\n## Curriculum connection\n\n[[A1.2]]\n%%curriculum-end%%\n", "foldedIntoABox": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> [[A1.2]]\n%%curriculum-end%%\n", "counted": ["A1.2"]},
+        {"name": "the templates' note to the teacher is a comment and counts nothing", "listedInFull": "%%curriculum-start%%\n## Curriculum connection\n\n%%\nChoose with judgement. ![[B1.1]] is only an example.\n%%\n\n![[A1.1]]\n%%curriculum-end%%\n", "foldedIntoABox": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> %%\n> Choose with judgement. ![[B1.1]] is only an example.\n> %%\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "counted": ["A1.1"]},
+        {"name": "an expectation named twice counts once", "listedInFull": "## Curriculum connection\n\n![[A1.1]]\n\n![[A1.1]]\n", "foldedIntoABox": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[A1.1]]\n", "counted": ["A1.1"]},
+        {"name": "an example of the block shown as code counts nothing", "listedInFull": "```markdown\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n```\n\n![[B1.1]]\n", "foldedIntoABox": "```markdown\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n```\n\n![[B1.1]]\n", "counted": ["B1.1"]}
+      ],
+      "installCases": [
+        {"name": "listed in full", "text": "Words.\n\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n", "withCurriculum": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "withoutCurriculum": "Words.\n\n"},
+        {"name": "folded into a box", "text": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n%%curriculum-end%%\n", "withCurriculum": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n", "withoutCurriculum": "Words.\n\n"},
+        {"name": "words straight after the box stay out of it", "text": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\nMore words.\n", "withCurriculum": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\nMore words.\n", "withoutCurriculum": "Words.\n\nMore words.\n", "why": "Without the empty line Markdown reads the words as the box going on, so they would fold away and never print."},
+        {"name": "another box straight before it stays another box", "text": "> [!tip] Remember\n> Units.\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "withCurriculum": "> [!tip] Remember\n> Units.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "withoutCurriculum": "> [!tip] Remember\n> Units.\n", "why": "Without the empty line the two would be one box, under the first one's title, and the connection would print."},
+        {"name": "an example of the block in a code fence gains no line", "text": "```markdown\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n```\n", "withCurriculum": "```markdown\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n```\n", "withoutCurriculum": "```markdown\n```\n"}
+      ]
+    },
     "expectationWording": {
       "cases": [
         {
@@ -33441,7 +33462,7 @@
       ]
     },
     "curriculumConnection": {
-      "rule": "#498 (v1.6.0, Russell 2026-10-09): a page's Curriculum connection is NEVER printed - not in the handout in any of the three modes, and not under ⌘P on a printable page. It says which expectations the page addresses (the skeleton templates' `## Curriculum connection` block, transcluding `![[A1.1]]`), which is for the teacher and the coverage map, not for a student's worksheet. The section is a heading whose text, in any capitals, with hyphens or underscores read as spaces and a closing colon or full stop allowed, is one of headingWords, singular or plural - and everything after it up to the next heading of the same or a higher level, the section as the page's table of contents draws it; a deeper heading inside it goes with it. The page's footnotes (Quartz's `section[data-footnotes]`, written as `the footnotes` in the cases) end it as a top-level heading would: Quartz puts them after the LAST section, so they follow a Curriculum connection at the end of a page, and they print (review finding, measured: the first version left them off the PDF). A heading that merely CONTAINS the words is the teacher's own and prints. The build emits no wrapper (the `%%curriculum-start%%` markers are comments and never reach the page), so the page's print code marks the section's elements when a printable page loads; a page that has not opted in is not touched. `sections` cases are runs of sibling blocks, a heading written as Markdown and anything else as a word, with the blocks that remain on paper. Run by support/quartz/components/scripts/printRules.ts (isCurriculumHeading, leftOffPaper) in scripts/check_print_rules_against_the_site.py; the built page is checked in verify.sh 6h, in the handout and under ⌘P.",
+      "rule": "#498 (v1.6.0, Russell 2026-10-09): a page's Curriculum connection is NEVER printed - not in the handout in any of the three modes, and not under ⌘P on a printable page. It says which expectations the page addresses (the skeleton templates' `## Curriculum connection` block, transcluding `![[A1.1]]`), which is for the teacher and the coverage map, not for a student's worksheet. The section is a heading whose text, in any capitals, with hyphens or underscores read as spaces and a closing colon or full stop allowed, is one of headingWords, singular or plural - and everything after it up to the next heading of the same or a higher level, the section as the page's table of contents draws it; a deeper heading inside it goes with it. The page's footnotes (Quartz's `section[data-footnotes]`, written as `the footnotes` in the cases) end it as a top-level heading would: Quartz puts them after the LAST section, so they follow a Curriculum connection at the end of a page, and they print (review finding, measured: the first version left them off the PDF). A heading that merely CONTAINS the words is the teacher's own and prints. The build emits no wrapper (the `%%curriculum-start%%` markers are comments and never reach the page), so the page's print code marks the section's elements when a printable page loads; a page that has not opted in is not touched. `sections` cases are runs of sibling blocks, a heading written as Markdown and anything else as a word, with the blocks that remain on paper. Since #1070 the connection may instead be FOLDED INTO A BOX (curriculumRules.connectionForms): a callout whose TITLE passes the same test as the heading, whatever its kind and whether it is folded or open, and it is left off exactly as the section is. The box ends where the callout ends, so what follows it prints with no new heading needed. `callouts` cases are callout titles; in `sections` a callout is written as its first Markdown line. Run by support/quartz/components/scripts/printRules.ts (isCurriculumHeading, leftOffPaper) in scripts/check_print_rules_against_the_site.py; the built page is checked in verify.sh 6h, in the handout and under ⌘P.",
       "headingWords": ["curriculum connection"],
       "headings": [
         { "heading": "Curriculum connection", "curriculum": true, "why": "The skeleton templates' own heading." },
@@ -33453,6 +33474,13 @@
         { "heading": "Curriculum", "curriculum": false },
         { "heading": "Practice", "curriculum": false }
       ],
+      "callouts": [
+        { "title": "Curriculum connection", "curriculum": true, "why": "The folded form's own title (#1070)." },
+        { "title": "CURRICULUM CONNECTIONS:", "curriculum": true },
+        { "title": "Answers", "curriculum": false },
+        { "title": "Info", "curriculum": false, "why": "The site's own title for an [!INFO] callout with none: a teacher's box, and it prints." },
+        { "title": "Making a curriculum connection", "curriculum": false }
+      ],
       "sections": [
         { "name": "at the end, as the templates put it", "blocks": ["## Second Main Topic", "paragraph", "## Curriculum connection", "paragraph", "the transcluded expectation"], "printed": ["## Second Main Topic", "paragraph"] },
         { "name": "in the middle: the next heading of the same level prints", "blocks": ["## Question 2", "paragraph", "## Curriculum connection", "the transcluded expectation", "### Where it leads", "paragraph", "## Practice", "list"], "printed": ["## Question 2", "paragraph", "## Practice", "list"] },
@@ -33460,7 +33488,12 @@
         { "name": "a deeper Curriculum connection inside one goes with it", "blocks": ["## Curriculum connection", "### Curriculum connection", "paragraph", "## Practice"], "printed": ["## Practice"] },
         { "name": "two on one page", "blocks": ["# Curriculum connection", "paragraph", "# Lesson", "paragraph", "## Curriculum Connections:", "paragraph"], "printed": ["# Lesson", "paragraph"] },
         { "name": "footnotes after it still print", "blocks": ["## Practice", "list", "## Curriculum connection", "the transcluded expectation", "the footnotes"], "printed": ["## Practice", "list", "the footnotes"] },
-        { "name": "none", "blocks": ["## Making a curriculum connection", "paragraph"], "printed": ["## Making a curriculum connection", "paragraph"] }
+        { "name": "none", "blocks": ["## Making a curriculum connection", "paragraph"], "printed": ["## Making a curriculum connection", "paragraph"] },
+        { "name": "folded into a box, at the end", "blocks": ["## Second Main Topic", "paragraph", "> [!INFO]- Curriculum connection", "the footnotes"], "printed": ["## Second Main Topic", "paragraph", "the footnotes"] },
+        { "name": "folded into a box, in the middle: what follows the box prints", "blocks": ["## Question 2", "paragraph", "> [!INFO]- Curriculum connection", "paragraph", "## Practice", "list"], "printed": ["## Question 2", "paragraph", "paragraph", "## Practice", "list"] },
+        { "name": "a box the teacher left open", "blocks": ["paragraph", "> [!info] Curriculum Connections:"], "printed": ["paragraph"] },
+        { "name": "another box beside it prints", "blocks": ["> [!INFO]- Before you start", "> [!INFO]- Curriculum connection"], "printed": ["> [!INFO]- Before you start"] },
+        { "name": "both forms on one page", "blocks": ["## Curriculum connection", "the transcluded expectation", "## Practice", "list", "> [!INFO]- Curriculum connection"], "printed": ["## Practice", "list"] }
       ]
     },
     "modes": {

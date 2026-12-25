@@ -196,8 +196,9 @@ function stampRoles(settings: Settings) {
 
 // The page's Curriculum connection, marked when the page loads so that ⌘P's
 // stylesheet and the handout both leave it off paper (#498). The rule - which
-// heading, and how far its section runs - is printRules.leftOffPaper's, run on
-// the siblings of each heading that names it.
+// heading, how far its section runs, and which callout is the connection folded
+// into a box (#1070) - is printRules.leftOffPaper's, run on the siblings of
+// each heading or callout that names it.
 function stampCurriculum(settings: Settings) {
   const words = settings.curriculumHeadings ?? []
   const parents: Set<Element> = new Set()
@@ -208,12 +209,21 @@ function stampCurriculum(settings: Settings) {
       parents.add(heading.parentElement)
     }
   }
+  for (const callout of document.querySelectorAll(".center article blockquote.callout")) {
+    if (callout.parentElement && isCurriculumHeading(titleOf(callout), words)) {
+      parents.add(callout.parentElement)
+    }
+  }
   for (const parent of parents) {
     const children = Array.from(parent.children)
     const blocks: Block[] = []
     for (const child of children) {
       if (child.matches("section[data-footnotes]")) {
         blocks.push({ heading: null, level: 1 })
+        continue
+      }
+      if (child.matches("blockquote.callout")) {
+        blocks.push({ heading: null, level: 0, callout: titleOf(child) })
         continue
       }
       const level = /^H[1-6]$/.test(child.tagName) ? parseInt(child.tagName.slice(1), 10) : 0

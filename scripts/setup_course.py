@@ -2185,19 +2185,36 @@ def strip_curriculum_blocks(text: str, keep_content: bool) -> str:
     """
     With keep_content True, only the marker lines are removed. With it
     False, everything between the markers goes too.
+
+    A connection folded into a box (#1070) needs one thing more: a marker line
+    was also what kept the box apart from the words beside it. So where the
+    line kept before a marker is in a box and the next is not empty, an empty
+    line takes the marker's place; otherwise Markdown would read those words
+    as the box going on, or two boxes as one. A code fence line ends a box by
+    itself, and in the skeletons' own example of a block it is the example's
+    closing line, so nothing is added before one. Cases:
+    contracts/shared-rules.json -> curriculumRules.connectionForms.
     """
     result_lines = []
     inside_block = False
+    marker_just_removed = False
     for line in text.split("\n"):
         stripped = line.strip()
         if stripped == CURRICULUM_BLOCK_START:
             inside_block = True
+            marker_just_removed = True
             continue
         if stripped == CURRICULUM_BLOCK_END:
             inside_block = False
+            marker_just_removed = True
             continue
         if inside_block and not keep_content:
             continue
+        ends_a_box_itself = stripped == "" or stripped.startswith(("```", "~~~"))
+        if keep_content and marker_just_removed and not ends_a_box_itself:
+            if result_lines and result_lines[-1].lstrip().startswith(">"):
+                result_lines.append("")
+        marker_just_removed = False
         result_lines.append(line)
     return "\n".join(result_lines)
 

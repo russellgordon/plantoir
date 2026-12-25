@@ -177,7 +177,9 @@ prototypes are worth recording:
    placeholder and **also stripped the "Curriculum connection" block out of
    all seven `_DUPLICATE ME.md` template pages** — that one flag does two
    jobs, the second being `strip_curriculum_blocks` /
-   `unlink_curriculum_references` on every other page.
+   `unlink_curriculum_references` on every other page. (A block folded into a
+   box, #1070, is stripped the same way; where a marker was all that kept the
+   box apart from the words beside it, an empty line takes its place.)
 
 **Measured after**, same harness: ICS4U 61 curriculum pages (47 specific,
 12 overall) and 106 `.md` in the course, MCMPR11 59 British Columbia

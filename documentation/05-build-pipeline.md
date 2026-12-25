@@ -792,7 +792,11 @@ Dockerfile over `/opt/quartz` with a `verify.sh` check against the image, and
   (`_curriculum_blocks_outside_code`) — a fenced example of a curriculum block
   on a page that teaches how to write one used to count as coverage — and a
   marker shown inside a fence neither opens nor closes a block, so a fenced
-  example cannot swallow the real block after it. A match that starts in code
+  example cannot swallow the real block after it. A connection folded into a
+  box (#1070, `curriculumRules.connectionForms`) needed no change to these
+  readers: a `> ` before an embed is not code, and the markers stay outside the
+  box; `scripts/test_folded_curriculum_connection.py` holds whole courses'
+  maps to that. A match that starts in code
   is not simply dropped: the search starts again where that code ENDS, or an
   example `` `[[` `` would swallow the real link after it. Measured over
   `support/` with Quartz's own parser: 1,896 of 39,570 links sit in code, 0 in

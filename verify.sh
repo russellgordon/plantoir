@@ -934,6 +934,16 @@ else
   cat /tmp/verify_launcher_tests_trail.log
 fi
 
+# A Curriculum connection folded into a box (#1070): the map, the pages taught
+# and the installer read it as they read the section under a heading. Stdlib and
+# python-frontmatter only.
+if (cd scripts && python3 "$(ran_by_name test_folded_curriculum_connection.py)") >/tmp/verify_folded_connection_test.log 2>&1; then
+  pass "curriculum connections: folded into a box they give the same coverage map and the same installed pages as listed in full, over whole example courses (scripts/test_folded_curriculum_connection.py, #1070)"
+else
+  fail "curriculum connections: folded into a box they give the same coverage map and the same installed pages as listed in full, over whole example courses (scripts/test_folded_curriculum_connection.py, #1070)"
+  cat /tmp/verify_folded_connection_test.log
+fi
+
 # Mermaid served by the site itself (#566): which sites carry the engine, and
 # the mermaid.inline.ts patch that loads it from there. Stdlib only.
 if (cd scripts && python3 "$(ran_by_name test_mermaid_assets.py)") >/tmp/verify_mermaid_assets_test.log 2>&1; then
@@ -3365,7 +3375,7 @@ restore_hit_fixture() {
   fi
   rm -f "$HIT_COURSE/Printable Fixture.md" "$HIT_COURSE/Printable Not Opted.md" \
         "$HIT_COURSE/Printable PDF Fixture.md" "$HIT_COURSE/Printable Bad PDF.md" \
-        "$HIT_COURSE/Printable Too Tall.md" \
+        "$HIT_COURSE/Printable Too Tall.md" "$HIT_COURSE/Printable Folded.md" \
         "$HIT_COURSE/Figures Fixture.md" "$HIT_COURSE/Figures Hidden.md" \
         "$HIT_COURSE/Figures Math Heading.md" "$HIT_COURSE/Figures Exports Heading.md" \
         "$HIT_COURSE/Investigations/GeoGebra Fixture.md" "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
@@ -3863,6 +3873,27 @@ Last on the page, as the templates put it (plantoir-curriculum-sentinel-7f3a).
 
 [^1]: Multiply each term (plantoir-footnote-sentinel-7f3a).
 PRINTFIXTURE
+# #1070: a worksheet whose ONLY Curriculum connection is folded into a box, so
+# nothing but the box itself can take it off paper.
+cat > "$HIT_COURSE/Printable Folded.md" <<'FOLDEDFIXTURE'
+---
+title: Printable Folded
+printable: true
+---
+## Question 1
+
+Before the box (plantoir-before-box).
+
+%%curriculum-start%%
+> [!INFO]- Curriculum connection
+>
+> ![[B1.3]]
+>
+> Folded into a box (plantoir-curriculum-sentinel-7f3a).
+%%curriculum-end%%
+
+After the box, with no heading between (plantoir-after-box).
+FOLDEDFIXTURE
 sed -e '/^printable: true$/d' -e 's/^title: Printable Fixture$/title: Printable Not Opted/' \
     -e 's/plantoir-print-sentinel-7f3a/plantoir-notopted-sentinel-7f3a/' \
     "$HIT_COURSE/Printable Fixture.md" > "$HIT_COURSE/Printable Not Opted.md"
@@ -5268,6 +5299,10 @@ for needle in ('class="plantoir-print-button"', 'data-mode="questionsOnly"', 'da
 # mark of its own (print_handout.mjs below checks the printing itself).
 if worksheet and ('id="curriculum-connection"' not in worksheet or "plantoir-curriculum-sentinel-7f3a" not in worksheet):
     problems.append("the worksheet's Curriculum connection is not on the page on screen (#498)")
+in_a_box = page("Printable-Folded.html")
+if not re.search(r'class="callout info is-collapsible is-collapsed".*?<p>Curriculum connection ?</p>.*?data-url="B1.3".*?plantoir-curriculum-sentinel-7f3a.*?</blockquote>.*?plantoir-after-box',
+                 in_a_box, re.S):
+    problems.append("a Curriculum connection folded into a box is not on the page as a folded box holding its expectation (#1070)")
 if "data-plantoir-curriculum" in worksheet:
     problems.append("the build marked the Curriculum connection itself; the page's print code does that, on printable pages only (#498)")
 
@@ -6777,8 +6812,9 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   PRINT_SERVER_PID=$!
   if run_check node browser-checks/print_handout.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Printable-Fixture.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Not-Opted.html" \
-       "http://127.0.0.1:$PRINT_PORT/Printable-Too-Tall.html" >/tmp/verify_print_handout.log 2>&1; then
-    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
+       "http://127.0.0.1:$PRINT_PORT/Printable-Too-Tall.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" >/tmp/verify_print_handout.log 2>&1; then
+    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print (#1070); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
   else
     fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499)"
     cat /tmp/verify_print_handout.log
