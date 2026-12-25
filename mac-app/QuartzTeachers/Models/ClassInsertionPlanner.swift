@@ -377,7 +377,7 @@ enum ClassInsertionPlanner {
             // name and title disagree is worse than either being wrong alone.
             let retitled: String = PageFrontmatter.settingTitle(in: text, to: rename.to)
             step.write(retitled, to: rename.toURL)
-            step.remove(rename.fromURL)
+            step.remove(rename.fromURL, nowAt: rename.toURL)
             renamed[rename.from] = rename.to
         }
 

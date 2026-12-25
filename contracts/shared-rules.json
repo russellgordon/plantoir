@@ -57821,6 +57821,15 @@
           "onlySomePublished": "Only some of {what} was published.",
           "onlySomeHidden": "Only some of {what} was hidden.",
           "onlyPartlyReady": "{course} Section {section} is only partly ready for the start of the year.",
+          "onlySomeTickedPublished": "Only some of the pages you ticked were published.",
+          "onlySomeTickedHidden": "Only some of the pages you ticked were hidden.",
+          "onlySomeNamedPublished": "Only some of the pages you named were published.",
+          "onlySomeNamedHidden": "Only some of the pages you named were hidden.",
+          "onlyPartlyDuplicated": "The page was only partly duplicated.",
+          "roomOnlyPartlyMade": "Room was only partly made for {nouns}.",
+          "onlySomeReDated": "Only some of the {nouns} were re-dated.",
+          "onlyPartlyAdded": "The {noun} was only partly added.",
+          "severalOnlyPartlyAdded": "The {nouns} were only partly added.",
           "canPutBackOrFinish": "Plantoir can put everything back as it was, or finish the job.",
           "published": "Published",
           "hidden": "Hidden",
@@ -57833,13 +57842,39 @@
           "finishButton": "Finish"
         },
         "saidFor": {
-          "published": "a whole unit",
-          "hidden": "a whole unit",
-          "madeReady": "always"
+          "published": "a whole unit (onlySomePublished), and the pages ticked or named (onlySomeTickedPublished, onlySomeNamedPublished)",
+          "hidden": "a whole unit (onlySomeHidden), and the pages ticked or named (onlySomeTickedHidden, onlySomeNamedHidden)",
+          "madeReady": "always",
+          "duplicated": "always",
+          "madeRoom": "always",
+          "reDated": "always",
+          "added": "always; severalOnlyPartlyAdded when more than one was to be added"
         },
-        "saidForNote": "Any other change left part way (the pages ticked or named, one page, Duplicate, Make Room, Re-date, Add Class) has no title drawn and is before the owner; until he answers it keeps the sentence it had. The silent put-back is for every one of them.",
+        "saidForNote": "Rulings 223.6 and 223.8. Ticked is a sheet's list, named an assistant, as undo.savesOfSeveralPages.wording pagesYouTicked and pagesYouNamed tell them apart; {noun} and {nouns} are the course's word, class or meeting. The banner has the same titles. When the step cannot be found again on its list, so that it can be neither put back nor finished from here, the title is said alone, and never that nothing was changed. One page published or hidden by itself is not said here: it is ruling 223.7's. Roll Over is not either (subjectMenus.rollOverSheet.whenItCannotFinish). The silent put-back is for every change.",
+        "titleCases": [
+          { "change": "published", "what": "Unit 3", "isAWholeUnit": true, "expect": "Only some of Unit 3 was published." },
+          { "change": "hidden", "what": "Unit 3", "isAWholeUnit": true, "expect": "Only some of Unit 3 was hidden." },
+          { "change": "published", "what": "The pages you ticked", "expect": "Only some of the pages you ticked were published." },
+          { "change": "hidden", "what": "The pages you ticked", "expect": "Only some of the pages you ticked were hidden." },
+          { "change": "published", "what": "The pages you named", "expect": "Only some of the pages you named were published." },
+          { "change": "hidden", "what": "The pages you named", "expect": "Only some of the pages you named were hidden." },
+          { "change": "duplicated", "noun": "class", "expect": "The page was only partly duplicated." },
+          { "change": "duplicated", "noun": "meeting", "expect": "The page was only partly duplicated." },
+          { "change": "madeRoom", "noun": "class", "expect": "Room was only partly made for classes." },
+          { "change": "madeRoom", "noun": "meeting", "expect": "Room was only partly made for meetings." },
+          { "change": "reDated", "noun": "class", "expect": "Only some of the classes were re-dated." },
+          { "change": "reDated", "noun": "meeting", "expect": "Only some of the meetings were re-dated." },
+          { "change": "added", "count": 1, "noun": "class", "expect": "The class was only partly added." },
+          { "change": "added", "count": 1, "noun": "meeting", "expect": "The meeting was only partly added." },
+          { "change": "added", "count": 3, "noun": "class", "expect": "The classes were only partly added." },
+          { "change": "added", "count": 3, "noun": "meeting", "expect": "The meetings were only partly added." }
+        ],
+        "windowsUntilItsHalf": {
+          "note": "NOT the rule. Until Windows' half is built, for the changes named here Windows says assist-wording.json publishStoppedPartWay, with Done. The Mac says it for none of them. Windows' half takes this object out.",
+          "changes": ["published, the pages ticked or named", "hidden, the pages ticked or named", "duplicated", "madeRoom", "reDated", "added"]
+        },
         "rows": {
-          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For a published or hidden unit a row names its pages, in the order the Finder sorts them, as pageListCases; for madeReady it counts them (\"1 page\", \"41 pages\"). The front page is wording.frontPage's, and a file that is not a page is not counted.",
+          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden a row names its pages, in the order the Finder sorts them, as pageListCases; for every other change it counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted.",
           "published": [
             "published",
             "hidden",
@@ -57854,8 +57889,53 @@
             "done",
             "stillToDo",
             "likelyCause"
+          ],
+          "duplicated": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "madeRoom": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "reDated": [
+            "done",
+            "stillToDo",
+            "likelyCause"
+          ],
+          "added": [
+            "done",
+            "stillToDo",
+            "likelyCause"
           ]
         },
+        "countCasesHow": "Each file of the step: its name, what it held before (null: it was not there), what the step writes (null: it is taken away), what it holds now, and for one taken away because its page has a new name, newName. The expected counts are of pages.",
+        "countCases": [
+          { "name": "a page has its new name, and the old one is gone", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": "five" },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": null, "newName": "Unit 1, Day 5.md" }
+          ], "done": 1, "stillToDo": 0 },
+          { "name": "a page is under both names", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": "five" },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": "four", "newName": "Unit 1, Day 5.md" }
+          ], "done": 0, "stillToDo": 1 },
+          { "name": "a page still has its old name", "files": [
+            { "file": "Unit 1, Day 5.md", "before": null, "after": "five", "now": null },
+            { "file": "Unit 1, Day 4.md", "before": "four", "after": null, "now": "four", "newName": "Unit 1, Day 5.md" }
+          ], "done": 0, "stillToDo": 1 },
+          { "name": "each class takes the next one's name, and a new page the first one's", "files": [
+            { "file": "Unit 1, Day 4.md", "before": null, "after": "was three", "now": "was three" },
+            { "file": "Unit 1, Day 3.md", "before": "three", "after": "was two", "now": "three" },
+            { "file": "Unit 1, Day 2.md", "before": "two", "after": "new", "now": "two" }
+          ], "done": 1, "stillToDo": 2 },
+          { "name": "of two pages made, one is there, and a page that links to a class is changed", "files": [
+            { "file": "Unit 2, Day 1.md", "before": null, "after": "new", "now": "new" },
+            { "file": "Unit 2, Day 2.md", "before": null, "after": "new", "now": null },
+            { "file": "Watt.md", "before": "see Day 2", "after": "see Day 3", "now": "see Day 3" }
+          ], "done": 2, "stillToDo": 1 }
+        ],
         "pageListCases": [
           {
             "pages": [
@@ -57911,8 +57991,15 @@
           ]
         },
         "asSentences": {
-          "note": "An assistant says the same facts as sentences: the title, canPutBackOrFinish, then each row as “{label}: {value}.”, a space between them. An outside assistant has no Undo list, so nothing could be put back later: its stop is put back once, at once, and when that fails it says the same without canPutBackOrFinish.",
+          "note": "An assistant says the same facts as sentences: the title, canPutBackOrFinish, then each row as “{label}: {value}.”, a space between them. The model reads the class form, the teacher the course's own word. An outside assistant has no Undo list, so nothing could be put back later: its stop is put back once, at once, and when that fails it says the same without canPutBackOrFinish.",
           "cases": [
+            {
+              "change": "madeRoom",
+              "done": 9,
+              "toDo": 4,
+              "outside": false,
+              "expect": "Room was only partly made for classes. Plantoir can put everything back as it was, or finish the job. Done: 9 pages. Still to do: 4 pages. Likely cause: The drive was disconnected, or another program changed a page."
+            },
             {
               "change": "madeReady",
               "done": 41,
