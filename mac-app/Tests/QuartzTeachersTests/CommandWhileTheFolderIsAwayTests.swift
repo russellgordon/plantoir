@@ -428,6 +428,14 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
         }
         XCTAssertEqual(StoppedChangeAlertTests.keysOverTheSheet(of: shown), ["OK": "\r"])
         let alert: NSWindow = try XCTUnwrap(shown.sheet?.attachedSheet)
+        // Counted with its untitled ones: a blank Try Again is a second button.
+        var titles: [String] = []
+        for view in StoppedChangeAlertTests.views(in: alert) {
+            if let button = view as? NSButton {
+                titles.append(button.title)
+            }
+        }
+        XCTAssertEqual(titles, ["OK"])
         let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
         XCTAssertTrue(words.contains("“Teaching” could not be opened."), words)
         XCTAssertTrue(words.contains(FolderAwayWording.paragraphs(for: .gone).joined(separator: "\n\n")), words)
