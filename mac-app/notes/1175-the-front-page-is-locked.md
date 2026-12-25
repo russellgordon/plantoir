@@ -93,3 +93,5 @@ The message kept until a deploy is over is checked just before it is shown, as o
 - **The page cannot be read just then:** kept, and looked at again when this window comes to the front (`NSWindow.didBecomeKeyNotification`) or the section is next shown. No timer.
 
 Tests: two in `FrontPageStillShowsTests`, three in `StoppedChangeAlertTests`. Rows 22 to 27.
+
+On the second Mac: at 2d0f4c3eb (tests first) the three alert tests red, 7 failures; at 07ca7dfe0, six classes: 95 tests, 0 failures. Rows 22 to 27: `vm-tools/runs/222f-look-rows.mac-proof.txt`. Rows 1 to 21 were not run here.
