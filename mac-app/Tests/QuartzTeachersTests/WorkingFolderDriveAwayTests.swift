@@ -498,6 +498,97 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         XCTAssertTrue(runUntil { isLive(button, in: host) == true }, "not live once the drive is back")
     }
 
+    /// Rename… on a folder in Course Settings' two lists moves that folder, so
+    /// it waits for the drive: the button on the row is greyed, the row's menu
+    /// leaves it out, and a double-click opens nothing. The rows stay.
+    func testRenameInTheListsOfFoldersWaitsForTheDrive() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let drives: Drives = Drives()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root, asking: drives)
+        let course: Course = try XCTUnwrap(workspace.courses.first)
+        course.configuration.sharedFolders = ["Concepts"]
+        course.configuration.perSectionFolders = ["All Classes"]
+        SheetsHungOffScreenStayThere.install()
+        // Tall enough for the form to draw every row.
+        let host: TableHost = TableHost(
+            CourseSettingsView(course: course).environment(workspace), size: NSSize(width: 900, height: 5000)
+        )
+        defer {
+            if let sheet = host.window.attachedSheet {
+                host.window.endSheet(sheet)
+            }
+            host.close()
+        }
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        let pencils: [String] = ["rename-Concepts", "rename-All Classes"]
+        for pencil in pencils {
+            XCTAssertTrue(runUntil { isLive(pencil, in: host) == true }, "\(pencil) is not live with the drive there")
+        }
+        XCTAssertNotNil(RemoveGroupTests.rowMenu(holding: "Rename…", in: host.window))
+
+        drives.set(made.root.path, away: true)
+        workspace.lookAtTheFoldersDrive()
+        XCTAssertTrue(runUntil { workspace.folderIsAway })
+        for pencil in pencils {
+            XCTAssertTrue(runUntil { isLive(pencil, in: host) == false }, "\(pencil) is live while the drive is away")
+        }
+        XCTAssertNil(RemoveGroupTests.rowMenu(holding: "Rename…", in: host.window), "a row's menu offers Rename… while the drive is away")
+        let menu: NSMenu = try XCTUnwrap(RemoveGroupTests.rowMenu(holding: "Remove", in: host.window), "the list went with the drive")
+        XCTAssertEqual(menu.numberOfItems, 1, "a divider alone")
+        try doubleClickTheRow(named: "Concepts", in: host)
+        XCTAssertNil(host.window.attachedSheet, "a double-click renames while the drive is away")
+
+        drives.set(made.root.path, away: false)
+        workspace.lookAtTheFoldersDrive()
+        for pencil in pencils {
+            XCTAssertTrue(runUntil { isLive(pencil, in: host) == true }, "\(pencil) is not live once the drive is back")
+        }
+        XCTAssertNotNil(RemoveGroupTests.rowMenu(holding: "Rename…", in: host.window), "Rename… did not come back to the menu")
+        try doubleClickTheRow(named: "Concepts", in: host)
+        XCTAssertTrue(runUntil { host.window.attachedSheet != nil }, "a double-click does not rename once the drive is back")
+    }
+
+    /// Double-clicks the row whose rename button is `rename-<name>`, near its
+    /// leading edge and so clear of the row's own buttons.
+    private func doubleClickTheRow(named name: String, in host: TableHost) throws {
+        host.window.title = windowTitle
+        host.window.subtitle = ""
+        let button: AXUIElement = try XCTUnwrap(
+            RenameSheetButtons.elements(identifiedAs: "rename-\(name)", inWindowTitled: windowTitle).first
+        )
+        let frame: CGRect = AccessibilityTree.frame(of: button)
+        // Accessibility counts down from the top of the main display.
+        let mainDisplayHeight: CGFloat = NSScreen.screens.first?.frame.height ?? 0
+        let middle: NSPoint = host.window.convertPoint(
+            fromScreen: NSPoint(x: frame.midX, y: mainDisplayHeight - frame.midY)
+        )
+        var place: NSPoint? = nil
+        for table in host.tables() {
+            let row: Int = table.row(at: table.convert(middle, from: nil))
+            if row >= 0 && table.visibleRect.contains(table.convert(middle, from: nil)) {
+                let rowRect: NSRect = table.rect(ofRow: row)
+                place = table.convert(NSPoint(x: rowRect.minX + 30, y: rowRect.midY), to: nil)
+            }
+        }
+        let point: NSPoint = try XCTUnwrap(place, "no row is where the button of \(name) is")
+        for clickCount in [1, 2] {
+            var clicks: [NSEvent] = []
+            for type in [NSEvent.EventType.leftMouseDown, NSEvent.EventType.leftMouseUp] {
+                clicks.append(try XCTUnwrap(NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: host.window.windowNumber, context: nil,
+                    eventNumber: 0, clickCount: clickCount, pressure: 1
+                )))
+            }
+            // The table follows the button until it is let go, so the letting
+            // go is waiting for it.
+            NSApp.postEvent(clicks[1], atStart: false)
+            host.window.sendEvent(clicks[0])
+        }
+        host.pump(0.6)
+    }
+
     /// The Planning tab keeps the plan it shows, reads nothing from a folder
     /// that is not there, and looks again by itself once it is.
     func testThePlanStaysWhileTheDriveIsAwayAndIsReadOnceItIsBack() throws {
@@ -639,6 +730,8 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             // The unit word's Rename…, and How I Teach.
             ("Views/CourseSettings/CourseSettingsView.swift", "unitWordRenameWaits != nil || folderIsAway)", 1),
             ("Views/CourseSettings/CourseSettingsView.swift", "howITeachWait.isWaiting || folderIsAway)", 1),
+            // Rename… in the two lists of folders.
+            ("Views/CourseSettings/CourseSettingsView.swift", "                        folderIsAway: folderIsAway,\n", 2),
             // The Preview offered after a change is saved, and at its press.
             ("Views/CourseSettings/CourseSettingsView.swift", ".disabled(folderIsAway)", 1),
             ("Views/CourseSettings/CourseSettingsView.swift", "        if folderIsAway {\n            return\n        }\n", 1),

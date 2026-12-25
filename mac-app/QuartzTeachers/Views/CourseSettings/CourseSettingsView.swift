@@ -253,6 +253,7 @@ struct CourseSettingsView: View {
                             )
                         },
                         onRename: renameFromTheSheet(scope: .shared),
+                        folderIsAway: folderIsAway,
                         onRenamePutBackAnswer: { answer, offer in
                             return CourseSettingsView.answerARenameOffer(answer, to: offer, course: course)
                         },
@@ -324,6 +325,7 @@ struct CourseSettingsView: View {
                             )
                         },
                         onRename: renameFromTheSheet(scope: .perSection),
+                        folderIsAway: folderIsAway,
                         onRenamePutBackAnswer: { answer, offer in
                             return CourseSettingsView.answerARenameOffer(answer, to: offer, course: course)
                         },
