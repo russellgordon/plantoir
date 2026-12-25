@@ -7260,6 +7260,74 @@ def append_coverage_styles(base_scss_path: Path):
 COVERAGE_STYLES_MARKER = "/* === curriculum coverage map === */"
 
 
+WORD_COLOURS_START = "/* === the colours of words (#1195) === */"
+WORD_COLOURS_END = "/* === end of the colours of words === */"
+
+# The band is as wide as the list, as the drawing the owner chose is; the name
+# stays where it was, level with its neighbours, because the band's own room at
+# the left is taken back by the margin. Not at the top level of the list, where
+# the list's edge would cut the band off. `!important` answers `a:hover`'s.
+WORD_COLOUR_RULES = """/* The link pointed at, by the mouse or by the keyboard. */
+a:hover,
+a:focus-visible {
+  color: var(--pl-pointed-at) !important;
+}
+/* These are drawn faded at rest; faded, the colour would not read. */
+.explorer .explorer-content ul li > a:hover,
+.explorer .explorer-content ul li > a:focus-visible,
+.toc .toc-content ul > li > a:hover,
+.toc .toc-content ul > li > a:focus-visible {
+  opacity: 1;
+}
+/* The page you are on, in the list at the side. */
+.explorer .explorer-content ul li > a.active,
+.explorer .explorer-content ul li > a.active:hover,
+.explorer .explorer-content ul li > a.active:focus-visible {
+  color: var(--pl-current-page) !important;
+}
+.explorer .explorer-content ul li > a.active {
+  display: block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background-color: var(--pl-current-page-band);
+}
+.explorer .explorer-content .folder-outer > ul > li > a.active {
+  margin-left: -6px;
+}
+"""
+
+
+def word_colour_stylesheet(colours: dict) -> str:
+    """The rules above and the colours they wear, for one scheme's
+    {lightMode, darkMode} (#1195, ruling 239.2; scheme_colours.word_colours)."""
+    lines = [WORD_COLOURS_START]
+    for selector, look in ((":root", "lightMode"), (':root[saved-theme="dark"]', "darkMode")):
+        lines.append(selector + " {")
+        for name, value in scheme_colours.word_colours(colours.get(look) or {}).items():
+            if isinstance(value, str) and re.fullmatch(r"[#(),.%\w\s-]+", value):
+                lines.append(f"  --pl-{name}: {value};")
+        lines.append("}")
+    return "\n".join(lines) + "\n" + WORD_COLOUR_RULES + WORD_COLOURS_END + "\n"
+
+
+def append_word_colour_styles(base_scss_path: Path, colours: dict):
+    """Writes `word_colour_stylesheet` into the site's base.scss, in place of
+    the one an earlier build wrote, so a scheme changed since is followed.
+    Called before `append_coverage_styles`, whose block stays last."""
+    if not base_scss_path.exists():
+        return
+    text = base_scss_path.read_text(encoding="utf-8")
+    if WORD_COLOURS_START in text and WORD_COLOURS_END in text:
+        before, rest = text.split(WORD_COLOURS_START, 1)
+        after = rest.split(WORD_COLOURS_END, 1)[1]
+        text = before.rstrip() + "\n" + after
+    if COVERAGE_STYLES_MARKER in text:
+        text = text[:text.index(COVERAGE_STYLES_MARKER)]
+    text = text.rstrip() + "\n\n" + word_colour_stylesheet(colours)
+    base_scss_path.write_text(text, encoding="utf-8")
+    print("✅ Wrote the colours of words into base.scss")
+
+
 def coverage_stylesheet() -> str:
     """
     The coverage map's CSS, from its marker line to the end: plain CSS (no
@@ -12263,6 +12331,7 @@ def build_section_site(
     head_tsx = output_dir / "quartz" / "components" / "Head.tsx"
     patch_google_font_href(theme_ts, head_tsx)
     patch_font_variable_stacks(theme_ts)
+    append_word_colour_styles(base_scss, coverage_tab_scheme_colours(config, section_number))
     append_coverage_styles(output_dir / "quartz" / "styles" / "base.scss")
     latex_ts = output_dir / "quartz" / "plugins" / "transformers" / "latex.ts"
     patch_katex_mhchem(latex_ts)

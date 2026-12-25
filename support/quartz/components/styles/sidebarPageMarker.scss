@@ -10,7 +10,8 @@
 // sidebar, and folders at any depth, get no dot.
 //
 // Nothing here styles the link itself: its colour, its hover colour and the
-// current page's colour stay Quartz's own rules, and the dot is drawn on the
+// current page's colour and band are build_site.py's WORD_COLOUR_RULES (#1195),
+// and the dot is drawn on the
 // row, so it does not change colour with them.
 //
 // The selector wins over Quartz's explorer rules by SPECIFICITY alone - this

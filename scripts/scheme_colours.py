@@ -14,6 +14,10 @@ social_card._load_scheme_colors), never written into
 support/colour_schemes.json, so a scheme added later is covered and a course
 that exists gets it at its next build. Why, and what was rejected:
 documentation/06-quartz-customizations.md, section V.
+
+`word_colours` makes the colours a scheme has no name for, the same way: the
+page you are on, in the list at the side, against the band behind it, and the
+link pointed at against the page (ruling 239.2).
 """
 
 import colorsys
@@ -25,6 +29,10 @@ LEAST_CONTRAST = 4.5
 GREY_SPREAD = 8
 # How much lightness (0 to 1) moves at a time.
 LIGHTNESS_STEP = 0.002
+
+# The band behind the page you are on: this much of the words' colour (`dark`)
+# over the page (`light`), as the owner was shown it (ruling 239.2).
+BAND_SHARE = 0.10
 
 LOOKS = ("lightMode", "darkMode")
 
@@ -95,6 +103,41 @@ def readable_look(look: dict) -> dict:
     changed = dict(look)
     changed["secondary"] = moved_until_readable(colour, page)
     return changed
+
+
+def _readable_on(colour, ground):
+    """`colour` as it is where it reads on `ground` or cannot be measured,
+    otherwise moved until it does."""
+    if not _is_measurable(colour) or not _is_measurable(ground):
+        return colour
+    return moved_until_readable(colour, ground)
+
+
+def band_colour(look: dict):
+    """The band behind the page you are on; the page's own colour where it
+    cannot be worked out."""
+    page = look.get("light")
+    words = look.get("dark")
+    if not _is_measurable(page) or not _is_measurable(words):
+        return page
+    mixed = []
+    for page_value, words_value in zip(_channels(page), _channels(words)):
+        mixed.append(round(words_value * BAND_SHARE + page_value * (1 - BAND_SHARE)))
+    red, green, blue = mixed
+    return f"#{red:02x}{green:02x}{blue:02x}"
+
+
+def word_colours(look: dict) -> dict:
+    """The colours for words that a look has no name for, each made from one
+    it has. The scheme's own `tertiary` is left as it is: a plot's
+    third bar and the marker over selected words wear it too."""
+    page = look.get("light")
+    band = band_colour(look)
+    return {
+        "pointed-at": _readable_on(look.get("tertiary"), page),
+        "current-page": _readable_on(look.get("tertiary"), band),
+        "current-page-band": band,
+    }
 
 
 def readable_schemes(schemes: list) -> list:

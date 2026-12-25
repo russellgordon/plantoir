@@ -18,9 +18,10 @@
 //    the sidebar does; the planted folders still have their chevrons;
 // 3. the long title wraps, its second line starts exactly under its first
 //    letter, and the dot sits left of the first line, inside it;
-// 4. the current page's link is still Quartz's highlight colour at full
-//    opacity, a hovered link turns the highlight colour, and the dot is the
-//    same on the current, hovered and a plain row;
+// 4. the current page's link is --pl-current-page on its band, at full
+//    opacity, a hovered link turns --pl-pointed-at at full opacity (#1195,
+//    ruling 239.2), each at least 4.5:1 on what is behind it, and the dot is
+//    the same on the current, hovered and a plain row;
 // 5. the dot's colour, blended over the sidebar's own background, against
 //    that background: at least 3:1 (WCAG 2.2, 1.4.11). The figure is printed;
 //
@@ -242,7 +243,11 @@ async function connect(chunk) {
       const style = getComputedStyle(row)
       const rowLeft = row.getBoundingClientRect().left
       const edge = rowLeft + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft)
-      const rects = Array.from(link.getClientRects()).map((r) => ({ left: r.left, top: r.top, bottom: r.bottom }))
+      // The words' lines, not the link's box: the current page's link is a
+      // block with a band behind it (#1195).
+      const words = document.createRange()
+      words.selectNodeContents(link)
+      const rects = Array.from(words.getClientRects()).map((r) => ({ left: r.left, top: r.top, bottom: r.bottom }))
       return { edge, rowLeft, rects }
     })()`
     const same = (one, other) => {
@@ -455,7 +460,10 @@ async function connect(chunk) {
       const link = row.querySelector(":scope > a")
       const before = getComputedStyle(row, "::before")
       return { colour: getComputedStyle(link).color, opacity: getComputedStyle(link).opacity,
-               dot: before.backgroundColor + " @ " + before.opacity, tertiary: m.resolve("var(--tertiary)"),
+               dot: before.backgroundColor + " @ " + before.opacity, tertiary: m.resolve("var(--pl-pointed-at)"),
+               here: m.resolve("var(--pl-current-page)"), band: getComputedStyle(link).backgroundColor,
+               bandWanted: m.resolve("var(--pl-current-page-band)"),
+               contrast: m.contrast(m.channels(getComputedStyle(link).color), m.channels(m.backdrop(link))),
                hovered: link.matches(":hover") }
     })()`)
     // A colour mid-transition (Quartz eases a link's colour over .2 s) is read
@@ -471,7 +479,9 @@ async function connect(chunk) {
       return last
     }
     const activeStyle = current ? await settled(active.index) : null
-    if (current && (activeStyle.colour !== activeStyle.tertiary || activeStyle.opacity !== "1")) problems.push(`${mode}: the current page's link is ${activeStyle.colour} at ${activeStyle.opacity}, not Quartz's ${activeStyle.tertiary} at 1`)
+    if (current && (activeStyle.colour !== activeStyle.here || activeStyle.opacity !== "1")) problems.push(`${mode}: the current page's link is ${activeStyle.colour} at ${activeStyle.opacity}, not --pl-current-page ${activeStyle.here} at 1`)
+    if (current && activeStyle.band !== activeStyle.bandWanted) problems.push(`${mode}: the band behind the current page is ${activeStyle.band}, not ${activeStyle.bandWanted}`)
+    if (current && activeStyle.contrast < 4.5) problems.push(`${mode}: the current page's name is ${activeStyle.contrast.toFixed(2)}:1 on its band, under 4.5:1`)
     const others = rows.filter((row) => row.kind === "page in the folder" && !row.active)
     if (others.length < 2) {
       problems.push(`${mode}: fewer than two other pages in the folder - the hover check would prove nothing`)
@@ -496,7 +506,8 @@ async function connect(chunk) {
       }
       seen.hoveredLink = hoveredStyle.colour + (hoveredStyle.hovered ? " (hovered)" : " (not hovered)")
       if (!hoveredStyle.hovered) problems.push(`${mode}: the mouse could not be put over "${hovered.title}"`)
-      else if (hoveredStyle.colour !== hoveredStyle.tertiary) problems.push(`${mode}: a hovered link is ${hoveredStyle.colour}, not Quartz's ${hoveredStyle.tertiary}`)
+      else if (hoveredStyle.colour !== hoveredStyle.tertiary || hoveredStyle.opacity !== "1") problems.push(`${mode}: a hovered link is ${hoveredStyle.colour} at ${hoveredStyle.opacity}, not --pl-pointed-at ${hoveredStyle.tertiary} at 1`)
+      else if (hoveredStyle.contrast < 4.5) problems.push(`${mode}: a hovered link is ${hoveredStyle.contrast.toFixed(2)}:1 on what is behind it, under 4.5:1`)
       if (hoveredStyle.dot !== plainStyle.dot) problems.push(`${mode}: the dot on a hovered row (${hoveredStyle.dot}) is not the dot on a plain row (${plainStyle.dot})`)
       await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1500, y: 890 })
     }

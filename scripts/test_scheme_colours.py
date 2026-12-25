@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 A scheme's links and folder names can be read (GitHub #1195, ruling 238.1
-and 238.2).
+and 238.2), and so can the page you are on, the link you point at
+(ruling 239.2).
 
 In every look (a scheme in light or in dark), the colour that links, folder
 names, buttons and plots wear stands out from the page by at least 4.5 to 1
@@ -180,6 +181,121 @@ class WhatTheSiteIsGiven(unittest.TestCase):
             self.assertEqual(build_site.coverage_tab_scheme_colours(config, 1), expected)
 
 
+def site_colours(scheme_id, mode):
+    """The colours a site's stylesheet gives one look, read out of what the
+    build writes: the scheme's own by name, and the four made from them."""
+    colours = build_site.find_scheme_by_id(build_site.load_colour_schemes(), scheme_id)["colors"]
+    sheet = build_site.word_colour_stylesheet(colours)
+    root = ":root {" if mode == "lightMode" else ':root[saved-theme="dark"] {'
+    block = sheet.split(root, 1)[1].split("}", 1)[0]
+    found = dict(re.findall(r"(--pl-[a-z-]+): ([^;]+);", block))
+    return colours[mode], found
+
+
+def rule_of(sheet, selector):
+    """The declarations of the one rule whose selector list holds `selector`."""
+    found = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", sheet, flags=re.DOTALL)):
+        names = []
+        for name in selectors.split(","):
+            names.append(" ".join(name.split()))
+        if selector in names:
+            found.append(" ".join(body.split()))
+    return found
+
+
+def a_stylesheet():
+    return build_site.word_colour_stylesheet(
+        build_site.find_scheme_by_id(build_site.load_colour_schemes(), "quartz-standard")["colors"])
+
+
+class ThePageYouAreOn(unittest.TestCase):
+    """Ruling 239.2 (#1195): a band behind the current page's name in the list
+    at the side, the name readable on the band, and the link pointed at
+    readable on the page."""
+
+    BAND = 0.10
+
+    def test_in_every_look_the_name_reads_on_its_band_and_the_link_on_the_page(self):
+        too_faint = []
+        for scheme_id, _, mode, _, _ in looks():
+            scheme, made = site_colours(scheme_id, mode)
+            here = ratio(made["--pl-current-page"], made["--pl-current-page-band"])
+            pointed = ratio(made["--pl-pointed-at"], scheme["light"])
+            if here < LEAST or pointed < LEAST:
+                too_faint.append(f"{scheme_id} {mode} {here:.2f} {pointed:.2f}")
+        self.assertEqual(too_faint, [])
+
+    def test_the_band_is_a_tenth_of_the_words_colour_and_can_be_seen(self):
+        for scheme_id, _, mode, _, _ in looks():
+            scheme, made = site_colours(scheme_id, mode)
+            band = channels(made["--pl-current-page-band"])
+            for value, dark, light in zip(band, channels(scheme["dark"]), channels(scheme["light"])):
+                self.assertLessEqual(abs(value - (dark * self.BAND + light * (1 - self.BAND))), 0.51)
+            strength = ratio(made["--pl-current-page-band"], scheme["light"])
+            self.assertTrue(1.18 < strength < 1.30, f"{scheme_id} {mode} {strength:.2f}")
+
+    def test_only_as_far_as_it_needs_and_how_many_change(self):
+        names = links = 0
+        for scheme_id, listed, mode, _, _ in looks():
+            scheme, made = site_colours(scheme_id, mode)
+            for role, ground in (("--pl-current-page", made["--pl-current-page-band"]),
+                                 ("--pl-pointed-at", scheme["light"])):
+                if ratio(scheme["tertiary"], ground) >= LEAST:
+                    self.assertEqual(made[role], scheme["tertiary"], f"{scheme_id} {mode} {role}")
+                else:
+                    self.assertLess(ratio(made[role], ground), NOT_FAR_PAST, f"{scheme_id} {mode} {role}")
+            if listed:
+                names += made["--pl-current-page"] != scheme["tertiary"]
+                links += made["--pl-pointed-at"] != scheme["tertiary"]
+        # The page the owner answered: 30 looks, and six more on the band.
+        self.assertEqual((names, links), (36, 30))
+
+    def test_the_rules_wear_them(self):
+        sheet = a_stylesheet()
+        pointed = "color: var(--pl-pointed-at) !important;"
+        self.assertEqual(rule_of(sheet, "a:hover"), [pointed])
+        self.assertEqual(rule_of(sheet, "a:focus-visible"), [pointed])
+        # A page's name is drawn at 0.75 in the list at the side, and a heading
+        # at 0.35 in the page's contents: pointed at, at full strength, or the
+        # colour would not read.
+        for place in (".explorer .explorer-content ul li > a", ".toc .toc-content ul > li > a"):
+            for state in (":hover", ":focus-visible"):
+                self.assertEqual(rule_of(sheet, place + state), ["opacity: 1;"])
+        here = ".explorer .explorer-content ul li > a.active"
+        body = rule_of(sheet, here)[-1]
+        self.assertIn("background-color: var(--pl-current-page-band);", body)
+        for state in ("", ":hover", ":focus-visible"):
+            self.assertIn("color: var(--pl-current-page) !important;", " ".join(rule_of(sheet, here + state)))
+
+
+class TheSitesStylesheet(unittest.TestCase):
+
+    def test_a_second_build_in_another_scheme_replaces_it_and_keeps_the_rest(self):
+        schemes = build_site.load_colour_schemes()
+        first = build_site.find_scheme_by_id(schemes, "quartz-standard")["colors"]
+        second = build_site.find_scheme_by_id(schemes, "solar-dawn")["colors"]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "base.scss"
+            path.write_text("a { color: red; }\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                for colours in (first, second, second):
+                    build_site.append_word_colour_styles(path, colours)
+                    build_site.append_coverage_styles(path)
+            text = path.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("a { color: red; }\n"))
+        self.assertEqual(text.count(build_site.word_colour_stylesheet(second)), 1)
+        self.assertEqual(text.count("--pl-pointed-at:"), 2)
+        self.assertEqual(text.count(build_site.COVERAGE_STYLES_MARKER), 1)
+
+    def test_a_section_with_no_scheme_wears_the_standard_ones(self):
+        """Quartz's own colours are quartz-standard's, so its words are too."""
+        standard = build_site.find_scheme_by_id(build_site.load_colour_schemes(), "quartz-standard")["colors"]
+        self.assertEqual(build_site.coverage_tab_scheme_colours({}, 1), standard)
+        source = (HERE / "build_site.py").read_text(encoding="utf-8")
+        self.assertIn("append_word_colour_styles(base_scss, coverage_tab_scheme_colours(config, section_number))", source)
+
+
 class TheRuleItself(unittest.TestCase):
     """scheme_colours on its own: a scheme added later, or an odd one."""
 
@@ -219,6 +335,8 @@ class TheRuleItself(unittest.TestCase):
                      {"light": "#ffffff", "secondary": "rgba(1, 2, 3, 0.5)"},
                      {"light": "#ffffff", "secondary": None}):
             self.assertEqual(self.rule.readable_look(look), look)
+            made = self.rule.word_colours(look)
+            self.assertEqual(made["pointed-at"], look.get("tertiary"))
         odd = [{"id": "no-colours"}, {"id": "odd", "colors": None}, {"id": "half", "colors": {"lightMode": None}}, "x"]
         self.assertEqual(self.rule.readable_schemes(odd), odd)
 
