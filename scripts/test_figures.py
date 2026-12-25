@@ -114,6 +114,10 @@ STAND_IN = textwrap.dedent('''
             send({"id": message["id"], "ok": False, "reason": "drawingStopped", "texLine": None,
                   "name": None, "said": "something was not ready"})
             continue
+        if message["engine"] == "statplot":
+            send({"id": message["id"], "ok": True,
+                  "svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>'})
+            continue
         if message["engine"] == "tikz":
             if "FAIL" in body:
                 send({"id": message["id"], "ok": False, "reason": "undefinedCommand",
