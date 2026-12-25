@@ -3273,7 +3273,9 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    has one home, `scripts/plot_words.py`, which holds no sentence: it takes the
    contract's (`plotFences.errors` and `description`). The finished sentence
    rides on the problem to the `plantoir: error:` line and the Problems tab
-   alike, so the two cannot differ, and the description goes to the site in the
+   alike, so the two cannot differ. A mistake in a cell of a CSV file names its
+   row and column and never the cell, which may be a student's name: the cell
+   does not leave `plots.py` (ruling 239.1). The description goes to the site in the
    manifest. A mistake with no sentence yet (`untilThereAreWords`) is said by
    its reason's name on the line and kept off the tab; no release ships before
    every one has its own (RELEASING.md, step 1c).
