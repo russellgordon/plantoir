@@ -36460,6 +36460,17 @@
       ]
     },
     "look": {
+      "namesUnderTheBars": {
+        "rule": "The names under a bar chart stand level, on more lines between words when they are long. When one word of one name is wider than the place under its bar, measured tightly, ALL the names are set on end, like the label at the side, each ending under the middle of its own bar. No name is ever broken inside a word.",
+        "source": "page twenty-five",
+        "cases": [
+          {"name": "the five school days", "body": "type: bar\n---\nMonday: 14\nTuesday: 9\nWednesday: 12\nThursday: 8\nFriday: 17", "onEnd": true},
+          {"name": "twelve months", "body": "type: bar\n---\nJanuary: 2\nFebruary: 1\nMarch: 3\nApril: 2\nMay: 4\nJune: 2\nJuly: 3\nAugust: 1\nSeptember: 5\nOctober: 2\nNovember: 1\nDecember: 2", "onEnd": true},
+          {"name": "names that fit, measured tightly", "body": "type: bar\n---\nTuesday: 9\nSaturday: 12\nThursday: 8\nFriday: 17\nSunday: 2", "onEnd": false},
+          {"name": "four ways to school", "body": "type: bar\n---\nBus: 11\nWalk: 9\nCar: 5\nBike: 3", "onEnd": false},
+          {"name": "several words that fit on more lines", "body": "type: bar\n---\nGrade 9 in the morning: 11\nGrade 9 after lunch: 9\nGrade 12 all day long: 5", "onEnd": false}
+        ]
+      },
       "rule": "Lines and lettering take the page's own colours, light and dark, through the site's colour names, so a plot changes with the page and is drawn once. No colour in the drawing may be a fixed black or white: Vega-Lite draws a box plot's lines black unless each part is given a colour. On paper the whole plot is black on white and never split (figureFences.darkMode and printablePages.figures, which key on the figure's wrapper). Drawn about 400 wide and made smaller, never wider than the page.",
       "source": "facts",
       "lettering": {

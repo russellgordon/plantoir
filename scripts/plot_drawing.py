@@ -81,9 +81,36 @@ def _wide(text: str, size=LETTERING) -> float:
     return ems * size
 
 
-def _lines(text, room: float, size=LETTERING) -> list:
+# How wide a letter is, as a part of its size, in the widest of the body fonts
+# Plantoir offers. Anything else counts as 0.7, a capital with an accent as itself.
+_WIDTHS = {}
+for _letters, _width in ((" !,.:", 0.3), ("\"';l’‘", 0.32), ("ij", 0.34), ("If", 0.38), ("t", 0.4), ("()[]", 0.44),
+                         ("r", 0.46), ("s-", 0.55), ("?`z|", 0.56), ("17Jacv", 0.58), ("5exy", 0.6),
+                         ("238Fbdgopq", 0.62), ("469Lku", 0.64), ("*0Z", 0.66), ("$+<=>BEPSYhn", 0.68),
+                         ("AKX", 0.72), ("CR_", 0.74), ("&DU", 0.76), ("GN", 0.78), ("OQ", 0.8), ("H", 0.82),
+                         ("#^", 0.84), ("w", 0.86), ("MWm—", 1.0), ("@%", 1.04)):
+    for _letter in _letters:
+        _WIDTHS[_letter] = _width
+
+
+def _snug(text: str, size=LETTERING) -> float:
+    """How wide `text` is at most, measured letter by letter: closer than
+    `_wide`, for the names that stand side by side under the bars."""
+    ems = 0.0
+    for character in unicodedata.normalize("NFD", text):
+        if unicodedata.combining(character):
+            continue
+        if unicodedata.east_asian_width(character) in ("W", "F"):
+            ems += 1.0
+        else:
+            ems += _WIDTHS.get(character, 0.7)
+    return ems * size
+
+
+def _lines(text, room: float, size=LETTERING, wide=_wide) -> list:
     """`text` on as many lines as it needs, broken between words, and inside a
-    word only when the word alone is too wide. None gives no lines."""
+    word only when the word alone is too wide, as `wide` measures it. None
+    gives no lines."""
     if text is None:
         return []
     clean = ""
@@ -95,14 +122,14 @@ def _lines(text, room: float, size=LETTERING) -> list:
         if not word:
             continue
         longer = line + " " + word if line else word
-        if _wide(longer, size) <= room:
+        if wide(longer, size) <= room:
             line = longer
             continue
         if line:
             found.append(line)
         line = ""
         for character in word:
-            if line and not unicodedata.combining(character) and _wide(line + character, size) > room:
+            if line and not unicodedata.combining(character) and wide(line + character, size) > room:
                 found.append(line)
                 line = ""
             line += character
@@ -268,15 +295,17 @@ class _Frame:
         self.left = max(self.left, half)
         self.right = max(self.right, half)
 
-    def finish(self, layers: list, numbered: bool = True, key=None, called: int = 1, bars=None) -> dict:
+    def finish(self, layers: list, numbered: bool = True, key=None, under=None, bars=None) -> dict:
         """`key` is a line of words between the plot and the label below it.
-        `called` is how many lines the names under the plot take, and `bars`
-        the names of the bars of a group, for a key above the plot."""
+        `under` is the room the names under the plot take, when they are not
+        one line of numbers, and `bars` the names of the bars of a group, for
+        a key above the plot."""
         whole = self.left + self.width + self.right
         above = _lines(self.plot["title"], whole - 4, TITLE * 1.05)
         below = _lines(self.plot["xLabel"], self.width)
         top = 10 + (TITLE_LINE * len(above) + 4 if above else 0)
-        under = 24 + LINE * (called - 1) if numbered else 8
+        if under is None:
+            under = 24 if numbered else 8
         meaning = _lines(key, self.width)
         words = []
         if bars is not None:
@@ -481,6 +510,45 @@ def _key_of_bars(names: list, left: float, room: float) -> tuple:
     return layers, tall
 
 
+def _names_under(groups: list, slot: float, height: float) -> tuple:
+    """(the layer, the room it takes): the name of each group under its place,
+    `slot` wide. Level, unless a word of one of them does not fit there; then
+    all stand on end, as the label at the side does, and no word is broken
+    (plotFences.look.namesUnderTheBars)."""
+    look = {"type": "text", "font": FONT, "fontSize": LETTERING, "lineHeight": LINE, "color": INK}
+    text = {"field": "words", "type": "nominal"}
+    room = slot - 4
+    widest, longest_word = 0, 0
+    for group in groups:
+        for word in group["name"].split():
+            widest = max(widest, _snug(word))
+            longest_word = max(longest_word, _wide(word))
+    rows = []
+    if widest <= room:
+        most = 1
+        for index, group in enumerate(groups):
+            lines = _lines(group["name"], room, wide=_snug)
+            most = max(most, len(lines))
+            rows.append({"words": lines, "at": index + 0.5})
+        return _layer("names", rows, dict(look, baseline="alphabetic", align="center"), {
+            "text": text, "x": _hidden("at", len(groups)), "y": {"value": height + 19}}), 8 + LINE * most
+    # As tall as the plot, as the label at the side is, or taller where the
+    # lines of a name would not fit beside one another.
+    tall = max(height, longest_word)
+    for index, group in enumerate(groups):
+        lines = _lines(group["name"], tall)
+        while len(lines) > 1 and len(lines) * LINE > slot:
+            tall *= 1.25
+            lines = _lines(group["name"], tall)
+        rows.append({"words": lines, "across": round((index + 0.5) * slot - (len(lines) - 1) * LINE / 2, 3)})
+    longest = 0
+    for row in rows:
+        for line in row["words"]:
+            longest = max(longest, _wide(line))
+    return _layer("names", rows, dict(look, baseline="middle", align="right", angle=270), {
+        "text": text, "x": _pixels("across"), "y": {"value": height + 8}}), 12 + math.ceil(longest)
+
+
 def _bar(plot: dict) -> dict:
     drawn = plot["drawn"]
     names, groups = drawn["names"], drawn["groups"]
@@ -510,8 +578,7 @@ def _bar(plot: dict) -> dict:
     for _ in range(in_a_group):
         rows.append([])
         places.append([])
-    called, middles = [], []
-    most = 1
+    middles = []
     for index, group in enumerate(groups):
         reached = Fraction(0)
         first = index + 0.5 - wide / 2 if drawn["stacked"] else index + 0.5 - wide * in_a_group / 2
@@ -525,9 +592,6 @@ def _bar(plot: dict) -> dict:
             rows[place].append({"left": left, "right": left + wide, "from": _plain(low), "to": _plain(high)})
             places[place].append([left * slot, (left + wide) * slot, frame.height * (1 - float(high) / tall),
                                   frame.height * (1 - float(low) / tall)])
-        lines = _lines(group["name"], slot - 6)
-        most = max(most, len(lines))
-        called.append({"words": lines, "at": index + 0.5})
         middles.append({"at": index + 0.5})
 
     encoding = {"x": _hidden("left", len(groups)), "x2": {"field": "right"},
@@ -538,16 +602,14 @@ def _bar(plot: dict) -> dict:
         layers += _looked("bars", look, of_look, encoding, their_places, edge)
     middle = _hidden("at", len(groups))
     line = {"type": "rule", "color": AXIS, "strokeWidth": 1}
+    called, under = _names_under(groups, slot, frame.height)
     return frame.finish(layers + [
         _layer("axisLine", [{"at": 0, "to": len(groups)}], line,
                {"x": middle, "x2": {"field": "to"}, "y": {"value": frame.height + 0.5}}),
         _layer("axisMarks", middles, line,
                {"x": middle, "y": {"value": frame.height}, "y2": {"value": frame.height + 4}}),
-        _layer("names", called, {
-            "type": "text", "font": FONT, "fontSize": LETTERING, "lineHeight": LINE,
-            "baseline": "alphabetic", "align": "center", "color": INK,
-        }, {"text": {"field": "words", "type": "nominal"}, "x": middle, "y": {"value": frame.height + 19}}),
-    ], called=most, bars=names)
+        called,
+    ], under=under, bars=names)
 
 
 def _probability(plot: dict) -> dict:

@@ -72,6 +72,9 @@ SIX = ("type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, 
        "Grade 9: 11, 9, 5, 3, 6, 4\nGrade 12: 6, 4, 10, 2, 5, 7")
 SIX_STACKED = SIX.replace("Students", "Percent").replace("\n---", "\nstacked: yes\n---")
 
+WIDEST = {"Monday": 3940, "Tuesday": 4052, "Wednesday": 5553, "Thursday": 4598, "September": 5215,
+          "Skateboard": 5419, "Mathematics": 6316, "Walking": 4028, "Grade 12": 4265}
+
 # Awkward numbers: tenths, below 0, one value, wide values, many bars.
 AWKWARD = {
     "tenths": "type: histogram\ninterval: 0.1\n---\n0.1, 0.2, 0.3, 0.7",
@@ -95,6 +98,7 @@ AWKWARD = {
     "shaded above": "type: normal\nmean: -4.5\nstandard deviation: 0.25\nshade: above -4.25",
     "shaded past the end of the curve": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: 38 to 500",
     "one bar in tenths": "type: bar\n---\nBus: 2.5",
+    "the school days": "type: bar\nxLabel: Day\n---\nMonday: 14\nTuesday: 9\nWednesday: 12\nThursday: 8\nFriday: 17",
     "six in a group": SIX,
     "six in a stack": SIX_STACKED,
     "a bar of nothing": "type: bar\n---\nBus: 11\nWalk: 0\nCar: 5",
@@ -393,14 +397,52 @@ class DescriptionTests(unittest.TestCase):
                     names = parts["names"]
                     slot = description["width"] / len(names["data"]["values"])
                     most = 0
+                    if names["mark"].get("angle"):
+                        self.on_end(description, parts, words)
+                        continue
                     for row in names["data"]["values"]:
                         most = max(most, len(row["words"]))
                         for line in row["words"]:
-                            self.assertLess(plot_drawing._wide(line), slot)
+                            self.assertLess(plot_drawing._snug(line), slot)
                     first = names["encoding"]["y"]["value"]
                     self.assertGreaterEqual(first - 13, description["height"] + 4, "the marks under the axis")
                     last = first + (most - 1) * plot_drawing.LINE
                     self.assertLessEqual(last + 4, parts["xLabel"]["encoding"]["y"]["value"] - 11)
+
+    def on_end(self, description: dict, parts: dict, words: str) -> None:
+        """Names on end: every line is whole words, the lines of one name stand
+        within its own place, and all end above the label."""
+        names = parts["names"]
+        slot = description["width"] / len(names["data"]["values"])
+        self.assertEqual((names["mark"]["angle"], names["mark"]["align"]), (270, "right"))
+        top = names["encoding"]["y"]["value"]
+        self.assertGreaterEqual(top, description["height"] + 6, "the marks under the axis")
+        whole = set(words.split()) | {"B"}
+        for index, row in enumerate(names["data"]["values"]):
+            middle = (index + 0.5) * slot
+            self.assertAlmostEqual(row["across"] + (len(row["words"]) - 1) * plot_drawing.LINE / 2, middle, delta=0.01)
+            self.assertLessEqual(len(row["words"]) * plot_drawing.LINE, slot)
+            for line in row["words"]:
+                self.assertLessEqual(set(line.split()), whole, "a word is broken")
+                self.assertLessEqual(top + plot_drawing._wide(line), parts["xLabel"]["encoding"]["y"]["value"] - 11)
+
+    def test_which_names_stand_on_end(self):
+        """Ruling 239.7. All of them, or none, and no word is ever broken."""
+        for case in contracts.section("shared-rules", "plotFences", "look", "namesUnderTheBars", "cases"):
+            with self.subTest(case["name"]):
+                plot = worked_out(case["body"])
+                for layer in plot_drawing.describe(plot)["layer"]:
+                    if layer["name"] == "names":
+                        self.assertEqual(layer["mark"].get("angle") == 270, case["onEnd"])
+                        for row, group in zip(layer["data"]["values"], plot["drawn"]["groups"]):
+                            self.assertEqual(" ".join(row["words"]), group["name"])
+
+    def test_the_tight_measure_is_no_narrower_than_the_fonts(self):
+        """In thousandths of the size, each word's width in the widest of the
+        body fonts Plantoir offers (support/fonts), measured 2026-12-25."""
+        for word, widest in WIDEST.items():
+            self.assertGreaterEqual(plot_drawing._snug(word, 1000), widest, word)
+            self.assertLessEqual(plot_drawing._snug(word, 1000), widest * 1.12, word)
 
     def test_the_bars_of_a_group_differ_with_no_colour(self):
         """Solid, slanted lines, pale: in every group, and in the key in the
