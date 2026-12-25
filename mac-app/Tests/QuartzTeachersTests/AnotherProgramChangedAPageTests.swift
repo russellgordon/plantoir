@@ -169,17 +169,20 @@ final class AnotherProgramChangedAPageTests: XCTestCase {
     /// A class and the page it links to are two pages: the change is left
     /// part way, as for any other of several.
     func testAClassWithALinkedPageIsTwoPages() async throws {
-        let made: AssistFixture.Made = try aSection(surface: .menu, days: [], published: false)
-        try "---\ntitle: Watt\npublishForSection1: false\ncreatedSection1: 2026-02-01T07:00:00.000-0400\n---\n\nA watt.\n"
-            .write(to: made.course.directoryURL.appendingPathComponent("Concepts/Watt.md"), atomically: true, encoding: .utf8)
-        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "See [[Watt]].", in: made.course)
-        try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", body: "Two.", in: made.course)
-        race(into: "Unit 1, Day 1.md")
-        let outcome: AssistToolOutcome = await change(["Unit 1, Day 1"], publishes: true, on: made)
-        XCTAssertNil(outcome.anotherProgramChanged)
-        XCTAssertEqual(
-            outcome.leftPartWay?.title, "Only some of the pages you ticked were published.", outcome.detail
-        )
+        // Either page first: which one the step names first is not said.
+        for raced in ["Unit 1, Day 1.md", "Watt.md"] {
+            let made: AssistFixture.Made = try aSection(surface: .menu, days: [], published: false)
+            try "---\ntitle: Watt\npublishForSection1: false\ncreatedSection1: 2026-02-01T07:00:00.000-0400\n---\n\nA watt.\n"
+                .write(to: made.course.directoryURL.appendingPathComponent("Concepts/Watt.md"), atomically: true, encoding: .utf8)
+            try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "See [[Watt]].", in: made.course)
+            try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", body: "Two.", in: made.course)
+            race(into: raced)
+            let outcome: AssistToolOutcome = await change(["Unit 1, Day 1"], publishes: true, on: made)
+            XCTAssertNil(outcome.anotherProgramChanged)
+            XCTAssertEqual(
+                outcome.leftPartWay?.title, "Only some of the pages you ticked were published.", outcome.detail
+            )
+        }
     }
 
     /// An assistant, in the window or in another app, reads the same facts
