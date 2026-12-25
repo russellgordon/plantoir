@@ -22,7 +22,7 @@ The Help reviewer was right (`2026-12-25-review-help-deploy.md`). The sheet show
 
 `showThatItIsLeftPartWay` (`ChangeLeftPartWayStep.swift`) chooses the table or the alert, for the Section menu's sheets and for Deploy. `hideTheUntickedClasses` hands every hide left part way to `show(finished:)`.
 
-The sheet's window closing under the alert, or while the change was at work, is now Not Now, as it was for the table (`buttons.notNow`). Deploy had that already, by putting up the banner at once, and would have lost it. The other alerts of this sheet (Hide Pages… for one page, Make Room…) gain it: before, nothing said the change any more.
+The sheet's window closing under the alert, or while the change was at work, is now Not Now, as it was for the table (`buttons.notNow`). Deploy had that already, by putting up the banner at once, and would have lost it. The other alerts of this sheet (Hide Pages… for one page, Make Room…) gain it: before, nothing said the change any more. That was set aside in `1068-a-row-for-each-page.md`; by reading, a teacher does not reach it. Get Ready has its own model and does not have it.
 
 HIG, read live 2026-12-25. Alerts, Buttons: "Always place the default button on the trailing side of a row or at the top of a stack. Cancel buttons are typically on the leading side of a row or at the bottom of a stack." Alerts, Content: "In all platforms, alerts display a title, optional informative text, and up to three buttons." Sheets: "Display only one sheet at a time from the main interface." Finish is the default (224.G3), and the alert is the system's own, over the sheet (rulings 219.1 and 221.1).
 

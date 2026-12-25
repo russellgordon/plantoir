@@ -78,7 +78,7 @@ If you untick every class, all of them are hidden and the section is still deplo
 
 ## If only some of the unticked classes were hidden
 
-Now and then Plantoir can neither hide a page nor put back the pages it has already hidden. The deploy is then cancelled, and nothing is deployed. The {{sheet}} says:
+Now and then Plantoir can neither hide a page nor put back the pages it has already hidden. The deploy is then cancelled, and nothing is deployed. Plantoir says:
 
 {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.onlySomeUntickedHidden ; nouns = classes}}
 
@@ -92,13 +92,13 @@ When you unticked one class, it names the class:
 
 When more than one page was to be hidden, a table lists each page, with three buttons under it. They are the buttons {{menu:hidePages}} shows. See the part on pages that were only partly changed in [Publish or hide pages for a section](page:publish-pages).
 
-When one class alone was to be hidden, there is no table. Plantoir gives the likely cause, and offers {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayFinish}}.
+When one class alone was to be hidden, there is no table. Plantoir gives the likely cause, and offers {{control:changeLeftPartWayFinish}}, {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayNotNow}}.
 
-If the {{sheet}} closes before the class is hidden or put back, both buttons are at the top of the section.
+If you choose {{control:changeLeftPartWayNotNow}}, {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayFinish}} are at the top of the section.
 
 {{control:changeLeftPartWayFinish}} hides the pages that are still to do. It does not deploy the section. Deploy the section again when the classes are hidden.
 
-Another Plantoir window may put the classes back while the table is open. {{control:changeLeftPartWayFinish}} then has nothing to finish, and Plantoir says the classes were not hidden. Choose {{control:hideStoppedTryAgain}} to hide the same classes again. Nothing is deployed after it.
+Another Plantoir window may put the classes back while the table or the message is open. {{control:changeLeftPartWayFinish}} then has nothing to finish, and Plantoir says the classes were not hidden. Choose {{control:hideStoppedTryAgain}} to hide the same classes again. Nothing is deployed after it.
 
 ## If the front page could not be changed
 
