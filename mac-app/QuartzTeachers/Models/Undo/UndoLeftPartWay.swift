@@ -45,6 +45,10 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
     /// The hidden names of what could not be put back.
     let keptOriginals: [String]
 
+    /// Those of them the error names: without the ones Plantoir's own tries
+    /// have tidied away since, which the list holds (`namingOnlyWhatIsThere`).
+    private(set) var keptOriginalsNamed: [String]
+
     /// The last one left in each section, for whoever says it to the teacher:
     /// the error a step throws carries no list to put it back from.
     private static let left: Mutex<[String: UndoLeftPartWay]> = Mutex([:])
@@ -90,6 +94,7 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
         self.section = section
         self.changes = changed
         self.keptOriginals = keptOriginals
+        self.keptOriginalsNamed = keptOriginals
         self.isOnAListOfItsOwn = isOnAListOfItsOwn
         self.standingAtTheStop = UndoLeftPartWay.standing(of: changed, keptOriginals: keptOriginals, root: root)
         self.mayBePutBackSilently = UndoLeftPartWay.holdsNothingElse(keptOriginals, beside: changed, root: root)
@@ -171,6 +176,27 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
                 )
             }
         }
+    }
+
+    /// The same change, naming no hidden file that is gone from beside its
+    /// page. One whose folder cannot be seen just now is still named.
+    func namingOnlyWhatIsThere() -> UndoLeftPartWay {
+        var stillThere: [String] = []
+        for name in keptOriginals {
+            var isGone: Bool = false
+            for change in changes where !UndoLeftPartWay.hiddenNames([name], of: change).isEmpty {
+                let page: String = UndoPlacePath.join(root: root.path, relative: change.relativePath)
+                let kept: URL = UndoPlacePath.url(beside: page, named: name)
+                isGone = UndoItem.read(at: kept) == .absent
+                    && UndoItem.read(at: kept.deletingLastPathComponent()) == .notAFile
+            }
+            if !isGone {
+                stillThere.append(name)
+            }
+        }
+        var named: UndoLeftPartWay = self
+        named.keptOriginalsNamed = stillThere
+        return named
     }
 
     // MARK: - Functions: the last one left

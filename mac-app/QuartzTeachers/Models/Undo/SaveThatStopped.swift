@@ -454,7 +454,16 @@ nonisolated extension JournaledStep {
                 }
             } catch JournaledStepError.leftPartWay(let refusal, let fileName, let keptOriginals) {
                 guard await everythingIsPutBack(otherThan: leftBefore, before: giveUpAt, patience: patience) else {
-                    throw JournaledStepError.leftPartWay(refusal, fileName: fileName, keptOriginals: keptOriginals)
+                    // The tries tidy away a hidden file the list holds, so the
+                    // error names only those still there.
+                    guard let left = newestLeftPartWay, left.key != leftBefore else {
+                        throw JournaledStepError.leftPartWay(refusal, fileName: fileName, keptOriginals: keptOriginals)
+                    }
+                    let named: UndoLeftPartWay = left.namingOnlyWhatIsThere()
+                    named.remember()
+                    throw JournaledStepError.leftPartWay(
+                        refusal, fileName: fileName, keptOriginals: named.keptOriginalsNamed
+                    )
                 }
                 guard JournaledStep.mayPassByItself(refusal), clock.now < giveUpAt, !Task.isCancelled else {
                     throw JournaledStepError.refused(refusal, fileName: fileName)

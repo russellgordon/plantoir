@@ -188,7 +188,7 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         guard case JournaledStepError.leftPartWay(_, _, let keptOriginals) = error,
               let left = UndoLeftPartWay.newest(
                   course: course.code, section: section, inWorkingFolderAt: course.workingFolderURL
-              ), left.keptOriginals == keptOriginals else {
+              ), left.keptOriginalsNamed == keptOriginals else {
             return nil
         }
         return ChangeLeftPartWay(

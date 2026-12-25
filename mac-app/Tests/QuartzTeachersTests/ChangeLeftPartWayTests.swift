@@ -382,6 +382,36 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertEqual(outcome.summary, "Room was only partly made for classes.")
     }
 
+    /// Plantoir's own tries tidy away the hidden file that held what a page
+    /// held before: the error, whose words a change with no title still says,
+    /// never names a file that is gone, and its step is still found.
+    func testNoHiddenFileThatIsGoneIsNamed() async throws {
+        let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: false)
+        let folder: URL = ClassPages.folderURL(forSection: 1, in: made.course)
+        let step: JournaledStep = JournaledStep(course: made.course, section: 1, maker: UndoStepMaker.sheet("publishPages"))
+        for day in [1, 2] {
+            step.write("New \(day).", to: folder.appendingPathComponent("Unit 1, Day \(day).md"))
+        }
+        StartOfYearLeftPartWayTests.Door(["fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true]).shut()
+        do {
+            try await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+                try await step.makeTryingAgain()
+            }
+            XCTFail("the step went in")
+        } catch {
+            guard case JournaledStepError.leftPartWay(_, _, let named) = error else {
+                return XCTFail("\(error)")
+            }
+            let there: [String] = try names(in: made)
+            for name in named {
+                XCTAssertTrue(there.contains(name), "gone: \(name)")
+            }
+            XCTAssertTrue(named.isEmpty, "the tries no longer tidy it away: \(named)")
+            XCTAssertFalse(error.localizedDescription.contains("hidden file"), error.localizedDescription)
+            XCTAssertNotNil(ChangeLeftPartWay.from(error, change: .reDated, course: made.course, section: 1))
+        }
+    }
+
     // MARK: - Tests: a whole unit, from the menu and from the assistant
 
     /// The menu's outcome carries it to the sheet; Finish makes one step.
