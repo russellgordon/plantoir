@@ -141,6 +141,9 @@ public static class ClassDatesDialogWords
         AssistWording.ClassDatesTooFarFromToday(impossible.Select(DateText.Iso).ToList(), course.Code, section.ToString(),
                                                 course.Configuration.ClassNoun);
 
+    /// <summary>The line in Class Dates that says why it is asked for (#1192): none yet.</summary>
+    public static string ReasonFor(string asked, Course course, int section) => "";
+
     /// <summary>The assistant's dates card, after the dialog or Not Now (#1027 review 2, low 3), in the course's noun.</summary>
     public static string CouldNotOpen(Course course) =>
         $"Could not open the {(course.Configuration.ClassNoun == ClassNoun.Meeting ? "meeting" : "class")} dates dialog.";
