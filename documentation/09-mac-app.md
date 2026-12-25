@@ -8222,10 +8222,26 @@ SHOWS so a republish that changes nothing does not rebuild the menu bar
 views own: the SIDEBAR (the selection, and every sheet a row's menu opens) and
 the SECTION WINDOW (its preview and deploy runners). Each publishes its own
 value — `SidebarMenuCommands`, `SectionSiteCommands` — and `MenuSituation` puts
-them together. Each carries a `perform(item)` closure that reads the
-selection when it RUNS: equality ignores the closure, so an "equal" republish
-keeps the old one, and a closure that had captured its row would act on a row
-the teacher has left.
+them together.
+
+**Neither value carries an action** (#523). Both used to carry a
+`perform(item)` closure, left out of `==`, and a value equal to the one before
+it is not published again. So the menu could keep a closure whose view was not
+the one in front, in two ways. Moving between two sections in the same state
+kept the first section's, whose window had gone: Publish Pages… did nothing
+until something else changed the value. With two windows in the same state,
+bringing one forward kept the OTHER window's sidebar: Course ▸ and Section ▸
+commands, Remove Section among them, acted on the row selected in the window
+behind, with the Undo step in that window's folder. Now a command is asked,
+when it is chosen, of the front window's `WorkspaceModel`, a reference that is
+never equal to another window's. `askTheSelectedSection` leaves a
+`sectionVerbRequest`, taken by the view showing that section (the row's menu
+uses the same request); `askTheSidebar` leaves a `sidebarCommandRequest`,
+taken by that window's sidebar only while the row it was chosen for is still
+selected. Rejected: adding the window and the section to `==`, which leaves a
+closure that can still outlive its view. Pinned by
+`SectionCommandActsTheFirstTimeTests`, which presses the real menu items, with
+two windows too. Every command and its route: `mac-app/notes/523.md`.
 
 **Which items can be used is decided in one pure place**,
 `SubjectMenuRules.enabledItems(situation)`, and its cases are the contract:
@@ -25578,7 +25594,7 @@ No entry in `UndoWriterScanTests.allowed` says `waitsFor: U4` any more (#899 U4d
 
 ### U6a: offer to deploy after an undo
 
-After a live Undo, `WorkspaceModel.afterUndoMove` asks `UndoWebsite.answer` (rule.deployed) once for each section whose website the step's pages are on (a page inside `section<N>/` is on section N's website alone, any other page of the course on every section's: `UndoDeployOffer.isOnTheWebsite`), each page's visibility worked out for that section by the build's hide rule from its text before and after the move (`UndoDeployOffer.decide`). Only `offerToDeploy` offers; `noOffer` and `cannotTell` say nothing, so the section's own Deploy button stays the truth. A shadow step never offers, and a step whose action is a deploy (`deploySection`, #1071) never offers. When exactly one section is out of step, the sidebar shows one alert in Russell's words of 2026-12-12 (`shared-rules.json` → `undo.deployOffer`): Deploy (the default) selects that section in the window, as a click on its row does, and hands its section window the Section menu's Deploy through `sectionVerbRequest` (`performSiteMenuItem(.deploy)`, the button's own call and greying; #899 u7-15, round 10 M3), acting on the offer the alert was shown with (as every other alert in the sidebar acts on its `presenting:` value), so its questions and refusals are said as today; Cancel changes nothing. Each answer is an `undo offered to deploy` trail line. A Redo, and a move that leaves two or more sections out of step, show no alert and leave the trail line only, as ruled on 2026-12-13 (round 10, M1 and M2: no offer after a Redo; each out-of-step section's title shows " — Edited"). Edit ▸ Undo calls it (#899 u7-15): the named step and its page texts read just before the move (`EditUndoCommandsModel.readBefore`), then the move, the course shown, then `WorkspaceModel.offerToDeployAfterTheMove`, which calls `afterUndoMove` on the window Undo was chosen in (the list is that window's folder's, Round 24). A section whose Deploy is greyed at that moment (`sectionDeployIsGreyed`, the button's rule) gets no alert, only the trail line. With deploys on the list (#1071), the offer is reached only when the deploy that carried the change is not on this computer's list: one typed in Terminal, or one made on another computer that shares the working folder. Rejected: pressing a section window registered beforehand (none is showing once the course is selected after the move, so Deploy did nothing). Cases: `undo.deployOfferCases`; Windows holds them under `Reason899U6`.
+After a live Undo, `WorkspaceModel.afterUndoMove` asks `UndoWebsite.answer` (rule.deployed) once for each section whose website the step's pages are on (a page inside `section<N>/` is on section N's website alone, any other page of the course on every section's: `UndoDeployOffer.isOnTheWebsite`), each page's visibility worked out for that section by the build's hide rule from its text before and after the move (`UndoDeployOffer.decide`). Only `offerToDeploy` offers; `noOffer` and `cannotTell` say nothing, so the section's own Deploy button stays the truth. A shadow step never offers, and a step whose action is a deploy (`deploySection`, #1071) never offers. When exactly one section is out of step, the sidebar shows one alert in Russell's words of 2026-12-12 (`shared-rules.json` → `undo.deployOffer`): Deploy (the default) selects that section in the window, as a click on its row does, and hands its section window the Section menu's Deploy through `sectionVerbRequest` (`performSiteMenuItem`, the button's own call and greying; #899 u7-15, round 10 M3), acting on the offer the alert was shown with (as every other alert in the sidebar acts on its `presenting:` value), so its questions and refusals are said as today; Cancel changes nothing. Each answer is an `undo offered to deploy` trail line. A Redo, and a move that leaves two or more sections out of step, show no alert and leave the trail line only, as ruled on 2026-12-13 (round 10, M1 and M2: no offer after a Redo; each out-of-step section's title shows " — Edited"). Edit ▸ Undo calls it (#899 u7-15): the named step and its page texts read just before the move (`EditUndoCommandsModel.readBefore`), then the move, the course shown, then `WorkspaceModel.offerToDeployAfterTheMove`, which calls `afterUndoMove` on the window Undo was chosen in (the list is that window's folder's, Round 24). A section whose Deploy is greyed at that moment (`sectionDeployIsGreyed`, the button's rule) gets no alert, only the trail line. With deploys on the list (#1071), the offer is reached only when the deploy that carried the change is not on this computer's list: one typed in Terminal, or one made on another computer that shares the working folder. Rejected: pressing a section window registered beforehand (none is showing once the course is selected after the move, so Deploy did nothing). Cases: `undo.deployOfferCases`; Windows holds them under `Reason899U6`.
 
 ### 1071-D1: a deploy says what it replaced
 

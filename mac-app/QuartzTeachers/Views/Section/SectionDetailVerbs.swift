@@ -56,8 +56,8 @@ extension SectionDetailView {
 
     // MARK: - Running a function
 
-    /// A function asked for from this section's context menu, when it is
-    /// this window's to answer.
+    /// A command asked for from the menu bar or from this section's context
+    /// menu, when it is this window's to answer.
     func takeAVerbRequestIfItIsMine() {
         guard let request = workspace.sectionVerbRequest else {
             return
@@ -66,24 +66,10 @@ extension SectionDetailView {
             return
         }
         workspace.sectionVerbRequest = nil
-        // The row's Open in Browser and Stop (#850) are this window's, not
-        // the assistant's functions: the one Open in Browser opens the
-        // preview while one shows, the deployed folder otherwise.
-        if request.item == .openInBrowser {
-            openInBrowserPressed(from: .sidebar)
-            return
-        }
-        if request.item == .stopShowingDeployedFolder {
-            stopShowingTheDeployedFolder()
-            return
-        }
-        // Deploy in the offer after an Undo (#899 u7-15): the Section menu's
-        // Deploy, the button's own call and greying.
-        if request.item == .deploy {
-            performSiteMenuItem(.deploy)
-            return
-        }
-        performVerb(request.item)
+        // Every command goes one way, whichever menu it was chosen in: the
+        // buttons' own calls and greying for Preview, Deploy…, Open in
+        // Browser and Stop (#850, #899 u7-15), `performVerb` for the rest.
+        performSiteMenuItem(request)
     }
 
     /// Whether `item` may run now — asked again at the click, because the
