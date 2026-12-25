@@ -197,6 +197,17 @@ final class CurriculumConnectionFormTests: XCTestCase {
         }
     }
 
+    /// A byte-order mark is kept both ways. `JSONSerialization` drops one at
+    /// the start of a string, so the contract's own case reaches
+    /// `testEveryRewriteCase…` without it, and it is put on here.
+    func testAByteOrderMarkIsKeptBothWays() {
+        assertTurnsBothWays(
+            listed: "\u{FEFF}Words.\n\n## Curriculum connection\n\n![[A1.1]]\n",
+            folded: "\u{FEFF}Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n",
+            "a byte-order mark"
+        )
+    }
+
     /// Every `rewrite.oneWayCases` row, and the same again changes nothing.
     func testEveryOneWayRewriteCase() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try rewrite()["oneWayCases"] as? [[String: Any]])
