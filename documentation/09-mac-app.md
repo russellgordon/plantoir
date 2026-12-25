@@ -6341,9 +6341,40 @@ working alone). The other skills point there rather than repeat them.
   label.
 - **Not written:** the ` ```tikz left scale=1.5 ` form, because the site
   does not have it yet (#1116, #1117); those issues add it to
-  `plantoir-math-graphs`. His rulings of 2026-11-15 and 16 (a test's
-  solutions, task-card answers, the question-and-answer audit) are still
-  owed on #859.
+  `plantoir-math-graphs`.
+
+**The owner's remaining handout rulings (#859, v2.0.0).** His rulings of
+2026-11-15 and 16, and of 2026-12-20 to 23, are in the skills too. Each
+changed line is matched to its ruling in `help/notes/859-handouts-skill.md`.
+
+- **A quiz's or test's solutions never go on the class website**, at any
+  time. They are two files: `Name - Solutions`, the marking key, whose marks
+  are printed in grey, and `Name - Full Solutions`, for students. Two rules in
+  `check_handout.py` hold it: `solutions-on-page` reads every page of the
+  course, published or not, for a link (Markdown or HTML), an embed or a
+  `printPdf` whose file name ends that way, and `full-solutions` compares the
+  number of pages with the blank paper's and finds a marking key left in. A
+  practice test's full solutions are allowed, because students do get them;
+  its marking key is not. A name that says worksheet, exercise, homework,
+  handout, warmup, review or practice, and not also test, quiz or exam, is
+  allowed: his ruling is about a name that marks a file as a test's.
+- **Two rulings read together: the later one stands.** On 2026-12-20, no
+  section of a summary is split across a page; in the next set, sections may
+  split and the fault is a stray sentence or two. The skill says the second.
+  In the same way "a one-page warmup" is no longer an example of a page limit:
+  a warmup may take two pages.
+- **`Quiz.tex` shows the marking key**, through `\markflag` and
+  `\markernote`, and every answer sits in a slot as tall as the room on the
+  question copy (`\answerroom`, now in both starters), so its two copies break
+  in the same places. Before, question 1 had no room to write in and its two
+  copies did not line up.
+- **`\roomfor`, not `\needspace`**, before a summary's headings: he named
+  `\needspace`, and the starters already replace it because it ends pages
+  early on a ragged bottom.
+- **#896's measurements** corrected the Windows lines: what Tectonic's
+  installer runs, a refusal by Windows, the harmless Fontconfig line, what a
+  run with no network prints, `python` or `py`, and what the checker cannot
+  read without `pdfinfo`.
 
 **The fix round on #859 B** (Opus implementation review; rulings on the
 issue). Three rules changed:

@@ -178,7 +178,9 @@ later compile. **Before the Print button hands out a file that holds
 answers** (a joined `Name - with Answers.pdf`), say plainly that students
 who press Print will get the answers, and set it only on the teacher's
 yes. An answer key on its own, `Name - Answers.pdf` or
-`Name - Solutions.pdf`, is never what the button offers.
+`Name - Solutions.pdf`, is never what the button offers. A quiz's or test's
+solutions, its `Name - Full Solutions.pdf` included, are never linked from a
+page either.
 
 ## 5. Pictures and diagrams
 
