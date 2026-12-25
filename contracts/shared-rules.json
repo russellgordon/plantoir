@@ -1745,7 +1745,7 @@
       },
       {
         "event": "tip shown",
-        "carries": "the title of each tip shown, two when the one about turning tips off comes with the first. Never the course or anything in it.",
+        "carries": "the title of each tip shown, two when the one about turning tips off comes with the first. A subject tip (#1194) is named by its title like any other. Never the course or anything in it.",
         "line": "showed the tip “{title}”[ and “{title}”]",
         "why": "#851. 'Something popped up' is answered here, and so is a tip a teacher says never came."
       },
@@ -63389,8 +63389,7 @@
         "pointsAt": "Open in Obsidian on the section's toolbar",
         "placeReadyWhen": "Only when Obsidian is installed (233.4).",
         "usedWhen": "marked a page as printable",
-        "usedNote": "The teacher marked it. A page that came marked does not count: four of the ready-made courses hold one.",
-        "usedOwed": "Not ruled: whether a page that an assistant marked for the teacher counts. The page's settings do not say who marked it, so until it is ruled this feature's use is NOT NOTICED: the tip comes in its turn whatever pages are marked."
+        "usedNote": "Whoever marked it, the teacher or an assistant (235.5); how it is read, and why a page that came marked does not count, is subjectTips.usedInPages. Four of the ready-made courses hold one."
       },
       {
         "id": "seeTheWebsiteInYourFolder",
@@ -63424,7 +63423,7 @@
       "hoursSinceLastTip": "whole hours since a tip was last shown, or null when none has been; a day is 24 hours",
       "seen": "the ids of the tips already shown",
       "placesReady": "the ids of the tips whose place is on screen now and can be used: a control that is greyed, or behind a sheet or an alert, is not ready",
-      "used": "the ids of the tips whose feature the teacher has used (each tip's usedWhen), noticed from the first launch of a version that has tips and never before it, whether tips are on or off; emptied by Show Tips Again. printAPageAsAHandout is never among them until its usedOwed is ruled"
+      "used": "the ids of the tips whose feature the teacher has used (each tip's usedWhen), noticed from the first launch of a version that has tips and never before it, whether tips are on or off; emptied by Show Tips Again. What is used by writing it on a page is read from the pages: subjectTips.usedInPages"
     },
     "factDefaults": {
       "tipsAreOn": true,
@@ -64212,7 +64211,17 @@
     "helpMenu": {
       "item": "Show Tips Again",
       "rule": "In the Help menu, never greyed. It turns tips on and forgets which have been seen, which features have been used and when the last was shown, so a tip whose place is ready shows at once. The audiences do not change: a teacher who used an earlier version is not shown the new teacher's tip.",
-      "place": "Last on the mac, after a line, as drawn on page eighteen under question 2. Windows is not drawn there and ends its menu with About Plantoir."
+      "place": "Last on the mac, after a line, as drawn on page eighteen under question 2. On Windows after Report a Problem…, in a group of its own, and About Plantoir stays last (235.6).",
+      "orderOnWindows": [
+        "Plantoir Help",
+        "Publishing and Deploying",
+        "-",
+        "Report a Problem…",
+        "-",
+        "Show Tips Again",
+        "-",
+        "About Plantoir"
+      ]
     },
     "trail": {
       "events": [
@@ -64231,6 +64240,1219 @@
     ],
     "actionStateDefaults": {
       "used": []
+    },
+    "subjectTips": {
+      "note": "GitHub #1194: tips that suit the kind of course, one kind of course one tip. Ruling 235 of 2026-12-25 (page twenty-one, the first choice of each question: 235.1 how the subject is known, 235.2 the list, 235.3 the place, 235.4 new teachers and later versions, 235.5 what counts as used). AUTHORED. The words are the page's, character for character. They are tips like the eight above in everything this block does not say.",
+      "rule": "A subject tip is one more tip of the same kind: once, no more than one a day, never with tips off, never for a feature already used, brought back by Show Tips Again. It comes after every tip in tips.tips that could show now, so the order there stays. At most one subject tip can be ready in a window, the one of the course selected; two courses of one kind bring their tip once, and two kinds bring theirs on different days. How it comes after or beside another tip, how it goes, what a click elsewhere does and what using its feature while it is open does are the general tips' own rules (tips.rule, tips.actionRule), whatever they are: it has none of its own.",
+      "audienceRule": "`subject` is a fourth audience: every teacher, new or not (235.4, which changes the \"one tip only\" of 2026-11-13). To a teacher whose first feature release is the running one it waits until newToPlantoir has been seen or its feature used, so it comes on a later day than the quick start tip. `release` is never asked: it does not retire, so it can still come at 2.1.",
+      "tips": [
+        {
+          "id": "showAStatisticalPlot",
+          "audience": "subject",
+          "title": "Show a statistical plot",
+          "text": "Type your data in a block in Obsidian, and the class website draws a histogram, a box plot or a dot plot.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "statistical-plots"
+          },
+          "waitsFor": "#1093",
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "put a statistical plot on a page"
+        },
+        {
+          "id": "addAGeoGebraSketch",
+          "audience": "subject",
+          "title": "Add a GeoGebra sketch",
+          "text": "Name a sketch in a block in Obsidian, and students can move it on the class website.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "geogebra"
+          },
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "put a GeoGebra sketch on a page"
+        },
+        {
+          "id": "writeChemicalFormulas",
+          "audience": "subject",
+          "title": "Write chemical formulas",
+          "text": "Type $\\ce{H2O}$ in Obsidian, and students see H₂O.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "notation"
+          },
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "written a chemical formula on a page"
+        },
+        {
+          "id": "addAScienceSimulation",
+          "audience": "subject",
+          "title": "Add a science simulation",
+          "text": "Name a PhET simulation in a block in Obsidian, and students can use it on the class website.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "phet"
+          },
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "put a PhET simulation on a page"
+        },
+        {
+          "id": "letStudentsRunAProgram",
+          "audience": "subject",
+          "title": "Let students run a program",
+          "text": "In Obsidian, add one setting to the page and the word run to a Python or Swift program. Students can then run it on the class website.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "code"
+          },
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "put a program that students can run on a page"
+        },
+        {
+          "id": "letStudentsChangeACircuit",
+          "audience": "subject",
+          "title": "Let students change a circuit",
+          "text": "Put a circuit in a block in Obsidian, and students can change it on the class website.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "circuits"
+          },
+          "waitsFor": "#487",
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "put a circuit on a page"
+        },
+        {
+          "id": "showA3DModel",
+          "audience": "subject",
+          "title": "Show a 3D model",
+          "text": "Add the model’s file to the course and name it on a page. On the class website, students can turn it around.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "models-3d"
+          },
+          "waitsFor": "#691",
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "put a 3D model on a page"
+        },
+        {
+          "id": "writeMusicStudentsCanHear",
+          "audience": "subject",
+          "title": "Write music students can hear",
+          "text": "Type a tune in a block in Obsidian. On the class website, students see the notes and can press Play.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "music-notation"
+          },
+          "waitsFor": "#679",
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "put a tune on a page"
+        },
+        {
+          "id": "putAVideoOnAPage",
+          "audience": "subject",
+          "title": "Put a video on a page",
+          "text": "In Obsidian, write a YouTube or Vimeo address the way you write a picture. Students see the video’s player.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "videos"
+          },
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "put a YouTube or Vimeo video on a page"
+        },
+        {
+          "id": "drawATimeline",
+          "audience": "subject",
+          "title": "Draw a timeline",
+          "text": "Type dates and events in a block in Obsidian, and the class website draws the timeline.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "diagrams-from-text"
+          },
+          "pointsAt": "Open in Obsidian on the section's toolbar",
+          "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
+          "usedWhen": "drawn a timeline on a page"
+        },
+        {
+          "id": "showDatesInFrench",
+          "audience": "subject",
+          "title": "Show dates in French",
+          "text": "Choose French for Language and region. It is used for dates and the words on your website’s own pages.",
+          "button": "Show How in Help",
+          "buttonOpens": {
+            "helpPage": "course-settings"
+          },
+          "pointsAt": "Language and region in the course's settings",
+          "placeReadyWhen": "Only while that course itself is selected, its settings are the tab shown, and Language and region is not French already. Obsidian is not asked about.",
+          "usedWhen": "chosen French for Language and region"
+        }
+      ],
+      "tipsRule": "Fields as tips.tipsRule. `waitsFor` names the issue whose feature is not finished: the tip is not shown until that feature and its Help page are both there (the page: \"A tip is added only once its feature and its Help page are both there\"), and the piece that finishes it removes the field here. Both apps hold the words of all eleven and which of them wait.",
+      "whichCourse": {
+        "rule": "By the whole course code and nothing else (235.1): never the course's name, its curriculum folders or a menu. The code is trimmed and put in capitals. If it is in support/ontario_secondary_courses.json, its first three letters are looked up in `ontario`. If it is in support/british_columbia_secondary_courses.json, the code itself is looked up in `britishColumbia`, a table made by hand, because those codes' letters mean other things. If it is in neither, and it is an Ontario code with ONE letter or number after it (a school's ending, ruling 127, #1170; Ontario only), it is that course. Anything else gets no subject tip. SkeletonCatalog's lookup by the first letters is never used: BAND begins like a business course and CHEM like a history course, and a tip for the wrong subject is worse than none.",
+        "code": "`course_code` in the course's settings file, never the folder's name.",
+        "ontario": {
+          "showAStatisticalPlot": [
+            "MDM"
+          ],
+          "addAGeoGebraSketch": [
+            "MAP",
+            "MBF",
+            "MCF",
+            "MCR",
+            "MCT",
+            "MCV",
+            "MEL",
+            "MFM",
+            "MHF",
+            "MPM",
+            "MTH"
+          ],
+          "writeChemicalFormulas": [
+            "SCH"
+          ],
+          "addAScienceSimulation": [
+            "SBI",
+            "SES",
+            "SNC",
+            "SPH",
+            "SVN"
+          ],
+          "letStudentsRunAProgram": [
+            "ICD",
+            "ICS"
+          ],
+          "letStudentsChangeACircuit": [
+            "TEI",
+            "TEJ",
+            "TEL",
+            "TER"
+          ],
+          "showA3DModel": [
+            "TDA",
+            "TDJ",
+            "TDM",
+            "TDP",
+            "TDR",
+            "TDV",
+            "TMC",
+            "TMI",
+            "TMJ",
+            "TMM",
+            "TMO",
+            "TMP",
+            "TMR",
+            "TMS",
+            "TMT",
+            "TMW",
+            "TMY",
+            "ZTP"
+          ],
+          "writeMusicStudentsCanHear": [
+            "AMB",
+            "AMC",
+            "AMD",
+            "AME",
+            "AMG",
+            "AMH",
+            "AMI",
+            "AMJ",
+            "AMK",
+            "AMM",
+            "AMO",
+            "AMP",
+            "AMQ",
+            "AMR",
+            "AMS",
+            "AMT",
+            "AMU",
+            "AMV",
+            "AMW",
+            "AMX"
+          ],
+          "putAVideoOnAPage": [
+            "ADA",
+            "ADB",
+            "ADC",
+            "ADD",
+            "ADF",
+            "ADG",
+            "ADP",
+            "ADT",
+            "ADV",
+            "ASM",
+            "ATB",
+            "ATC",
+            "ATD",
+            "ATE",
+            "ATF",
+            "ATG",
+            "ATH",
+            "ATI",
+            "ATJ",
+            "ATK",
+            "ATL",
+            "ATM",
+            "ATN",
+            "ATO",
+            "ATP",
+            "ATR",
+            "ATS",
+            "ATT",
+            "ATU",
+            "ATW",
+            "ATX",
+            "ATZ",
+            "PAD",
+            "PAF",
+            "PAI",
+            "PAL",
+            "PAQ",
+            "PAR",
+            "PLF",
+            "PPF",
+            "PPL",
+            "PPM",
+            "PPZ",
+            "PSK"
+          ],
+          "drawATimeline": [
+            "CHA",
+            "CHC",
+            "CHE",
+            "CHF",
+            "CHI",
+            "CHM",
+            "CHT",
+            "CHW",
+            "CHY"
+          ],
+          "showDatesInFrench": [
+            "CCL",
+            "FAE",
+            "FAF",
+            "FCF",
+            "FEF",
+            "FFM",
+            "FIF",
+            "FLC",
+            "FLO",
+            "FRA",
+            "FRL",
+            "FSF"
+          ]
+        },
+        "britishColumbia": {
+          "showAStatisticalPlot": [
+            "MSTAT12"
+          ],
+          "addAGeoGebraSketch": [
+            "MMA--09",
+            "MFMP-10",
+            "MWPM-10",
+            "MFOM-11",
+            "MHOM-11",
+            "MPREC11",
+            "MWPM-11",
+            "MAPM-12",
+            "MCALC12",
+            "MFOM-12",
+            "MGEOM12",
+            "MPREC12"
+          ],
+          "writeChemicalFormulas": [
+            "MCH--11",
+            "MCH--12"
+          ],
+          "addAScienceSimulation": [
+            "MSC--09",
+            "MSC--10",
+            "MESC-11",
+            "MLFSC11",
+            "MPH--11",
+            "MATSC12",
+            "MGEOL12",
+            "MPH--12"
+          ],
+          "letStudentsRunAProgram": [
+            "MADCS10",
+            "MCST-10",
+            "MCMPR11",
+            "MMACS11",
+            "MCMPR12",
+            "MMACS12"
+          ],
+          "letStudentsChangeACircuit": [
+            "MADER09",
+            "MTEAR10",
+            "MTEK-11",
+            "MTEL-11",
+            "MTROB11",
+            "MTEK-12",
+            "MTEL-12",
+            "MTMEC12",
+            "MTROB12"
+          ],
+          "showA3DModel": [
+            "MADDR09",
+            "MADM-09",
+            "MTDRF10",
+            "MTMET10",
+            "MENR-11",
+            "MTDRF11",
+            "MTMET11",
+            "MENR-12",
+            "MTDRF12",
+            "MTICD12",
+            "MTMCW12",
+            "MTMET12"
+          ],
+          "drawATimeline": [
+            "MWH-12"
+          ]
+        },
+        "britishColumbiaNote": "Every other code of its 117 gets no tip. Left out on purpose, being near one of the kinds: MDMD-12, MMEDD10 to 12 and MNMD-11 (media: the page says that list has no media arts tip); MCINF11 and MCINF12 (information systems), MADIT09 and MWBDV10 (nothing says Python or Swift is taught); MTROV12 (vehicles and drones); MTAMJ12, MTFAC12 and the woodwork codes (craft, as Ontario's construction codes get none); MSS--09, MSS--10, MEPO-12 and MINST12 (social studies, not a history course).",
+        "cases": [
+          {
+            "code": "MDM4U",
+            "expect": "showAStatisticalPlot"
+          },
+          {
+            "code": "MSTAT12",
+            "expect": "showAStatisticalPlot",
+            "why": "British Columbia's Statistics 12."
+          },
+          {
+            "code": "MCR3U",
+            "expect": "addAGeoGebraSketch"
+          },
+          {
+            "code": "MTH1W",
+            "expect": "addAGeoGebraSketch"
+          },
+          {
+            "code": "MPM2D",
+            "expect": "addAGeoGebraSketch",
+            "why": "A tip goes by the subject, so every grade of it gets the same one."
+          },
+          {
+            "code": "MCALC12",
+            "expect": "addAGeoGebraSketch",
+            "why": "British Columbia."
+          },
+          {
+            "code": "SCH3U",
+            "expect": "writeChemicalFormulas"
+          },
+          {
+            "code": "MCH--11",
+            "expect": "writeChemicalFormulas",
+            "why": "British Columbia."
+          },
+          {
+            "code": "SNC1W",
+            "expect": "addAScienceSimulation"
+          },
+          {
+            "code": "SBI3U",
+            "expect": "addAScienceSimulation"
+          },
+          {
+            "code": "SPH4U",
+            "expect": "addAScienceSimulation"
+          },
+          {
+            "code": "SES4U",
+            "expect": "addAScienceSimulation"
+          },
+          {
+            "code": "SVN3M",
+            "expect": "addAScienceSimulation"
+          },
+          {
+            "code": "ICS3U",
+            "expect": "letStudentsRunAProgram"
+          },
+          {
+            "code": "ICD2O",
+            "expect": "letStudentsRunAProgram"
+          },
+          {
+            "code": "MCMPR11",
+            "expect": "letStudentsRunAProgram",
+            "why": "British Columbia: it begins like nothing in Ontario's list."
+          },
+          {
+            "code": "TEJ3M",
+            "expect": "letStudentsChangeACircuit"
+          },
+          {
+            "code": "TER3M",
+            "expect": "letStudentsChangeACircuit"
+          },
+          {
+            "code": "TEL3M",
+            "expect": "letStudentsChangeACircuit"
+          },
+          {
+            "code": "TEC3E",
+            "expect": null,
+            "why": "Computer repair: a circuit is not what it teaches."
+          },
+          {
+            "code": "TEN3M",
+            "expect": null,
+            "why": "Networking."
+          },
+          {
+            "code": "TDJ2O",
+            "expect": "showA3DModel"
+          },
+          {
+            "code": "TMJ3M",
+            "expect": "showA3DModel"
+          },
+          {
+            "code": "AMU1O",
+            "expect": "writeMusicStudentsCanHear"
+          },
+          {
+            "code": "AMG3M",
+            "expect": "writeMusicStudentsCanHear",
+            "why": "Every music course."
+          },
+          {
+            "code": "ADA1O",
+            "expect": "putAVideoOnAPage"
+          },
+          {
+            "code": "ATC1O",
+            "expect": "putAVideoOnAPage"
+          },
+          {
+            "code": "PPL1O",
+            "expect": "putAVideoOnAPage"
+          },
+          {
+            "code": "ASM2O",
+            "expect": "putAVideoOnAPage"
+          },
+          {
+            "code": "CHC2D",
+            "expect": "drawATimeline"
+          },
+          {
+            "code": "MWH-12",
+            "expect": "drawATimeline",
+            "why": "British Columbia's 20th Century World History 12."
+          },
+          {
+            "code": "FSF1D",
+            "expect": "showDatesInFrench"
+          },
+          {
+            "code": "FEF2D",
+            "expect": "showDatesInFrench"
+          },
+          {
+            "code": "ENG4U",
+            "expect": null,
+            "why": "English, geography, business, careers and the rest get none."
+          },
+          {
+            "code": "CGC1W",
+            "expect": null
+          },
+          {
+            "code": "BOH4M",
+            "expect": null
+          },
+          {
+            "code": "GLC2O",
+            "expect": null
+          },
+          {
+            "code": "MDMD-12",
+            "expect": null,
+            "why": "Digital Media Development 12. By its first letters it would be mathematics."
+          },
+          {
+            "code": "MMEDD11",
+            "expect": null,
+            "why": "British Columbia's Media Design: its list has no media arts, as it has no music, drama, dance or French."
+          },
+          {
+            "code": "  mdm4u ",
+            "expect": "showAStatisticalPlot",
+            "why": "Trimmed and in capitals before anything else looks at it, as courseCode.normalized."
+          },
+          {
+            "code": "MPM2DE",
+            "expect": "addAGeoGebraSketch",
+            "why": "A school's ending, one letter or number after a complete Ontario code (ruling 127, #1170), is recognised as that course."
+          },
+          {
+            "code": "ICS3U2",
+            "expect": "letStudentsRunAProgram",
+            "why": "A number is an ending too."
+          },
+          {
+            "code": "MPM2DEX",
+            "expect": null,
+            "why": "Two characters after the code are not a school's ending."
+          },
+          {
+            "code": "MSTAT12E",
+            "expect": null,
+            "why": "A school's ending is Ontario's only."
+          },
+          {
+            "code": "ICS9U",
+            "expect": null,
+            "why": "The first three letters are computer science, but the whole code is in no list."
+          },
+          {
+            "code": "BAND",
+            "expect": null,
+            "why": "Not a code Plantoir knows. By its first letters it would be business."
+          },
+          {
+            "code": "CHEM",
+            "expect": null,
+            "why": "By its first letters it would be history."
+          },
+          {
+            "code": "CHESS",
+            "expect": null
+          },
+          {
+            "code": "STATS",
+            "expect": null,
+            "why": "A teacher's own code gets no subject tip. The course's name is never asked."
+          },
+          {
+            "code": "JAZZ",
+            "expect": null
+          },
+          {
+            "code": "",
+            "expect": null
+          }
+        ]
+      },
+      "place": {
+        "rule": "Which subject tip's place is ready in a window, if any, and so which id goes into tips.facts.placesReady. A club never has one (class_page_scheme is \"numbered\"), nor a course kept for reference. Ten of the tips are at Open in Obsidian, the same control as printAPageAsAHandout. showDatesInFrench is at Language and region in the course's settings, as page twenty-one draws it under 3a.",
+        "given": {
+          "course_code": "the course's code",
+          "class_page_scheme": "as contracts/file-formats.json",
+          "kept_for_reference": "as contracts/file-formats.json",
+          "locale": "the course's Language and region",
+          "selected": "section, courseSettings (the course itself, its settings shown) or coursePlanning (its Planning tab shown)",
+          "obsidianIsInstalled": "whether Open in Obsidian can be used"
+        },
+        "defaults": {
+          "class_page_scheme": "unit_day",
+          "kept_for_reference": false,
+          "locale": "en-US",
+          "selected": "section",
+          "obsidianIsInstalled": true
+        },
+        "cases": [
+          {
+            "name": "a section of a mathematics course",
+            "given": {
+              "course_code": "MPM2D"
+            },
+            "expect": "addAGeoGebraSketch"
+          },
+          {
+            "name": "Obsidian is not installed",
+            "given": {
+              "course_code": "MPM2D",
+              "obsidianIsInstalled": false
+            },
+            "expect": null
+          },
+          {
+            "name": "the course itself is selected, not a section",
+            "given": {
+              "course_code": "MPM2D",
+              "selected": "courseSettings"
+            },
+            "expect": null
+          },
+          {
+            "name": "a course whose code Plantoir does not know",
+            "given": {
+              "course_code": "STATS"
+            },
+            "expect": null
+          },
+          {
+            "name": "a course kept for reference",
+            "given": {
+              "course_code": "MPM2D",
+              "kept_for_reference": true
+            },
+            "expect": null,
+            "why": "The teacher is not teaching from it."
+          },
+          {
+            "name": "a club",
+            "given": {
+              "course_code": "JAZZ",
+              "class_page_scheme": "numbered"
+            },
+            "expect": null
+          },
+          {
+            "name": "a club whose code is a course's",
+            "given": {
+              "course_code": "ADA1O",
+              "class_page_scheme": "numbered"
+            },
+            "expect": null,
+            "why": "Ruling 233.6: a club is a club whatever its code. class_page_scheme says it was made as one."
+          },
+          {
+            "name": "a French course, its settings shown",
+            "given": {
+              "course_code": "FSF1D",
+              "selected": "courseSettings"
+            },
+            "expect": "showDatesInFrench"
+          },
+          {
+            "name": "a French course, its settings shown, Obsidian not installed",
+            "given": {
+              "course_code": "FSF1D",
+              "selected": "courseSettings",
+              "obsidianIsInstalled": false
+            },
+            "expect": "showDatesInFrench",
+            "why": "This tip is not about Obsidian."
+          },
+          {
+            "name": "a French course with a section selected",
+            "given": {
+              "course_code": "FSF1D"
+            },
+            "expect": null,
+            "why": "What it names is in the course's settings."
+          },
+          {
+            "name": "a French course with Planning shown",
+            "given": {
+              "course_code": "FSF1D",
+              "selected": "coursePlanning"
+            },
+            "expect": null
+          },
+          {
+            "name": "a French course that is in French already",
+            "given": {
+              "course_code": "FSF1D",
+              "selected": "courseSettings",
+              "locale": "fr-FR"
+            },
+            "expect": null
+          },
+          {
+            "name": "a French course kept for reference",
+            "given": {
+              "course_code": "FSF1D",
+              "selected": "courseSettings",
+              "kept_for_reference": true
+            },
+            "expect": null
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "a new teacher, the first day",
+          "given": {
+            "firstRelease": "2.0.0",
+            "placesReady": [
+              "newToPlantoir",
+              "putAVideoOnAPage"
+            ]
+          },
+          "expect": [
+            "newToPlantoir"
+          ],
+          "why": "235.4: the quick start tip first, the subject tip on a later day."
+        },
+        {
+          "name": "a new teacher, the same day",
+          "given": {
+            "firstRelease": "2.0.0",
+            "seen": [
+              "newToPlantoir"
+            ],
+            "hoursSinceLastTip": 23,
+            "placesReady": [
+              "newToPlantoir",
+              "putAVideoOnAPage"
+            ]
+          },
+          "expect": []
+        },
+        {
+          "name": "a new teacher, a later day",
+          "given": {
+            "firstRelease": "2.0.0",
+            "seen": [
+              "newToPlantoir"
+            ],
+            "hoursSinceLastTip": 24,
+            "placesReady": [
+              "newToPlantoir",
+              "putAVideoOnAPage"
+            ]
+          },
+          "expect": [
+            "putAVideoOnAPage"
+          ],
+          "why": "By itself: the tip about turning tips off is never a new teacher's."
+        },
+        {
+          "name": "a new teacher whose quick start tip has not come yet",
+          "given": {
+            "firstRelease": "2.0.0",
+            "placesReady": [
+              "putAVideoOnAPage"
+            ]
+          },
+          "expect": [],
+          "why": "The subject tip waits for it, so that it comes on a later day."
+        },
+        {
+          "name": "a new teacher who found the quick start without its tip",
+          "given": {
+            "firstRelease": "2.0.0",
+            "used": [
+              "newToPlantoir"
+            ],
+            "placesReady": [
+              "newToPlantoir",
+              "putAVideoOnAPage"
+            ]
+          },
+          "expect": [
+            "putAVideoOnAPage"
+          ],
+          "why": "The quick start tip will not come, so there is nothing to wait for."
+        },
+        {
+          "name": "an earlier teacher: what is new comes first",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ],
+            "hoursSinceLastTip": 24,
+            "placesReady": [
+              "planYourUnits",
+              "seeWhatYourCourseCovers",
+              "findAnswersInHelp",
+              "revisePagesWithAnAssistant",
+              "printAPageAsAHandout",
+              "seeTheWebsiteInYourFolder",
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": [
+            "seeWhatYourCourseCovers"
+          ]
+        },
+        {
+          "name": "an earlier teacher: a tip whose place is not there is passed over",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ],
+            "hoursSinceLastTip": 24,
+            "placesReady": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": [
+            "addAGeoGebraSketch"
+          ],
+          "why": "Coverage and the rest have not been seen, but nothing of theirs is on screen."
+        },
+        {
+          "name": "an earlier teacher, the same day",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ],
+            "hoursSinceLastTip": 2,
+            "placesReady": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": []
+        },
+        {
+          "name": "a second course of the same kind",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff",
+              "addAGeoGebraSketch"
+            ],
+            "hoursSinceLastTip": 200,
+            "placesReady": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": [],
+          "why": "Two mathematics courses bring the one tip once."
+        },
+        {
+          "name": "a course of another kind, on a later day",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff",
+              "addAGeoGebraSketch"
+            ],
+            "hoursSinceLastTip": 24,
+            "placesReady": [
+              "drawATimeline"
+            ]
+          },
+          "expect": [
+            "drawATimeline"
+          ]
+        },
+        {
+          "name": "a course of another kind, the same day",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff",
+              "addAGeoGebraSketch"
+            ],
+            "hoursSinceLastTip": 3,
+            "placesReady": [
+              "drawATimeline"
+            ]
+          },
+          "expect": []
+        },
+        {
+          "name": "the next feature release keeps it, for an earlier teacher",
+          "given": {
+            "runningRelease": "2.1.0",
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ],
+            "hoursSinceLastTip": 500,
+            "placesReady": [
+              "planYourUnits",
+              "seeWhatYourCourseCovers",
+              "findAnswersInHelp",
+              "revisePagesWithAnAssistant",
+              "printAPageAsAHandout",
+              "seeTheWebsiteInYourFolder",
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": [
+            "addAGeoGebraSketch"
+          ],
+          "why": "235.4: it does not stop at the next version. What was new has."
+        },
+        {
+          "name": "the next feature release keeps it, for a teacher who began with 2.0",
+          "given": {
+            "firstRelease": "2.0.0",
+            "runningRelease": "2.1.0",
+            "seen": [
+              "newToPlantoir"
+            ],
+            "hoursSinceLastTip": 500,
+            "placesReady": [
+              "newToPlantoir",
+              "putAVideoOnAPage"
+            ]
+          },
+          "expect": [
+            "putAVideoOnAPage"
+          ]
+        },
+        {
+          "name": "a teacher who began with 2.0 and never saw the quick start tip",
+          "given": {
+            "firstRelease": "2.0.0",
+            "runningRelease": "2.1.0",
+            "placesReady": [
+              "newToPlantoir",
+              "putAVideoOnAPage"
+            ]
+          },
+          "expect": [
+            "putAVideoOnAPage"
+          ],
+          "why": "No longer new, so that tip cannot come and is not waited for."
+        },
+        {
+          "name": "an earlier teacher who has seen no tip by the next feature release",
+          "given": {
+            "runningRelease": "2.1.0",
+            "placesReady": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": [
+            "addAGeoGebraSketch"
+          ],
+          "why": "The tip about turning tips off is one of the seven that retired (releaseRule)."
+        },
+        {
+          "name": "tips turned off",
+          "given": {
+            "tipsAreOn": false,
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ],
+            "hoursSinceLastTip": 500,
+            "placesReady": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": []
+        },
+        {
+          "name": "a run made by a test or for pictures",
+          "given": {
+            "heldForThisRun": true,
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ],
+            "hoursSinceLastTip": 500,
+            "placesReady": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": []
+        },
+        {
+          "name": "its feature already used",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ],
+            "hoursSinceLastTip": 500,
+            "used": [
+              "addAGeoGebraSketch"
+            ],
+            "placesReady": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": []
+        }
+      ],
+      "howToRunACase": "As tips.howToRunACase, with the same factDefaults: `seen`, `used`, `placesReady` and `expect` may hold ids of both lists.",
+      "sameAsAGeneralTip": [
+        {
+          "name": "an earlier teacher's first tip is a subject tip",
+          "generalCase": "whichever tip is first brings it",
+          "insteadOf": "seeTheWebsiteInYourFolder",
+          "tip": "addAGeoGebraSketch",
+          "why": "However the tip about turning tips off comes with, or after, the first tip, a subject tip that is first brings it in the same way."
+        }
+      ],
+      "howToRunSameAsAGeneralTip": "Take the case of tips.cases named `generalCase`, put `tip` wherever it says `insteadOf`, in what is given and in what is expected, and run it. So if the general case is ever ruled another way, this one follows with no change here.",
+      "usedInPages": {
+        "rule": "What the ten tips about Obsidian and printAPageAsAHandout are about is written on a page, so its use is read from the pages (235.5). It counts whoever typed it: the teacher or an assistant. A page that Plantoir itself put there (a ready-made course's, the example course's, a new course's starting pages) does not count until the teacher or an assistant changes it. The pages read are those of every course in the working folder of the window, courses kept for reference left out. A page holds a feature when the feature's own reader finds it there, whether or not students can see the page.",
+        "whenRead": "Only when such a tip is the next one to come, before it comes: its id then joins `used`, and the next tip in turn is asked about. Never on a clock, never on the thread that draws, and with tips off nothing is read.",
+        "countingBegan": "The moment this teacher first ran a version that has tips, and from then on the moment Show Tips Again was last chosen, kept with what tips keep. A page counts only if its file was changed since. So Show Tips Again brings these tips back too, as page twenty-one says, although the pages are still there.",
+        "asItCame": "A page is as it came when its text below its settings, and its two settings `printable` and `codeRunner`, are what they were when Plantoir wrote it. Publishing it, or a new date, is not a change.",
+        "frenchIsNotReadFromPages": "showDatesInFrench is used when the teacher chooses French for Language and region, in the course's settings or when making a course, noticed there as opening Planning is.",
+        "holds": {
+          "printAPageAsAHandout": "`printable: true` in the page's settings",
+          "showAStatisticalPlot": "a plot block (#1093)",
+          "addAGeoGebraSketch": "a geogebra block",
+          "writeChemicalFormulas": "\\ce{ outside code",
+          "addAScienceSimulation": "a phet block",
+          "letStudentsRunAProgram": "`codeRunner: true` in the page's settings and a python or swift block with the word run",
+          "letStudentsChangeACircuit": "a circuit block, as #487 settles it",
+          "showA3DModel": "a 3D model, as #691 settles it",
+          "writeMusicStudentsCanHear": "an abc or music-abc block (#679)",
+          "putAVideoOnAPage": "an address that videoEmbeds makes a player of",
+          "drawATimeline": "a mermaid block whose diagram is a timeline"
+        },
+        "holdsCases": [
+          {
+            "name": "a page marked as printable",
+            "page": "---\nprintable: true\n---\n1. Factor x² + 5x + 6.\n",
+            "expect": [
+              "printAPageAsAHandout"
+            ]
+          },
+          {
+            "name": "a page marked as not printable",
+            "page": "---\nprintable: false\n---\nText.\n",
+            "expect": []
+          },
+          {
+            "name": "a GeoGebra block",
+            "page": "Text.\n\n```geogebra\nmaterial_id: abc\n```\n",
+            "expect": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          {
+            "name": "a chemical formula",
+            "page": "Water is $\\ce{H2O}$.\n",
+            "expect": [
+              "writeChemicalFormulas"
+            ]
+          },
+          {
+            "name": "a chemical formula shown as code",
+            "page": "Type `$\\ce{H2O}$`.\n",
+            "expect": []
+          },
+          {
+            "name": "a simulation",
+            "page": "```phet\nsim: gas-properties\n```\n",
+            "expect": [
+              "addAScienceSimulation"
+            ]
+          },
+          {
+            "name": "a program students can run",
+            "page": "---\ncodeRunner: true\n---\n```python run\nprint(1)\n```\n",
+            "expect": [
+              "letStudentsRunAProgram"
+            ]
+          },
+          {
+            "name": "the word run, with no setting on the page",
+            "page": "```python run\nprint(1)\n```\n",
+            "expect": [],
+            "why": "Students cannot run it."
+          },
+          {
+            "name": "the setting, with no block that runs",
+            "page": "---\ncodeRunner: true\n---\n```python\nprint(1)\n```\n",
+            "expect": []
+          },
+          {
+            "name": "a video",
+            "page": "![Mitosis](https://vimeo.com/76979871)\n",
+            "expect": [
+              "putAVideoOnAPage"
+            ]
+          },
+          {
+            "name": "a link to a video",
+            "page": "[Mitosis](https://vimeo.com/76979871)\n",
+            "expect": []
+          },
+          {
+            "name": "a timeline",
+            "page": "```mermaid\ntimeline\n    title Models of the atom\n    1803 : Dalton\n```\n",
+            "expect": [
+              "drawATimeline"
+            ]
+          },
+          {
+            "name": "another diagram drawn from text",
+            "page": "```mermaid\ngraph LR\n    A --> B\n```\n",
+            "expect": []
+          },
+          {
+            "name": "two of them on one page, which students cannot see",
+            "page": "---\npublish: false\n---\n![Mitosis](https://vimeo.com/76979871)\n\n```phet\nsim: gas-properties\n```\n",
+            "expect": [
+              "addAScienceSimulation",
+              "putAVideoOnAPage"
+            ],
+            "why": "Whether students see the page is not asked: the teacher has written it."
+          }
+        ],
+        "countsDefaults": {
+          "writtenBy": "the teacher",
+          "putThereByPlantoir": false,
+          "isAsItCame": false,
+          "changedSinceCountingBegan": true,
+          "courseIsKeptForReference": false
+        },
+        "countsCases": [
+          {
+            "name": "a page the teacher wrote",
+            "given": {},
+            "expect": true
+          },
+          {
+            "name": "a page an assistant wrote, or marked, for the teacher",
+            "given": {
+              "writtenBy": "an assistant"
+            },
+            "expect": true,
+            "why": "235.5: it counts. The page does not say who typed it, and nothing asks."
+          },
+          {
+            "name": "a page of a ready-made course, as it came",
+            "given": {
+              "putThereByPlantoir": true,
+              "isAsItCame": true
+            },
+            "expect": false
+          },
+          {
+            "name": "a page of a ready-made course, changed since by the teacher or an assistant",
+            "given": {
+              "putThereByPlantoir": true,
+              "isAsItCame": false
+            },
+            "expect": true
+          },
+          {
+            "name": "a page last changed before counting began",
+            "given": {
+              "changedSinceCountingBegan": false
+            },
+            "expect": false,
+            "why": "Page eighteen: \"Plantoir would count from the day you update.\" And after Show Tips Again a page that is only still there does not keep its tip away."
+          },
+          {
+            "name": "a page of a course kept for reference",
+            "given": {
+              "courseIsKeptForReference": true
+            },
+            "expect": false
+          }
+        ]
+      },
+      "differsFromApple": "HIG, Offering help, Creating tips (read 2026-12-25): \"If a feature requires more than three actions, it’s probably too complicated for a tip.\" Seven of the eleven are typed in several steps. He was told so on the page and chose the list: the tip says that the thing exists, and its button opens the steps.",
+      "rejected": [
+        "Going by words in the course's name when the code is not known, or by a Subject menu (page twenty-one, 1b and 1c).",
+        "Only the three subjects he named, or a second tip in four subjects (2b and 2c).",
+        "At the foot of the sidebar, or at the course in the sidebar (3b and 3c).",
+        "Only for teachers who used an earlier version (4b and 4c).",
+        "The same button on four more of the eight tips: each names the tab, menu or button itself (the page's note)."
+      ]
     }
   }
 }

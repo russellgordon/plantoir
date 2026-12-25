@@ -9,6 +9,11 @@ sentences keep to the HIG's length and to the words a teacher may be shown,
 and each Help page a tip opens exists. Each app runs the same cases against
 its own function.
 
+The subject tips (#1194, tips.subjectTips) are read the same way: every code
+of both provinces' lists comes to one tip or none, every place and every page
+answers as its case says, and a Help page may be missing only while its tip
+waits for its feature.
+
 Pure Python with no shell, so Windows runs it as well.
 
     python3 -B scripts/test_tips.py
@@ -18,6 +23,9 @@ import json
 import re
 import unittest
 from pathlib import Path
+
+import markdown_code
+import page_features
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 
@@ -58,6 +66,79 @@ def tips_to_show(facts, tips, release):
                 shown.append(other["id"])
         return shown
     return []
+
+
+def subject_tips_to_show(facts, block):
+    """`tips.subjectTips.rule` and `.audienceRule`, after `tips_to_show`."""
+    general = tips_to_show(facts, block["tips"], block["release"])
+    if general or not facts["tipsAreOn"] or facts["heldForThisRun"]:
+        return general
+    if facts["hoursSinceLastTip"] is not None and facts["hoursSinceLastTip"] < 24:
+        return []
+    first = feature_release(facts["firstRelease"])
+    running = feature_release(facts["runningRelease"])
+    if first == running and "newToPlantoir" not in facts["seen"] + facts["used"]:
+        return []
+    for tip in block["subjectTips"]["tips"]:
+        if tip["id"] in facts["seen"] + facts["used"] or tip["id"] not in facts["placesReady"]:
+            continue
+        shown = [tip["id"]]
+        if first != running and running == feature_release(block["release"]):
+            for other in block["tips"]:
+                if other["audience"] == "withTheFirst" and other["id"] not in facts["seen"]:
+                    shown.append(other["id"])
+        return shown
+    return []
+
+
+def subject_tip_for(code, which, ontario, british_columbia):
+    """`tips.subjectTips.whichCourse.rule`."""
+    code = code.strip().upper()
+    if code in british_columbia:
+        found = [tip_id for tip_id, codes in which["britishColumbia"].items() if code in codes]
+        return found[0] if found else None
+    if code not in ontario:
+        if not re.fullmatch(r".{5}[A-Z0-9]", code) or code[:5] not in ontario:
+            return None
+    found = [tip_id for tip_id, beginnings in which["ontario"].items() if code[:3] in beginnings]
+    return found[0] if found else None
+
+
+def subject_place_ready(given, which, ontario, british_columbia):
+    """`tips.subjectTips.place.rule`."""
+    if given["class_page_scheme"] == "numbered" or given["kept_for_reference"]:
+        return None
+    tip_id = subject_tip_for(given["course_code"], which, ontario, british_columbia)
+    if tip_id == "showDatesInFrench":
+        ready = given["selected"] == "courseSettings" and not given["locale"].startswith("fr")
+    else:
+        ready = given["selected"] == "section" and given["obsidianIsInstalled"]
+    return tip_id if ready else None
+
+
+def held_by(page):
+    """`tips.subjectTips.usedInPages.holds`, for the features that are built."""
+    settings = re.match(r"---\n(.*?)\n---\n", page, re.DOTALL)
+    keys = settings.group(1).split("\n") if settings else []
+    held = set()
+    if "printable: true" in keys:
+        held.add("printAPageAsAHandout")
+    if page_features.runner_fences(page, "codeRunner: true" in keys):
+        held.add("letStudentsRunAProgram")
+    for fence in markdown_code.fenced_blocks_the_site_shows(page):
+        language = (fence["info"].split() or [""])[0]
+        if language == "geogebra":
+            held.add("addAGeoGebraSketch")
+        if language == "phet":
+            held.add("addAScienceSimulation")
+        if language == "mermaid" and fence["body"].split()[:1] == ["timeline"]:
+            held.add("drawATimeline")
+    for _ in markdown_code.matches_outside_code(re.compile(r"\\ce\{"), page):
+        held.add("writeChemicalFormulas")
+    video = re.compile(r"!\[[^\]]*\]\(https?://(?:www\.|player\.)?(?:youtube\.com|youtu\.be|vimeo\.com)/")
+    for _ in markdown_code.matches_outside_code(video, page):
+        held.add("putAVideoOnAPage")
+    return held
 
 
 def after_action(before, action):
@@ -166,6 +247,147 @@ class TheTips(unittest.TestCase):
         recorded = [row["event"] for row in self.rules["activityTrail"]["mustRecord"]]
         for event in self.block["trail"]["events"]:
             self.assertEqual(recorded.count(event), 1, event)
+
+
+class TheSubjectTips(unittest.TestCase):
+    """tips.subjectTips (#1194, ruling 235)."""
+
+    def setUp(self):
+        self.rules = read_json("contracts", "shared-rules.json")
+        self.tips_block = self.rules["tips"]
+        self.block = self.tips_block["subjectTips"]
+        self.tips = self.block["tips"]
+        self.ids = [tip["id"] for tip in self.tips]
+        self.which = self.block["whichCourse"]
+        self.ontario = read_json("support", "ontario_secondary_courses.json")
+        self.british_columbia = read_json("support", "british_columbia_secondary_courses.json")
+
+    def tip_for(self, code):
+        return subject_tip_for(code, self.which, self.ontario, self.british_columbia)
+
+    def test_eleven_tips_each_with_its_words_and_the_one_button(self):
+        self.assertEqual(len(self.ids), 11)
+        all_ids = self.ids + [tip["id"] for tip in self.tips_block["tips"]]
+        self.assertEqual(len(set(all_ids)), len(all_ids))
+        forbidden = self.rules["userFacingLabelWords"]["forbidden"]
+        for tip in self.tips:
+            with self.subTest(tip=tip["id"]):
+                self.assertEqual((tip["audience"], tip["button"]), ("subject", "Show How in Help"))
+                self.assertIn(len(re.findall(r"[.!?](?:\s|$)", tip["text"])), (1, 2))
+                self.assertTrue(tip["pointsAt"] and tip["placeReadyWhen"] and tip["usedWhen"])
+                for word in re.findall(r"[a-z0-9]+", (tip["title"] + " " + tip["text"]).lower()):
+                    # The language a teacher types a program in, in the words he approved.
+                    if (tip["id"], word) != ("letStudentsRunAProgram", "python"):
+                        self.assertNotIn(word, forbidden)
+
+    def test_a_help_page_is_missing_only_while_its_tip_waits(self):
+        for tip in self.tips:
+            page = tip["buttonOpens"]["helpPage"]
+            if "waitsFor" in tip:
+                self.assertRegex(tip["waitsFor"], r"^#\d+$")
+            else:
+                self.assertTrue((REPOSITORY / "help" / "pages" / f"{page}.md").is_file(), page)
+
+    def test_every_code_case_is_answered(self):
+        for case in self.which["cases"]:
+            with self.subTest(code=case["code"]):
+                self.assertEqual(self.tip_for(case["code"]), case["expect"])
+        self.assertEqual({case["expect"] for case in self.which["cases"]}, set(self.ids) | {None})
+
+    def test_no_code_comes_to_two_tips_and_every_entry_is_a_real_code(self):
+        beginnings = [one for row in self.which["ontario"].values() for one in row]
+        self.assertEqual(len(set(beginnings)), len(beginnings))
+        self.assertEqual(set(beginnings) - {code[:3] for code in self.ontario}, set())
+        codes = [one for row in self.which["britishColumbia"].values() for one in row]
+        self.assertEqual(len(set(codes)), len(codes))
+        self.assertEqual(set(codes) - set(self.british_columbia), set())
+        self.assertEqual(set(self.which["ontario"]), set(self.ids))
+        self.assertLessEqual(set(self.which["britishColumbia"]), set(self.ids))
+
+    def test_the_ontario_beginnings_are_the_kinds_the_page_names(self):
+        kinds = read_json("support", "skeletons", "families.json")["prefixes"]
+        expected = {
+            "showAStatisticalPlot": (["mathematics"], []),
+            "addAGeoGebraSketch": (["mathematics"], ["MDM"]),
+            "writeChemicalFormulas": (["chemistry"], []),
+            "addAScienceSimulation": (["science", "biology", "physics", "earth-and-space", "environmental-science"], []),
+            "letStudentsRunAProgram": (["computer-science"], []),
+            # Not computer repair or networking.
+            "letStudentsChangeACircuit": (["computer-engineering"], ["TEC", "TEN", "TET", "TEW"]),
+            "showA3DModel": (["technological-design", "manufacturing"], []),
+            "writeMusicStudentsCanHear": (["music"], []),
+            # PLE is a credit from elsewhere.
+            "putAVideoOnAPage": (["drama", "dance", "physical-education", "media-arts"], ["PLE"]),
+            "drawATimeline": (["history"], []),
+            "showDatesInFrench": (["french"], []),
+        }
+        for tip_id, (families, left_out) in expected.items():
+            with self.subTest(tip=tip_id):
+                named = {one for one, kind in kinds.items() if kind in families} - set(left_out)
+                if tip_id == "showAStatisticalPlot":
+                    named = {"MDM"}
+                self.assertEqual(set(self.which["ontario"][tip_id]), named)
+
+    def test_every_place_case_is_answered(self):
+        place = self.block["place"]
+        for case in place["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(set(case["given"]) - set(place["given"]), set())
+                given = {**place["defaults"], **case["given"]}
+                answer = subject_place_ready(given, self.which, self.ontario, self.british_columbia)
+                self.assertEqual(answer, case["expect"])
+
+    def answer(self, given):
+        self.assertEqual(set(given) - set(self.tips_block["factDefaults"]), set())
+        return subject_tips_to_show({**self.tips_block["factDefaults"], **given}, self.tips_block)
+
+    def test_every_case_follows_from_the_rules(self):
+        for case in self.block["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(self.answer(case["given"]), case["expect"])
+
+    def test_the_eight_tips_cases_answer_as_they_did(self):
+        for case in self.tips_block["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(self.answer(case["given"]), case["expect"])
+
+    def test_a_subject_tip_that_is_first_follows_the_general_case(self):
+        for row in self.block["sameAsAGeneralTip"]:
+            with self.subTest(case=row["name"]):
+                found = [case for case in self.tips_block["cases"] if case["name"] == row["generalCase"]]
+                self.assertEqual(len(found), 1)
+                self.assertIn(row["insteadOf"], json.dumps(found[0]))
+                case = json.loads(json.dumps(found[0]).replace(row["insteadOf"], row["tip"]))
+                self.assertEqual(self.answer(case["given"]), case["expect"])
+
+    def test_what_a_page_holds(self):
+        pages = self.block["usedInPages"]
+        for case in pages["holdsCases"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(held_by(case["page"]), set(case["expect"]))
+        # Every tip read from pages is named; every built one is found in a case.
+        read_from_pages = set(self.ids) - {"showDatesInFrench"} | {"printAPageAsAHandout"}
+        self.assertEqual(set(pages["holds"]), read_from_pages)
+        waiting = {tip["id"] for tip in self.tips if "waitsFor" in tip}
+        found = {tip_id for case in pages["holdsCases"] for tip_id in case["expect"]}
+        self.assertEqual(found, read_from_pages - waiting)
+
+    def test_which_pages_count(self):
+        pages = self.block["usedInPages"]
+        for case in pages["countsCases"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(set(case["given"]) - set(pages["countsDefaults"]), set())
+                page = {**pages["countsDefaults"], **case["given"]}
+                as_plantoir_left_it = page["putThereByPlantoir"] and page["isAsItCame"]
+                counts = (page["changedSinceCountingBegan"] and not page["courseIsKeptForReference"]
+                          and not as_plantoir_left_it)
+                self.assertEqual(counts, case["expect"])
+
+    def test_nothing_is_owed_and_windows_menu_ends_with_about(self):
+        self.assertNotIn("usedOwed", json.dumps(self.tips_block))
+        order = self.tips_block["helpMenu"]["orderOnWindows"]
+        item = self.tips_block["helpMenu"]["item"]
+        self.assertEqual(order[-5:], ["Report a Problem…", "-", item, "-", "About Plantoir"])
 
 
 if __name__ == "__main__":
