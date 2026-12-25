@@ -417,6 +417,8 @@ public sealed partial class MainWindow : Window
             // own task — and the quit question was asked before Closed.
             try { (DetailHost.Content as SectionDetailView)?.LetGoAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the section view could not let go: {ex.Message}"); }
+            // A deploy waiting for an answer here is cancelled (#1068), before Plantoir quits with its last window.
+            AnswerTheDeployThatWaitsAsTheWindowCloses();
             // Every dialog still waiting its turn here goes with the window (#1022),
             // after a script's question was handed on above.
             try
@@ -1234,7 +1236,7 @@ public sealed partial class MainWindow : Window
     /// 2026-09-07 nothing here activated at all, and this comment described
     /// a behaviour that had never been built. May be called from any thread.
     /// </summary>
-    public void ShowPreviewFor(string courseCode, int section)
+    public void ShowPreviewFor(string courseCode, int section, bool isAskedFor = false)
     {
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -1249,7 +1251,7 @@ public sealed partial class MainWindow : Window
                 {
                     Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
                 }
-                if (DetailHost.Content is SectionDetailView detail) detail.StartPreviewIfIdle();
+                if (DetailHost.Content is SectionDetailView detail) detail.StartPreviewIfIdle(isAskedFor);
                 ComeForwardIfHidden();
             }
             catch (Exception ex)
@@ -1305,20 +1307,7 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder))
-                {
-                    answered.TrySetResult(null);
-                    return;
-                }
-                if (DetailHost.Content is not SectionDetailView existing ||
-                    !string.Equals(existing.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) ||
-                    existing.SectionNumber != section)
-                {
-                    Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
-                }
-                if (DetailHost.Content is not SectionDetailView detail ||
-                    !string.Equals(detail.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) ||
-                    detail.SectionNumber != section)
+                if (ShowTheSection(folder, courseCode, section) is not { } detail)
                 {
                     answered.TrySetResult(null);
                     return;
@@ -1332,6 +1321,26 @@ public sealed partial class MainWindow : Window
                 answered.TrySetResult(null);
             }
         }
+    }
+
+    /// <summary>
+    /// Shows a section in this window, where another is showing: what a deploy
+    /// of it asks or says is never over another section, whose "index" is not
+    /// the one meant (#1175's W1). On the window's own thread. Null when this
+    /// window cannot: it has closed, is on another folder, or the section is
+    /// not there.
+    /// </summary>
+    internal SectionDetailView? ShowTheSection(string folder, string courseCode, int section)
+    {
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder)) return null;
+        if (Shown() is { } already) return already;
+        Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
+        return Shown();
+
+        SectionDetailView? Shown() =>
+            DetailHost.Content is SectionDetailView detail &&
+            string.Equals(detail.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) &&
+            detail.SectionNumber == section ? detail : null;
     }
 
     /// <summary>

@@ -628,6 +628,6 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
         Assert.Contains("await SayWhatAnotherProgramChanged(await ChangesLeftPartWay.Current.Finish(change));", banner);
         Assert.Contains("await SayWhatAnotherProgramChanged(await ChangesLeftPartWay.Current.PutEverythingBack(change));", banner);
         string view = AppSource("Views/SectionDetailView.xaml.cs");
-        Assert.Contains("if (hid?.AnotherProgramChangedAPage is { } raced) await AnotherProgramChangedAPageDialog.SayInTurn(_window, raced);", view);
+        Assert.Contains("await Task.WhenAny(AnotherProgramChangedAPageDialog.SayInTurn(_window, raced), _window.UntilItCloses);", view);
     }
 }

@@ -79,6 +79,9 @@ public sealed class AssistToolRunner
     /// </summary>
     public Func<Task<string?>>? RebuildPreviewInApp { get; init; }
 
+    /// <summary>The same for a rebuild somebody asked for, which first changes a front page left refused (#1175, ruling 227.5); one Plantoir makes by itself does not. Null: <see cref="RebuildPreviewInApp"/>.</summary>
+    public Func<Task<string?>>? RebuildPreviewAskedForInApp { get; init; }
+
     /// <summary>#949 E5: Edit ▸ Undo or Redo on the assistant window's folder; read only on <see cref="AssistSurface.LocalWindow"/>.</summary>
     public Func<bool, Task<AssistEditUndoAnswer>>? EditUndoFromThisWindow { get; init; }
 
@@ -330,13 +333,13 @@ public sealed class AssistToolRunner
             && CourseIsBeingCopied?.Invoke() == true)
             return Handed(AssistWording.CourseIsBeingCopiedFromTheMenu(_courseCode));
         if (name.Equals("rebuild_preview", StringComparison.OrdinalIgnoreCase)
-            && (RebuildPreviewInApp is not null || ShowPreviewInApp is not null))
+            && (RebuildPreviewAskedForInApp is not null || RebuildPreviewInApp is not null || ShowPreviewInApp is not null))
         {
             // REBUILD, not show (#489, Q1): a serving preview is stopped and
             // started again, so "rebuilding" is true.
-            if (RebuildPreviewInApp is not null)
+            if ((RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuild)
             {
-                if (await RebuildPreviewInApp.Invoke() is { } refused)
+                if (await rebuild.Invoke() is { } refused)
                     return (AssistToolAnswer.Same(refused) with { ShownInTheWindow = true }, true);
             }
             else ShowPreviewInApp!.Invoke();

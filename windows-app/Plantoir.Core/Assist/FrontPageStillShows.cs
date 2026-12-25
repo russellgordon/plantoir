@@ -35,6 +35,18 @@ public readonly record struct FrontPageTry(FrontPageStillShows? StillBehind, str
 }
 
 /// <summary>
+/// Whether a section's front page followed the classes hidden at Deploy (#1068,
+/// ruling 227.2). As it is by default it did, and the deploy may go on.
+/// </summary>
+/// <param name="Behind">What to say, with Try Again and Cancel; null when there is nothing to say.</param>
+/// <param name="CannotTell">It could not be read before the hide nor after it, so which class it shows is not known: nothing is deployed.</param>
+public readonly record struct FrontPageAtDeploy(FrontPageStillShows? Behind, bool CannotTell = false)
+{
+    /// <summary>The deploy may go on as it is.</summary>
+    public bool HasFollowed => Behind is null && !CannotTell;
+}
+
+/// <summary>
 /// What a teacher reads when a change moved a section's pages and the front
 /// page could not follow (#1175, rulings 222.3, 223.4 and 223.5; the mac's
 /// <c>FrontPageStillShows</c>): which class it still shows, why, and how to
@@ -76,6 +88,9 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
         /// <param name="pages">Every page whose place on the site changed, by title.</param>
         public static After PublishedOrHid(bool hidden, IReadOnlyCollection<string> pages) =>
             new() { Hidden = hidden, IsSeveral = pages.Count != 1, Named = !hidden && pages.Count == 1 ? pages.First() : null };
+
+        /// <param name="pages">How many, pages that links led to counted.</param>
+        public static After Hid(int pages) => new() { Hidden = true, IsSeveral = pages != 1 };
 
         public static After ReDated(ClassNoun noun) => ReDatedThe(ClassPageSchemes.Say(noun, "classes", "meetings"));
 
@@ -121,6 +136,8 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public const string WouldShowTemplate = "The section’s front page would show “{class}” instead of “{shown}”.";
     public const string DoneButton = "Done";
     public const string TryAgainButton = "Try Again";
+    /// <summary>At Deploy, which waits for it, in place of Done (<c>atDeploy.cancelButton</c>, ruling 227.2).</summary>
+    public const string CancelButton = "Cancel";
 
     public static string TitleFor(string shown) => TitleTemplate.Replace("{class}", shown, StringComparison.Ordinal);
 
@@ -180,6 +197,9 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public FactsQuestion AsQuestion => IsReadOnly
         ? new(Title, WhatWasDone + "\n\n" + SaveThatStopped.TheFrontPageIsReadOnlySteps, [], TryAgainButton, DoneButton)
         : new(Title, WhatWasDone, [LikelyCause], TryAgainButton, DoneButton);
+
+    /// <summary>The same before a deploy: Try Again, then Cancel, which Escape presses; never one that deploys anyway.</summary>
+    public FactsQuestion AsQuestionAtDeploy => AsQuestion with { Cancel = CancelButton };
 
     /// <summary>The same facts for an assistant, which has no Try Again.</summary>
     public string AsSentences => IsReadOnly

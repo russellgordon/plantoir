@@ -40,6 +40,24 @@ internal sealed class UndoSectionFrontPage : IUndoMaintainers
         }
     }
 
+    /// <summary>
+    /// A step that moved a section's pages has been undone (#1175,
+    /// <c>class-planning.json</c> → <c>whenItCannotFollow.afterDone</c>): a front
+    /// page left refused after it is forgotten, so the next preview does not
+    /// change one the teacher may have chosen.
+    /// </summary>
+    internal static void ForgetWhatWasLeftBehind(IEnumerable<UndoOp> ops, string root)
+    {
+        foreach (UndoOp op in ops)
+        {
+            if (op.Kind != UndoOp.Recompute || !string.Equals(op.Maintainer, UndoOp.SectionFrontPage, StringComparison.Ordinal)) continue;
+            if (op.Path is not { } path || op.Section is not { } section || section < 1 || section > int.MaxValue) continue;
+            string[] parts = path.Split('/');
+            if (parts.Length < 3 || parts[0] != "courses" || !UndoPlaces.StaysInside(root, path)) continue;
+            FrontPageLeftBehind.Forget(UndoDoor.FullPath(root, parts[0] + "/" + parts[1]), (int)section);
+        }
+    }
+
     /// <summary>Re-deriving a page never runs a launcher.</summary>
     private sealed class NoLaunchers : ILauncherRunner
     {

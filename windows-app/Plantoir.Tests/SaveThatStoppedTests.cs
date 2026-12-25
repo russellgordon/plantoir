@@ -643,7 +643,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Contains("if (tryingAgain == AssistWorkspace.TryingAgainWithANewCopy) workspace.TheStoppedCopyMissesAChange();", server, StringComparison.Ordinal);
         Assert.Contains("workspace.IsTryingAgain = false;", server, StringComparison.Ordinal);
         string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionVerbDialog.cs"));
-        Assert.Contains("tryingAgain: tryingAgain, untickedAtDeploy: _hidesWhatWasUntickedAtDeploy);", dialog, StringComparison.Ordinal);
+        Assert.Contains("}), tryingAgain: tryingAgain);", dialog, StringComparison.Ordinal);
         string checklist = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs"));
         Assert.Contains("workspace.IsTryingAgain = ui._beforeItStopped is not null;", checklist, StringComparison.Ordinal);
         string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));

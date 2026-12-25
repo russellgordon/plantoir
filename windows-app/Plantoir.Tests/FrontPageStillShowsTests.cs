@@ -1054,115 +1054,41 @@ public sealed class FrontPageStillShowsTests : IDisposable
     // ---- Functions: at Deploy --------------------------------------------------------------
 
     /// <summary>
-    /// Not said while the question or the deploy is under way, nor between the
-    /// two; then the pages showing the section are told, once. MUST FAIL with it said while the deploy runs.
+    /// <c>atDeploy</c> (ruling 227.2): the same message, before the deploy, with
+    /// Try Again and Cancel in Windows' order, never Done. MUST FAIL with Done
+    /// kept there.
     /// </summary>
     [Fact]
-    public void AtDeployItWaitsForTheEnd()
+    public void AtDeployItIsTheContractsWithCancel()
     {
-        SectionDeployRun run = ARunThatLeft("Unit 1, Day 3");
-        int told = 0;
-        run.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(SectionDeployRun.FrontPageLeftBehind)) told++; };
-        run.IsAsking = true;
-        run.NoteTheFrontPageMayBeSaid();
-        Assert.Null(run.FrontPageToShow());
-        run.IsAsking = false;
-        Assert.Null(run.FrontPageToShow());   // answered, and its deploy not begun
-        run.IsPreparing = true;
-        run.NoteTheFrontPageMayBeSaid();      // a second press, turned away
-        Assert.Null(run.TakeTheFrontPageLeftBehind());
-        run.IsPreparing = false;
-        Assert.Null(run.FrontPageToShow());
-        Assert.Equal(0, told);
-        run.NoteTheFrontPageMayBeSaid();
-        Assert.Equal("Unit 1, Day 3", run.FrontPageToShow()?.StillShows);
-        Assert.Equal(1, told);
-    }
-
-    /// <summary>
-    /// The review's W1: with no page of the section up when the deploy ends, it
-    /// waits on the section's run for the first that comes, which alone gets
-    /// it; one that could not show it leaves it for the next. MUST FAIL with it lost there.
-    /// </summary>
-    [Fact]
-    public void AtDeployItIsKeptUntilAPageOfThatSectionShowsIt()
-    {
-        SectionDeployRun run = ARunThatLeft("Unit 1, Day 3");
-        run.NoteTheFrontPageMayBeSaid();   // nobody is listening
-        Assert.NotNull(run.FrontPageToShow());
-
-        FrontPageStillShows taken = Assert.IsType<FrontPageStillShows>(run.TakeTheFrontPageLeftBehind());
-        Assert.Null(run.TakeTheFrontPageLeftBehind());   // a second window on the section
-        run.KeepTheFrontPageLeftBehind(taken);           // its dialog could not be shown
-        Assert.Same(taken, run.TakeTheFrontPageLeftBehind());
-        Assert.Null(run.FrontPageToShow());
-
-        // A later deploy's own is not written over by an earlier one given back.
-        run.FrontPageLeftBehind = taken with { StillShows = "Unit 1, Day 2" };
-        run.KeepTheFrontPageLeftBehind(taken);
-        run.NoteTheFrontPageMayBeSaid();
-        Assert.Equal("Unit 1, Day 2", run.TakeTheFrontPageLeftBehind()?.StillShows);
-    }
-
-    /// <summary>
-    /// Kept since a deploy, and the hide undone meanwhile: the message is no
-    /// longer so, and is not to be shown. MUST FAIL with the class the front page should show not asked for.
-    /// </summary>
-    [Fact]
-    public async Task AMessageKeptSinceADeployIsLookedAtAgain()
-    {
-        for (int day = 1; day <= 3; day++) Write(day, published: true);
-        Show(day: 3);
-        ReadOnly(true);
-        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>(
-            (await Hide(new PlantoirTools(Open(AssistSurface.Menu)), "Unit 1, Day 3")).FrontPageStillShows);
-        Assert.True(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind));
-
-        Write(3, published: true);   // the hide undone: the front page is right again
-        Assert.False(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind));
-
-        Write(3, published: false);
-        ReadOnly(false);
-        Show(day: 1);                // another class chosen since
-        Assert.False(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind));
-    }
-
-    /// <summary>
-    /// A front page that cannot be read at that moment tells nothing: the
-    /// message is kept, never dropped as no longer so (the review's N1). MUST
-    /// FAIL with a page that could not be read taken for one put right.
-    /// </summary>
-    [Fact]
-    public async Task AMessageIsKeptWhileTheFrontPageCannotBeRead()
-    {
-        for (int day = 1; day <= 2; day++) Write(day, published: true);
-        Show(day: 3);
-        var behind = new FrontPageStillShows(Hid("Unit 1, Day 3"), "Unit 1, Day 3", false, Code, 1);
-        using (new FileStream(FrontPage, FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.Null(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind));
-        Assert.True(await SectionVerbs.TheFrontPageIsStillBehind(_folder, behind));
-        Assert.Contains("if (isStillSo is null) return;", Body(SourceOf("Plantoir/Views/SectionDetailView.xaml.cs"), "    private async Task SayAFrontPageLeftBehindAsync("));
-    }
-
-    /// <summary>
-    /// The section's OWN page says it, as it appears, as the deploy ends and as
-    /// the window comes to the front; never the window over whatever section
-    /// shows (W1). Read from source: the app cannot be loaded here.
-    /// </summary>
-    [Fact]
-    public void TheSectionsOwnPageSaysIt()
-    {
-        string view = SourceOf("Plantoir/Views/SectionDetailView.xaml.cs");
-        const string Asks = "_ = SayAFrontPageLeftBehindAsync();";
-        foreach (string method in new[] { "    private void OnLoaded(", "    private void OnDeployRunChanged(", "    private void OnWindowActivated(" })
-            Assert.Contains(Asks, Body(view, method));
-        string says = Body(view, "    private async Task SayAFrontPageLeftBehindAsync(");
-        int looks = says.IndexOf("await SectionVerbs.TheFrontPageIsStillBehind(folder, waiting)", StringComparison.Ordinal);
-        Assert.True(looks > 0 && looks < says.IndexOf("await DialogGate.ShowInTurnAsync(", StringComparison.Ordinal), "shown without being looked at again");
-        Assert.Contains("() => !_isTornDown && IsLoaded && (taken ??= _deployRun.TakeTheFrontPageLeftBehind()) is not null", says);
-        Assert.Contains("_deployRun.KeepTheFrontPageLeftBehind(said);", says);
-        Assert.DoesNotContain("Task.Delay", says);
-        Assert.DoesNotContain("FrontPageStillShowsDialog", SourceOf("Plantoir/MainWindow.Verbs.cs"));
+        JsonNode rule = Rule["atDeploy"]!;
+        Assert.Equal(rule["cancelButton"]!.ToString(), FrontPageStillShows.CancelButton);
+        Assert.Equal("tryAgainButton", rule["defaultButton"]!.ToString());
+        Assert.Equal(["tryAgainButton", "cancelButton"], rule["buttonOrder"]!["windows"]!.AsArray().Select(name => name!.ToString()));
+        int run = 0;
+        foreach (JsonNode? each in rule["cases"]!.AsArray())
+        {
+            if (each!["platform"]?.ToString() == "mac") continue;
+            run++;
+            FrontPageStillShows.After after = each["change"]!.ToString() switch
+            {
+                "oneHidden" => Hid("one page"),
+                "severalHidden" => Hid("one page", "another"),
+                string other => throw new Xunit.Sdk.XunitException("a change this test does not know: " + other),
+            };
+            FactsQuestion asked = new FrontPageStillShows(after, each["shows"]!.ToString(), each["cause"]!.ToString() == "readOnly", Code, 1).AsQuestionAtDeploy;
+            var sheet = new List<string> { asked.Title };
+            sheet.AddRange(asked.Message.Split("\n\n"));
+            foreach (FactsQuestionRow row in asked.Rows) sheet.Add($"{row.DrawnLabel} {row.Value}");
+            Assert.Equal(each["sheet"]!.AsArray().Select(line => line!.ToString()), sheet);
+            Assert.Equal([asked.Action, asked.Cancel], each["buttons"]!.AsArray().Select(name => name!.ToString()));
+        }
+        Assert.Equal(1, run);
+        string dialog = SourceOf("Plantoir/Views/FrontPageStillShowsDialog.cs");
+        Assert.Contains("FactsQuestion asked = behind.AsQuestionAtDeploy;", dialog);
+        Assert.Contains("PrimaryButtonText = asked.Action,", dialog);
+        Assert.Contains("CloseButtonText = asked.Cancel,", dialog);
+        Assert.Contains("DefaultButton = ContentDialogButton.Primary,", dialog);
     }
 
     /// <summary>The windows say it. Read from source: the app cannot be loaded here.</summary>
@@ -1170,9 +1096,8 @@ public sealed class FrontPageStillShowsTests : IDisposable
     [InlineData("Views/SectionVerbDialog.cs", "else if (answer.FrontPageStillShows is { } behind) ShowThatTheFrontPageIsBehind(behind, answer.Summary);")]
     [InlineData("Views/SectionVerbDialog.cs", "if (args.Result != ContentDialogResult.Primary && _stage == Stage.Stopped && _frontPage is { } left)")]
     [InlineData("Views/SectionVerbDialog.cs", "else ShowResult(behind.AnswerAfter(tried, answer));")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "_deployRun.FrontPageLeftBehind = hid?.FrontPageStillShows;")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "if (run is { IsPreparing: true }) run.IsPreparing = false;\n            AFrontPageLeftBehindMayBeSaid();")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "if (answer != LaterClassesAnswer.GoAhead) AFrontPageLeftBehindMayBeSaid();")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "still => FrontPageStillShowsDialog.AskInTurn(_window, ShowsThisSection, still),")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "still => _window.TryTheFrontPageAgainAtDeploy(folder, still)))")]
     [InlineData("Views/StartOfYearDialog.cs", "ShowThatTheFrontPageIsBehind(dialog, behind);\n                await rememberTheFrontPage(behind);")]
     [InlineData("Views/StartOfYearDialog.cs", "args.Cancel = true;\n                await TryAgainOnTheFrontPage(leftBehind);")]
     [InlineData("Views/SidebarPane.xaml.cs", "behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),")]
@@ -1251,12 +1176,6 @@ public sealed class FrontPageStillShowsTests : IDisposable
         return source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
     }
 
-    /// <summary>A section's run whose question hid classes that the front page could not follow.</summary>
-    private SectionDeployRun ARunThatLeft(string shown) => new(SectionKey.For(_folder, Code, 1), uiContext: null)
-    {
-        FrontPageLeftBehind = new(Hid("Unit 1, Day 2", "Unit 1, Day 3"), shown, true, Code, 1),
-    };
-
     private string Class(int day) => Path.Combine(CourseFolder, "section1", "All Classes", $"Unit 1, Day {day}.md");
 
     private void Write(int day, bool published) => File.WriteAllText(Class(day),
@@ -1331,7 +1250,7 @@ public sealed class FrontPageStillShowsTests : IDisposable
         public bool TheNextCallsHideWhatWasUnticked { get; set; }
         public void TheFrontPageWasPutRight(string courseCode, int section) => _putRight.Add(AssistWorkspace.FrontPagePutRight(courseCode, section));
 
-        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows) => _putRight.Add(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows));
+        public void TheFrontPageWasRefused(string courseCode, int section, string stillShows, bool isWrittenDown) => _putRight.Add(AssistWorkspace.FrontPageRefused(courseCode, section, stillShows, isWrittenDown));
 
         public Task<AssistToolAnswer> CallTool(string name, JsonObject arguments, Action<string>? progress = null, CancellationToken cancellation = default)
         {

@@ -2398,7 +2398,7 @@ public sealed partial class CourseSettingsView : UserControl
             try
             {
                 await main.StopPreviewForAsync(lease.FolderPath, lease.CourseCode, lease.SectionNumber);
-                main.ShowPreviewFor(lease.CourseCode, lease.SectionNumber);
+                main.ShowPreviewFor(lease.CourseCode, lease.SectionNumber, isAskedFor: true);   // Preview Again, pressed (#1175)
             }
             catch (Exception error) { App.LogDiagnostic($"PreviewAgain_Click: {error}"); }
         }

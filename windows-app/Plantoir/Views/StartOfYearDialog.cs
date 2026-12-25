@@ -26,6 +26,7 @@ public static class StartOfYearDialog
 {
     /// <param name="tryTheFrontPageAgain">Changes the front page alone (#1175): what is still so, null once it is right.</param>
     /// <param name="rememberTheFrontPage">Tells the window's own commands how the front page followed Go: left behind, or null once it is right.</param>
+    /// <param name="theFrontPageWasLeft">Tells the window's own commands that Done left it refused, and the course remembers it.</param>
     /// <param name="askForTheFolder">The window's door (#1068, ruling 225.5). Null: the folder is taken to be there.</param>
     /// <param name="showInTurn">Shows the list again after Try Again found the section changed: it waits its turn, so it is never lost to another dialog. Null: <paramref name="show"/>.</param>
     public static async Task<string?> OfferAsync(string folder, Course course, int section,
@@ -36,7 +37,8 @@ public static class StartOfYearDialog
                                                  string? notice = null,
                                                  Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null,
                                                  Func<Task<WhereTheFolderIs>>? askForTheFolder = null,
-                                                 string? copyToReplace = null)
+                                                 string? copyToReplace = null,
+                                                 Action<FrontPageStillShows>? theFrontPageWasLeft = null)
     {
         askForTheFolder ??= () => Task.FromResult(WhereTheFolderIs.Here);
         // Before the workspace is made: it refuses a folder that is gone in words of another case (#1068, ruling 225.5).
@@ -44,6 +46,7 @@ public static class StartOfYearDialog
         var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
         {
             Surface = AssistSurface.LocalWindow,   // in-process: Plantoir's own, never an outside assistant (fix round ruling 7)
+            AnswersASheet = true,   // a refused front page is remembered at Done, below (#1175)
 #if DEBUG
             StopsPartWayForUiTests = StopsPartWayForUiTests,
 #endif
@@ -57,7 +60,7 @@ public static class StartOfYearDialog
                 case WhereTheFolderIs.Away: return null;
                 case WhereTheFolderIs.BackAgain:
                     return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, notice,
-                                            showInTurn, askForTheFolder, copyToReplace: copyToReplace);
+                                            showInTurn, askForTheFolder, copyToReplace: copyToReplace, theFrontPageWasLeft: theFrontPageWasLeft);
             }
             ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
                 $"did not get ready for the start of the year from the app — nothing was changed ({(proposal.Plan.First is null ? "noFirstClass" : "nothingToDo")})",
@@ -119,6 +122,27 @@ public static class StartOfYearDialog
         // The working folder went while the sheet was up (#1068, ruling 225.5): said in it, and Try Again is Go again.
         FolderThatIsAway? away = null;
         dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
+        // Done, Escape, or the window went, with the front page still refused:
+        // the section's next preview or deploy tries it again (ruling 227.5).
+        void LeaveTheFrontPage()
+        {
+            if (behind is not { } stillRefused) return;
+            behind = null;
+            if (FrontPageLeftBehind.Remember(course.DirectoryPath, section, stillRefused.StillShows)) theFrontPageWasLeft?.Invoke(stillRefused);
+        }
+        // Nothing promises that the sheet ends with its window. While Go or Try Again works, what it ends with decides.
+        MainWindow? window = null;
+        bool windowHasGone = false;
+        void TheWindowWent(object sender, WindowEventArgs args)
+        {
+            windowHasGone = true;
+            if (!goIsRunning) LeaveTheFrontPage();
+        }
+        dialog.Opened += (_, _) =>
+        {
+            window = App.OpenWindows.FirstOrDefault(open => ReferenceEquals(open.Content?.XamlRoot, dialog.XamlRoot));
+            if (window is not null) window.Closed += TheWindowWent;
+        };
         void SayWhatIsLeft(ChangeLeftPartWay change)
         {
             left = change;
@@ -190,6 +214,7 @@ public static class StartOfYearDialog
                 CancelIsEnabled(dialog, true);
                 behind = stillBehind;
                 if (stillBehind is null) dialog.Hide();
+                else if (windowHasGone) LeaveTheFrontPage();
                 else ShowThatTheFrontPageIsBehind(dialog, stillBehind);
             }
         }
@@ -277,6 +302,7 @@ public static class StartOfYearDialog
             if (away is not null) ShowThatTheFolderIsAway(dialog, away);
             else if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
             else if (backupStopped is not null) ShowThatTheBackupStopped(dialog, backupStopped);
+            else if (behind is not null && windowHasGone) LeaveTheFrontPage();
             else if (behind is not null)
             {
                 ShowThatTheFrontPageIsBehind(dialog, behind);
@@ -291,9 +317,13 @@ public static class StartOfYearDialog
 
         await show(dialog);
         leftIsFollowed?.Dispose();
+        if (window is not null) window.Closed -= TheWindowWent;
+        // The sheet cannot close itself while Go works, so then its window has gone.
+        if (goIsRunning) windowHasGone = true;
+        else LeaveTheFrontPage();
         if (changedSinceShown)
             return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,
-                                    showInTurn, askForTheFolder, copyToReplace: copyToReplace);
+                                    showInTurn, askForTheFolder, copyToReplace: copyToReplace, theFrontPageWasLeft: theFrontPageWasLeft);
         if (left is not null)
         {
             // Not Now, Escape, or the window went: the section's banner says it.

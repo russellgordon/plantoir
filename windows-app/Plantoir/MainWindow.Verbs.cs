@@ -93,6 +93,7 @@ public sealed partial class MainWindow
             WorkingFolder = folder,
             ShowPreviewInApp = () => ShowPreviewFor(code, section),
             RebuildPreviewInApp = () => RebuildPreviewFor(code, section),
+            RebuildPreviewAskedForInApp = () => RebuildPreviewFor(code, section, isAskedFor: true),
             PreviewIsShowing = () => PreviewLeases.Active.Any(lease =>
                 WorkingFolder.IsTheSame(lease.FolderPath, folder)
                 && string.Equals(lease.CourseCode, code, StringComparison.OrdinalIgnoreCase)
@@ -129,21 +130,91 @@ public sealed partial class MainWindow
         return answer;
     }
 
-    /// <summary>That hide left part way: the table and its three buttons (ruling 224.1). Returns once it is answered.</summary>
-    internal async Task ShowTheHideLeftPartWay(Course course, int section, string title, IReadOnlyList<string> places, ChangeLeftPartWay left)
+    /// <summary>That hide left part way: the table and its three buttons (ruling 224.1). Returns once it is answered, with what the deploy waiting for it does (ruling 228.2).</summary>
+    internal async Task<TheRestAtDeploy> ShowTheHideLeftPartWay(Course course, int section, string title, IReadOnlyList<string> places, ChangeLeftPartWay left)
     {
-        if (Verbs() is { } verbs) await SectionVerbDialog.ShowTheHideLeftPartWay(this, verbs, course, section, title, places, left);
-        else ChangesLeftPartWay.Current.NotNow(left);
+        if (!IsClosed && Verbs() is { } verbs) return await SectionVerbDialog.ShowTheHideLeftPartWay(this, verbs, course, section, title, places, left);
+        ChangesLeftPartWay.Current.NotNow(left);
+        return default;
     }
 
     /// <summary>
     /// Try Again on the front page that could not follow the classes unticked
-    /// at Deploy (#1175), which the section's page says once that deploy has
-    /// ended: the front page alone is changed. What is still so, null once it
-    /// is right.
+    /// at Deploy, while the deploy waits (ruling 227.2): the front page alone
+    /// is changed. What is still so, null once it is right.
     /// </summary>
-    internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterADeploy(string folder, FrontPageStillShows behind) =>
-        TryTheFrontPageAgain(folder, behind, Item.HidePages);
+    internal Task<FrontPageStillShows?> TryTheFrontPageAgainAtDeploy(string folder, FrontPageStillShows behind) =>
+        TryTheFrontPageAgain(folder, behind, Item.HidePages, previewFollows: false);
+
+    /// <summary>
+    /// Cancel over that front page: the classes hidden for the deploy are
+    /// published again and the step is off the Undo list (ruling 227.2).
+    /// Callable on any thread, and on the window's own as it closes. False when
+    /// they could not be.
+    /// </summary>
+    internal static bool TakeBackTheHide(string folder, string code, int section, long step)
+    {
+        if (UndoTakenBack.TakeBackTheHide(folder, code, section, step) is not { } why) return true;
+        App.LogDiagnostic($"the hide at Deploy could not be taken back: {why}");
+        return false;
+    }
+
+    /// <summary>The hide was taken back: the front page is right as it is, so this window's commands forget that it was refused, and Edit ▸ Undo is judged again.</summary>
+    internal async Task TheHideWasTakenBack(string code, int section)
+    {
+        if (IsClosed) return;
+        if (Verbs() is { } verbs) await verbs.TheFrontPageWasPutRight(code, section);
+        ApplyMenuEnablement();
+        JudgeTheEditMenuAgain();
+    }
+
+    // ---- A deploy that waits for an answer in this window (#1068, rulings 227.2 and 228.2) ----
+
+    /// <summary>
+    /// Each is cancelled as this window closes: on the window's own thread,
+    /// before Plantoir can quit with its last window, so a hide to be taken
+    /// back is taken back first.
+    /// </summary>
+    internal DeploysThatWait DeploysThatWait { get; } = new();
+
+    private readonly TaskCompletionSource _hasClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Ends when this window has closed.</summary>
+    internal Task UntilItCloses => _hasClosed.Task;
+
+    private void AnswerTheDeployThatWaitsAsTheWindowCloses()
+    {
+        DeploysThatWait.CancelAll(problem => App.LogDiagnostic($"MainWindow.Closed: a deploy waiting could not be cancelled: {problem.Message}"));
+        _hasClosed.TrySetResult();
+    }
+
+    /// <summary>
+    /// The answer of a dialog, or <paramref name="otherwise"/> once the window
+    /// has closed under it: nothing in WinUI promises that a ContentDialog ends
+    /// with its window, and the deploy, the in-app assistant's among them,
+    /// waits on this answer in every window that shows the section. An answer
+    /// that comes as the window closes is the closing's: nothing is deployed.
+    /// </summary>
+    internal async Task<T> UnlessItCloses<T>(Task<T> answer, T otherwise)
+    {
+        await Task.WhenAny(answer, UntilItCloses);
+        return IsClosed ? otherwise : await answer;
+    }
+
+    /// <summary>A message with Try Again and Cancel over a deploy that waits, at its turn. True for Try Again, once the message has left the window; Cancel, Escape and a window that has gone are all Cancel.</summary>
+    /// <param name="showsTheSection">Called at its turn: the message is about the section it says "index" of (<see cref="ShowTheSection"/>).</param>
+    internal async Task<bool> AsksToTryAgain(Action showsTheSection, Func<ContentDialog> make)
+    {
+        XamlRoot? Root() => IsClosed ? null : Content?.XamlRoot;
+        ContentDialogResult? pressed = await UnlessItCloses(DialogGate.ShowInTurnAsync(() =>
+        {
+            showsTheSection();
+            return make();
+        }, Root, () => !IsClosed), null);
+        if (pressed != ContentDialogResult.Primary) return false;
+        await Task.WhenAny(DialogGate.WhenFreeAsync(Root), UntilItCloses);
+        return !IsClosed;
+    }
 
     /// <summary>The same for Get Ready's sheet, which says it itself (ruling 223.4).</summary>
     internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterGetReady(string folder, FrontPageStillShows behind) =>
@@ -157,11 +228,18 @@ public sealed partial class MainWindow
         else await verbs.TheFrontPageWasRefused(behind);
     }
 
-    private async Task<FrontPageStillShows?> TryTheFrontPageAgain(string folder, FrontPageStillShows behind, Item item)
+    /// <summary>Get Ready was left with the front page refused, and the course remembers it (<see cref="SectionVerbs.TheFrontPageWasLeftAtDone"/>).</summary>
+    internal void TheFrontPageWasLeftAfterGetReady(string folder, FrontPageStillShows behind)
+    {
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder)) return;
+        Verbs()?.TheFrontPageWasLeftAtDone(behind);
+    }
+
+    private async Task<FrontPageStillShows?> TryTheFrontPageAgain(string folder, FrontPageStillShows behind, Item item, bool previewFollows = true)
     {
         // Another working folder may have a course of the same code.
         if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return behind;
-        return (await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(item, Workspace.ClassNounOf(behind.CourseCode)))).StillBehind;
+        return (await verbs.TryTheFrontPageAgain(behind, SectionVerbDialog.MenuPath(item, Workspace.ClassNounOf(behind.CourseCode)), previewFollows)).StillBehind;
     }
 
     /// <summary>
@@ -324,13 +402,14 @@ public sealed partial class MainWindow
     /// to promise and not do. Used by Rebuild Preview and by the in-app
     /// assistant's rebuild_preview alike.
     /// </summary>
+    /// <param name="isAskedFor">Somebody asked for it: a front page left refused is changed first (#1175). False for one Plantoir makes by itself after a change.</param>
     /// <returns>
     /// The start's answer, once it is decided (#928 review 2, M3): null when it
     /// went ahead, otherwise the sentence the window is showing under "Cannot
     /// Preview Yet", or that nothing was built (#1125), which the menu and the
     /// assistant then say instead of "rebuilding".
     /// </returns>
-    public Task<string?> RebuildPreviewFor(string courseCode, int section)
+    public Task<string?> RebuildPreviewFor(string courseCode, int section, bool isAskedFor = false)
     {
         var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         string nothingStarted = AssistWording.PreviewDidNotBuild(courseCode, section.ToString());
@@ -352,7 +431,7 @@ public sealed partial class MainWindow
                     Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
                 }
                 string? refused = nothingStarted;
-                if (DetailHost.Content is SectionDetailView detail) refused = await detail.RebuildPreviewAsync();
+                if (DetailHost.Content is SectionDetailView detail) refused = await detail.RebuildPreviewAsync(isAskedFor);
                 ComeForwardIfHidden();
                 decided.TrySetResult(refused);
             }

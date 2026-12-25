@@ -31,6 +31,9 @@ public static class ActivityTrail
 
         /// <summary>The question was answered and the front page was NOT changed — which answer, and why (#406).</summary>
         LeftTheFrontPageAsItWas,
+
+        /// <summary>A front page a change was refused, changed at the section's next preview or deploy with nothing said on screen (#1175, rulings 227.5, 230.1 and 230.2). File names only.</summary>
+        ChangedAFrontPageLeftBehind,
         SettingsCouldNotBeSaved,
         TaskStarted,
         TaskFinished,
@@ -1161,6 +1164,7 @@ public static class ActivityTrail
         Event.SettingsSaved => "settings saved",
         Event.PutTodaysClassOnTheFrontPage => "put today's class on the front page",
         Event.LeftTheFrontPageAsItWas => "left the front page as it was",
+        Event.ChangedAFrontPageLeftBehind => "changed a front page left behind",
         Event.SettingsCouldNotBeSaved => "settings could not be saved",
         Event.TaskStarted => "task started",
         Event.TaskFinished => "task finished",

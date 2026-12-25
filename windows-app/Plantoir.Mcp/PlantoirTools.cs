@@ -2295,6 +2295,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             return Answering(nothingToUndo);
         // #355: an undo of getting a section ready leaves its own line.
         AssistWorkspace.NoteIfItUndidAStartOfYear(result, StartOfYearAskedFrom.AnOutsideAssistant);
+        // #1175: what the change left on the front page is forgotten with it.
+        workspace.TheFrontPageAfterAnUndo(result);
 
         // Some files went back and the rest were kept, so the entry STAYS on
         // the list: a write with no new undo entry, which the menu's trail
@@ -2659,9 +2661,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             string done = plan.Hiding ? AssistWording.PagesAreNowHidden(changing) : $"Published {changing} {word}.";
 
             var result = await workspace.Apply(plan, preview, Relay(progress), cancellation);
-            return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
+            return WithTheStepMade(result.StepMade, result.PagesMoved, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
                 ? Answering(done, result.Message)
-                : Answering(result.Message)));
+                : Answering(result.Message))));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
         catch (AssistRefusal refusal) { return Refusing(refusal); }
@@ -2724,6 +2726,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
             ? Answering(result.Message, result.Message)
             : Answering(result.Message)));
+    }
+
+    /// <summary>The answer with the number of the step made (<see cref="AssistToolAnswer.StepMadeKey"/>) and how many pages it moved, for the menu only.</summary>
+    private CallToolResult WithTheStepMade(long? seq, int pagesMoved, CallToolResult answer)
+    {
+        if (seq is { } made && workspace.SpeaksFromTheMenu)
+        {
+            JsonObject meta = answer.Meta ??= new JsonObject();
+            meta[AssistToolAnswer.StepMadeKey] = made;
+            meta[AssistToolAnswer.PagesMovedKey] = pagesMoved;
+        }
+        return answer;
     }
 
     // ---- A front page that could not follow (#1175) -----------------------

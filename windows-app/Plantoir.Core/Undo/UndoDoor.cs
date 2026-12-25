@@ -617,8 +617,20 @@ internal sealed partial class UndoDoor
     /// <summary>Redoes the most recently undone step.</summary>
     internal UndoOutcome Redo() => Move(backward: false);
 
-    private UndoOutcome Move(bool backward, long? namedSeq = null)
+    /// <summary>
+    /// Undoes the step <paramref name="namedSeq"/> of an answer its teacher has
+    /// not finished giving (Cancel at Deploy, #1068), under later steps too when
+    /// none of them writes a file of its own (<see cref="UndoTakenBack.Answer"/>).
+    /// A refusal never clears the list: nobody pressed Undo, and nothing says it.
+    /// </summary>
+    internal UndoOutcome TakeBack(long namedSeq) => Move(backward: true, namedSeq, takesBack: true);
+
+    private UndoOutcome Move(bool backward, long? namedSeq = null, bool takesBack = false)
     {
+        UndoAnswer AnswerNow(UndoOffered offered, UndoJournalWriter writer) =>
+            takesBack && namedSeq is { } step ? UndoTakenBack.Answer(step, offered, writer) : backward ? offered.Undo : offered.Redo;
+        bool AnswersARefusal(UndoRefusal refusal, long step) => !takesBack && AnswerARefusal(refusal, step, backward);
+
         // 1. Find the step, inside the lock, with recovery run first: at once,
         // since the teacher is waiting (a put-back refused earlier is tried
         // now), re-deriving what it settles once the lock is released.
@@ -635,7 +647,7 @@ internal sealed partial class UndoDoor
                 UndoRecoveryRun run = UndoRecovery.Run(writer, _journal, trySwapsNow: true, leavingStepsThatRederive: false,
                                                        _maintainers, _trail, _seams, _places);
                 UndoOffered offered = _journal.Offer(writer.Folded);
-                UndoAnswer answer = backward ? offered.Undo : offered.Redo;
+                UndoAnswer answer = AnswerNow(offered, writer);
                 // Nothing is under way: a gone process's step that keeps a file
                 // true by a rule, which recovery could not settle, waits for
                 // one that can (a runner, a file let go). Not available, never
@@ -734,7 +746,7 @@ internal sealed partial class UndoDoor
         if (plan is not UndoCheck.PlanResult.Ready ready)
         {
             UndoRefusal refusal = RefusalOf(plan);
-            return new UndoOutcome(UndoOutcomeKind.Refused, seq, refusal, AnswerARefusal(refusal, seq, backward));
+            return new UndoOutcome(UndoOutcomeKind.Refused, seq, refusal, AnswersARefusal(refusal, seq));
         }
         // Every place inside the working folder, links resolved, at the plan.
         foreach ((string path, _, _) in ready.InOrder)
@@ -742,7 +754,7 @@ internal sealed partial class UndoDoor
             if (root.Length > 0 && !UndoPlaces.StaysInside(root, path))
             {
                 var outside = new UndoRefusal(UndoRefusalKind.ChangedSince, path);
-                return new UndoOutcome(UndoOutcomeKind.Refused, seq, outside, AnswerARefusal(outside, seq, backward));
+                return new UndoOutcome(UndoOutcomeKind.Refused, seq, outside, AnswersARefusal(outside, seq));
             }
         }
 
@@ -754,7 +766,7 @@ internal sealed partial class UndoDoor
             bool stillTheOne = _journal.WithLock(writer =>
             {
                 UndoOffered offered = _journal.Offer(writer.Folded);
-                UndoAnswer now = backward ? offered.Undo : offered.Redo;
+                UndoAnswer now = AnswerNow(offered, writer);
                 if (now.Kind != UndoAnswerKind.Step || now.Step!.Seq != seq) return false;
                 // What the kept originals give, and what the swap sets aside
                 // for the other direction, into the list first, inside the lock
@@ -852,7 +864,7 @@ internal sealed partial class UndoDoor
                     return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal);
                 }
                 Finish(seq, "failed", starting, "refused");
-                return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal, AnswerARefusal(refused.Refusal, seq, backward));
+                return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal, AnswersARefusal(refused.Refusal, seq));
         }
         if (Stops(backward ? "beforeUndone" : "beforeRedone")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
         if (uses.Count > 0 && root.Length > 0)
@@ -881,6 +893,8 @@ internal sealed partial class UndoDoor
             UndoRecovery.RemoveSupersededKeptCopies(record.Step, root, notTaken.OutgoingOf, label);
         if (!notTaken.IsEmpty && root.Length > 0) SayWhatItKept(record.Step, root, label, notTaken, backward, uses);
         Rederive(record.Step.Ops, root);
+        // Not at Cancel over a deploy: that hide had no Done, so what is remembered is an earlier change's (#1175).
+        if (backward && !takesBack) UndoSectionFrontPage.ForgetWhatWasLeftBehind(record.Step.Ops, root);
         return new UndoOutcome(backward ? UndoOutcomeKind.Undone : UndoOutcomeKind.Redone, seq) { LeftApart = everyPlaceLeftApart };
     }
 
