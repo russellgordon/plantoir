@@ -28,7 +28,7 @@ its quartiles are not the ones Plantoir's courses teach (ruling 232.7).
 **plot**: `drawn` depends on the kind (each `_draw_...` function below shows
 its own), `table` is what the Data line opens to, or None when it is hidden,
 and `file` is where the CSV file was found, or None for typed data. `leftOut`
-names what the plot still lacks because the owner has not settled it.
+is always empty.
 
 `settings`, of a plot and of a mistake, are the lines above the dashes: the
 names as the contract spells them, the values as typed. `data` is what the
@@ -39,9 +39,9 @@ plot was made from, as typed or as it stands in the file.
 counts from the first line inside the block, and is None where the mistake
 has no line there. There is no sentence here: the words are the contract's.
 
-**waits**: the block uses something the owner has not settled. It is handed on
-as it was typed, and `awaits` names the line of plotFences.owed. Nothing is
-guessed.
+**waits**: the block uses something that no piece has built. It is handed on
+as it was typed, and `awaits` names the line of plotFences.ruledNotBuilt (or
+of `owed`, were the owner's word still wanted). Nothing is guessed.
 
 Every rule is in contracts/shared-rules.json -> plotFences, and
 scripts/test_plots_contract.py runs its cases through this module.
@@ -241,7 +241,7 @@ def _settings_and_rows(body: str):
 
 
 def _what_waits(kind, lines_of: dict):
-    """The line of plotFences.owed this block waits for, or None. `kind` is
+    """The line of plotFences.ruledNotBuilt this block waits for, or None. `kind` is
     the contract's entry, None when the block names no kind there is."""
     if kind is not None and _mark(kind) is not None:
         return _mark(kind)
@@ -861,13 +861,6 @@ def _table(kind: str, settings: dict, data):
     return {"header": [None, across] if has_names else [across], "rows": rows}
 
 
-def _left_out(kind: str, settings: dict, table) -> list:
-    """The lines of plotFences.owed this plot still lacks something for."""
-    if kind == "residuals" and table is not None:
-        return [_awaited("dataLine", "residualHeading")]
-    return []
-
-
 def _plain(value):
     """`value` with every fraction made an ordinary number."""
     if isinstance(value, Fraction):
@@ -918,7 +911,6 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
         if too_many:
             return {"state": "mistake", "type": kind, "problem": too_many[0], "settings": settings}
 
-    table = _table(kind, settings, data)
     return {
         "state": "plot",
         "type": kind,
@@ -929,8 +921,10 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
         "settings": settings,
         "data": data,
         "drawn": _plain(_DRAW[kind](settings, data)),
-        "table": table,
-        "leftOut": _left_out(kind, settings, table),
+        "table": _table(kind, settings, data),
+        # Nothing is, now. It goes when plot_drawing.py and plot_pages.py no
+        # longer ask.
+        "leftOut": [],
     }
 
 

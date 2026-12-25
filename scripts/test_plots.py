@@ -114,7 +114,7 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
             self.assertAlmostEqual(point[0], expected[0])
             self.assertAlmostEqual(point[1], expected[1])
         self.assertEqual(result["table"]["header"], ["Hours", None])
-        self.assertEqual(result["leftOut"], ["residualHeading"])
+        self.assertEqual(result["leftOut"], [])
 
     def test_residuals_of_points_on_a_line_are_exactly_0(self):
         result = typed("type: residuals\n---\n0.1, 0.3\n0.2, 0.6\n0.3, 0.9")
@@ -191,11 +191,6 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
                                                     {"value": 1.5, "from": 1.25, "to": 1.75, "height": 0.25}]})
         self.assertEqual(typed("type: probability\n---\n-3: 1")["drawn"]["bars"],
                          [{"value": -3, "from": -3.5, "to": -2.5, "height": 1}])
-
-    def test_a_hidden_table_leaves_no_heading_owed(self):
-        result = typed("type: residuals\ndata: hide\n---\n0, 1\n1, 3")
-        self.assertIsNone(result["table"])
-        self.assertEqual(result["leftOut"], [])
 
     def test_it_is_all_plain_data(self):
         for body in ("type: histogram\ninterval: 0.1\n---\n0.1, 0.3", "type: boxplot\n---\n1.1, 1.2",
@@ -382,11 +377,6 @@ class NothingThatWaitsIsBuilt(PlotsTestCase):
         contracts.section("shared-rules", "plotFences", "kinds").append({"type": "pie", "data": "numbers"})
         with self.assertRaises(plots.NotBuilt):
             typed("type: pie\n---\n1")
-
-    def test_the_heading_of_a_residual_plot_stops_when_it_is_settled(self):
-        del contracts.section("shared-rules", "plotFences", "dataLine", "residualHeading")["owed"]
-        with self.assertRaises(plots.NotBuilt):
-            typed("type: residuals\n---\n0, 1\n1, 3")
 
 
 class ANormalCurve(PlotsTestCase):

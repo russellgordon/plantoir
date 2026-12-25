@@ -36070,8 +36070,7 @@
       "residualHeading": {
         "rule": "No heading: the column holds the numbers typed.",
         "words": null,
-        "source": "page twenty-two",
-        "owed": "residualHeading"
+        "source": "page twenty-two"
       },
       "cases": [
         {"name": "the page's histogram", "source": "page", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "table": {"header": ["Minutes"], "rows": [["12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52"]]}},
@@ -36166,7 +36165,6 @@
       {"id": "failedPlotWords", "ruled": "236.5", "line": "Students see the sentence alone."},
       {"id": "descriptionWords", "ruled": "236.4", "line": "What a screen reader says with no alt: line."},
       {"id": "barData", "ruled": "236.1, items 2, 3 and 10", "line": "Bus: 11; a probability as a fraction or a decimal; a bar chart from a file counts words."},
-      {"id": "residualHeading", "ruled": "236.1, item 8", "line": "The second column has no heading."},
       {"id": "fileColumns", "ruled": "236.1, item 9", "line": "xColumn:, yColumn: and groupColumn:; and message 25, a spreadsheet that is not CSV."},
       {"id": "emptyCell", "ruled": "236.3", "line": "An empty cell: that student is left out."},
       {"id": "csvEncoding", "ruled": "the director, 2026-12-25", "line": "A file is read whatever its encoding."},
