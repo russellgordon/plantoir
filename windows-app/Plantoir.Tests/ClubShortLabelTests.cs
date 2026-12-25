@@ -59,7 +59,7 @@ public class ClubShortLabelTests
     [Fact]
     public void WhichCoursesHaveTheBoxIsTheContracts()
     {
-        var catalog = CourseNameCatalog.Load();
+        var catalog = CourseNameCatalog.Shared;
         var cases = Rule["shownWhen"]!["cases"]!.AsArray();
         Assert.Equal(13, cases.Count);
         foreach (var one in cases)
@@ -76,7 +76,7 @@ public class ClubShortLabelTests
     [Fact]
     public void BothWindowsAskTheOneRule()
     {
-        var catalog = CourseNameCatalog.Load();
+        var catalog = CourseNameCatalog.Shared;
         Assert.True(ClubShortLabel.HasABox("CHS", isRecordedAsAClub: true, savedLabel: "", catalog));
         Assert.False(ClubShortLabel.HasABox("CHS", isRecordedAsAClub: false, savedLabel: "", catalog));
         Assert.True(ClubShortLabel.HasABox("CODING", isRecordedAsAClub: false, savedLabel: "", catalog));
