@@ -50,8 +50,8 @@ public static class ClassesDatedLater
         /// <summary>The number of the hide's step on the Undo list; null when it made none.</summary>
         public long? Step => Finished?.Left.Seq ?? Answer?.StepMade;
 
-        /// <summary>The pages that were hidden, as far as is known here: those of the table, else the classes <paramref name="asked"/> for.</summary>
-        public IReadOnlyCollection<string> PagesHidden(IReadOnlyList<string> asked) => Finished?.Left.PagesChanged ?? asked;
+        /// <summary>How many pages were hidden, pages that links led to counted.</summary>
+        public int PagesHidden => Finished?.Left.PagesChanged.Count ?? Answer?.PagesMoved ?? 0;
 
         /// <summary>Whether the hide did its work.</summary>
         public bool WasDone => Finished is not null || TheHideWasDone(Answer);
@@ -180,6 +180,26 @@ public static class ClassesDatedLater
             tryingAgain = !hasSavedACopy ? null
                 : stoppedForAnotherChange ? AssistWorkspace.TryingAgainWithANewCopy
                 : answer?.SaveStopped is not null ? AssistWorkspace.TryingAgainWithItsCopy : null;
+        }
+    }
+
+    /// <summary>
+    /// Whether the front page has followed that hide: what the hide itself says
+    /// of it, else it is looked at now. A hide that moved no page, since another
+    /// window had hidden them all, leaves the front page alone, whatever class
+    /// it shows. Where the look cannot tell, the working folder may be away,
+    /// which is said (ruling 225.5), and it is looked at again once it is back.
+    /// </summary>
+    /// <param name="look">Given how many pages were hidden.</param>
+    public static async Task<FrontPageAtDeploy> TheFrontPageAfterTheHide(HideAtDeploy hid, Func<int, Task<FrontPageAtDeploy>> look,
+                                                                         Func<Task<WhereTheFolderIs>> askForTheFolder)
+    {
+        if (hid is { Finished: null, Answer.FrontPageStillShows: { } said }) return new FrontPageAtDeploy(said);
+        if (hid.Step is null) return default;
+        while (true)
+        {
+            FrontPageAtDeploy atDeploy = await look(hid.PagesHidden);
+            if (!atDeploy.CannotTell || await askForTheFolder() != WhereTheFolderIs.BackAgain) return atDeploy;
         }
     }
 

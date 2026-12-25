@@ -195,6 +195,12 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// <summary>What <see cref="StepMadeKey"/> carried, or null.</summary>
     public long? StepMade { get; init; }
 
+    /// <summary>The <c>_meta</c> key for how many pages that step published or hid, pages that links led to counted: "the page" or "the pages".</summary>
+    public const string PagesMovedKey = "plantoir.app/pagesMoved";
+
+    /// <summary>What <see cref="PagesMovedKey"/> carried, or null.</summary>
+    public int? PagesMoved { get; init; }
+
     /// <summary>
     /// The working folder was away when the call ended, so what it says of the
     /// course is not to be said (#1068, ruling 225.5). Set by <see cref="SectionVerbs"/>
@@ -254,6 +260,7 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             FrontPageStillShows = Assist.FrontPageStillShows.FromJson(meta?[FrontPageStillShowsKey]),
             AnotherProgramChangedAPage = Assist.AnotherProgramChangedAPage.FromJson(meta?[AnotherProgramChangedAPageKey]),
             StepMade = meta?[StepMadeKey] is JsonValue made && made.TryGetValue(out long seq) ? seq : null,
+            PagesMoved = meta?[PagesMovedKey] is JsonValue moved && moved.TryGetValue(out int pages) ? pages : null,
         };
     }
 }

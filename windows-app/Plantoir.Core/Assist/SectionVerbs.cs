@@ -446,10 +446,10 @@ public sealed class SectionVerbs : IAsyncDisposable
 
     /// <summary>Whether it followed them (<see cref="AssistWorkspace.FrontPageAfterTheHideAtDeploy"/>), after a Finish too, off the caller's thread.</summary>
     public static Task<FrontPageAtDeploy> TheFrontPageAfterTheHide(string folder, string courseCode, int section,
-                                                                   IReadOnlyCollection<string> hidden, string? before) => Task.Run(() =>
+                                                                   int pagesHidden, string? before) => Task.Run(() =>
     {
-        try { return TheMenusOwn(folder).FrontPageAfterTheHideAtDeploy(courseCode, section, hidden, before); }
-        catch (Exception error) when (error is AssistRefusal or ArgumentException) { return new FrontPageAtDeploy(null, CannotTell: true); }
+        try { return TheMenusOwn(folder).FrontPageAfterTheHideAtDeploy(courseCode, section, pagesHidden, before); }
+        catch (Exception error) when (error is AssistRefusal or ArgumentException or IOException or UnauthorizedAccessException) { return new FrontPageAtDeploy(null, CannotTell: true); }
     });
 
     private static AssistWorkspace TheMenusOwn(string folder) => new(folder, new NoLauncher()) { Surface = AssistSurface.Menu };

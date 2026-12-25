@@ -2249,7 +2249,7 @@ public sealed partial class AssistWorkspace
         AnotherProgramChangedAPage? raced = null;
         string? frontPageShows = null;
         long? stepMade = null;
-        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced, StepMade = stepMade };
+        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced, StepMade = stepMade, PagesMoved = changed.Count };
         var declined = plan.CannotBeAddedTo.Select(p => p.DisplayTitle).ToList();
         // ONE step for the whole action, made once through the door (#899
         // W7a): every page planned first, nothing written until the step is
@@ -6814,6 +6814,9 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
 
     /// <summary>The number of the step a publish or hide made on the Undo list, for Cancel at Deploy (ruling 227.2); null when it made none.</summary>
     public long? StepMade { get; init; }
+
+    /// <summary>How many pages it published or hid, pages that links led to counted.</summary>
+    public int PagesMoved { get; init; }
 }
 
 /// <summary>

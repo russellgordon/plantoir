@@ -89,6 +89,9 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
         public static After PublishedOrHid(bool hidden, IReadOnlyCollection<string> pages) =>
             new() { Hidden = hidden, IsSeveral = pages.Count != 1, Named = !hidden && pages.Count == 1 ? pages.First() : null };
 
+        /// <param name="pages">How many, pages that links led to counted.</param>
+        public static After Hid(int pages) => new() { Hidden = true, IsSeveral = pages != 1 };
+
         public static After ReDated(ClassNoun noun) => ReDatedThe(ClassPageSchemes.Say(noun, "classes", "meetings"));
 
         /// <param name="shownCourse"><see cref="ReferenceCourse.ShownCode"/>.</param>

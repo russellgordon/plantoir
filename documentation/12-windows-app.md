@@ -10160,7 +10160,9 @@ that ended meanwhile, stay as they are, and only one that wrote a file of the
 hide's stops it, `UndoTakenBack.Answer`; a refusal never clears the list). A
 front page that cannot be READ has not followed: its message names the class it
 showed before the hide, and where that is not known either the deploy is
-cancelled with nothing said. Each message comes up over its own section
+cancelled with nothing said, unless the working folder is away, which is said
+(`ClassesDatedLater.TheFrontPageAfterTheHide`). A hide that moved no page leaves
+the front page alone. Each message comes up over its own section
 (`MainWindow.ShowTheSection`, at its turn). `DeployThatWaits` is the one answer: the
 question's `finally` cancels whatever has not gone on, and so does the window
 closing (`DeploysThatWait`, one list a window, since two sections can wait at

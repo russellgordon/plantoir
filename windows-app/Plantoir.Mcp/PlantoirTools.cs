@@ -2659,7 +2659,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             string done = plan.Hiding ? AssistWording.PagesAreNowHidden(changing) : $"Published {changing} {word}.";
 
             var result = await workspace.Apply(plan, preview, Relay(progress), cancellation);
-            return WithTheStepMade(result.StepMade, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
+            return WithTheStepMade(result.StepMade, result.PagesMoved, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
                 ? Answering(done, result.Message)
                 : Answering(result.Message))));
         }
@@ -2726,10 +2726,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             : Answering(result.Message)));
     }
 
-    /// <summary>The answer with the number of the step made (<see cref="AssistToolAnswer.StepMadeKey"/>), for the menu only.</summary>
-    private CallToolResult WithTheStepMade(long? seq, CallToolResult answer)
+    /// <summary>The answer with the number of the step made (<see cref="AssistToolAnswer.StepMadeKey"/>) and how many pages it moved, for the menu only.</summary>
+    private CallToolResult WithTheStepMade(long? seq, int pagesMoved, CallToolResult answer)
     {
-        if (seq is { } made && workspace.SpeaksFromTheMenu) (answer.Meta ??= new JsonObject())[AssistToolAnswer.StepMadeKey] = made;
+        if (seq is { } made && workspace.SpeaksFromTheMenu)
+        {
+            JsonObject meta = answer.Meta ??= new JsonObject();
+            meta[AssistToolAnswer.StepMadeKey] = made;
+            meta[AssistToolAnswer.PagesMovedKey] = pagesMoved;
+        }
         return answer;
     }
 

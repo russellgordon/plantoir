@@ -75,9 +75,9 @@ public sealed partial class AssistWorkspace
     /// no Undo step is made. One that another program holds so that it cannot
     /// be read has not followed: it shows what it showed before.
     /// </summary>
-    /// <param name="hidden">The pages that hide was of.</param>
+    /// <param name="pagesHidden">How many pages that hide was of, pages that links led to counted.</param>
     /// <param name="before">What <see cref="FrontPageBeforeTheHideAtDeploy"/> gave.</param>
-    public FrontPageAtDeploy FrontPageAfterTheHideAtDeploy(string courseCode, int sectionNumber, IReadOnlyCollection<string> hidden, string? before)
+    public FrontPageAtDeploy FrontPageAfterTheHideAtDeploy(string courseCode, int sectionNumber, int pagesHidden, string? before)
     {
         try
         {
@@ -88,7 +88,7 @@ public sealed partial class AssistWorkspace
             // None there, or not UTF-8 (#1187): there is nothing to follow.
             if (text is null) return new FrontPageAtDeploy(null, CannotTell: page.CouldNotBeRead);
             if (IndexChangeFor(course, section, [], [], text) is not { } index || ClassShownInstead(index) is not { } shown) return default;
-            var change = FrontPageStillShows.After.PublishedOrHid(hidden: true, hidden);
+            var change = FrontPageStillShows.After.Hid(pagesHidden);
             return new FrontPageAtDeploy(page.CouldNotBeRead
                 ? new FrontPageStillShows(change, shown, IsReadOnly: false, course.Code, section)
                 : FrontPageStillShows.For(FollowTheNewestClass(index, course, section), change, course.Code, section));

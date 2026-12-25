@@ -3261,9 +3261,8 @@ public sealed partial class SectionDetailView : UserControl
                 // Every one hidden, and the front page still shows one of them: before anything is deployed, and
                 // Cancel publishes them again (ruling 227.2). Where the hide says nothing of it, after a Finish too,
                 // it is looked at now: one that cannot be read has not followed.
-                FrontPageAtDeploy frontPage = hid is { Finished: null, Answer.FrontPageStillShows: { } said }
-                    ? new FrontPageAtDeploy(said)
-                    : await SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, hid.PagesHidden(places), frontPageBefore);
+                FrontPageAtDeploy frontPage = await ClassesDatedLater.TheFrontPageAfterTheHide(hid,
+                    count => SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, count, frontPageBefore), AsksForTheFolderAsync);
                 if (!frontPage.HasFollowed)
                 {
                     string code = _course.Code;

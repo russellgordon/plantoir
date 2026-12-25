@@ -660,21 +660,20 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Contains("![[Unit 1, Day 2]]", followed);
         File.WriteAllText(FrontPage, before);
         using IDisposable noPause = HeldFiles.PausingWith(_ => { });
-        string[] hidden = ["section1/All Classes/Unit 1, Day 3"];
         using (new FileStream(FrontPage, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            FrontPageAtDeploy known = await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, hidden, before);
+            FrontPageAtDeploy known = await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, 1, before);
             Assert.False(known.HasFollowed);
             Assert.Equal(("Unit 1, Day 3", false), (known.Behind!.StillShows, known.Behind.IsReadOnly));
 
-            FrontPageAtDeploy unknown = await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, hidden, before: null);
+            FrontPageAtDeploy unknown = await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, 1, before: null);
             Assert.Equal((false, true), (unknown.HasFollowed, unknown.CannotTell));
             Assert.False(await ClassesDatedLater.TheFrontPageFollows(unknown, _ => throw new Xunit.Sdk.XunitException("asked with no class to name"),
                 _ => throw new Xunit.Sdk.XunitException("tried")));
 
-            Assert.True((await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, hidden, followed)).HasFollowed);
+            Assert.True((await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, 1, followed)).HasFollowed);
         }
-        Assert.True((await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, hidden, before)).HasFollowed);
+        Assert.True((await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, 1, before)).HasFollowed);
         Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(FrontPage));
     }
 
@@ -703,7 +702,7 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.True(hid.WasDone);
         Assert.Equal(hid.Finished!.Left.Seq, hid.Step);
 
-        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>((await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, hid.PagesHidden(lastTwo), before: null)).Behind);
+        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>((await SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, hid.PagesHidden, before: null)).Behind);
         Assert.Equal(("Unit 1, Day 3", true), (behind.StillShows, behind.IsReadOnly));
         int asked = 0;
         Assert.True(await ClassesDatedLater.TheFrontPageFollows(new FrontPageAtDeploy(behind),
@@ -717,6 +716,88 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Equal(2, asked);
         Assert.Equal(_asked[0].Message, _asked[1].Message);
         Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage));
+    }
+
+    /// <summary>
+    /// One class unticked, and the page only it links to hidden with it: the
+    /// front page's message counts both (<c>whenItCannotFollow.sentencesFill</c>),
+    /// as the hide's own does. One page alone is "The page". MUST FAIL with the
+    /// linked page not counted.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 1)]
+    public async Task APageHiddenWithItsClassIsCounted(bool isLinked, int pages)
+    {
+        if (isLinked)
+        {
+            File.AppendAllText(PageOf(3), "See [[Loops]].\n");
+            string loops = Path.Combine(CourseFolder, "Concepts", "Loops.md");
+            Directory.CreateDirectory(Path.GetDirectoryName(loops)!);
+            File.WriteAllText(loops, "---\npublishForSection1: true\n---\nLoops.\n");
+        }
+        TheFrontPageShows(day: 3, isReadOnly: false);
+        string? before = await SectionVerbs.TheFrontPageBeforeTheHide(Folder, Code, 1);
+        await using SectionVerbs verbs = Verbs(TheWorkspace());
+        var hid = new ClassesDatedLater.HideAtDeploy(await HideAtDeploy(verbs, ["section1/All Classes/Unit 1, Day 3"], tryingAgain: null), false);
+        Assert.Equal(pages, hid.PagesHidden);
+
+        File.WriteAllText(FrontPage, before);
+        using IDisposable noPause = HeldFiles.PausingWith(_ => { });
+        using var held = new FileStream(FrontPage, FileMode.Open, FileAccess.Read, FileShare.None);
+        FrontPageAtDeploy atDeploy = await ClassesDatedLater.TheFrontPageAfterTheHide(hid,
+            count => SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, count, before), () => throw new Xunit.Sdk.XunitException("the folder is there"));
+        Assert.StartsWith(isLinked ? FrontPageStillShows.SeveralHiddenAnyOther : FrontPageStillShows.OneHiddenAnyOther, atDeploy.Behind!.AsQuestionAtDeploy.Message);
+    }
+
+    /// <summary>
+    /// Another window had hidden the class already, so the hide moved nothing:
+    /// the front page is left as the teacher has it, and the deploy goes on.
+    /// MUST FAIL with it looked at, and written, all the same.
+    /// </summary>
+    [Fact]
+    public async Task AHideThatMovedNothingLeavesTheFrontPageAlone()
+    {
+        await using SectionVerbs verbs = Verbs(TheWorkspace());
+        await Hide(verbs, [TwoOfThree[1]]);
+        TheFrontPageShows(day: 1, isReadOnly: false);   // an older class, chosen by hand
+        string chosen = File.ReadAllText(FrontPage);
+        var hid = new ClassesDatedLater.HideAtDeploy(await HideAtDeploy(verbs, [TwoOfThree[1]], tryingAgain: null), false);
+        Assert.Null(hid.Step);
+
+        FrontPageAtDeploy atDeploy = await ClassesDatedLater.TheFrontPageAfterTheHide(hid,
+            count => SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, count, chosen), () => Task.FromResult(WhereTheFolderIs.Here));
+
+        Assert.True(atDeploy.HasFollowed);
+        Assert.Equal(chosen, File.ReadAllText(FrontPage));
+    }
+
+    /// <summary>
+    /// The drive goes just after the hide: the working folder's own message is
+    /// asked for (ruling 225.5). Back again, the front page is looked at once
+    /// more and the deploy may go on; still away, nothing is deployed. MUST FAIL
+    /// with the deploy ended and nothing said.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFolderThatGoesAfterTheHideIsSaid(bool comesBack)
+    {
+        TheFrontPageShows(day: 3, isReadOnly: false);
+        string? before = await SectionVerbs.TheFrontPageBeforeTheHide(Folder, Code, 1);
+        await using SectionVerbs verbs = Verbs(TheWorkspace());
+        var hid = new ClassesDatedLater.HideAtDeploy(await HideAtDeploy(verbs, ["section1/All Classes/Unit 1, Day 3"], tryingAgain: null), false);
+        int looked = 0, asked = 0;
+        FrontPageAtDeploy atDeploy = await ClassesDatedLater.TheFrontPageAfterTheHide(hid,
+            count => SectionVerbs.TheFrontPageAfterTheHide(++looked == 1 ? Path.Combine(_root, "gone") : Folder, Code, 1, count, before),
+            () =>
+            {
+                asked++;
+                return Task.FromResult(comesBack ? WhereTheFolderIs.BackAgain : WhereTheFolderIs.Away);
+            });
+        Assert.Equal(1, asked);
+        Assert.Equal(comesBack ? 2 : 1, looked);
+        Assert.Equal(comesBack, atDeploy.HasFollowed);
     }
 
     // ---- Functions: answered once ------------------------------------------------------------
@@ -837,7 +918,8 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         // Read before the hide; and looked at now unless the hide itself said something of it, after a Finish too.
         int before = question.IndexOf("await SectionVerbs.TheFrontPageBeforeTheHide(folder, _course.Code, _sectionNumber);", StringComparison.Ordinal);
         Assert.True(before > 0 && before < hide, $"before {before}, hide {hide}");
-        Assert.Contains(": await SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, hid.PagesHidden(places), frontPageBefore);", question[stillVisible..frontPage]);
+        Assert.Contains("await ClassesDatedLater.TheFrontPageAfterTheHide(hid,", question[stillVisible..frontPage]);
+        Assert.Contains("count => SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, count, frontPageBefore), AsksForTheFolderAsync);", question[stillVisible..frontPage]);
         Assert.Contains("if (!frontPage.HasFollowed)", question[stillVisible..frontPage]);
         Assert.Contains("waits.TakesBackTheHide(() => isTakenBack = MainWindow.TakeBackTheHide(folder, code, section, step));", question[stillVisible..frontPage]);
         Assert.DoesNotContain("LaterClassesAnswer.GoAhead", question[..keep]);
