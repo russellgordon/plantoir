@@ -136,6 +136,15 @@ extension SectionVerbSheetModel {
         }
     }
 
+    /// Done, where the sheet stays with its answer to read. A front page left
+    /// behind is remembered for the next preview or deploy (ruling 227.5).
+    func leaveTheStop(_ verbs: SectionVerbs?) {
+        if let behind = stoppedChange?.frontPage {
+            FrontPageLeftBehind.leave(behind, in: course, windowsVerbs: verbs)
+        }
+        letGoOfTheStop()
+    }
+
     /// Put Everything Back or Finish: the wheel while it works. True once it
     /// has worked; otherwise what there is to say is said: the same again, as
     /// it stands now, or another program's version kept.

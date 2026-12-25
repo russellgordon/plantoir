@@ -18925,6 +18925,27 @@ published later the same day is a new question and the record expires by
 itself. Not in the app's preferences: those are per Mac, and the section's
 other answers live beside it. Escape is Not Today.
 
+**A front page a change could not write is put right later, with nothing said
+(#1175, rulings 227.5, 230.1 and 230.2; `class-planning.json` →
+`sectionIndexPointer.whenItCannotFollow.afterDone`).** `FrontPageLeftBehind`
+keeps the class it still showed in
+`.publish_state/section<N>.front-page-left-behind.json`: written at Done on the
+sheet's message (the Section and Classes menus, Get Ready), and as it is said
+when an assistant is refused. `putRight` runs before the build: in
+`pressPreview`, before the question above; at Rebuild Preview asked for, from
+the menu or an assistant; in `deployAndWait` and the deploy with no window, once
+nothing can refuse the deploy and before `BuildFreshness.whyRebuild`; and in a
+scheduled run that is going to deploy (`ScheduledDeploy.putTheFrontPageRight`).
+It changes the front page only while it shows the class it was refused with,
+makes no Undo step, and leaves the trail line "changed a front page left
+behind". Refused again, it is tried the time after. A preview Plantoir starts by
+itself (after a change, a repair, Course Settings, the coverage map) goes
+through `startPreview` and changes nothing.
+Undo of the change forgets it (`undoNewestAndRederive`), but a hide taken back
+by Cancel at Deploy does not, since nothing was remembered of that hide. Undo
+after it was put right takes the front page back by the rule, an outside
+assistant's own undo included (`settleTheFrontPage`).
+
 **The line keeps the form the teacher wrote, as far as the site can draw it**
 (`sectionIndexPointer.writtenAs`). The pointer used to write the bare title
 whatever was there; Russell's own front pages are written

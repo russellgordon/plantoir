@@ -146,7 +146,24 @@ final class AssistToolRunner {
     /// (#1175), by section, each with the class it still showed. Asked again,
     /// only these are tried: any other front page that shows an older class
     /// than the newest is as the teacher wants it.
-    private var frontPagesLeftBehind: [String: String] = [:]
+    private var frontPagesLeftBehind: [String: FrontPageRefused] = [:]
+
+    /// A front page a change of this conversation was refused.
+    private struct FrontPageRefused {
+
+        // MARK: - Stored properties
+
+        /// The class it still showed.
+        let shown: String
+
+        /// How many changes the conversation had made before that one, which
+        /// is how many are left once its own undo takes it back.
+        let changesBefore: Int
+
+        /// Whether the course remembers it too (`FrontPageLeftBehind`): from
+        /// an assistant at once, from the menu at Done.
+        var isInTheCourse: Bool
+    }
 
     /// The menu's runner: whether the running call goes on with the change
     /// just put back, as Try Again does (#1068), set for one call by `SectionVerbs`.
@@ -2467,22 +2484,64 @@ final class AssistToolRunner {
     }
 
     /// A front page refused is remembered with the class it still shows, and
-    /// forgotten once it follows.
+    /// forgotten once it follows. An assistant's is remembered in the course
+    /// as it is said (ruling 230.1), the menu's at Done. Called before the
+    /// change is recorded; `changesBefore` is given when it is one of earlier.
     private func rememberHowTheFrontPageFollowed(
-        _ frontPage: SectionIndexPointer.Following, forSection sectionNumber: Int, in course: Course
+        _ frontPage: SectionIndexPointer.Following, forSection sectionNumber: Int, in course: Course,
+        changesBefore: Int? = nil
     ) {
         let section: String = AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)
-        if case .refused(_, let shown) = frontPage, let shown {
-            frontPagesLeftBehind[section] = shown
-        } else {
+        guard case .refused(_, let shown) = frontPage, let shown else {
             frontPagesLeftBehind[section] = nil
+            FrontPageLeftBehind.forgetUnlessStillBehind(forSection: sectionNumber, in: course)
+            return
         }
+        var isInTheCourse: Bool = false
+        if surface != .menu {
+            isInTheCourse = FrontPageLeftBehind.remember(refusedWith: shown, forSection: sectionNumber, in: course)
+        }
+        frontPagesLeftBehind[section] = FrontPageRefused(
+            shown: shown, changesBefore: changesBefore ?? changeCount, isInTheCourse: isInTheCourse
+        )
     }
 
     /// The same, told by Get Ready's sheet, which does not run through this
     /// runner though it is a command of the same window.
     func rememberTheFrontPage(leftBehind behind: FrontPageStillShows?, forSection sectionNumber: Int, in course: Course) {
-        frontPagesLeftBehind[AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)] = behind?.stillShows
+        let section: String = AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)
+        guard let behind else {
+            frontPagesLeftBehind[section] = nil
+            return
+        }
+        frontPagesLeftBehind[section] = FrontPageRefused(
+            shown: behind.stillShows, changesBefore: changeCount, isInTheCourse: false
+        )
+    }
+
+    /// Done was pressed on it (ruling 227.5): remembered in the course too.
+    func leaveTheFrontPageBehind(_ behind: FrontPageStillShows) {
+        guard let course = course(withCode: behind.courseCode) else {
+            return
+        }
+        let isInTheCourse: Bool = FrontPageLeftBehind.remember(
+            refusedWith: behind.stillShows, forSection: behind.sectionNumber, in: course
+        )
+        frontPagesLeftBehind[AssistToolRunner.frontPageKey(forSection: behind.sectionNumber, in: course)] = FrontPageRefused(
+            shown: behind.stillShows, changesBefore: changeCount, isInTheCourse: isInTheCourse
+        )
+    }
+
+    /// Whether the course has forgotten what this conversation was refused:
+    /// a preview or a deploy put it right since, or an Undo took back the
+    /// change (`FrontPageLeftBehind`).
+    private func theCourseHasForgotten(
+        _ left: FrontPageRefused, forSection sectionNumber: Int, in course: Course
+    ) -> Bool {
+        guard left.isInTheCourse else {
+            return false
+        }
+        return FrontPageLeftBehind.refusedWith(courseDirectory: course.directoryURL, section: sectionNumber) != left.shown
     }
 
     private static func frontPageKey(forSection sectionNumber: Int, in course: Course) -> String {
@@ -2497,8 +2556,9 @@ final class AssistToolRunner {
         forSection sectionNumber: Int, in course: Course
     ) -> SectionIndexPointer.AnotherClassShown? {
         guard let left = frontPagesLeftBehind[AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)],
+              !theCourseHasForgotten(left, forSection: sectionNumber, in: course),
               let due = SectionIndexPointer.anotherClassShown(forSection: sectionNumber, in: course),
-              due.shown.lowercased() == left.lowercased() else {
+              due.shown.lowercased() == left.shown.lowercased() else {
             return nil
         }
         return due
@@ -2658,7 +2718,11 @@ final class AssistToolRunner {
         let frontPage: SectionIndexPointer.Following = SectionIndexPointer.repointIndex(
             forSection: sectionNumber, in: course
         )
-        rememberHowTheFrontPageFollowed(frontPage, forSection: sectionNumber, in: course)
+        let section: String = AssistToolRunner.frontPageKey(forSection: sectionNumber, in: course)
+        rememberHowTheFrontPageFollowed(
+            frontPage, forSection: sectionNumber, in: course,
+            changesBefore: frontPagesLeftBehind[section]?.changesBefore
+        )
         if let written = frontPage.savedFile {
             writesWithNoNewUndoEntry += 1
             history.addToTheNewestChange(written, courseCode: course.code, sectionNumber: sectionNumber)
@@ -3415,6 +3479,11 @@ final class AssistToolRunner {
             if window.isPreviewRunning() {
                 await window.stopPreview()
             }
+            // A preview the teacher asked for, not one that follows a change
+            // (#1175, `FrontPageLeftBehind`).
+            if !afterAChange {
+                FrontPageLeftBehind.putRight(forSection: sectionNumber, in: course)
+            }
             if let refusal = await window.startPreviewAndHearHowItWent() {
                 return refusal
             }
@@ -3423,6 +3492,9 @@ final class AssistToolRunner {
             ))
         }
 
+        if !afterAChange {
+            FrontPageLeftBehind.putRight(forSection: sectionNumber, in: course)
+        }
         let rebuild: AssistSiteWorkResult = await siteWork.rebuildPreview(
             course: course, sectionNumber: sectionNumber, maker: undoMaker(PreviewSettingsStep.actionKey)
         )
@@ -3514,7 +3586,11 @@ final class AssistToolRunner {
         }
 
         // (b) Put the files back.
+        let leftBehind: FrontPageAtAnUndo = frontPageAtAnUndo(of: pending, in: course)
         let result: AssistUndoResult = history.undo()
+        if let course, result.skipped.isEmpty {
+            settleTheFrontPage(leftBehind, afterTheUndoOf: pending, in: course)
+        }
 
         // Getting a section ready for the start of the year is one act with
         // its own line, and so is taking it back (#96).
@@ -3608,6 +3684,51 @@ final class AssistToolRunner {
         detail += "\n\n" + AssistWording.undoDoesNotReachTheLiveSite
 
         return AssistToolOutcome.wrote(teachersSummary, detail: detail)
+    }
+
+    /// How the front page stands to the change an undo is about to take back.
+    private enum FrontPageAtAnUndo {
+        case notOfThisChange
+
+        /// That change was refused it, and it is remembered still.
+        case stillLeftBehind
+
+        /// That change was refused it, and a preview or a deploy has put it
+        /// right since, so it is not among the change's own files.
+        case putRightSince
+    }
+
+    private func frontPageAtAnUndo(of change: AssistChange, in course: Course?) -> FrontPageAtAnUndo {
+        guard let course,
+              let left = frontPagesLeftBehind[
+                  AssistToolRunner.frontPageKey(forSection: change.sectionNumber, in: course)
+              ], left.changesBefore == changeCount - 1 else {
+            return .notOfThisChange
+        }
+        if !theCourseHasForgotten(left, forSection: change.sectionNumber, in: course) {
+            return .stillLeftBehind
+        }
+        // Any class but the one the rule puts there is the teacher's own.
+        if SectionIndexPointer.anotherClassShown(forSection: change.sectionNumber, in: course) != nil {
+            return .notOfThisChange
+        }
+        return .putRightSince
+    }
+
+    /// Once the change is taken back: the front page is forgotten, or goes
+    /// back with it by the rule, as an Undo from the Edit menu has it.
+    private func settleTheFrontPage(
+        _ frontPage: FrontPageAtAnUndo, afterTheUndoOf change: AssistChange, in course: Course
+    ) {
+        switch frontPage {
+        case .notOfThisChange:
+            return
+        case .stillLeftBehind:
+            FrontPageLeftBehind.forget(courseDirectory: course.directoryURL, section: change.sectionNumber)
+        case .putRightSince:
+            _ = SectionIndexPointer.repointIndex(forSection: change.sectionNumber, in: course)
+        }
+        frontPagesLeftBehind[AssistToolRunner.frontPageKey(forSection: change.sectionNumber, in: course)] = nil
     }
 
     /// The window's "redo that" (and "put it back" straight after an Undo):
@@ -3961,8 +4082,8 @@ final class AssistToolRunner {
             let stopped: SaveThatStopped = SaveThatStopped(title: asked.title(noun: .class), row: nil)
             return (AssistToolOutcome.refused(stopped.asSentences), false, nil)
         }
-        history.record(change)
         rememberHowTheFrontPageFollowed(frontPage, forSection: sectionNumber, in: course)
+        history.record(change)
 
         let written: Int = max(0, plan.changeCount - leftAlone.count)
         ActivityTrail.note(

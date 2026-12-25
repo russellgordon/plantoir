@@ -1,0 +1,20 @@
+**Invariant: a front page left refused, by Done or by an assistant, is changed at the section's next preview or deploy, a scheduled one included, with nothing said, and only while it still shows the class it was refused with.**
+
+# #1175, piece F, Mac: the front page is put right later (rulings 227.5, 230.1 and 230.2)
+
+What it does and where is in `documentation/09-mac-app.md` ("A front page a change could not write is put right later"). No word is new and nothing on screen changed, so no design was made.
+
+## Decisions
+
+- **The record's `version` is the number 1**, as in every other record this app writes; it is never read. Read back whatever the spacing, line ends or type of `version`.
+- **Rebuild Preview counts as a preview the teacher asked for**, from the menu and from an assistant. The rebuild that follows a change does not.
+- **A front page that cannot be read is still remembered**, since it tells nothing.
+- **Cancel at Deploy** takes back a hide of which nothing was remembered, so what an earlier change left behind stays remembered (`judged: .takingBack`).
+- **A conversation or window forgets with the course.** Once the course no longer remembers it, being asked again does not move a class the teacher has put back since.
+- **An outside assistant's undo** is not on the Undo list, so its runner counts the changes made before the refused one, and forgets, or takes the front page back, only for that one.
+- `RollOverLastStep` is unchanged: it names the records a rollover sets aside, and the contract does not have this one set aside.
+
+## Set aside
+
+- Undo, then Redo, of the change while the front page is still locked: it is not remembered again.
+- Plantoir quit while the message is up: neither Done nor closed, so nothing is remembered from the menu.

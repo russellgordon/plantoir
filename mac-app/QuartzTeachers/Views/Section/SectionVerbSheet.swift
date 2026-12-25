@@ -1183,7 +1183,7 @@ struct SectionVerbSheet: View {
     /// a front page left behind, or one page another program saved as well.
     private func leaveTheStop() {
         if model.stoppedChange?.closesItsSheet == false {
-            model.letGoOfTheStop()
+            model.leaveTheStop(verbs)
             return
         }
         // Not Now is done by the alert itself: the sheet going is not another.

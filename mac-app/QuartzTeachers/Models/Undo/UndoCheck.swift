@@ -2780,6 +2780,11 @@ nonisolated extension UndoJournal {
         let outcome: UndoOutcome = undoNewest(judged: judged, resolveRoot: resolveRoot, places: places)
         if case .undone(let seq, _, _) = outcome {
             await UndoMaintainers.rederive(stepNumbered: seq, in: self, resolveRoot: resolveRoot)
+            // Nothing is remembered of a hide taken back at Deploy, so what
+            // an earlier change left behind stays remembered (#1175).
+            if judged != .takingBack(seq) {
+                FrontPageLeftBehind.forget(afterTheUndoOf: seq, in: self, resolveRoot: resolveRoot)
+            }
         }
         return outcome
     }

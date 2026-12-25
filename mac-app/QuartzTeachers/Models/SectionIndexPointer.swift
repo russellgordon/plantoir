@@ -480,14 +480,21 @@ enum SectionIndexPointer {
     /// Whether the front page still shows the class `behind` names in place
     /// of the right one. Nothing is written.
     static func lookAgain(at behind: FrontPageStillShows, in course: Course) -> LookedAtAgain {
-        switch asRead(forSection: behind.sectionNumber, in: course) {
+        return lookAgain(atOneShowing: behind.stillShows, forSection: behind.sectionNumber, in: course)
+    }
+
+    /// The same, of one refused while it showed `className`.
+    static func lookAgain(
+        atOneShowing className: String, forSection sectionNumber: Int, in course: Course
+    ) -> LookedAtAgain {
+        switch asRead(forSection: sectionNumber, in: course) {
         case .couldNotBeRead:
             return .couldNotBeRead
         case .nothingToFollow:
             return .noLongerBehind
         case .text(let text):
-            let due: AnotherClassShown? = anotherClassShown(on: text, forSection: behind.sectionNumber, in: course)
-            guard let shown = due?.shown, shown.lowercased() == behind.stillShows.lowercased() else {
+            let due: AnotherClassShown? = anotherClassShown(on: text, forSection: sectionNumber, in: course)
+            guard let shown = due?.shown, shown.lowercased() == className.lowercased() else {
                 return .noLongerBehind
             }
             return .stillBehind

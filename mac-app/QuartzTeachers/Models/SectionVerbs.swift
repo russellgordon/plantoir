@@ -253,6 +253,12 @@ final class SectionVerbs {
         toolRunner.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
     }
 
+    /// Done on the message that the front page could not follow (ruling
+    /// 227.5): the course remembers it, for the next preview or deploy.
+    func leaveTheFrontPageBehind(_ behind: FrontPageStillShows) {
+        toolRunner.leaveTheFrontPageBehind(behind)
+    }
+
     /// A plan the teacher cancelled, or a sheet closed before anything ran.
     func noteCancelled(_ item: SubjectMenuRules.Item, courseCode: String, sectionNumber: Int, counts: String = "") {
         SectionVerbs.noteRan(item, ending: "cancelled at the plan", counts: counts,

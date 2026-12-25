@@ -1755,10 +1755,16 @@ struct SectionDetailView: View {
         // Held through the question, which may change it (#504): a Show on
         // Front Page that wrote the page opens the front page.
         pendingPreviewRequest = PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun)
-        if frontPageQuestionMayBeAsked(), let offer = todaysClassOffer() {
-            previewAlert = .todaysClass(offer)
-            previewAlertIsUp = true
-            return
+        if frontPageQuestionMayBeAsked() {
+            // First, so the question reads the page as it then is (#1175).
+            if FrontPageLeftBehind.putRight(forSection: sectionNumber, in: course) {
+                refreshEditedMarker()
+            }
+            if let offer = todaysClassOffer() {
+                previewAlert = .todaysClass(offer)
+                previewAlertIsUp = true
+                return
+            }
         }
         startPreview(at: PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun))
     }
@@ -2837,6 +2843,10 @@ struct SectionDetailView: View {
                 )
             )
         }
+
+        // A front page an earlier change left behind (#1175): once nothing can
+        // refuse this deploy, and before what to build is decided.
+        FrontPageLeftBehind.putRight(forSection: sectionNumber, in: saved)
 
         let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: saved, sectionNumber: sectionNumber)
 
