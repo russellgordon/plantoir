@@ -64,7 +64,7 @@ public class RealTrailUntouchedUiTests
         var button = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(buttonId)),
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
                      ?? throw new Xunit.Sdk.XunitException($"{what} has no {buttonId}");
-        Assert.True(Retry.WhileFalse(() => button.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{what}: {buttonId} never became available");
         button.AsButton().Invoke();
     }
@@ -105,7 +105,7 @@ public class RealTrailUntouchedUiTests
             _output.WriteLine("result: " + WaitFor(app, "sectionVerbResult", "what Publish did").Name);
             MenuBar.CloseDialog(app);
             Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains($"{code}/1 · the Section menu backed up the course"),
-                                         TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "the server's backup line never reached this run's own trail");
         }
 

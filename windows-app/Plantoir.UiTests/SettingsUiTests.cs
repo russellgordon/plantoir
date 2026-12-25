@@ -31,7 +31,7 @@ public class SettingsUiTests
         if (item.Patterns.SelectionItem.IsSupported) item.Patterns.SelectionItem.Pattern.Select();
         else item.Patterns.Invoke.Pattern.Invoke();
         Assert.True(Retry.WhileFalse(() => item.Patterns.SelectionItem.Pattern.IsSelected.Value,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{itemId} never became the chosen section");
     }
 
@@ -69,17 +69,17 @@ public class SettingsUiTests
 
         Field(settings).Patterns.Value.Pattern.SetValue(AnId);
         Assert.True(Retry.WhileFalse(() => Field(settings).Patterns.Value.Pattern.Value.ValueOrDefault == AnId,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "the box never took the Account ID");
 
         // Moving to another section is leaving the field: the ID is stored, and the line written, then.
         ChooseSection(settings, "settingsAssistant");
         Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "the Account ID typed in Settings never reached this run's settings.json");
         const string line = "Settings ▸ Deploying — the Cloudflare Account ID was changed";
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Split('\n').Any(entry => entry.TrimEnd('\r').EndsWith(line)),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"the trail never said \"{line}\"");
         Assert.DoesNotContain(AnId, MenuBar.Trail(app));
 
@@ -88,7 +88,7 @@ public class SettingsUiTests
         {
             try { return app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("settingsWindow")) is null; }
             catch { return false; }
-        }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result, "the Settings window would not close");
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result, "the Settings window would not close");
 
         app.SelectCourse(Code);
         Assert.Equal(DeployAccountWording.RowNotSetUp, app.Find("cloudflareAccountValue", "the course's Account row").Name);
@@ -108,7 +108,7 @@ public class SettingsUiTests
         DeployPicker.AssertChosen(app, PublishingDestinations.NewCourseDefault);
 
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Create was held back for an Account ID");
         Assert.Equal(PublishingDestinations.CloudflareSizeNote, app.Find("cloudflareSizeNote", "the 25 MB note").Name);
         app.AssertAbsent("cloudflareAccountValue", "an account in the new-course window");
@@ -128,16 +128,16 @@ public class SettingsUiTests
         string path = Path.Combine(app.WorkspacePath, "courses", CourseFixtures.NeverAsked, "course_config.json");
         app.SelectCourse(CourseFixtures.NeverAsked);
         DeployPicker.Choose(app, "cloudflare_pages");   // no ID on this PC: written all the same
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("changed: deploy_target"), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("changed: deploy_target"), DrivenApp.LongEnough).Result,
                     "moving to Cloudflare Pages was not written");
         string written = File.ReadAllText(path);
 
         app.Find("cloudflareAccountOpenSettings", "Open Settings…").AsButton().Invoke();
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
         Field(settings).Patterns.Value.Pattern.SetValue(AnId);
-        Assert.True(Retry.WhileFalse(() => Field(settings).Patterns.Value.Pattern.Value.ValueOrDefault == AnId, TimeSpan.FromSeconds(10)).Result, "the box never took the Account ID");
+        Assert.True(Retry.WhileFalse(() => Field(settings).Patterns.Value.Pattern.Value.ValueOrDefault == AnId, DrivenApp.LongEnough).Result, "the box never took the Account ID");
         ChooseSection(settings, "settingsAssistant");   // leaving the field is what stores it (#899 Win-33)
-        Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId), TimeSpan.FromSeconds(10)).Result, "the ID was never saved");
+        Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId), DrivenApp.LongEnough).Result, "the ID was never saved");
         Assert.Equal(DeployAccountWording.RowNotSetUp, app.Find("cloudflareAccountValue", "the course's Account row").Name);
         settings.AsWindow().Close();
         Assert.Equal(written, File.ReadAllText(path));
@@ -161,10 +161,10 @@ public class PlantoirHelpUiTests
 
         string opened = Path.Combine(app.StateDirectory, "links-opened.txt");
         Assert.True(Retry.WhileFalse(() => File.Exists(opened) && File.ReadAllText(opened).Contains(PlantoirHelp.SupportPage),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Plantoir Help opened no page (links-opened.txt never named the support page)");
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(PlantoirHelp.TrailLine),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"the trail never said \"{PlantoirHelp.TrailLine}\"");
     }
 
@@ -178,7 +178,7 @@ public class PlantoirHelpUiTests
 
         string opened = Path.Combine(app.StateDirectory, "links-opened.txt");
         Assert.True(Retry.WhileFalse(() => File.Exists(opened) && File.ReadAllText(opened).Contains("https://plantoir.app/help/publish-and-deploy.html"),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Publishing and Deploying opened no page (links-opened.txt never named Help's page)");
         Assert.Single(File.ReadAllLines(opened), line => line.Trim().Length > 0);
         Assert.Null(app.OpenDialog());

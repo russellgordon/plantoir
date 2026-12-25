@@ -115,7 +115,7 @@ public class PlaceholderFieldNamesUiTests
 
         Keyboard.Type("2026-09-08");
         Assert.True(Retry.WhileFalse(() => box.Patterns.Value.Pattern.Value.Value == "2026-09-08",
-                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result,
                     "what was typed did not reach the dates box");
         Keyboard.Type(VirtualKeyShort.TAB);
         Assert.True(FocusArrivesAt(app, id => id == "sectionScheduleSourceField"),
@@ -129,7 +129,7 @@ public class PlaceholderFieldNamesUiTests
         {
             try { return app.Window.Automation.FocusedElement()?.ControlType == ControlType.RadioButton; }
             catch { return false; }
-        }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result,
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result,
                     $"Shift-Tab from the dates box went to '{Focused(app)}', not to the route picker");
         Assert.Equal("2026-09-08", box.Patterns.Value.Pattern.Value.Value);
         MenuBar.CloseDialog(app);
@@ -166,7 +166,7 @@ public class PlaceholderFieldNamesUiTests
         {
             try { return app.Window.Automation.FocusedElement()?.ControlType == ControlType.RadioButton; }
             catch { return false; }
-        }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result,
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result,
                     $"focus sent to the route picker went to '{Focused(app)}'");
         cancel.Focus();
         Assert.True(FocusArrivesAt(app, id => id == "CloseButton"), $"focus sent to Cancel went to '{Focused(app)}'");
@@ -206,7 +206,7 @@ public class PlaceholderFieldNamesUiTests
             // an event, not on a time.
             Keyboard.Type("9");
             Assert.True(Retry.WhileFalse(() => box.Patterns.Value.Pattern.Value.Value == "9",
-                                         TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result,
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result,
                         $"opened from the keyboard (open {open}), a key typed in the dates box did not reach it; the focus is on '{Focused(app)}'");
             Assert.True(Focused(app) == "sectionScheduleTypedField",
                         $"opened from the keyboard (open {open}), the focus left the dates box for '{Focused(app)}'");
@@ -220,7 +220,7 @@ public class PlaceholderFieldNamesUiTests
         var top = app.Window.FindFirstDescendant(cf => cf.ByName("Classes").And(cf.ByControlType(ControlType.MenuItem)))
                   ?? throw new Xunit.Sdk.XunitException("the menu bar has no Classes menu");
         top.Patterns.ExpandCollapse.Pattern.Expand();
-        Assert.True(Retry.WhileFalse(() => Focused(app).StartsWith("classes"), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result,
+        Assert.True(Retry.WhileFalse(() => Focused(app).StartsWith("classes"), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result,
                     $"the Classes menu opened with the focus on '{Focused(app)}'");
         // Down at most once per item the menu holds: past that it has wrapped.
         int items = app.Desktop.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem)).Length;
@@ -250,7 +250,7 @@ public class PlaceholderFieldNamesUiTests
         // so this fails there too (measured, must-fail 3): a bound on the
         // text's rectangle passed either way and was taken out.
         Assert.True(Retry.WhileFalse(() => longTitle.Properties.HelpText.ValueOrDefault == LongCode,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"the cut-short code's text carries \"{longTitle.Properties.HelpText.ValueOrDefault}\", not the whole code");
         Assert.Equal(LongCode, NameOf(app.Find($"sidebar-{LongCode}", "the long code's row")));
 

@@ -55,7 +55,7 @@ public class ImportForReferenceUiTests
         var sheet = DrivenApp.TextsUnder(app.OpenDialog()!);
         Assert.Contains(wording["explanation"]!.ToString(), sheet);
         Assert.Contains(wording["builtWebsitesAreNotCopied"]!.ToString(), sheet);
-        Assert.True(Retry.WhileFalse(() => import.IsEnabled, TimeSpan.FromSeconds(5)).Result, "Import was not offered for a ticked course");
+        Assert.True(Retry.WhileFalse(() => import.IsEnabled, DrivenApp.LongEnough).Result, "Import was not offered for a ticked course");
         import.AsButton().Invoke();
 
         // The done screen, in the contract's words.
@@ -73,10 +73,10 @@ public class ImportForReferenceUiTests
 
         // The sidebar: Reference Courses › 2025–26 › the course, with its section.
         string folder = $"{Code}-2025";   // importing.folderNameProduced, for the year its pages were changed in
-        Assert.NotNull(app.FindOrNull("referenceGroup", TimeSpan.FromSeconds(10)));
-        Assert.NotNull(app.FindOrNull("referenceYear-2025", TimeSpan.FromSeconds(10)));
-        Assert.NotNull(app.FindOrNull("sidebar-" + folder, TimeSpan.FromSeconds(10)));
-        Assert.NotNull(app.FindOrNull($"sidebar-{folder}-section1", TimeSpan.FromSeconds(10)));
+        Assert.NotNull(app.FindOrNull("referenceGroup", DrivenApp.LongEnough));
+        Assert.NotNull(app.FindOrNull("referenceYear-2025", DrivenApp.LongEnough));
+        Assert.NotNull(app.FindOrNull("sidebar-" + folder, DrivenApp.LongEnough));
+        Assert.NotNull(app.FindOrNull($"sidebar-{folder}-section1", DrivenApp.LongEnough));
 
         // On disk: marked and filed, its page there and locked, the old build left behind.
         string copied = Path.Combine(app.WorkspacePath, "courses", folder);
@@ -156,17 +156,17 @@ public class ImportForReferenceUiTests
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is { } d && DrivenApp.TextsUnder(d).Contains(where),
                                      TimeSpan.FromSeconds(120), TimeSpan.FromMilliseconds(500)).Result, "the import never finished");
         app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
-        Assert.NotNull(app.FindOrNull("referenceGroup", TimeSpan.FromSeconds(10)));
+        Assert.NotNull(app.FindOrNull("referenceGroup", DrivenApp.LongEnough));
         Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", code)), "the live course is gone");
     }
 
     private static void ExpectRefusal(DrivenApp app, string sentence)
     {
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is { } d && DrivenApp.TextsUnder(d).Contains(sentence),
-                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result,
                     $"the import never refused with \"{sentence}\"; the dialog said: "
                     + (app.OpenDialog() is { } d ? string.Join(" | ", DrivenApp.TextsUnder(d)) : "<no dialog>"));
         app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(5)).Result, "the refusal would not close");
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result, "the refusal would not close");
     }
 }

@@ -92,7 +92,7 @@ internal static class MenuBar
     {
         var dialog = app.OpenDialog() ?? throw new Xunit.Sdk.XunitException("there was no dialog to close");
         dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10)).Result, "the dialog would not close");
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result, "the dialog would not close");
     }
 }
 
@@ -178,7 +178,7 @@ public class MenuGreysUnderADialogUiTests
         int before = Arrivals(app).Count;
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_D);
         Assert.True(Retry.WhileFalse(() => Arrivals(app).Skip(before).Contains("Ctrl+Shift+D passed"),
-                                     TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"Ctrl+Shift+D, pressed with no dialog up, never reached Section > Deploy… Recorded: {string.Join(", ", Arrivals(app))}");
         var refusal = MenuBar.Dialog(app, "Ctrl+Shift+D");
         string refusalTitle = refusal.Name;
@@ -225,7 +225,7 @@ public class OpenRecentUiTests
         // Open the second folder the ordinary way.
         EndToEnd.PressMenuBarItem(app, "File", "fileOpenWorkingFolder");
         EndToEnd.ChooseInFolderPicker(app, second);
-        Assert.NotNull(app.FindOrNull("sidebar-RECENTB", TimeSpan.FromSeconds(20)));
+        Assert.NotNull(app.FindOrNull("sidebar-RECENTB", DrivenApp.LongEnough));
 
         // Open Recent lists it first, then the folder the window started on.
         var file = MenuBar.Open(app, "File", "fileOpenWorkingFolder");
@@ -239,7 +239,7 @@ public class OpenRecentUiTests
 
         // Choosing the older one switches the window back to it.
         DrivenApp.PressMenuItem(then);
-        Assert.NotNull(app.FindOrNull("sidebar-ICS3U", TimeSpan.FromSeconds(20)));
+        Assert.NotNull(app.FindOrNull("sidebar-ICS3U", DrivenApp.LongEnough));
         Assert.Contains("from File ▸ Open Recent", MenuBar.Trail(app));
 
         // A folder that has gone: it says why, and the window keeps its folder.
@@ -254,7 +254,7 @@ public class OpenRecentUiTests
         Assert.Equal(wording["title"]!.ToString().Replace("{folder}", "RecentB"), dialog.Name);
         Assert.Contains(wording["gone"]!.ToString(), DrivenApp.TextsUnder(dialog));
         MenuBar.CloseDialog(app);
-        Assert.NotNull(app.FindOrNull("sidebar-ICS3U", TimeSpan.FromSeconds(5)));
+        Assert.NotNull(app.FindOrNull("sidebar-ICS3U", DrivenApp.LongEnough));
         Assert.Contains("working folder not reopened (gone) — a folder chosen from Open Recent", MenuBar.Trail(app));
 
         // Clear Menu.
@@ -264,7 +264,7 @@ public class OpenRecentUiTests
                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result!;
         DrivenApp.PressMenuItem(clear);
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("recent working folders cleared — 2 folders"),
-                                     TimeSpan.FromSeconds(5)).Result, "Clear Menu wrote no line on the trail");
+                                     DrivenApp.LongEnough).Result, "Clear Menu wrote no line on the trail");
         file = MenuBar.Open(app, "File", "fileOpenWorkingFolder");
         file["fileOpenRecent"].Patterns.ExpandCollapse.Pattern.Expand();
         Thread.Sleep(500);
@@ -477,7 +477,7 @@ public class SectionAndClassesUiTests
         var dates = MenuBar.Dialog(app, "Meetings > Meeting Dates…");
         string purpose = Plantoir.Core.Assist.AssistWording.ClassDatesPurposeForAMeeting();
         Assert.True(Retry.WhileFalse(() => dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Properties.Name.ValueOrDefault == purpose),
-                                     TimeSpan.FromSeconds(10)).Result,
+                                     DrivenApp.LongEnough).Result,
                     "the Meeting Dates dialog does not show its purpose line in the club's noun: " +
                     string.Join(" | ", dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(text => text.Properties.Name.ValueOrDefault ?? "")));
         if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is { Length: > 0 } captures)

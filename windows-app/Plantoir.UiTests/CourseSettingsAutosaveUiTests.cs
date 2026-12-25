@@ -755,7 +755,7 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
                         .Any(top => top.Properties.NativeWindowHandle.ValueOrDefault != first
                                     && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code)) is not null),
-                    TimeSpan.FromSeconds(30), ignoreException: true).Result, "File > New Window opened no second window");
+                    DrivenApp.LongEnough, ignoreException: true).Result, "File > New Window opened no second window");
         app.BringToFront();
         ShowTheCourse(app);
         TypeInTwoSteps(app, typed.Box, "a", "b");

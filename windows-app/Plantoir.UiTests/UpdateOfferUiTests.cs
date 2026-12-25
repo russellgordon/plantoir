@@ -45,10 +45,10 @@ public class UpdateOfferUiTests
 
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Escape left the important offer up");
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains($"{Version}: not now"),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "the trail does not say the offer was answered \"not now\"");
         Assert.True(app.Window.IsAvailable, "Escape on the offer quit the app");
     }

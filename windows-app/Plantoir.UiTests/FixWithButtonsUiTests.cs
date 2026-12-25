@@ -78,7 +78,7 @@ public class FixWithButtonsUiTests
             // A course kept for reference: the tab, and no button at all.
             app.SelectSection(Reference, 1);
             OpenTheProblemsTab(app);
-            Assert.NotNull(app.FindOrNull("problemsTable", TimeSpan.FromSeconds(10)));
+            Assert.NotNull(app.FindOrNull("problemsTable", DrivenApp.LongEnough));
             Thread.Sleep(1500);
             Assert.False(Showing(app, "fixWithClaudeButton"), "no Fix with Claude on a course kept for reference");
             Assert.False(Showing(app, "fixWithCodexButton"), "no Fix with Codex on a course kept for reference");
@@ -116,7 +116,7 @@ public class FixWithButtonsUiTests
                 var box = app.Find($"problemTick-pageSettingsUnreadable|Unit 1/Lesson {lesson}", "a tick").AsCheckBox();
                 if (box.IsChecked == true) box.Toggle();
             }
-            Assert.True(Retry.WhileFalse(() => !Wait(app, "fixWithClaudeButton").IsEnabled, TimeSpan.FromSeconds(5)).Result,
+            Assert.True(Retry.WhileFalse(() => !Wait(app, "fixWithClaudeButton").IsEnabled, DrivenApp.LongEnough).Result,
                         "with nothing ticked the buttons cannot be pressed; ticks: " + string.Join(", ", new[] { 1, 2 }.Select(lesson =>
                             app.Find($"problemTick-pageSettingsUnreadable|Unit 1/Lesson {lesson}", "a tick").AsCheckBox().IsChecked)));
             Assert.Equal(FixWithAssistant.NotEnabledHelp, Wait(app, "fixWithClaudeButton").HelpText);
@@ -126,7 +126,7 @@ public class FixWithButtonsUiTests
             // Tick both again and press each door.
             app.Find("problemTick-pageSettingsUnreadable|Unit 1/Lesson 1", "the first tick").AsCheckBox().Toggle();
             app.Find("problemTick-pageSettingsUnreadable|Unit 1/Lesson 2", "the second tick").AsCheckBox().Toggle();
-            Assert.True(Retry.WhileFalse(() => Wait(app, "fixWithClaudeButton").IsEnabled, TimeSpan.FromSeconds(5)).Result);
+            Assert.True(Retry.WhileFalse(() => Wait(app, "fixWithClaudeButton").IsEnabled, DrivenApp.LongEnough).Result);
 
             var record = SectionProblemsRecord.Parse(recordJson)!;
             string expected = FixWithAssistant.GreetingFor(record.Rows, Code, HostileName, 1, "preview")!.Text;
@@ -197,13 +197,13 @@ public class FixWithButtonsUiTests
         app.SelectSection(Code, 1);
         OpenTheProblemsTab(app);
         var codex = Wait(app, "fixWithCodexButton");
-        Assert.True(Retry.WhileFalse(() => Showing(app, "fixWithCodexButton"), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => Showing(app, "fixWithCodexButton"), DrivenApp.LongEnough).Result,
                     "Fix with Codex… is drawn when Codex is missing, never hidden");
         Assert.Equal(FixWithAssistant.CodexButtonTitle, codex.Name);
         foreach (int lesson in new[] { 1, 2 })
             Assert.True(app.Find($"problemTick-pageSettingsUnreadable|Unit 1/Lesson {lesson}", "a tick").AsCheckBox().IsChecked == true,
                         "every row starts ticked, so only the missing assistant can dim the button");
-        Assert.True(Retry.WhileFalse(() => !Wait(app, "fixWithCodexButton").IsEnabled, TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => !Wait(app, "fixWithCodexButton").IsEnabled, DrivenApp.LongEnough).Result,
                     "Fix with Codex… cannot be pressed without Codex");
         Assert.Equal(FixWithAssistant.NotInstalledHelp, Wait(app, "fixWithCodexButton").HelpText);
 
@@ -359,7 +359,7 @@ public class FixWithButtonsUiTests
 
     private static void OpenTheProblemsTab(DrivenApp app)
     {
-        Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabProblems"), TimeSpan.FromSeconds(15)).Result, "the tab bar shows");
+        Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabProblems"), DrivenApp.LongEnough).Result, "the tab bar shows");
         app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
     }
 
@@ -375,7 +375,7 @@ public class FixWithButtonsUiTests
     /// <summary>What the stub wrote, once it has: its working folder first, then each argument.</summary>
     internal static List<string> Arrived(string output)
     {
-        Assert.True(Retry.WhileFalse(() => File.Exists(output), TimeSpan.FromSeconds(20)).Result, "the door started nothing");
+        Assert.True(Retry.WhileFalse(() => File.Exists(output), DrivenApp.LongEnough).Result, "the door started nothing");
         string[] lines = Array.Empty<string>();
         Retry.WhileFalse(() =>
         {

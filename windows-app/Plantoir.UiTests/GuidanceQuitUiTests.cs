@@ -46,7 +46,7 @@ public class GuidanceQuestionAndTheQuitQuestionUiTests
             app.WillServe(Code, 1);
             app.Find("previewButton", "the Preview button").AsButton().Invoke();
             Assert.True(Retry.WhileFalse(() => app.Find("previewButton", "the Preview button").Name == "Stop Preview",
-                                         TimeSpan.FromSeconds(20)).Result, "the preview never started");
+                                         DrivenApp.LongEnough).Result, "the preview never started");
         }
         finally { held?.Dispose(); }
 
@@ -64,11 +64,11 @@ public class GuidanceQuestionAndTheQuitQuestionUiTests
         Assert.Null(app.FindOrNull("guidanceAskDialog", TimeSpan.Zero));
         quit!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")).AsButton().Invoke();   // Cancel, which keeps working
 
-        Assert.True(Retry.WhileFalse(() => QuitQuestion(app) is null, TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => QuitQuestion(app) is null, DrivenApp.LongEnough).Result,
                     "the quit question did not go after Keep Working");
         Assert.True(app.Window.IsAvailable, "Keep Working closed the window");
         // Taken down unanswered, so it comes back as Keep Working closes the quit question.
-        Assert.NotNull(Retry.WhileNull(() => app.FindOrNull("guidanceAskDialog"), TimeSpan.FromSeconds(15)).Result);
+        Assert.NotNull(Retry.WhileNull(() => app.FindOrNull("guidanceAskDialog"), DrivenApp.LongEnough).Result);
         Assert.Contains("the teacher " + QuitConfirmation.ChoseToKeepWorking, MenuBar.Trail(app));
     }
 

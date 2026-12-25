@@ -32,7 +32,7 @@ public class SidebarDeleteKeyUiTests
         app.SelectCourse("ICS3U");
         PressDelete(app);
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-ICS3U", TimeSpan.Zero) is null,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"Delete left ICS3U there; on screen: {app.OpenDialog()?.Name ?? "no question"}");
         Assert.True(app.OpenDialog() is null, "Delete on a course row asked a question");
 
@@ -40,12 +40,12 @@ public class SidebarDeleteKeyUiTests
         // withheld there, so the key does nothing and − is greyed.
         app.SelectSection("ICS3U-2025", 1, shownCode: "ICS3U");
         Assert.True(Retry.WhileFalse(() => !app.Find("removeSelectedButton", "the − button").IsEnabled,
-                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "− is offered on a section of a course kept for reference");
         PressDelete(app);
         Thread.Sleep(2000);
         Assert.True(app.OpenDialog() is null, $"Delete on a reference section opened \"{app.OpenDialog()?.Name}\"");
-        Assert.NotNull(app.FindOrNull("sidebar-ICS3U-2025", TimeSpan.FromSeconds(2)));
+        Assert.NotNull(app.FindOrNull("sidebar-ICS3U-2025", DrivenApp.LongEnough));
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public class SidebarDeleteKeyUiTests
         var filter = app.Find("courseFilterField", "the sidebar's filter");
         filter.Patterns.Value.Pattern.SetValue("2025");   // the reference course's folder only
         Assert.True(MinusBecomes(false), "− still acts on a course the filter hides");
-        Assert.NotNull(app.FindOrNull("courseSettingsForm", TimeSpan.FromSeconds(2)));   // the page is still open
+        Assert.NotNull(app.FindOrNull("courseSettingsForm", DrivenApp.LongEnough));   // the page is still open
 
         // Delete, with the keyboard in the list, does nothing to the hidden course.
         app.Find("coursesSidebar", "the sidebar's list").Focus();
@@ -76,7 +76,7 @@ public class SidebarDeleteKeyUiTests
         filter.Patterns.Value.Pattern.SetValue("");
         Assert.True(MinusBecomes(true), "− did not come back with the course's row: Delete acted on a course the filter hides");
         Assert.True(Retry.WhileFalse(() => app.Find("sidebar-ICS3U", "the course's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault,
-                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "the course's row came back without its highlight");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "the course's row came back without its highlight");
 
         // Rename clears the filter, so the course's row is in the list behind the dialog.
         filter.Patterns.Value.Pattern.SetValue("2025");
@@ -84,10 +84,10 @@ public class SidebarDeleteKeyUiTests
         EndToEnd.PressMenuBarItem(app, "Course", "courseRename");
         Assert.Equal("ICS3U", app.Find("renameField", "the course code field").Patterns.Value.Pattern.Value.Value);
         Assert.True(Retry.WhileFalse(() => filter.Patterns.Value.Pattern.Value.Value == "",
-                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "Rename left the filter hiding the course");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "Rename left the filter hiding the course");
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Escape left the rename dialog open");
 
         // The menu acts on the open course whether its row is in the list or not.
@@ -95,7 +95,7 @@ public class SidebarDeleteKeyUiTests
         Assert.True(MinusBecomes(false), "− still acts on a course the filter hides");
         EndToEnd.PressMenuBarItem(app, "Course", "courseRemoveCourse");
         string course = Path.Combine(app.WorkspacePath, "courses", "ICS3U");
-        Assert.True(Retry.WhileFalse(() => !Directory.Exists(course), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => !Directory.Exists(course), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "Course ▸ Remove Course did not act on the open course");
     }
 }

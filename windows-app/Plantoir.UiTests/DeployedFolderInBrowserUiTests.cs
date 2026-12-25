@@ -64,10 +64,10 @@ public class DeployedFolderInBrowserUiTests
             Directory.CreateDirectory(Path.Combine(deployed, "section1"));
             File.WriteAllText(Path.Combine(deployed, "section1", "index.html"), "<html><body>Deployed</body></html>");
             var section = MenuBar.Open(app, "Section", "sectionOpenInBrowser");
-            Assert.True(Retry.WhileFalse(() => section["sectionOpenInBrowser"].IsEnabled, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result,
+            Assert.True(Retry.WhileFalse(() => section["sectionOpenInBrowser"].IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "Section > Open in Browser stayed dimmed in a menu opened without the pointer, with the deployed folder there");
             MenuBar.Close();
-            Assert.True(Retry.WhileFalse(() => button.IsEnabled, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result,
+            Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "the toolbar's Open in Browser did not follow the menu's read");
 
             Directory.Delete(deployed, recursive: true);
@@ -78,11 +78,11 @@ public class DeployedFolderInBrowserUiTests
             string why = Plantoir.Core.Models.DeployedFolderWording.FolderNotFound;
             // The dialog's content is drawn after the dialog itself: waited for on UI Automation, as every element here is.
             Assert.True(Retry.WhileFalse(() => dialog.FindAllDescendants().Any(element => element.Properties.Name.ValueOrDefault == why),
-                                         TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "the could-not-open dialog did not give the greyed reason: " +
                         string.Join(" | ", dialog.FindAllDescendants().Select(element => element.Properties.Name.ValueOrDefault ?? "")));
             MenuBar.CloseDialog(app);
-            Assert.True(Retry.WhileFalse(() => !button.IsEnabled, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result,
+            Assert.True(Retry.WhileFalse(() => !button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "Open in Browser stayed live after a press found the folder gone");
         }
         finally { try { Directory.Delete(deployed, recursive: true); } catch { } }
@@ -102,7 +102,7 @@ public class DeployedFolderInBrowserUiTests
             app.SelectSection(Code, 1);
 
             var button = app.Find("openInBrowserButton", "Open in Browser");
-            Assert.True(Retry.WhileFalse(() => button.IsEnabled, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result,
+            Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "Open in Browser stayed dimmed for a section deployed to a folder");
             // Named as the Mac labels it, the sentence its help text (lane B review, low 7).
             Assert.Equal(Plantoir.Core.Models.DeployedFolderWording.MenuItem, button.Name);
@@ -129,7 +129,7 @@ public class DeployedFolderInBrowserUiTests
             MenuBar.Close();
             EndToEnd.PressMenuBarItem(app, "Section", "sectionStopShowingDeployedFolder");
             Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("deployedFolderNoticeButton")) is null,
-                                         TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result,
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "the notice stayed after Stop");
             using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) })
                 Assert.ThrowsAny<Exception>(() => http.GetStringAsync(address).GetAwaiter().GetResult());

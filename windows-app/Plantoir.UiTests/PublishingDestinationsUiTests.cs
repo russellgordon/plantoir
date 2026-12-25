@@ -25,7 +25,7 @@ internal static class DeployPicker
     public static void AssertChosen(DrivenApp app, string type) =>
         Assert.True(Retry.WhileFalse(() => app.Find("deployTargetPicker", "Deploy to").AsComboBox().SelectedItem?.Name
                                            == app.Find("deployTargetPicker", "Deploy to").AsComboBox().Items[IndexOf(type)].Name,
-                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"the picker did not have {type} chosen");
 }
 
@@ -93,7 +93,7 @@ public class PublishingDestinationsUiTests
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
         var deploying = settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsDeploying"))!;
         Assert.True(Retry.WhileFalse(() => deploying.Patterns.SelectionItem.Pattern.IsSelected.Value,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Open Settings… did not open on Deploying");
         Assert.Null(app.OpenDialog());
         settings.AsWindow().Close();
@@ -110,7 +110,7 @@ public class PublishingDestinationsUiTests
         using var app = new DrivenApp(ThreeCourses);
         app.SelectSection(NoFolderCode, 1);
         var deploy = app.Find("deployButton", "the Deploy button");
-        Assert.True(Retry.WhileFalse(() => !deploy.IsEnabled, TimeSpan.FromSeconds(10)).Result, "Deploy is offered with no folder chosen");
+        Assert.True(Retry.WhileFalse(() => !deploy.IsEnabled, DrivenApp.LongEnough).Result, "Deploy is offered with no folder chosen");
         Assert.Equal(CourseSettingsWording.DeployFolderGone, deploy.HelpText);
         Assert.DoesNotContain("deploy refused: ", MenuBar.Trail(app));
     }

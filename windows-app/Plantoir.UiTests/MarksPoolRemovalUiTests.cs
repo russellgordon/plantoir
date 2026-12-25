@@ -143,10 +143,10 @@ public class MarksPoolRemovalUiTests
         // One Undo takes all of it back, and Redo makes it again.
         string removed = File.ReadAllText(configPath);
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
-        Assert.True(Retry.WhileFalse(() => Holds(configPath, opened), TimeSpan.FromSeconds(15)).Result, "Undo did not give the file back: " + File.ReadAllText(configPath));
+        Assert.True(Retry.WhileFalse(() => Holds(configPath, opened), DrivenApp.LongEnough).Result, "Undo did not give the file back: " + File.ReadAllText(configPath));
         app.Find("row:Shared folders (all sections):Tasks", "Tasks, back in the list");
         EndToEnd.PressMenuBarItem(app, "Edit", "editRedo");
-        Assert.True(Retry.WhileFalse(() => Holds(configPath, removed), TimeSpan.FromSeconds(15)).Result, "Redo did not take the folder off again");
+        Assert.True(Retry.WhileFalse(() => Holds(configPath, removed), DrivenApp.LongEnough).Result, "Redo did not take the folder off again");
         app.AssertAbsent("row:Shared folders (all sections):Tasks", "Tasks after Redo", TimeSpan.FromSeconds(10));
     }
 
@@ -181,11 +181,11 @@ public class MarksPoolRemovalUiTests
         Assert.False(app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled);
 
         app.Find(tick("Concepts"), "the tick of Concepts").AsCheckBox().Toggle();
-        Assert.True(Retry.WhileFalse(() => app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled, TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled, DrivenApp.LongEnough).Result,
                     "a second folder ticked did not free the first");
-        Assert.True(Retry.WhileFalse(() => RemoveIsLive("Tasks"), TimeSpan.FromSeconds(10)).Result, "− stayed greyed for Tasks");
+        Assert.True(Retry.WhileFalse(() => RemoveIsLive("Tasks"), DrivenApp.LongEnough).Result, "− stayed greyed for Tasks");
         app.Find(tick("Concepts"), "the tick of Concepts").AsCheckBox().Toggle();
-        Assert.True(Retry.WhileFalse(() => !app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled, TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => !app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled, DrivenApp.LongEnough).Result,
                     "the one left was not greyed again");
     }
 
@@ -208,7 +208,7 @@ public class MarksPoolRemovalUiTests
         }));
         app.SelectCourse(Code);
         AutomationElement Row(string name) => app.ShowInCourseSettings($"row:{list}:{name}", name);
-        void MenuCloses(string id) => Assert.True(Retry.WhileFalse(() => app.FindOrNull(id, TimeSpan.Zero) is null, TimeSpan.FromSeconds(10)).Result, "the menu stayed open");
+        void MenuCloses(string id) => Assert.True(Retry.WhileFalse(() => app.FindOrNull(id, TimeSpan.Zero) is null, DrivenApp.LongEnough).Result, "the menu stayed open");
 
         AutomationElement concepts = Row("Concepts");
         app.BringToFront();
@@ -236,11 +236,11 @@ public class MarksPoolRemovalUiTests
             try { return JsonNode.Parse(File.ReadAllText(configPath))!["shared_folders"]!.ToJsonString(); }
             catch (Exception error) when (error is IOException or System.Text.Json.JsonException) { return "not readable now"; }
         }
-        Assert.True(Retry.WhileFalse(() => Listed() == """["Tasks","Thinking Tasks"]""", TimeSpan.FromSeconds(15)).Result, "after Remove the file lists " + Listed());
+        Assert.True(Retry.WhileFalse(() => Listed() == """["Tasks","Thinking Tasks"]""", DrivenApp.LongEnough).Result, "after Remove the file lists " + Listed());
         // The keyboard stays in the table, on a row that is still there,
         // looked at once the change is written: the form has been drawn again by then.
         Assert.True(Retry.WhileFalse(() => app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault is { } at && at.StartsWith("row:" + list + ":", StringComparison.Ordinal),
-                                     TimeSpan.FromSeconds(10)).Result, "after Remove the keyboard is on no row of the table");
+                                     DrivenApp.LongEnough).Result, "after Remove the keyboard is on no row of the table");
     }
 
     /// <summary>The same settings, however Undo spells the lines it puts back; false while a write holds the file.</summary>

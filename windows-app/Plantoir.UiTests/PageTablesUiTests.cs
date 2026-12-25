@@ -109,7 +109,7 @@ public class PageTablesUiTests
         var fold = WaitFor(app, $"sectionVerbGroupRow-{key}", $"the row of {key}").Patterns.ExpandCollapse.Pattern;
         if (fold.ExpandCollapseState.Value != FlaUI.Core.Definitions.ExpandCollapseState.Expanded) fold.Expand();
         Assert.True(Retry.WhileFalse(() => fold.ExpandCollapseState.Value == FlaUI.Core.Definitions.ExpandCollapseState.Expanded,
-                                     TimeSpan.FromSeconds(5)).Result, $"{key} did not open");
+                                     DrivenApp.LongEnough).Result, $"{key} did not open");
     }
 
     private static bool Ticked(DrivenApp app, int index) => WaitFor(app, $"sectionVerbPage{index}", $"box {index}").AsCheckBox().IsChecked == true;
@@ -243,7 +243,7 @@ public class PageTablesUiTests
                               $"chrome {continueButton.Bottom + 24 - (t.Top - 24) - before} (PickerChrome {PageTableLayout.PickerChrome}); " +
                               $"window {app.Window.BoundingRectangle.Width}x{app.Window.BoundingRectangle.Height}; table width {table.BoundingRectangle.Width}");
         // Four pages, under Unit 1 and Concepts.
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 6, TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 6, DrivenApp.LongEnough).Result,
                     "the picker does not show the four pages offered and their two groups");
 
         var find = WaitFor(app, "sectionVerbFind", "Find a page");
@@ -259,7 +259,7 @@ public class PageTablesUiTests
         Picture(app, "picker-searched");
         // The search cleared: every row back, none ticked, the height unmoved.
         find.AsTextBox().Text = "";
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 6, TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 6, DrivenApp.LongEnough).Result,
                     "clearing the search did not bring the six rows back");
         Assert.False(Enumerable.Range(0, 4).Any(i => Ticked(app, i)), "Space typed in Find a Page ticked a page");
         Assert.Equal(before, table.BoundingRectangle.Height);
@@ -295,7 +295,7 @@ public class PageTablesUiTests
         SelectAndFocus(app, "sectionVerbPageRow0");
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result,
                     "Escape with a row selected did not cancel the picker");
     }
 
@@ -322,7 +322,7 @@ public class PageTablesUiTests
         Assert.Equal(AssistWording.MenuPlanShowAlready(Seen, publishing: true), fold.Name);
         Assert.Equal(FlaUI.Core.Definitions.ControlType.CheckBox, fold.ControlType);
         Assert.Equal(FlaUI.Core.Definitions.ToggleState.Off, fold.Patterns.Toggle.Pattern.ToggleState.Value);
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 1, TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 1, DrivenApp.LongEnough).Result,
                     $"closed, the table draws {table.FindAllChildren().Length} rows, not the one to read");
         var tableBefore = table.BoundingRectangle;
         var publish = MenuBar.Dialog(app, "the plan").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!;
@@ -339,7 +339,7 @@ public class PageTablesUiTests
         Assert.True(foldLine <= PlanTableLayout.FoldHeight,
                     $"the checkbox and its gap take {foldLine} epx; PlanTableLayout.FoldHeight reserves {PlanTableLayout.FoldHeight}");
         fold.AsCheckBox().Click();
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 1 + Seen, TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 1 + Seen, DrivenApp.LongEnough).Result,
                     $"open, the table draws {table.FindAllChildren().Length} rows, not {1 + Seen}");
         Assert.Equal(FlaUI.Core.Definitions.ToggleState.On, fold.Patterns.Toggle.Pattern.ToggleState.Value);
         Assert.Equal(tableBefore, table.BoundingRectangle);
@@ -348,7 +348,7 @@ public class PageTablesUiTests
         Assert.EndsWith(AssistWording.MenuPlanAlreadyVisible, WaitFor(app, $"sectionVerbPlanRow{Seen}", "the last row").Name);
 
         fold.AsCheckBox().Click();
-        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 1, TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => table.FindAllChildren().Length == 1, DrivenApp.LongEnough).Result,
                     "a second click on the checkbox did not take the rows out again");
         Assert.Equal(FlaUI.Core.Definitions.ToggleState.Off, fold.Patterns.Toggle.Pattern.ToggleState.Value);
         Assert.Equal(tableBefore, table.BoundingRectangle);
@@ -467,7 +467,7 @@ public class PageTablesUiTests
         int narrowWindow = window.BoundingRectangle.Width;
 
         window.Patterns.Transform.Pattern.Resize(narrowWindow + 400, window.BoundingRectangle.Height);
-        Assert.True(Retry.WhileFalse(() => table.BoundingRectangle.Width > narrowTable, TimeSpan.FromSeconds(5),
+        Assert.True(Retry.WhileFalse(() => table.BoundingRectangle.Width > narrowTable, DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result,
                     $"the window widened ({narrowWindow} -> {window.BoundingRectangle.Width}) and the table stayed {narrowTable} wide");
         int wideTable = table.BoundingRectangle.Width;

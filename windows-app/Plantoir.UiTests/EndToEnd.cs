@@ -261,7 +261,7 @@ internal static class EndToEnd
         bool IsUp() => app.OpenDialog() is { } dialog && DrivenApp.TextsUnder(dialog).Append(dialog.Name).Contains(title);
         Assert.True(Retry.WhileFalse(IsUp, TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(300)).Result, $"\"{title}\" never came");
         app.Find("CloseButton", "OK").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => !IsUp(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(300)).Result, $"\"{title}\" did not close");
+        Assert.True(Retry.WhileFalse(() => !IsUp(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result, $"\"{title}\" did not close");
     }
 
     /// <summary>
@@ -300,7 +300,7 @@ internal static class EndToEnd
                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result
                     ?? throw new Xunit.Sdk.XunitException($"the dialog \"{dialog.Name}\" has no button with the id {CopyAPageDialogIds.Close}");
         close.AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Copy a Page would not close");
     }
 

@@ -82,7 +82,7 @@ public class ReferenceCourseUiTests
 
         // And the live course of the same code still has its button.
         app.SelectSection("ICS3U", 1);
-        Assert.NotNull(app.FindOrNull("deployButton", TimeSpan.FromSeconds(8)));
+        Assert.NotNull(app.FindOrNull("deployButton", DrivenApp.LongEnough));
     }
 
     [UiFact]
@@ -92,7 +92,7 @@ public class ReferenceCourseUiTests
         string kept = Path.Combine(app.WorkspacePath, "courses", Folder, "Concepts", "Recursion.md");
         string live = Path.Combine(app.WorkspacePath, "courses", "ICS3U", "Concepts", "Recursion.md");
         // Locked off the interface's thread when the folder is read, so waited for.
-        Assert.True(Retry.WhileFalse(() => EndToEnd.WritingIsRefused(kept), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500)).Result,
+        Assert.True(Retry.WhileFalse(() => EndToEnd.WritingIsRefused(kept), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(500)).Result,
                     $"a page of the reference course could still be written: {kept}");
         Assert.False(EndToEnd.WritingIsRefused(live), "a page of the course being taught was locked");
     }
@@ -118,7 +118,7 @@ public class ReferenceCourseUiTests
         Assert.True(config["kept_for_reference"]!.GetValue<bool>());
         Assert.Equal("ICS3U", config["course_code"]!.ToString());
         Assert.True(Retry.WhileFalse(() => EndToEnd.WritingIsRefused(Path.Combine(copy, "Concepts", "Recursion.md")),
-                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(500)).Result,
                     "the copy's pages are not locked");
         Assert.False(EndToEnd.WritingIsRefused(Path.Combine(app.WorkspacePath, "courses", "ICS3U", "Concepts", "Recursion.md")),
                      "keeping a copy locked the course being taught");
@@ -135,7 +135,7 @@ public class ReferenceCourseUiTests
         app.PressRowMenuItem("sidebar-ICS3U", wording["menuItem"]!.ToString());
         string nowhere = wording["thereIsNoCourseToCopyInto"]!.ToString();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is { } d && DrivenApp.TextsUnder(d).Contains(nowhere),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(300)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result,
                     $"Copy a Page never said \"{nowhere}\"");
         EndToEnd.CloseCopyAPage(app);
 
@@ -197,7 +197,7 @@ public class ReferenceCourseUiTests
     {
         using var app = new DrivenApp(WriteCourses);
         string kept = Path.Combine(app.WorkspacePath, "courses", Folder, "Concepts", "Recursion.md");
-        Assert.True(Retry.WhileFalse(() => EndToEnd.WritingIsRefused(kept), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500)).Result,
+        Assert.True(Retry.WhileFalse(() => EndToEnd.WritingIsRefused(kept), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(500)).Result,
                     $"the reference course was never locked: {kept}");
         ReferenceLock.Unlock(kept);
         Assert.False(EndToEnd.WritingIsRefused(kept), "unlocking the page by hand did not take");
@@ -258,5 +258,5 @@ public class ReferenceCourseUiTests
     /// <summary>Show in File Explorer is in every row's menu, whatever is left out of it.</summary>
     private static void AssertTheMenuIsOpen(AutomationElement desktop) =>
         Assert.NotNull(Retry.WhileNull(() => desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))),
-                                       TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result);
+                                       DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result);
 }

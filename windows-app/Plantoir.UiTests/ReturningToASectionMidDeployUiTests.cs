@@ -103,7 +103,7 @@ public class ReturningToASectionMidDeployUiTests
         var away = Stopwatch.StartNew();
         app.SelectSection(Code, 2);
         Assert.True(Retry.WhileFalse(() => app.Find("deployButton", "section 2's Deploy button").IsEnabled,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "another section's deploy greyed section 2's Deploy");
         app.SelectSection(Code, 1);
         away.Stop();
@@ -147,16 +147,16 @@ public class ReturningToASectionMidDeployUiTests
         Thread.Sleep(1500);
         app.SelectSection(Code, 1);
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(300))?.Name == "Done",
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "a deploy that finished while away did not show how it ended");
         Assert.True(Retry.WhileFalse(() => app.Find("deployButton", "the Deploy button").IsEnabled,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "Deploy stayed unavailable after the deploy ended");
 
         // ---- Shown once: the next visit is the section's ordinary state.
         app.SelectSection(Code, 2);
         app.SelectSection(Code, 1);
-        Assert.True(Retry.WhileFalse(() => !Shows(app, Deploying(1)), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => !Shows(app, Deploying(1)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "a deploy whose ending was already shown came back on the next visit");
         Assert.True(app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy was unavailable in the ordinary state");
 

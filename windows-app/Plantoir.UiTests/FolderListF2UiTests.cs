@@ -53,7 +53,7 @@ public class FolderListF2UiTests
         string id = $"row:{list}:{name}";
         app.ClickMiddleOf(app.ShowInCourseSettings(id, name));
         Assert.True(Retry.WhileFalse(() => app.Find(id, name).Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault,
-                                     TimeSpan.FromSeconds(10)).Result, $"{name} was not selected");
+                                     DrivenApp.LongEnough).Result, $"{name} was not selected");
     }
 
     private static void GiveTheKeyboardTo(DrivenApp app, string id, string describedAs)
@@ -66,7 +66,7 @@ public class FolderListF2UiTests
 
     private static void HasTheKeyboard(DrivenApp app, string id, string describedAs) =>
         Assert.True(Retry.WhileFalse(() => app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault == id,
-                                     TimeSpan.FromSeconds(10)).Result, $"{describedAs} has not the keyboard");
+                                     DrivenApp.LongEnough).Result, $"{describedAs} has not the keyboard");
 
     private static string WhatF2Renames(DrivenApp app)
     {
@@ -86,7 +86,7 @@ public class FolderListF2UiTests
     private static void CloseWithEscape(DrivenApp app, string id)
     {
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => app.FindOrNull(id, TimeSpan.Zero) is null, TimeSpan.FromSeconds(10)).Result, $"{id} stayed open after Escape");
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull(id, TimeSpan.Zero) is null, DrivenApp.LongEnough).Result, $"{id} stayed open after Escape");
     }
 
     [UiFact]
@@ -140,7 +140,7 @@ public class FolderListF2UiTests
         Assert.True(Retry.WhileNull(Hide, TimeSpan.FromSeconds(10)).Result is not null, "the row of Sidebar Visibility opened no menu");
         F2DoesNothing(app, "in the menu of a row of Sidebar Visibility");
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => Hide() is null, TimeSpan.FromSeconds(10)).Result, "the menu stayed open");
+        Assert.True(Retry.WhileFalse(() => Hide() is null, DrivenApp.LongEnough).Result, "the menu stayed open");
 
         // Everywhere else F2 stays the course's (ruling 213.8).
         app.SelectCourse(Code);

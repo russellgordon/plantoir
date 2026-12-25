@@ -97,7 +97,7 @@ public class FolderTrailUiTests
             Directory.CreateDirectory(away);
             LeaveTheFrontAndComeBack(app);
             Assert.True(Soon(() => CanBeOpened(app, "Away"), 20), "a folder that came back still cannot be opened");
-            Assert.NotNull(app.FindOrNull("deployFolderProblem", TimeSpan.FromSeconds(1)));
+            Assert.NotNull(app.FindOrNull("deployFolderProblem", DrivenApp.LongEnough));
         }
         finally { Directory.Delete(root, recursive: true); }
     }

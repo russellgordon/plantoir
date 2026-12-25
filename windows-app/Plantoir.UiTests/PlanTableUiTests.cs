@@ -90,7 +90,7 @@ public class PlanTableUiTests
         var button = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(buttonId)),
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
                      ?? throw new Xunit.Sdk.XunitException($"{what} has no {buttonId}");
-        Assert.True(Retry.WhileFalse(() => button.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{what}: {buttonId} never became available");
         button.AsButton().Invoke();
     }
@@ -122,12 +122,12 @@ public class PlanTableUiTests
     /// </summary>
     private void TabIntoTheTable(DrivenApp app, AutomationElement table)
     {
-        Assert.True(Retry.WhileFalse(() => FocusIsIn(app, table), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => FocusIsIn(app, table), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "the table did not take the focus when the plan appeared");
         CopyAPageEscapeUiTests.Front(app);
         var cancel = MenuBar.Dialog(app, "the plan").FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!;
         cancel.Focus();
-        Assert.True(Retry.WhileFalse(() => !FocusIsIn(app, table), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => !FocusIsIn(app, table), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "the focus would not move to Cancel, so the Tab order below would prove nothing");
         for (int press = 0; press < 12; press++)
         {

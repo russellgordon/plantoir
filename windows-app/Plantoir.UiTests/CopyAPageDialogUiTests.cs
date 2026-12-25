@@ -96,7 +96,7 @@ public class CopyAPageDialogUiTests
         Keyboard.Type(VirtualKeyShort.RETURN);
 
         var copy = app.Find(CopyAPageDialogIds.Primary, "the Copy button").AsButton();
-        Assert.True(Retry.WhileFalse(() => copy.IsEnabled, TimeSpan.FromSeconds(5)).Result, "Copy is offered once a page is chosen");
+        Assert.True(Retry.WhileFalse(() => copy.IsEnabled, DrivenApp.LongEnough).Result, "Copy is offered once a page is chosen");
         copy.Invoke();
 
         Assert.True(app.FindOrNull("copyPageRow:Linked 10", TimeSpan.FromSeconds(10)) is not null, "the checklist lists the linked pages");

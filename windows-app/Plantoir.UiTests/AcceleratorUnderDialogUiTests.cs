@@ -76,7 +76,7 @@ public class AcceleratorUnderDialogUiTests
             int before = Arrivals(app).Count;
             Press(key);
             Assert.True(Retry.WhileFalse(() => Arrivals(app).Skip(before).Contains($"{key} passed"),
-                                         TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(200)).Result,
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                         $"{key}, pressed with no dialog up, never reached its handler — so its absence under a dialog would prove nothing. Recorded: {string.Join(", ", Arrivals(app))}");
             CloseWhatTheKeyOpened(app, key, pid, windowsBefore);
         }
@@ -154,7 +154,7 @@ public class AcceleratorUnderDialogUiTests
                 var rename = Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
                              ?? throw new Xunit.Sdk.XunitException("F2 arrived but no rename dialog opened");
                 rename.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
-                Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10)).Result, "the rename dialog would not close");
+                Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result, "the rename dialog would not close");
                 break;
             case "Ctrl+N":
                 // The window is there for UI Automation before its contents are.
@@ -180,7 +180,7 @@ public class AcceleratorUnderDialogUiTests
             case "Ctrl+O":
                 var picker = EndToEnd.OpenFolderPicker(app);
                 picker.FindFirstDescendant(cf => cf.ByAutomationId("2").And(cf.ByControlType(ControlType.Button)))!.AsButton().Invoke();
-                Assert.True(Retry.WhileFalse(() => EndToEnd.FolderPickerIsGone(app), TimeSpan.FromSeconds(10)).Result, "the folder picker would not close");
+                Assert.True(Retry.WhileFalse(() => EndToEnd.FolderPickerIsGone(app), DrivenApp.LongEnough).Result, "the folder picker would not close");
                 break;
         }
         // The main window's element is not available either once Plantoir has ended: said for what it is.

@@ -47,10 +47,10 @@ public class CourseSettingsPrintingUiTests
         // box around them is a Border, which UI Automation never sees.
         string Corners() => string.Join(" | ", new[] { "topLeft", "topRight", "bottomLeft", "bottomRight" }
             .Select(corner => app.Find("printCornersSketch_" + corner, "the corner sketch's " + corner).Properties.Name.ValueOrDefault ?? ""));
-        Assert.True(Retry.WhileFalse(() => Corners().Contains("Class #"), TimeSpan.FromSeconds(3)).Result,
+        Assert.True(Retry.WhileFalse(() => Corners().Contains("Class #"), DrivenApp.LongEnough).Result,
                     "the corner sketch never showed Class #: " + Corners());
         string line = $"saved the settings for {CourseFixtures.NeverAsked}; printing: blanks Name, Date → Name, Date, Class #";
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), DrivenApp.LongEnough).Result,
                     "the trail never said: " + line + " | It said: " + MenuBar.Trail(app));
 
         var saved = JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", CourseFixtures.NeverAsked, "course_config.json")))!;
@@ -81,7 +81,7 @@ public class GuidanceAskUiTests
         string claude = Path.Combine(app.WorkspacePath, "CLAUDE.md");
 
         // AGENTS.md is not there: written without asking, holding the section alone.
-        Assert.True(Retry.WhileFalse(() => File.Exists(Path.Combine(app.WorkspacePath, "AGENTS.md")), TimeSpan.FromSeconds(30)).Result,
+        Assert.True(Retry.WhileFalse(() => File.Exists(Path.Combine(app.WorkspacePath, "AGENTS.md")), DrivenApp.LongEnough).Result,
                     "AGENTS.md was never written into a fresh working folder");
         var dialog = Retry.WhileNull(() => app.FindOrNull("guidanceAskDialog"), TimeSpan.FromSeconds(30)).Result
                      ?? Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(5)).Result;
@@ -90,15 +90,15 @@ public class GuidanceAskUiTests
 
         app.BringToFront();
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => app.FindOrNull("guidanceAskDialog", TimeSpan.Zero) is null, TimeSpan.FromSeconds(5)).Result);
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("guidanceAskDialog", TimeSpan.Zero) is null, DrivenApp.LongEnough).Result);
 
         Assert.Equal(Own, File.ReadAllText(claude));
         // The answer is recorded on a task of its own after the dialog closes
         // (ToolchainReadiness.Answer runs on Task.Run): give it a moment (M-2).
         Assert.True(Retry.WhileFalse(() => File.Exists(Path.Combine(app.StateDirectory, "agent-guidance-declined.json")),
-                                     TimeSpan.FromSeconds(5)).Result, "Not Now was not remembered");
+                                     DrivenApp.LongEnough).Result, "Not Now was not remembered");
         const string asked = "asked before adding Plantoir's section to CLAUDE.md in the working folder — not now";
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(asked), TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(asked), DrivenApp.LongEnough).Result,
                     "the trail never said what was asked: " + asked);
         Assert.True(File.Exists(Path.Combine(app.WorkspacePath, ".claude", "skills", "plantoir-printing", "SKILL.md")),
                     "the skills are written whatever the answer");
@@ -145,7 +145,7 @@ public class PreviewHandsLinksToTheBrowserUiTests
         link!.Patterns.Invoke.Pattern.Invoke();
 
         string opened = Path.Combine(app.StateDirectory, "links-opened.txt");
-        Assert.True(Retry.WhileFalse(() => File.Exists(opened) && File.ReadAllText(opened).Contains("Key.pdf"), TimeSpan.FromSeconds(15)).Result,
+        Assert.True(Retry.WhileFalse(() => File.Exists(opened) && File.ReadAllText(opened).Contains("Key.pdf"), DrivenApp.LongEnough).Result,
                     "the PDF link was not handed to the browser (links-opened.txt never named it)");
         _output.WriteLine(File.ReadAllText(opened));
         Assert.Contains("127.0.0.1", File.ReadAllText(opened));

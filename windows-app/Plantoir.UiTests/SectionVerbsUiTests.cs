@@ -40,7 +40,7 @@ public class SectionVerbsUiTests
         var button = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(buttonId)),
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
                      ?? throw new Xunit.Sdk.XunitException($"{what} has no {buttonId}");
-        Assert.True(Retry.WhileFalse(() => button.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{what}: {buttonId} never became available");
         // A press the app takes a while to come back from is a press all the same: UI Automation
         // gives up waiting, not the app. It is never made twice; what the caller waits for next tells.
@@ -389,7 +389,7 @@ public class SectionVerbsUiTests
         CaptureTheWindowIfAsked(app, "windows-roll-over-step-2.png");
         WaitFor(app, "rollOverDomainChoice-change", "Change it").AsRadioButton().IsChecked = true;
         var box = WaitFor(app, "rollOverDomainField", "the box");
-        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
+        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough, ignoreException: true).Result, "the cursor was not in the box");
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over an empty box");
         box.AsTextBox().Text = "ics3u 2.example-school.ca";
         WaitFor(app, "rollOverDomainNotPossible", "the red line");
@@ -410,7 +410,7 @@ public class SectionVerbsUiTests
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over what cannot be a domain");
         box.AsTextBox().Text = another;
         // Not WaitAnsweringDialogs: the dialog it would answer, with Cancel, is this sheet.
-        Assert.True(Retry.WhileFalse(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), TimeSpan.FromSeconds(10), ignoreException: true).Result, "a good domain stayed marked");
+        Assert.True(Retry.WhileFalse(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), DrivenApp.LongEnough, ignoreException: true).Result, "a good domain stayed marked");
         Press(app, "SecondaryButton", "Roll Over… (Back)");
         Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step again").AsRadioButton().IsChecked, "Back lost the first answer");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
@@ -448,7 +448,7 @@ public class SectionVerbsUiTests
         var box = WaitFor(app, "rollOverAddressWord", "the word's box");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverWordLabel, box.Name);
         // Not WaitAnsweringDialogs, here or below: the dialog it would answer, with Cancel, is this sheet.
-        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
+        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough, ignoreException: true).Result, "the cursor was not in the box");
         bool GoesOn() => MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled;
         Assert.False(GoesOn(), "Continue was live before there was a word");
         CaptureTheWindowIfAsked(app, "windows-roll-over-word-empty.png");
@@ -467,13 +467,13 @@ public class SectionVerbsUiTests
         FlaUI.Core.Input.Keyboard.Type("z");
         FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.BACK);
         FlaUI.Core.Input.Keyboard.Type("z");
-        Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "abzdefghijkl", TimeSpan.FromSeconds(10), ignoreException: true).Result, "a full box did not refuse the letter in place: " + box.AsTextBox().Text);
+        Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "abzdefghijkl", DrivenApp.LongEnough, ignoreException: true).Result, "a full box did not refuse the letter in place: " + box.AsTextBox().Text);
         box.AsTextBox().Text = "Fall 2!";
-        Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "fall2", TimeSpan.FromSeconds(10), ignoreException: true).Result, "the box kept more than letters and digits");
+        Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "fall2", DrivenApp.LongEnough, ignoreException: true).Result, "the box kept more than letters and digits");
         // The line follows the box a moment later.
         string willOpen = Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev");
         string Address() => WaitFor(app, "rollOverAddress", "the address it makes").Name;
-        Assert.True(Retry.WhileFalse(() => Address() == willOpen, TimeSpan.FromSeconds(10), ignoreException: true).Result, $"the address reads \"{Address()}\", not \"{willOpen}\"");
+        Assert.True(Retry.WhileFalse(() => Address() == willOpen, DrivenApp.LongEnough, ignoreException: true).Result, $"the address reads \"{Address()}\", not \"{willOpen}\"");
         CaptureTheWindowIfAsked(app, "windows-roll-over-word.png");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         WaitFor(app, "sectionVerbPlan", "the rollover's plan");

@@ -108,13 +108,13 @@ public class PreviewStartPageUiTests
         string settingsJson = Path.Combine(app.StateDirectory, "settings.json");
         Assert.True(Retry.WhileFalse(() => File.ReadAllText(settingsJson).Contains("\"PreviewOpensAt\":\"lastViewed\"")
                                            || File.ReadAllText(settingsJson).Contains("\"PreviewOpensAt\": \"lastViewed\""),
-                                     TimeSpan.FromSeconds(5)).Result, "the choice never reached settings.json");
+                                     DrivenApp.LongEnough).Result, "the choice never reached settings.json");
         string line = Contract["settingChangedTrail"]!.AsArray().Single(c => c!["choice"]!.ToString() == "lastViewed")!["trail"]!.ToString();
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(5)).Result, $"the trail never said \"{line}\"");
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), DrivenApp.LongEnough).Result, $"the trail never said \"{line}\"");
 
         // The button, live, and both Section items.
         string atLast = Contract["wording"]!["previewAtLastViewed"]!.ToString();
-        Assert.True(Retry.WhileFalse(() => ButtonName(app) == atLast, TimeSpan.FromSeconds(5)).Result, $"the button reads {ButtonName(app)}");
+        Assert.True(Retry.WhileFalse(() => ButtonName(app) == atLast, DrivenApp.LongEnough).Result, $"the button reads {ButtonName(app)}");
         settings.AsWindow().Close();
         var section = MenuBar.Open(app, "Section", "sectionPreview");
         Assert.Equal(atLast, section["sectionPreview"].Name);
@@ -131,10 +131,10 @@ public class PreviewStartPageUiTests
         app.BringToFront();
         using (Keyboard.Pressing(VirtualKeyShort.ALT))
         {
-            Assert.True(Retry.WhileFalse(() => ButtonName(app) == PreviewStartPage.PreviewAtLastViewed, TimeSpan.FromSeconds(3)).Result,
+            Assert.True(Retry.WhileFalse(() => ButtonName(app) == PreviewStartPage.PreviewAtLastViewed, DrivenApp.LongEnough).Result,
                         $"holding Alt left the button reading {ButtonName(app)}");
         }
-        Assert.True(Retry.WhileFalse(() => ButtonName(app) == PreviewStartPage.Preview, TimeSpan.FromSeconds(3)).Result,
+        Assert.True(Retry.WhileFalse(() => ButtonName(app) == PreviewStartPage.Preview, DrivenApp.LongEnough).Result,
                     $"letting Alt go left the button reading {ButtonName(app)}");
     }
 
@@ -175,7 +175,7 @@ public class PreviewStartPageUiTests
         Assert.True(app.WaitAnsweringDialogs(() => EndToEnd.ServedFrontPage(marker) is not null && Loaded(app).StartsWith("loaded"), LongEnoughToBuild),
                     "the preview never served its front page" + app.AnsweredSoFar);
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("started preview at the front page because no page had been viewed yet"),
-                                     TimeSpan.FromSeconds(10)).Result, "the trail never said nothing had been viewed yet");
+                                     DrivenApp.LongEnough).Result, "the trail never said nothing had been viewed yet");
         Assert.Null(Remembered(app));   // the app's own first load is not the teacher's
 
         // A real click on the page's link, in Chromium's own accessibility tree.
@@ -190,7 +190,7 @@ public class PreviewStartPageUiTests
         Assert.True(Retry.WhileTrue(() => link.IsOffscreen, TimeSpan.FromSeconds(5)).Result, "the link could not be scrolled into view");
         app.BringToFront();
         app.ClickMiddleOf(link);
-        Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, TimeSpan.FromSeconds(15)).Result,
+        Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, DrivenApp.LongEnough).Result,
                     $"the teacher's click was not remembered; the store holds {Remembered(app) ?? "nothing"}");
 
         // View ▸ Reload Page is the app's own load: what is remembered stays.

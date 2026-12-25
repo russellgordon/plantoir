@@ -82,7 +82,7 @@ public class LicenceAgreementUiTests
 
         _ = app.FindTopLevel("addCourseButton", "Plantoir's window, on the teacher's courses");
         Assert.Equal(LicenceAgreement.TermsVersion, File.ReadAllText(Record(app)));
-        Assert.True(Retry.WhileFalse(() => !AWindowHolds(app, "licenceAgreementContinue"), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result, "the step stayed open beside Plantoir's window");
+        Assert.True(Retry.WhileFalse(() => !AWindowHolds(app, "licenceAgreementContinue"), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result, "the step stayed open beside Plantoir's window");
         Assert.Contains(LicenceAgreement.AgreedLine, Trail(app));
     }
 
