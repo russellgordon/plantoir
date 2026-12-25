@@ -644,9 +644,19 @@ public static class CoursePageCopy
 
         // Re-read immediately before composing: a section added in another
         // window since the plan would otherwise get nothing said about it.
+        // The form of its Curriculum connections too, as the settings have it now (#1070).
+        CourseConfiguration settings;
         IReadOnlyList<int> sections;
-        try { sections = CourseConfiguration.Load(destination.ConfigFilePath).SectionNumbers; }
-        catch { sections = destination.SectionNumbers; }
+        try
+        {
+            settings = CourseConfiguration.Load(destination.ConfigFilePath);
+            sections = settings.SectionNumbers;
+        }
+        catch
+        {
+            settings = destination.Configuration;
+            sections = destination.SectionNumbers;
+        }
 
         outcome.Skipped.AddRange(plan.Skipped);
         outcome.LinksLeadingNowhere.AddRange(plan.LinksLeadingNowhere);
@@ -670,6 +680,7 @@ public static class CoursePageCopy
             string source;
             try { source = File.ReadAllText(page.SourcePath); }
             catch { outcome.Skipped.Add(new Skip(page.Name, "thePageCouldNotBeRead")); continue; }
+            source = PagesThatComeIn.CopiedPage(source, page.DestinationRelative, settings);
 
             var renamed = page.Media.Where(m => !string.Equals(m.NameAsWritten, m.DestinationName, StringComparison.Ordinal)
                                                 && m.Kind != MediaKind.Created)

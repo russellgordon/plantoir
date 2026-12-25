@@ -179,7 +179,7 @@ internal static class CurriculumConnectionChange
     }
 
     /// <summary>The page's bytes in the chosen form; null when it is in it already, has no connection, or is not UTF-8.</summary>
-    private static byte[]? Rewritten(byte[] read, CurriculumConnectionForm chosen)
+    internal static byte[]? Rewritten(byte[] read, CurriculumConnectionForm chosen)
     {
         string text;
         try { text = StrictUtf8.GetString(read); }

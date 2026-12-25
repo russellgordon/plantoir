@@ -324,6 +324,7 @@ public static class CourseRestorer
             RestoreRecord record = SectionRecord(new BackupItem(code, item.ArchivedAt, item.FilePath), section, RestoreRecord.AssistantRoute);
             record.From = "archived";
             staging.Record = record;
+            PutInTheCoursesForm(code, courseDir, Path.Combine(payload, folderName), section);
             UndoRestoreSectionStep step = UndoRestoreSectionStep.FromArchived(workingFolder, code, section, item.FilePath, undo);
             try { record.JournalStep = step.Begin(courseDir, payload, Array.Empty<PlannedPage>(), scratch: staging.Folder); }
             catch (UndoStepAnotherChangeException another)
@@ -490,10 +491,12 @@ public static class CourseRestorer
                 try { CourseConfiguration.Load(Path.Combine(payload, RestoreSwap.SettingsFileName)); }
                 catch (Exception error) when (error is not RestoreException) { throw new BackupSettingsUnreadable(); }
             }
+            bool pagesTookTheCoursesForm = course is not null && item.SectionNumber is int itsNumber
+                                           && PutInTheCoursesForm(course.Code, course.DirectoryPath, payload, itsNumber);
             beforeTheStep?.Invoke(staging);
             try
             {
-                MakeTheRestore(item, workingFolder, payload, place, course, undo, door);
+                MakeTheRestore(item, workingFolder, payload, place, course, pagesTookTheCoursesForm, undo, door);
             }
             catch (UndoStepAnotherChangeException another)
             {
@@ -518,7 +521,7 @@ public static class CourseRestorer
     }
 
     private static void MakeTheRestore(ArchivedItem item, string workingFolder, string payload, string place, Course? course,
-                                       UndoForThisProcess? undo, UndoDoor? door)
+                                       bool pagesTookTheCoursesForm, UndoForThisProcess? undo, UndoDoor? door)
     {
         int? section = item.SectionNumber;
         string heldPlace = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
@@ -533,22 +536,27 @@ public static class CourseRestorer
         };
         // A whole course's own folder name, which a course kept for reference may come back under the next of (#1162).
         string landsAs = section is null ? Path.GetFileName(Path.TrimEndingDirectorySeparator(place)) : item.CourseCode;
-        string? zipOfItsNewNumber = section is null ? HoldItUnderItsNewNumber(payload, landsAs, item.CourseCode, workingFolder, heldPlace) : null;
-        if (zipOfItsNewNumber is not null)
+        // What comes back is no longer what the archive holds when a course took a new number or a section's
+        // pages took the course's form (#1070): Redo then makes it from a zip of its own.
+        string itsNameInItsOwnZip = section is int sectionNumber ? "section" + sectionNumber : landsAs;
+        string? zipOfItsOwn = section is null ? HoldItUnderItsNewNumber(payload, landsAs, item.CourseCode, workingFolder, heldPlace)
+            : pagesTookTheCoursesForm ? HoldItAsItComesBack(payload, itsNameInItsOwnZip, item.CourseCode + "-" + itsNameInItsOwnZip, heldPlace)
+            : null;
+        if (zipOfItsOwn is not null)
         {
             heldBy = new System.Text.Json.Nodes.JsonObject
             {
-                ["zip"] = CourseArchiver.RelativeTo(workingFolder, zipOfItsNewNumber),
-                ["identity"] = CourseArchiver.IdentityOf(zipOfItsNewNumber),
-                ["inZip"] = landsAs,
+                ["zip"] = CourseArchiver.RelativeTo(workingFolder, zipOfItsOwn),
+                ["identity"] = CourseArchiver.IdentityOf(zipOfItsOwn),
+                ["inZip"] = itsNameInItsOwnZip,
             };
         }
         try { MakeTheStep(); }
         catch
         {
-            if (zipOfItsNewNumber is not null)
+            if (zipOfItsOwn is not null)
             {
-                try { File.Delete(zipOfItsNewNumber); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                try { File.Delete(zipOfItsOwn); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             }
             throw;
         }
@@ -620,10 +628,43 @@ public static class CourseRestorer
         if (!nameIsTaken) return null;
         settings.SetReferenceCopyNumber(copyNumber);
         settings.Write(settingsPath);
-        string held = Path.Combine(heldPlace, landsAs + "-restored-" + Guid.NewGuid().ToString("N") + ".zip");
-        using var zip = System.IO.Compression.ZipFile.Open(held, System.IO.Compression.ZipArchiveMode.Create);
-        CourseArchiver.AddEverything(zip, payload, landsAs);
+        return HoldItAsItComesBack(payload, landsAs, landsAs, heldPlace);
+    }
+
+    /// <summary>A zip in the held place of the unpacked copy as it comes back, for Redo to make it from. None is left when it cannot be written.</summary>
+    private static string HoldItAsItComesBack(string payload, string nameInTheZip, string name, string heldPlace)
+    {
+        string held = Path.Combine(heldPlace, name + "-restored-" + Guid.NewGuid().ToString("N") + ".zip");
+        try
+        {
+            using var zip = System.IO.Compression.ZipFile.Open(held, System.IO.Compression.ZipArchiveMode.Create);
+            CourseArchiver.AddEverything(zip, payload, nameInTheZip);
+        }
+        catch
+        {
+            try { File.Delete(held); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
         return held;
+    }
+
+    /// <summary>
+    /// The pages of a section's unpacked copy put in the form the course has
+    /// now (#1070, ruling 234.1), before the restore's step begins: every door
+    /// one section comes back by calls this. True when any was changed. A
+    /// folder with no settings file is not a course and has no form.
+    /// </summary>
+    private static bool PutInTheCoursesForm(string courseCode, string courseDir, string sectionFolder, int section)
+    {
+        if (!File.Exists(Path.Combine(courseDir, RestoreSwap.SettingsFileName))) return false;
+        return PagesThatComeIn.PutASectionInTheFormOf(SettingsNow(courseCode, courseDir), sectionFolder, section);
+    }
+
+    /// <summary>The course's settings as the disk has them; a restore that cannot read them is refused.</summary>
+    private static CourseConfiguration SettingsNow(string courseCode, string courseDir)
+    {
+        try { return CourseConfiguration.Load(Path.Combine(courseDir, RestoreSwap.SettingsFileName)); }
+        catch (Exception error) { throw new RestoreException($"The course settings of {courseCode} could not be read: {error.Message}"); }
     }
 
     /// <summary>What a whole-course restore does with the course as it is now (the mac's <c>CourseBeforeARestore</c>).</summary>
@@ -1167,6 +1208,7 @@ public static class CourseRestorer
             string folderName = "section" + sectionNumber;
             if (!Directory.Exists(Path.Combine(payload, folderName)))
                 throw new RestoreException($"The copy of {item.CourseCode} does not hold a Section {sectionNumber}.");
+            PutInTheCoursesForm(item.CourseCode, courseDir, Path.Combine(payload, folderName), sectionNumber);
             staging.Record = SectionRecord(item, sectionNumber, RestoreRecord.AssistantRoute);
             hooks.Reached(SwapPoint.Staged);
 
@@ -1267,9 +1309,7 @@ public static class CourseRestorer
         string courseDir = Path.Combine(coursesDirectory, item.CourseCode);
         if (!Directory.Exists(courseDir))
             throw new RestoreException($"{item.CourseCode} is not in Courses & Clubs. Restore the course first, then restore this section into it.");
-        CourseConfiguration liveConfiguration;
-        try { liveConfiguration = CourseConfiguration.Load(Path.Combine(courseDir, "course_config.json")); }
-        catch (Exception error) { throw new RestoreException($"The course settings of {item.CourseCode} could not be read: {error.Message}"); }
+        CourseConfiguration liveConfiguration = SettingsNow(item.CourseCode, courseDir);
         var liveCourse = new Course(item.CourseCode, courseDir, liveConfiguration);
         if (ReferenceCourse.IsKeptForReference(liveCourse))
             throw new RestoreException(ReferenceCourse.StaysAsItIs(ReferenceCourse.ShownCode(liveCourse)));
@@ -1296,6 +1336,7 @@ public static class CourseRestorer
                     throw new RestoreException(OneSectionRestoreWording.FoldersChanged(sectionNumber, item.CourseCode));
             }
             bool websiteRecordDiffers = WebsiteRecordDiffers(sectionNumber, courseDir, payload);
+            bool pagesTookTheCoursesForm = PutInTheCoursesForm(item.CourseCode, courseDir, Path.Combine(payload, "section" + sectionNumber), sectionNumber);
             staging.Record = SectionRecord(item, sectionNumber, RestoreRecord.MenuRoute);
             hooks.Reached(SwapPoint.Staged);
 
@@ -1306,7 +1347,7 @@ public static class CourseRestorer
             {
                 string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
                 step = new UndoRestoreSectionStep(workingFolder, item.CourseCode, sectionNumber, item.FilePath, safetyArchive, undo);
-                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages); hooks.Reached(SwapPoint.StepBegun); }
+                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages, backupHoldsWhatComesBack: !pagesTookTheCoursesForm); hooks.Reached(SwapPoint.StepBegun); }
                 catch (UndoStepAnotherChangeException another)
                 {
                     ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
