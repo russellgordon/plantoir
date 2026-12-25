@@ -598,16 +598,32 @@ final class DeployOffersTryAgainTests: XCTestCase {
     }
 
     /// The window closed while the class was being hidden, and then the front
-    /// page could not follow: nobody can be told, so the class is published.
-    func testTheWindowClosedBeforeTheFrontPageWasRefused() async throws {
+    /// page could not follow: nobody can be told, so the class is published,
+    /// and only then is the deploy answered. MUST FAIL with the answer given
+    /// as the window closes, while pages are still being written.
+    func testTheWindowClosedWhileTheHideWorksIsAnsweredAtItsEnd() async throws {
         let made: AssistFixture.Made = try aSection()
         _ = try lockTheFrontPage(of: made)
         let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
-        asking.model.theSheetWentAway()
+        var stepsAtTheAnswer: [String]?
+        let tells: ((LaterClassesAnswer) -> Void)? = asking.model.answerAtDeploy
+        asking.model.answerAtDeploy = { (answer: LaterClassesAnswer) in
+            stepsAtTheAnswer = try? self.changesOnTheUndoList()
+            tells?(answer)
+        }
+        var answersAsItClosed: [LaterClassesAnswer]?
+        asking.verbs.toolRunner.backUpACourse = { (course: Course, folder: URL, occasion: BackupOccasion) in
+            asking.model.theSheetWentAway()
+            answersAsItClosed = asking.answers
+            return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+        }
         await asking.hide()
+        XCTAssertEqual(answersAsItClosed, [], "answered while the class was being hidden")
         XCTAssertEqual(asking.answers, [.cancelled])
+        XCTAssertEqual(stepsAtTheAnswer, [], "answered before the class was published again")
+        XCTAssertEqual(asking.endings, [.waits])
         XCTAssertFalse(try isHidden("Unit 2, Day 6", in: made))
-        XCTAssertEqual(try changesOnTheUndoList(), [])
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
     }
 
     /// Another change was made meanwhile, on a page the hide did not write:

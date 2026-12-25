@@ -25,7 +25,7 @@ extension SectionVerbSheetModel {
 
     /// The deploy still waits for its answer, and a Cancel has not begun.
     private var waitsForTheHide: Bool {
-        return answerAtDeploy != nil && !isTakingBackTheHide
+        return answerAtDeploy != nil && !isTakingBackTheHide && !isCancelledWhileAtWork
     }
 
     /// Whether a class the teacher unticked can still be seen by students,
@@ -55,6 +55,31 @@ extension SectionVerbSheetModel {
     /// The preview is not started for it: the deploy builds the site itself
     /// straight after.
     func hideTheUntickedClasses(with verbs: SectionVerbs, isTryingAgain: Bool = false) async -> AfterTheHideAtDeploy {
+        return await answeringOnceItIsOver(with: verbs) {
+            return await makeTheHide(with: verbs, isTryingAgain: isTryingAgain)
+        }
+    }
+
+    /// One piece of work the deploy waits for. A Cancel meanwhile, the window
+    /// closing say, is answered at its end, when the pages have settled: until
+    /// then Deploy stays grey in the section's other windows.
+    private func answeringOnceItIsOver(
+        with verbs: SectionVerbs, _ work: () async -> AfterTheHideAtDeploy
+    ) async -> AfterTheHideAtDeploy {
+        isAtWorkOnTheHide = true
+        let ending: AfterTheHideAtDeploy = await work()
+        isAtWorkOnTheHide = false
+        if isCancelledWhileAtWork {
+            if takesBackTheHide != nil {
+                takesBackTheHide = nil
+                await takeBackTheHide(with: verbs)
+            }
+            answerThatNothingIsDeployed()
+        }
+        return ending
+    }
+
+    private func makeTheHide(with verbs: SectionVerbs, isTryingAgain: Bool) async -> AfterTheHideAtDeploy {
         if hideAtDeploy == nil {
             frontPageBeforeTheHide = verbs.frontPageAsRead(courseCode: course.code, sectionNumber: sectionNumber)
         }
@@ -93,7 +118,9 @@ extension SectionVerbSheetModel {
         finishHasWorkedAtDeploy = false
         letGoOfTheStop()
         stage = .working
-        return await lookBeforeTheDeployGoesOn(with: verbs, saidBehind: nil, summary: "")
+        return await answeringOnceItIsOver(with: verbs) {
+            return await lookBeforeTheDeployGoesOn(with: verbs, saidBehind: nil, summary: "")
+        }
     }
 
     /// Try Again on the front page: the front page alone, then the deploy goes
@@ -103,13 +130,15 @@ extension SectionVerbSheetModel {
     ) async -> AfterTheHideAtDeploy {
         letGoOfTheStop()
         stage = .working
-        var stillBehind: FrontPageStillShows?
-        if FolderThatIsAway.look(atPath: verbs.folderPath) == nil {
-            verbs.toolRunner.previewFollowsAChange = false
-            stillBehind = await verbs.tryTheFrontPageAgain(behind, item: .hidePages).stillBehind
-            verbs.toolRunner.previewFollowsAChange = true
+        return await answeringOnceItIsOver(with: verbs) {
+            var stillBehind: FrontPageStillShows?
+            if FolderThatIsAway.look(atPath: verbs.folderPath) == nil {
+                verbs.toolRunner.previewFollowsAChange = false
+                stillBehind = await verbs.tryTheFrontPageAgain(behind, item: .hidePages).stillBehind
+                verbs.toolRunner.previewFollowsAChange = true
+            }
+            return await lookBeforeTheDeployGoesOn(with: verbs, saidBehind: stillBehind, summary: "")
         }
-        return await lookBeforeTheDeployGoesOn(with: verbs, saidBehind: stillBehind, summary: "")
     }
 
     /// Finish at Deploy: which step a Cancel at the front page then takes
@@ -244,6 +273,10 @@ extension SectionVerbSheetModel {
     /// as they were. Nothing more once the question is answered.
     func cancelTheDeploy() {
         guard waitsForTheHide else {
+            return
+        }
+        if isAtWorkOnTheHide {
+            isCancelledWhileAtWork = true
             return
         }
         guard let takeBack = takesBackTheHide else {
