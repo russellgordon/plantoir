@@ -58,10 +58,12 @@ public static class FolderScaffold
     /// each section, in section order. <paramref name="curriculumPageNames"/>
     /// are the file names at the top of the course's primary curriculum folder,
     /// or null when it has none; a null <paramref name="template"/> leaves the
-    /// template out.
+    /// template out. <paramref name="connections"/> is the form the course's
+    /// Curriculum connections take (#1070).
     /// </summary>
     public static List<Page> Pages(string name, FolderScope scope, IReadOnlyList<int> sectionNumbers,
-                                   IReadOnlyList<string>? curriculumPageNames, string created, string? template)
+                                   IReadOnlyList<string>? curriculumPageNames, CurriculumConnectionForm connections,
+                                   string created, string? template)
     {
         var stems = SpecificExpectationStems(curriculumPageNames ?? Array.Empty<string>());
         var result = new List<Page>();
@@ -69,7 +71,7 @@ public static class FolderScaffold
         {
             result.Add(new Page(name + "/index.md", SharedIndexText(name, sectionNumbers, created)));
             if (template is not null)
-                result.Add(new Page(name + "/" + TemplateFileName, TemplateText(template, sectionNumbers, stems, created)));
+                result.Add(new Page(name + "/" + TemplateFileName, TemplateText(template, sectionNumbers, stems, connections, created)));
             return result;
         }
         foreach (int number in sectionNumbers)
@@ -77,7 +79,7 @@ public static class FolderScaffold
             string folderPath = $"section{number}/" + name;
             result.Add(new Page(folderPath + "/index.md", SectionIndexText(name, created)));
             if (template is not null)
-                result.Add(new Page(folderPath + "/" + TemplateFileName, TemplateText(template, null, stems, created)));
+                result.Add(new Page(folderPath + "/" + TemplateFileName, TemplateText(template, null, stems, connections, created)));
         }
         return result;
     }
@@ -206,7 +208,8 @@ public static class FolderScaffold
     /// split per section, held back in every one.
     /// </summary>
     public static string TemplateText(string template, IReadOnlyList<int>? sharedBy,
-                                      IReadOnlyList<string> curriculumStems, string created)
+                                      IReadOnlyList<string> curriculumStems, CurriculumConnectionForm connections,
+                                      string created)
     {
         string text = template.Replace(CreatedSentinel, created);
         bool keepsTheConnection = curriculumStems.Count > 0;

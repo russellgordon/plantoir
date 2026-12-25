@@ -44,12 +44,23 @@ public class FolderScaffoldContractTests : IDisposable
     /// a <c>:</c> in a name. Paths in order, then each page's text, ordinal.
     /// </summary>
     [Fact]
-    public void EveryFolderAddedLaterCase()
+    public void EveryFolderAddedLaterCase() => CheckFoldersAddedLater("cases", 7, CurriculumConnectionForm.Listed);
+
+    /// <summary>
+    /// The same click in a course whose Curriculum connections are folded into
+    /// a box (#1070): <c>foldedCases</c>, the template in the course's form.
+    /// </summary>
+    [Fact]
+    public void EveryFolderAddedLaterInAFoldedCourseCase() =>
+        CheckFoldersAddedLater("foldedCases", 4, CurriculumConnectionForm.Folded);
+
+    /// <summary>Runs one list of <c>foldersAddedLater</c> for a course whose connections take the form <paramref name="connections"/>.</summary>
+    private static void CheckFoldersAddedLater(string listName, int fewest, CurriculumConnectionForm connections)
     {
         string created = Section["created"]!.ToString();
         string template = Template();
-        var cases = Section["cases"]!.AsArray();
-        Assert.True(cases.Count >= 7, $"foldersAddedLater has shrunk to {cases.Count} cases");
+        var cases = Section[listName]!.AsArray();
+        Assert.True(cases.Count >= fewest, $"foldersAddedLater.{listName} has shrunk to {cases.Count} cases");
 
         var failures = new List<string>();
         foreach (var testCase in cases)
@@ -63,7 +74,7 @@ public class FolderScaffoldContractTests : IDisposable
                 ? pages.Select(p => p!.ToString()).ToList()
                 : null;
 
-            var written = FolderScaffold.Pages(testCase["folder"]!.ToString(), scope, sections, curriculum, created, template);
+            var written = FolderScaffold.Pages(testCase["folder"]!.ToString(), scope, sections, curriculum, connections, created, template);
             var expected = testCase["files"]!.AsArray();
             var expectedPaths = expected.Select(f => f!["path"]!.ToString()).ToList();
             var writtenPaths = written.Select(p => p.RelativePath).ToList();
@@ -81,7 +92,7 @@ public class FolderScaffoldContractTests : IDisposable
                     failures.Add($"{name}: {path}\n  expected:\n{Show(text)}\n  actual:\n{Show(actual)}");
             }
         }
-        Assert.True(failures.Count == 0, "foldersAddedLater.cases through FolderScaffold.Pages:\n\n" + string.Join("\n\n", failures));
+        Assert.True(failures.Count == 0, $"foldersAddedLater.{listName} through FolderScaffold.Pages:\n\n" + string.Join("\n\n", failures));
     }
 
     [Fact]
