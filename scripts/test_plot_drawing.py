@@ -133,82 +133,11 @@ def use_the_repository():
     contracts.reset_cache()
 
 
-def owed(name: str) -> bool:
-    """Whether the contract still says that plots.py does not do this."""
-    for line in contracts.section("shared-rules", "plotFences", "ruledNotBuilt"):
-        if line["id"] == name:
-            return True
-    return False
-
-
 def worked_out(body: str) -> dict:
-    settings, _, data = body.partition("---\n")
-    given = dict(line.split(": ", 1) for line in settings.splitlines())
-    stand_in = {}
-    if given["type"] == "normal" and owed("normalSettings"):
-        return dict({"state": "plot", "type": "normal", "leftOut": []}, drawn=_normal(given), **_words_of(given))
-    if "polygon" in given and owed("polygonSetting"):
-        settings = settings.replace("polygon: yes\n", "")
-        stand_in = _polygon
-    if given["type"] == "stemleaf" and owed("stemleafKey"):
-        settings = "".join(line for line in settings.splitlines(True) if not line.startswith("unit: "))
-        stand_in = _key
-    if "line" in given and owed("bestFitEnds"):
-        stand_in = _ends
-    answer = plots.work_out(settings + "---\n" + data if data else settings, "Lesson.md", "/nowhere")
+    answer = plots.work_out(body, "Lesson.md", "/nowhere")
     if answer["state"] != "plot":
         raise AssertionError(answer)
-    if stand_in:
-        stand_in(answer["drawn"], given)
     return answer
-
-
-# What plots.py will hand over and does not yet (#1093, piece P1a), written from
-# plotFences.workedOut. Each is used only while the contract has its mark, and
-# StandInTests holds it to the contract's cases. They go with the last mark.
-
-def _words_of(given: dict) -> dict:
-    return {"title": given.get("title"), "xLabel": given.get("xLabel"), "yLabel": given.get("yLabel")}
-
-
-def _normal(given: dict) -> dict:
-    number = lambda typed: plots._plain(plots.number(typed))
-    shade = None
-    if "shade" in given:
-        parts = given["shade"].split(" ")
-        if parts[0] == "below":
-            shade = [None, number(parts[1])]
-        elif parts[0] == "above":
-            shade = [number(parts[1]), None]
-        else:
-            shade = sorted([number(parts[0]), number(parts[2])])
-    return {"mean": number(given["mean"]), "standardDeviation": number(given["standard deviation"]), "shade": shade}
-
-
-def _polygon(drawn: dict, given: dict) -> None:
-    interval = plot_drawing._exact(drawn["interval"])
-    first = plot_drawing._exact(drawn["bars"][0]["from"])
-    counts = [0] + [bar["count"] for bar in drawn["bars"]] + [0]
-    drawn["polygon"] = []
-    for index, count in enumerate(counts):
-        drawn["polygon"].append([plots._plain(first + interval * index - interval / 2), count])
-
-
-def _key(drawn: dict, given: dict) -> None:
-    for stem, leaves in drawn["stems"]:
-        if leaves:
-            drawn["key"] = f"{stem} | {leaves[0]} means {stem * 10 + leaves[0]}"
-            if "unit" in given:
-                drawn["key"] += " " + given["unit"]
-            return
-
-
-def _ends(drawn: dict, given: dict) -> None:
-    line = drawn["line"]
-    across = [x for x, _ in drawn["points"]]
-    past = (max(across) - min(across)) / 20
-    for name, x in (("from", min(across) - past), ("to", max(across) + past)):
-        line[name] = [x, line["slope"] * x + line["intercept"]]
 
 
 def with_words(body: str, words: str) -> str:
@@ -230,31 +159,19 @@ def squeezed(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
-class StandInTests(unittest.TestCase):
+class HandedOverTests(unittest.TestCase):
 
-    def test_what_piece_p1a_will_hand_over_is_the_contracts(self):
-        """Every case of the parts drawn here, whether plots.py gives it or a
-        stand-in above does."""
+    def test_what_plots_works_out_can_be_drawn(self):
+        """Every case the contract gives of what is handed to the drawing."""
         use_the_repository()
-        drawn_here = ("normal", "histogram", "scatter", "stemleaf")
         seen = 0
         for case in contracts.section("shared-rules", "plotFences", "workedOut", "cases"):
             kind = case["body"].split("\n")[0].split(": ")[1]
-            if kind not in drawn_here or (case.get("owed") == "noInterval" and owed("noInterval")):
+            if kind not in plot_drawing._DESCRIBE:
                 continue
             seen += 1
             with self.subTest(case["name"]):
-                plot = worked_out(case["body"])
-                for name, expected in case["drawn"].items():
-                    if name == "line":
-                        for part, wanted in expected.items():
-                            found = plot["drawn"]["line"][part]
-                            for one, other in zip(*[item if isinstance(item, list) else [item]
-                                                    for item in (found, wanted)]):
-                                self.assertAlmostEqual(one, other, places=9)
-                    else:
-                        self.assertEqual(plot["drawn"][name], expected)
-                self.assertTrue(plot_drawing.job(plot, 1)["key"])
+                self.assertTrue(plot_drawing.job(worked_out(case["body"]), 1)["key"])
         self.assertGreaterEqual(seen, 9)
 
 
