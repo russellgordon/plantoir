@@ -200,7 +200,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     }
 
     /// <summary>A page as Obsidian shows it, without <c>.md</c>; null for any other file and for a page in a hidden folder.</summary>
-    private static string? PageName(string path)
+    internal static string? PageName(string path)
     {
         string[] parts = PartsOf(path);
         if (parts.Length == 0 || !parts[^1].EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return null;

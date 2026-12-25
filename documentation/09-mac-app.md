@@ -11438,6 +11438,14 @@ a whole-course restore clears the record of a stopped rename. The sheet was
 compiled and NOT driven (no UI test covers it yet). This line said "the cases
 both suites run" until 2026-09-18, which was not true then; it is now.
 
+**A full disk, and on Windows a page in use, have a message of their own**
+(#1182, rulings 224.3 and 224.G5; `problems.aFullDisk`, `problems.aPageInUse`):
+Windows since 2026-12-24, the mac's full disk owed. The renamer decides from
+the error and carries the message as data (`UnitWordRenameProblem.OwnMessage`).
+Windows has one dialog at a time, so the Rename dialog closes for the message;
+Try Again renames from the message, and Cancel shows the same Rename dialog
+again, the word still in it.
+
 What it does, in the order it does it — and the order is part of the
 contract, because "disk first, configuration last" is the kind of reasoning a
 refactor simplifies away:

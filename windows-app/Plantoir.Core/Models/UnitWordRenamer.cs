@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Newtonsoft.Json.Linq;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
@@ -144,6 +145,77 @@ public static class UnitWordRenamer
         return new UnitWordRenameProblem(UnitWordRenameWording.ProblemRecordNotWritten, 0, 0, false);
     }
 
+    /// <summary>The rename refused because the disk is full (ruling 224.3), wherever it filled: a message of its own, carried as data.</summary>
+    private static UnitWordRenameProblem DiskIsFull() => WithItsOwnMessage(UnitWordRenameWording.DiskIsFull);
+
+    /// <summary>The same, with the report in the activity record. A backup has written its own line there already.</summary>
+    private static UnitWordRenameProblem DiskIsFull(string courseCode, string report)
+    {
+        ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, courseCode + " · the word for a unit was not renamed: " + report);
+        return DiskIsFull();
+    }
+
+    /// <summary>What a write that failed is said as: the full disk's own message, else <see cref="RecordNotWritten"/>.</summary>
+    internal static UnitWordRenameProblem CouldNotWrite(string courseCode, Exception error) =>
+        ReferenceImport.TheDiskIsFull(error) ? DiskIsFull(courseCode, error.Message) : RecordNotWritten(courseCode, error.Message);
+
+    private static UnitWordRenameProblem WithItsOwnMessage(FactsQuestion message) =>
+        new(message.Title + " " + message.Message, 0, 0, false) { OwnMessage = message };
+
+    /// <summary>
+    /// The rename refused because another program holds a page (ruling
+    /// 224.G5): the page and the one program using it, or null when what is
+    /// held is no page a teacher sees, which keeps the line it had.
+    /// </summary>
+    /// <param name="fullPath">The held file; a page this rename moves is named as it is still called, never by the new name.</param>
+    internal static UnitWordRenameProblem? PageInUse(UnitWordRenamePlan plan, string workingFolder, string fullPath, IProgramUsingAFile programs)
+    {
+        string held = Path.GetFullPath(fullPath);
+        foreach (UnitWordPageRename rename in plan.Renames)
+        {
+            if (string.Equals(Path.GetFullPath(rename.ToPath), held, StringComparison.OrdinalIgnoreCase)) held = Path.GetFullPath(rename.FromPath);
+        }
+        if (SaveThatStopped.PageName(Path.GetRelativePath(workingFolder, held)) is not { } page) return null;
+        return WithItsOwnMessage(UnitWordRenameWording.PageInUse(page, programs.WhoHolds(held).Name));
+    }
+
+    /// <summary>
+    /// The file of a refused step that another program holds, whole; null when
+    /// the step was refused for something else. Without Windows' own "in use"
+    /// it is a hold only when a holder is found, never for a drive that is gone.
+    /// </summary>
+    private static string? HeldFile(UndoRefusal refusal, string workingFolder, IProgramUsingAFile programs)
+    {
+        if (refusal.Path is not { } path || UndoActionStep.NamesAnExternal(refusal)
+            || refusal.Kind is not (UndoRefusalKind.FileIsInUse or UndoRefusalKind.CannotTellNow)) return null;
+        string full = SavePatience.FullPath(workingFolder, path);
+        if (refusal.SharingViolation) return full;
+        return HeldFiles.IsHeld(full) || programs.WhoHolds(full).AnotherHolderFound ? full : null;
+    }
+
+    /// <summary>
+    /// Makes the whole step, again for a moment while another program holds
+    /// one of its files, for as long as the backup asks
+    /// (<see cref="HeldFiles.Pauses"/>). A refused step has put everything
+    /// back, so each try begins from the teacher's own pages.
+    /// </summary>
+    private static void MakeAskingAgain(UndoActionStep step)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                step.Make();
+                return;
+            }
+            catch (UndoStepRefusedException refused) when (refused is not UndoStepAnotherChangeException
+                                                           && refused.Refusal.Kind is UndoRefusalKind.FileIsInUse or UndoRefusalKind.CannotTellNow)
+            {
+                if (!HeldFiles.WaitBeforeTryingAgain(attempt)) throw;
+            }
+        }
+    }
+
     /// <summary>The whole rename on a course: read, back up, write the record, ONE step, clear the record.</summary>
     /// <remarks>
     /// <para>#899 Win-17 (the mac's U4d-3): nothing is written until ONE step
@@ -162,15 +234,26 @@ public static class UnitWordRenamer
     /// </remarks>
     /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    /// <param name="programs">Who holds a file; Windows' own answer when null.</param>
     internal static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory,
-                                                 UndoForThisProcess? undo, UndoDoor? door)
+                                                 UndoForThisProcess? undo, UndoDoor? door, IProgramUsingAFile? programs = null)
     {
+        programs ??= ProgramUsingAFileByRestartManager.ForTheApp;
         // The rename holds its course for every Undo of it while it runs (#949 E2, the mac's M2).
         string? workingFolder = HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath);
         using IDisposable? renaming = workingFolder is null ? null : CourseActivity.BeginUnitWordRename(workingFolder, course.Code);
-        List<byte[]> read = ReadEveryPageAsBytes(plan);
+        string pathsAreFrom = workingFolder ?? coursesDirectory;
+        List<byte[]> read = ReadEveryPageAsBytes(plan, pathsAreFrom, programs);
         if (plan.Problems.Count > 0) throw new UnitWordRenameProblem(plan.Problems[0], 0, 0, false);
-        string backup = CourseArchiver.BackUpCourse(course, coursesDirectory, new BackupOccasion.BeforeAnAction());
+        string backup;
+        try { backup = CourseArchiver.BackUpCourse(course, coursesDirectory, new BackupOccasion.BeforeAnAction()); }
+        catch (Exception error) when (ReferenceImport.TheDiskIsFull(error)) { throw DiskIsFull(); }
+        catch (Exception error) when (BackupStopped.FileThatWasHeld(error) is not null)
+        {
+            // A held file that is no page keeps what the backup says.
+            if (PageInUse(plan, pathsAreFrom, BackupStopped.FileThatWasHeld(error)!, programs) is { } inUse) throw inUse;
+            throw;
+        }
         UnitWordRenameCourseFacts facts = Facts(course);
 
         byte[]? earlierRecord;
@@ -182,7 +265,7 @@ public static class UnitWordRenamer
         try { RecordRenameStarting(plan.From, plan.To, facts.DirectoryPath); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw RecordNotWritten(course.Code, error.Message);
+            throw CouldNotWrite(course.Code, error);
         }
 
         var step = new UndoActionStep(new UndoStepMaker("sheet", RenameUnitWordActionKey),
@@ -205,7 +288,7 @@ public static class UnitWordRenamer
             // Settings stay unsaved rather than being saved behind their back.
             plannedSettings = course.Configuration.PlanRecordOnDisk(change, course.ConfigFilePath, step);
             AfterThePlanIsRead?.Invoke();
-            step.Make();
+            MakeAskingAgain(step);
         }
         catch (UndoStepLeftPartWayException partWay)
         {
@@ -230,6 +313,9 @@ public static class UnitWordRenamer
             if (error is UndoStepAnotherChangeException another)
                 throw new UnitWordRenameProblem(RefusedForAnotherChange.Said(
                     RefusedForAnotherChange.UnitWord(course.Code, another.ListIsBusy)), 0, 0, false);
+            if (ReferenceImport.TheDiskIsFull(error)) throw DiskIsFull(course.Code, error.Message);
+            if (error is UndoStepRefusedException refused && HeldFile(refused.Refusal, pathsAreFrom, programs) is { } held
+                && PageInUse(plan, pathsAreFrom, held, programs) is { } inUse) throw inUse;
             // A page that is read-only keeps its own sentence, which names the cause.
             if (error is UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.CouldNotWrite }
                 && error.Message != UndoActionStep.NoPermissionToChangeAFile)
@@ -246,18 +332,23 @@ public static class UnitWordRenamer
         return outcome;
     }
 
-    /// <summary>Every planned page's bytes, read BEFORE anything is planned; one that cannot be read refuses everything.</summary>
-    private static List<byte[]> ReadEveryPageAsBytes(UnitWordRenamePlan plan)
+    /// <summary>Every planned page's bytes, read BEFORE anything is planned; one that cannot be read refuses everything, and one another program holds is asked again for a moment first.</summary>
+    private static List<byte[]> ReadEveryPageAsBytes(UnitWordRenamePlan plan, string workingFolder, IProgramUsingAFile programs)
     {
         var read = new List<byte[]>();
         foreach (var rename in plan.Renames)
         {
-            try { read.Add(File.ReadAllBytes(rename.FromPath)); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            HeldFiles.FileBytes page = HeldFiles.ReadBytes(rename.FromPath);
+            if (page.Outcome == HeldFiles.ReadOutcome.Read)
             {
-                throw new UnitWordRenameProblem(
-                    UnitWordRenameWording.ProblemPageUnreadable(plan.CourseCode, rename.Section, rename.From), 0, 0, false);
+                read.Add(page.Data!);
+                continue;
             }
+            // No words of the system's: another program holds it.
+            bool isHeld = page.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow && page.SystemWords is null;
+            if (isHeld && PageInUse(plan, workingFolder, rename.FromPath, programs) is { } inUse) throw inUse;
+            throw new UnitWordRenameProblem(
+                UnitWordRenameWording.ProblemPageUnreadable(plan.CourseCode, rename.Section, rename.From), 0, 0, false);
         }
         return read;
     }
@@ -494,4 +585,7 @@ public sealed class UnitWordRenameProblem(string sentence, int pagesRenamed, int
     public int PagesRenamed { get; } = pagesRenamed;
     public int LinksRewritten { get; } = linksRewritten;
     public bool ChangedTheCourse { get; } = changedTheCourse;
+
+    /// <summary>The message this problem has of its own (rulings 224.3 and 224.G5: a full disk, a page in use); null for one the Rename dialog says in a line.</summary>
+    public FactsQuestion? OwnMessage { get; init; }
 }

@@ -126,7 +126,11 @@ public sealed class RefusedEntryUiTests
         MenuBar.CloseDialog(app);
     }
 
-    /// <summary>A page held open by another app stops Rename Unit Word: the sheet stays, and so does the keyboard, in the word.</summary>
+    /// <summary>
+    /// A page another app holds stops Rename Unit Word (ruling 224.G5): a
+    /// message of its own names it, and Cancel goes back to the sheet, the
+    /// word still typed and the keyboard in it.
+    /// </summary>
     [UiFact]
     public void AfterAUnitWordRenameThatFailedTheKeyboardIsInTheWord()
     {
@@ -153,11 +157,18 @@ public sealed class RefusedEntryUiTests
         using (new FileStream(page, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             Keyboard.Type(VirtualKeyShort.RETURN);
-            // The failure's sentence, not the one shown while the rename runs.
-            string Said() => app.FindOrNull("renameUnitWordFailure", TimeSpan.Zero)?.Name ?? "";
-            Assert.True(Retry.WhileFalse(() => Said() is { Length: > 0 } said && said != UnitWordRenameWording.LookingOver, Patience).Result, "the rename did not fail");
+            string title = UnitWordRenameWording.PageInUseTitle("Unit 1, Day 1");
+            Assert.True(Shows(app, title), "the message that the page is in use never came");
+            app.AssertAbsent("renameUnitWordField", "the sheet under its message");
+            app.Find("CloseButton", "Cancel").AsButton().Invoke();
+            word = app.Find("renameUnitWordField", "the word, after Cancel");
+            Assert.Equal("Module", word.AsTextBox().Text);
+            app.AssertAbsent("renameUnitWordFailure", "a line for what the message said");
             Assert.True(Retry.WhileFalse(() => word.IsEnabled && word.Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the keyboard did not come back to the word");
         }
         MenuBar.CloseDialog(app);
     }
+
+    private static bool Shows(DrivenApp app, string title) =>
+        Retry.WhileFalse(() => app.OpenDialog() is { } dialog && DrivenApp.TextsUnder(dialog).Append(dialog.Name).Contains(title), TimeSpan.FromSeconds(60)).Result;
 }
