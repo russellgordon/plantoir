@@ -432,7 +432,7 @@ struct SectionMenu: Commands {
     func previewItem(opensAt: PreviewOpensAt, _ enabled: Set<SubjectMenuRules.Item>) -> some View {
         return Button(PreviewStartPage.title(for: opensAt)) {
             MenuRoute.run(.preview, in: workspace?.window) {
-                site?.preview(opensAt)
+                workspace?.askTheSelectedSection(for: .preview, previewOpensAt: opensAt)
             }
         }
         .disabled(!enabled.contains(.preview))
@@ -449,7 +449,8 @@ struct SectionMenu: Commands {
     /// buttons run through the section window (`SectionVerbs`) — never
     /// through a model, so a teacher who declined the assistant has every
     /// one of them; the rest go to the sidebar's code, as the row's context
-    /// menu does.
+    /// menu does. The section window is ASKED, by the selection at this
+    /// moment, never called through something it published earlier (#523).
     func run(_ item: SubjectMenuRules.Item) {
         MenuRoute.run(item, in: workspace?.window) {
             switch item {
@@ -457,7 +458,7 @@ struct SectionMenu: Commands {
                  .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
                  .addClass,
                  .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:
-                site?.perform(item)
+                workspace?.askTheSelectedSection(for: item)
             default:
                 sidebar?.perform(item)
             }

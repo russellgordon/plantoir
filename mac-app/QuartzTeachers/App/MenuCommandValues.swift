@@ -21,7 +21,9 @@ import SwiftUI
 /// **Closures read the selection when they RUN**, not when they were
 /// published: equality ignores the closure, so an "equal" republish keeps
 /// the old one, and a closure that captured its target would act on a row
-/// the teacher has since left.
+/// the teacher has since left. The sidebar is one view for the life of the
+/// window, so its closure can do that; a section window is not, so
+/// `SectionSiteCommands` has none (#523).
 struct SidebarMenuCommands: Equatable {
 
     // MARK: - Stored properties
@@ -53,6 +55,13 @@ struct SidebarMenuCommands: Equatable {
 /// The section window's own buttons, for Section ▸ Preview, Deploy… and Open
 /// in Browser — read off the SAME predicates the toolbar uses, so the menu
 /// item and the button beside it cannot disagree.
+///
+/// **It carries facts and never an action** (#523). It used to carry closures
+/// made by the section window, left out of `==`. Two sections in the same
+/// state then compared equal, the second was never published, and the menu
+/// went on calling the first section's window after it had gone: Publish
+/// Pages… did nothing. A command is asked for by name instead, of whichever
+/// window shows the selection (`WorkspaceModel.askTheSelectedSection`).
 struct SectionSiteCommands: Equatable {
 
     // MARK: - Stored properties
@@ -73,30 +82,9 @@ struct SectionSiteCommands: Equatable {
     var verbIsRunning: Bool = false
 
     /// Where a press of Preview opens by default (#504) — Settings ▸ Preview,
-    /// read by the section window. In `==` because the menu item's TITLE
+    /// read by the section window. Here because the menu item's TITLE
     /// follows it ("Preview" or "Preview at Last Viewed").
     var previewOpensAt: PreviewOpensAt = .frontPage
-
-    /// Presses the button the item names, or runs the function.
-    var perform: (SubjectMenuRules.Item) -> Void
-
-    /// Presses Preview asking for one start page (#504): Section ▸ Preview
-    /// asks for the setting, and its Option alternate for the opposite. Kept
-    /// out of `==`, like `perform`.
-    var preview: (PreviewOpensAt) -> Void = { _ in }
-
-    // MARK: - Functions
-
-    static func == (left: SectionSiteCommands, right: SectionSiteCommands) -> Bool {
-        return left.previewIsRunning == right.previewIsRunning
-            && left.previewButtonEnabled == right.previewButtonEnabled
-            && left.deployButtonEnabled == right.deployButtonEnabled
-            && left.previewIsShowing == right.previewIsShowing
-            && left.deployedFolderReady == right.deployedFolderReady
-            && left.deployedFolderShown == right.deployedFolderShown
-            && left.verbIsRunning == right.verbIsRunning
-            && left.previewOpensAt == right.previewOpensAt
-    }
 }
 
 extension FocusedValues {
