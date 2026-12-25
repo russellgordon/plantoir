@@ -19900,18 +19900,25 @@ the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
 The end is certain, not timed: the recorder finishes from `atexit`, after the
 whole quit path, by making an empty file in the state folder and waiting for
 that file's own event, which comes after every earlier one. Then it writes
-`finished`. An app that ended before that leaves no such line, and the test
-fails; when the event has not come in 60 s the record says `missed`, and the
-test skips, since that is macOS's doing and not the app's.
+`ended`, and `finished` when that event came.
 
 So is the start. A stream that has started does not yet hear. Measured
 2026-12-25 with other builds running and the file-events daemon at a full
 core: events came up to 15 s late, now and then the first writes after the
 start were lost with no notice, and one stream in a few heard nothing at all.
 So the recorder makes empty files in the state folder until macOS reports one,
-and only then writes `watching` and lets the app go on. After 20 s with none it
-says `missed` and goes on, and the test skips. `RealWriteRecorderTests` skips
-for `missed` too.
+and only then writes `watching` and lets the app go on; the UI test waits for
+that line before it looks for the window. While nothing is heard, a further
+stream is made every 4 s beside the ones there, and the first to hear is kept.
+
+**Not heard is a failure; only events macOS SAYS it dropped (`missed`) are a
+skip.** With nothing heard in 20 s the record says `unheard`; with the last
+event not come in 60 s it has `ended` and no `finished`; an app that ended early
+has no `ended`, whatever else it missed. Each fails the test in its own words,
+because a fault in the recorder looks just the same
+(`RealWriteRecord.whyItShowsNothing`). In the unit suite
+`testAFreshRecorderHearsFromStartToEnd` fails when three fresh recorders hear
+nothing; the other tests there then skip.
 
 Once that event has come it looks again at the files still open and at every
 setting: a setting's notice is delivered on the main queue, so one changed on

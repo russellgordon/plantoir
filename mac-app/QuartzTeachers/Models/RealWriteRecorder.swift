@@ -32,8 +32,11 @@ import Foundation
 ///   between two looks.
 /// - a file held open for writing, which is reported only when it is closed.
 ///   Any still open at the end is recorded (`held`).
-/// - events macOS dropped, or had not sent when the wait for them ran out
-///   (`missed`).
+/// - events macOS said it dropped (`missed`).
+///
+/// **Never heard is not dropped.** `unheard` is written when no event came at
+/// the start, and the record has `ended` and no `finished` when the last one
+/// never came. Either may be a fault in the recorder, so the test fails.
 ///
 /// **And with no line at all:** what a program macOS starts for the app writes
 /// (a launch agent, a helper service, an app opened through the workspace),
@@ -74,8 +77,11 @@ final class RealWriteRecorder {
 
     /// How long file events may take to come, at the start, where the app waits
     /// for them, and at the end. Met only on a Mac whose events have stopped or
-    /// are far behind: the record then says some were `missed`.
+    /// are far behind, or by a fault in the recorder. Nothing here can tell those
+    /// apart, so the record says only what was not heard, and the test fails.
     nonisolated static let longestWaitAtTheStart: TimeInterval = 20
+    /// How long the streams there are may hear nothing before another is made.
+    nonisolated static let timeBeforeAnotherStream: TimeInterval = 4
     nonisolated static let longestWaitAtTheEnd: TimeInterval = 60
 
     /// The start of the names of the files made at the start, until macOS
@@ -86,12 +92,13 @@ final class RealWriteRecorder {
     let endMarkerPath: String
 
     private var record: FileHandle?
-    private var stream: FSEventStreamRef?
+    private var streams: [FSEventStreamRef] = []
+    /// The address of the stream a start marker was reported to.
+    private var hearingStream: Int?
     private var childNotices: Int32 = -1
     private var settingsObserver: NSObjectProtocol?
     private var settingsLastSeen: [String: Any] = [:]
     private var linesWritten: Set<String> = []
-    private var startMarkerSeen: Bool = false
     private var endMarkerSeen: Bool = false
 
     // MARK: - Initializer
@@ -149,7 +156,8 @@ final class RealWriteRecorder {
         }
     }
 
-    /// Starts listening. `watching` is written only once everything is.
+    /// Starts listening. `watching` is written only once macOS is heard, and
+    /// `unheard` when it never was.
     func start() {
         FileManager.default.createFile(atPath: recordURL.path, contents: nil)
         record = try? FileHandle(forWritingTo: recordURL)
@@ -163,39 +171,64 @@ final class RealWriteRecorder {
             }
         }
         if listenForFiles() && isListeningForChildren {
-            waitUntilHeard()
-            note("watching")
+            note(waitUntilHeard() ? "watching" : "unheard")
         }
     }
 
-    /// Makes empty files in the state folder until macOS reports one. A
-    /// stream that has started is not yet one that hears: on a busy Mac the
-    /// first writes after it can go unreported, with nothing to say so.
-    private func waitUntilHeard() {
+    /// Makes empty files in the state folder until macOS reports one, and
+    /// keeps the stream it was reported to. False when none ever was.
+    ///
+    /// A stream that has started is not yet one that hears: on a busy Mac the
+    /// first writes after it can go unreported, and now and then a stream hears
+    /// nothing at all. So while none has, another is made beside those already
+    /// there. The earlier ones stay: one that is only late may still answer.
+    private func waitUntilHeard() -> Bool {
         let deadline: Date = Date().addingTimeInterval(RealWriteRecorder.longestWaitAtTheStart)
+        var nextStream: Date = Date().addingTimeInterval(RealWriteRecorder.timeBeforeAnotherStream)
         var made: Int = 0
-        while startMarkerSeen == false && Date() < deadline {
+        while hearingStream == nil && Date() < deadline {
+            if Date() >= nextStream {
+                _ = listenForFiles()
+                nextStream = Date().addingTimeInterval(RealWriteRecorder.timeBeforeAnotherStream)
+            }
             made += 1
             FileManager.default.createFile(atPath: startMarkerPath + String(made), contents: nil)
             // Ends early on any event; a second marker then does no harm.
             CFRunLoopRunInMode(RealWriteRecorder.finishingMode, 0.5, true)
         }
-        if startMarkerSeen == false {
-            note("missed")
+        guard let hearingStream else {
+            return false
         }
+        stopStreams(except: hearingStream)
+        return true
+    }
+
+    /// Stops every stream, or all but the one with this address.
+    private func stopStreams(except kept: Int?) {
+        var remaining: [FSEventStreamRef] = []
+        for stream in streams {
+            if Int(bitPattern: stream) == kept {
+                remaining.append(stream)
+                continue
+            }
+            FSEventStreamStop(stream)
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+        }
+        streams = remaining
     }
 
     /// Waits for the last file events, then closes the record.
     func finish() {
-        guard let stream else {
+        if streams.isEmpty {
             return
         }
         recordFilesHeldOpen()
         FileManager.default.createFile(atPath: endMarkerPath, contents: nil)
         // Ends on the marker's own event. At the limit `finished` is not
-        // written: an event that never came is one macOS lost, and is said.
+        // written. Not waited for when no stream has ever heard anything.
         let deadline: Date = Date().addingTimeInterval(RealWriteRecorder.longestWaitAtTheEnd)
-        while endMarkerSeen == false && Date() < deadline {
+        while hearingStream != nil && endMarkerSeen == false && Date() < deadline {
             CFRunLoopRunInMode(RealWriteRecorder.finishingMode, deadline.timeIntervalSinceNow, true)
         }
         // Again, now that the last events have come: another thread may have
@@ -204,10 +237,7 @@ final class RealWriteRecorder {
         // above does not serve.
         recordFilesHeldOpen()
         recordChangedSettings()
-        FSEventStreamStop(stream)
-        FSEventStreamInvalidate(stream)
-        FSEventStreamRelease(stream)
-        self.stream = nil
+        stopStreams(except: nil)
         if let settingsObserver {
             NotificationCenter.default.removeObserver(settingsObserver)
         }
@@ -215,10 +245,10 @@ final class RealWriteRecorder {
             note("child")
         }
         close(childNotices)
+        // The app got this far, whether or not macOS was heard to the end.
+        note("ended")
         if endMarkerSeen {
             note("finished")
-        } else {
-            note("missed")
         }
         try? record?.close()
         record = nil
@@ -252,11 +282,11 @@ final class RealWriteRecorder {
         }
         FSEventStreamScheduleWithRunLoop(made, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         FSEventStreamScheduleWithRunLoop(made, CFRunLoopGetMain(), RealWriteRecorder.finishingMode.rawValue)
-        stream = made
+        streams.append(made)
         return FSEventStreamStart(made)
     }
 
-    nonisolated private static let eventsArrived: FSEventStreamCallback = { _, info, count, paths, flags, _ in
+    nonisolated private static let eventsArrived: FSEventStreamCallback = { stream, info, count, paths, flags, _ in
         guard let info else {
             return
         }
@@ -266,12 +296,13 @@ final class RealWriteRecorder {
         for index in 0..<count {
             changedFlags.append(Int(flags[index]))
         }
+        let streamAddress: Int = Int(bitPattern: stream)
         MainActor.assumeIsolated {
-            recorder.filesChanged(paths: changedPaths, flags: changedFlags)
+            recorder.filesChanged(paths: changedPaths, flags: changedFlags, streamAddress: streamAddress)
         }
     }
 
-    private func filesChanged(paths: [String], flags: [Int]) {
+    private func filesChanged(paths: [String], flags: [Int], streamAddress: Int) {
         if paths.count != flags.count {
             note("missed")
             return
@@ -279,13 +310,14 @@ final class RealWriteRecorder {
         let dropped: Int = kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
             | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagEventIdsWrapped
         for (index, path) in paths.enumerated() {
-            if path.hasPrefix(startMarkerPath) {
-                startMarkerSeen = true
+            if path.hasPrefix(startMarkerPath) && hearingStream == nil {
+                hearingStream = streamAddress
             }
             if path == endMarkerPath {
                 endMarkerSeen = true
             }
-            if flags[index] & dropped != 0 {
+            // Only once the app has gone on, and only in the stream kept.
+            if flags[index] & dropped != 0 && streamAddress == hearingStream {
                 note("missed")
             }
             if flags[index] & kFSEventStreamEventFlagOwnEvent != 0 && isReal(path) {

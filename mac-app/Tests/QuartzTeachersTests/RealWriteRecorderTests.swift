@@ -29,14 +29,18 @@ final class RealWriteRecorderTests: XCTestCase {
         return (recorder: recorder, home: home, state: state)
     }
 
-    /// The record's lines. When macOS lost file events, or was too far behind
-    /// with them, the record says so (`missed`) and shows nothing about the
-    /// recorder: skipped, as the UI test is, never failed.
+    /// The record's lines. Skipped when macOS did not send every event, since
+    /// the record then shows nothing about what was asked of it. A recorder
+    /// that never hears is not hidden by that:
+    /// `testAFreshRecorderHearsFromStartToEnd` fails for it.
     private func lines(of recorder: RealWriteRecorder) throws -> [String] {
         let text: String = try String(contentsOf: recorder.recordURL, encoding: .utf8)
         let recorded: [String] = text.components(separatedBy: "\n")
         if recorded.contains("missed") {
-            throw XCTSkip("macOS did not send every file event, which a very busy Mac does. Run this test again when it is less busy.")
+            throw XCTSkip("macOS said it dropped some file events, so this record is not complete.")
+        }
+        if recorded.contains("unheard") || (recorded.contains("ended") && recorded.contains("finished") == false) {
+            throw XCTSkip("This recorder did not hear every file event. testAFreshRecorderHearsFromStartToEnd says whether one can.")
         }
         return recorded
     }
@@ -127,6 +131,25 @@ final class RealWriteRecorderTests: XCTestCase {
             }
             XCTAssertEqual(found, 1, "\(place.code) in \(place.file)")
         }
+    }
+
+    /// FAILS, never skips, for a recorder that does not hear: every other test
+    /// here skips then. Three fresh ones, because a busy Mac can leave one
+    /// deaf; a fault in the recorder leaves all three.
+    func testAFreshRecorderHearsFromStartToEnd() throws {
+        var records: [String] = []
+        for _ in 1...3 {
+            let made = try makeRecorder()
+            made.recorder.start()
+            made.recorder.finish()
+            let text: String = try String(contentsOf: made.recorder.recordURL, encoding: .utf8)
+            let recorded: [String] = text.components(separatedBy: "\n")
+            if recorded.contains("watching") && recorded.contains("finished") {
+                return
+            }
+            records.append(text)
+        }
+        XCTFail("Three recorders in a row never heard macOS from start to end: \(records)")
     }
 
     func testItRecordsThisCopysOwnWritesAndNobodyElses() throws {

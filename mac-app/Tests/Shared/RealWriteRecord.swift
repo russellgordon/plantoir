@@ -24,6 +24,12 @@ struct RealWriteRecord {
     /// It was listening from the start.
     var isWatching: Bool = false
 
+    /// No file event came at the start, however often it asked.
+    var isUnheard: Bool = false
+
+    /// The app reached the end of its quit, whatever was heard.
+    var hasEnded: Bool = false
+
     /// It heard everything up to the end of the process.
     var isFinished: Bool = false
 
@@ -45,11 +51,25 @@ struct RealWriteRecord {
 
     // MARK: - Computed properties
 
-    /// The record ends before the app did, and macOS did not say it had
-    /// dropped events: a failure. When it did, the end marker's own event may
-    /// be among the lost ones, and the test skips for that (`skipMessage`).
-    var stopsForNoKnownReason: Bool {
-        return isFinished == false && missedEvents == false
+    /// Why this record shows nothing, or nil when it can be read: a failure of
+    /// the test and never a skip, since a fault in the recorder looks the same.
+    ///
+    /// The one record with no `finished` that is not here is one that ran to
+    /// the app's end after macOS SAID it had dropped events: the last event may
+    /// be among those, and the test skips for them (`skipMessage`).
+    var whyItShowsNothing: String? {
+        if isUnheard {
+            return "The app under test asked macOS for its file events, again and again, and never heard one, so its own "
+                + "writes were not recorded. Either the recorder is broken, or this Mac is too busy to send any."
+        }
+        if hasEnded == false {
+            return "The record of the app's own writes stops before the app ended."
+        }
+        if isFinished == false && missedEvents == false {
+            return "The app under test waited for the last of its file events and never heard it, so the record of its own "
+                + "writes may not be complete. Either the recorder is broken, or this Mac is too busy to send it."
+        }
+        return nil
     }
 
     /// Who may have changed a file that is not in `files`, with another
@@ -71,6 +91,10 @@ struct RealWriteRecord {
         for line in text.components(separatedBy: "\n") {
             if line == "watching" {
                 isWatching = true
+            } else if line == "unheard" {
+                isUnheard = true
+            } else if line == "ended" {
+                hasEnded = true
             } else if line == "finished" {
                 isFinished = true
             } else if line == "missed" {

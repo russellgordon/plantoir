@@ -498,7 +498,7 @@ async function connect(chunk) {
   // value through the applet before and after (#755). The knob is found
   // from the slider's own XML: its place on the graphics view in pixels, its
   // width, and its range.
-  const dragSlider = async (index, name, { moves = true } = {}) => {
+  const dragSlider = async (index, name) => {
     // The page may still be scrolling (the tap's own focus, smoothly): the
     // knob is found once the page has stood still for three frames.
     await evaluate(`new Promise((resolve) => { let last = -1, still = 0, frames = 0; const look = () => { frames += 1; still = scrollY === last ? still + 1 : 0; last = scrollY; if (still >= 3 || frames > 300) resolve(true); else requestAnimationFrame(look) }; requestAnimationFrame(look) })`)
@@ -515,10 +515,9 @@ async function connect(chunk) {
     }
     await mouse("mouseReleased", knob.toX, 0)
     const value = async () => await evaluate(`(() => { const box = document.querySelectorAll("figure.pl-geogebra")[${index}].querySelector(".pl-geogebra-applet"); return window[box.id.replace(/-box$/, "")].getValue(${JSON.stringify(name)}) })()`)
-    // A drag that should move it is waited for; one that must not (the
-    // must-fail) has nothing to wait for and is given a second.
-    if (!moves) await pause(1000)
-    const after = moves ? await dragMoved({ read: value, before: knob.before, clock }) : await value()
+    // The must-fail drag, which must move nothing, is given the same time as
+    // a real one, so a move that is only late is never taken for none.
+    const after = await dragMoved({ read: value, before: knob.before, clock })
     return { before: knob.before, after }
   }
   // What the sketch at `index` holds, through the applet: its objects, the
@@ -718,7 +717,7 @@ async function connect(chunk) {
       if (fileReset) problems.push(fileReset)
       resetSaid = linesReset || fileReset ? "" : `, the reset icon pressed for real on both, each back as it opened (${(linesAtStart.names.match(/,/g) ?? []).length + 1} objects and a = ${linesAtStart.a}; ${fileAtStart.names}) and dragged again`
       const removedTheOldWay = await evaluate(`(async () => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; const box = f.querySelector(".pl-geogebra-applet"); const api = window[box.id.replace(/-box$/, "")]; const came = new Promise((resolve) => { const watcher = new MutationObserver(() => { const dialog = box.querySelector(".dialogComponent"); if (dialog === null) return; dialog.remove(); for (const shade of Array.from(document.querySelectorAll(".gwt-PopupPanelGlass"))) shade.remove(); watcher.disconnect(); resolve(true) }); watcher.observe(box, { childList: true, subtree: true }); setTimeout(() => { watcher.disconnect(); resolve(false) }, 10000) }); api.setErrorDialogsActive(true); api.evalCommand(${JSON.stringify(contract.commands.endOfLine)}); api.setErrorDialogsActive(false); return await came })()`)
-      const mustFail = removedTheOldWay === true ? await dragSlider(1, "a", { moves: false }) : { why: "no dialog came to remove" }
+      const mustFail = removedTheOldWay === true ? await dragSlider(1, "a") : { why: "no dialog came to remove" }
       if (mustFail.why) problems.push(`${phase}: the must-fail could not run: ${mustFail.why}`)
       else if (mustFail.after !== mustFail.before) problems.push(`${phase}: must-fail did not fail: with a dialog removed from the page the way the loader did before #755, the drag still moved a from ${mustFail.before} to ${mustFail.after}, so the drag check proves nothing`)
       dragSaid = `slider a dragged ${drag.before} to ${drag.after} (${usable?.shades} shades left), and ${mustFail.before} to ${mustFail.after} after a dialog removed the old way`

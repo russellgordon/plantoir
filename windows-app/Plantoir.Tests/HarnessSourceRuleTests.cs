@@ -91,7 +91,10 @@ public class HarnessSourceRuleTests
     }
 
     /// <summary>
-    /// #770: no UI test judges its windows by HOW MANY top-level elements the process has. A
+    /// #770: keeps one spelling out of the UI tests, the count taken straight from the look:
+    /// <c>FindAllChildren(… ByProcessId(…)).Length</c> or <c>.Count</c>. It does NOT see a count taken
+    /// later from a variable, an <c>Assert.Single</c> on the array, a condition built elsewhere, or a
+    /// <c>Where</c> or <c>Select</c> between; none was there on 2026-12-25. A
     /// tooltip or a menu's popup is one too, and the pointer is often left resting on a row, so a
     /// count goes wrong with no window opened or left open. A window is asked for by its handle,
     /// or by its class as <c>AcceleratorUnderDialogUiTests.OwnWindows</c> does.

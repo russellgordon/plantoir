@@ -70,6 +70,14 @@ final class StateDirectoryUITests: XCTestCase {
             extraArguments: [RealWriteRecord.flag, recordURL.path]
         )
         let application: XCUIApplication = launch.application
+        // The app draws nothing until its recorder has heard from macOS or
+        // given up, so that is what is waited for, not a longer look for the
+        // row. It gives up by itself: the ceiling is for an app that is stuck.
+        let recorderHasAnswered: Bool = StateDirectoryUITests.waitUntil(seconds: 60) {
+            let soFar: RealWriteRecord = RealWriteRecord(text: (try? String(contentsOf: recordURL, encoding: .utf8)) ?? "")
+            return soFar.isWatching || soFar.isUnheard
+        }
+        XCTAssertTrue(recorderHasAnswered, "The app under test never began recording its own writes.")
         let courseRow: XCUIElement = application.outlines.staticTexts["EXC2O"]
         XCTAssertTrue(courseRow.waitForExistence(timeout: 20), "The fixture course never appeared.")
 
@@ -149,8 +157,7 @@ final class StateDirectoryUITests: XCTestCase {
 
         // POSITIVE controls — what makes the negative half able to fail.
         let record: RealWriteRecord = RealWriteRecord(text: try String(contentsOf: recordURL, encoding: .utf8))
-        XCTAssertTrue(record.isWatching, "The app under test never began recording its own writes.")
-        XCTAssertFalse(record.stopsForNoKnownReason, "The record of the app's own writes stops before the app ended.")
+        XCTAssertNil(record.whyItShowsNothing)
         XCTAssertGreaterThanOrEqual(
             launch.trailLines().count, 1,
             "Nothing in the redirected trail at \(launch.trailURL.path): the app is not keeping its trail there."
