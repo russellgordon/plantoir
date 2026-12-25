@@ -298,7 +298,6 @@ final class StartOfYearTests: XCTestCase {
             "takeThisBack": sayingWhen(StartOfYearWording.takeThisBack(backup: sampleBackup)),
             "changedSinceShown": StartOfYearWording.changedSinceShown,
             "deployUnderWay": StartOfYearWording.deployUnderWay(course: "{course}"),
-            "backupFailed": StartOfYearWording.backupFailed(course: "{course}"),
             "noFirstClass": StartOfYearWording.noFirstClass(course: "{course}", section: "{section}", noun: "{noun}"),
         ]
         var ourKeys: [String] = []
@@ -480,6 +479,27 @@ final class StartOfYearTests: XCTestCase {
             StartOfYearTests.trail().contains("assistant backed up the course as \(small) "),
             StartOfYearTests.trail()
         )
+    }
+
+    /// An assistant's Get Ready keeps its own sentence when the backup cannot
+    /// be saved: which is said goes by who asked (ruling 222.2).
+    func testAnAssistantKeepsItsOwnSentenceWhenTheBackupFails() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let before: String = try String(contentsOf: made.day2, encoding: .utf8)
+        made.runner.backUpACourse = { _, _, _ in
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        let planned: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "plan_prepare_for_start_of_year", ["course": "ICS3U", "section": 1]
+        ))
+        let code: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: planned.detail))
+        let refused: AssistToolOutcome = await made.runner.run(call: StartOfYearTests.call(
+            "prepare_for_start_of_year", ["course": "ICS3U", "section": 1, "planCode": code]
+        ))
+        XCTAssertEqual(refused.summary, AssistWording.startOfYearNeedsABackup(course: "ICS3U"))
+        XCTAssertNil(refused.backupStopped)
+        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
     }
 
     func testAnUndoLeavesAPageEditedSinceAndNamesIt() async throws {
@@ -1086,7 +1106,7 @@ final class StartOfYearTests: XCTestCase {
                 throw CocoaError(.fileWriteUnknown)
             }
         )
-        guard case .refused = outcome else {
+        guard case .backupStopped = outcome else {
             return XCTFail("not refused: \(outcome)")
         }
         XCTAssertFalse(CourseActivity.anyStartOfYearRunIsUnderWay, "a Go whose copy failed is still counted")
@@ -1265,12 +1285,51 @@ final class StartOfYearTests: XCTestCase {
         )
         model.load()
         await model.goAhead()
-        guard case .problem(let sentence) = model.stage else {
+        guard case .backupStopped(let stopped, _) = model.stage else {
             return XCTFail("not refused: \(model.stage)")
         }
-        XCTAssertEqual(sentence, StartOfYearWording.backupFailed(course: "ICS3U"))
+        XCTAssertEqual(stopped.title, "ICS3U could not be backed up, so nothing was changed.")
+        XCTAssertEqual(stopped.sentence, "Make sure your working folder is available and has free space, then try again.")
+        XCTAssertEqual(model.stoppedChange?.title, stopped.title)
+        XCTAssertNotNil(model.planShown, "the plan is not behind the alert")
         XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
         XCTAssertTrue(StartOfYearTests.trail().contains("(backupFailed)"))
+    }
+
+    /// Try Again saves the backup afresh, and nothing is hidden until one is
+    /// saved. MUST FAIL with Try Again going on when no backup was made.
+    func testTryAgainAfterAFailedBackupSavesOneFirst() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let before: String = try String(contentsOf: made.day2, encoding: .utf8)
+        let asked: OccasionsAsked = OccasionsAsked()
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            backUp: { course, folder, occasion in
+                asked.occasions.append(occasion)
+                XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before, "a page changed before the backup")
+                if asked.occasions.count < 3 {
+                    throw CocoaError(.fileWriteOutOfSpace)
+                }
+                return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+            }
+        )
+        model.load()
+        await model.goAhead()
+        let first: StoppedChange = try XCTUnwrap(model.stoppedChange)
+        await model.tryAgain()
+        let second: StoppedChange = try XCTUnwrap(model.stoppedChange, "\(model.stage)")
+        XCTAssertNotEqual(first, second, "the second stop is an alert of its own")
+        XCTAssertEqual(second.title, first.title)
+        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
+        await model.tryAgain()
+        guard case .done(let done) = model.stage else {
+            return XCTFail("Try Again did not make it ready: \(model.stage)")
+        }
+        XCTAssertNil(model.stoppedChange)
+        XCTAssertEqual(asked.occasions, [.beforeAnAction, .beforeAnAction, .beforeAnAction])
+        XCTAssertFalse(done.backupFileName.isEmpty)
+        XCTAssertNotEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
     }
 
     func testAChangeAfterThePlanWasShownWritesNothingAndShowsTheNewPlan() async throws {

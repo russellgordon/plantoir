@@ -192,10 +192,6 @@ nonisolated enum StartOfYearWording {
              + "deploy has finished."
     }
 
-    static func backupFailed(course: String) -> String {
-        return "Plantoir could not save a copy of \(course) first, so nothing was changed."
-    }
-
     static func noFirstClass(course: String, section: String, noun: String) -> String {
         return "\(course) Section \(section) has no numbered \(noun) yet, so there is no first \(noun) "
              + "to keep. Nothing was changed."

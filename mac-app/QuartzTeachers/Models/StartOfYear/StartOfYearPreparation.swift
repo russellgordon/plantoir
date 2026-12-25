@@ -40,6 +40,11 @@ enum StartOfYearPreparation {
         /// the copy this Go saved.
         case saveStopped(SaveThatStopped, copy: URL)
 
+        /// The backup saved first could not be saved, so nothing was changed
+        /// (ruling 222.2): the sheet says so and offers Try Again, which saves
+        /// it afresh.
+        case backupStopped(BackupStopped)
+
         /// Some pages were hidden and at least one could not be put back
         /// (#1068, drawing 26b), with the copy this Go saved.
         case leftPartWay(ChangeLeftPartWay, copy: URL)
@@ -147,7 +152,7 @@ enum StartOfYearPreparation {
                 backupURL = try await backUp(course, coursesDirectoryURL, .beforeAnAction)
             } catch {
                 noteNotDone("backupFailed", course: course, section: sectionNumber)
-                return .refused(StartOfYearWording.backupFailed(course: course.displayCode))
+                return .backupStopped(BackupStopped(course: course.displayCode, notDone: .nothingChanged, error: error))
             }
         }
         await whenTheCopyIsSaved()

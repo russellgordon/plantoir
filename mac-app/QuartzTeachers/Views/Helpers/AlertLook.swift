@@ -71,6 +71,7 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case deployedFolderNotOpened
     case changeNotSaved
     case changeOnlyPartlyMade
+    case backupStoppedAChange
     case anotherChangeIsStillBeingMade
     case sectionNotRolledOver
     case unitWordNotRenamed

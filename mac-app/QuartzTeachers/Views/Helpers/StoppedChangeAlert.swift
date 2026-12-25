@@ -3,7 +3,7 @@ import SwiftUI
 /// One stop of a change that could not be saved, with nothing changed, as the
 /// system's alert says it over the sheet the change was asked from (rulings
 /// 219.1 and 221.1): the title, short paragraphs, the way out and Try Again.
-/// The words are the model's (`SaveThatStopped`, `RollOverLastStep.Stop`).
+/// The words are the model's (`SaveThatStopped`, `BackupStopped`, `RollOverLastStep.Stop`).
 /// A change only some of which was made says that instead, with Not Now, Put
 /// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b).
 ///
@@ -34,6 +34,15 @@ struct StoppedChange: Identifiable, Equatable {
         paragraphs = stopped.paragraphsUnderTheTitle
         leaveButton = SaveThatStopped.Wording.cancelButton
         tryAgainButton = SaveThatStopped.Wording.tryAgainButton
+    }
+
+    /// The backup saved first could not be saved, so nothing was changed. The
+    /// title says so already.
+    init(_ stopped: BackupStopped) {
+        title = stopped.title
+        paragraphs = [stopped.sentence]
+        leaveButton = BackupStopped.Wording.cancelButton
+        tryAgainButton = BackupStopped.Wording.tryAgainButton
     }
 
     /// Only some of the change was made, and it could not be put back.
@@ -131,7 +140,10 @@ struct StoppedChangeAlert: ViewModifier {
             } message: {
                 Text((said?.paragraphs ?? []).joined(separator: "\n\n"))
             }
-            .alertLook(.changeNotSaved, .changeOnlyPartlyMade, .anotherChangeIsStillBeingMade, .sectionNotRolledOver, .unitWordNotRenamed)
+            .alertLook(
+                .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,
+                .sectionNotRolledOver, .unitWordNotRenamed
+            )
             .onChange(of: stopped, initial: true) {
                 if let stopped {
                     said = stopped

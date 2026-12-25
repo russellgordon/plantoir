@@ -425,4 +425,134 @@ final class StoppedChangeAlertTests: XCTestCase {
         }
         XCTAssertTrue(isReady, "Try Again did not make it ready: \(model.stage)")
     }
+
+    // MARK: - Tests: the backup that could not be saved (rulings 222.2, 223.1)
+
+    static let notBackedUp: BackupStopped = BackupStopped(
+        course: "ICS3U", notDone: .nothingChanged, error: CocoaError(.fileWriteOutOfSpace)
+    )
+
+    private func checkItSaysTheBackupStopped(_ alert: NSWindow) {
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: alert), ["Cancel": "\u{1b}", "Try Again": "\r"])
+        let words: [String] = StoppedChangeAlertTests.words(in: alert)
+        XCTAssertTrue(words.contains("ICS3U could not be backed up, so nothing was changed."), "\(words)")
+        XCTAssertTrue(
+            words.contains("Make sure your working folder is available and has free space, then try again."), "\(words)"
+        )
+        XCTAssertNotNil(AlertIconShownTests.icon(in: alert), "no icon")
+    }
+
+    /// Roll Over: over its last step; Return tries again, Escape leaves.
+    func testRollOverSaysTheBackupStoppedItOverItsLastStep() async throws {
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .rollOver, course: try made().course, sectionNumber: 1,
+            title: AssistWording.menuRollOverTitle(course: "ICS3U", section: "1"), item: .rollOverToANewYear
+        )
+        let table: ReDateTable = ReDateTable(
+            sentences: ["1 class changes date."],
+            rows: [ReDateTable.Row(position: 0, title: "Unit 1, Day 1", dateNow: "2025-09-08", newDate: "2026-09-08", why: "")],
+            note: ""
+        )
+        model.show(planned: AssistToolOutcome.planned("", plan: "", reDateTable: table, otherChanges: []))
+        let stopped: AssistToolOutcome = AssistToolOutcome(
+            summary: "s", detail: "", shouldContinue: false, backupStopped: StoppedChangeAlertTests.notBackedUp
+        )
+        let presses: Presses = Presses()
+        let shown: SheetHost = host(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+                presses.leaves += 1
+                presses.closeTheSheet()
+            },
+            tryAgain: {
+                presses.tries += 1
+                model.show(finished: stopped)
+            }
+        ))
+        presses.closeTheSheet = { shown.presentation.isShown = false }
+        model.stage = .working
+        model.show(finished: stopped)
+        let first: NSWindow = try await alert(over: shown, "Roll Over")
+        checkItSaysTheBackupStopped(first)
+        XCTAssertEqual(model.stage, .planned)
+        XCTAssertEqual(shown.tables().first?.numberOfRows, 1, "the last step is not behind the alert")
+        try pressReturn(in: first)
+        let triedAgain: Bool = await until(shown) { return presses.tries == 1 }
+        XCTAssertTrue(triedAgain, "Return did not try again")
+        try pressEscape(in: try await alert(over: shown, "Roll Over's second stop"))
+        let left: Bool = await until(shown) { return presses.leaves == 1 && shown.sheet == nil }
+        XCTAssertTrue(left, "Escape did not leave")
+    }
+
+    /// Links to Hidden Pages: the ticks are behind the alert, and Return
+    /// publishes them once a copy can be saved.
+    func testTheLinksChecklistKeepsItsTicksWhenTheBackupStopsIt() async throws {
+        let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-e.")
+        let made: AssistFixture.Made = try made()
+        _ = try LinksChecklistTests.layOut(testCase, made: made)
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
+            answered: nil, occasion: .fromTheBand
+        )
+        model.ticked = ["Concepts/Glossary"]
+        let copyMaker: @MainActor (Course, URL, BackupOccasion) async throws -> URL = LinksChecklistPublisher.copyMaker
+        defer { LinksChecklistPublisher.copyMaker = copyMaker }
+        LinksChecklistPublisher.copyMaker = { (_: Course, _: URL, _: BackupOccasion) in
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        let shown: SheetHost = host(LinksChecklistSheet(model: model))
+        let heightBefore: CGFloat = try XCTUnwrap(shown.sheet).frame.height
+        await model.publish()
+        let first: NSWindow = try await alert(over: shown, "the links checklist")
+        checkItSaysTheBackupStopped(first)
+        XCTAssertEqual(try XCTUnwrap(shown.sheet).frame.height, heightBefore, accuracy: 1, "the list is not behind the alert")
+        XCTAssertEqual(model.ticked, ["Concepts/Glossary"])
+        LinksChecklistPublisher.copyMaker = copyMaker
+        try pressReturn(in: first)
+        let isDone: Bool = await until(shown) {
+            if case .done(let outcome) = model.stage {
+                return outcome.publishedPlaces == ["Concepts/Glossary"]
+            }
+            return false
+        }
+        XCTAssertTrue(isDone, "Try Again did not publish the ticks: \(model.stage)")
+    }
+
+    /// Get Ready: the plan is behind the alert, and Return makes it ready
+    /// once a backup can be saved.
+    func testGetReadyKeepsItsPlanWhenTheBackupStopsIt() async throws {
+        let year: [String: Any] = try XCTUnwrap((StartOfYearTests.rules("startOfYear")["cases"] as? [[String: Any]])?.first)
+        let made: AssistFixture.Made = try made(surface: .mcp)
+        _ = try StartOfYearTests.layOut(try XCTUnwrap(year["pages"] as? [[String: Any]]), in: made.course)
+        var copiesAskedFor: Int = 0
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            backUp: { course, folder, occasion in
+                copiesAskedFor += 1
+                if copiesAskedFor == 1 {
+                    throw CocoaError(.fileWriteOutOfSpace)
+                }
+                return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+            },
+            scheduledDeploy: { (_: Course, _: Int, _: URL) in return nil }
+        )
+        let shown: SheetHost = host(StartOfYearSheet(model: model))
+        let rows: Int = try XCTUnwrap(shown.tables().first).numberOfRows
+        await model.goAhead()
+        let first: NSWindow = try await alert(over: shown, "Get Ready")
+        checkItSaysTheBackupStopped(first)
+        XCTAssertEqual(shown.tables().first?.numberOfRows, rows, "the plan is not behind the alert")
+        try pressReturn(in: first)
+        let isReady: Bool = await until(shown) {
+            if case .done = model.stage {
+                return true
+            }
+            return false
+        }
+        XCTAssertTrue(isReady, "Try Again did not make it ready: \(model.stage)")
+        XCTAssertEqual(copiesAskedFor, 2)
+    }
 }

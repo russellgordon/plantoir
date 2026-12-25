@@ -86,6 +86,11 @@ extension SectionVerbSheetModel {
             stage = stageLastRead
             return
         }
+        if let stopped = outcome.backupStopped {
+            stoppedChange = StoppedChange(stopped)
+            stage = stageLastRead
+            return
+        }
         if let left = outcome.leftPartWay {
             stoppedChange = StoppedChange(left)
             stage = stageLastRead
