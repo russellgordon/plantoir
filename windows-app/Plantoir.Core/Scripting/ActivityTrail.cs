@@ -1147,6 +1147,16 @@ public static class ActivityTrail
         DeployedFolderNoLongerShown,
         /// <summary>#889: a deployed folder could not be opened, and why, in a few words.</summary>
         DeployedFolderCouldNotBeOpened,
+
+        // ---- Tips (#851), each written by Plantoir.Core.Models.TipsModel. A tip is named by its title ----
+        /// <summary>A tip was shown; two when the one about turning tips off came with the first.</summary>
+        TipShown,
+        /// <summary>A tip went away, and whether its own button was pressed.</summary>
+        TipClosed,
+        /// <summary>The switch in Settings was changed. Only off is written yet (<see cref="Plantoir.Core.Models.TipsOwed.TheSwitchInSettings"/>).</summary>
+        TipsTurnedOffOrOn,
+        /// <summary>Help ▸ Show Tips Again.</summary>
+        TipsShownAgain,
     }
 
     public static string KeyFor(Event @event) => @event switch
@@ -1357,6 +1367,10 @@ public static class ActivityTrail
         Event.DeployedFolderOpenedInTheWebBrowser => "deployed folder opened in the web browser",
         Event.DeployedFolderNoLongerShown => "deployed folder no longer shown",
         Event.DeployedFolderCouldNotBeOpened => "deployed folder could not be opened",
+        Event.TipShown => "tip shown",
+        Event.TipClosed => "tip closed",
+        Event.TipsTurnedOffOrOn => "tips turned off or on",
+        Event.TipsShownAgain => "tips shown again",
         _ => throw new ArgumentOutOfRangeException(nameof(@event)),
     };
 

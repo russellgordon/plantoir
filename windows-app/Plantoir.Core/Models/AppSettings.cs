@@ -53,6 +53,36 @@ public sealed class AppSettings
     /// <summary>The version the last launch was, so the first launch of a new one writes `app updated` (#337).</summary>
     public string? LastLaunchedVersion { get; set; }
 
+    /// <summary>
+    /// Whether tips may show (#851, <c>tips.settingsSwitch</c>): on until a
+    /// teacher turns them off. An update never writes it. Changed only through
+    /// <see cref="TipsModel"/>.
+    /// </summary>
+    public bool TipsAreOn { get; set; } = true;
+
+    /// <summary>
+    /// What tips keep beside the switch: the teacher's first release, the tips
+    /// seen and when the last one was shown (#851). Plantoir's own note, so
+    /// never a Settings step. Replaced whole, never changed in place.
+    /// </summary>
+    public TipsKept TipsKept { get; set; } = new();
+
+    /// <summary>
+    /// This launch runs as <paramref name="running"/>. The first launch of a
+    /// version that has tips settles the teacher's first release from the
+    /// version last launched, BEFORE that is written over
+    /// (<c>tips.firstReleaseRule</c>). Saved only when something changed.
+    /// Called at launch, before any window or <see cref="TipsModel"/>.
+    /// </summary>
+    public void NoteThisLaunch(string running)
+    {
+        string firstRelease = TipRules.FirstRelease(TipsKept.FirstRelease, LastLaunchedVersion, running);
+        if (TipsKept.FirstRelease == firstRelease && LastLaunchedVersion == running) return;
+        TipsKept = TipsKept with { FirstRelease = firstRelease };
+        LastLaunchedVersion = running;
+        Save();
+    }
+
     /// <summary>The version the teacher chose Skip This Version for (#337).</summary>
     public string? SkippedUpdateVersion { get; set; }
 

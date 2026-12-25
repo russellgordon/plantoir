@@ -248,11 +248,7 @@ public partial class App : Application
             bool byItself = Plantoir.Core.Assist.AppUpdates.ConsumeUpdatedByItselfMarker(AppDataRoot.Current, runningVersion);
             if (Plantoir.Core.Assist.AppUpdates.AppUpdatedLine(Settings.LastLaunchedVersion, running, byItsOwnUpdater: byItself) is { } line)
                 Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.AppUpdated, line);
-            if (Settings.LastLaunchedVersion != running)
-            {
-                Settings.LastLaunchedVersion = running;
-                Settings.Save();
-            }
+            Settings.NoteThisLaunch(running);
         }
         catch (Exception ex) { LogDiagnostic($"app updated: {ex.Message}"); }
 
