@@ -872,6 +872,7 @@ internal sealed partial class UndoDoor
         moving?.WriteAtTheUpload(null);
         // The built site of a renamed course goes with its folder, before the step is closed (#1156).
         Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(record.Step.Ops, backward, root);
+        if (Stops("afterTheBuiltSiteMoved")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
         Finish(seq, backward ? "undone" : "redone", null, null,
                stoodIn: backward && moving is not null ? StoodInObject(moving.EveryStoodIn()) : null);
         // One kept copy per content per page, never a pile (the mac's U3c
@@ -1208,6 +1209,7 @@ internal sealed partial class UndoDoor
         if (Stops("beforeApplied")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
         // The built site of a renamed course goes with its folder, before the step is closed (#1156).
         Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(ops, backward: false, root);
+        if (Stops("afterTheBuiltSiteMoved")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
         Finish(seq, "applied", null, null, scheduledDeployThatRan);
         Rederive(ops, root);
         return new UndoOutcome(UndoOutcomeKind.Applied, seq);
