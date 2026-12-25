@@ -74,11 +74,8 @@ struct DeployDestinationChecklist: View {
 
     static func tint(for leg: MultiDestinationDeployRunner.Leg) -> AnyShapeStyle {
         if leg.isFinished {
-            if leg.succeeded {
-                return AnyShapeStyle(StatusColour.finished.style)
-            }
-            // The cross is the colour of ordinary words, as on Windows
-            // (ruling 223.14): its shape says the place failed.
+            // The tick and the cross are the colour of ordinary words, as on
+            // Windows (rulings 223.14 and 225.G3): the shape says which.
             return AnyShapeStyle(Color.primary)
         }
         if leg.runner.isRunning {
