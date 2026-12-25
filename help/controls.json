@@ -4844,6 +4844,17 @@
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
    }
   },
+  "hideStoppedTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.wording.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "shared-rules#undo.savesOfSeveralPages.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/SaveThatStopped.cs"
+   }
+  },
   "rollOverTryAgain": {
    "label": "Try Again",
    "mac": {

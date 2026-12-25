@@ -40,7 +40,7 @@ Run on 2026-12-25, this Mac, Debug, 01:19 to 01:38: red first with seven of the 
 
 ## For the owner
 
-1. One class unticked, with a page only it links to, left part way: "Only some of the classes you unticked were hidden." though one class was unticked (Hide Pages' own rule).
+1. One class unticked, with a page only it links to, left part way: "Plantoir could not finish hiding “Unit 3, Day 1”." over the table of both (settled by 226.1; see the fix round).
 2. Another change still being made: "The classes you unticked could not be hidden because another change to ICS3U is still being made." is the ruled words in the existing template.
 3. After a deploy, the keeping of the ticked classes is now the newer of the two steps on Edit > Undo, the hide the older. It was the other way round.
 
@@ -48,4 +48,11 @@ Run on 2026-12-25, this Mac, Debug, 01:19 to 01:38: red first with seven of the 
 
 - A class unticked, then renamed or changed by hand before Try Again.
 - A front page that could not follow the hide, at Deploy.
-- The table at Deploy "put back elsewhere": the alert's Try Again only closes the sheet (from 224-A).
+
+## Fix round, 2026-12-25 (`2026-12-25-review-225-k.md`)
+
+- M1: one class unticked never reads "Only some of the classes you unticked were hidden." (226.1); it is named with 224.G3's title, over the same table. One title case, `saidForNote` and `saidFor.hidden` changed in the contract.
+- M2: `help/pages/later-classes.md` says Try Again and Cancel, and that Undo takes back Keep Later Classes before the hide.
+- L1: "put back elsewhere" at Deploy: Try Again hides the same classes again, called unticked, and no deploy follows (`hideAgainWithTheDeployOver`). Windows does the same.
+- L2: `testTheKeepingIsAboveTheHideOnTheUndoList`. L3: `showInTheTable` cancels through `cancelTheDeploy()`.
+- J1, the join with 223-H, is not here.

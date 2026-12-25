@@ -35,20 +35,8 @@ extension SectionVerbSheetModel {
     /// The preview is not started for it: the deploy builds the site itself
     /// straight after.
     func hideTheUntickedClasses(with verbs: SectionVerbs, isTryingAgain: Bool = false) async -> AssistToolOutcome? {
-        let hidden: [ClassesDatedLater.Flagged] = laterHidden
-        var names: [String] = []
-        for page in hidden {
-            names.append(page.place)
-        }
         verbs.toolRunner.previewFollowsAChange = false
-        verbs.toolRunner.hidesWhatWasUntickedAtDeploy = true
-        let outcome: AssistToolOutcome = await verbs.perform(
-            SectionVerbs.hidePages(course: course.code, section: sectionNumber, names: names, planning: false),
-            item: .hidePages, courseCode: course.code, sectionNumber: sectionNumber,
-            counts: AssistWording.untickedAtDeployCounts(count: hidden.count, noun: noun),
-            isTryingAgain: isTryingAgain
-        )
-        verbs.toolRunner.hidesWhatWasUntickedAtDeploy = false
+        let outcome: AssistToolOutcome = await hideWhatWasUnticked(with: verbs, isTryingAgain: isTryingAgain)
         verbs.toolRunner.previewFollowsAChange = true
 
         let isStoppedWithNothingChanged: Bool = outcome.saveStopped != nil || outcome.backupStopped != nil
@@ -73,6 +61,32 @@ extension SectionVerbSheetModel {
             }
             return nil
         }
+        return outcome
+    }
+
+    /// Try Again with the deploy over: a hide left part way was put back by
+    /// another window, so the same classes are hidden again, and the sheet
+    /// says what came of it, as after Hide Pages…. Nothing is deployed, so the
+    /// preview follows this one.
+    func hideAgainWithTheDeployOver(with verbs: SectionVerbs, isTryingAgain: Bool) async {
+        show(finished: await hideWhatWasUnticked(with: verbs, isTryingAgain: isTryingAgain))
+    }
+
+    /// Hide Pages…'s own call for the classes unticked in the question.
+    private func hideWhatWasUnticked(with verbs: SectionVerbs, isTryingAgain: Bool) async -> AssistToolOutcome {
+        let hidden: [ClassesDatedLater.Flagged] = laterHidden
+        var names: [String] = []
+        for page in hidden {
+            names.append(page.place)
+        }
+        verbs.toolRunner.hidesWhatWasUntickedAtDeploy = true
+        let outcome: AssistToolOutcome = await verbs.perform(
+            SectionVerbs.hidePages(course: course.code, section: sectionNumber, names: names, planning: false),
+            item: .hidePages, courseCode: course.code, sectionNumber: sectionNumber,
+            counts: AssistWording.untickedAtDeployCounts(count: hidden.count, noun: noun),
+            isTryingAgain: isTryingAgain
+        )
+        verbs.toolRunner.hidesWhatWasUntickedAtDeploy = false
         return outcome
     }
 

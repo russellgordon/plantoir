@@ -280,9 +280,6 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertFalse(try isHidden("Unit 2, Day 5", in: made), "a class left ticked was hidden")
         XCTAssertEqual(kept(in: made), [DeployOffersTryAgainTests.dayFive])
         XCTAssertEqual(askedLines(), ["2 flagged, 1 hidden, 1 kept published"])
-        // Undo takes back the keeping first, then the hide: Help says so
-        // (`later-classes.md`).
-        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "keepClassesDatedLater"])
         XCTAssertTrue(asking.verbs.toolRunner.previewFollowsAChange)
     }
 
@@ -420,6 +417,50 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertEqual(shown.tables().first?.numberOfRows, 2)
     }
 
+    /// Finish at the table finds the pages put back by another window. The
+    /// deploy is over; Try Again hides the same classes, says unticked when it
+    /// is stopped again, and then says what it did. No deploy follows.
+    func testTryAgainAfterTheTableHidesTheClassesAndDeploysNothing() async throws {
+        // Recovery settles only a step whose front page it can keep true.
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer { UndoMaintainers.forget("sectionFrontPage") }
+        let made: AssistFixture.Made = try aSection()
+        let asking: Asking = try asking(
+            unticked: [DeployOffersTryAgainTests.dayFive, DeployOffersTryAgainTests.daySix], of: made
+        )
+        StartOfYearLeftPartWayTests.Door([
+            "fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true,
+        ]).shut()
+        await asking.hide()
+        StartOfYearLeftPartWayTests.Door.open()
+        let left: ChangeLeftPartWay = try XCTUnwrap(asking.model.leftPartWay, "no table: \(asking.model.stage)")
+        await UndoRecovery.recoverAndRederive(
+            UndoJournalLocation.theOneListOfATest(), resolveRoot: { (folder: UndoWorkingFolder) -> URL? in UndoReach.root(for: folder) },
+            settlingStepsLeftHere: true
+        )
+        let hasWorked: Bool = await asking.model.settle(left, .everythingMade)
+        XCTAssertFalse(hasWorked)
+        XCTAssertEqual(asking.model.stoppedChange?.title, "The classes you unticked were not hidden.")
+
+        try lock("Unit 2, Day 6", in: made)
+        await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+            await asking.model.hideAgainWithTheDeployOver(with: asking.verbs, isTryingAgain: true)
+        }
+        XCTAssertEqual(asking.model.stoppedChange?.title, "The classes you unticked were not hidden.")
+
+        try RollOverLastStepTests.putRight(AssistFixture.pageURL(of: "Unit 2, Day 6", in: made.course))
+        await asking.model.hideAgainWithTheDeployOver(with: asking.verbs, isTryingAgain: true)
+        XCTAssertNil(asking.model.stoppedChange)
+        XCTAssertEqual(asking.model.stage, .finished)
+        XCTAssertFalse(asking.model.body.isEmpty, "nothing says what was done")
+        XCTAssertTrue(try isHidden("Unit 2, Day 5", in: made))
+        XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(asking.answers, [.cancelled], "a deploy that was cancelled went on")
+        XCTAssertEqual(kept(in: made), [])
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+        XCTAssertFalse(asking.verbs.toolRunner.hidesWhatWasUntickedAtDeploy)
+    }
+
     // MARK: - Tests: the answer
 
     /// A hide that was refused for a reason with no Try Again, judged by the
@@ -439,6 +480,17 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertNil(asking.model.stoppedChange)
         XCTAssertEqual(kept(in: made), [])
         XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+    }
+
+    /// Undo takes back the keeping first, and then the hide: Help says so
+    /// (`help/pages/later-classes.md`). MUST FAIL with the ticked classes kept
+    /// before the hide.
+    func testTheKeepingIsAboveTheHideOnTheUndoList() async throws {
+        let made: AssistFixture.Made = try aSection()
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        await asking.hide()
+        XCTAssertEqual(asking.answers, [.goAhead])
+        XCTAssertEqual(try changesOnTheUndoList(), ["hidePages", "keepClassesDatedLater"])
     }
 
     /// Return with every class ticked keeps them all, and nothing waits.

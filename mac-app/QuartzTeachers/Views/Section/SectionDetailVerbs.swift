@@ -487,6 +487,10 @@ extension SectionDetailView {
             answerAtDeploy(model, isTryingAgain: theSaveStopped)
             return
         }
+        if model.kind == .laterClassesAtDeploy {
+            hideAgainWithTheDeployOver(model, isTryingAgain: theSaveStopped)
+            return
+        }
         if model.hasNoPlanToTryAgain {
             goAhead(model, isTryingAgain: theSaveStopped)
             return
@@ -503,6 +507,20 @@ extension SectionDetailView {
                 return
             }
             show(outcome, in: model)
+        }
+    }
+
+    /// Try Again once the deploy is cancelled: the classes unticked in the
+    /// question were left part way hidden, and another window put them back.
+    private func hideAgainWithTheDeployOver(_ model: SectionVerbSheetModel, isTryingAgain: Bool) {
+        guard let verbs = workspace.sectionVerbs() else {
+            verbSheet = nil
+            return
+        }
+        model.stage = .working
+        Task { @MainActor in
+            await model.hideAgainWithTheDeployOver(with: verbs, isTryingAgain: isTryingAgain)
+            refreshEditedMarker()
         }
     }
 
