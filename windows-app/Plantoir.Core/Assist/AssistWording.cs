@@ -637,6 +637,17 @@ public static partial class AssistWording
     public const string UndoDoesNotReachTheLiveSite =
         "If you had already deployed this section, undoing it here does not change what students see. Deploy again when you want the live site to match.";
 
+    // MARK: - Curriculum connections (#1070)
+
+    /// <summary>
+    /// Asked to add expectations to a class page, or to plan it (ruling 145,
+    /// word for word; <c>shared-rules.json</c> → <c>curriculumRules.connectionForms.assistant.onAClassPage</c>).
+    /// The same in a club: the sentence is about where connections go, and has
+    /// one wording.
+    /// </summary>
+    public const string CurriculumConnectionsGoOnActivities =
+        "Curriculum connections go on the activities a class page links to, not on the class page itself, so nothing was added.";
+
     // MARK: - Asking for the class dates
 
     public const string MayIAskForYourDates = "May I ask you for your class dates?";
