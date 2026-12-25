@@ -624,6 +624,9 @@ public static class CoursePageCopy
         // every section AND read the same way by the builder. A page that
         // fails is never written: no write, read back and delete any more.
         var pagesToWrite = new List<(PlannedPage Page, string Target, byte[] Bytes, bool Unreadable)>();
+        // A page as it came where it was is as it came here too: the teacher has not changed it (#1194).
+        var whereItWas = new PagesAsTheyCameInAStep(request.Source.DirectoryPath);
+        var asTheyCame = new PagesAsTheyCameInAStep(destination.DirectoryPath);
         foreach (var page in plan.Pages)
         {
             string fileName = page.DestinationRelative.Split('/')[^1];
@@ -633,9 +636,10 @@ public static class CoursePageCopy
                 outcome.Skipped.Add(new Skip(page.Name, "aPageOfThatNameIsAlreadyHere"));
                 continue;
             }
-            string source;
-            try { source = File.ReadAllText(page.SourcePath); }
+            byte[] sourceBytes;
+            try { sourceBytes = File.ReadAllBytes(page.SourcePath); }
             catch { outcome.Skipped.Add(new Skip(page.Name, "thePageCouldNotBeRead")); continue; }
+            string source = SectionAdder.TextOf(sourceBytes);
 
             var renamed = page.Media.Where(m => !string.Equals(m.NameAsWritten, m.DestinationName, StringComparison.Ordinal)
                                                 && m.Kind != MediaKind.Created)
@@ -668,6 +672,7 @@ public static class CoursePageCopy
             }
             pageIndex.Add(PageKey(fileName));                                    // after EACH page planned (ruling 5)
             pagesToWrite.Add((page, target, bytes, unreadableBlock));
+            if (whereItWas.IsAsItCame(sourceBytes)) asTheyCame.Made(bytes);
         }
 
         // A copy that plans no page makes no step, and brings no picture.
@@ -739,6 +744,7 @@ public static class CoursePageCopy
             }
             if (!somethingThereWhenPlanned)
             {
+                asTheyCame.PlanInto(step);
                 foreach (var (_, target, _, _) in pagesToWrite) BeforeWritingAPage?.Invoke(target);
                 step.Make();
             }
