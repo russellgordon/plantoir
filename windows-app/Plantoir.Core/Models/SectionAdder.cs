@@ -249,7 +249,8 @@ public static class SectionAdder
         foreach (string path in paths)
         {
             if (!Path.GetExtension(path).Equals(".md", StringComparison.OrdinalIgnoreCase)) continue;
-            var (rewritten, outcome) = ExtendFrontmatter(TextOf(tree.Files[path]), number, created);
+            if (PageToRewrite.TextOf(tree.Files[path]) is not { } text) continue; // not UTF-8 (#1187)
+            var (rewritten, outcome) = ExtendFrontmatter(text, number, created);
             if (outcome == PageOutcome.Untouched) continue;
             tree.Files[path] = BytesOf(rewritten);
             given++;
