@@ -3167,6 +3167,8 @@ public sealed partial class SectionDetailView : UserControl
                     await _window.ShowTheHideLeftPartWay(_course, _sectionNumber, title, places, left);
                     return LaterClassesAnswer.Cancelled;
                 }
+                // One class, hidden while another program saved it: said, and the deploy goes on (ruling 223.7).
+                if (hid?.AnotherProgramChangedAPage is { } raced) await AnotherProgramChangedAPageDialog.SayInTurn(_window, raced);
                 if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid is not null,
                         ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is { } failed)
                 {

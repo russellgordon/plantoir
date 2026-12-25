@@ -25,6 +25,15 @@ internal sealed record UndoRaceLanding(IReadOnlyList<string> VersionsKept)
 }
 
 /// <summary>
+/// A step that changed one page alone, made although another program saved that
+/// page as it went in (#1068, ruling 223.7; the mac's <c>UndoRaceOnOnePage</c>).
+/// </summary>
+/// <param name="Page">The page, by its path inside the working folder.</param>
+/// <param name="PageFile">The page, whole path.</param>
+/// <param name="VersionsKept">The other program's version, whole path, under a name the teacher can see; empty when both saved the same thing.</param>
+internal sealed record UndoRaceOnOnePage(string Page, string PageFile, IReadOnlyList<string> VersionsKept);
+
+/// <summary>
 /// <c>shared-rules.json</c> → <c>undo.rule.aRaceOnOneFile</c> (#1068; the
 /// mac's <c>UndoRaceOnOneFile</c>): Plantoir clears up after itself when
 /// another program wrote into the one file of a step as the step went in, and
