@@ -1,0 +1,35 @@
+# The working folder's drive is gone: its commands are greyed (#1068, ruling 225.5)
+
+**Invariant:** from the moment Plantoir sees that the working folder's drive is gone until it is back, every command that needs the folder is grey, and the ones that do not are not.
+
+Written on the Mac, **not built**. The rule is `contracts/shared-rules.json` → `subjectMenus.whileTheFolderIsAway`. The message (packets F and G) and the path bar are not touched here.
+
+## Premise, checked in the code
+
+- The app already hears a drive come or go (`Services/DriveChanges.cs`, used by `FolderTrail.xaml.cs`) and already looks at folders off the window's thread (`FolderLooks`, #986). Nothing greyed a command by either. Both are reused: `WorkingFolderDrive.Looks` is one more `FolderLooks`.
+- `LastWorkingFolder.WhyItCannotBeReopened` already told "the drive is not connected" from "gone". Its test is now `DriveIsNotConnected`, asked by both, so a folder merely moved is never greyed.
+
+## What it does
+
+- `SubjectMenuRules.Enabled` ends with a filter: while `FolderIsAway`, only `NeedNoFolder` stays, and Preview only as Stop Preview. `MenuRoute` asks the same rule again at the press.
+- A window looks when a drive comes or goes, when it comes to the front, and when it opens another folder. The answer is kept by folder, so a late one says nothing about the folder the window has by then.
+- The section's page (Deploy, Preview unless it is Stop, Open in Obsidian, the hidden pages' Review… and Dismiss), Course Settings' Open in Obsidian, the sidebar's + and −, All Backups' buttons, and the pages of a backup, an archive and an empty folder follow it, with their ordinary help.
+- Row menus leave the items out (`ReadsAgainWhileOpen`). A menu with nothing left shows its items greyed, the existing rule of `LeaveOutWhatCannotBeUsed`.
+- The hidden pages' line is not read again while the course's folder is not there, so it stays. The problems' line needs nothing here: its records are under `%LOCALAPPDATA%`, and Show and Dismiss stay live.
+- Edit ▸ Undo and Redo keep their own rule.
+
+## Guidance
+
+- Microsoft, Menus (Windows UX guidelines): "Disable menu items that don't apply to the current context, instead of removing them. Doing so makes menu bar contents stable and easier to find." Of context menus: "Remove rather than disable context menu items that don't apply to the current context."
+- Apple HIG, The menu bar and Context menus: quoted in `mac-app/notes/1068-the-folder-is-away-greys.md`; the same two rules.
+
+## Set aside (not built)
+
+- Another drive takes the same letter: the drive is there, so nothing is greyed.
+- The drive goes while a command's own dialog is open.
+- Course Settings' other controls and the Problems tab's repair buttons are not covered.
+- Reload of the folder while it is away empties the list, as before.
+
+## To prove
+
+`vm-tools/guest/225-e-win-proof.json`, 11 rows. `FolderDriveAwayUiTests` takes a drive letter with `subst`: a virtual machine only.

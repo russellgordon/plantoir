@@ -1,0 +1,122 @@
+using System.Diagnostics;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+
+namespace Plantoir.UiTests;
+
+/// <summary>
+/// Ruling 225.5 (#1068), through a real window: a working folder on a drive
+/// letter of its own (<c>subst</c>). Once the drive has gone, what needs the
+/// folder is greyed in the menu bar, on the section's page and beside the list,
+/// a row's menu leaves it out, Open Recent and Open Working Folder… stay, and
+/// the hidden pages' line stays with its two buttons greyed. Once the drive is
+/// back, all of it is live again with nothing chosen again. A virtual machine
+/// only: it takes a drive letter.
+/// </summary>
+[Collection("drives the real app")]
+public sealed class FolderDriveAwayUiTests : IDisposable
+{
+    // MARK: - Stored properties
+
+    private const string Code = "AWY3U";
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly string[] FileNeedsTheFolder = { "fileNewCourse", "fileReloadCourses" };
+    private static readonly string[] FileStays = { "fileOpenWorkingFolder", "fileOpenRecent" };
+
+    private string? _drive;
+
+    // MARK: - Functions
+
+    public void Dispose()
+    {
+        if (_drive is not null && Directory.Exists(_drive + @"\")) Subst(_drive, "/D");
+    }
+
+    private static void Subst(params string[] arguments)
+    {
+        using var run = Process.Start(new ProcessStartInfo("subst.exe", arguments) { CreateNoWindow = true, UseShellExecute = false })!;
+        run.WaitForExit();
+        Assert.True(run.ExitCode == 0, $"subst {string.Join(" ", arguments)} failed");
+    }
+
+    private static string AFreeDrive()
+    {
+        for (char letter = 'Z'; letter >= 'G'; letter--)
+            if (!Directory.Exists(letter + @":\")) return letter + ":";
+        throw new Xunit.Sdk.XunitException("every drive letter is taken");
+    }
+
+    private static bool Soon(Func<bool> done) => Retry.WhileFalse(done, Patience, TimeSpan.FromMilliseconds(250)).Result;
+
+    private static bool IsLive(DrivenApp app, string id) => app.FindOrNull(id, TimeSpan.FromSeconds(2))?.IsEnabled == true;
+
+    /// <summary>Opens the File menu, reads whether each item is live, and closes it.</summary>
+    private static Dictionary<string, bool> FileMenu(DrivenApp app)
+    {
+        app.BringToFront();
+        var top = MenuBar.Menu(app, "File");
+        if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
+        else app.ClickMiddleOf(top);
+        var seen = new Dictionary<string, bool>();
+        foreach (string id in FileNeedsTheFolder.Concat(FileStays))
+        {
+            var item = Retry.WhileNull(() => DrivenApp.Once(id, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(id))), Patience).Result;
+            Assert.True(item is not null, $"the File menu never offered {id}");
+            seen[id] = item!.IsEnabled;
+        }
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        return seen;
+    }
+
+    private static void WriteTheOffer(string courses)
+    {
+        string offer = Plantoir.Core.Assist.LinksChecklistOffer.PathFor(Path.Combine(courses, Code), 1);
+        Directory.CreateDirectory(Path.GetDirectoryName(offer)!);
+        File.WriteAllText(offer, $$"""{"version": 1, "course": "{{Code}}", "section": 1, "buildId": "b", "pages": [{"place": "Concepts/Loops", "title": "Loops", "group": "fromAClass", "ticked": true, "dependsOn": []}]}""");
+    }
+
+    // MARK: - Tests
+
+    [UiFact]
+    public void WhatNeedsTheFolderIsGreyWhileItsDriveIsGoneAndLiveOnceItIsBack()
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            EndToEnd.WriteCourse(courses, Code, "A folder on a drive", new[] { "Concepts" });
+            WriteTheOffer(courses);
+        });
+        string parent = Path.GetDirectoryName(app.WorkspacePath)!;
+        _drive = AFreeDrive();
+        Subst(_drive, parent);
+        EndToEnd.PressMenuBarItem(app, "File", "fileOpenWorkingFolder");
+        EndToEnd.ChooseInFolderPicker(app, _drive + @"\" + Path.GetFileName(app.WorkspacePath));
+        app.WaitUntilReady(DrivenApp.ReadyPatience);
+        app.SelectSection(Code, 1);
+        Assert.True(Soon(() => IsLive(app, "previewButton") && IsLive(app, "hiddenPagesReview") && IsLive(app, "hiddenPagesDismiss")),
+                    "the section's page is not live to begin with");
+        foreach (var (id, live) in FileMenu(app)) Assert.True(live, $"{id} is greyed before the drive goes");
+
+        // The drive goes, and the teacher comes back from File Explorer.
+        Subst(_drive, "/D");
+        FolderTrailUiTests.LeaveTheFrontAndComeBack(app);
+        Assert.True(Soon(() => !IsLive(app, "previewButton")), "Preview stayed live after the drive went");
+        foreach (string id in new[] { "deployButton", "openInObsidianButton", "addCourseButton", "hiddenPagesReview", "hiddenPagesDismiss" })
+            Assert.False(IsLive(app, id), $"{id} stayed live after the drive went");
+        Assert.NotNull(app.FindOrNull("hiddenPagesLine", TimeSpan.FromSeconds(2)));   // the line itself stays
+        var away = FileMenu(app);
+        foreach (string id in FileNeedsTheFolder) Assert.False(away[id], $"{id} stayed live after the drive went");
+        foreach (string id in FileStays) Assert.True(away[id], $"{id} is greyed, and it needs no folder");
+
+        // The drive is back: nothing is chosen again.
+        Subst(_drive, parent);
+        FolderTrailUiTests.LeaveTheFrontAndComeBack(app);
+        Assert.True(Soon(() => IsLive(app, "previewButton") && IsLive(app, "addCourseButton")
+                               && IsLive(app, "hiddenPagesReview") && IsLive(app, "hiddenPagesDismiss")),
+                    "the drive is back and the page is still greyed");
+        foreach (var (id, live) in FileMenu(app)) Assert.True(live, $"{id} is still greyed after the drive came back");
+    }
+}

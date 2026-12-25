@@ -54,10 +54,17 @@ public static class LastWorkingFolder
             catch (UnauthorizedAccessException) { return Unreadable; }
             catch (IOException) { return Gone; }
         }
-        string? root = SafeRoot(path);
-        if (root is not null && !Directory.Exists(root)) return DriveNotConnected;
-        return Gone;
+        return DriveIsNotConnected(path) ? DriveNotConnected : Gone;
     }
+
+    /// <summary>
+    /// Whether the drive or the network share <paramref name="path"/> is on is
+    /// not there: an unplugged USB disk, an unmapped letter. A folder that has
+    /// only been moved, renamed or deleted says false. Asks the disk, which can
+    /// take half a minute: never on a window's thread.
+    /// </summary>
+    public static bool DriveIsNotConnected(string path) =>
+        SafeRoot(path) is { } root && !Directory.Exists(root);
 
     private static string? SafeRoot(string path)
     {

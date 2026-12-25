@@ -78,7 +78,7 @@ public sealed partial class CourseSettingsView : UserControl
         _sectionToBringIntoView = section;
         HeaderCode.Text = course.Code;
         ShowTheName();
-        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
+        RefreshObsidianButton();
         NameTheTabs();
         _autosave = new SettingsAutosave(
             current: () => Config.Values,
@@ -103,6 +103,7 @@ public sealed partial class CourseSettingsView : UserControl
         // Plantoir leaving the front ends an edit under way (#986).
         Loaded += (_, _) => { _window.Activated -= WindowActivated; _window.Activated += WindowActivated; };
         Loaded += (_, _) => FollowWhatThePlanningTabNeeds(true);
+        Loaded += (_, _) => FollowTheFoldersDrive(true);
         Unloaded += (_, _) =>
         {
             // The page going away (left for a section, the course switched)
@@ -115,6 +116,23 @@ public sealed partial class CourseSettingsView : UserControl
             if (!IsLoaded) LetGo();
             else App.LogDiagnostic("Course Settings: a late Unloaded while still loaded was ignored (still listening for other actions on the course)");
         };
+    }
+
+    /// <summary>Open in Obsidian is greyed without Obsidian, and while the working folder's drive is not connected (#1068, ruling 225.5).</summary>
+    private void RefreshObsidianButton() =>
+        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);
+
+    private void OnTheFoldersDriveLookedAt() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!_window.IsClosed) RefreshObsidianButton();
+    });
+
+    private void FollowTheFoldersDrive(bool follow)
+    {
+        WorkingFolderDrive.Looks.Changed -= OnTheFoldersDriveLookedAt;
+        if (!follow) return;
+        WorkingFolderDrive.Looks.Changed += OnTheFoldersDriveLookedAt;
+        RefreshObsidianButton();
     }
 
     private bool _listeningForOtherActions;
@@ -157,6 +175,7 @@ public sealed partial class CourseSettingsView : UserControl
     {
         _window.Activated -= WindowActivated;
         FollowWhatThePlanningTabNeeds(false);
+        FollowTheFoldersDrive(false);
         ListenForOtherActions(false);
         StopFollowingTheQuit();
     }

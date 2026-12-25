@@ -162,6 +162,7 @@ public sealed partial class MainWindow : Window
             {
                 InFrontAt = App.NextActivation();
                 Workspace.NoteBecameKey();
+                WorkingFolderDrive.LookAt(Workspace.WorkspacePath);   // #1068
                 // Subscribed before any SectionDetailView exists, so this runs
                 // before that view's own OnWindowActivated on the SAME
                 // activation — a scheduled deploy that finished overnight is
@@ -279,6 +280,33 @@ public sealed partial class MainWindow : Window
         }
         ToolchainReadiness.Changed += ReadinessChanged;
         AttachGuidance();   // #496: MainWindow.Guidance.cs
+
+        // Ruling 225.5 (#1068): a drive coming or going has the folder's own
+        // looked at, off this thread; news greys or ungreys what needs the
+        // folder: the menus, the sidebar's + and −, and the page of a backup,
+        // an archive or a folder with no course. The section's page and Course
+        // Settings listen for themselves. Static, so let go on close.
+        void LookAtTheFoldersDrive()
+        {
+            if (!IsClosed) WorkingFolderDrive.LookAt(Workspace.WorkspacePath);
+        }
+        bool folderWasAway = false;
+        void FolderDriveLookedAt()
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (IsClosed) return;
+                bool isAway = WorkingFolderDrive.IsAway(Workspace.WorkspacePath);
+                if (isAway == folderWasAway) return;   // another window's folder, or a first look that found nothing wrong
+                folderWasAway = isAway;
+                RefreshReadiness();   // + and the menus, − with them
+                if (Workspace.Selection is SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry
+                    || (Workspace.Selection is null && Workspace.Courses.Count == 0)) ShowDetailForSelection();
+            });
+        }
+        Services.DriveChanges.Changed += LookAtTheFoldersDrive;
+        WorkingFolderDrive.Looks.Changed += FolderDriveLookedAt;
         AttachTheModifier();   // #514: MainWindow.Modifier.cs
 
         // #489: a menu change or the assistant's work on a section greys the
@@ -445,6 +473,8 @@ public sealed partial class MainWindow : Window
             ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
+            Services.DriveChanges.Changed -= LookAtTheFoldersDrive;
+            WorkingFolderDrive.Looks.Changed -= FolderDriveLookedAt;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
             // The event is static: a subscription left behind would root this window.
             Plantoir.Core.Assist.ScheduledPublishWatcher.RecordsChanged -= ScheduledRecordsChanged;
@@ -483,6 +513,11 @@ public sealed partial class MainWindow : Window
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
                 && _verbs is not null && !WorkingFolder.IsTheSame(_verbsFolder, Workspace.WorkspacePath)) DropVerbs();
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)) WatchTheLeases();
+            if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath))
+            {
+                FolderDriveLookedAt();    // what is known of the new folder's drive already
+                LookAtTheFoldersDrive();
+            }
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection)
                 or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ShowTitle(); ApplyMenuEnablement(); }
             // #734: the folder's courses loaded (or changed): read their records.
@@ -1829,6 +1864,7 @@ public sealed partial class MainWindow : Window
                     // to the Recycle Bin as one Undo step (#899 W9e).
                     BackupDeleteWording.DeleteArchiveTitle, () => Sidebar.DeleteArchive(item),
                     actionEnabled: archivedEnabled,
+                    secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
                     actionMade: made));
                 break;
             case SidebarSelection.BackupEntry(var backupId)
@@ -1839,7 +1875,8 @@ public sealed partial class MainWindow : Window
                 DetailHost.Content = EmptyState("No Courses Yet",
                     "Add your first course, or start from the example course to see how everything fits together.",
                     // File ▸ New Course…'s own words (#488, mac #491 item 8): one name per command.
-                    "New Course…", () => _ = SidebarPane.OpenNewCourseWizard());
+                    "New Course…", () => _ = SidebarPane.OpenNewCourseWizard(),
+                    actionEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath));
                 break;
             case null:
                 DetailHost.Content = EmptyState("Select a Course or Section",
@@ -1889,6 +1926,7 @@ public sealed partial class MainWindow : Window
             "Restore…", () => Sidebar.ConfirmRestoreBackup(backup),
             BackupDeleteWording.DeleteBackupsCommand(1), () => Sidebar.DeleteBackup(backup),
             actionEnabled: enabled,
+            secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
             actionMade: made,
             facts: backup.PaneRowsFor(Workspace.ClassNounOf(backup.CourseCode))));
     }
@@ -2005,7 +2043,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private static UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
-                                        bool actionEnabled = true, Action<Button>? actionMade = null,
+                                        bool actionEnabled = true, Action<Button>? actionMade = null, bool secondEnabled = true,
                                         IReadOnlyList<(string Label, string Value)>? facts = null)
     {
         var panel = new StackPanel
@@ -2058,7 +2096,7 @@ public sealed partial class MainWindow : Window
                     Margin = new Thickness(0, 8, 0, 0),
                 };
                 button.Margin = new Thickness(0);
-                var second = new Button { Content = secondLabel };
+                var second = new Button { Content = secondLabel, IsEnabled = secondEnabled };
                 second.Click += (_, _) => secondAction();
                 row.Children.Add(button);
                 row.Children.Add(second);
