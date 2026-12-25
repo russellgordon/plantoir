@@ -5315,13 +5315,27 @@ public sealed partial class AssistWorkspace
         /// <summary>How many blank class pages are planned.</summary>
         internal int Created => CreatedPaths.Count;
 
+        /// <summary>
+        /// The classes left without their new day or name, named to follow an
+        /// answer or a refusal (ruling 223.11): a space first, empty when every
+        /// class was done. A page already named in the line it follows is not
+        /// named again (the mac's <c>leftUndoneToFollow</c>).
+        /// </summary>
+        internal string LeftUndone(AssistWorkspace workspace, string? alreadyNamed = null)
+        {
+            List<string> Others(IReadOnlyList<string> names) => names
+                .Where(name => !string.Equals(name, alreadyNamed, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var undated = Others(Undated);
+            var notFinished = Others(NotFinished);
+            return (undated.Count > 0 ? " " + workspace.NewDatesCouldNotBeSet(undated) : "")
+                 + (notFinished.Count > 0 ? " " + workspace.ChangeCouldNotFinish(notFinished) : "");
+        }
+
         /// <summary>The reply, said once the step is made: as Make Room has always said it.</summary>
         internal AssistResult Reply(AssistWorkspace workspace, InsertPlan plan, Course course, int section, string backup)
         {
-            string leftUndone = "";
-            if (Undated.Count > 0) leftUndone += " " + workspace.NewDatesCouldNotBeSet(Undated);
-            if (NotFinished.Count > 0)
-                leftUndone += " " + workspace.ChangeCouldNotFinish(NotFinished.Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+            string leftUndone = LeftUndone(workspace);
 
             string said =
                 (Created > 0 ? AssistWording.MadeRoom(Created, plan.PositionTitle) + " " : "") +
@@ -5673,9 +5687,12 @@ public sealed partial class AssistWorkspace
                 MakeTheRoomAlone(step, course, section);
                 ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
                     ActivityTrail.CopyPlaceTakenLine(course.Configuration.ClassNoun), course.Code, section);
+                // The room is made, so any other class left where it was is
+                // named (ruling 223.11); the refusal names the copy's place itself.
+                string leftUndone = room.LeftUndone(this, alreadyNamed: plan.NewTitle);
                 throw new AssistRefusal(
-                    ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup),
-                    ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup, course.Configuration.ClassNoun));
+                    ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup) + leftUndone,
+                    ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup, course.Configuration.ClassNoun) + leftUndone);
             }
 
             progress?.Report($"Copying “{plan.SourceTitle}”…");
@@ -5693,9 +5710,9 @@ public sealed partial class AssistWorkspace
                 ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
                     ActivityTrail.CopyNotCertainlyHiddenLine(course.Configuration.ClassNoun), course.Code, section);
                 throw new AssistRefusal(
-                    ClassChangeWording.TheCopyCouldNotBeMadeHidden(plan.SourceTitle, plan.NewTitle, backup),
+                    ClassChangeWording.TheCopyCouldNotBeMadeHidden(plan.SourceTitle, plan.NewTitle, backup) + room.LeftUndone(this),
                     ClassChangeWording.TheCopyCouldNotBeMadeHidden(plan.SourceTitle, plan.NewTitle, backup,
-                                                                   course.Configuration.ClassNoun));
+                                                                   course.Configuration.ClassNoun) + room.LeftUndone(this));
             }
 
             step.Write(newPath, copied);
@@ -5726,7 +5743,11 @@ public sealed partial class AssistWorkspace
             said += "\n\n" + AssistWording.ACreatedPageCanBeTakenBack;
         }
 
-        return new AssistResult(true, said, backup);
+        // The line the assistant's window shows names a class left where it was (ruling 223.11).
+        return new AssistResult(true, said, backup)
+        {
+            ForTheTeacher = ClassChangeWording.Duplicated(plan.SourceTitle, plan.NewTitle) + room.LeftUndone(this),
+        };
     }
 
     /// <summary>

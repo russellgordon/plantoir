@@ -360,6 +360,80 @@ public sealed class DuplicateClassTests : IDisposable
         Assert.True(File.Exists(ClassPath("Unit 1, Day 3")), "the rest is made");
     }
 
+    /// <summary>
+    /// Ruling 223.11: the line the assistant's window shows for a Duplicate
+    /// names a class that did not get its new day, not only the model's copy.
+    /// Here one whose settings have no place for a date, which needs no other
+    /// program to hold it.
+    /// </summary>
+    [Fact]
+    public void TheLineTheWindowShowsNamesAClassLeftOnItsOldDay()
+    {
+        FourClasses();
+        Write("Unit 2, Day 1", "---\n  a: 1\n---\nBody.\n");
+
+        var answer = new Plantoir.Mcp.PlantoirTools(Open()).AddNextClass("ICS3U", 1, duplicate: "Unit 1, Day 1");
+
+        Assert.Equal(
+            ClassChangeWording.Duplicated("Unit 1, Day 1", "Unit 1, Day 2") + " "
+            + AssistWording.PagesWhoseNewDatesCouldNotBeSet(new[] { "Unit 2, Day 1" }),
+            answer.Meta?[AssistToolAnswer.TeacherSummaryKey]?.GetValue<string>());
+    }
+
+    /// <summary>
+    /// The same for a class that cannot be read: the teacher's line of the
+    /// answer the tool shows.
+    /// </summary>
+    [Fact]
+    public void TheTeachersLineNamesAClassThatCouldNotBeRead()
+    {
+        FourClasses();
+        var workspace = Open();
+        var plan = workspace.PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1");
+        FileStream? hold = null;
+        AssistResult answered;
+        try
+        {
+            answered = workspace.ApplyDuplicateClass(plan, new AtTheRenames(
+                () => hold = new FileStream(ClassPath("Unit 2, Day 1"), FileMode.Open, FileAccess.Read, FileShare.None)));
+        }
+        finally { hold?.Dispose(); }
+
+        Assert.NotNull(hold);
+        Assert.Equal(
+            ClassChangeWording.Duplicated("Unit 1, Day 1", "Unit 1, Day 2") + " "
+            + AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 2, Day 1" }),
+            answered.ForTheTeacher);
+    }
+
+    /// <summary>
+    /// Ruling 223.11: the copy refused once the room is made, because it could
+    /// not be made certainly hidden, still names a class that kept its old day,
+    /// to the teacher and to the model.
+    /// </summary>
+    [Fact]
+    public void ARefusedCopyStillNamesAClassThatKeptItsOldDay()
+    {
+        FourClasses();
+        Write("Unit 1, Day 1", "---\ntitle: Unit 1, Day 1\ntags:\n\t- a\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\nBody.\n");
+        var workspace = Open();
+        var plan = workspace.PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1");
+        FileStream? hold = null;
+        AssistRefusal refusal;
+        try
+        {
+            refusal = Assert.Throws<AssistRefusal>(() => workspace.ApplyDuplicateClass(plan, new AtTheRenames(
+                () => hold = new FileStream(ClassPath("Unit 2, Day 1"), FileMode.Open, FileAccess.Read, FileShare.None))));
+        }
+        finally { hold?.Dispose(); }
+
+        Assert.NotNull(hold);
+        string named = " " + AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 2, Day 1" });
+        Assert.Equal(ClassChangeWording.TheCopyCouldNotBeMadeHidden("Unit 1, Day 1", "Unit 1, Day 2", workspace.ConversationBackupPath) + named,
+                     refusal.Message);
+        Assert.EndsWith(named, refusal.ForTheTeacher, StringComparison.Ordinal);
+    }
+
     private sealed class AtTheRenames(Action then) : IProgress<string>
     {
         public void Report(string value) { if (value.StartsWith("Renaming the classes", StringComparison.Ordinal)) then(); }
