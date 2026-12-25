@@ -102,6 +102,9 @@ public sealed class NewCourseDialog : ContentDialog
     private string _schemeId = WizardDefaults.DefaultColourSchemeId;
     private bool _showsMarker = true;
     private bool _showsGrade = true;
+    /// <summary>The teacher's own setting of the grade switch, once made; until then it follows "This is a club".</summary>
+    private bool? _teachersGradeChoice;
+    private ToggleSwitch? _gradeToggle;
     private bool _expandOnFolderClick;
     private bool _showReadingTime;
     private string _footerHtml = "";
@@ -851,7 +854,16 @@ public sealed class NewCourseDialog : ContentDialog
         form.Children.Add(markerRow);
 
         var gradeToggle = new ToggleSwitch { IsOn = _showsGrade, OnContent = "", OffContent = "" };
-        gradeToggle.Toggled += (_, _) => { _showsGrade = gradeToggle.IsOn; RefreshGradeWarning(); RefreshFontSample(); };
+        _gradeToggle = gradeToggle;
+        gradeToggle.Toggled += (_, _) =>
+        {
+            // Set by FollowTheClubInTheGrade, which has already said so: not the teacher's.
+            if (gradeToggle.IsOn == _showsGrade) return;
+            _showsGrade = gradeToggle.IsOn;
+            _teachersGradeChoice = _showsGrade;
+            RefreshGradeWarning();
+            RefreshFontSample();
+        };
         var gradeRow = FormBuilders.LabeledRow("Show the grade in the site title", gradeToggle);
         gradeRow.Children.Add(_gradeWarningSlot);
         _gradeCaption = FormBuilders.ExampleCaption(WizardWording.ForACourse.GradeCaption);
@@ -1616,7 +1628,13 @@ public sealed class NewCourseDialog : ContentDialog
             .ToList();
     }
 
-    private bool IsClubCode(string code) => ClubCodeRule.IsClub(code, _nameCatalog);
+    /// <summary>
+    /// Whether the "Short label" box shows, and is written: while "This is a
+    /// club" is on, whatever the code (ruling 233.6), and for a club's code
+    /// however the box is set.
+    /// </summary>
+    private bool HasAShortLabelBox(string code) =>
+        ClubShortLabel.HasABox(code, IsClub, savedLabel: "", _nameCatalog);
 
     /// <summary>
     /// The box starts ticked for a code ClubCodeRule calls a club — until the
@@ -1641,6 +1659,8 @@ public sealed class NewCourseDialog : ContentDialog
     private void OnClubBoxChanged()
     {
         if (!_settingClubInCode) _clubTouched = true;
+        RefreshClubRow();
+        FollowTheClubInTheGrade();
         if (IsClub) _referenceBox.IsChecked = false;   // a club takes no ready-made pages, so it is never kept for reference
         if (IsClub) RestoreGenericStructure();
 
@@ -1665,6 +1685,15 @@ public sealed class NewCourseDialog : ContentDialog
         RefreshStructureArea();
         RefreshUnitWord();
         RefreshCreateEnabled();
+    }
+
+    /// <summary>The grade switch starts off for a club (ruling 238.6), until the teacher sets it.</summary>
+    private void FollowTheClubInTheGrade()
+    {
+        _showsGrade = ClubFill.ShowsGradeInTitle(IsClub, _teachersGradeChoice);
+        if (_gradeToggle is not null) _gradeToggle.IsOn = _showsGrade;
+        RefreshGradeWarning();
+        RefreshFontSample();
     }
 
     /// <summary>Every course-or-club word on the panel, from the BOX (#390).</summary>
@@ -1716,7 +1745,7 @@ public sealed class NewCourseDialog : ContentDialog
     }
 
     private void RefreshClubRow() =>
-        _shortRow.Visibility = IsClubCode(_codeBox.Text.Trim().ToUpperInvariant())
+        _shortRow.Visibility = HasAShortLabelBox(_codeBox.Text.Trim().ToUpperInvariant())
             ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
@@ -1972,7 +2001,7 @@ public sealed class NewCourseDialog : ContentDialog
         {
             ["course_code"] = code,
             ["course_name"] = name,
-            ["custom_short_name"] = CourseConfiguration.NewCourseShortLabel(_shortBox.Text, IsClubCode(code)),
+            ["custom_short_name"] = CourseConfiguration.NewCourseShortLabel(_shortBox.Text, HasAShortLabelBox(code)),
             ["locale"] = locale,
             ["emojis"] = PerSection(_ => CourseConfiguration.NewCourseSectionLabel(_emoji)),
             ["num_sections"] = sections.Count,

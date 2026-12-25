@@ -24,7 +24,8 @@ public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
                                          IReadOnlyList<ColourScheme> schemes)
     {
         bool marker = config.ShowsSectionMarker(section);
-        string siteTitle = config.Emoji(section) + " " + HeaderLabel(config.CourseCode, config.CustomShortName);
+        string siteTitle = config.Emoji(section) + " " + ClubShortLabel.ShownOnTheWebsite(
+            config.CourseCode, config.Naming.IsNumbered, config.CustomShortName);
         if (marker) siteTitle += $" S{section}";
 
         // A section with no scheme, or one no list knows, is built in the standard colours.
@@ -40,16 +41,5 @@ public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
                                                   section, config.ShowsGradeInTitle(section), marker),
             Colour("light", "#faf8f8"), Colour("dark", "#2b2b2b"), Colour("secondary", "#284b63"),
             fonts.Header, fonts.Body, config.UnitWord, config.ClassNoun);
-    }
-
-    /// <summary>
-    /// The words beside the emoji, as <c>build_site.resolve_header_label</c>
-    /// makes them: the code in capitals, or for a code with no grade in it
-    /// the course's own short label when it has one.
-    /// </summary>
-    private static string HeaderLabel(string courseCode, string shortName)
-    {
-        string label = OneLineText.CourseName(shortName).Trim();
-        return SectionAdder.GradeLabel(courseCode).Length == 0 && label.Length > 0 ? label : courseCode.ToUpperInvariant();
     }
 }

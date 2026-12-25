@@ -224,6 +224,11 @@ enum SectionAdder {
         var numbers: [Int] = course.sectionNumbers
         numbers.append(sectionNumber)
         numbers.sort()
+        // Asked before the section joins the others: a club whose sections
+        // show no grade gets one that shows none (ruling 238.6, #1185).
+        if let showsGrade = course.configuration.gradeSwitch(forAddedSection: sectionNumber) {
+            course.configuration.setShowsGradeInTitle(showsGrade, forSection: sectionNumber)
+        }
         course.configuration.setSectionNumbers(numbers)
         let planned: CourseConfiguration.PlannedWrite
         do {
@@ -984,7 +989,9 @@ enum SectionAdder {
         // decides. The settings warn when the name already carries the
         // grade; resolving that is the teacher's call, never guessed.
         var titlePrefix: String = ""
-        if course.configuration.showsGradeInTitle(forSection: sectionNumber) && !gradeLabel.isEmpty {
+        let showsGrade: Bool = course.configuration.gradeSwitch(forAddedSection: sectionNumber)
+            ?? course.configuration.showsGradeInTitle(forSection: sectionNumber)
+        if showsGrade && !gradeLabel.isEmpty {
             titlePrefix = "\(gradeLabel) "
         }
         return "\(titlePrefix)\(courseName), Section \(sectionNumber)"

@@ -977,10 +977,14 @@ def resolve_header_label(config: dict, course_code: str) -> str:
     "Ap Calc". A teacher who wants prose in that spot has "custom_short_name",
     which is their own text and is used as typed.
     """
-    grade_label = get_grade_label(course_code)
-    if grade_label:
+    # A code with a grade in it is always shown, unless the course is recorded
+    # as a club: a club shows its label whatever its code (ruling 237.4,
+    # contracts/shared-rules.json -> clubShortLabel.onTheWebsite). The record
+    # alone is asked, since MFR--10, in no list here, is shaped as ROBOT12 is.
+    recorded_as_a_club = class_pages.scheme_from_config(config) == class_pages.NUMBERED_SCHEME
+    if get_grade_label(course_code) and not recorded_as_a_club:
         return course_code.upper()
-    # Club or otherwise non-standard code: the teacher's own short name if
+    # The teacher's own short name if
     # they set one, and otherwise the code itself — in capitals. Cleaned by
     # the course name's rule first (#822): it is written into the pageTitle
     # line of quartz.config.ts, where a line feed breaks the line.
