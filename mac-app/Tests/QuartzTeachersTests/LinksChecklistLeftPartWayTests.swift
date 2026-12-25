@@ -31,6 +31,10 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
 
     private var roots: [URL] = []
     private var hosts: [SheetHost] = []
+    private var pageWindow: NSWindow?
+
+    /// How many of the trail's lines `newLines` has given already.
+    private var linesRead: Int = 0
     private var previousCopyMaker: (@MainActor (Course, URL, BackupOccasion) async throws -> URL)?
 
     // MARK: - Set up
@@ -44,6 +48,8 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        pageWindow?.contentView = nil
+        pageWindow?.close()
         StartOfYearLeftPartWayTests.Door.open()
         UndoKillPoints.beforeTheRename = nil
         ChangesLeftPartWay.shared.forgetAll()
@@ -80,6 +86,7 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
         let table: NSTableView = try XCTUnwrap(pagesTable(in: host), "no table of pages")
         XCTAssertEqual(table.numberOfRows, 4)
         XCTAssertNil(banner(of: laid), "the banner is shown before Not Now")
+        XCTAssertEqual(newLines(), [], "the trail says published before Finish")
         let left: ChangeLeftPartWay = try theChange(of: laid.model)
         var names: [String] = []
         for row in left.pageRows {
@@ -100,6 +107,7 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
         XCTAssertNotNil(LinksChecklistAnswered.read(courseDirectory: laid.made.course.directoryURL, section: 1))
         XCTAssertEqual(hiddenPagesOnTheLine(laid), 0, "the line stands though the list is answered")
         XCTAssertNil(banner(of: laid), "the banner stands though the change is made")
+        XCTAssertEqual(newLines().count, 1, "Finish left no line on the trail")
     }
 
     /// Put Everything Back: each page as it was, and the list not answered,
@@ -243,6 +251,7 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
         XCTAssertTrue(isClosed, "the sheet stays")
         XCTAssertEqual(try publishedPages(laid), ["Published Once"])
         XCTAssertNil(banner(of: laid))
+        XCTAssertEqual(newLines().count, 2, "published, and the class left unticked")
     }
 
     // MARK: - Tests: what else a button may have to say
@@ -300,6 +309,7 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
         XCTAssertFalse(hasWorked)
         XCTAssertEqual(laid.model.stoppedChange?.title, "The pages you ticked were not published.")
         XCTAssertEqual(laid.model.stoppedChange?.tryAgainButton, "Try Again")
+        XCTAssertEqual(newLines(), [], "nothing was published")
         await laid.model.publish()
         guard case .done = laid.model.stage else {
             return XCTFail("Try Again did not publish: \(laid.model.stage)")
@@ -307,15 +317,96 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
         XCTAssertEqual(try publishedPages(laid), LinksChecklistLeftPartWayTests.everyPage)
     }
 
-    /// The section reads its line again when the banner comes or goes,
-    /// whoever settled the change: a button there, or Plantoir's own try.
-    func testTheSectionReadsItsLineAgainWithTheBanner() throws {
-        let file: URL = AlertLookTests.appFolder().appendingPathComponent("Views/Section/ChangeLeftPartWayNoticeView.swift")
-        let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: file, encoding: .utf8))
-        let after: String = try XCTUnwrap(code.components(separatedBy: ".onChange(of: changeOnTheBanner?.id) {").last)
-        XCTAssertNotEqual(after, code, "nothing follows the banner")
-        let work: String = try XCTUnwrap(after.components(separatedBy: "}").first)
-        XCTAssertTrue(work.contains("reloadTheHiddenPages()"), work)
+    // MARK: - Tests: the trail
+
+    /// Finish publishes the pages, so it leaves the very lines an unstopped
+    /// Publish leaves (`activityTrail.mustRecord`, "published pages that links
+    /// led to"), once: from the sheet, from the section's banner, and when
+    /// another program's version was kept.
+    func testFinishLeavesTheLinesOfAPublish() async throws {
+        for ticks in [[LinksChecklistLeftPartWayTests.aClass, LinksChecklistLeftPartWayTests.aPage], [LinksChecklistLeftPartWayTests.aPage]] {
+            let whole: Laid = try lay(ticks)
+            await whole.model.publish()
+            let expected: [String] = newLines()
+            XCTAssertEqual(expected.count, ticks.count == 1 ? 2 : 1, "\(expected)")
+            XCTAssertTrue(expected.first?.contains("published pages that links led to") ?? false, "\(expected)")
+
+            for way in ["the sheet", "the banner", "a version kept"] {
+                let laid: Laid = try lay(ticks)
+                await publishStoppedPartWay(laid)
+                let left: ChangeLeftPartWay = try theChangeSaid(by: laid.model)
+                if way == "a version kept" {
+                    try AnotherProgramChangedAPageTests.keepAVersion(beside: try url(of: "Published Once", laid), of: left)
+                }
+                XCTAssertEqual(newLines(), [], "\(way): said before Finish")
+                if way == "the banner" {
+                    ChangesLeftPartWay.shared.notNow(left)
+                    let shown: ChangeLeftPartWay = try XCTUnwrap(banner(of: laid))
+                    // A try that could not work leaves it as it stands now.
+                    let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.finish(shown)
+                    XCTAssertEqual(newLines(), [], "said though Finish did not work")
+                    StartOfYearLeftPartWayTests.Door.open()
+                    let said: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.finish(try XCTUnwrap(stillLeft))
+                    XCTAssertNil(said)
+                } else {
+                    StartOfYearLeftPartWayTests.Door.open()
+                    let hasNothingToSay: Bool = await laid.model.settle(left, .everythingMade)
+                    XCTAssertEqual(hasNothingToSay, way == "the sheet", way)
+                }
+                XCTAssertEqual(newLines(), expected, way)
+            }
+        }
+    }
+
+    /// Put Everything Back publishes nothing, so the trail says nothing of it.
+    func testPutEverythingBackLeavesNoLineOfAPublish() async throws {
+        let laid: Laid = try lay([LinksChecklistLeftPartWayTests.aClass, LinksChecklistLeftPartWayTests.aPage])
+        await publishStoppedPartWay(laid)
+        StartOfYearLeftPartWayTests.Door.open()
+        let hasWorked: Bool = await laid.model.settle(try theChange(of: laid.model), .everythingBack)
+        XCTAssertTrue(hasWorked)
+        XCTAssertEqual(newLines(), [])
+    }
+
+    // MARK: - Tests: the section's line
+
+    /// The section's own page reads its line again when the banner comes and
+    /// when it goes, whoever settled the change: nothing here reads it but the page.
+    func testTheSectionReadsItsLineAgainWithTheBanner() async throws {
+        SectionProblems.shared.reset()
+        let laid: Laid = try lay([LinksChecklistLeftPartWayTests.aClass, LinksChecklistLeftPartWayTests.aPage])
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = laid.made.root
+        workspace.reloadCourses(keepingUnsavedEdits: true)
+        workspace.selection = SidebarSelection.section("ICS3U", 1)
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: -7000, y: -7000, width: 900, height: 700),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        let page: NSHostingView<HiddenPagesLineInThePageTests.Page> = NSHostingView(
+            rootView: HiddenPagesLineInThePageTests.Page(workspace: workspace)
+        )
+        window.contentView = page
+        pageWindow = window
+        page.layoutSubtreeIfNeeded()
+        let isShown: Bool = await until { return hiddenPagesThePageSays(laid) > 0 }
+        XCTAssertTrue(isShown, "the page shows no line")
+        let before: Int = hiddenPagesThePageSays(laid)
+
+        await publishStoppedPartWay(laid)
+        // One page fewer on the disk, so that a reading can be seen.
+        try dropAPageFromTheList(laid)
+        laid.model.leaveItPartWay()
+        let left: ChangeLeftPartWay = try XCTUnwrap(banner(of: laid))
+        let isReadAgain: Bool = await until { return hiddenPagesThePageSays(laid) != before }
+        XCTAssertTrue(isReadAgain, "not read when the banner came")
+        XCTAssertGreaterThan(hiddenPagesThePageSays(laid), 0, "the line went before Finish")
+        StartOfYearLeftPartWayTests.Door.open()
+        let said: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.finish(left)
+        XCTAssertNil(said)
+        let isGone: Bool = await until { return hiddenPagesThePageSays(laid) == 0 }
+        XCTAssertTrue(isGone, "the line stands though the list is answered")
     }
 
     // MARK: - Helpers
@@ -366,6 +457,30 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
         return left
     }
 
+    /// The change, in the table or in the alert for one page alone.
+    private func theChangeSaid(by model: LinksChecklistSheetModel) throws -> ChangeLeftPartWay {
+        if let left = model.stoppedChange?.leftPartWay {
+            return left
+        }
+        return try theChange(of: model)
+    }
+
+    /// What the trail has said of this list since the last look, without the
+    /// time.
+    private func newLines() -> [String] {
+        var said: [String] = []
+        for line in ActivityTrail.store.activityText(includingPrompts: false).components(separatedBy: "\n") {
+            guard line.contains("links led to") || line.contains("left pages hidden that links lead to"),
+                  let start = line.range(of: "ICS3U/1") else {
+                continue
+            }
+            said.append(String(line[start.lowerBound...]))
+        }
+        let new: [String] = Array(said.dropFirst(linesRead))
+        linesRead = said.count
+        return new
+    }
+
     private func sheet(of model: LinksChecklistSheetModel) -> SheetHost {
         let host: SheetHost = SheetHost(LinksChecklistSheet(model: model))
         hosts.append(host)
@@ -400,6 +515,24 @@ final class LinksChecklistLeftPartWayTests: XCTestCase {
     /// How many hidden pages the section's line counts, read again.
     private func hiddenPagesOnTheLine(_ laid: Laid) -> Int {
         SectionProblems.shared.reloadTheHiddenPages(folder: laid.made.root, course: laid.made.course, sectionNumber: 1)
+        return hiddenPagesThePageSays(laid)
+    }
+
+    /// Takes the last page off the list the build left on the disk.
+    private func dropAPageFromTheList(_ laid: Laid) throws {
+        let file: URL = LinksChecklistOffer.fileURL(courseDirectory: laid.made.course.directoryURL, section: 1)
+        var list: [String: Any] = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: try Data(contentsOf: file)) as? [String: Any]
+        )
+        var pages: [[String: Any]] = try XCTUnwrap(list["pages"] as? [[String: Any]])
+        XCTAssertGreaterThan(pages.count, 1)
+        pages.removeLast()
+        list["pages"] = pages
+        try JSONSerialization.data(withJSONObject: list).write(to: file)
+    }
+
+    /// The same count, as it was last read.
+    private func hiddenPagesThePageSays(_ laid: Laid) -> Int {
         return SectionProblems.shared.hiddenPagesCount(
             folder: laid.made.root, courseCode: laid.made.course.code, sectionNumber: 1
         )

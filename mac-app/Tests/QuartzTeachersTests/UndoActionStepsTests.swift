@@ -1426,7 +1426,8 @@ final class UndoActionStepsTests: XCTestCase {
         ]
         for one in expected {
             let answered: LinksChecklistPublisher.Result = LinksChecklistPublisher.refusal(
-                for: error, of: step, graph: graph, offer: pressed.offer, in: course, publishing: one.places
+                for: error, of: step, graph: graph, offer: pressed.offer, in: course,
+                publishing: LinksChecklistPublisher.Outcome(publishedPlaces: one.places)
             )
             XCTAssertEqual(answered, .refused(one.says))
         }

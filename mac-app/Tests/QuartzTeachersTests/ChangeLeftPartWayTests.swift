@@ -147,6 +147,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertEqual(ChangesLeftPartWay.shared.keepsTryingEvery, .seconds(try XCTUnwrap(banner["keepsTryingEverySeconds"] as? Int)))
     }
 
+    /// The contract's rows for every change, each page counted and none named
+    /// (ruling 225.8).
     func testTheRowsAreTheContracts() throws {
         let words: [String: String] = try XCTUnwrap(rules()["wording"] as? [String: String])
         let rows: [String: Any] = try XCTUnwrap(rules()["rows"] as? [String: Any])
@@ -167,6 +169,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
             var labels: [String] = []
             for row in ChangeLeftPartWay.rows(of: change, standing: standing) {
                 labels.append(row.label)
+                if row.label != ChangeLeftPartWay.Wording.likelyCause {
+                    XCTAssertEqual(row.value, "1 page", "\(key): \(row.label)")
+                }
             }
             XCTAssertEqual(labels, expected, key)
         }
@@ -249,6 +254,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
 
     /// One page alone, for an assistant: its title names it, and it has the
     /// likely cause and no count.
+    /// A guard: it had no count before the pages were counted either.
     func testOnePageAloneIsNotCounted() async throws {
         let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .local)
         roots.append(made.root)
@@ -867,7 +873,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
             XCTAssertEqual(said.factsUnderTheTable, [FactsQuestionRow(
                 label: "Likely cause", value: "The drive was disconnected, or another program changed a page"
             )], name)
-            // The counts are an assistant's: beside the table they are not said.
+            // The counts are an assistant's: beside the table they are not
+            // said. A guard: the names they replaced were not said here either.
             XCTAssertEqual(said.paragraphsUnderTheTitle, [
                 "Plantoir can put everything back as it was, or finish the job.",
                 "Likely cause: The drive was disconnected, or another program changed a page",

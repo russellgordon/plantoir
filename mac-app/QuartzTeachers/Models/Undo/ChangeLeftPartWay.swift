@@ -37,6 +37,25 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// One line the change's own maker writes on the activity trail once the
+    /// whole change is made.
+    struct TrailLine: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let event: ActivityTrail.Event
+        let says: String
+        let course: String
+        let section: Int
+
+        // MARK: - Functions
+
+        @MainActor
+        func write() {
+            ActivityTrail.note(event, says, course: course, section: section)
+        }
+    }
+
     /// The words, retyped from the contract and pinned key by key
     /// (`ChangeLeftPartWayTests`).
     enum Wording {
@@ -126,6 +145,12 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     /// The change stopped this section's preview first, and it is owed a
     /// start once the teacher has answered.
     var previewWasStopped: Bool = false
+
+    /// What the trail is still to say of the change (`activityTrail.
+    /// mustRecord`): written when Finish has worked, whichever button it was,
+    /// and never when everything is put back. Empty for a change whose trail
+    /// line is written when it stops.
+    var linesOnceFinished: [TrailLine] = []
 
     /// Finish found every page put back already, by another window opening the
     /// working folder say: nothing was made, and nothing is left to finish.
@@ -251,7 +276,9 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
 
     /// The same change with its rows as the pages are now.
     func asItStandsNow() -> ChangeLeftPartWay {
-        return ChangeLeftPartWay(change, noun: noun, left: left, standing: left.standingNow())
+        var now: ChangeLeftPartWay = ChangeLeftPartWay(change, noun: noun, left: left, standing: left.standingNow())
+        now.linesOnceFinished = linesOnceFinished
+        return now
     }
 
     /// `pagesChanged` are the pages the step changes, empty when it cannot be
@@ -488,19 +515,26 @@ final class ChangesLeftPartWay {
         }
         change.left.forget()
         forget(change.id)
+        var nothingWasMade: Bool = false
+        if wish == .everythingMade {
+            let standing: UndoLeftPartWay.Standing = change.left.standingNow()
+            nothingWasMade = standing.done.isEmpty && !standing.stillToDo.isEmpty
+            if !nothingWasMade {
+                for line in change.linesOnceFinished {
+                    line.write()
+                }
+            }
+        }
         await showTheSectionAsItIsNow(change)
         if let said = AnotherProgramChangedAPage(keptAfterAButton: versionsKept) {
             var settled: ChangeLeftPartWay = change
             settled.anotherProgramsVersion = said
             return settled
         }
-        if wish == .everythingMade {
-            let standing: UndoLeftPartWay.Standing = change.left.standingNow()
-            if standing.done.isEmpty && !standing.stillToDo.isEmpty {
-                var nothingMade: ChangeLeftPartWay = change
-                nothingMade.wasPutBackElsewhere = true
-                return nothingMade
-            }
+        if nothingWasMade {
+            var nothingMade: ChangeLeftPartWay = change
+            nothingMade.wasPutBackElsewhere = true
+            return nothingMade
         }
         return nil
     }

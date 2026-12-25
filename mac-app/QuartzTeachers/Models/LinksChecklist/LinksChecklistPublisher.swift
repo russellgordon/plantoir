@@ -573,28 +573,44 @@ enum LinksChecklistPublisher {
             try await step.makeTryingAgain()
         } catch {
             return refusal(
-                for: error, of: step, graph: graph, offer: offer, in: course, publishing: outcome.publishedPlaces
+                for: error, of: step, graph: graph, offer: offer, in: course, publishing: outcome
             )
         }
-        ActivityTrail.note(
-            .pagesPublishedFromLinksChecklist, publishedLine(outcome, noun: course.configuration.classNoun),
+        for line in linesOnceMade(outcome, course: course, sectionNumber: sectionNumber) {
+            line.write()
+        }
+        return .published(outcome)
+    }
+
+    /// What the trail says once the pages are published: at once, or, when
+    /// only some of them were, when Finish has worked
+    /// (`ChangeLeftPartWay.linesOnceFinished`).
+    static func linesOnceMade(
+        _ outcome: Outcome, course: Course, sectionNumber: Int
+    ) -> [ChangeLeftPartWay.TrailLine] {
+        var lines: [ChangeLeftPartWay.TrailLine] = [ChangeLeftPartWay.TrailLine(
+            event: .pagesPublishedFromLinksChecklist,
+            says: publishedLine(outcome, noun: course.configuration.classNoun),
             course: course.code, section: sectionNumber
-        )
-        if outcome.leftUnticked + outcome.leftWithTheirPage > 0 {
-            noteSetAside(course: course, sectionNumber: sectionNumber, how: .someUnticked,
-                         count: outcome.leftUnticked + outcome.leftWithTheirPage,
-                         withTheirPage: outcome.leftWithTheirPage)
+        )]
+        let leftHidden: Int = outcome.leftUnticked + outcome.leftWithTheirPage
+        if leftHidden > 0 {
+            lines.append(ChangeLeftPartWay.TrailLine(
+                event: .linksChecklistSetAside,
+                says: setAsideLine(how: .someUnticked, count: leftHidden, withTheirPage: outcome.leftWithTheirPage),
+                course: course.code, section: sectionNumber
+            ))
         }
         if !outcome.declined.isEmpty {
-            ActivityTrail.note(
-                .pageSettingsLeftAsTheyWere,
-                ActivityTrail.pageSettingsLeftAsTheyWereLine(
+            lines.append(ChangeLeftPartWay.TrailLine(
+                event: .pageSettingsLeftAsTheyWere,
+                says: ActivityTrail.pageSettingsLeftAsTheyWereLine(
                     act: "publishing pages that links lead to", pages: outcome.declined.count
                 ),
                 course: course.code, section: sectionNumber
-            )
+            ))
         }
-        return .published(outcome)
+        return lines
     }
 
     /// What the sheet says when the door refused the press (the first
@@ -606,20 +622,21 @@ enum LinksChecklistPublisher {
     /// unreadable-page sentence, as before; a file that could not be put
     /// back is Publish Pages' own table and buttons (ruling 225.G2); anything else (a full disk, a file in use, a
     /// list that could not take the step) names the page that could not be
-    /// saved, with Try Again (#1068, `SaveThatStopped`). `places` are the
-    /// pages the press was publishing.
+    /// saved, with Try Again (#1068, `SaveThatStopped`). `outcome` is
+    /// what the press was publishing.
     static func refusal(
         for error: Error, of step: JournaledStep, graph: AssistSectionGraph,
-        offer: LinksChecklistOffer, in course: Course, publishing places: [String] = []
+        offer: LinksChecklistOffer, in course: Course, publishing outcome: Outcome = Outcome()
     ) -> Result {
         let change: SaveThatStopped.Change = .published(theTickedPages)
-        if let left = ChangeLeftPartWay.from(error, change: change, course: course, section: offer.section) {
+        if var left = ChangeLeftPartWay.from(error, change: change, course: course, section: offer.section) {
+            left.linesOnceFinished = linesOnceMade(outcome, course: course, sectionNumber: offer.section)
             return .leftPartWay(left)
         }
         if ChangeLeftPartWay.isSomeOfItMade(error) {
             // The step cannot be found again to be put right: the title alone.
             var pages: [String] = []
-            for place in places {
+            for place in outcome.publishedPlaces {
                 pages.append(LinksChecklistOffer.name(ofPlace: place))
             }
             return .refused(ChangeLeftPartWay.title(
