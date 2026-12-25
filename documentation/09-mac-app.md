@@ -23269,12 +23269,15 @@ changed", and recovery then deleted the only copy of what the page held.
   …: …" catches go through `saidWhenTheStepStopped`, which says
   `publishStoppedPartWay` for this case only (true there) and counts it in
   `writesWithNoNewUndoEntry`, so the Section menu's trail does not say
-  "changed nothing". The links checklist says the same. Today's class reads
+  "changed nothing". The links checklist said the same until ruling 225.G2
+  (#1184): it now shows Publish Pages' table in its own sheet
+  (`LinksChecklistPublisher.Result.leftPartWay`). Today's class reads
   the front page back instead of answering "could not save": the page does
   name the class. No new wording and no contract row: the sentence is the
   existing key. Tests: `PublishStoppedPartWayTests.testAPublishThatCannotBePutBackIsSaidAsPartWay`,
   `JournaledStepTests.testAReversalThatCannotCompleteLeavesTheStepForRecovery`,
-  `UndoActionStepsTests.testAChecklistPressLeftPartWaySaysOnlyPartWasChanged`
+  `UndoActionStepsTests.testAChecklistPressLeftPartWayThatIsLostSaysItsTitleAlone`,
+  `LinksChecklistLeftPartWayTests`
   and `testTodaysClassLeftPartWayIsAnsweredByWhatThePageShows`.
 - **(b) A kept original that is the only copy is never tidied away.** A
   `-orig` is a copy only when its page holds the same bytes
