@@ -20,7 +20,7 @@ keywords:
 - most recent class
 description: Publish Class for a Date publishes the class page dated on one day, together with the pages it links to.
 ---
-Publish Class for a Date publishes one day's class in a section. You choose the day, and Plantoir publishes the class page with that date together with the pages it links to.
+Publish Class for a Date publishes one day's class in a section. You choose the day, and Plantoir publishes the class page with that date together with the pages it links to. If two classes have that date, both are published. To publish only one, use Publish Pages.
 
 ## Steps
 

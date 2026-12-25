@@ -112,7 +112,7 @@ A {{machine}} that was off or asleep runs the deploy when it next wakes. You cho
 1. Select the course, and open the {{control:deployingPart}} part of its settings.
 2. Under {{control:howLateSetting}}, choose one day, three days, one week or two weeks. One week is the choice to begin with.
 
-If the {{machine}} wakes later than that, Plantoir cancels the deploy, leaves the website as it was, and tells you so.
+If more time than that has passed, Plantoir cancels the deploy, leaves the website as it was, and tells you so.
 
 ## Remove a scheduled deploy
 
