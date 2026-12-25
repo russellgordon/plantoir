@@ -4,6 +4,7 @@ set."""
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -101,19 +102,22 @@ class WebSwitchTests(unittest.TestCase):
         self.assertFalse((self.web / "windows" / "python-page.html").exists())
         self.assertIn('<a href="windows/index.html">Windows</a>', self.read("python-page.html"))
 
-    def test_the_other_forms_show_no_switch(self) -> None:
+    @unittest.skipIf(shutil.which("hiutil") is None, "hiutil comes with macOS")
+    def test_the_mac_book_shows_no_switch(self) -> None:
         mac: Path = Path(self.fixture.temporary) / "Plantoir.help"
         code, output = self.fixture.run("--mac", str(mac))
         self.assertEqual(code, 0, output)
         for page in mac.rglob("*.html"):
             self.assertNotIn("platform-switch", page.read_text(encoding="utf-8"), str(page))
+        # The apps' Help carries no stylesheet for a switch it does not show.
+        self.assertEqual(list(mac.rglob("switch.css")), [])
+
+    def test_the_windows_book_shows_no_switch(self) -> None:
         windows: Path = Path(self.fixture.temporary) / "windows"
         code, output = self.fixture.run("--windows", str(windows))
         self.assertEqual(code, 0, output)
         for page in windows.rglob("*.html"):
             self.assertNotIn("platform-switch", page.read_text(encoding="utf-8"), str(page))
-        # The apps' Help carries no stylesheet for a switch it does not show.
-        self.assertEqual(list(mac.rglob("switch.css")), [])
         self.assertEqual(list(windows.rglob("switch.css")), [])
         self.assertNotIn("platform-switch", (windows / "assets" / "help.css").read_text(encoding="utf-8"))
 

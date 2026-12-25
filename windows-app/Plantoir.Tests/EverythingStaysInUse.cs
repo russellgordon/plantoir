@@ -12,7 +12,8 @@ namespace Plantoir.Tests;
 /// writing but not delete, so a page can be read and never replaced. A page
 /// the step makes has nothing to hold until it is there: its name is refused as
 /// one in use, and the one of <c>putBackFailsAt</c> is held once it is made,
-/// so it cannot be taken away again.
+/// so it cannot be taken away again. A file the step took away is not there to
+/// hold when its put-back is refused: its name is refused from then on instead.
 /// </summary>
 internal sealed class EverythingStaysInUse : IDisposable
 {
@@ -24,7 +25,7 @@ internal sealed class EverythingStaysInUse : IDisposable
     private readonly Dictionary<string, FileStream> _holders = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, string> _swapped = [];
     private readonly HashSet<string> _madeByTheStep = new(StringComparer.OrdinalIgnoreCase);
-    private string? _nameInUse;
+    private readonly HashSet<string> _namesInUse = new(StringComparer.OrdinalIgnoreCase);
     private bool _isLetGo;
 
     internal UndoSeams Seams { get; }
@@ -42,17 +43,20 @@ internal sealed class EverythingStaysInUse : IDisposable
             if (_isLetGo) return;
             if (!File.Exists(fullPath)) _madeByTheStep.Add(fullPath);
             if (index != fileInUseAtSwap) return;
-            if (File.Exists(fullPath)) Hold(fullPath); else _nameInUse = Path.GetFileName(fullPath);
+            if (File.Exists(fullPath)) Hold(fullPath); else _namesInUse.Add(Path.GetFileName(fullPath));
             if (everythingStaysInUse && putBackFailsAt is { } first && _swapped.TryGetValue(first, out string? made)
                 && _madeByTheStep.Contains(made) && File.Exists(made)) Hold(made);
         },
         // 32: a sharing violation.
-        RenameAnswers = (_, onto) => !_isLetGo && _nameInUse is not null && Path.GetFileName(onto) == _nameInUse ? 32 : null,
+        RenameAnswers = (_, onto) => !_isLetGo && _namesInUse.Contains(Path.GetFileName(onto)) ? 32 : null,
         BetweenKeepingAndRenaming = anotherProgramSaves,
         PutBackFailsAt = index =>
         {
             if (_isLetGo || index != putBackFailsAt) return false;
-            if (everythingStaysInUse && _swapped.TryGetValue(index, out string? page)) Hold(page);
+            if (everythingStaysInUse && _swapped.TryGetValue(index, out string? page))
+            {
+                if (File.Exists(page)) Hold(page); else _namesInUse.Add(Path.GetFileName(page));
+            }
             asThePutBackFails?.Invoke();
             return true;
         },
