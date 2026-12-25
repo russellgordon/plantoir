@@ -6359,7 +6359,8 @@ result. Since 2026-09-30 (bundle 3, #400) both lists are gone —
 `UnpublishedClassesIn` and `UnpublishedClassesSentence` deleted with their
 pins, no product caller being left — and every surface names every destination:
 `ScheduledDeploy.EveryDestination` (the sheet's words) for `Describe()`, the
-dialog's opening (`ScheduledDeploy.DialogOpening`) and the MCP result, and
+dialog's opening (its row Goes to since ruling 222.11,
+`ScheduledDeploy.DialogRows`) and the MCP result, and
 `DeployCommand.EveryDestinationByType` (the card's words) for the assistant's
 card and `list_courses` (#404). `planOpening.cases` and
 `listCoursesLine.cases` run through all of them
@@ -6402,7 +6403,7 @@ idle-slept", which on battery comes sooner. So:
 battery-allowed (`DisallowStartIfOnBatteries=false`,
 `StopIfGoingOnBatteries=false`, `TaskScheduling.cs`), so the line was untrue
 there too. It was in FIVE places, not the four the issue first named: the
-sidebar dialog's opening sentence (`ScheduledDeploy.DialogOpening`), the bullet
+sidebar dialog's opening sentence, the bullet
 in `ScheduledDeploy.Describe()` (what `plan_scheduled_deploy` returns), the
 in-app assistant's card (`AssistAgent`), the `schedule_deploy` answer
 (`PlantoirTools.ScheduleDeploy`) and the outside assistant's instructions
@@ -6414,12 +6415,13 @@ mac's "on and awake then, with the lid open." through one constant,
   so Windows has its own: `ScheduledDeploy.OnBatterySleepsSooner`, "On battery,
   a PC goes to sleep sooner, so be sure to keep it awake until then." (Russell,
   2026-10-16; on battery a PC's power plan, and Modern Standby, sleep it
-  sooner, and a sleeping PC does not deploy.) It sits where the mac's does: on
-  its own line after the list in `Describe()`, and as the dialog's own text
-  block straight after the opening sentence. It is a separate block, never
-  glued into `DialogOpening`, because #400 and
-  `SharedRuleContractTests.EveryPlanOpeningNamesEveryDestinationInTheSavedOrder`
-  read that as "the first sentence". It is **not** on the card or in the
+  sooner, and a sleeping PC does not deploy.) It sits on
+  its own line after the list in `Describe()`. It is **not** in the dialog,
+  whose paragraphs became six rows with ruling 222.11 (2026-12-24;
+  `scheduledDeployRefusals.dialogRowsOnWindows`, `ScheduledDeploy.DialogRows`,
+  drawn by `FactsQuestionDialog.TheFacts`): the row Until then says "Leave this
+  PC on and awake, plugged in, with the lid open", which is advice, and the
+  task still runs on battery. Nor is it on the card or in the
   answer, matching the mac, where that was Russell's call.
 - **No contract entry.** No contract holds any of these sentences on either
   platform, so there is no `specialNames.platformWording` entry either: that
@@ -6435,13 +6437,14 @@ mac's "on and awake then, with the lid open." through one constant,
   descriptions, not instructions.
 - **Pinned:** `ScheduledDeployTests.ItSaysWhatMustBeTrueOfTheComputer` (no
   "plugged in"; the battery line present as a whole line),
-  `ScheduledDeployTests.TheDialogNeverAsksForACable`, and
+  `ScheduledDeployTests.TheDialogSaysItsFactsInRowsAndNoParagraph` (the dialog's
+  rows, since ruling 222.11), and
   `AssistantReadsSettingsAtTheCallTests.TheCardTheAnswerAndTheInstructionsNeverAskForACable`
   (no cable in the card, the answer or the instructions; no battery line on the
   card or in the answer). It is in that class, not `ScheduledDeployTests`,
   because the answer needs the `FakeScheduler` of the `SharedActivityState`
-  collection. The opt-in `MenuBarUiTests` also checks that the dialog RENDERS
-  the battery line.
+  collection. The opt-in `MenuBarUiTests` also checks that the dialog
+  RENDERS its rows and not the battery line.
 - **Still to do:** `site/img/schedule-windows-{light,dark}.png` still show the
   old sentence. A later piece of the v1.7.2 release retakes them. Windows' "If
   it is asleep at that time, nothing happens and the site stays as it is." in
@@ -6639,6 +6642,25 @@ registered is not treated as missed. Two earlier simulations (before the fix)
 agreed. A start missed while the PC was ASLEEP is measured since 2026-10-31 —
 the next paragraph; one missed while it was switched OFF is still not.
 
+**A PC switched off across the moment (#1179): the trigger has an end.** Until
+v2.0.0 the task had `StartWhenAvailable` true and no `<EndBoundary>`. Microsoft
+says that setting does nothing for such a task: it "applies only to time-based
+tasks with an end boundary or time-based tasks that are set to repeat
+infinitely" ([StartWhenAvailable](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-startwhenavailable)),
+and a task set to run once does not run after a reboot unless it has an expiry
+date ([KB 2437520](https://learn.microsoft.com/en-us/troubleshoot/windows-server/system-management-components/scheduled-task-not-run-upon-reboot-machine-off)).
+So `TaskXml` now writes one, a year after the moment
+(`TaskScheduling.EndOfTheTrigger`). REJECTED: an end at the course's lateness
+window, or at the longest one offered (two weeks). The run itself is what
+cancels a deploy that is too late and tells the teacher; Windows never starts a
+trigger that has ended, so nobody would be told. A deploy set by v1.6.0 to
+v1.9.3 keeps its old task until it is set again. Pinned by
+`TaskDefinitionTests.SchedulingRegistersATaskThatIsStillStartedAfterThePcWasSwitchedOff`
+and, read back from the real Task Scheduler,
+`TheRegisteredTaskKeepsTheFourSettingsAndCarriesItsToken`. Documented, not yet
+measured: the rehearsal and the trial are in
+`windows-app/notes/222-d-schedule-a-deploy-in-rows.md`.
+
 **A sleep across the moment, measured (#554).** The machine: Lenovo
 20QES70500, Intel i5-8365U, Windows 11 Pro 26200, on mains; `powercfg /a` lists
 Modern Standby (S0 Low Power Idle) and Hibernate, no S3. The installed
@@ -6670,11 +6692,13 @@ So **"If it is asleep at that time, nothing happens" was untrue.** A moment
 missed while the PC slept ran when it next woke, inside the window (the
 default week), and the run SURVIVED a second hibernation mid-build and finished
 on the wake after — 42 min 49 s after T in all. `Describe()` now says so:
-"Plantoir does not wake the computer up. If it is asleep at that time, Windows
-runs the deploy when the computer next wakes instead — which could be well after
-the class it was meant for. If that is more than {window} after the time you
-chose, Plantoir cancels the deploy and the site stays as it is." — the mac's
-own shape (its `plan_scheduled_deploy` line), with the course's own window
+"Plantoir does not wake the computer up. If it is off or asleep at that time,
+Windows deploys the next time the PC is on and you are signed in. If that is
+more than {window} late, the deploy is cancelled, and the site stays as it is."
+(ruling 223.16 of 2026-12-24, #1179; before it the sentence said "when the
+computer next wakes instead", which is not what happens to a PC that was
+switched off). Course Settings' caption, Help and the dialog's rows say the
+same thing. The course's own window is
 named in the setting's words (`ScheduledDeploy.WindowInWords`, pinned against
 `scheduledDeployCancellation.wording.settingChoices` by
 `ScheduledDeployTests.TheWindowIsSaidInTheSettingsOwnWords`; Windows offers no
@@ -6698,7 +6722,10 @@ What this does and does not show:
   across the moment (screen off, no hibernation) was not isolated; the run
   did make progress during the 2 min 20 s of Modern Standby after the timer
   wake, so a task can run in it.
-- **Switched off** across the moment: not measured.
+- **Switched off** across the moment: not measured. By Microsoft's description
+  the task of that day would not have run (see "A PC switched off across the
+  moment" above). Here the task started the same second the PC woke, which looks
+  like the ordinary timer firing late, not a missed start being caught up.
 - **Woken OUTSIDE the window: not measurable here today.** The shortest window
   is a day, so the run's `tooLateToRun` path after a real sleep would need the
   PC asleep for over 24 hours. The decision itself is pure code
