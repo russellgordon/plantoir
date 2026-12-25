@@ -3241,9 +3241,12 @@ public sealed partial class SectionDetailView : UserControl
                 // One class, hidden while another program saved it: said, and the deploy goes on (ruling 223.7).
                 if (hid.Answer?.AnotherProgramChangedAPage is { } raced)
                     await Task.WhenAny(AnotherProgramChangedAPageDialog.SayInTurn(_window, raced), _window.UntilItCloses);
-                if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid.WasDone,
-                        ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is not null)
+                // An unticked class that can still be seen: nothing is deployed, and the sheet says what the hide said.
+                async Task<bool> AClassCanStillBeSeenAsync()
                 {
+                    if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid.WasDone,
+                            ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is null) return false;
+                    waits.LeavesTheHide();
                     waits.Cancel();   // its line before the teacher reads why
                     ShowsThisSection();
                     await _window.UnlessItCloses(ShowDialogSafelyAsync(new ContentDialog
@@ -3256,8 +3259,9 @@ public sealed partial class SectionDetailView : UserControl
                         },
                         CloseButtonText = AssistWording.MenuDoneButton,
                     }), ContentDialogResult.None);
-                    return LaterClassesAnswer.Cancelled;
+                    return true;
                 }
+                if (await AClassCanStillBeSeenAsync()) return LaterClassesAnswer.Cancelled;
                 // Every one hidden, and the front page still shows one of them: before anything is deployed, and
                 // Cancel publishes them again (ruling 227.2). Where the hide says nothing of it, after a Finish too,
                 // it is looked at now: one that cannot be read has not followed.
@@ -3272,6 +3276,7 @@ public sealed partial class SectionDetailView : UserControl
                                                                      still => _window.TryTheFrontPageAgainAtDeploy(folder, still)))
                         return LaterClassesAnswer.Cancelled;
                 }
+                if (await AClassCanStillBeSeenAsync()) return LaterClassesAnswer.Cancelled;   // published again while the message was up
             }
 
             // Only now that the deploy goes ahead (#1068, the Mac's order): a hide

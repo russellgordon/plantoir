@@ -32,6 +32,12 @@ public sealed class DeployThatWaits(Action whenCancelled)
         lock (_guard) _takeBack = takeBack;
     }
 
+    /// <summary>From now on a cancel leaves the pages as they are: a class was published again meanwhile, by somebody else.</summary>
+    public void LeavesTheHide()
+    {
+        lock (_guard) _takeBack = null;
+    }
+
     /// <summary>Every unticked class is hidden and the front page has followed. False when the deploy was cancelled first.</summary>
     public bool GoesOn()
     {

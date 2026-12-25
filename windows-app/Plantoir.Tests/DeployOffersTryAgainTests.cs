@@ -800,6 +800,45 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Equal(comesBack, atDeploy.HasFollowed);
     }
 
+    /// <summary>
+    /// The class is published again by hand while the front page's message is
+    /// up. The front page showing it is then right, so Try Again has nothing to
+    /// change, and the class is found when it is looked for again: nothing is
+    /// deployed, and the pages stay as they are. The window looks again there
+    /// (<see cref="TheWindowKeepsNothingUntilTheDeployGoesOn"/>). MUST FAIL
+    /// with the hide taken back over what was done since.
+    /// </summary>
+    [Fact]
+    public async Task AClassPublishedAgainUnderTheMessageIsNotDeployed()
+    {
+        TheFrontPageShows(day: 3, isReadOnly: true);
+        ClassesDatedLater.Page dayThree = new("section1/All Classes/Unit 1, Day 3", "Unit 1, Day 3", new DateOnly(2026, 9, 12), true);
+        string published = File.ReadAllText(PageOf(3));
+        await using SectionVerbs verbs = Verbs(TheWorkspace());
+        var hid = new ClassesDatedLater.HideAtDeploy(await HideAtDeploy(verbs, [dayThree.Place], tryingAgain: null), false);
+        FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>(hid.Answer!.FrontPageStillShows);
+        Course course = Assert.Single(Workspace.DiscoverCourses(Folder));
+        string? Line() => ClassesDatedLater.LineWhenTheHideFailed("Deploy", 1, [dayThree], hid.WasDone, ClassesDatedLater.ClassPages(course, 1));
+        Assert.Null(Line());
+
+        Assert.True(await ClassesDatedLater.TheFrontPageFollows(new FrontPageAtDeploy(behind),
+            _ =>
+            {
+                File.WriteAllText(PageOf(3), published);
+                return Task.FromResult(true);
+            },
+            async still => (await verbs.TryTheFrontPageAgain(still, "Section ▸ Hide Pages…", previewFollows: false)).StillBehind));
+        Assert.NotNull(Line());
+
+        int takenBack = 0;
+        var waits = new DeployThatWaits(() => { });
+        waits.TakesBackTheHide(() => takenBack++);
+        waits.LeavesTheHide();
+        waits.Cancel();
+        Assert.Equal(0, takenBack);
+        Assert.False(waits.GoesOn());
+    }
+
     // ---- Functions: answered once ------------------------------------------------------------
 
     /// <summary>
@@ -921,6 +960,10 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Contains("await ClassesDatedLater.TheFrontPageAfterTheHide(hid,", question[stillVisible..frontPage]);
         Assert.Contains("count => SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, count, frontPageBefore), AsksForTheFolderAsync);", question[stillVisible..frontPage]);
         Assert.Contains("if (!frontPage.HasFollowed)", question[stillVisible..frontPage]);
+        // Looked at before the front page's message and again after it (the review's W-M3).
+        Assert.Contains("if (await AClassCanStillBeSeenAsync()) return LaterClassesAnswer.Cancelled;", question[stillVisible..frontPage]);
+        Assert.Contains("if (await AClassCanStillBeSeenAsync()) return LaterClassesAnswer.Cancelled;", question[frontPage..goesOn]);
+        Assert.Contains("waits.LeavesTheHide();\n                    waits.Cancel();", question[stillVisible..frontPage]);
         Assert.Contains("waits.TakesBackTheHide(() => isTakenBack = MainWindow.TakeBackTheHide(folder, code, section, step));", question[stillVisible..frontPage]);
         Assert.DoesNotContain("LaterClassesAnswer.GoAhead", question[..keep]);
     }
