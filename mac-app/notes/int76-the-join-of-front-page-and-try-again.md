@@ -61,3 +61,9 @@ No contract wording changed.
 - `join76-mustfail.json` as a list was not run; its six rows are those five mutations, singly.
 - Help: `build_help.py --check`, 0 failures under both Pythons; its 12 test files pass.
 - Windows: nothing built or run. Read against both branches: every line either side added is there, or is accounted for above; no member is there twice; the callers of the signatures both sides changed were read.
+
+## Tree seventeen, Help and one class alone, taken in (2026-12-25)
+
+- `origin/int/76-seventeenth-window` d9df180a6. Two files conflicted. `contracts/README.md`: this branch's counts, counted again, and the tree's three new rows. `SaveThatStopped.swift`: `forAnotherChange` and `whatToDoAndAskAgain` are both there; another change still being made gives `whatToDoAndAskAgain` nothing to say, as before.
+- Beyond the marks: `FrontPageStillShowsTests.AnAssistantGetsReadyAndItsPlanAskedAgainCarriesTheCode` (Windows) was wrong, not the product. Every plan's copy for the model ends "Nothing has been changed. Show this to the teacher and ask before going ahead.", on both platforms (`PlantoirTools.Proposing`, `AssistToolOutcome.planned`); the test left it out.
+- `help/deploy-front-page-and-try-again` and `issue/1068-one-class-alone-at-deploy-mac`: no conflict. Four lines of `later-classes.md` then say what the review of the second gave.
