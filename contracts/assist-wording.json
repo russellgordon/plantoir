@@ -94,8 +94,6 @@
     "classDatesNotWrittenAsDatesForAMeeting" : "2026-13-01 isn’t a date written as 2026-09-08, so nothing was remembered for {course} Section {section}. A half-remembered timetable would date the wrong meetings, so the whole list is refused — send it again with those corrected.",
     "classDatesOnFileUnreadable" : "The class dates remembered for {course} Section {section} could not be read, so they are being ignored. Record the class dates again.",
     "classDatesOnFileUnreadableForAMeeting" : "The meeting dates remembered for {course} Section {section} could not be read, so they are being ignored. Record the meeting dates again.",
-    "classDatesPurpose" : "Give Plantoir the class dates once, so it can date new class pages for you. They are kept inside the course folder, so they travel with it through backup, archive and restore.",
-    "classDatesPurposeForAMeeting" : "Give Plantoir the meeting dates once, so it can date new meeting pages for you. They are kept inside the course folder, so they travel with it through backup, archive and restore.",
     "classDatesReplace" : "This replaces the 12 dates already remembered, recorded 2026-09-01 — from {source}.",
     "classDatesReplaceNamingOne" : "This replaces the 1 date already remembered, recorded 2026-09-01 — from {source}.",
     "classDatesReplaceWithNoDay" : "This replaces the 12 dates already remembered — from {source}.",
