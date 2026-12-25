@@ -5,7 +5,9 @@ covers:
 - mac-app/QuartzTeachers/Views/Section/SectionVerbSheet.swift
 - mac-app/QuartzTeachers/Models/SectionVerbs.swift
 - mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift
+- mac-app/QuartzTeachers/Views/Section/ChangeLeftPartWayStep.swift
 - contracts/assist-wording.json
+- contracts/shared-rules.json
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - publish
@@ -114,9 +116,46 @@ When another change to the course is still being made, Plantoir says that instea
 An assistant that was asked to publish or hide pages gives the same reason and the same steps. Its last sentence tells you to ask again.
 {{/assistant}}
 
+## If only some of the pages were changed
+
+Now and then Plantoir can neither save a page nor put back the pages it has already changed. Some of the pages are then changed and some are not. The {{sheet}} says so:
+
+{{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.onlySomeTickedPublished}}
+
+When you ticked every class of one unit, and no other page, it names the unit instead:
+
+{{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.onlySomePublished ; what = Unit 3}}
+
+After {{menu:hidePages}}, the same two sentences end with the word hidden:
+
+{{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.onlySomeTickedHidden}}
+
+{{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.onlySomeHidden ; what = Unit 3}}
+
+Under the sentence, Plantoir says what it can do:
+
+{{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.canPutBackOrFinish}}
+
+{{mac}}
+A table lists each page, and says beside it whether the page is published or hidden now.
+{{/mac}}
+
+The {{sheet}} also gives the likely cause:
+
+{{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.driveOrAnotherProgram}}
+
+Deal with the cause first. Check that the drive that holds your working folder is connected. If another program is changing your pages, wait until it has finished. Then choose one of the three buttons:
+
+- {{control:changeLeftPartWayFinish}} changes the pages that are still to do. The whole change is then one step, and {{menu:editUndo}} takes it back.
+- {{control:changeLeftPartWayPutBack}} puts every page back as it was before you chose the command.
+- {{control:changeLeftPartWayNotNow}} leaves the pages as they are for now. The sentence stays at the top of the section, with {{control:changeLeftPartWayPutBack}} and {{control:changeLeftPartWayFinish}} beside it. It stays until one of them has worked, or until Plantoir has put everything back by itself. Both buttons are greyed while the course is being deployed.
+
+If the button you chose could not do its work, the {{sheet}} shows the pages as they are now and offers the three buttons again.
+
 ## If it does not work
 
 - **The {{sheet}} says every page is already published**, or that no page is published. There is nothing to tick.
 - **{{control:continueButton}} is greyed.** No page is ticked yet. Space ticks the selected row.
+- **The {{sheet}} says that only some of the pages were published, or hidden.** See the part on pages that were only partly changed, above.
 - **A page stays exactly as it is.** Its settings are written in a way Plantoir cannot add to. Open the page in Obsidian and set it there: see [Which classes see a page](page:page-settings).
 - **Students still cannot see the page.** The section has not been deployed since you published it.
