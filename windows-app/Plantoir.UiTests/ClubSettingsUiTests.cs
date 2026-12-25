@@ -97,6 +97,14 @@ public class ClubSettingsUiTests
         Assert.Equal("Chapter", (string?)JsonNode.Parse(File.ReadAllText(path))!["unit_word"]);
     }
 
+    /// <summary>For a failure only: tells keys another window took from keys the box did not take.</summary>
+    private static string WhoHasTheKeyboard(DrivenApp app)
+    {
+        AutomationElement? on = app.Window.Automation.FocusedElement();
+        return (app.IsInFront ? "Plantoir is in front" : "Plantoir is NOT in front") + ", the keyboard is in " +
+               (on is null ? "nothing" : $"\"{on.Properties.Name.ValueOrDefault}\" ({on.Properties.AutomationId.ValueOrDefault}, process {on.Properties.ProcessId.ValueOrDefault}; Plantoir is {app.ProcessId})");
+    }
+
     /// <summary>
     /// The short label's box takes no 13th character (Round 43 ruling 74).
     /// What only WinUI's own box can show: where the caret is told to be, and
@@ -108,10 +116,20 @@ public class ClubSettingsUiTests
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
         app.SelectCourse(CourseFixtures.Club);
         TextBox Box() => app.Find("clubShortLabelField", "the short label").AsTextBox();
-        void Reads(string text, string when) =>
-            Assert.True(Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(10)).Result, $"{when}: the box reads \"{Box().Text}\"");
+        void Reads(string text, string when)
+        {
+            if (Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(10)).Result) return;
+            Assert.Fail($"{when}: the box reads \"{Box().Text}\"; {WhoHasTheKeyboard(app)}");
+        }
+        // Real keys go to whatever is in front: another program's window can come up between two steps.
+        void Type(string keys)
+        {
+            app.BringToFront();
+            Keyboard.Type(keys);
+        }
         void Empty()
         {
+            app.BringToFront();
             Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
             Keyboard.Type(VirtualKeyShort.DELETE);
             Reads("", "emptied");
@@ -122,32 +140,32 @@ public class ClubSettingsUiTests
         Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)).Result, "the box never took the keyboard");
         Empty();
         // The last key typed is one that is taken, so each wait is for all the keys before it.
-        Keyboard.Type("Robotics Club");
+        Type("Robotics Club");
         Keyboard.Type(VirtualKeyShort.BACK);
-        Keyboard.Type("b");
+        Type("b");
         Reads("Robotics Clb", "a 13th at the end");
 
         Keyboard.Type(VirtualKeyShort.HOME);
-        Keyboard.Type("X");
+        Type("X");
         Keyboard.Type(VirtualKeyShort.DELETE);
-        Keyboard.Type("C");
+        Type("C");
         Reads("Cobotics Clb", "a 13th at the start");
 
         // Typed as a paste arrives, in one change: cut, then pasted twice over.
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_X);
         Reads("", "cut");
-        Keyboard.Type("ab");
+        Type("ab");
         Keyboard.Type(VirtualKeyShort.LEFT);
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_V);
         Reads("aCobotics Cb", "a longer paste in the middle");
         Keyboard.Type(VirtualKeyShort.BACK);
-        Keyboard.Type("Z");
+        Type("Z");
         Reads("aCobotics Zb", "the caret after the paste");
 
         // What was not taken never comes back through the box's own Undo and Redo.
         Empty();
-        Keyboard.Type("Robotics Club");
+        Type("Robotics Club");
         Reads("Robotics Clu", "a full box");
         foreach (VirtualKeyShort key in new[] { VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Y, VirtualKeyShort.KEY_Y })
         {
@@ -157,10 +175,10 @@ public class ClubSettingsUiTests
         }
 
         Empty();
-        Keyboard.Type("Robotics Cl🤖u");
+        Type("Robotics Cl🤖u");
         Keyboard.Type(VirtualKeyShort.HOME);
         Keyboard.Type(VirtualKeyShort.DELETE);
-        Keyboard.Type("r");
+        Type("r");
         Reads("robotics Cl🤖", "an emoji as the twelfth");
     }
 
