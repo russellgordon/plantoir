@@ -160,6 +160,16 @@ final class CommandWhileTheFolderIsAwayPressedTests: XCTestCase {
     private func atDeployWithAClassUnticked(
         _ made: AssistFixture.Made, _ workspace: WorkspaceModel
     ) async throws -> (window: NSWindow, sheet: NSWindow) {
+        let asked: (window: NSWindow, sheet: NSWindow) = try await atDeployWithEveryClassTicked(made, workspace)
+        await press("laterClassRow-section1/All Classes/Unit 2, Day 5")
+        turnTheRunLoop()
+        return asked
+    }
+
+    /// The question at Deploy as it opens: both later classes ticked.
+    private func atDeployWithEveryClassTicked(
+        _ made: AssistFixture.Made, _ workspace: WorkspaceModel
+    ) async throws -> (window: NSWindow, sheet: NSWindow) {
         let day: TimeInterval = 24 * 60 * 60
         for (title, days) in [("Unit 2, Day 4", 2.0), ("Unit 2, Day 5", 5.0), ("Unit 2, Day 6", 8.0)] {
             try AssistFixture.write(
@@ -177,8 +187,6 @@ final class CommandWhileTheFolderIsAwayPressedTests: XCTestCase {
         let isAsked: Bool = await until { return page.window.attachedSheet != nil }
         XCTAssertTrue(isAsked, "Deploy did not ask about the later classes")
         let sheet: NSWindow = try XCTUnwrap(page.window.attachedSheet)
-        await press("laterClassRow-section1/All Classes/Unit 2, Day 5")
-        page.pump()
         return (window: page.window, sheet: sheet)
     }
 
@@ -240,6 +248,56 @@ final class CommandWhileTheFolderIsAwayPressedTests: XCTestCase {
         try pressReturn(in: asked.sheet)
         try await theDeployWaitsThenIsCancelled(
             asked, keys: ["OK": "\r"], leaving: "OK", course: made.course, putBack: putBack
+        )
+    }
+
+    /// The same with every class left ticked, so nothing is hidden first:
+    /// keeping the ticked classes made an empty folder where the working
+    /// folder was, and the deploy went on into it.
+    func testDeployWithEveryClassTickedDoesNotMakeTheFolderAnew() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root)
+        let asked: (window: NSWindow, sheet: NSWindow) = try await atDeployWithEveryClassTicked(made, workspace)
+        let putBack: () throws -> Void = try moveAway(made.root)
+        try pressReturn(in: asked.sheet)
+        try await theDeployWaitsThenIsCancelled(
+            asked, keys: ["OK": "\r"], leaving: "OK", course: made.course,
+            putBack: {
+                XCTAssertFalse(FileManager.default.fileExists(atPath: made.root.path), "the folder was made anew")
+                try putBack()
+            }
+        )
+    }
+
+    /// Try Again asks for the folder again, and says so again while its drive
+    /// is still not connected.
+    func testDeployWithEveryClassTickedAsksAgainAtTryAgain() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        let workspace: WorkspaceModel = aWorkspace(on: made.root)
+        let asked: (window: NSWindow, sheet: NSWindow) = try await atDeployWithEveryClassTicked(made, workspace)
+        let doing: Doing = Doing()
+        workspace.lookForTheFolder = { (path: String) in
+            doing.looks += 1
+            return FolderThatIsAway(reason: .driveNotConnected, path: path)
+        }
+        try pressReturn(in: asked.sheet)
+        let isSaid: Bool = await until { return asked.sheet.attachedSheet != nil }
+        XCTAssertTrue(isSaid, "nothing was said: \(trail)")
+        guard let first = asked.sheet.attachedSheet else {
+            return
+        }
+        let looksBefore: Int = doing.looks
+        try press(titled: "Try Again", in: first)
+        let isSaidAgain: Bool = await until {
+            guard let alert = asked.sheet.attachedSheet else {
+                return false
+            }
+            return alert !== first && doing.looks > looksBefore
+        }
+        XCTAssertTrue(isSaidAgain, "Try Again said nothing, with the drive still away")
+        try await theDeployWaitsThenIsCancelled(
+            asked, keys: ["Cancel": "\u{1b}", "Try Again": "\r"], leaving: "Cancel", course: made.course,
+            putBack: {}
         )
     }
 

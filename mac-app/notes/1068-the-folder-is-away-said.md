@@ -78,7 +78,7 @@ Closes its Mac part, the message. Windows' message is 225-G.
 
 ## To prove
 
-`CommandWhileTheFolderIsAwayTests` and `CommandWhileTheFolderIsAwayPressedTests`; must-fail rows 1 to 27 in `vm-tools/guest/225-f-mustfail.json`. The neighbours that read the changed code, for the whole suite: `DeployAsksAboutLaterClassesTests`, `SectionVerbsTests`, `ChangeLeftPartWayTests`, `EditUndoCommandsTests`, `StoppedChangeAlertTests`, `WorkingFolderDriveAwayTests`.
+`CommandWhileTheFolderIsAwayTests` and `CommandWhileTheFolderIsAwayPressedTests`; must-fail rows 1 to 28 in `vm-tools/guest/225-f-mustfail.json`. The neighbours that read the changed code, for the whole suite: `DeployAsksAboutLaterClassesTests`, `SectionVerbsTests`, `ChangeLeftPartWayTests`, `EditUndoCommandsTests`, `StoppedChangeAlertTests`, `WorkingFolderDriveAwayTests`.
 
 Read from the source and not pressed: the other row menus and buttons listed in `testEachCommandGoesThroughTheDoor`.
 
@@ -98,5 +98,7 @@ Findings: `vm-tools/briefs/2026-12-25-review-225-f.md`.
 5. **Publish in Pages Hidden from Students, tried again after the folder was away, uses the copy an earlier press saved (L6).**
    - Windows: the same; one backup for one change.
 6. The comment in `MenuCommandValues.swift` says that the door asks the disk at the press (L4).
+
+7. **Deploy with every class left ticked asks for the folder before it keeps them (X1).** Keeping them made an empty folder where the working folder was. Now the message is over the question, as in 1. Windows has the same already (W1).
 
 Not done: L3, a line for the contract (this round touched only the Mac): New Course, Copy a Page, Schedule Deploy, Class Dates and the unit word's Rename, once open, keep their own failure, and Rebuild Preview's "not rebuilt" does not ask again. L5 needs no change. L7 is with the set-asides.

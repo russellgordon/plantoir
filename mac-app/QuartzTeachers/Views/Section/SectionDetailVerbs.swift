@@ -802,11 +802,17 @@ extension SectionDetailView {
     /// behind the message, which offers what it always does: Try Again comes
     /// back here, and Cancel or OK is a Cancel of the deploy (#1068). The
     /// ticked classes are kept only once the deploy goes ahead, so a stop
-    /// records nothing.
+    /// records nothing. With every class left ticked nothing is hidden, and
+    /// the folder is asked for here, before they are kept.
     func answerAtDeploy(_ model: SectionVerbSheetModel, isTryingAgain: Bool = false) {
         let hidden: [ClassesDatedLater.Flagged] = model.laterHidden
         let kept: [ClassesDatedLater.Flagged] = model.laterKept
         if hidden.isEmpty {
+            if let folderPath = workspace.workspaceURL?.path, let away = workspace.lookForTheFolder(folderPath) {
+                // Keeping the ticked classes would make the folder anew.
+                model.stoppedChange = StoppedChange.theFolderIsAway(away)
+                return
+            }
             ClassesDatedLater.keep(kept, forSection: sectionNumber, in: course)
             noteLaterClassesAnswer(model, hidden: 0, kept: kept.count, cancelled: false)
             model.answerAtDeploy?(.goAhead)
