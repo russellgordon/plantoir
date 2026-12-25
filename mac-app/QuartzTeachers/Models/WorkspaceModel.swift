@@ -783,6 +783,11 @@ class WorkspaceModel {
     /// this course's vault is open in it right now.
     var obsidianRenameRequest: CourseRenamer.ObsidianRequest?
 
+    /// Which vaults Obsidian has open, asked by a rename. A test gives its
+    /// own answer, so it never depends on the teacher's Obsidian.
+    @ObservationIgnored
+    var lookForOpenVaults: () -> [String] = { () -> [String] in FolderActions.openVaultPathsNow }
+
     /// What a rename that SUCCEEDED has to tell the teacher about — turning
     /// off a scheduled publish, so far. Nil in the ordinary case, which gets
     /// no interruption.
@@ -3625,7 +3630,7 @@ class WorkspaceModel {
         // code changes nothing on disk, so it has nothing to ask about.
         let newCode: String = CourseCodeRule.normalized(requestedCode)
         if !newCode.isEmpty && newCode != course.code {
-            let openVaultPaths: [String] = FolderActions.openVaultPathsNow
+            let openVaultPaths: [String] = lookForOpenVaults()
             if FolderActions.openVaultWouldBeStranded(
                 byMoving: course.directoryURL.path, openVaultPaths: openVaultPaths
             ) {

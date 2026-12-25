@@ -20,7 +20,9 @@ The rule and the words are `contracts/course-management.json` → `renameCourseT
 - The other refusals (a code that cannot be used or is taken, previewing or deploying, an assistant's session, the settings file) keep their words and OK.
 - After Obsidian was closed for a rename that stopped, its vaults are opened again before the message is set, so before Try Again can be pressed.
 - The alert is `StoppedChangeAlert`, like every other change that stopped. It acts once the alert has gone, so Obsidian's question or the next refusal can be shown.
-- `StoppedChangeAlert` now also closes when what it says is taken away with no button pressed. The rename's alert did that before, when its window went to another working folder. The window's folder-is-away alert gets the same.
+- `StoppedChangeAlert` now also closes when what it says is taken away with no button pressed. The rename's alert did that before, when its window went to another working folder. No other user of the alert clears its message while it is up, so nothing changes for them.
+
+- `WorkspaceModel.lookForOpenVaults` is where a rename asks which vaults Obsidian has open, so a test can stand in for Obsidian. `CourseRenameStoppedTests.testTryAgainAsksAboutObsidianInTheWindow` sees its question come up as the first message goes.
 
 ## HIG, Alerts, read live 2026-12-25
 

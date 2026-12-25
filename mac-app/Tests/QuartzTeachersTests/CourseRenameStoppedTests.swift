@@ -273,7 +273,7 @@ final class CourseRenameStoppedTests: XCTestCase {
 
     /// A step of the same course left part way names the course; and a cause
     /// is told by type, never by words that look like it.
-    func testTheCauseIsToldByTheErrorsType() {
+    func testTheCauseIsToldByTheErrorsType() throws {
         let step: JournaledStep = JournaledStep(
             courseCode: "ICS4U", courseDirectory: coursesURL.appendingPathComponent("ICS4U"), section: nil,
             maker: UndoStepMaker(madeBy: "menu", action: CourseRenamer.renameCourseAction), holds: "course"
@@ -291,6 +291,13 @@ final class CourseRenameStoppedTests: XCTestCase {
         for (error, cause) in expected {
             XCTAssertEqual(CourseRenameStopped.Cause(of: error, making: step, folder: folder), cause, "\(error)")
         }
+
+        // The same refusal, with the folder really locked.
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try setLocked(true, folder)
+        let refused: JournaledStepError = .refused(.couldNotWrite(path: "courses/ICS3U", problem: .locked), fileName: "")
+        XCTAssertEqual(CourseRenameStopped.Cause(of: refused, making: step, folder: folder), .locked)
+        try setLocked(false, folder)
     }
 
     // MARK: - Tests: Try Again
@@ -368,6 +375,57 @@ final class CourseRenameStoppedTests: XCTestCase {
     }
 
     // MARK: - Tests: the alert in the window
+
+    /// Try Again with the course open in Obsidian by then, in the app's own
+    /// window: the question about Obsidian, which is another alert, comes up
+    /// as the first one goes. Obsidian itself is never asked.
+    func testTryAgainAsksAboutObsidianInTheWindow() async throws {
+        let fixture: URL = try FixtureWorkspace.materialize()
+        removeWhenTestEndsAfterTheWindowLetsGo(fixture)
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "the interface is not on screen")
+        let ownLook: () -> [String] = workspace.lookForOpenVaults
+        addTeardownBlock { @MainActor in
+            workspace.lookForOpenVaults = ownLook
+        }
+        workspace.chooseWorkspace(at: fixture)
+        let course: Course = try XCTUnwrap(workspace.teachingCourses.first)
+        let code: String = course.code
+        let window: NSWindow = try XCTUnwrap(workspace.window)
+        workspace.lookForOpenVaults = { () -> [String] in [] }
+        try setLocked(true, course.directoryURL)
+        await workspace.rename(course, to: "EXC3O")?.value
+        try setLocked(false, course.directoryURL)
+        func alertHas(_ keys: [String: String]) -> Bool {
+            guard let alert = window.attachedSheet else {
+                return false
+            }
+            return StoppedChangeAlertTests.keys(in: alert) == keys
+        }
+        let isSaid: Bool = await until { return alertHas(["Cancel": "\u{1b}", "Try Again": "\r"]) }
+        XCTAssertTrue(isSaid, "no alert with Cancel and Try Again")
+
+        let vault: String = course.directoryURL.path
+        workspace.lookForOpenVaults = { () -> [String] in [vault] }
+        try press(titled: "Try Again", in: try XCTUnwrap(window.attachedSheet))
+        let isAsked: Bool = await until {
+            guard let alert = window.attachedSheet else {
+                return false
+            }
+            let titles: [String] = Array(StoppedChangeAlertTests.keys(in: alert).keys)
+            return titles.contains("Close Obsidian and Rename") && titles.contains("Cancel")
+        }
+        XCTAssertTrue(isAsked, "Try Again did nothing the teacher sees")
+        let question: NSWindow = try XCTUnwrap(window.attachedSheet)
+        let words: String = StoppedChangeAlertTests.words(in: question).joined(separator: "|")
+        XCTAssertTrue(words.contains(CourseRenamer.obsidianHoldTitle(course: code)), words)
+        XCTAssertEqual(workspace.obsidianRenameRequest?.requestedCode, "EXC3O", "the name typed was lost")
+
+        try press(titled: "Cancel", in: question)
+        let isGone: Bool = await until { return window.attachedSheet == nil }
+        XCTAssertTrue(isGone)
+        XCTAssertNil(workspace.obsidianRenameRequest)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: vault), "Cancel renamed it")
+    }
 
     /// In the app's own window: Cancel and Try Again with their keys; Try
     /// Again, still locked, says it again; unlocked, it renames. Then a stop
