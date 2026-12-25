@@ -280,6 +280,8 @@ public class QuestionDialogScanTests
         ["reportIsSaved"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
         ["nothingToReportYet"] = ("MainWindow.xaml.cs", "private Task SayThereIsNothingToReport("),
         ["reportCouldNotBeSaved"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
+        ["anotherChangeReachedAPage"] = ("Views/AnotherProgramChangedAPageDialog.cs", "internal static ContentDialog Make("),
+        ["anotherProgramsVersionWasKept"] = ("Views/AnotherProgramChangedAPageDialog.cs", "internal static ContentDialog Make("),
         ["keptPageIsGone"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
         ["backupsCloseToTheirLimit"] = ("Views/SidebarPane.xaml.cs", "internal async Task<bool> ShowTheBackupSpaceAlert("),
         ["closeObsidianAndRemoveCourse"] = ("Views/SidebarPane.xaml.cs", "private async Task Remove(Course course, int? sectionNumber)"),

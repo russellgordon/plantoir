@@ -77,6 +77,8 @@ public static class StartOfYearDialog
         // Some of the pages hidden, and what the three buttons are about (#1068, drawing 26b).
         ChangeLeftPartWay? left = null;
         IDisposable? leftIsFollowed = null;
+        // Either has worked, and another program's version of a page was kept: said once (ruling 223.9).
+        AnotherProgramChangedAPage? told = null;
         // While Go runs, the sheet stays up with its Cancel greyed (#912 W14,
         // the mac's .working stage: Cancel .disabled(true)), so Go's result,
         // or its part-way stop, is always shown. Escape asks to close too, so
@@ -121,9 +123,16 @@ public static class StartOfYearDialog
                 goingMark.Dispose();
                 goIsRunning = false;
                 CancelIsEnabled(dialog, true);
-                if (now is { WasPutBackElsewhere: false }) SayWhatIsLeft(now);
+                if (now is { WasPutBackElsewhere: false, AnotherProgramsVersion: null }) SayWhatIsLeft(now);
             }
-            if (now is { WasPutBackElsewhere: true })
+            // First: it worked, and this is what is said of it.
+            if (now is { AnotherProgramsVersion: { } kept })
+            {
+                left = null;
+                told = kept;
+                ShowWhatAnotherProgramChanged(dialog, kept);
+            }
+            else if (now is { WasPutBackElsewhere: true })
             {
                 left = null;
                 notSaved = now.NotMade;
@@ -142,6 +151,12 @@ public static class StartOfYearDialog
         };
         dialog.PrimaryButtonClick += async (_, args) =>
         {
+            if (told is not null)
+            {
+                args.Cancel = true;
+                if (await AnotherProgramChangedAPageDialog.ShowTheFiles(dialog, told, ToldIdentifier, words => dialog.Content = words)) dialog.Hide();
+                return;
+            }
             if (left is { } change)
             {
                 args.Cancel = true;
@@ -226,6 +241,17 @@ public static class StartOfYearDialog
         // Enter goes to the focused button before the default, so the focus
         // is put on the default itself (it may have been on Cancel).
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control finish) finish.Focus(FocusState.Programmatic);
+    }
+
+    private const string ToldIdentifier = "startOfYearAnotherProgram";
+
+    /// <summary>Another program's version of a page was kept, said in the Go dialog itself: Show in File Explorer, and OK, the default, which closes (ruling 223.9).</summary>
+    private static void ShowWhatAnotherProgramChanged(ContentDialog dialog, AnotherProgramChangedAPage kept)
+    {
+        dialog.Content = AnotherProgramChangedAPageDialog.Body(kept, ToldIdentifier, out PageListTable? table);
+        AnotherProgramChangedAPageDialog.SetTheButtons(dialog, kept);
+        if (table is not null) AnotherProgramChangedAPageDialog.ReturnIsOk(table, dialog.Hide);
+        else if (DialogButtons.TemplatePart(dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
     }
 
     /// <summary>

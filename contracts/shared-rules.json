@@ -57846,6 +57846,19 @@
           "putEverythingBackButton": "Put Everything Back",
           "finishButton": "Finish"
         },
+        "onWindows": {
+          "note": "Ruling 225.6 (2026-12-24, #1068). On Windows a page another program holds open stops the save as a drive that went does, so the likely cause of one page alone names both, for a publish and for a hide, where a Mac says wording.driveDisconnected. With another program's version beside the page it is wording.driveOrAnotherProgram, as on a Mac.",
+          "appliesOn": [
+            "windows"
+          ],
+          "driveDisconnectedOrPageInUse": "The drive was disconnected, or another program was using the page",
+          "onePageCauseCases": [
+            { "change": "published", "anotherProgramsVersion": false, "expect": "driveDisconnectedOrPageInUse" },
+            { "change": "hidden", "anotherProgramsVersion": false, "expect": "driveDisconnectedOrPageInUse" },
+            { "change": "published", "anotherProgramsVersion": true, "expect": "driveOrAnotherProgram" },
+            { "change": "hidden", "anotherProgramsVersion": true, "expect": "driveOrAnotherProgram" }
+          ]
+        },
         "saidFor": {
           "published": "a whole unit (onlySomePublished), the pages ticked or named (onlySomeTickedPublished, onlySomeNamedPublished), and one page by itself (couldNotFinishPublishing)",
           "hidden": "a whole unit (onlySomeHidden), the pages ticked or named (onlySomeTickedHidden, onlySomeNamedHidden), and one page by itself (couldNotFinishHiding)",
@@ -58098,6 +58111,28 @@
           { "keptBesideThePage": "somethingElse", "says": true, "alsoKept": true }
         ],
         "afterAButton": "Put Everything Back or Finish has worked, in the message or on the banner, for any change, and one version of one page was kept: the title changedAtTheSameMoment, then Also kept, with no sentence between and no likely cause. The show button selects the version kept. The sheet closes with it. It is said by the button's own work alone, never by the app's own tries. When something else closed the step first and gave the version its name, the button says it all the same, once. A process that has gone leaves nothing to press: a recovery at a launch gives the version its name and says nothing. More than one version kept is ruling 224.G1's.",
+        "severalVersionsKept": {
+          "note": "Ruling 224.G1 (2026-12-24, #1068). As afterAButton, when versions of two or more pages were kept: the title, with how many, the sentence, then a table of one column, a page to a row, each the kept page's own name as Obsidian shows it, in the order the Finder or File Explorer sorts them. No quotation marks and no likely cause. The show button selects them all; one that is gone by then is left out. When every one is gone there are no words yet: nothing opens. appliesOn: Windows has it; the Mac's half is owed (#1068, packet 224-C), and this mark goes with it.",
+          "appliesOn": [
+            "windows"
+          ],
+          "title": "Another program changed {count} pages at the same moment.",
+          "sentence": "The pages as the other program saved them are kept beside yours.",
+          "column": "Also kept",
+          "cases": [
+            {
+              "kept": [
+                "Unit 3, Day 10 (kept by Undo)",
+                "Unit 3, Day 2 (kept by Undo) 2"
+              ],
+              "expectTitle": "Another program changed 2 pages at the same moment.",
+              "expectRows": [
+                "Unit 3, Day 2 (kept by Undo) 2",
+                "Unit 3, Day 10 (kept by Undo)"
+              ]
+            }
+          ]
+        },
         "whenItIsGone": "The show button, when a file it was to show is no longer there: class-planning.json todaysClassOnTheFrontPage.wording.keptGone (on Windows keptOnWindows.keptGone).",
         "asSentences": "An assistant has no message. After what it says of the page published or hidden it says the same facts, a space between them: the title, openItInObsidian, then each row as “{label}: {value}.”. After Put Everything Back or Finish, which only the teacher presses, it says nothing."
       },
