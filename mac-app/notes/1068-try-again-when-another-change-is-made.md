@@ -27,7 +27,7 @@ The packet holds. The Mac's four refusals had moved to `AssistToolRunner` 5347, 
 
 ## Must-fail rows
 
-Mac, `guest/223-h-mustfail.json`:
+Mac, `guest/223-h-mustfail.json` (2026-12-25: 450 tests green, all 14 rows red):
 
 1 to 3. Done alone, for Add Class, Re-date Classes and Make Room.
 4. "Nothing was changed." beside the sentence.
