@@ -928,7 +928,7 @@ public sealed partial class SidebarPane : UserControl
             DeleteChosen();
         };
 
-        ContentDialogResult result;
+        ContentDialogResult? result;   // null: the dialog could not be shown, so nothing was pressed
         WorkingFolderDrive.Looks.Changed += TheDriveWasLookedAt;
         try { result = await ShowDialogSafelyAsync(dialog); }
         finally { WorkingFolderDrive.Looks.Changed -= TheDriveWasLookedAt; }
