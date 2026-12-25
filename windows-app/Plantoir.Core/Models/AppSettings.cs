@@ -56,13 +56,46 @@ public sealed class AppSettings
     /// <summary>
     /// Whether tips may show (#851, <c>tips.settingsSwitch</c>): on until a
     /// teacher turns them off. An update never writes it. Changed only through
-    /// <see cref="TipsModel"/>.
+    /// <see cref="ChangeTipsAreOnAsync"/>, which <see cref="TipsModel"/> calls.
     /// </summary>
     public bool TipsAreOn { get; set; } = true;
 
     /// <summary>
+    /// Raised after <see cref="TipsAreOn"/> changed, from wherever: Settings,
+    /// Help ▸ Show Tips Again, an Undo or a Redo.
+    /// </summary>
+    public event Action? TipsAreOnChanged
+    {
+        add => _tipsAreOnChanged.Add(value);
+        remove => _tipsAreOnChanged.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="TipsAreOnChanged"/>, each heard on its own thread.</summary>
+    private readonly ListenersOnTheirThreads<Action> _tipsAreOnChanged = new();
+
+    /// <summary>
+    /// Turns tips on or off as one Settings step (<c>undo.settingsSteps</c>,
+    /// key <c>tipsAreOn</c>). <paramref name="whenMade"/> runs once the step is
+    /// made, before anything hears of the change. Answers whether anything
+    /// changed; a step refused changes nothing.
+    /// </summary>
+    internal Task<bool> ChangeTipsAreOnAsync(bool on, Action? whenMade = null)
+    {
+        return ChangeInOrderAsync(
+            () => TipsAreOn == on
+                ? null
+                : new PlannedChange(nameof(TipsAreOn), new Undo.UndoJson.Bool(!on), new Undo.UndoJson.Bool(on)),
+            () =>
+            {
+                TipsAreOn = on;
+                whenMade?.Invoke();
+                _tipsAreOnChanged.Raise(listener => listener());
+            });
+    }
+
+    /// <summary>
     /// What tips keep beside the switch: the teacher's first release, the tips
-    /// seen and when the last one was shown (#851). Plantoir's own note, so
+    /// seen, the features used and when the last one was shown (#851). Plantoir's own note, so
     /// never a Settings step. Replaced whole, never changed in place.
     /// </summary>
     public TipsKept TipsKept { get; set; } = new();
@@ -674,6 +707,7 @@ public sealed class AppSettings
         ["asksBeforeStoppingADeploy"] = nameof(AsksBeforeStoppingADeploy),
         ["asksBeforeStoppingAShareOfUnitPlans"] = nameof(AsksBeforeStoppingAShare),
         ["cloudflareAccountID"] = nameof(CloudflareAccountId),
+        ["tipsAreOn"] = nameof(TipsAreOn),
     };
 
     /// <summary>
@@ -824,6 +858,7 @@ public sealed class AppSettings
     {
         if (t_makingAStep) return;
         if (member == nameof(PreviewOpensAt)) s_previewOpensAtChanged.Raise(listener => listener());
+        else if (member == nameof(TipsAreOn)) _tipsAreOnChanged.Raise(listener => listener());
         else if (member == nameof(BackupSpaceLimit)) s_backupSpaceLimitChanged.Raise(listener => listener());
         else if (member == nameof(AsksBeforeStoppingADeploy)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Deploy));
         else if (member == nameof(AsksBeforeStoppingAShare)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Share));

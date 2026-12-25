@@ -24,7 +24,7 @@ public sealed record Tip(string Id, TipAudience Audience, string Title, string T
 /// <summary>What the decision looks at (<c>tips.facts</c>).</summary>
 public sealed record TipFacts(bool TipsAreOn, bool HeldForThisRun, string FirstRelease, string RunningRelease,
                               int? HoursSinceLastTip, IReadOnlyCollection<string> Seen,
-                              IReadOnlyCollection<string> PlacesReady);
+                              IReadOnlyCollection<string> PlacesReady, IReadOnlyCollection<string> Used);
 
 /// <summary>
 /// What Plantoir keeps about tips, beside the switch
@@ -39,27 +39,23 @@ public sealed record TipsKept
     /// <summary>The ids of the tips already shown, in the order shown.</summary>
     public IReadOnlyList<string> Seen { get; init; } = [];
 
+    /// <summary>The ids of the tips whose feature the teacher has used, each once, noticed with tips on or off.</summary>
+    public IReadOnlyList<string> Used { get; init; } = [];
+
     /// <summary>When a tip was last shown, UTC; null when none has been.</summary>
     public DateTime? LastShownAtUtc { get; init; }
 }
 
 /// <summary>
-/// The questions about tips that nobody has answered yet (#851), each named by
-/// where the contract marks it owed. Nothing here is built either way.
-/// <c>TipsContractTests.WhatIsNotRuledIsStillMarkedOwed</c> goes red when the
-/// contract stops saying so: that is the day to build the answer and take the
-/// name away.
+/// The question about tips that nobody has answered yet (#851). Nothing here
+/// is built either way. <c>TipsContractTests.WhatIsNotRuledIsStillMarkedOwed</c>
+/// goes red when the contract stops saying so: that is the day to build the
+/// answer and take the name away.
 /// </summary>
 public static class TipsOwed
 {
-    /// <summary>Whether a teacher who has already used a feature still gets its tip. Belongs in <see cref="TipRules.ToShow"/>.</summary>
-    public const string FeatureAlreadyUsed = "owed";
-
-    /// <summary>The switch's words, its pane, and what turning it on again in Settings does. Belongs beside <see cref="TipsModel.TurnedOffInSettings"/>.</summary>
-    public const string TheSwitchInSettings = "settingsSwitch.owed";
-
-    /// <summary>The tip with no place on Windows yet: whoever draws tips never says its place is ready.</summary>
-    public const string TipWithNoPlaceOnWindows = "printAPageAsAHandout";
+    /// <summary>The tip whose feature nothing notices being used (<c>usedOwed</c>): whether a page an assistant marked as printable counts is not ruled.</summary>
+    public const string TipWhoseUseIsNotNoticed = "printAPageAsAHandout";
 }
 
 /// <summary>
@@ -119,6 +115,17 @@ public static class TipRules
         return new Version(major, minor);
     }
 
+    /// <summary>The argument with which a test, or a run for pictures, asks for tips all the same; the mac's name for it.</summary>
+    public const string ShowTipsArgument = "--ui-test-show-tips";
+
+    /// <summary>
+    /// Whether a run shows no tip at all (<c>tips.facts.heldForThisRun</c>): one
+    /// made by a test, which is what a state folder of its own means, or for
+    /// pictures, unless it asks for them.
+    /// </summary>
+    public static bool IsHeld(bool hasStateDirectory, bool isForPictures, IReadOnlyCollection<string> arguments) =>
+        (hasStateDirectory || isForPictures) && !arguments.Contains(ShowTipsArgument);
+
     /// <summary>The tips to show now, in order; empty for none (<c>tips.cases</c>).</summary>
     public static IReadOnlyList<Tip> ToShow(TipFacts facts)
     {
@@ -132,7 +139,8 @@ public static class TipRules
         else if (first < running && running == FeatureRelease(Release)) audience = TipAudience.Earlier;
         else return [];
 
-        Tip? tip = All.FirstOrDefault(one => one.Audience == audience && !facts.Seen.Contains(one.Id) && facts.PlacesReady.Contains(one.Id));
+        Tip? tip = All.FirstOrDefault(one => one.Audience == audience && !facts.Seen.Contains(one.Id)
+                                              && !facts.Used.Contains(one.Id) && facts.PlacesReady.Contains(one.Id));
         if (tip is null) return [];
         if (audience == TipAudience.New) return [tip];
         return [tip, .. All.Where(one => one.Audience == TipAudience.WithTheFirst && !facts.Seen.Contains(one.Id))];
@@ -159,23 +167,24 @@ public static class TipTrail
     public static string Closed(Tip tip, bool withItsButton) =>
         $"closed the tip “{tip.Title}”" + (withItsButton && tip.Button is { } button ? $", with {button}" : "");
 
-    /// <summary>The "on" half of this line waits for <see cref="TipsOwed.TheSwitchInSettings"/>.</summary>
-    public const string TurnedOff = "Settings ▸ tips turned off";
+    public static string Turned(bool on) => "Settings ▸ tips turned " + (on ? "on" : "off");
 
     public const string ShownAgain = "Help ▸ Show Tips Again — tips are on, and none counts as seen";
 }
 
 /// <summary>
-/// Tips as the app asks about them (#851): which show now, and what showing
-/// one, closing one, turning tips off and Help ▸ Show Tips Again do to what is
-/// kept (<c>tips.actionCases</c>). Everything is kept in
-/// <see cref="AppSettings"/>, so a run with a state folder of its own keeps its
-/// own. One for the process; what it keeps is read and changed under one lock.
+/// Tips as the app asks about them (#851): which are showing and in which
+/// window, and what showing one, closing one, using a feature, the switch in
+/// Settings and Help ▸ Show Tips Again do to what is kept
+/// (<c>tips.actionCases</c>). Everything is kept in <see cref="AppSettings"/>,
+/// so a run with a state folder of its own keeps its own. One for the process;
+/// what it holds is read and changed under one lock.
 /// </summary>
 /// <remarks>
-/// Whoever draws a tip asks <see cref="ToShow"/>, puts what it answers on the
-/// screen and says so with <see cref="Shown"/>, in one turn of the window's
-/// thread, so that two windows never show a tip each.
+/// A tip COMES only when <see cref="ShowWhatIsDue"/> decides it, and STAYS until
+/// it is closed, its place goes or tips are turned off. While one is showing in
+/// any window no other comes, so whoever draws tips draws exactly what
+/// <see cref="ShowingIn"/> answers and decides nothing.
 /// </remarks>
 public sealed class TipsModel
 {
@@ -184,10 +193,17 @@ public sealed class TipsModel
     private readonly string _runningRelease;
     private readonly bool _heldForThisRun;
     private readonly Func<DateTime> _utcNow;
+    private readonly ListenersOnTheirThreads<Action> _changed = new();
+
+    /// <summary>The tips on the screen now, in order; under <see cref="_gate"/>.</summary>
+    private IReadOnlyList<Tip> _showing = [];
+
+    /// <summary>The window they are in; under <see cref="_gate"/>.</summary>
+    private object? _window;
 
     /// <param name="settings">Where tips are kept; the app gives the copy it runs on.</param>
     /// <param name="runningRelease">The version running now, "2.0.0".</param>
-    /// <param name="heldForThisRun">True for a run made by a test or for pictures that did not ask for tips (<c>tips.facts.heldForThisRun</c>).</param>
+    /// <param name="heldForThisRun">Whether this run shows no tip (<see cref="TipRules.IsHeld"/>).</param>
     /// <param name="utcNow">The clock.</param>
     public TipsModel(Func<AppSettings> settings, string runningRelease, bool heldForThisRun, Func<DateTime> utcNow)
     {
@@ -195,29 +211,41 @@ public sealed class TipsModel
         _runningRelease = runningRelease;
         _heldForThisRun = heldForThisRun;
         _utcNow = utcNow;
+        settings().TipsAreOnChanged += FollowTheSwitch;
     }
 
-    /// <summary>The tips to show now, given the ids of those whose place is on screen and can be used; empty for none.</summary>
-    public IReadOnlyList<Tip> ToShow(IReadOnlyCollection<string> placesReady)
+    /// <summary>What shows, or what could come, may have changed: draw <see cref="ShowingIn"/>, and ask again.</summary>
+    public event Action? Changed
     {
-        lock (_gate)
-        {
-            AppSettings settings = _settings();
-            TipsKept kept = settings.TipsKept;
-            if (kept.FirstRelease is not { } firstRelease) return [];
-            return TipRules.ToShow(new TipFacts(settings.TipsAreOn, _heldForThisRun, firstRelease, _runningRelease,
-                                                HoursSince(kept.LastShownAtUtc), kept.Seen, placesReady));
-        }
+        add => _changed.Add(value);
+        remove => _changed.Remove(value);
     }
 
-    /// <summary>These tips are on the screen: they count as seen from now, however they go away.</summary>
-    public void Shown(IReadOnlyList<Tip> tips)
+    /// <summary>The tips showing in <paramref name="window"/>, in order; empty for none.</summary>
+    public IReadOnlyList<Tip> ShowingIn(object window)
     {
-        if (tips.Count == 0) return;
+        lock (_gate) return ReferenceEquals(_window, window) ? _showing : [];
+    }
+
+    /// <summary>
+    /// The tips due now, given the ids of those whose place in
+    /// <paramref name="window"/> is on screen and can be used, are showing there
+    /// from now: seen, however they go away. Answers whether any came.
+    /// </summary>
+    public bool ShowWhatIsDue(object window, IReadOnlyCollection<string> placesReady)
+    {
+        IReadOnlyList<Tip> tips;
         lock (_gate)
         {
+            if (_showing.Count > 0) return false;
             AppSettings settings = _settings();
             TipsKept kept = settings.TipsKept;
+            if (kept.FirstRelease is not { } firstRelease) return false;
+            tips = TipRules.ToShow(new TipFacts(settings.TipsAreOn, _heldForThisRun, firstRelease, _runningRelease,
+                                                HoursSince(kept.LastShownAtUtc), kept.Seen, placesReady, kept.Used));
+            if (tips.Count == 0) return false;
+            _showing = tips;
+            _window = window;
             settings.TipsKept = kept with
             {
                 Seen = [.. kept.Seen.Union(tips.Select(tip => tip.Id))],
@@ -226,45 +254,93 @@ public sealed class TipsModel
             settings.Save();
         }
         ActivityTrail.Note(ActivityTrail.Event.TipShown, TipTrail.Shown(tips));
-    }
-
-    /// <summary>A tip went away. Nothing kept changes: it was seen when it was shown.</summary>
-    public void Closed(Tip tip, bool withItsButton)
-    {
-        ActivityTrail.Note(ActivityTrail.Event.TipClosed, TipTrail.Closed(tip, withItsButton));
+        return true;
     }
 
     /// <summary>
-    /// The switch in Settings was turned off. What was seen is kept. There is
-    /// no such method for on: <see cref="TipsOwed.TheSwitchInSettings"/>.
+    /// A tip went away: closed, or its place went. Nothing kept changes, since
+    /// it was seen when it came. A tip that is not showing leaves no line.
     /// </summary>
-    public void TurnedOffInSettings()
+    public void Close(Tip tip, bool withItsButton)
+    {
+        lock (_gate)
+        {
+            if (!_showing.Contains(tip)) return;
+            _showing = _showing.Where(one => one != tip).ToList();
+            if (_showing.Count == 0) _window = null;
+        }
+        ActivityTrail.Note(ActivityTrail.Event.TipClosed, TipTrail.Closed(tip, withItsButton));
+        _changed.Raise(listener => listener());
+    }
+
+    /// <summary>A tip's feature was used (each tip's <c>usedWhen</c>), with tips on or off; kept once.</summary>
+    public void Used(string id)
     {
         lock (_gate)
         {
             AppSettings settings = _settings();
-            if (!settings.TipsAreOn) return;
-            settings.TipsAreOn = false;
+            TipsKept kept = settings.TipsKept;
+            if (kept.Used.Contains(id)) return;
+            settings.TipsKept = kept with { Used = [.. kept.Used, id] };
             settings.Save();
         }
-        ActivityTrail.Note(ActivityTrail.Event.TipsTurnedOffOrOn, TipTrail.TurnedOff);
     }
 
     /// <summary>
-    /// Help ▸ Show Tips Again: tips are on, none counts as seen and none was
-    /// shown today. The first release stays, so a teacher who used an earlier
-    /// version is not taken for a new one.
+    /// The switch in Settings: one Settings step, and nothing kept beside it
+    /// changes. Answers whether it changed; a line is written only then.
     /// </summary>
-    public void ShowTipsAgain()
+    public async Task<bool> TurnAsync(bool on)
     {
-        lock (_gate)
+        if (!await _settings().ChangeTipsAreOnAsync(on)) return false;
+        ActivityTrail.Note(ActivityTrail.Event.TipsTurnedOffOrOn, TipTrail.Turned(on));
+        return true;
+    }
+
+    /// <summary>
+    /// Help ▸ Show Tips Again: tips are on, and what was seen, what was used and
+    /// when the last tip came are forgotten. The first release stays, so a
+    /// teacher who used an earlier version is not taken for a new one. A
+    /// Settings step only when tips were off: Undo of it turns them off again
+    /// and brings nothing forgotten back.
+    /// </summary>
+    public async Task ShowTipsAgainAsync()
+    {
+        AppSettings settings = _settings();
+        // Forgotten before anything hears that tips are on, so no window asks in between.
+        if (!await settings.ChangeTipsAreOnAsync(true, whenMade: ForgetWhatWasShown))
         {
-            AppSettings settings = _settings();
-            settings.TipsAreOn = true;
-            settings.TipsKept = settings.TipsKept with { Seen = [], LastShownAtUtc = null };
-            settings.Save();
+            if (!settings.TipsAreOn) return;   // the step was refused: nothing changed
+            ForgetWhatWasShown();
+            _changed.Raise(listener => listener());
         }
         ActivityTrail.Note(ActivityTrail.Event.TipsShownAgain, TipTrail.ShownAgain);
+    }
+
+    private void ForgetWhatWasShown()
+    {
+        lock (_gate)
+        {
+            AppSettings settings = _settings();
+            settings.TipsKept = settings.TipsKept with { Seen = [], Used = [], LastShownAtUtc = null };
+            settings.Save();
+            _showing = [];
+            _window = null;
+        }
+    }
+
+    /// <summary>The switch changed, from wherever: off takes away what is showing.</summary>
+    private void FollowTheSwitch()
+    {
+        lock (_gate)
+        {
+            if (!_settings().TipsAreOn)
+            {
+                _showing = [];
+                _window = null;
+            }
+        }
+        _changed.Raise(listener => listener());
     }
 
     /// <summary>Whole hours from <paramref name="lastShown"/> to now; null when no tip has been shown.</summary>
