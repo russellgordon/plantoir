@@ -60,11 +60,7 @@ def tips_to_show(facts, tips, release):
             continue
         if tip["id"] in facts["used"]:
             continue
-        shown = [tip["id"]]
-        for other in tips:
-            if audience == "earlier" and other["audience"] == "withTheFirst" and other["id"] not in facts["seen"]:
-                shown.append(other["id"])
-        return shown
+        return [tip["id"]]
     return []
 
 
@@ -82,13 +78,26 @@ def subject_tips_to_show(facts, block):
     for tip in block["subjectTips"]["tips"]:
         if tip["id"] in facts["seen"] + facts["used"] or tip["id"] not in facts["placesReady"]:
             continue
-        shown = [tip["id"]]
-        if first != running and running == feature_release(block["release"]):
-            for other in block["tips"]:
-                if other["audience"] == "withTheFirst" and other["id"] not in facts["seen"]:
-                    shown.append(other["id"])
-        return shown
+        return [tip["id"]]
     return []
+
+
+def showing_after(case, block):
+    """`tips.whenATipIsShowing`: the id showing once something has happened."""
+    if case["happens"] in ("clickElsewhere", "greyed", "anotherFeatureUsed"):
+        return case["showing"]
+    if case["happens"] in ("placeGone", "turnedOff"):
+        return None
+    if case["happens"] not in ("closed", "itsButton", "used"):
+        raise ValueError(case["happens"])
+    facts = {**block["factDefaults"], "seen": [case["showing"]], "hoursSinceLastTip": 0, **case.get("given", {})}
+    running = feature_release(facts["runningRelease"])
+    if feature_release(facts["firstRelease"]) == running or running != feature_release(block["release"]):
+        return None
+    for tip in block["tips"]:
+        if tip["audience"] == "afterTheFirst" and tip["id"] not in facts["seen"]:
+            return tip["id"]
+    return None
 
 
 def subject_tip_for(code, which, ontario, british_columbia):
@@ -180,6 +189,17 @@ class TheTips(unittest.TestCase):
                     self.assertIn(tip_id, self.ids)
                 self.assertEqual(tips_to_show(facts, self.tips, self.block["release"]), case["expect"])
 
+    def test_no_case_shows_two_tips(self):
+        for case in self.block["cases"] + self.block["subjectTips"]["cases"]:
+            self.assertLessEqual(len(case["expect"]), 1, case["name"])
+
+    def test_what_is_showing_after_each_thing_that_happens(self):
+        for case in self.block["whenATipIsShowing"]["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertIn(case["showing"], self.ids)
+                self.assertIn(case["showing"], case.get("given", {}).get("seen", [case["showing"]]))
+                self.assertEqual(showing_after(case, self.block), case["expect"])
+
     def test_every_fact_decides_a_case(self):
         self.assertEqual(set(self.block["facts"]), set(self.block["factDefaults"]))
         for fact, default in self.block["factDefaults"].items():
@@ -208,8 +228,8 @@ class TheTips(unittest.TestCase):
             with self.subTest(tip=tip["id"]):
                 self.assertTrue(tip["pointsAt"])
                 self.assertNotIn("placeOwed", tip)
-                # Null only for the one that comes with whichever tip is first.
-                self.assertEqual(tip["usedWhen"] is None, tip["audience"] == "withTheFirst")
+                # Null only for the one that comes after whichever tip is first.
+                self.assertEqual(tip["usedWhen"] is None, tip["audience"] == "afterTheFirst")
 
     def test_the_switch_is_a_settings_step_on_its_pane(self):
         switch = self.block["settingsSwitch"]
@@ -222,8 +242,8 @@ class TheTips(unittest.TestCase):
     def test_one_tip_for_a_new_teacher_and_seven_for_an_earlier_one(self):
         audiences = [tip["audience"] for tip in self.tips]
         self.assertEqual(audiences.count("new"), 1)
-        self.assertEqual(audiences.count("earlier") + audiences.count("withTheFirst"), 7)
-        self.assertEqual(audiences.count("withTheFirst"), 1)
+        self.assertEqual(audiences.count("earlier") + audiences.count("afterTheFirst"), 7)
+        self.assertEqual(audiences.count("afterTheFirst"), 1)
         self.assertEqual(len(set(self.ids)), len(self.ids))
 
     def test_the_words_are_short_and_a_teachers(self):
@@ -351,14 +371,11 @@ class TheSubjectTips(unittest.TestCase):
             with self.subTest(case=case["name"]):
                 self.assertEqual(self.answer(case["given"]), case["expect"])
 
-    def test_a_subject_tip_that_is_first_follows_the_general_case(self):
-        for row in self.block["sameAsAGeneralTip"]:
-            with self.subTest(case=row["name"]):
-                found = [case for case in self.tips_block["cases"] if case["name"] == row["generalCase"]]
-                self.assertEqual(len(found), 1)
-                self.assertIn(row["insteadOf"], json.dumps(found[0]))
-                case = json.loads(json.dumps(found[0]).replace(row["insteadOf"], row["tip"]))
-                self.assertEqual(self.answer(case["given"]), case["expect"])
+    def test_what_is_showing_after_each_thing_that_happens(self):
+        for case in self.block["showingCases"]:
+            with self.subTest(case=case["name"]):
+                self.assertIn(case["showing"], self.ids)
+                self.assertEqual(showing_after(case, self.tips_block), case["expect"])
 
     def test_what_a_page_holds(self):
         pages = self.block["usedInPages"]

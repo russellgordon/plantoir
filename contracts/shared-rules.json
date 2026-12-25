@@ -1745,13 +1745,13 @@
       },
       {
         "event": "tip shown",
-        "carries": "the title of each tip shown, two when the one about turning tips off comes with the first. A subject tip (#1194) is named by its title like any other. Never the course or anything in it.",
-        "line": "showed the tip “{title}”[ and “{title}”]",
+        "carries": "the title of the tip shown, one line a tip. A subject tip (#1194) is named by its title like any other. Never the course or anything in it.",
+        "line": "showed the tip “{title}”",
         "why": "#851. 'Something popped up' is answered here, and so is a tip a teacher says never came."
       },
       {
         "event": "tip closed",
-        "carries": "the title of the tip, and whether its own button was pressed.",
+        "carries": "the title of the tip, and whether its own button was pressed. Written however it goes but by the switch or Show Tips Again, which have lines of their own.",
         "line": "closed the tip “{title}”[, with {button}]",
         "why": "#851. With the line before it, how long a tip was in the way."
       },
@@ -63323,10 +63323,10 @@
       "mac",
       "windows"
     ],
-    "note": "GitHub #851: a small set of tips, one for a teacher new to Plantoir and seven for a teacher who used an earlier version. Rulings: Russell, 2026-11-13 (on the issue), and ruling 127 of 2026-12-23 (prototype page four, section G: the words, as drawn), and 233.1 to 233.5 of 2026-12-25 (page eighteen, the first choice of each question). AUTHORED. The decision (which tip, if any, shows now) is each app's own plain function over the facts below; TipKit on the mac and the teaching tip on Windows only draw what it answers.",
-    "rule": "A tip shows beside the thing it names, once, and no more than one a day. The one exception: the first tip an earlier teacher sees comes with the tip that says tips can be turned off. With tips off none appears anywhere, one that a later release adds included. A feature the teacher has already used gets no tip (233.5).",
+    "note": "GitHub #851: a small set of tips, one for a teacher new to Plantoir and seven for a teacher who used an earlier version. Rulings: Russell, 2026-11-13 (on the issue), and ruling 127 of 2026-12-23 (prototype page four, section G: the words, as drawn), and 233.1 to 233.5 of 2026-12-25 (page eighteen, the first choice of each question), and 237.1 to 237.3 of the same day (page twenty-three: one tip at a time, a click elsewhere, using the feature). AUTHORED. The decision (which tip, if any, shows now) is each app's own plain function over the facts below; TipKit on the mac and the teaching tip on Windows only draw what it answers.",
+    "rule": "A tip shows beside the thing it names, once, one at a time and no more than one a day. The one exception to one a day: the tip that says tips can be turned off opens in the same place straight after an earlier teacher's first tip goes (237.1; never two at once, which changes the ruling of 2026-11-13). How a tip goes, and when that one follows, is whenATipIsShowing. With tips off none appears anywhere, one that a later release adds included. A feature the teacher has already used gets no tip (233.5).",
     "release": "2.0",
-    "releaseRule": "The FEATURE release of a version is its first two numbers: 2.0.0 and 2.0.4 are both 2.0, and 1.4 (3), an older spelling a stored version may have, is 1.4. `release` belongs to the seven tips for what is new (`earlier` and `withTheFirst`), never to the new teacher's. A tip for what is new shows only while the running feature release is its own, to a teacher whose first release is an earlier feature release; it retires at the next feature release, and a bug-fix update keeps it. The new teacher's tip is not tied to one release: it shows while the teacher's first feature release is the running one, whichever release that is.",
+    "releaseRule": "The FEATURE release of a version is its first two numbers: 2.0.0 and 2.0.4 are both 2.0, and 1.4 (3), an older spelling a stored version may have, is 1.4. `release` belongs to the seven tips for what is new (`earlier` and `afterTheFirst`), never to the new teacher's. A tip for what is new shows only while the running feature release is its own, to a teacher whose first release is an earlier feature release; it retires at the next feature release, and a bug-fix update keeps it. The new teacher's tip is not tied to one release: it shows while the teacher's first feature release is the running one, whichever release that is.",
     "tips": [
       {
         "id": "newToPlantoir",
@@ -63403,18 +63403,18 @@
       },
       {
         "id": "tipsCanBeTurnedOff",
-        "audience": "withTheFirst",
+        "audience": "afterTheFirst",
         "title": "Tips can be turned off",
         "text": "Use the switch in Settings.",
         "button": "Open Settings…",
         "buttonOpens": {
           "settings": "general"
         },
-        "pointsAt": "the same thing as the tip it comes with",
+        "pointsAt": "the same thing as the tip it comes after",
         "usedWhen": null
       }
     ],
-    "tipsRule": "In order: when more than one could show, the first in this list does. `audience` is new (a teacher new to Plantoir), earlier (one who used an earlier version) or withTheFirst (shown together with the first `earlier` tip, never alone). `button` is absent when the tip has none. Every tip has its own close button, drawn by the system. `helpPage` is an anchor of help/outline.json. `pointsAt` is where the tip's arrow points on both platforms, unless `onTheMac` says otherwise. `usedWhen` is what counts as having used the feature, in the words of page eighteen: \"It does not come if the teacher has already …\". It is null for the tip about turning tips off, which still comes with whichever tip is first.",
+    "tipsRule": "In order: when more than one could show, the first in this list does. `audience` is new (a teacher new to Plantoir), earlier (one who used an earlier version) or afterTheFirst (opens in the same place when the tip before it goes, and never by itself: whenATipIsShowing). `button` is absent when the tip has none. Every tip has its own close button, drawn by the system. `helpPage` is an anchor of help/outline.json. `pointsAt` is where the tip's arrow points on both platforms, unless `onTheMac` says otherwise. `usedWhen` is what counts as having used the feature, in the words of page eighteen: \"It does not come if the teacher has already …\". It is null for the tip about turning tips off, which still comes after whichever tip is first.",
     "facts": {
       "tipsAreOn": "the switch in Settings; on until a teacher turns it off",
       "heldForThisRun": "true in the unit suite's host, an interface test, a marketing capture and a run that makes Help's pictures, unless that run asks for tips by the app's own test argument. What tips keep (the switch, what was seen, the last time, the first release) lives in --state-dir when one is given",
@@ -63435,7 +63435,7 @@
       "placesReady": [],
       "used": []
     },
-    "howToRunACase": "factDefaults with the case's `given` laid over it; `expect` is the ids shown now, in order, an empty list for none.",
+    "howToRunACase": "factDefaults with the case's `given` laid over it; `expect` is the id shown now in a list of one, an empty list for none. Never two (237.1). No tip is showing when it is asked.",
     "cases": [
       {
         "name": "a new teacher, the button for a course on screen",
@@ -63448,7 +63448,7 @@
         "expect": [
           "newToPlantoir"
         ],
-        "why": "The switch's own tip comes with an earlier teacher's first tip only: a new teacher sees one tip."
+        "why": "By itself: the tip about turning tips off is never a new teacher's."
       },
       {
         "name": "a new teacher, everything on screen",
@@ -63510,27 +63510,26 @@
         "why": "2.0.0 and 2.0.1 are one feature release, so this teacher is still new."
       },
       {
-        "name": "an earlier teacher's first tip brings the one about turning tips off",
+        "name": "an earlier teacher's first tip, by itself",
         "given": {
           "placesReady": [
             "planYourUnits"
           ]
         },
         "expect": [
-          "planYourUnits",
-          "tipsCanBeTurnedOff"
-        ]
+          "planYourUnits"
+        ],
+        "why": "237.1: the one about turning tips off opens when this one goes."
       },
       {
-        "name": "whichever tip is first brings it",
+        "name": "whichever tip is first, by itself",
         "given": {
           "placesReady": [
             "seeTheWebsiteInYourFolder"
           ]
         },
         "expect": [
-          "seeTheWebsiteInYourFolder",
-          "tipsCanBeTurnedOff"
+          "seeTheWebsiteInYourFolder"
         ]
       },
       {
@@ -63558,8 +63557,7 @@
           ]
         },
         "expect": [
-          "seeWhatYourCourseCovers",
-          "tipsCanBeTurnedOff"
+          "seeWhatYourCourseCovers"
         ]
       },
       {
@@ -63583,7 +63581,24 @@
         "expect": [
           "seeWhatYourCourseCovers"
         ],
-        "why": "The tip about turning tips off was seen with the first."
+        "why": "The tip about turning tips off was seen after the first."
+      },
+      {
+        "name": "the next day, when the first tip's place went before it was closed",
+        "given": {
+          "seen": [
+            "planYourUnits"
+          ],
+          "hoursSinceLastTip": 24,
+          "placesReady": [
+            "planYourUnits",
+            "seeWhatYourCourseCovers"
+          ]
+        },
+        "expect": [
+          "seeWhatYourCourseCovers"
+        ],
+        "why": "The one about turning tips off has not come yet, and it never comes by itself: it follows this one."
       },
       {
         "name": "the same day, no second tip",
@@ -63692,8 +63707,7 @@
           ]
         },
         "expect": [
-          "planYourUnits",
-          "tipsCanBeTurnedOff"
+          "planYourUnits"
         ]
       },
       {
@@ -63758,8 +63772,7 @@
           ]
         },
         "expect": [
-          "planYourUnits",
-          "tipsCanBeTurnedOff"
+          "planYourUnits"
         ],
         "why": "Windows once kept its version as 1.4 (3); its feature release is 1.4."
       },
@@ -63796,10 +63809,9 @@
           ]
         },
         "expect": [
-          "seeWhatYourCourseCovers",
-          "tipsCanBeTurnedOff"
+          "seeWhatYourCourseCovers"
         ],
-        "why": "The tip about turning tips off still comes with whichever tip is first."
+        "why": "The tip about turning tips off still comes after whichever tip is first."
       },
       {
         "name": "only a used feature on screen",
@@ -63899,7 +63911,7 @@
     ],
     "actionCases": [
       {
-        "name": "two tips shown together are both seen",
+        "name": "a tip shown is seen",
         "before": {
           "tipsAreOn": true,
           "seen": [],
@@ -63907,7 +63919,29 @@
         },
         "action": {
           "shown": [
-            "planYourUnits",
+            "planYourUnits"
+          ]
+        },
+        "after": {
+          "tipsAreOn": true,
+          "seen": [
+            "planYourUnits"
+          ],
+          "hoursSinceLastTip": 0
+        },
+        "why": "Seen is written when the tip is shown, so it counts however it goes away."
+      },
+      {
+        "name": "the tip that follows the first is seen when it is shown, not before",
+        "before": {
+          "tipsAreOn": true,
+          "seen": [
+            "planYourUnits"
+          ],
+          "hoursSinceLastTip": 2
+        },
+        "action": {
+          "shown": [
             "tipsCanBeTurnedOff"
           ]
         },
@@ -63918,8 +63952,7 @@
             "tipsCanBeTurnedOff"
           ],
           "hoursSinceLastTip": 0
-        },
-        "why": "Seen is written when the tip is shown, so it counts however it goes away."
+        }
       },
       {
         "name": "closing a tip changes nothing more",
@@ -64200,7 +64233,160 @@
         "why": "What was used is forgotten too, so every tip comes back, used or not. A feature used after that keeps its tip away again."
       }
     ],
-    "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button and a click elsewhere only take it away. Turning tips off also takes away a tip that is showing. `before` and `after` are laid over actionStateDefaults. Turning tips on again changes only the switch.",
+    "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button, its feature being used and its place going only take it away. A click elsewhere does not (237.2). Turning tips off also takes away a tip that is showing. `before` and `after` are laid over actionStateDefaults. Turning tips on again changes only the switch.",
+    "whenATipIsShowing": {
+      "rule": "One tip shows at a time. The tip that is showing goes when the teacher closes it (its close button, or Escape when the keyboard is in it), presses its own button, uses the feature it is about (237.3), when its place goes (another page or tab bar, a closed window), and when tips are turned off. Nothing else takes it away: not a click elsewhere (237.2), not another feature being used, not its control being greyed, and no clock.",
+      "whatFollows": "When a tip goes because it was closed, its own button was pressed or its feature was used, tipsCanBeTurnedOff opens in the same place at once, the same day, if the teacher used an earlier version, the running feature release is `release`, and it has not been seen. When a tip goes because its place went, nothing follows, and tipsCanBeTurnedOff comes after the next tip instead, on a later day. Nothing follows tipsCanBeTurnedOff itself. No other tip follows a tip: the day rule holds.",
+      "itsOwnButton": "Its own button closes the tip and opens what it names. The one that follows opens in the same place then, though Help is now in front of it: it stays, so it is there when the teacher comes back.",
+      "howToRunACase": "The facts are tips.factDefaults with `seen` holding what is `showing` and hoursSinceLastTip 0, then the case's `given` laid over them. `happens` is closed, itsButton, used (`the feature of the tip that is showing`), anotherFeatureUsed, clickElsewhere, greyed, placeGone or turnedOff. `expect` is the id showing afterwards, or null.",
+      "cases": [
+        {
+          "name": "an earlier teacher closes the first tip",
+          "showing": "planYourUnits",
+          "happens": "closed",
+          "expect": "tipsCanBeTurnedOff"
+        },
+        {
+          "name": "its own button is pressed",
+          "showing": "printAPageAsAHandout",
+          "happens": "itsButton",
+          "expect": "tipsCanBeTurnedOff"
+        },
+        {
+          "name": "the teacher does what the first tip says",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "used",
+          "expect": "tipsCanBeTurnedOff",
+          "why": "237.3, and the page: \"With 1a, if this is the first tip, 'Tips can be turned off' opens next.\""
+        },
+        {
+          "name": "the first tip's place goes before it is closed",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "placeGone",
+          "expect": null,
+          "why": "It comes after the next tip instead."
+        },
+        {
+          "name": "the next tip after that is closed",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "closed",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "seeWhatYourCourseCovers"
+            ]
+          },
+          "expect": "tipsCanBeTurnedOff"
+        },
+        {
+          "name": "the one that followed is closed",
+          "showing": "tipsCanBeTurnedOff",
+          "happens": "closed",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ]
+          },
+          "expect": null
+        },
+        {
+          "name": "the one that followed: its own button is pressed",
+          "showing": "tipsCanBeTurnedOff",
+          "happens": "itsButton",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ]
+          },
+          "expect": null
+        },
+        {
+          "name": "a later tip is closed, the one about turning tips off seen",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "closed",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff",
+              "seeWhatYourCourseCovers"
+            ]
+          },
+          "expect": null
+        },
+        {
+          "name": "a later tip, and the teacher does what it says",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "used",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff",
+              "seeWhatYourCourseCovers"
+            ]
+          },
+          "expect": null,
+          "why": "The tip goes."
+        },
+        {
+          "name": "a click elsewhere",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "clickElsewhere",
+          "expect": "seeWhatYourCourseCovers",
+          "why": "237.2: each tip comes once, so a stray click does not lose it."
+        },
+        {
+          "name": "a click elsewhere while the one that followed is showing",
+          "showing": "tipsCanBeTurnedOff",
+          "happens": "clickElsewhere",
+          "given": {
+            "seen": [
+              "planYourUnits",
+              "tipsCanBeTurnedOff"
+            ]
+          },
+          "expect": "tipsCanBeTurnedOff"
+        },
+        {
+          "name": "another feature is used",
+          "showing": "seeWhatYourCourseCovers",
+          "happens": "anotherFeatureUsed",
+          "expect": "seeWhatYourCourseCovers"
+        },
+        {
+          "name": "its control is greyed",
+          "showing": "seeTheWebsiteInYourFolder",
+          "happens": "greyed",
+          "expect": "seeTheWebsiteInYourFolder"
+        },
+        {
+          "name": "tips are turned off",
+          "showing": "planYourUnits",
+          "happens": "turnedOff",
+          "expect": null
+        },
+        {
+          "name": "a new teacher closes the quick start tip",
+          "showing": "newToPlantoir",
+          "happens": "closed",
+          "given": {
+            "firstRelease": "2.0.0"
+          },
+          "expect": null,
+          "why": "The tip about turning tips off is never a new teacher's."
+        },
+        {
+          "name": "a new teacher opens the quick start while its tip is showing",
+          "showing": "newToPlantoir",
+          "happens": "used",
+          "given": {
+            "firstRelease": "2.0.0"
+          },
+          "expect": null
+        }
+      ]
+    },
     "settingsSwitch": {
       "label": "Show tips",
       "pane": "General",
@@ -64232,18 +64418,19 @@
       ],
       "rule": "Each is a row of activityTrail.mustRecord. A tip is named by its title, never by anything of the teacher's."
     },
-    "higDiffers": "HIG, Offering help, Creating tips (read 2026-12-25): \"set the display frequency so tips display at a reasonable cadence — for example, once every 24 hours\". The first tip and the one about turning tips off come together: his ruling stands. And \"avoid including content that’s promotional or related to a different feature or user flow\": the Planning tip also speaks of sharing plans. The words are his, approved (ruling 127), and stand. Popovers: \"Show one popover at a time.\" The first pair is his ruling and stands. Sidebars, macOS: \"Avoid putting critical information or actions at the bottom of a sidebar.\" A tip is not critical; he chose the place with that sentence before him (233.3).",
+    "higDiffers": "HIG, Offering help, Creating tips (read 2026-12-25): \"set the display frequency so tips display at a reasonable cadence — for example, once every 24 hours\". The one about turning tips off follows the first tip the same day: ruled (237.1). And \"avoid including content that’s promotional or related to a different feature or user flow\": the Planning tip also speaks of sharing plans. The words are his, approved (ruling 127), and stand. Sidebars, macOS: \"Avoid putting critical information or actions at the bottom of a sidebar.\" A tip is not critical; he chose the place with that sentence before him (233.3).",
     "rejected": [
       "A chain of tips that walks a new teacher through Plantoir: the quick start in Help carries the sequence, and a tip says where to start (Russell, 2026-11-13).",
       "A tip for the new page blocks: offered, not chosen (the same day).",
-      "Leaving which tips were seen to TipKit's own store: Show Tips Again has to clear it while Plantoir is running, and Windows has no such store, so both apps keep their own."
+      "Leaving which tips were seen to TipKit's own store: Show Tips Again has to clear it while Plantoir is running, and Windows has no such store, so both apps keep their own.",
+      "The first tip and the one about turning tips off together, in one box or two, or on separate days; a tip that goes at a click elsewhere; a tip that stays when its feature is used (page twenty-three, 1b, 1c, 2b and 3b)."
     ],
     "actionStateDefaults": {
       "used": []
     },
     "subjectTips": {
       "note": "GitHub #1194: tips that suit the kind of course, one kind of course one tip. Ruling 235 of 2026-12-25 (page twenty-one, the first choice of each question: 235.1 how the subject is known, 235.2 the list, 235.3 the place, 235.4 new teachers and later versions, 235.5 what counts as used). AUTHORED. The words are the page's, character for character. They are tips like the eight above in everything this block does not say.",
-      "rule": "A subject tip is one more tip of the same kind: once, no more than one a day, never with tips off, never for a feature already used, brought back by Show Tips Again. It comes after every tip in tips.tips that could show now, so the order there stays. At most one subject tip can be ready in a window, the one of the course selected; two courses of one kind bring their tip once, and two kinds bring theirs on different days. How it comes after or beside another tip, how it goes, what a click elsewhere does and what using its feature while it is open does are the general tips' own rules (tips.rule, tips.actionRule), whatever they are: it has none of its own.",
+      "rule": "A subject tip is one more tip of the same kind: once, no more than one a day, never with tips off, never for a feature already used, brought back by Show Tips Again. It comes after every tip in tips.tips that could show now, so the order there stays. At most one subject tip can be ready in a window, the one of the course selected; two courses of one kind bring their tip once, and two kinds bring theirs on different days. How it stays, how it goes and what follows it are tips.whenATipIsShowing, as for any other: an earlier teacher's first tip may be a subject tip, and the one about turning tips off then follows it.",
       "audienceRule": "`subject` is a fourth audience: every teacher, new or not (235.4, which changes the \"one tip only\" of 2026-11-13). To a teacher whose first feature release is the running one it waits until newToPlantoir has been seen or its feature used, so it comes on a later day than the quick start tip. `release` is never asked: it does not retire, so it can still come at 2.1.",
       "tips": [
         {
@@ -64390,7 +64577,7 @@
             "helpPage": "course-settings"
           },
           "pointsAt": "Language and region in the course's settings",
-          "placeReadyWhen": "Only while that course itself is selected, its settings are the tab shown, and Language and region is not French already. Obsidian is not asked about.",
+          "placeReadyWhen": "Only while that course itself is selected, its settings are the tab shown, and Language and region is not French already. Obsidian is not asked about. Once it is showing, its place is there while that row is: choosing French is using the feature, and does not take the place away.",
           "usedWhen": "chosen French for Language and region"
         }
       ],
@@ -65052,6 +65239,17 @@
           "why": "The quick start tip will not come, so there is nothing to wait for."
         },
         {
+          "name": "an earlier teacher's first tip is a subject tip",
+          "given": {
+            "placesReady": [
+              "addAGeoGebraSketch"
+            ]
+          },
+          "expect": [
+            "addAGeoGebraSketch"
+          ]
+        },
+        {
           "name": "an earlier teacher: what is new comes first",
           "given": {
             "seen": [
@@ -65271,19 +65469,66 @@
         }
       ],
       "howToRunACase": "As tips.howToRunACase, with the same factDefaults: `seen`, `used`, `placesReady` and `expect` may hold ids of both lists.",
-      "sameAsAGeneralTip": [
+      "showingCases": [
         {
-          "name": "an earlier teacher's first tip is a subject tip",
-          "generalCase": "whichever tip is first brings it",
-          "insteadOf": "seeTheWebsiteInYourFolder",
-          "tip": "addAGeoGebraSketch",
-          "why": "However the tip about turning tips off comes with, or after, the first tip, a subject tip that is first brings it in the same way."
+          "name": "an earlier teacher's first tip is a subject tip, and it is closed",
+          "showing": "addAGeoGebraSketch",
+          "happens": "closed",
+          "expect": "tipsCanBeTurnedOff"
+        },
+        {
+          "name": "its own button is pressed",
+          "showing": "addAGeoGebraSketch",
+          "happens": "itsButton",
+          "expect": "tipsCanBeTurnedOff"
+        },
+        {
+          "name": "the teacher does what it says",
+          "showing": "addAGeoGebraSketch",
+          "happens": "used",
+          "expect": "tipsCanBeTurnedOff"
+        },
+        {
+          "name": "another course is selected",
+          "showing": "addAGeoGebraSketch",
+          "happens": "placeGone",
+          "expect": null,
+          "why": "The place was that course's."
+        },
+        {
+          "name": "a click elsewhere",
+          "showing": "addAGeoGebraSketch",
+          "happens": "clickElsewhere",
+          "expect": "addAGeoGebraSketch"
+        },
+        {
+          "name": "a new teacher closes it",
+          "showing": "putAVideoOnAPage",
+          "happens": "closed",
+          "given": {
+            "firstRelease": "2.0.0",
+            "seen": [
+              "newToPlantoir",
+              "putAVideoOnAPage"
+            ]
+          },
+          "expect": null
+        },
+        {
+          "name": "closed at the next feature release, no other tip ever seen",
+          "showing": "addAGeoGebraSketch",
+          "happens": "closed",
+          "given": {
+            "runningRelease": "2.1.0"
+          },
+          "expect": null,
+          "why": "The one about turning tips off retired with the seven (releaseRule)."
         }
       ],
-      "howToRunSameAsAGeneralTip": "Take the case of tips.cases named `generalCase`, put `tip` wherever it says `insteadOf`, in what is given and in what is expected, and run it. So if the general case is ever ruled another way, this one follows with no change here.",
+      "showingCasesRule": "As tips.whenATipIsShowing.howToRunACase.",
       "usedInPages": {
         "rule": "What the ten tips about Obsidian and printAPageAsAHandout are about is written on a page, so its use is read from the pages (235.5). It counts whoever typed it: the teacher or an assistant. A page that Plantoir itself put there (a ready-made course's, the example course's, a new course's starting pages) does not count until the teacher or an assistant changes it. The pages read are those of every course in the working folder of the window, courses kept for reference left out. A page holds a feature when the feature's own reader finds it there, whether or not students can see the page.",
-        "whenRead": "Only when such a tip is the next one to come, before it comes: its id then joins `used`, and the next tip in turn is asked about. Never on a clock, never on the thread that draws, and with tips off nothing is read.",
+        "whenRead": "Only when such a tip is the next one to come, before it comes: its id then joins `used`, and the next tip in turn is asked about. And while such a tip is showing, each time its window comes to the front again: the teacher may have been in Obsidian doing what it says, and then it goes (237.3). Never on a clock, never on the thread that draws, and with tips off nothing is read.",
         "countingBegan": "The moment this teacher first ran a version that has tips, and from then on the moment Show Tips Again was last chosen, kept with what tips keep. A page counts only if its file was changed since. So Show Tips Again brings these tips back too, as page twenty-one says, although the pages are still there.",
         "asItCame": "A page is as it came when its text below its settings, and its two settings `printable` and `codeRunner`, are what they were when Plantoir wrote it. Publishing it, or a new date, is not a change.",
         "frenchIsNotReadFromPages": "showDatesInFrench is used when the teacher chooses French for Language and region, in the course's settings or when making a course, noticed there as opening Planning is.",
@@ -65453,6 +65698,7 @@
         "Only for teachers who used an earlier version (4b and 4c).",
         "The same button on four more of the eight tips: each names the tab, menu or button itself (the page's note)."
       ]
-    }
+    },
+    "higFollowed": "Popovers, Best practices (read 2026-12-25): \"Show one popover at a time.\" and \"If you need to show a new popover, close the open one first.\": 237.1. \"People can unintentionally dismiss a nonmodal popover by clicking or tapping outside its bounds.\": 237.2. TipKit, Highlighting app features: \"Invalidate the tip after a person uses the feature.\": 237.3."
   }
 }
