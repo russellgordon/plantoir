@@ -243,11 +243,81 @@ final class ClubShortLabelTests: XCTestCase {
         XCTAssertEqual(made.configuration.customShortName, "Debating and")
     }
 
+    /// A course's settings holding only what a case of the contract gives.
+    private func configuration(holding values: [String: Any]) -> CourseConfiguration {
+        return CourseConfiguration(values: values, lastSavedData: Data())
+    }
+
+    /// Which courses have the box in Course Settings (ruling 233.6, #1185):
+    /// every case of the contract.
+    func testWhichCoursesHaveTheBoxIsTheContracts() throws {
+        let rule: [String: Any] = try SharedRulesContractTests.section("clubShortLabel")
+        let shownWhen: [String: Any] = try XCTUnwrap(rule["shownWhen"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(shownWhen["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 13)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let values: [String: Any] = try XCTUnwrap(testCase["config"] as? [String: Any])
+            XCTAssertEqual(
+                configuration(holding: values).hasAShortLabelBox, try XCTUnwrap(testCase["expect"] as? Bool), name
+            )
+        }
+    }
+
+    /// Course Settings draws the box for a club with a three-letter code, and
+    /// for an older one that has a label. Clearing the label does not take the
+    /// box away while the form is open.
+    func testCourseSettingsOffersTheShortLabelToAClubWithAThreeLetterCode() throws {
+        for isRecorded in [true, false] {
+            let made: Course = try CourseSettingsGestureScript.makeCourse(
+                in: rootURL.appendingPathComponent("recorded-\(isRecorded)", isDirectory: true)
+            )
+            made.configuration.setCourseCode("CHS")
+            if isRecorded {
+                made.configuration.values["class_page_scheme"] = "numbered"
+            }
+            made.configuration.courseName = "The club's name"
+            made.configuration.customShortName = "Mine"
+            let window: NSWindow = show(CourseDetailContent(
+                course: made, session: CourseSettingsSession(), showsPlanning: false
+            ) {
+                Color.white
+            })
+            defer {
+                window.close()
+            }
+            let content: NSView = try XCTUnwrap(window.contentView)
+            var found: NSTextField? = nil
+            XCTAssertTrue(runUntil {
+                found = editableField(under: content, showing: "Mine")
+                return found != nil
+            }, "recorded \(isRecorded): no box for the short label")
+            let field: NSTextField = try XCTUnwrap(found)
+            made.configuration.customShortName = ""
+            XCTAssertTrue(runUntil { field.stringValue.isEmpty }, "recorded \(isRecorded): the box was not cleared")
+            made.configuration.courseName = "Another name"
+            XCTAssertTrue(runUntil {
+                return editableField(under: content, showing: "Another name") != nil
+            }, "recorded \(isRecorded): the form was not drawn again")
+            XCTAssertNotNil(field.window, "recorded \(isRecorded): clearing the label took the box away")
+        }
+    }
+
+    /// The New Course window asks the same question of what is chosen there:
+    /// "This is a club" is enough, whatever the code.
+    func testTheNewCourseWindowOffersTheShortLabelWhileThisIsAClubIsOn() {
+        XCTAssertTrue(NewCourseWizardView(courseCode: "CHS", isClubCourse: true).hasAShortLabelBox)
+        XCTAssertFalse(NewCourseWizardView(courseCode: "CHS", isClubCourse: false).hasAShortLabelBox)
+        XCTAssertFalse(NewCourseWizardView(courseCode: "CHS").hasAShortLabelBox)
+        XCTAssertTrue(NewCourseWizardView(courseCode: "CODING", isClubCourse: false).hasAShortLabelBox, "as before")
+        XCTAssertFalse(NewCourseWizardView(courseCode: "ICS3U").hasAShortLabelBox)
+    }
+
     /// Course Settings offers the box to a club alone (#1185): a British
     /// Columbia course's code has no digit in fourth place, and its form has
     /// no such box.
     func testCourseSettingsOffersNoShortLabelToACourseThatIsNotAClub() throws {
-        for code in ["MTEL-12", "ESLAO", "GSA"] {
+        for code in ["MTEL-12", "ESLAO", "ICS3U"] {
             let made: Course = try CourseSettingsGestureScript.makeCourse(
                 in: rootURL.appendingPathComponent(code, isDirectory: true)
             )

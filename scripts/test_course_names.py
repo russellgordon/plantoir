@@ -464,6 +464,23 @@ class TheLabels(unittest.TestCase):
                     checked += 1
         self.assertEqual(checked, len(cases), "a case that checks nothing")
 
+    def test_a_label_course_settings_shows_is_the_one_on_the_website(self):
+        """Ruling 233.6 (#1185): a club has the box whatever its code, and
+        what it holds is what the site says in place of the code."""
+        import build_site
+        the_rule()
+        cases = contracts.section("shared-rules", "clubShortLabel")["shownWhen"]["cases"]
+        labels_seen = 0
+        for case in cases:
+            config = case["config"]
+            label = config.get("custom_short_name", "").strip()
+            if not case["expect"] or not label:
+                continue
+            with self.subTest(case=case["name"]):
+                self.assertEqual(build_site.resolve_header_label(config, config["course_code"]), label)
+                labels_seen += 1
+        self.assertEqual(labels_seen, 2, "a club recorded, and one that is not")
+
     def test_the_page_title_line_stays_one_line(self):
         import build_site
         with tempfile.TemporaryDirectory() as folder:

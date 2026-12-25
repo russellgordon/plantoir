@@ -61,7 +61,7 @@ final class CourseConfigurationTests: XCTestCase {
         XCTAssertEqual(configuration.colourSchemeID(forSection: 1), "quartz-standard")
         XCTAssertTrue(configuration.showsSectionMarker(forSection: 1))
         XCTAssertFalse(configuration.showReadingTime)
-        XCTAssertFalse(configuration.isClub)
+        XCTAssertFalse(configuration.hasAShortLabelBox)
         XCTAssertEqual(configuration.fontChoice(forSection: 1).header, "Montserrat")
     }
 
@@ -123,7 +123,7 @@ final class CourseConfigurationTests: XCTestCase {
             values: dictionary,
             lastSavedData: try JSONSerialization.data(withJSONObject: dictionary)
         )
-        XCTAssertTrue(configuration.isClub)
+        XCTAssertTrue(configuration.hasAShortLabelBox)
     }
 
     /// A course's own settings tell a club as everything else does (#1185):
@@ -140,7 +140,7 @@ final class CourseConfigurationTests: XCTestCase {
             let configuration: CourseConfiguration = CourseConfiguration(
                 values: ["course_code": code], lastSavedData: Data()
             )
-            XCTAssertEqual(configuration.isClub, try XCTUnwrap(testCase["expectClub"] as? Bool), "code “\(code)”")
+            XCTAssertEqual(configuration.hasAShortLabelBox, try XCTUnwrap(testCase["expectClub"] as? Bool), "code “\(code)”")
         }
 
         XCTAssertGreaterThan(CourseNameCatalog.entries.count, 2000, "both provinces' lists are read")
@@ -149,7 +149,7 @@ final class CourseConfigurationTests: XCTestCase {
             let configuration: CourseConfiguration = CourseConfiguration(
                 values: ["course_code": code], lastSavedData: Data()
             )
-            if configuration.isClub {
+            if configuration.hasAShortLabelBox {
                 coursesReadAsClubs.append(code)
             }
         }

@@ -1,4 +1,6 @@
+using System.Text;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Catalogs;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
@@ -51,6 +53,41 @@ public class ClubShortLabelTests
         Assert.Equal("robotics and Coding", ClubShortLabel.Held("robotics and Coding", "Robotics and Coding", "obotics and Coding"));
         Assert.Equal("Robotics and Coding", ClubShortLabel.Held("Aeobotics and Coding", "Robotics and Coding", "obotics and Coding"));
         Assert.Equal("Robotics and Coding", ClubShortLabel.Held("Aerobotics and Coding", "Robotics and Coding"));
+    }
+
+    /// <summary>Which courses have the box in Course Settings (ruling 233.6, #1185): every case of the contract.</summary>
+    [Fact]
+    public void WhichCoursesHaveTheBoxIsTheContracts()
+    {
+        var catalog = CourseNameCatalog.Load();
+        var cases = Rule["shownWhen"]!["cases"]!.AsArray();
+        Assert.Equal(13, cases.Count);
+        foreach (var one in cases)
+        {
+            var config = CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes(one!["config"]!.ToJsonString()));
+            Assert.True((bool)one["expect"]! == config.HasAShortLabelBox(catalog), one["name"]!.ToString());
+        }
+    }
+
+    /// <summary>
+    /// The New Course window asks the same question of what is chosen there, when the code changes and
+    /// when "This is a club" does; Course Settings keeps the box it has drawn while its page is open.
+    /// </summary>
+    [Fact]
+    public void BothWindowsAskTheOneRule()
+    {
+        var catalog = CourseNameCatalog.Load();
+        Assert.True(ClubShortLabel.HasABox("CHS", isRecordedAsAClub: true, savedLabel: "", catalog));
+        Assert.False(ClubShortLabel.HasABox("CHS", isRecordedAsAClub: false, savedLabel: "", catalog));
+        Assert.True(ClubShortLabel.HasABox("CODING", isRecordedAsAClub: false, savedLabel: "", catalog));
+
+        string Source(string file) => File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file)).Replace("\r\n", "\n");
+        string window = Source("NewCourseDialog.cs");
+        Assert.Contains("ClubShortLabel.HasABox(code, IsClub, savedLabel: \"\", _nameCatalog)", window);
+        string box = window[window.IndexOf("private void OnClubBoxChanged()", StringComparison.Ordinal)..];
+        Assert.Contains("RefreshClubRow();", box[..box.IndexOf("\n    }\n", StringComparison.Ordinal)]);
+        string settings = Source("CourseSettingsView.xaml.cs");
+        Assert.Contains("_showsTheShortLabel = _showsTheShortLabel || Config.HasAShortLabelBox(CourseNameCatalogs.Shared);\n        if (_showsTheShortLabel)", settings);
     }
 
     /// <summary>Both windows' boxes are the one that follows the rule.</summary>

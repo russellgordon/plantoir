@@ -25361,7 +25361,28 @@
       {"name": "a longer text pasted into an empty box", "had": "", "typed": "Robotics and Coding", "holds": "Robotics and"},
       {"name": "a longer text pasted before what is there", "had": "Club", "typed": "Robotics and Club", "holds": "RoboticsClub"},
       {"name": "a longer label from the file can be shortened", "had": "Robotics and Coding", "typed": "Robotics and Codin", "holds": "Robotics and Codin"}
-    ]
+    ],
+    "shownWhen": {
+      "why": "Russell 2026-12-25, ruling 233.6 (#1185): “A club gets the short label box in Course Settings whatever its code (three-letter codes included)”, as drawn on page eighteen, question 6, choice a. The teacher says it is a club when making it, and that is better evidence than its code.",
+      "rule": "Course Settings shows the box when any one of these is true. (1) The course is recorded as a club: `class_page_scheme` is \"numbered\", which only “This is a club” writes; `class_noun` is not asked, because a club may call its pages classes. (2) Its code is a club's (course-management.json → courseCode.clubDetection), for a club made before that was recorded. (3) Its code is one clubDetection cannot judge, shorter than four characters and in no list of courses, and it has a label saved: a club made before that was recorded whose teacher must still be able to change the label or clear it. A label of only spaces, once cleaned, is no label. Any other course has no box.",
+      "whileOpen": "The box stays while the form it was drawn in is open: clearing the label does not take the box away from under the teacher.",
+      "newCourseWindow": "The New Course window asks the same question of what is chosen there: the box shows while “This is a club” is on, whatever the code, and for a club's code however the switch is set. `custom_short_name` is written as typed (cleaned and trimmed) when the box shows, and empty when it does not.",
+      "cases": [
+        {"name": "a club with a three-letter code", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "meeting"}, "expect": true},
+        {"name": "a club with a three-letter code and a label", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "meeting", "custom_short_name": "Chess Club"}, "expect": true},
+        {"name": "a club that calls its pages classes", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "class"}, "expect": true},
+        {"name": "a club whose code is a course's", "config": {"course_code": "ICS3U", "class_page_scheme": "numbered", "class_noun": "meeting"}, "expect": true},
+        {"name": "a club made before it was recorded, by its code", "config": {"course_code": "CODING"}, "expect": true},
+        {"name": "a three-letter code with a label saved and nothing recorded", "config": {"course_code": "CHS", "custom_short_name": "Chess Club"}, "expect": true},
+        {"name": "a course with a short code and no label", "config": {"course_code": "AP1"}, "expect": false},
+        {"name": "a short code whose saved label is only spaces", "config": {"course_code": "AP1", "custom_short_name": " \n "}, "expect": false},
+        {"name": "an Ontario course", "config": {"course_code": "ICS3U"}, "expect": false},
+        {"name": "an Ontario course with a label saved", "config": {"course_code": "ICS3U", "custom_short_name": "Mine"}, "expect": false},
+        {"name": "a British Columbia course with a label saved", "config": {"course_code": "MTEL-12", "custom_short_name": "Mine"}, "expect": false},
+        {"name": "a listed course with no digit fourth and a label saved", "config": {"course_code": "ESLAO", "custom_short_name": "Mine"}, "expect": false},
+        {"name": "a course recorded as named by unit and day", "config": {"course_code": "AP1", "class_page_scheme": "unit_day", "class_noun": "class"}, "expect": false}
+      ]
+    }
   },
   "sectionPreviewLook": {
     "why": "#986 (v2.0.0, Russell 2026-12-22, Round 42 item 43): under the “Settings for” pop-up button, Course Settings draws one small preview for each section, a likeness of the top-left corner of that section's website, so a teacher sees what each section's settings look like side by side.",
