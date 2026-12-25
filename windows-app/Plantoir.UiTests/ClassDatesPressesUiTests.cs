@@ -137,6 +137,28 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Assert.Equal(2, TimetableMemory.Read(app.WorkspacePath, Code, 1)?.Dates.Count);
     }
 
+    /// <summary>The same dates from the same place: one sentence, and Remember These Dates is greyed until the source is changed.</summary>
+    [UiFact]
+    public void RememberIsGreyedWhenNothingWouldChange()
+    {
+        using var app = new DrivenApp(WriteTheCourse);
+        var dates = new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10) };
+        Assert.True(TimetableMemory.Write(app.WorkspacePath, Code, 1, dates, "timetable.xlsx", DateOnly.FromDateTime(DateTime.Now)));
+        Open(app);
+        Fill(app, "sectionScheduleTypedField", "2026-09-08\r\n2026-09-10");
+        Fill(app, "sectionScheduleSourceField", "timetable.xlsx");
+        Press(app, "SecondaryButton");
+        Assert.True(Comes(() => Says(app, "so nothing would change.")), "the dialog does not say that nothing would change");
+        Assert.True(Comes(() => Enabled(app, "SecondaryButton")), "Read the Dates did not come back after the read");
+        Assert.False(Enabled(app, "PrimaryButton"), "Remember was live though it would do nothing");
+        Assert.True(Enabled(app, "CloseButton"), "Cancel is greyed");
+
+        Fill(app, "sectionScheduleSourceField", "a new calendar");
+        Assert.True(Comes(() => Enabled(app, "PrimaryButton")), "Remember stayed greyed though the source is new");
+        Assert.True(Says(app, "From, a new calendar"), "the rows did not come when the source was changed");
+        MenuBar.CloseDialog(app);
+    }
+
     [UiFact]
     public void WhileASheetIsReadBothPressesAreGreyed_AndThenItsDatesAreShown()
     {

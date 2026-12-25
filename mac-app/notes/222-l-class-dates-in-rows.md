@@ -28,8 +28,19 @@ HIG, Sheets, read live: "The Back button lets people navigate to a previous step
 
 **No picture was taken**: `plantoir-shot.sh` answered "could not create image from window" six times. The second step is 560 by 276 points as macOS lays it out; nobody has looked at it.
 
+Pictures were taken later: `vm-tools/runs/222-l-class-dates/`.
+
+## Remember These Dates is greyed when nothing would change
+
+The picture showed it live beside "so nothing would change." Rulings 222.12 and 223.19 and pages eight and nine neither say nor draw the button for this case, and it was live before this branch too, on both computers. The owner's rule of 2026-12-11 holds: what Plantoir knows would do nothing is greyed. Back and Cancel stay.
+
+Apple's Buttons page, read live 2026-12-24, has no sentence of advice on unavailable buttons: it only lists "Unavailable" among the interaction states of a visionOS button. The nearest advice is on the Menus page: "An unavailable menu item often appears dimmed and doesn’t respond to interactions."
+
+Red first (2 failures: the button's state, and the scan of the waiting sheets), then seven classes green: 119 tests, 0 failures.
+
+When the sheet was opened by Change Class Dates… on another sheet, the greyed button no longer leads back to it with the same dates. Cancel closes, as it always did.
+
 ## Owed
 
-- A look at the second step, in Light and Dark.
 - Help, `class-dates.md`, step 7: true as it is; the picture of the second step is to be taken again.
-- Mac must-fail rows: 11 to 17 of `vm-tools/guest/222-l-mustfail.json`.
+- Mac must-fail rows: 11 to 17, 20 and 21 of `vm-tools/guest/222-l-mustfail.json`.

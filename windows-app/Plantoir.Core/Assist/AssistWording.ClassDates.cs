@@ -100,7 +100,7 @@ public static partial class AssistWording
     /// <summary>Where a list of dates came from: a line of the answer that shows a section's dates.</summary>
     public static string ClassDatesCameFrom(string source) => $"Where they came from: {source}.";
 
-    /// <summary>The plan's line about the dates it would replace.</summary>
+    /// <summary>What a plan on the mac says about the dates it would replace; here the dialog has a row for it. Kept for the shared contract.</summary>
     /// <param name="recorded">The day they were recorded, "2026-09-01", or null when it is not known.</param>
     public static string ClassDatesReplace(int count, string? recorded, string source) =>
         $"This replaces the {count} {(count == 1 ? "date" : "dates")} already remembered{(recorded is null ? "" : $", recorded {recorded}")} — from {source}.";

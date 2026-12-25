@@ -462,8 +462,9 @@ struct SectionScheduleSheet: View {
                         await remember(plan)
                     }
                 }
-                // Off the accent while it waits (#364).
-                .defaultButton(isEnabled: !rememberWait.isWaiting)
+                // Greyed when nothing would change, and while it waits; off
+                // the accent then too (#364).
+                .defaultButton(isEnabled: !plan.changesNothing && !rememberWait.isWaiting)
                 .accessibilityIdentifier("sectionScheduleRememberButton")
                 .greyedWithASpinner(whileWaiting: rememberWait.isWaiting)
             } else if question == nil {

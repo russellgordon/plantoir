@@ -153,9 +153,13 @@ final class AccessibilityTreeTests: XCTestCase {
             for sentence in ["Remember \(plan.dates.count) class date", "Where they came from:", "This replaces the "] {
                 XCTAssertFalse(everything.contains(sentence), "\(name): \(everything)")
             }
-            for button in ["sectionScheduleBackButton", "sectionScheduleCancelButton", "sectionScheduleRememberButton"] {
-                XCTAssertNotNil(read.element(identifiedAs: button), "\(name): \(button)")
+            for button in ["sectionScheduleBackButton", "sectionScheduleCancelButton"] {
+                XCTAssertEqual(read.element(identifiedAs: button)?.enabled, "1", "\(name): \(button)")
             }
+            // Greyed when it would do nothing.
+            XCTAssertEqual(
+                read.element(identifiedAs: "sectionScheduleRememberButton")?.enabled, expected.isEmpty ? "0" : "1", name
+            )
         }
     }
 

@@ -275,13 +275,14 @@ public sealed class SectionScheduleDialog : ContentDialog
     /// multi-line box inserts a line and presses nothing, but the rule is kept
     /// so it does not depend on that). Once dates are read, Remember These
     /// Dates is the default. While a read is under way both are greyed (#1064).
+    /// Remember These Dates is greyed too when it would do nothing.
     /// </summary>
     private void RefreshButtons()
     {
         bool read = _parsedDates is { Count: > 0 } && !_isReading;
         IsSecondaryButtonEnabled = !_isReading;
-        if (!read) DefaultButton = _isReading || _routePicker.SelectedIndex == 0 ? ContentDialogButton.None : ContentDialogButton.Secondary;
-        DialogButtons.EnablePrimary(this, read);
+        if (!read || NothingWouldChange) DefaultButton = _isReading || _routePicker.SelectedIndex == 0 ? ContentDialogButton.None : ContentDialogButton.Secondary;
+        DialogButtons.EnablePrimary(this, read && !NothingWouldChange);
     }
 
     private void BuildContent(string reason)
@@ -638,10 +639,15 @@ public sealed class SectionScheduleDialog : ContentDialog
     /// <summary>Where the dates came from, as it is remembered and as the plan says it.</summary>
     private string WhereTheyCameFrom => _reading?.CameFrom(_sourceBox.Text) ?? _sourceBox.Text.Trim();
 
+    /// <summary>The dates read are the ones remembered, from the same place.</summary>
+    private bool NothingWouldChange =>
+        _parsedDates is { Count: > 0 } dates && ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing).Count == 0;
+
     /// <summary>What Remember These Dates would do with the dates read: rows to check, or that nothing would change.</summary>
     private void ShowThePlan()
     {
         if (_parsedDates is not { Count: > 0 } dates) return;
+        RefreshButtons();
         IReadOnlyList<FactsQuestionRow> rows = ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing);
         if (rows.Count == 0)
         {

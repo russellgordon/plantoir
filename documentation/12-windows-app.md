@@ -10792,7 +10792,8 @@ that. A read that fails clears what was read before.
 from `ClassDatesDialogWords.Rows`, drawn by `FactsQuestionDialog.TheFacts` under
 the form in the same place as the dialog's sentences. `Say` is the one way a
 sentence is shown, and it takes the rows away, so the two are never seen
-together. When nothing would change there are no rows, only the sentence. From
+together. When nothing would change there are no rows, only the sentence,
+and Remember These Dates is greyed (`NothingWouldChange`). From
 follows the source box as it is typed in. The words are the mac's:
 `schedule-rules.json`, `rowsBeforeRemembering`.
 
