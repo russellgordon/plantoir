@@ -13,7 +13,8 @@ struct SectionPreviewLook: Equatable {
     /// The front page's title.
     let pageTitle: String
 
-    /// The colour scheme's light colours, as the catalogue spells them.
+    /// The colour scheme's light colours, as the catalogue spells them. The
+    /// link colour there is the one the website wears (#1195).
     let backgroundHex: String
     let textHex: String
     let linkHex: String
