@@ -303,6 +303,11 @@ nonisolated enum CopyPageWording {
         return "“\(page)” could not be copied."
     }
 
+    /// The contract's `whenTheDiskIsFull` (ruling 222.1).
+    static func thePageCouldNotBeWrittenTheDiskIsFull(page: String) -> String {
+        return "“\(page)” could not be copied. This Mac’s disk is full. Make some room, then try again."
+    }
+
     static func aPictureCouldNotBeCopied(name: String) -> String {
         return "“\(name)” could not be copied, so the page that shows it will not find it."
     }

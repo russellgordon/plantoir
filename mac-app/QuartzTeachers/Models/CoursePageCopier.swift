@@ -919,6 +919,16 @@ nonisolated struct CoursePageCopyOutcome: Sendable {
 
     // MARK: - Computed properties
 
+    /// The disk was full, so nothing was copied (ruling 222.1).
+    var wasStoppedByAFullDisk: Bool {
+        for skip in skipped {
+            if skip.reason == .thePageCouldNotBeWrittenTheDiskIsFull {
+                return true
+            }
+        }
+        return false
+    }
+
     var createdNothing: Bool {
         return pagesCreated.isEmpty
     }
@@ -1186,6 +1196,7 @@ nonisolated enum CoursePageCopier {
             // Refused: nothing was created. A page whose place is taken now
             // is the collision rule firing late, the same answer the index
             // would have given a moment earlier; every other is not written.
+            let theDiskIsFull: Bool = FullDisk.isTheReason(for: step.sayingWhenTheListHadNoRoom(error))
             let anotherChangeIsUnderWay: Bool = RefusedForAnotherChange.isAnotherChangeUnderWay(error)
             for page in plannedPages {
                 if CoursePageCopier.alreadyThere(at: page.folder, named: page.fileName) {
@@ -1197,12 +1208,18 @@ nonisolated enum CoursePageCopier {
                         courseCode: request.destination.displayCode,
                         listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                     ))
+                } else if theDiskIsFull {
+                    skipped.append(CopySkip(name: page.name, reason: .thePageCouldNotBeWrittenTheDiskIsFull))
                 } else {
                     skipped.append(CopySkip(name: page.name, reason: .thePageCouldNotBeWritten))
                 }
             }
-            for item in plannedMedia {
-                skipped.append(CopySkip(name: item.sourceName.text, reason: .aPictureCouldNotBeCopied))
+            // A full disk says so of the pages: there is no page to show a
+            // picture that was not copied.
+            if !theDiskIsFull {
+                for item in plannedMedia {
+                    skipped.append(CopySkip(name: item.sourceName.text, reason: .aPictureCouldNotBeCopied))
+                }
             }
             return CoursePageCopyOutcome(
                 pagesCreated: [],

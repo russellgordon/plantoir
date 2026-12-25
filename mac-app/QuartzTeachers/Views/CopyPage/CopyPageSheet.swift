@@ -500,6 +500,8 @@ struct CopyPageSheet: View {
             return CopyPageWording.thePicturesCouldNotBePointedAtTheirNewNames(page: skip.name)
         case .thePageCouldNotBeRead, .thePageCouldNotBeWritten:
             return CopyPageWording.thePageCouldNotBeWritten(page: skip.name)
+        case .thePageCouldNotBeWrittenTheDiskIsFull:
+            return CopyPageWording.thePageCouldNotBeWrittenTheDiskIsFull(page: skip.name)
         case .anotherChangeIsStillBeingMade:
             return RefusedForAnotherChange.said(RefusedForAnotherChange.copyPage(
                 page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
@@ -616,6 +618,7 @@ struct CopyPageSheet: View {
         let sourceFolderName: String = source.code
         let sourceDirectoryURL: URL = source.directoryURL
         let takeABackup: Bool = backupFileName == nil
+        let copyWasPressedAt: Stage = stage
 
         Task { @MainActor in
             if takeABackup {
@@ -650,8 +653,13 @@ struct CopyPageSheet: View {
             PageCopySourceReads.begin(sourceDirectoryURL)
             let done: CoursePageCopyOutcome = await CoursePageCopier.copying(request)
             PageCopySourceReads.end(sourceDirectoryURL)
-            outcome = done
-            stage = .finished
+            if let whatStopped = CopyPageSheet.whatAFullDiskStopped(done, noun: source.configuration.classNoun) {
+                problem = whatStopped
+                stage = copyWasPressedAt
+            } else {
+                outcome = done
+                stage = .finished
+            }
             workspace.reloadCourses()
             ActivityTrail.note(
                 .pagesCopiedFromAnotherCourse,
@@ -683,6 +691,19 @@ struct CopyPageSheet: View {
         // tap target in `SearchablePickerField`), and that is the honest
         // behaviour until the focus can be placed without guessing at when
         // the field joins the responder chain.
+    }
+
+    /// What the sheet says above Cancel and Copy when a full disk stopped the
+    /// copy, a line for each page not copied; nil for any other outcome. The
+    /// sheet stays to be tried again (ruling 222.1).
+    static func whatAFullDiskStopped(_ outcome: CoursePageCopyOutcome, noun: ClassNoun) -> String? {
+        guard outcome.wasStoppedByAFullDisk else {
+            return nil
+        }
+        let lines: [String] = CopyPageResultView.skipLines(
+            for: outcome.skipped, couldNotBeRemoved: outcome.couldNotBeRemoved, noun: noun
+        )
+        return lines.joined(separator: "\n")
     }
 
     /// The one line the trail keeps: which course the pages came from, where

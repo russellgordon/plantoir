@@ -243,7 +243,7 @@ struct CopyPageChecklist: View {
             return CopyPageWording.thePicturesCouldNotBePointedAtTheirNewNames(page: skip.name)
         case .theCopyCouldNotBeMadeHidden, .theCopyIsStillThereAndMustBeRemoved,
              .thePageIsWrittenInAWayPlantoirCannotBeSureOf, .thePageCouldNotBeWritten,
-             .aPictureCouldNotBeCopied, .anotherChangeIsStillBeingMade:
+             .thePageCouldNotBeWrittenTheDiskIsFull, .aPictureCouldNotBeCopied, .anotherChangeIsStillBeingMade:
             // Reached only by the executor, so a plan never carries one; the
             // result screen's own sentence is the right one if it ever does.
             return CopyPageSheet.plainSentence(for: skip, noun: noun)

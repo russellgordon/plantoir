@@ -49,7 +49,9 @@ nonisolated enum RollOverLastStep {
 
         // MARK: - Stored properties
 
-        let record: Record
+        /// Nil when the disk was full, which stops a rollover wherever it
+        /// filled and is no record's doing.
+        let record: Record?
 
         /// The page's title, from the plan; empty for every other record.
         var page: String = ""
@@ -58,34 +60,39 @@ nonisolated enum RollOverLastStep {
         /// and for every other record.
         var problem: PageProblem? = nil
 
-        // MARK: - Computed properties
-
-        var likelyCause: String {
-            if record == .answersAboutPublishing {
-                return AssistWording.rollOverMayBeUsingThem
-            }
-            return AssistWording.rollOverMayBeUsingIt
-        }
+        /// The disk was full (the contract's `whenItCannotFinish.aFullDisk`,
+        /// ruling 222.1).
+        static let aFullDisk: Stop = Stop(record: nil)
 
         // MARK: - Functions
 
-        /// What the sheet says under its title, a paragraph each: a locked or
-        /// read-only page says which and how to put it right (ruling 216);
-        /// anything else says what could not be changed and its likely
-        /// cause, then to wait.
+        /// What the sheet says under its title, a paragraph each: a full disk
+        /// says so (ruling 222.1); a locked or read-only page says which and
+        /// how to put it right (ruling 216); anything else says what could
+        /// not be changed and its likely cause, then to wait.
         func paragraphs(noun: ClassNoun) -> [String] {
+            guard let record else {
+                return [SaveThatStopped.Wording.diskIsFull]
+            }
             switch problem {
             case .locked:
                 return [AssistWording.rollOverPageLocked(page)]
             case .readOnly:
                 return [AssistWording.rollOverPageReadOnly(page)]
             case nil:
-                return [sentence(noun: noun) + " " + likelyCause, AssistWording.rollOverWaitAndTryAgain]
+                return [sentence(for: record, noun: noun) + " " + likelyCause(for: record), AssistWording.rollOverWaitAndTryAgain]
             }
         }
 
+        func likelyCause(for record: Record) -> String {
+            if record == .answersAboutPublishing {
+                return AssistWording.rollOverMayBeUsingThem
+            }
+            return AssistWording.rollOverMayBeUsingIt
+        }
+
         /// What Plantoir could not update or change.
-        func sentence(noun: ClassNoun) -> String {
+        func sentence(for record: Record, noun: ClassNoun) -> String {
             switch record {
             case .theOldWebsite:
                 return AssistWording.rollOverStoppedAtTheOldWebsite
@@ -168,15 +175,16 @@ nonisolated enum RollOverLastStep {
     /// What stopped a rollover that changed nothing; nil for any other
     /// failure, which keeps its own sentence. A step left part way and a
     /// record moved first and not put back are never here: "Nothing was
-    /// changed." would be false. Nor is a full disk, which no other program
-    /// caused. `pages` are those the rollover would give a new date.
+    /// changed." would be false. A full disk is asked first, wherever it
+    /// filled: no other program caused it, and it names no page. `pages` are
+    /// those the rollover would give a new date.
     @MainActor
     static func whatStopped(_ error: Error, section: Int, pages: [ReDatedPage]) -> Stop? {
         if error is DeployCommand.LegacyMarkerNotMovedIn {
             return Stop(record: .theOldWebsite)
         }
-        if case JournaledStepError.refused(.couldNotWrite(_, let diskIsFull, _), _) = error, diskIsFull {
-            return nil
+        if FullDisk.isTheReason(for: error) {
+            return Stop.aFullDisk
         }
         guard let path = PublishedPagesRecord.pathRefused(error) else {
             return nil
