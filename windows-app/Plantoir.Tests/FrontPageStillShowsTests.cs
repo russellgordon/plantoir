@@ -697,36 +697,43 @@ public sealed class FrontPageStillShowsTests : IDisposable
     }
 
     /// <summary>
-    /// Try Again after Get Ready looks for a folder being renamed and for a
-    /// deploy, as Go does, and says the same again (the mac's review, L2). MUST
-    /// FAIL with neither looked for.
+    /// Try Again after Get Ready writes the front page during a folder's rename
+    /// and a deploy too, and leaves a running preview alone, since it could not
+    /// start again (the mac's review, L2). MUST FAIL with neither looked for.
     /// </summary>
     [Theory]
-    [InlineData("rename")]
-    [InlineData("deploy")]
-    public async Task TryAgainAfterGetReadyWaitsForARenameAndADeploy(string work)
+    [InlineData("rename", 0)]
+    [InlineData("deploy", 0)]
+    [InlineData("nothing", 1)]
+    public async Task TryAgainAfterGetReadyWaitsForARenameAndADeploy(string work, int timesStartedAgain)
     {
         ReadyFor("madeReady");
         ReadOnly(true);
         FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>((await Do("madeReady", Open(AssistSurface.Menu))).Behind);
         ReadOnly(false);
-        SectionVerbs verbs = Verbs();
+        int stopped = 0, started = 0;
+        await using var verbs = new SectionVerbs(_folder,
+            _ => throw new Xunit.Sdk.XunitException("a server was started for the front page alone"),
+            (course, section, server) => new AssistToolRunner(server, course, section, AssistSurface.Menu)
+            {
+                CourseNoun = ClassNoun.Class, PreviewIsShowing = () => true,
+                StopPreviewInAppAsync = () => { stopped++; return Task.CompletedTask; }, ShowPreviewInApp = () => started++,
+            });
         CourseActivity.FolderRenameClaim? rename = null;
         IDisposable? deploy = null;
         if (work == "rename") rename = CourseActivity.BeginFolderRename(_folder, Code);
-        else deploy = CourseActivity.BeginPublish(_folder, Code, 1);
+        else if (work == "deploy") deploy = CourseActivity.BeginPublish(_folder, Code, 1);
         try
         {
-            Assert.Equal(behind, await verbs.TryTheFrontPageAgain(behind, "the item"));
-            Assert.Contains("![[Unit 1, Day 3]]", File.ReadAllText(FrontPage));
+            Assert.Null(await verbs.TryTheFrontPageAgain(behind, "the item"));
+            Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage));
+            Assert.Equal((timesStartedAgain, timesStartedAgain), (stopped, started));
         }
         finally
         {
             if (rename is not null) CourseActivity.EndFolderRename(rename);
             deploy?.Dispose();
         }
-        Assert.Null(await verbs.TryTheFrontPageAgain(behind, "the item"));
-        Assert.Contains("![[Unit 1, Day 1]]", File.ReadAllText(FrontPage));
     }
 
     /// <summary>A copy of the course being saved: the preview is not stopped, since it could not start again (L2). MUST FAIL with it stopped.</summary>
@@ -750,12 +757,14 @@ public sealed class FrontPageStillShowsTests : IDisposable
     /// <summary>
     /// Get Ready writes from the window, before or after its server has
     /// started: the refusal is that conversation's too (the mac's review, L3),
-    /// until Try Again puts it right. MUST FAIL with the server not told.
+    /// until Try Again, or Get Ready itself, puts it right. MUST FAIL with the
+    /// server not told.
     /// </summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task TheMenusServerKnowsOfAFrontPageGetReadyWasRefused(bool theServerIsRunning)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task TheMenusServerKnowsOfAFrontPageGetReadyWasRefused(bool theServerIsRunning, bool getReadyPutsItRight)
     {
         const string Item = "Section ▸ Publish Class for a Date…";
         string shown = ReadyFor("madeReady");
@@ -772,7 +781,13 @@ public sealed class FrontPageStillShowsTests : IDisposable
         Assert.Equal((true, FrontPageStillShows.TitleFor(shown)), (plan.IsPlan, plan.Summary));
 
         ReadOnly(false);
-        Assert.Null(await verbs.TryTheFrontPageAgain(behind, Item));
+        if (getReadyPutsItRight)
+        {
+            ReadyFor("madeReady");   // published again since
+            Assert.Null((await Do("madeReady", Open(AssistSurface.Menu))).Behind);
+            await verbs.TheFrontPageWasPutRight(Code, 1);
+        }
+        else Assert.Null(await verbs.TryTheFrontPageAgain(behind, Item));
         Show(day: 3);   // chosen since
         Assert.False((await Plan()).IsPlan);
         Assert.Null(server.ClassLeftOnTheFrontPage(Code, 1));
@@ -980,10 +995,13 @@ public sealed class FrontPageStillShowsTests : IDisposable
     [InlineData("Views/SectionDetailView.xaml.cs", "_deployRun.FrontPageLeftBehind = hid?.FrontPageStillShows;")]
     [InlineData("Views/SectionDetailView.xaml.cs", "if (run is { IsPreparing: true }) run.IsPreparing = false;\n            AFrontPageLeftBehindMayBeSaid();")]
     [InlineData("Views/SectionDetailView.xaml.cs", "if (answer != LaterClassesAnswer.GoAhead) AFrontPageLeftBehindMayBeSaid();")]
-    [InlineData("Views/StartOfYearDialog.cs", "ShowThatTheFrontPageIsBehind(dialog, behind);\n                await theFrontPageWasRefused(behind);")]
+    [InlineData("Views/StartOfYearDialog.cs", "ShowThatTheFrontPageIsBehind(dialog, behind);\n                await rememberTheFrontPage(behind);")]
     [InlineData("Views/StartOfYearDialog.cs", "args.Cancel = true;\n                await TryAgainOnTheFrontPage(leftBehind);")]
     [InlineData("Views/SidebarPane.xaml.cs", "behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),")]
-    [InlineData("Views/SidebarPane.xaml.cs", "behind => _window.TheFrontPageWasRefusedInGetReady(folder, behind),")]
+    [InlineData("Views/SidebarPane.xaml.cs", "behind => _window.RememberTheFrontPageAfterGetReady(folder, course.Code, section, behind),")]
+    [InlineData("Views/StartOfYearDialog.cs", "dialog.Hide();\n                if (isMade) await rememberTheFrontPage(null);")]
+    [InlineData("Views/StartOfYearDialog.cs", "isMade = true;\n        behind = outcome.FrontPageStillShows;")]
+    [InlineData("MainWindow.Verbs.cs", "if (behind is null) await verbs.TheFrontPageWasPutRight(courseCode, section);")]
     [InlineData("Services/McpClient.cs", "meta[Plantoir.Core.Assist.AssistWorkspace.FrontPagesPutRightMetaKey] = putRight;")]
     [InlineData("../Plantoir.Mcp/Program.cs", "workspace.HearOfFrontPagesPutRight(context.Params?.Meta?[AssistWorkspace.FrontPagesPutRightMetaKey]);")]
     public void TheWindowsSayIt(string file, string text)

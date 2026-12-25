@@ -2745,7 +2745,7 @@ public sealed partial class SidebarPane : UserControl
         string? said = await StartOfYearDialog.OfferAsync(folder, course, section, ShowDialogSafelyAsync,
                                                           () => TheFolderMovedUnderThisConfirmation(folder),
                                                           behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),
-                                                          behind => _window.TheFrontPageWasRefusedInGetReady(folder, behind),
+                                                          behind => _window.RememberTheFrontPageAfterGetReady(folder, course.Code, section, behind),
                                                           showInTurn: ShowWhenTheSlotIsFree);
         await SayAfterStartOfYear(said);
     }

@@ -25,13 +25,13 @@ namespace Plantoir.Views;
 public static class StartOfYearDialog
 {
     /// <param name="tryTheFrontPageAgain">Changes the front page alone (#1175): what is still so, null once it is right.</param>
-    /// <param name="theFrontPageWasRefused">Tells the window's own commands that Go was refused it.</param>
+    /// <param name="rememberTheFrontPage">Tells the window's own commands how the front page followed Go: left behind, or null once it is right.</param>
     /// <param name="showInTurn">Shows the list again after Try Again found the section changed: it waits its turn, so it is never lost to another dialog. Null: <paramref name="show"/>.</param>
     public static async Task<string?> OfferAsync(string folder, Course course, int section,
                                                  Func<ContentDialog, Task<ContentDialogResult?>> show,
                                                  Func<bool> folderMovedMeanwhile,
                                                  Func<FrontPageStillShows, Task<FrontPageStillShows?>> tryTheFrontPageAgain,
-                                                 Func<FrontPageStillShows, Task> theFrontPageWasRefused,
+                                                 Func<FrontPageStillShows?, Task> rememberTheFrontPage,
                                                  string? notice = null,
                                                  Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null)
     {
@@ -101,6 +101,7 @@ public static class StartOfYearDialog
         // The pages are hidden, and the front page could not follow (#1175, ruling 223.4).
         // Done closes, and what Get Ready did is said as ever.
         FrontPageStillShows? behind = null;
+        bool isMade = false;   // Go hid the pages
         dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
         void SayWhatIsLeft(ChangeLeftPartWay change)
         {
@@ -232,7 +233,7 @@ public static class StartOfYearDialog
                 // Null: the working folder is still away, so what stopped it before is said again.
                 if (changed is not null)
                 {
-                    (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, FrontPageStillShows? Behind, string? Copy) gone =
+                    (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, FrontPageStillShows? Behind, bool IsMade, string? Copy) gone =
                         await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
                     copyForTryAgain = gone.Copy;
                     said = gone.Said;
@@ -240,6 +241,7 @@ public static class StartOfYearDialog
                     backupStopped = gone.NotBackedUp;
                     left = gone.Left;
                     behind = gone.Behind;
+                    isMade = gone.IsMade;
                 }
             }
             finally
@@ -256,15 +258,19 @@ public static class StartOfYearDialog
             else if (behind is not null)
             {
                 ShowThatTheFrontPageIsBehind(dialog, behind);
-                await theFrontPageWasRefused(behind);
+                await rememberTheFrontPage(behind);
             }
-            else if (left is null) dialog.Hide();
+            else if (left is null)
+            {
+                dialog.Hide();
+                if (isMade) await rememberTheFrontPage(null);
+            }
         };
 
         await show(dialog);
         leftIsFollowed?.Dispose();
         if (changedSinceShown)
-            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, tryTheFrontPageAgain, theFrontPageWasRefused, StartOfYearWording.ChangedSinceShown);
+            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown);
         if (left is not null)
         {
             // Not Now, Escape, or the window went: the section's banner says it.
@@ -399,7 +405,7 @@ public static class StartOfYearDialog
     }
 
     /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
-    private static (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, FrontPageStillShows? Behind, string? Copy) GoAndSayWhereItStopped(string folder, Course course, int section,
+    private static (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, FrontPageStillShows? Behind, bool IsMade, string? Copy) GoAndSayWhereItStopped(string folder, Course course, int section,
                                                                                          AssistWorkspace workspace, StartOfYearProposal proposal, string? copyAlreadySaved)
     {
 #if DEBUG
@@ -407,19 +413,20 @@ public static class StartOfYearDialog
         StartOfYearGoing.HoldForTests();
 #endif
         string? said = Go(folder, course, section, workspace, proposal, ref copyAlreadySaved, out ChangeLeftPartWay? left,
-                          out SaveThatStopped? notSaved, out BackupStopped? notBackedUp, out FrontPageStillShows? behind);
-        return (said, left, notSaved, notBackedUp, behind, copyAlreadySaved);
+                          out SaveThatStopped? notSaved, out BackupStopped? notBackedUp, out FrontPageStillShows? behind, out bool isMade);
+        return (said, left, notSaved, notBackedUp, behind, isMade, copyAlreadySaved);
     }
 
     /// <summary>Go itself, with the deploy check: what to say once the sheet has closed, or the part-way stop the sheet says.</summary>
     private static string? Go(string folder, Course course, int section, AssistWorkspace workspace, StartOfYearProposal proposal,
                               ref string? copyForTryAgain, out ChangeLeftPartWay? left, out SaveThatStopped? notSaved,
-                              out BackupStopped? notBackedUp, out FrontPageStillShows? behind)
+                              out BackupStopped? notBackedUp, out FrontPageStillShows? behind, out bool isMade)
     {
         left = null;
         notSaved = null;
         notBackedUp = null;
         behind = null;
+        isMade = false;
         // Never while a Rename folder holds the course, in any window (#899
         // W8b-19a4c), asked before the deploy: nothing written, no backup.
         if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
@@ -470,6 +477,7 @@ public static class StartOfYearDialog
             return outcome.Message;
         }
 
+        isMade = true;
         behind = outcome.FrontPageStillShows;
         string backupName = Path.GetFileName(outcome.BackupPath ?? "");
         return StartOfYearWording.FinishedText(outcome.Message, backupName);

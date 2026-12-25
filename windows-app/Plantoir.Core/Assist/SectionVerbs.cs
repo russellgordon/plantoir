@@ -361,10 +361,9 @@ public sealed class SectionVerbs : IAsyncDisposable
         try
         {
             var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
-            var (stillBehind, written) = await Task.Run(() => MustWait(behind) ? (behind, false) : workspace.TryTheFrontPageAgain(behind));
-            if (stillBehind is null) _refusedWithNoServer.Remove((behind.CourseCode, behind.Section));
-            if (stillBehind is null && _server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(behind.CourseCode, behind.Section);
-            if (written) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
+            var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            if (stillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
+            if (written && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
             NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
             return stillBehind;
         }
@@ -378,9 +377,10 @@ public sealed class SectionVerbs : IAsyncDisposable
     }
 
     /// <summary>
-    /// Get Ready's sheet looks for a folder being renamed and for a deploy, by
-    /// any program, as its Go does: the front page is left, and the same
-    /// message stays. A menu's own command was held off by its menu item.
+    /// Whether a running preview is left alone after Get Ready's Try Again: a
+    /// folder is being renamed or the course deployed, by any program, as its
+    /// Go asks, and a preview stopped now could not start again. The front page
+    /// is written all the same. A menu's own command was held off by its menu item.
     /// </summary>
     private bool MustWait(FrontPageStillShows behind) =>
         behind.Change.Act == FrontPageStillShows.Act.MadeReady
@@ -403,6 +403,21 @@ public sealed class SectionVerbs : IAsyncDisposable
             else _refusedWithNoServer[(behind.CourseCode, behind.Section)] = behind.StillShows;
         }
         finally { _oneAtATime.Release(); }
+    }
+
+    /// <summary>Get Ready itself put the front page right (#1175): an earlier refusal is forgotten, by this window and by its server.</summary>
+    public async Task TheFrontPageWasPutRight(string courseCode, int section)
+    {
+        await _oneAtATime.WaitAsync();
+        try { ForgetTheRefusal(courseCode, section); }
+        finally { _oneAtATime.Release(); }
+    }
+
+    /// <summary>Called only in turn (<see cref="_oneAtATime"/>).</summary>
+    private void ForgetTheRefusal(string courseCode, int section)
+    {
+        _refusedWithNoServer.Remove((courseCode, section));
+        if (_server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(courseCode, section);
     }
 
     /// <summary>Whether what a message kept since a deploy says is still so (<see cref="AssistWorkspace.FrontPageIsStillBehind"/>). Only reads, off the caller's thread.</summary>

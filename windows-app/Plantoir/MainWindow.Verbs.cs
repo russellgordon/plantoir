@@ -148,11 +148,12 @@ public sealed partial class MainWindow
     internal Task<FrontPageStillShows?> TryTheFrontPageAgainAfterGetReady(string folder, FrontPageStillShows behind) =>
         TryTheFrontPageAgain(folder, behind, Item.GetReadyForTheStartOfTheYear);
 
-    /// <summary>Get Ready's sheet was refused the front page: this window's commands know of it from now on.</summary>
-    internal async Task TheFrontPageWasRefusedInGetReady(string folder, FrontPageStillShows behind)
+    /// <summary>How the front page followed Get Ready: this window's commands remember one left behind, and forget it once it is right (null).</summary>
+    internal async Task RememberTheFrontPageAfterGetReady(string folder, string courseCode, int section, FrontPageStillShows? behind)
     {
         if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder) || Verbs() is not { } verbs) return;
-        await verbs.TheFrontPageWasRefused(behind);
+        if (behind is null) await verbs.TheFrontPageWasPutRight(courseCode, section);
+        else await verbs.TheFrontPageWasRefused(behind);
     }
 
     private async Task<FrontPageStillShows?> TryTheFrontPageAgain(string folder, FrontPageStillShows behind, Item item)

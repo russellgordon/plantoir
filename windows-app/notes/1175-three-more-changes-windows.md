@@ -37,8 +37,8 @@ learn.microsoft.com, Windows apps, "Dialog controls":
 |---|---|
 | M1 | Roll Over from the menu with the dates right already tries a front page that this window left behind, and says it over the website's answer |
 | L1 | It is tried after the rollover's step, never before: a refused step leaves the front page as it was |
-| L2 | Get Ready's Try Again leaves the page alone during a folder's rename or a deploy, and says the same again. A preview is not stopped while the course is copied |
-| L3 | The window's server hears of a front page that Get Ready was refused, also when it starts later, and of its being put right |
+| L2 | Get Ready's Try Again always writes the front page. A running preview is left running during a folder's rename, a deploy, or while the course is copied, since it could not start again |
+| L3 | The window's server hears of a front page that Get Ready was refused, also when it starts later, and of its being put right, by Try Again or by Get Ready itself |
 
 ## Where Windows differs from the Mac
 
@@ -68,4 +68,4 @@ Re-date Classes or Get Ready chosen again from the menu after Done says only "al
 
 - `FrontPageStillShowsTests`: the contract's words and its eight cases for Windows, and the three changes from the menu, from an assistant, after Undo, and for M1 and L1 to L3.
 - `StartOfYearLeftPartWayUiTests`: Get Ready with a read-only front page, through Try Again and through Done. Roll Over's and Re-date's message has no window test of its own: it is the dialog that `SectionVerbsUiTests` drives for a publish.
-- `vm-tools/guest/223-d-win-proof.json`, with 23 rows in `223-d-win-mustfail.json`; rows 22 and 23 need a window.
+- `vm-tools/guest/223-d-win-proof.json`, with 26 rows in `223-d-win-mustfail.json`; rows 22 and 23 need a window. Rows 11 and 24 to 26 are the review's two lows (W1, W2).
