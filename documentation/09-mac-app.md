@@ -19882,7 +19882,8 @@ never quits the teacher's copy, and runs whether or not it is open.
 Debug builds only) starts first thing in `PlantoirMain`, and only when a launch
 gives both `--state-dir` and `--ui-test-record-real-writes <file>`; any other
 launch makes none of it. It writes one line per thing this copy changes in the
-real home outside its state folder. macOS's file events mark a change made by
+real places a leak is judged in (`foldersWatched`: Plantoir's logs and
+Application Support, LaunchAgents and Preferences). macOS's file events mark a change made by
 the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
 2026-12-23, macOS 26.6:
 
@@ -19934,7 +19935,9 @@ sentence of its own. The comparison covers the trail, `runs`, `scheduled`,
 `assist`, `builds`, the agents and the settings; for `undo`, `tools`,
 `toolchain-index`, `set-up` and `models`, and for anything deeper than one level
 in the compared folders, the record is the only witness. It happens when a great
-deal is written in the home folder meanwhile, such as a build.
+deal is written there meanwhile. Until 2026-12-25 the recorder listened to the
+whole home folder, and a build anywhere in it was enough: that day the test
+skipped, run alone, while other work was being built on the same Mac.
 
 **What no run sees.** In those same uncompared places, a write by a child, or by
 a program macOS started for the app, is in neither the record nor the

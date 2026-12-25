@@ -2,8 +2,8 @@
 import CoreServices
 import Foundation
 
-/// Writes down everything this copy itself changes outside its state folder,
-/// for the test that proves a redirected launch leaves the teacher's real
+/// Writes down everything this copy itself changes among the teacher's real
+/// records (`foldersWatched`), for the test that proves a redirected launch leaves the teacher's real
 /// records alone (#985).
 ///
 /// **Why.** `StateDirectoryUITests` compares the real files before and after.
@@ -46,6 +46,18 @@ final class RealWriteRecorder {
     // MARK: - Stored properties
 
     nonisolated static let flag: String = "--ui-test-record-real-writes"
+
+    /// The folders in the home folder listened to: every place the test judges
+    /// a leak in (`RealWriteRecord.realPlaces`) and as little else as can be.
+    /// Not the whole home folder, which this was until 2026-12-25: with
+    /// anything being built there macOS dropped events, and the test could
+    /// then say nothing.
+    nonisolated static let foldersWatched: [String] = [
+        "Library/Logs/Plantoir",
+        "Library/Application Support/Plantoir",
+        "Library/LaunchAgents",
+        "Library/Preferences",
+    ]
 
     /// The app's own recorder, held until the process ends.
     static private(set) var running: RealWriteRecorder?
@@ -181,8 +193,9 @@ final class RealWriteRecorder {
 
     // MARK: - Files
 
-    /// Listens to the whole home folder, and to the state folder for the end
-    /// marker. On the main run loop, so there is one thread and no lock.
+    /// Listens to `foldersWatched`, each whether or not it is there yet, and
+    /// to the state folder for the end marker. On the main run loop, so there
+    /// is one thread and no lock.
     ///
     /// `FSEventStreamScheduleWithRunLoop` is deprecated, and used knowingly:
     /// its only replacement takes a dispatch queue, which this project does
@@ -194,8 +207,12 @@ final class RealWriteRecorder {
         )
         let flags: Int = kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents
             | kFSEventStreamCreateFlagMarkSelf
+        var watchedPaths: [String] = [statePath]
+        for folder in RealWriteRecorder.foldersWatched {
+            watchedPaths.append(homePath + "/" + folder)
+        }
         guard let made = FSEventStreamCreate(
-            nil, RealWriteRecorder.eventsArrived, &context, [homePath, statePath] as CFArray,
+            nil, RealWriteRecorder.eventsArrived, &context, watchedPaths as CFArray,
             FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.2, FSEventStreamCreateFlags(flags)
         ) else {
             return false
