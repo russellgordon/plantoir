@@ -14,6 +14,7 @@ Started 2026-12-25, 09:51; hard stop 12:41. Contract: `shared-rules.json` → `t
 
 - A place tells the one `TipsModel.shared` when it comes on screen, goes, or can or cannot be used. The model asks once everything changing in that moment has changed, front window first, so the contract's order decides and not which view appeared first.
 - It asks again when a window becomes key, a sheet ends, tips are turned on, and after Show Tips Again. Not on a clock.
+- A hidden sidebar keeps its views and tells them nothing, so the split view is asked (`SidebarVisibility`): no tip comes there, and one there goes.
 - A tip belongs to one place in one window. `showWhatIsDue` does nothing while one is showing, so nothing replaces it. Its place going closes it; its control merely greyed does not.
 - Every showing is a new `Tip.id`: TipKit never draws a closed tip again.
 
@@ -23,7 +24,8 @@ A small app on macOS 26.7.3, each picture of its one window by `plantoir-shot.sh
 
 - two `.popoverTip`s on one control: only one is drawn;
 - two `TipNSPopover`s: both are drawn, the second over the first one's close button;
-- two `TipView`s in one popover: both, each with its own close button. This is what is built.
+- two `TipView`s in one popover: both, each with its own close button. This is what is built;
+- the same popover on a toolbar button, shown after the window has appeared: drawn, under the button.
 
 ## The HIG, read live 2026-12-25
 

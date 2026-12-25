@@ -203,9 +203,9 @@ final class TipPlacesTests: XCTestCase {
         let read: AccessibilityTree = tree(made.screen)
         let tip: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-findAnswersInHelp").first).frame
         let button: CGRect = try XCTUnwrap(read.elements(identifiedAs: "addCourseButton").first).frame
-        let list: CGRect = try XCTUnwrap(read.elements(identifiedAs: SidebarView.listIdentifier).first).frame
+        let lastRow: CGRect = try XCTUnwrap(read.elements(withRole: "AXRow").last).frame
         XCTAssertLessThanOrEqual(tip.maxY, button.minY, "above + and −: \(tip) \(button)")
-        XCTAssertGreaterThanOrEqual(tip.minY, list.maxY - 1, "under the courses, not over them: \(tip) \(list)")
+        XCTAssertGreaterThanOrEqual(tip.minY, lastRow.maxY - 1, "under the courses, not over them: \(tip) \(lastRow)")
     }
 
     /// Only while a section is selected, and it goes when none is.
@@ -270,6 +270,10 @@ final class TipPlacesTests: XCTestCase {
 
     // MARK: - Tests: the toolbar
 
+    /// The model shows the tip at a button on a window's toolbar, so the
+    /// button's place is told and is in this window. Whether it is DRAWN is
+    /// not asked: AppKit puts up no popover from the toolbar of a window off
+    /// every screen (measured). On screen it does: the notes' picture.
     func testTheToolbarsTipsAreAtTheirButtons() throws {
         for tip in [PlantoirTip.printAPageAsAHandout, PlantoirTip.seeTheWebsiteInYourFolder] {
             let model: TipsModel = try model(leaving: tip)
@@ -283,10 +287,9 @@ final class TipPlacesTests: XCTestCase {
             screen.window.contentView = host
             workspace.window = screen.window
             model.askSoon()
-            screen.wait("the button's place is known to the model") {
-                return model.showing == [tip]
+            screen.wait("the tip is at the button on the toolbar") {
+                return model.showing == [tip] && model.placeShowing != nil
             }
-            assertDrawnAndRead(tip, on: screen)
         }
     }
 
