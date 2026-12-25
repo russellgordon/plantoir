@@ -29,6 +29,14 @@ The rule itself is 223-H's and is not written again: the old backup is replaced 
 - **Windows, `SectionVerbDialog.ShowTheHideLeftPartWay`:** the dialog of the table is a new one, so 223-H's `_hasSavedACopy` was false in it, and Try Again there would have saved a second copy and left Deploy's over. It is now told that the hide at Deploy saved one. Not named in the review.
 - **`DeployOffersTryAgainTests` on Windows:** its menus' server and helpers take the string, and its server reads "newCopy" as `Program.cs` does.
 
+## A fault of 223-H's, mended here
+
+Its first Windows build stopped at `ReferenceReplacer.cs` 107 (CS0123): `World.BackUp` held `CourseArchiver.BackUpCourse` as a method group, which no longer fits since `BackUpCourse` takes `replacing`.
+
+- It is now a lambda that passes no `replacing`. The contract settles it: `referenceCourses.replacing.rule` (2) says the backup made before a reference course is replaced is "never pruned", and that a failed replace deletes nothing of the old course. So nothing is deleted there, as before.
+- `BackupOccasionTests` reads `BackUpCourse`'s declaration and would have been red: it now expects the fourth parameter. The occasion still has no default.
+- Every other use of `BackUpCourse` in `windows-app/`, tests and window tests included, is a call, and fits. So do the uses of the other members whose signatures 223-H or this join changed: `MenuBackup`, `HeldPaths`, `StartTheirPasses`, `StartOfYearWithoutItsCourse`, `HideUntilAnswered`, `HideClassesForTheDeploy`.
+
 ## Tests
 
 - Mac: `DeployOffersTryAgainTests.testOneBackupBelongsToTheHideHoweverOftenAnotherChangeStopsIt`. Windows: `DeployOffersTryAgainTests.OneCopyBelongsToTheHideHoweverOftenAnotherChangeStopsIt`. Each: another change stops the hide twice, then the new backup cannot be saved, then it works. One backup at every step, the newest.

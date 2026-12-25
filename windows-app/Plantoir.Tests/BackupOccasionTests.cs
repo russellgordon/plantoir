@@ -170,7 +170,7 @@ public sealed class BackupOccasionTests : IDisposable
         string archiver = sources["Plantoir.Core/Models/CourseArchiver.cs"];
         Match door = Regex.Match(archiver, @"public static string BackUpCourse\(([^)]*)\)");
         Assert.True(door.Success, "The backup door's declaration was not found in CourseArchiver.cs.");
-        Assert.Equal("Course course, string coursesDirectory, BackupOccasion occasion", door.Groups[1].Value.Trim());
+        Assert.Equal("Course course, string coursesDirectory, BackupOccasion occasion, string? replacing = null", door.Groups[1].Value.Trim());
         var otherDoors = Regex.Matches(archiver, @"public static string BackUpCourse\(");
         Assert.True(otherDoors.Count == 1, $"CourseArchiver.cs declares {otherDoors.Count} backup doors; the one that takes an occasion is the only door.");
     }
