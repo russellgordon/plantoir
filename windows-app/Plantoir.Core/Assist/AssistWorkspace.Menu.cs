@@ -296,8 +296,8 @@ public sealed partial class AssistWorkspace
     {
         if (SaveThatStopped.For(error, change, course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest) is not { } stopped)
             return null;
-        // Saved before the other change finished, so it does not hold it: Try Again saves a new one (theCopyOfTheCourse).
-        if (stopped.IsForAnotherChange) _copyOfTheLastMenuChange = null;
+        // Saved before the other change finished, so it does not hold it: Try Again saves a new one in its place.
+        if (stopped.IsForAnotherChange) TheStoppedCopyMissesAChange();
         string titleForTheModel = error is UndoStepAnotherChangeException another
             ? change.ForAnotherChange(ReferenceCourse.ShownCode(course), ClassNoun.Class, another.ListIsBusy)
             : change.TitleFor(ClassNoun.Class);

@@ -78,8 +78,12 @@ public interface IHearsTheMenu
     /// </summary>
     string? CourseOfTheNextCalls { get; set; }
 
-    /// <summary>Whether the next calls are a Try Again of the change just put back (#1068), which uses that attempt's copy of the course.</summary>
-    bool TheNextCallsTryAgain { get; set; }
+    /// <summary>
+    /// How the next calls try the change just put back again (#1068): with that
+    /// attempt's copy of the course (<see cref="AssistWorkspace.TryingAgainWithItsCopy"/>),
+    /// or with a new one in its place (<see cref="AssistWorkspace.TryingAgainWithANewCopy"/>); null when they do not.
+    /// </summary>
+    string? TheNextCallsTryAgain { get; set; }
 }
 
 public interface IToolServer

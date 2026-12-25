@@ -209,8 +209,8 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     /// <summary>The course of the section the next calls are for (#1027), sent in each call's <c>_meta</c> while set.</summary>
     public string? CourseOfTheNextCalls { get; set; }
 
-    /// <summary>Whether the next calls are a Try Again (#1068), sent in each call's <c>_meta</c> while set.</summary>
-    public bool TheNextCallsTryAgain { get; set; }
+    /// <summary>How the next calls are a Try Again (#1068), sent in each call's <c>_meta</c> while set.</summary>
+    public string? TheNextCallsTryAgain { get; set; }
 
     public async Task<Plantoir.Core.Assist.AssistToolAnswer> CallTool(
         string name, JsonObject arguments,
@@ -224,7 +224,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         // The server saves its copies itself but removes none (#1145), so the
         // app does that for it once the call has ended, however it ended.
         var copies = await Task.Run(() => Plantoir.Core.Models.BackupSpaceKeeper.CopiesSavedByAServer.Before(_coursesDirectory));
-        JsonNode? result;
+        JsonNode? result = null;
         try
         {
             result = await Call("tools/call",
@@ -236,7 +236,9 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         }
         finally
         {
-            _ = Task.Run(copies.StartTheirPasses);
+            // The copy its new one took the place of (#1068) goes the same way.
+            string? replaced = result?["_meta"]?[Plantoir.Core.Assist.AssistToolAnswer.ReplacedCopyKey]?.GetValue<string>();
+            _ = Task.Run(() => copies.StartTheirPasses(replaced));
         }
 
         if (result?["content"] is not JsonArray content)
@@ -278,8 +280,8 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
             meta[Plantoir.Core.Assist.AssistWorkspace.MenuMetaKey] = menu;
             if (CourseOfTheNextCalls is { } course)
                 meta[Plantoir.Core.Assist.AssistWorkspace.CourseMetaKey] = course;
-            if (TheNextCallsTryAgain)
-                meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = "yes";
+            if (TheNextCallsTryAgain is { } again)
+                meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = again;
             parameters["_meta"] = meta;
         }
 

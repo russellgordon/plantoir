@@ -2580,6 +2580,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         result.Meta ??= new JsonObject();
         result.Meta[AssistWorkspace.ChangesToUndoKey] = workspace.History?.Entries.Count ?? 0;
         result.Meta[AssistWorkspace.ChangedKey] = changed;
+        if (workspace.TakeTheCopyTheAppIsToRemove() is { } replaced) result.Meta[AssistToolAnswer.ReplacedCopyKey] = replaced;
         return result;
     }
 

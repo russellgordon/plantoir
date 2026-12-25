@@ -8809,11 +8809,15 @@ and Get Ready for the Start of the Year; the words are the model's
 (`SaveThatStopped.paragraphsUnderTheTitle`, `RollOverLastStep.Stop.paragraphs`),
 and another change still being made never says "Nothing was changed.". It has
 Try Again for every change that says it, Add Class, Re-date Classes and Make Room
-since ruling 223.10, and that Try Again always makes a backup afresh: the stopped
-attempt's was saved before the other change finished and does not hold it
-(`savesOfSeveralPages.theCopyOfTheCourse`; `refusedWhenTheSaveStopped` and
-`addClassWaitsForARename` let go of `copyOfTheLastMenuChange`, the links checklist
-and Get Ready of their own). Behind it
+since ruling 223.10, and that Try Again always makes a backup afresh, in place of
+the stopped attempt's, which was saved before the other change finished and does
+not hold it (`savesOfSeveralPages.theCopyOfTheCourse`). So one backup belongs to
+the change however often it is refused. `CourseArchiver.backUpCourse` deletes the
+old one (`copyToReplace`) once the new one is saved, before the five newest are
+counted, and unless something still needs it; when the new one cannot be saved the
+old one stays for the next Try Again. The menus' runner remembers it in
+`copyOfTheLastMenuChange` (`missesAChange`), the links checklist and Get Ready in a
+`copyToReplace` of their own. Behind it
 the sheet draws what the teacher last read, the ticks or the plan
 (`SectionVerbSheetModel.stageLastRead`, `StartOfYearSheetModel.planShown`).
 Try Again is Return. Cancel (Done for Roll Over) is Escape and closes the sheet

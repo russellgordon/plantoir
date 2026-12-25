@@ -6732,6 +6732,18 @@ another plan when the section has changed. Which sentence Get Ready says goes by
 who asked: an assistant keeps `startOfYearNeedsABackup`. Roll Over's own sheet for
 a held record or class page still comes first (`RollOverStoppedAt`).
 
+A change refused because another change is still being made (rulings 220.2 and
+223.10) offers Try Again, which saves a new backup in place of the one the refused
+attempt saved: that one does not hold the other change
+(`undo.savesOfSeveralPages.theCopyOfTheCourse`). One backup belongs to the change
+however often it is refused. `CourseArchiver.BackUpCourse` deletes the old one
+(`replacing`) once the new one is saved, before the five newest are counted, and
+unless something still needs it (`RemoveTheReplaced`). The links checklist and Get
+Ready save theirs in the app. The menus' are saved by their server, which deletes
+no backup: its answer names the old one (`AssistToolAnswer.ReplacedCopyKey`) and
+the app deletes it as the call ends (`CopiesSavedByAServer.StartTheirPasses`). The
+dialog tells the server which kind of Try Again it is (`TryingAgainMetaKey`).
+
 Every other change in the contract's `places` stops the same way before anything is written (rulings 223.2,
 224.G4 and 224.2: an assistant's How I Teach page is no longer saved without
 its backup), and an assistant's Roll Over says "nothing was changed" as the

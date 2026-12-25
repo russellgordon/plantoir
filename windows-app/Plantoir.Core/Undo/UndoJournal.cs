@@ -138,7 +138,7 @@ internal sealed class UndoJournal
     internal UndoProcessMemory Memory { get; }
     internal long SegmentBytes { get; }
 
-    internal string LockPath => Path.Combine(Folder, ".lock");
+    internal string LockPath => UndoJournalLocation.LockIn(Folder);
 
     /// <summary>
     /// This computer's identifier (<c>undo\computer-id</c>), made once and never

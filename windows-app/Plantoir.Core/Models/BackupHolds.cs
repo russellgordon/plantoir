@@ -31,6 +31,9 @@ public static class BackupHolds
     /// <summary>How many hold each backup, by <see cref="Comparable"/> path. Under <see cref="Gate"/>.</summary>
     private static readonly Dictionary<string, int> s_held = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The same for a backup just made, until its own space pass has finished. Under <see cref="Gate"/>.</summary>
+    private static readonly Dictionary<string, int> s_waitingForTheirPass = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The calls to the app's own servers under way: each one's courses folder, and when it began, to the second, in UTC. Under <see cref="Gate"/>.</summary>
     private static readonly List<(string Courses, DateTime BeganUtc)> s_callsUnderWay = [];
 
@@ -46,14 +49,19 @@ public static class BackupHolds
     /// go of by the work itself on every way out, never by a window that can
     /// close first.
     /// </summary>
-    public static IDisposable Hold(string backupPath)
+    public static IDisposable Hold(string backupPath) => HoldIn(s_held, backupPath);
+
+    /// <summary><see cref="Hold"/>, for a backup just made, whose own space pass has not finished.</summary>
+    internal static IDisposable HoldUntilItsPass(string backupPath) => HoldIn(s_waitingForTheirPass, backupPath);
+
+    private static IDisposable HoldIn(Dictionary<string, int> holds, string backupPath)
     {
         string path = Comparable(backupPath);
-        lock (Gate) s_held[path] = s_held.GetValueOrDefault(path) + 1;
-        return new Holding(path);
+        lock (Gate) holds[path] = holds.GetValueOrDefault(path) + 1;
+        return new Holding(holds, path);
     }
 
-    private sealed class Holding(string path) : IDisposable
+    private sealed class Holding(Dictionary<string, int> holds, string path) : IDisposable
     {
         private string? _path = path;
 
@@ -63,9 +71,9 @@ public static class BackupHolds
             {
                 if (_path is not { } held) return;
                 _path = null;
-                int left = s_held.GetValueOrDefault(held) - 1;
-                if (left > 0) s_held[held] = left;
-                else s_held.Remove(held);
+                int left = holds.GetValueOrDefault(held) - 1;
+                if (left > 0) holds[held] = left;
+                else holds.Remove(held);
             }
         }
     }
@@ -106,7 +114,9 @@ public static class BackupHolds
     /// told, and then NOTHING is removed (<c>spaceLimit.whenItCannotKnow</c>).
     /// Call it inside <see cref="Gate"/>, and remove before leaving it.
     /// </summary>
-    internal static HashSet<string>? HeldPaths(IEnumerable<BackupItem> backups, string coursesDirectory, UndoJournal? undoJournal = null)
+    /// <param name="countingThoseWaitingForTheirPass">False for a backup a newer one replaces, which waits for no pass (#1068).</param>
+    internal static HashSet<string>? HeldPaths(IEnumerable<BackupItem> backups, string coursesDirectory, UndoJournal? undoJournal = null,
+                                               bool countingThoseWaitingForTheirPass = true)
     {
         Debug.Assert(Monitor.IsEntered(Gate), "who holds a backup is asked inside the one lock");
         string root = WorkingFolderOf(coursesDirectory);
@@ -114,6 +124,7 @@ public static class BackupHolds
         if (WhatOtherProgramsMayNeed(root) is not { } others) return null;
 
         var held = new HashSet<string>(s_held.Keys, StringComparer.OrdinalIgnoreCase);
+        if (countingThoseWaitingForTheirPass) held.UnionWith(s_waitingForTheirPass.Keys);
         foreach (string path in HeldBackups.InThisApp()) held.Add(Comparable(path));
         foreach (string path in onTheUndoList) held.Add(Comparable(path));
         foreach (string path in others.BackupPaths) held.Add(Comparable(path));
@@ -262,6 +273,7 @@ public static class BackupHolds
     /// <summary>For tests: whether anything here holds this backup.</summary>
     internal static bool IsHeldHere(string backupPath)
     {
-        lock (Gate) return s_held.ContainsKey(Comparable(backupPath));
+        string path = Comparable(backupPath);
+        lock (Gate) return s_held.ContainsKey(path) || s_waitingForTheirPass.ContainsKey(path);
     }
 }

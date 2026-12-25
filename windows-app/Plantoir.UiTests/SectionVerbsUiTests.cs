@@ -228,9 +228,9 @@ public class SectionVerbsUiTests
     /// Ruling 223.10, end to end: another change still being made (the Undo
     /// list's own lock, held here) stops Add Class, which says so under its own
     /// sentence with Try Again. Once it is let go, Try Again adds the class in
-    /// the way that was chosen, with a copy of the course saved afresh, since
-    /// the first does not hold the other change. MUST FAIL with Done alone,
-    /// with the way forgotten, or with the first copy used again.
+    /// the way that was chosen, with a copy of the course saved in place of the
+    /// first, which does not hold the other change. MUST FAIL with Done alone,
+    /// with the way forgotten, or with the first copy used again or left.
     /// </summary>
     [UiFact]
     public void AddClassStoppedByAnotherChangeOffersTryAgain()
@@ -241,9 +241,10 @@ public class SectionVerbsUiTests
             ? Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip") : Array.Empty<string>();
         EndToEnd.PressMenuBarItem(app, "Classes", "classesAddClass");
         WaitFor(app, "sectionVerbAddClassWay-inANewUnit", "the second way").AsRadioButton().IsChecked = true;
-        string list = Path.Combine(app.StateDirectory, "undo");
-        Directory.CreateDirectory(list);
-        using (var held = new FileStream(Path.Combine(list, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite,
+        string listsLock = Plantoir.Core.Undo.UndoJournalLocation.LockOfTheListOf(app.WorkspacePath, app.StateDirectory);
+        Directory.CreateDirectory(Path.GetDirectoryName(listsLock)!);
+        string first;
+        using (var held = new FileStream(listsLock, FileMode.OpenOrCreate, FileAccess.ReadWrite,
                                          FileShare.ReadWrite | FileShare.Delete))
         {
             Assert.True(Retry.WhileFalse(() => TheListIsHeld(held), TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(200)).Result,
@@ -254,13 +255,16 @@ public class SectionVerbsUiTests
             Assert.NotNull(MenuBar.Dialog(app, "the change that stopped").FindFirstDescendant(
                 cf => cf.ByName("The class could not be added because another change is still being made.")));
             Assert.False(File.Exists(Page(app, "Unit 2, Day 1")), "a page was made while another change was being made");
-            Assert.Single(Copies());
+            first = Assert.Single(Copies());
         }
         Press(app, "PrimaryButton", "Try Again");
         WaitFor(app, "sectionVerbResult", "what Add Class… did");
         MenuBar.CloseDialog(app);
         Assert.True(File.Exists(Page(app, "Unit 2, Day 1")), "Try Again did not add the class in a new unit");
-        Assert.Equal(2, Copies().Length);
+        // The app deletes it once the call has ended.
+        Assert.True(Retry.WhileFalse(() => !File.Exists(first), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(200)).Result,
+                    "the copy the new one took the place of was left");
+        Assert.Single(Copies());
     }
 
     /// <summary>Takes the byte the Undo list's lock is, as another Plantoir would; false while the app holds it for a moment.</summary>

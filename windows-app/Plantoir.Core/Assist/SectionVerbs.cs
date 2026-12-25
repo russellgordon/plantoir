@@ -275,7 +275,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                                                 SubjectMenuLayout.Menu? menu,
                                                 string? counts = null, CancellationToken cancellation = default,
                                                 Action<string>? progress = null, bool previewFollows = true,
-                                                bool tryingAgain = false)
+                                                string? tryingAgain = null)
     {
         string name = call["function"]?["name"]?.GetValue<string>() ?? "";
         bool writes = AssistToolRunner.IsWriteTool(name);
@@ -315,7 +315,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                     {
                         heard.MenuOfTheNextCalls = null;
                         heard.CourseOfTheNextCalls = null;
-                        heard.TheNextCallsTryAgain = false;
+                        heard.TheNextCallsTryAgain = null;
                     }
                 }
             }

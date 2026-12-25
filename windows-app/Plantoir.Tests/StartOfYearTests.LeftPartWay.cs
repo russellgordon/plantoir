@@ -47,7 +47,8 @@ public partial class StartOfYearTests
     }
 
     /// <summary>The app's Go on the plain year, with the door made to fail; the Undo list it wrote on is <see cref="_list"/>.</summary>
-    private StartOfYearOutcome GoWithTheDoor(EverythingStaysInUse door, string? copyAlreadySaved = null, UndoForThisProcess? list = null)
+    private StartOfYearOutcome GoWithTheDoor(EverythingStaysInUse door, string? copyAlreadySaved = null, UndoForThisProcess? list = null,
+                                             string? copyToReplace = null)
     {
         Directory.CreateDirectory(ListFolder);
         _list = list ?? new UndoForThisProcess(ListFolder, null);
@@ -59,7 +60,7 @@ public partial class StartOfYearTests
             UndoSeams = door.Seams,
         };
         return workspace.PrepareForStartOfYear(Code, 1, workspace.PlanStartOfYear(Code, 1).Code,
-            StartOfYearAskedFrom.TheApp, new BackupOccasion.BeforeAnAction(), copyAlreadySaved);
+            StartOfYearAskedFrom.TheApp, new BackupOccasion.BeforeAnAction(), copyAlreadySaved, copyToReplace);
     }
 
     /// <summary>Get Ready stopped by a page that is itself read-only says so and how to put it right (ruling 216).</summary>
@@ -80,27 +81,38 @@ public partial class StartOfYearTests
     }
 
     /// <summary>
-    /// Get Ready stopped because another change was still being made hands Try
-    /// Again no copy: the one it saved does not hold the other change. Stopped
-    /// by a page, it hands its own. MUST FAIL with the first copy handed on.
+    /// Get Ready refused because another change was still being made, as often as
+    /// the contract says, hands Try Again its copy to replace, never to use: the
+    /// one it saved does not hold the other change. One copy is left, which no
+    /// limit of five would ever clear. MUST FAIL with the first used, or left.
     /// </summary>
     [Fact]
-    public void AfterAnotherChangeTryAgainSavesACopyAfresh()
+    public void OneCopyBelongsToGetReadyHoweverOftenItIsRefused()
     {
+        (int times, bool theFirstOne) = SaveThatStoppedTests.RefusalsBy("anotherChange").MaxBy(refusal => refusal.Times);
+        Assert.Equal(2, times);
+        string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
+        string? first = null;
+        string? toReplace = null;
         LayOut(ThePlainYear);
         Directory.CreateDirectory(ListFolder);
         var list = new UndoForThisProcess(ListFolder, null);
-        StartOfYearOutcome outcome;
         using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
-            outcome = GoWithTheDoor(new EverythingStaysInUse(null, null), list: list);
-
-        Assert.True(Assert.IsType<SaveThatStopped>(outcome.SaveStopped).IsForAnotherChange);
-        Assert.Null(outcome.BackupStopped);   // its copy was saved
-        Assert.Null(outcome.CopyForTryAgain);
-        StartOfYearOutcome again = GoWithTheDoor(new EverythingStaysInUse(null, null), outcome.CopyForTryAgain, list);
+        {
+            for (int attempt = 1; attempt <= times; attempt++)
+            {
+                StartOfYearOutcome outcome = GoWithTheDoor(new EverythingStaysInUse(null, null), list: list, copyToReplace: toReplace);
+                Assert.True(Assert.IsType<SaveThatStopped>(outcome.SaveStopped).IsForAnotherChange);
+                Assert.Null(outcome.BackupStopped);   // its copy was saved
+                Assert.Null(outcome.CopyForTryAgain);
+                toReplace = outcome.CopyToReplace;
+                Assert.Equal(toReplace, Assert.Single(Directory.GetFiles(backups, "*.zip")));
+                first ??= toReplace;
+            }
+        }
+        StartOfYearOutcome again = GoWithTheDoor(new EverythingStaysInUse(null, null), list: list, copyToReplace: toReplace);
         Assert.True(again.Changed);
-        string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
-        Assert.Equal(SaveThatStoppedTests.CopiesExpected("anotherChange"), Directory.GetFiles(backups, "*.zip").Length);
+        Assert.Equal(theFirstOne, Assert.Single(Directory.GetFiles(backups, "*.zip")) == first);
     }
 
     private static JsonNode ThePlainYear =>

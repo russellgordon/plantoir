@@ -4476,22 +4476,48 @@ public sealed partial class AssistWorkspace
     /// <remarks>
     /// Try Again after a change that was put back (<see cref="IsTryingAgain"/>,
     /// #1068) uses the copy that attempt saved: it still holds the course as it
-    /// is, so none is added. A copy that has gone is saved again, and one stopped
-    /// by another change was let go (<see cref="RefusalForAChangeThatStopped"/>),
-    /// since it does not hold that change.
+    /// is, so none is added. A copy that has gone is saved again. One stopped by
+    /// another change does not hold that change
+    /// (<see cref="TheStoppedCopyMissesAChange"/>), so a new one is saved in its
+    /// place, and it is remembered until then, for a new one that cannot be saved.
     /// </remarks>
     private string MenuCopy(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
     {
+        string? replaced = null;
         if (IsTryingAgain && _copyOfTheLastMenuChange is { } last && last.CourseCode == course.Code && File.Exists(last.Path))
-            return last.Path;
-        _copyOfTheLastMenuChange = null;
-        string made = MenuBackup(course, sectionNumber, menu);
-        _copyOfTheLastMenuChange = (course.Code, made);
+        {
+            if (!last.MissesAChange) return last.Path;
+            replaced = last.Path;
+        }
+        else _copyOfTheLastMenuChange = null;
+        string made = MenuBackup(course, sectionNumber, menu, replaced);
+        _copyOfTheLastMenuChange = (course.Code, made, false);
+        // The menus' server deletes no backup: its answer names this one, and the app does.
+        if (replaced is not null && BackupSpaceKeeper.ServesAnAssistant) Volatile.Write(ref _copyTheAppIsToRemove, replaced);
         return made;
     }
 
-    /// <summary>The copy the last change from a menu or the links checklist saved, which its Try Again uses.</summary>
-    private (string CourseCode, string Path)? _copyOfTheLastMenuChange;
+    /// <summary>
+    /// The copy the last change from a menu or the links checklist saved, which
+    /// its Try Again uses, or replaces when it was saved before another change finished.
+    /// </summary>
+    private (string CourseCode, string Path, bool MissesAChange)? _copyOfTheLastMenuChange;
+
+    /// <summary>A copy a new one took the place of, until an answer has named it.</summary>
+    private string? _copyTheAppIsToRemove;
+
+    /// <summary>The copy a new one took the place of, for the answer's <c>_meta</c> (<see cref="AssistToolAnswer.ReplacedCopyKey"/>); once.</summary>
+    public string? TakeTheCopyTheAppIsToRemove() => Interlocked.Exchange(ref _copyTheAppIsToRemove, null);
+
+    /// <summary>
+    /// Another change stopped the change that saved the last copy, so that copy
+    /// does not hold the other one (<c>theCopyOfTheCourse</c>): Try Again saves a
+    /// new one in its place.
+    /// </summary>
+    public void TheStoppedCopyMissesAChange()
+    {
+        if (_copyOfTheLastMenuChange is { } last) _copyOfTheLastMenuChange = (last.CourseCode, last.Path, true);
+    }
 
     /// <summary>
     /// Whether the running change is a Try Again of the one just put back
@@ -4514,8 +4540,14 @@ public sealed partial class AssistWorkspace
     /// <summary>The key in a tools/call request's <c>_meta</c> that says it is a Try Again: "yes".</summary>
     public const string TryingAgainMetaKey = "plantoirTryingAgain";
 
+    /// <summary><see cref="TryingAgainMetaKey"/>'s value for a Try Again that uses the copy the stopped change saved.</summary>
+    public const string TryingAgainWithItsCopy = "yes";
+
+    /// <summary><see cref="TryingAgainMetaKey"/>'s value after another change stopped it: a new copy takes the place of the one saved.</summary>
+    public const string TryingAgainWithANewCopy = "newCopy";
+
     /// <summary>The same copy, named for <paramref name="menu"/>: the links checklist's Publish names the Section menu, as the mac's does (#1079).</summary>
-    internal string MenuBackup(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
+    internal string MenuBackup(Course course, int sectionNumber, SubjectMenuLayout.Menu menu, string? replacing = null)
     {
         using var copying = WorkLease.Take(_folder, course.Code, WorkLease.Copying);
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -4523,7 +4555,7 @@ public sealed partial class AssistWorkspace
         try
         {
             made = CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder),
-                                               new BackupOccasion.Menu(sectionNumber, menu));
+                                               new BackupOccasion.Menu(sectionNumber, menu), replacing);
         }
         catch (Exception error)
         {

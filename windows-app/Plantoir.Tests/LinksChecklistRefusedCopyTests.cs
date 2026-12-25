@@ -147,32 +147,42 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         workspace.IsTryingAgain = true;
         workspace.PublishAndRemember(sheet);
 
-        Assert.Equal(SaveThatStoppedTests.CopiesExpected("aPageInUse"), ZipsOfTheCourse().Count);
+        Assert.Equal((1, true), Assert.Single(SaveThatStoppedTests.RefusalsBy("aPageInUse")));
+        Assert.Single(ZipsOfTheCourse());
     }
 
     /// <summary>
-    /// Stopped because another change was still being made: that copy does not
-    /// hold the other change, so Try Again saves a new one. MUST FAIL with the
-    /// first used again.
+    /// Stopped because another change was still being made, as often as the
+    /// contract says: that copy does not hold the other change, so Try Again
+    /// saves a new one in its place. MUST FAIL with the first used again, or left.
     /// </summary>
     [Fact]
-    public void TryAgainAfterAnotherChangeSavesACopyAfresh()
+    public void OneCopyBelongsToAPressHoweverOftenItIsRefused()
     {
+        (int times, bool theFirstOne) = SaveThatStoppedTests.RefusalsBy("anotherChange").MaxBy(refusal => refusal.Times);
+        Assert.Equal(2, times);
+        string? first = null;
         AssistWorkspace workspace = Open(new UndoHistory());
         LinksChecklistSheet sheet = Sheet(workspace);
         UndoForThisProcess list = workspace.UndoList!;
         Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
         using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
         {
-            AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
-            Assert.True(refusal.SaveStopped is { IsForAnotherChange: true });
+            for (int attempt = 1; attempt <= times; attempt++)
+            {
+                workspace.IsTryingAgain = attempt > 1;
+                AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
+                Assert.True(refusal.SaveStopped is { IsForAnotherChange: true });
+                string now = Assert.Single(ZipsOfTheCourse());
+                first ??= now;
+                Assert.Equal(attempt == 1, now == first);
+            }
         }
-        Assert.Single(ZipsOfTheCourse());
 
         workspace.IsTryingAgain = true;   // as the sheet's Try Again says
         workspace.PublishAndRemember(sheet);
 
-        Assert.Equal(SaveThatStoppedTests.CopiesExpected("anotherChange"), ZipsOfTheCourse().Count);
+        Assert.Equal(theFirstOne, Assert.Single(ZipsOfTheCourse()) == first);
     }
 
     /// <summary>

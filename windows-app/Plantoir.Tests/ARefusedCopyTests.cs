@@ -149,7 +149,7 @@ public sealed class ARefusedCopyTests : IDisposable
         string sheet = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
         Assert.Contains("changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));", sheet);
         Assert.Contains("if (changed is not null)", sheet);
-        Assert.Contains("catch (AssistRefusal refusal) { outcome = workspace.StartOfYearWithoutItsCourse(course, section, refusal, copyForTryAgain); }", sheet);
+        Assert.Contains("catch (AssistRefusal refusal) { outcome = workspace.StartOfYearWithoutItsCourse(course, section, refusal, copyForTryAgain, copyToReplace); }", sheet);
     }
 
     /// <summary>An assistant keeps its own sentence, told apart by who asked: never the app's message. MUST FAIL with an assistant given it.</summary>

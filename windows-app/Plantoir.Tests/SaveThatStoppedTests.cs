@@ -314,7 +314,8 @@ public sealed class SaveThatStoppedTests : IDisposable
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionVerbDialog.cs"));
         Assert.Contains("ShowThatTheSaveStopped(save, change: null);", dialog, StringComparison.Ordinal);
         Assert.Contains("_planAsked is { } asked) await RunPlan(asked, alreadyRead: _planRead);", dialog, StringComparison.Ordinal);
-        Assert.Contains("_isTryingAgain = !_stoppedForAnotherChange;", dialog, StringComparison.Ordinal);
+        Assert.Contains(": _stoppedForAnotherChange ? AssistWorkspace.TryingAgainWithANewCopy", dialog, StringComparison.Ordinal);
+        Assert.Contains("string? tryingAgain = !_hasSavedACopy ? null", dialog, StringComparison.Ordinal);
         Assert.Contains("_stoppedForAnotherChange = stopped.IsForAnotherChange;", dialog, StringComparison.Ordinal);
     }
 
@@ -441,18 +442,27 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Single(Copies());
     }
 
-    /// <summary>How many copies the contract expects after a change stopped by <paramref name="stoppedBy"/> is tried again.</summary>
-    internal static int CopiesExpected(string stoppedBy)
+    /// <summary>The contract's refusals of one change by <paramref name="stoppedBy"/>, each with whether the one copy left is the first one saved.</summary>
+    internal static List<(int Times, bool TheFirstOne)> RefusalsBy(string stoppedBy)
     {
         JsonArray cases = Rule["theCopyOfTheCourse"]!["cases"]!.AsArray();
-        Assert.Equal(2, cases.Count);
-        return cases.Single(each => each!["stoppedBy"]!.ToString() == stoppedBy)!["expectCopies"]!.GetValue<int>();
+        Assert.Equal(3, cases.Count);
+        var found = new List<(int Times, bool TheFirstOne)>();
+        foreach (JsonNode? each in cases)
+        {
+            Assert.Equal(1, each!["expectCopies"]!.GetValue<int>());
+            if (each["stoppedBy"]!.ToString() == stoppedBy)
+                found.Add((each["refusedTimes"]!.GetValue<int>(), each["expectTheFirstOne"]!.GetValue<bool>()));
+        }
+        Assert.NotEmpty(found);
+        return found;
     }
 
     /// <summary>
-    /// Each menu change stopped because another change was still being made,
-    /// then tried again: the first copy does not hold the other change, so a new
-    /// one is saved. MUST FAIL with the first used again.
+    /// Each menu change refused because another change was still being made, as
+    /// often as the contract says, then made: ONE copy belongs to it, the newest,
+    /// and it pushes out one earlier copy, as any change does. MUST FAIL with the
+    /// first used again, or left beside the new one.
     /// </summary>
     [Theory]
     [InlineData("publishTwo")]
@@ -462,9 +472,62 @@ public sealed class SaveThatStoppedTests : IDisposable
     [InlineData("addClass")]
     [InlineData("reDate")]
     [InlineData("makeRoom")]
-    public async Task TryAgainAfterAnotherChangeSavesACopyAfresh(string change)
+    public async Task OneCopyBelongsToAChangeHoweverOftenItIsRefused(string change)
     {
+        Assert.Equal((1, true), Assert.Single(RefusalsBy("aPageInUse")));   // TryAgainFromTheMenuSavesNoSecondCopy
         if (change == "hideTwo") PublishEveryClass();
+        (int times, bool theFirstOne) = RefusalsBy("anotherChange").MaxBy(refusal => refusal.Times);
+        Assert.Equal(2, times);
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        };
+        string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
+        Directory.CreateDirectory(backups);
+        var earlier = new List<string>();
+        for (int day = 1; day <= 5; day++)
+        {
+            string name = CourseArchiver.BackupName(Code, $"2026-09-0{day}_120000",
+                                                    new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section), backups);
+            string path = Path.Combine(backups, name);
+            File.WriteAllText(path, "an earlier copy");
+            earlier.Add(path);
+        }
+        List<string> OfThisChange() => Copies().Where(copy => !earlier.Contains(copy, StringComparer.OrdinalIgnoreCase)).ToList();
+        int EarlierStillThere() => earlier.Count(copy => File.Exists(copy));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        string? first = null;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+        {
+            for (int attempt = 1; attempt <= times; attempt++)
+            {
+                workspace.IsTryingAgain = attempt > 1;
+                await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, change));
+                string now = Assert.Single(OfThisChange());
+                first ??= now;
+                Assert.Equal(attempt == 1, now == first);
+                Assert.Equal(4, EarlierStillThere());
+            }
+        }
+
+        workspace.IsTryingAgain = true;
+        await Change(workspace, change)();
+
+        Assert.Equal(theFirstOne, Assert.Single(OfThisChange()) == first);
+        Assert.Equal(4, EarlierStillThere());
+        Assert.Null(workspace.TakeTheCopyTheAppIsToRemove());
+    }
+
+    /// <summary>
+    /// A new copy that cannot be saved leaves the old one, which the next Try
+    /// Again replaces; a change begun afresh leaves an earlier change's alone.
+    /// MUST FAIL with the old one forgotten, or deleted first.
+    /// </summary>
+    [Fact]
+    public async Task TheOldCopyStaysUntilANewOneIsSaved()
+    {
         var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
         var workspace = new AssistWorkspace(_folder, new FakeLauncher())
         {
@@ -472,14 +535,81 @@ public sealed class SaveThatStoppedTests : IDisposable
         };
         Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
         using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
-            await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, change));
-        Assert.Single(Copies());
+            await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo"));
+        string first = Assert.Single(Copies());
 
         workspace.IsTryingAgain = true;
-        await Change(workspace, change)();
+        CourseArchiver.StoreForTesting.Value = _ => throw new IOException("no room");
+        try { await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo")); }
+        finally { CourseArchiver.StoreForTesting.Value = null; }
+        Assert.Equal(first, Assert.Single(Copies()));
 
-        Assert.Equal(CopiesExpected("anotherChange"), Copies().Count);
-        Assert.Equal(1, CopiesExpected("aPageInUse"));   // TryAgainFromTheMenuSavesNoSecondCopy
+        await Change(workspace, "publishTwo")();
+        string second = Assert.Single(Copies());
+        Assert.NotEqual(first, second);
+
+        workspace.IsTryingAgain = false;
+        await Change(workspace, "hideTwo")();
+        Assert.Equal(2, Copies().Count);
+        Assert.Contains(second, Copies());
+    }
+
+    /// <summary>
+    /// The menus' own server deletes no backup: it names the one its new copy took
+    /// the place of, once, and the app deletes it when the call has ended. MUST
+    /// FAIL with the server silent, or the app leaving it.
+    /// </summary>
+    [Fact]
+    public async Task TheMenusServerNamesTheCopyAndTheAppDeletesIt()
+    {
+        string courses = Path.Combine(_folder, "courses");
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null), UndoList = list,
+        };
+        string? replaced;
+        string first;
+        BackupSpaceKeeper.ServesAnAssistantInATest.Value = true;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+            using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+                await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo"));
+            first = Assert.Single(Copies());
+            Assert.Null(workspace.TakeTheCopyTheAppIsToRemove());
+            workspace.IsTryingAgain = true;
+            await Change(workspace, "publishTwo")();
+            Assert.Equal(2, Copies().Count);
+            replaced = workspace.TakeTheCopyTheAppIsToRemove();
+            Assert.Null(workspace.TakeTheCopyTheAppIsToRemove());
+        }
+        finally { BackupSpaceKeeper.ServesAnAssistantInATest.Value = null; }
+        Assert.Equal(first, replaced);
+
+        BackupSpaceKeeper.CopiesSavedByAServer.Before(courses).StartTheirPasses(replaced);
+
+        Assert.DoesNotContain(first, Copies());
+        Assert.Single(Copies());
+    }
+
+    /// <summary>A copy waiting for its own space pass can be replaced; one a Restore question is about cannot. MUST FAIL with either rule lost.</summary>
+    [Fact]
+    public void ACopySomethingStillNeedsIsNotReplaced()
+    {
+        string courses = Path.Combine(_folder, "courses");
+        string backups = CourseArchiver.BackupsDirectory(courses, Code);
+        Directory.CreateDirectory(backups);
+        string copy = Path.Combine(backups, CourseArchiver.BackupName(Code, "2026-09-01_120000",
+                                                                      new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section), backups));
+        File.WriteAllText(copy, "a copy");
+        using (BackupHolds.HoldUntilItsPass(copy))
+        {
+            using (BackupHolds.Hold(copy)) Assert.False(CourseArchiver.RemoveTheReplaced(copy, courses));
+            Assert.True(File.Exists(copy));
+            Assert.True(CourseArchiver.RemoveTheReplaced(copy, courses));
+        }
+        Assert.False(File.Exists(copy));
     }
 
     /// <summary>Several classes asked for at once are "The classes" (ruling 220.3). MUST FAIL with the count dropped.</summary>
@@ -503,18 +633,21 @@ public sealed class SaveThatStoppedTests : IDisposable
     {
         string windowsApp = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
         string client = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Services", "McpClient.cs"));
-        Assert.Contains("meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = \"yes\";", client, StringComparison.Ordinal);
+        Assert.Contains("meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = again;", client, StringComparison.Ordinal);
         string server = File.ReadAllText(Path.Combine(windowsApp, "Plantoir.Mcp", "Program.cs"));
-        Assert.Contains("AssistWorkspace.TryingAgainMetaKey) == \"yes\";", server, StringComparison.Ordinal);
+        Assert.Contains("copies.StartTheirPasses(replaced)", client, StringComparison.Ordinal);
+        Assert.Contains("AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.TryingAgainMetaKey);", server, StringComparison.Ordinal);
+        Assert.Contains("if (tryingAgain == AssistWorkspace.TryingAgainWithANewCopy) workspace.TheStoppedCopyMissesAChange();", server, StringComparison.Ordinal);
         Assert.Contains("workspace.IsTryingAgain = false;", server, StringComparison.Ordinal);
         string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionVerbDialog.cs"));
         Assert.Contains("tryingAgain: tryingAgain);", dialog, StringComparison.Ordinal);
         string checklist = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs"));
         Assert.Contains("workspace.IsTryingAgain = ui._beforeItStopped is not null;", checklist, StringComparison.Ordinal);
         string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
-        Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain);", getReady, StringComparison.Ordinal);
+        Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain, copyToReplace);", getReady, StringComparison.Ordinal);
         // Try Again with a section changed meanwhile shows the list as it stands now.
-        Assert.Contains("folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown);", getReady, StringComparison.Ordinal);
+        Assert.Contains("folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown,", getReady, StringComparison.Ordinal);
+        Assert.Contains("copyToReplace: copyToReplace);", getReady, StringComparison.Ordinal);
     }
 
     /// <summary>A whole numbered course is never "Unit 1": it has no unit to name.</summary>

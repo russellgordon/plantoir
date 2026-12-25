@@ -61,8 +61,11 @@ internal sealed class SectionVerbDialog
     /// <summary>Set by Try Again until its change runs: that change uses the copy of the course the stopped one saved (#1068).</summary>
     private bool _isTryingAgain;
 
-    /// <summary>Another change was still being made: a copy saved before it finished does not hold it, so Try Again saves a new one (ruling 223.10).</summary>
+    /// <summary>Another change was still being made: a copy saved before it finished does not hold it, so the next attempt saves a new one in its place (ruling 223.10).</summary>
     private bool _stoppedForAnotherChange;
+
+    /// <summary>Whether an attempt of this dialog's change saved a copy: without one, an earlier change's would be used, or deleted.</summary>
+    private bool _hasSavedACopy;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -1753,12 +1756,11 @@ internal sealed class SectionVerbDialog
     /// planned again, and the plan the teacher read is carried out; another is
     /// shown first. A new class has no plan, so the change itself is made again.
     /// </summary>
-    /// <remarks>The copy of the course the stopped change saved is used again (#1068), unless another change stopped it or another plan is shown first.</remarks>
+    /// <remarks>The copy of the course the stopped change saved is used again (#1068), unless another plan is shown first; when another change stopped it, a new one takes its place either way.</remarks>
     private async Task TryTheChangeAgain(JsonObject change)
     {
         _changeThatStopped = null;
-        _isTryingAgain = !_stoppedForAnotherChange;
-        _stoppedForAnotherChange = false;
+        _isTryingAgain = true;
         // Roll Over's answers may be about a website or a domain changed meanwhile: its own Try Again asks (#958).
         if (_rollOver is not null && _planCall is not null) await TryAgain(_planCall);
         else if (_planAsked is { } asked && _planRead is { } read) await RunPlan(asked, alreadyRead: read);
@@ -1820,7 +1822,9 @@ internal sealed class SectionVerbDialog
     /// </summary>
     private async Task RunChange(JsonObject call)
     {
-        bool tryingAgain = _isTryingAgain;
+        string? tryingAgain = !_hasSavedACopy ? null
+            : _stoppedForAnotherChange ? AssistWorkspace.TryingAgainWithANewCopy
+            : _isTryingAgain ? AssistWorkspace.TryingAgainWithItsCopy : null;
         _isTryingAgain = false;
         ShowWorking(AssistWording.MenuWorking);
         string savingACopy = AssistWording.MenuSavingACopy(_course.Code);
@@ -1831,6 +1835,8 @@ internal sealed class SectionVerbDialog
                 if (_stage == Stage.Working && _workingWords is not null)
                     _workingWords.Text = note == savingACopy ? savingACopy : AssistWording.MenuWorking;
             }), tryingAgain: tryingAgain);
+        // The server names the copy it saved; a change refused before it reached the server names none.
+        if (answer.ConversationBackupPath is not null && answer.BackupStopped is null) _hasSavedACopy = true;
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
         if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);

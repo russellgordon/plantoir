@@ -56,6 +56,9 @@ public sealed record StartOfYearOutcome(
 
     /// <summary>With <see cref="SaveStopped"/>: the copy this Go saved, which Try Again uses, so none is left over; null when another change stopped it, since the copy does not hold that change.</summary>
     public string? CopyForTryAgain { get; init; }
+
+    /// <summary>A copy saved before another change finished, which the next Go saves a new one in place of (<c>theCopyOfTheCourse</c>).</summary>
+    public string? CopyToReplace { get; init; }
 }
 
 public sealed partial class AssistWorkspace
@@ -148,14 +151,16 @@ public sealed partial class AssistWorkspace
     /// message for that (ruling 222.2), whose Try Again works once it is back.
     /// </summary>
     /// <param name="copyAlreadySaved">Kept for that Try Again, when an earlier Go saved one.</param>
-    public StartOfYearOutcome StartOfYearWithoutItsCourse(Course course, int section, AssistRefusal refusal, string? copyAlreadySaved)
+    /// <param name="copyToReplace">Kept for it too.</param>
+    public StartOfYearOutcome StartOfYearWithoutItsCourse(Course course, int section, AssistRefusal refusal, string? copyAlreadySaved,
+                                                          string? copyToReplace = null)
     {
         ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
             "did not get ready for the start of the year from the app — nothing was changed (backupFailed)", course.Code, section);
         var stopped = BackupStopped.For(course, BackupStopped.NotDone.NothingChanged, refusal, ProgramsOfATest);
         return new StartOfYearOutcome(false, stopped.AsText, null, new Dictionary<string, (string, string)>())
         {
-            BackupStopped = stopped, CopyForTryAgain = copyAlreadySaved,
+            BackupStopped = stopped, CopyForTryAgain = copyAlreadySaved, CopyToReplace = copyToReplace,
         };
     }
 
@@ -183,7 +188,7 @@ public sealed partial class AssistWorkspace
     /// </summary>
     public StartOfYearOutcome PrepareForStartOfYear(string courseCode, int sectionNumber, string? planCode,
                                                      StartOfYearAskedFrom from, BackupOccasion? backupOccasion = null,
-                                                     string? copyAlreadySaved = null)
+                                                     string? copyAlreadySaved = null, string? copyToReplace = null)
     {
         var proposal = PlanStartOfYear(courseCode, sectionNumber);
         var course = Course(proposal.CourseCode);
@@ -217,7 +222,7 @@ public sealed partial class AssistWorkspace
             // Try Again uses the copy the stopped Go saved, while it is there (#1068).
             backup = copyAlreadySaved is not null && File.Exists(copyAlreadySaved) ? copyAlreadySaved
                 : backupOccasion is not null
-                ? CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder), backupOccasion)
+                ? CourseArchiver.BackUpCourse(course, Workspace.CoursesDirectory(_folder), backupOccasion, copyToReplace)
                 : AssistantBackup(course, section);
         }
         catch (Exception error)
@@ -226,7 +231,7 @@ public sealed partial class AssistWorkspace
             if (from != StartOfYearAskedFrom.TheApp)
                 return NotDone("backupFailed", AssistWording.StartOfYearNeedsABackup(course.Code));
             var stopped = BackupStopped.For(course, BackupStopped.NotDone.NothingChanged, error, ProgramsOfATest);
-            return NotDone("backupFailed", stopped.AsText) with { BackupStopped = stopped };
+            return NotDone("backupFailed", stopped.AsText) with { BackupStopped = stopped, CopyToReplace = copyToReplace };
         }
 
         // The copy can take a while: the plan must still be the one shown,
@@ -313,10 +318,11 @@ public sealed partial class AssistWorkspace
             // Try Again (drawing 26); stopped before the step, with no row.
             SaveThatStopped notMade = SaveThatStopped.For(error, asked, course.Configuration.ClassNoun, shown, _folder, ProgramsOfATest)
                                       ?? new SaveThatStopped(asked.TitleFor(course.Configuration.ClassNoun), null);
-            // A copy saved before another change finished does not hold it: Try Again saves a new one.
+            // A copy saved before another change finished does not hold it: Try Again saves a new one in its place.
             return NotDone("writeFailed", notMade.AsSentences) with
             {
                 SaveStopped = notMade, CopyForTryAgain = notMade.IsForAnotherChange ? null : backup,
+                CopyToReplace = notMade.IsForAnotherChange ? backup : null,
             };
         }
         // The front page as the rule left it, among what was written.

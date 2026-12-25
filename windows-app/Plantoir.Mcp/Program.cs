@@ -170,8 +170,10 @@ builder.Services.AddMcpServer(options =>
             AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.MenuMetaKey));
         // #1027: the selected section's course, for a sentence with no course of its own.
         workspace.MenuCourseOfTheCall = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.CourseMetaKey);
-        // #1068: Try Again uses the copy of the course the stopped attempt saved.
-        workspace.IsTryingAgain = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.TryingAgainMetaKey) == "yes";
+        // #1068: Try Again uses the copy of the course the stopped attempt saved, or saves one in its place.
+        string? tryingAgain = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.TryingAgainMetaKey);
+        workspace.IsTryingAgain = tryingAgain is AssistWorkspace.TryingAgainWithItsCopy or AssistWorkspace.TryingAgainWithANewCopy;
+        if (tryingAgain == AssistWorkspace.TryingAgainWithANewCopy) workspace.TheStoppedCopyMissesAChange();
         // #1068: the changes left part way that the window still shows. Only
         // from Plantoir's own windows: an outside assistant's is never heard.
         if (workspace.ServesTheLocalWindow) ChangesLeftPartWay.HearFrom(context.Params?.Meta?[ChangesLeftPartWay.MetaKey]);
