@@ -125,7 +125,8 @@ export const MEASURE = `
         if (!svg.contains(met)) covered = met ? met.tagName.toLowerCase() + (met.id ? "#" + met.id : "") : "nothing"
       }
       // A box's median lies on the box, not on the page.
-      const under = kind === "medians" ? painted(getComputedStyle(svg.querySelector(".boxes_marks > path")).fill, 1, over) : over
+      const behind = kind === "medians" ? svg.querySelector(".boxes_marks > path") : null
+      const under = behind ? painted(getComputedStyle(behind).fill, 1, over) : over
       marks[kind] = { drawn, covered, contrast: least(every, under) }
     }
     const texts = {}

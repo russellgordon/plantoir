@@ -11,4 +11,4 @@
 
 Not seen: Safari's own paper. The rendered row judges WebKit under the print styles.
 
-Must-fail: eleven sabotages in `rendered_rows.json`, in both engines; the rest in `vm-tools/guest/1093-p4-rows.py` (33 rows, each a spoiled copy of a built site).
+Must-fail: eleven sabotages in `rendered_rows.json`, in both engines; the rest in `vm-tools/guest/1093-p4-rows.py` (36 rows, each a spoiled copy of a built site).

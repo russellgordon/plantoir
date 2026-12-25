@@ -154,6 +154,13 @@ async function drive(port) {
     for (const problem of judgePlots(seen, { wide })) problems.push(`${look}: ${problem}`)
     report[look] = seen.plots.map((plot) => ({ title: plot.title, size: `${plot.width}x${plot.height}`, smallest: plot.smallest, lettering: plot.lettering, marks: Object.fromEntries(Object.entries(plot.marks).map(([kind, one]) => [kind, one.contrast])), looks: plot.looks, grid: plot.grid, axis: plot.axis, data: plot.dataWord }))
   }
+  // With a plot missing, or one too many, nothing after it is where PLOTS says:
+  // the check ends there, with what it has found.
+  const wrongCount = (seen) => {
+    if (seen.plots.length === PLOTS.length) return false
+    finish(1, `FAIL: ${problems.length}\n  ` + problems.join("\n  "))
+    return true
+  }
   const closed = (look, seen) => {
     seen.plots.forEach((plot, index) => {
       if (plot.open === true || plot.rows !== 0) problems.push(`${look}: the Data line of plot ${index + 1} is open when the page opens`)
@@ -165,10 +172,10 @@ async function drive(port) {
     await open(theme, LAPTOP)
     const seen = await evaluate(MEASURE)
     judge(theme, seen, theme, LAPTOP.width)
+    if (wrongCount(seen)) return
     closed(theme, seen)
     await picture(theme)
   }
-  if (report.light.length === 0) return finish(1, "FAIL: " + problems.join("\n  "))
 
   // The Data line, by a real press.
   // One that no pointer could make is a problem like another, and hides none.
@@ -224,6 +231,7 @@ async function drive(port) {
     const look = `phone, ${theme}`
     const seen = await evaluate(MEASURE)
     judge(look, seen, theme, PHONE.width)
+    if (wrongCount(seen)) return
     closed(look, seen)
     seen.plots.forEach((plot, index) => {
       if (plot.smallest < SMALLEST) problems.push(`${look}: “${PLOTS[index]?.title}” has lettering ${plot.smallest} px high, under ${SMALLEST}`)
