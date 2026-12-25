@@ -68,6 +68,11 @@
 % or \fillin[5cm]{answer}: the student copy shows the blank, the answer key
 % writes the answer on the same line, at the same height.
 \newcommand{\fillin}[2][3.2cm]{\ \qa{\rule[-0.2em]{#1}{0.4pt}}{\makebox[#1]{#2}\llap{\rule[-0.2em]{#1}{0.4pt}}}\rule[-0.2em]{0pt}{2.1em}}
+% Room to write on the question copy, and the answer in a slot of the SAME
+% height in the key, so the two copies keep the same page breaks (the skill's
+% section 3): \answerroom{4cm}{answer}. If the answer does not fit, raise the
+% height: it is one source, so both copies change.
+\newcommand{\answerroom}[2]{\par\noindent\begin{minipage}[t][#1][t]{\linewidth}\onlya{#2}\end{minipage}\par}
 
 \ifanswers
   \newcommand{\doctitle}{\quiztitle\ --- Solutions}
@@ -109,6 +114,12 @@
 \definecolor{balance}{RGB}{225,110,110}
 \newcommand{\work}[1]{{\color{working}#1}}
 \newcommand{\bal}[1]{{\color{balance}#1}}
+% The marking key, in grey on the Solutions copy only (the skill's section 6).
+% \markflag{K} stands beside each line of working that earns a mark, inside or
+% outside mathematics; \markernote{...} goes under the answer: what earns each
+% mark, what earns half, what follows through from an earlier slip.
+\newcommand{\markflag}[1]{\text{\quad\normalfont\scriptsize\sffamily\color{gray}#1\,\checkmark}}
+\newcommand{\markernote}[1]{\par\smallskip{\small\itshape\color{gray}#1\par}}
 % Three tints that each mean one thing on every sheet of a unit, and nothing
 % else (the handouts skill's section 16). Each is lighter than the one before, so
 % they still differ on a black and white copy.
@@ -124,7 +135,7 @@
 % Numbered questions
 \newenvironment{questions}
   {\begin{list}{}{\setlength{\leftmargin}{2.2em}\setlength{\labelwidth}{1.8em}
-                  \setlength{\labelsep}{0.4em}\setlength{\itemsep}{1.2em}}}
+                  \setlength{\labelsep}{0.4em}\setlength{\itemsep}{0.9em}}}
   {\end{list}}
 % \roomfor is needspace's test with a neutral break (the handout starter
 % says why: the package's \penalty-100 ends pages early on a ragged bottom).
@@ -160,55 +171,59 @@
 
 {\LARGE\bfseries\sffamily \doctitle}\par
 \medskip
-{\color{why} \qa{Show all your work. Answers without work may not earn full marks.}{Full solutions.}}\par
+{\color{why} \qa{Show all your work. Answers without work may not earn full marks.}{Marking key.}}\par
 \smallskip
 \totals{K \rule[-0.15em]{0.8cm}{0.4pt}\,/\,4 \quad A \rule[-0.15em]{0.8cm}{0.4pt}\,/\,3 \quad T \rule[-0.15em]{0.8cm}{0.4pt}\,/\,5}
 
 \begin{questions}
 \q{1}\score{K 4} Solve each equation.
 \begin{tasks}(2)
-  \task $x + 5 = 12$\onlya{%
-    \par\smallskip
+  \task $x + 5 = 12$\answerroom{1.7cm}{%
+    \smallskip
     \work{$\begin{aligned}
-      x + 5 \bal{{}- 5} &= 12 \bal{{}- 5} \\
-      x &= 7
+      x + 5 \bal{{}- 5} &= 12 \bal{{}- 5} \markflag{K} \\
+      x &= 7 \markflag{K}
     \end{aligned}$}}
-  \task $3x = 18$\onlya{%
-    \par\smallskip
+  \task $3x = 18$\answerroom{1.7cm}{%
+    \smallskip
     \work{$\begin{aligned}
-      \frac{3x}{\bal{3}} &= \frac{18}{\bal{3}} \\
-      x &= 6
+      \frac{3x}{\bal{3}} &= \frac{18}{\bal{3}} \markflag{K} \\
+      x &= 6 \markflag{K}
     \end{aligned}$}}
 \end{tasks}
+\answerroom{1.2\baselineskip}{\markernote{Each part: one mark for the step, one for the answer. The answer alone earns one.}}
 
 \q{2}\score{A 3} A taxi charges \$4 plus \$2 for each kilometre. How far can you ride for \$20?
-\onlyq{\vspace{10\baselineskip}}
-\onlya{%
-\par\smallskip
+\answerroom{10.5\baselineskip}{%
+\smallskip
 \work{$\begin{aligned}
-  4 + 2k &= 20 \\
+  4 + 2k &= 20 \markflag{A} \\
   4 + 2k \bal{{}- 4} &= 20 \bal{{}- 4} \\
   2k &= 16 \\
   \frac{2k}{\bal{2}} &= \frac{16}{\bal{2}} \\
-  k &= 8
+  k &= 8 \markflag{A}
 \end{aligned}$}\par\smallskip
-\work{You can ride 8 km.}}
+\work{You can ride 8 km.}\markflag{A}
+\markernote{One mark each for the equation, the solution and the sentence. A wrong equation
+solved correctly keeps the last two marks. A sentence with no unit earns half.}}
 
 \q[12]{3}\score{T 5} A garden bed is a rectangle. Its width is $w$ metres. Its length is 3 m more than its width.
-\partbox{2.4cm}{a}{Write the area of the bed as an expression in $w$. Write the expression in factored form, then in expanded form.}{$\begin{aligned}
-  A &= w(w + 3) \\
-    &= w^2 + 3w
+\partbox{2.2cm}{a}{Write the area of the bed as an expression in $w$. Write the expression in factored form, then in expanded form.}{$\begin{aligned}
+  A &= w(w + 3) \markflag{T} \\
+    &= w^2 + 3w \markflag{T}
 \end{aligned}$}
-\partbox{4.6cm}{b}{The area of the bed is 40 square metres. Write an equation for the width and solve the equation. Then say which solution is the width of the bed, and why.}{%
+\partbox{5.6cm}{b}{The area of the bed is 40 square metres. Write an equation for the width and solve the equation. Then say which solution is the width of the bed, and why.}{%
 $\begin{aligned}
   w^2 + 3w &= 40 \\
   w^2 + 3w \bal{{}- 40} &= 40 \bal{{}- 40} \\
   w^2 + 3w - 40 &= 0 \\
-  (w + 8)(w - 5) &= 0
+  (w + 8)(w - 5) &= 0 \markflag{T}
 \end{aligned}$\par\smallskip
 So $w = -8$ or $w = 5$.\par
-A width cannot be negative, so the width of the bed is 5 m.}
-\qpart{c}{The length of the bed is 3 m more than its width. Use the width from part b to find the length of the bed, and write the length on the line. \fillin{8 m}}
+A width cannot be negative, so the width of the bed is 5 m.\markflag{T}
+\markernote{One mark for the factored equation, one for choosing 5 with a reason. Choosing 5
+with no reason earns half. A wrong expression from part a) follows through.}}
+\qpart{c}{The length of the bed is 3 m more than its width. Use the width from part b to find the length of the bed, and write the length on the line. \fillin{8 m}\onlya{\markflag{T}}}
 \end{questions}
 
 \end{document}

@@ -190,7 +190,7 @@ relation has a context.**
   cut off with it (`domain=-1:7` on the grid above draws none).
 - **A relation that models a context** (a bridge arch, a ball in flight,
   supply and demand) stops at the end points the situation gives it - the
-  arch's two feet, the moment the ball lands - with **no arrowheads**:
+  two points where the arch meets the ground, the moment the ball lands - with **no arrowheads**:
   `\addplot[domain=0:40, samples=50, thick, red] {-0.05*(x - 20)^2 + 20};`,
   with a dot on an end point where it matters.
 - **functionplot** always draws every curve across the whole window, and

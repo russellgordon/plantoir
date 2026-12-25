@@ -100,7 +100,12 @@ the same file is at `.agents/skills/plantoir-unit-planning/SKILL.md`).
     is in its hints period (section 13). How to join two PDFs is in
     section 3.
   - A quiz or test may go on the website if the teacher wants it there;
-    its **solutions never do**.
+    its **solutions never do**, at any time, even after every student has
+    written it. That is the marking key and the full solutions alike
+    (section 6): never copied into `Media`, never linked from a course page,
+    never a page's `printPdf`. They may go in the unit's plan, in the
+    `Answer Keys` folder the `plantoir-unit-planning` skill keeps. A practice
+    test is different: students do get its full solutions.
   - Never a `.tex`. After every change to the source, compile again and
     copy the PDF into `Media` again, so the site never hands out an old
     copy. Before saying it is done, compare the copy in `Media` with the
@@ -246,6 +251,12 @@ look the same:
   example from the sheet: "Final answers only. Equivalent forms are fine
   (for example, $(0, 3)$ or "the $y$-intercept is 3")." The starter's key
   says it.
+- **Where students write on the sheet, the key's pages match it.** Keep
+  each answer in a slot exactly as tall as the room the question copy
+  leaves: `\answerroom{4cm}{...}` in the starters, blank on the question
+  copy and holding the answer in the key. One source gives both the same
+  page breaks, so the key never ends half a page early. Put the key's notes
+  beside the answers they explain.
 - **How working is set out**, in a key or in solutions, is in section 15.
 
 ## 4. The look
@@ -354,6 +365,12 @@ blanks, that is:
 - In the solutions, working is dark blue and balancing steps (what is done
   to both sides) light red, so they stay distinct when printed in greyscale.
   Each step is on its own line (section 15).
+- **The marking key is printed in grey on the Solutions copy.** A small grey
+  flag, `\markflag{K}`, stands beside each line of working that earns a
+  mark. Under the answer, a short grey italic note, `\markernote{...}`,
+  tells the marker what earns each mark, what earns half, and what follows
+  through from an earlier slip. The answer itself stays in the answer
+  colour. The starter's three questions show it.
 - **A lettered part hangs under its first word.** When a part a), b), c)
   runs to more than one line, every line after the first starts under the
   part's first word, and the letter stands alone to the left, as a numbered
@@ -376,23 +393,104 @@ teacher's own quizzes set parts another way, or their house style differs,
 adjust the macros to match, and keep what the rule asks (a part hangs, and
 the two copies line up).
 
+### Solutions are two files, never one
+
+- **`Name - Solutions`** is the marking key, for whoever marks: the marks,
+  the methods accepted, the notes to the marker.
+- **`Name - Full Solutions`** is for students. It is a source of its own,
+  copied from the paper's `.tex` with the answers always on (`\answerstrue`
+  in place of the `\ifdefined\showanswers` line) and "Full Solutions" in its
+  title. Take out "Marking key." and every `\markflag` and `\markernote`,
+  then write the answers as below. Never make it by rewriting the marking key.
+
+**Full solutions are the paper itself, filled in the way a student who earns
+full marks would fill it in.**
+
+- The same paper size, pages, title block and marks column, every question
+  where it was, and every answer inside the space the student had
+  (`\partbox`, or `\answerroom`). It has exactly as many pages as the blank
+  paper; the checker compares them. If an answer is too long, cut words.
+  Never shrink the type below the paper's small size, make a space taller or
+  add a page.
+- Answer the question fully, then stop. The working is always shown. There
+  is no teaching, no check the question did not ask for, no second method,
+  no example, no added table, and nothing written to a marker. An "Explain"
+  gets one to three short plain sentences, in the terms the class was taught.
+- The mathematics is vertical, one step per line, aligned on the equals
+  signs (section 15). Units appear only in the closing sentence.
+- Side notes beside a line of working ("substitute $(2, -1)$", "divide by 4")
+  are all red, every one.
+- A step pattern counted on a graph is drawn as a staircase, in a colour that
+  contrasts with the curve (red on blue), never described in a sentence.
+- A printed blank keeps its rule, with the answer written on it (`\fillin`
+  does this).
+- Each question ends, inside its own space, with a small grey line that names
+  the lesson summary where the idea was taught, linked straight to that
+  summary's PDF on the class website. A class that does not use the website
+  gets the title with no link. Where a question draws on two summaries, write
+  "parts a), b), and c) of this question", never "parts a) to c)", which
+  reads as parts of the linked page.
+- One writer for each version, working from a model the teacher has approved;
+  a separate reviewer solves every answer again; and every page is compared
+  beside the blank paper's.
+
 ## 7. Answers are checked, and new questions are reviewed
 
 - **Verify every answer independently**, by solving it again a different
   way or by substituting it back. An answer key with one wrong answer costs
   the teacher a class.
 - **A newly written question set** (a new test, a rewrite, a practice
-  set, a lesson's materials) goes through four steps. Build it; then
-  a separate agent from the one that wrote it reviews it, for fit to what
-  the teacher asked, re-solving every answer from scratch and checking
-  every hint; then a coherence pass by you, the lead, against what the
-  teacher asked (where the set has task cards and a summary, the cards
-  lead where the teacher wants them to and the summary is accurate and
-  complete; an exercise stays on its topic); then any question that
-  changed goes back to the reviewer.
-  Fix what it finds before the final compile. If you cannot start a second
-  agent, say plainly that the questions have not had that second check.
+  set, a lesson's materials) has three roles, each a separate agent, and
+  goes through these steps:
+  1. **The writer** builds it.
+  2. **A checker** solves every answer again from scratch, checks every
+     hint, and compares the copies with each other.
+  3. **An adversarial reviewer** attacks it, for fit to what the teacher
+     asked: one idea per card, nothing given away early, every answer
+     explains why, and wording plain enough for a student who is learning
+     English. The same reviewer runs the question-and-answer audit below.
+  4. You, the lead, make a coherence pass against what the teacher asked
+     (where the set has task cards and a summary, the cards lead where the
+     teacher wants them to and the summary is accurate and complete; an
+     exercise stays on its topic); then any question that changed goes back
+     to the reviewer.
+
+  Fix what each finds before the final compile. If you cannot start another
+  agent, say plainly that the questions have not had these checks.
 - **Adapting a textbook page**: renumber the questions that are kept.
+
+### The question-and-answer audit
+
+This is a second pass, separate from solving the answers again. Every answer
+can be right and the set still be wrong, because an answer does not match
+its question. Someone other than the writer does it, before the teacher sees
+the set. Go one question at a time: list what the question asks, list what
+the answer shows, and match the two lists. Flag each of these:
+
+1. **An answer that shows what the question never asked for**: a check, an
+   extra point, a second method, a comparison with another equation. Either
+   the question gains a line asking for it, or it leaves the answer.
+2. **A part with no answer**, or an answer that states a result without the
+   reason.
+3. **A word, term or object not yet introduced** on that card, an earlier
+   card or an earlier lesson, or a term used in two senses.
+4. **A step the question gives no way into.** The question gets a hint in its
+   wording.
+5. **A giveaway across questions**: something printed on one card (a marked
+   point, a number, a term, a warmup's title) that answers a later card or a
+   teacher's prompt. Also a later card that needs a card the group no longer
+   holds: print the graph again on the later card.
+6. **Copies that do not match**: a card and its discussion page, a summary and
+   its page, or a question paper and its key, not saying the same thing in
+   the same words.
+
+The audit covers the short answers in the teacher's set too, and its prompts
+for groups that are stuck or fast. Put this in the brief you give the
+reviewer:
+
+```text wrap
+You did not write this set. Your job is to find what is wrong with it. First attack the sequence: is there one idea per card, is anything given away early, does every answer explain why, and could a student who is learning English follow every sentence? Then run the question-and-answer audit in section 7 of the plantoir-handouts skill, all six checks, on every question, the teacher's short answers and the teacher's prompts. For each question, write what it asks, what its answer shows, and whether the two match. That the answers are correct is not enough.
+```
 
 ## 8. Compile, look at every page, check, leave the folder clean
 
@@ -424,7 +522,11 @@ the teacher's yes. Never switch to another format without asking.
 - **Windows, Tectonic**: its own installer, in PowerShell, inside a folder
   of its own (`mkdir $HOME\tools; cd $HOME\tools`, never the working
   folder): `[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://drop-ps1.fullyjustified.net'))`,
-  then use `$HOME\tools\tectonic.exe`.
+  then use `$HOME\tools\tectonic.exe`. Before the teacher says yes, tell them
+  what this line does: it runs Tectonic's own installer from the internet,
+  which also downloads and runs a small unzipping program and does not check
+  either download. Windows may refuse to run `tectonic.exe`, because it is
+  not signed; if it does, say so in one plain sentence.
 - **Poppler without Homebrew, or on Windows**: there is no installer of
   its own. On Windows, `scoop install poppler` where Scoop is set up, or
   the builds at https://github.com/oschwartz10612/poppler-windows/releases
@@ -432,7 +534,13 @@ the teacher's yes. Never switch to another format without asking.
   "Looking at the pages" below.
 
 The first `tectonic` run downloads what it needs, once, so it needs the
-internet that first time.
+internet that first time and can take a minute or two. Joining PDFs with
+`tectonic` (section 3) downloads a few more files the first time. If a run
+stops with "this bundle isn't cached", or with an "unrecoverable error" after
+trying again to download files, the network is the likely cause: say so
+plainly, and suggest trying at home if the school's network blocks it. On
+Windows every run prints `Fontconfig error: Cannot load default config file`;
+it is harmless.
 
 ### Compile
 
@@ -472,39 +580,44 @@ anything in a teacher-only folder, which is never opened.
 ### The checker
 
 `tools/check_handout.py` beside this file reads the source, its wrappers,
-its PDFs and its folder, and names every problem it can decide from them:
-a column with a negative value or mixed whole numbers and decimals that is
-not an `N` column, a table without its full border, a blank without its
-strut, a table or graph only in the key, a relation with arrowheads that
-stops short of the grid's edge or runs past it, a context graph with
-arrowheads, a placeholder or a wrong corner, a missing wrapper, a hints
-block in the wrong place, build files or pictures left in the folder, a
-PDF older than its source, the wrong paper, and (with `--course-config`)
-an answer key in the course's `Media` folder, an answers file there
-while the hints page is published, and an "- Answers" copy of an exercise
-page that would publish beside its hints page. A graph found only in the
-key, and a key whose `tasks` column count differs, are printed as notes,
-for your judgement, and never count as problems. Run it, never import it,
-from the working folder, when Python is on the computer:
+its PDFs and its folder, and names every problem it can decide from them: a
+column with a negative value or mixed whole numbers and decimals that is not
+an `N` column, a table without its full border, a blank without its strut, a
+table or graph only in the key, a relation with arrowheads that stops short
+of the grid's edge or runs past it, a context graph with arrowheads, a
+placeholder or a wrong corner, a missing wrapper, a hints block in the wrong
+place, build files or pictures left in the folder, a PDF older than its
+source, the wrong paper, and (with `--course-config`) an answer key in the
+course's `Media` folder, an answers file there while the hints page is
+published, an "- Answers" copy of an exercise page that would publish beside
+its hints page, and any page of the course that links to, shows or prints a
+quiz's or test's solutions. It also finds full solutions with a different
+number of pages from the blank paper. A graph found only in the key, and a
+key whose `tasks` column count differs, are printed as notes, for your
+judgement, and never count as problems. Run it, never import it, from the
+working folder, when Python is on the computer:
 
 ```bash
 python3 .claude/skills/plantoir-handouts/tools/check_handout.py "path/to/Name.tex" --course-config "courses/CODE/course_config.json"
 ```
 
-(the same file is at `.agents/skills/plantoir-handouts/tools/`). It exits
+(the same file is at `.agents/skills/plantoir-handouts/tools/`; on Windows
+write `python` or `py` in place of `python3`). It exits
 1 and prints one line per problem (a note, starting `note:`, is not one); fix each, compile again and run it
 again until it finds nothing. It changes nothing. It also prints what it
-cannot check, which is what you look for on the rendered pages. Without
-Python, check each line of the list below by looking.
+cannot check, which is what you look for on the rendered pages. The size and
+number of a PDF's pages are among those where Poppler's `pdfinfo` is missing.
+Without Python, check each line of the list below by looking.
 
 ### Leave no build files
 
 Of THIS handout's files, only `Name.tex`, its wrappers (`Name - Answers.tex`
-or `Name - Solutions.tex`, and `Name - Hints.tex`) and their PDFs stay,
-with a joined `Name - with Hints.pdf` or `Name - with Answers.pdf` if one
-was made; the rendered pictures and any `join.tex` are deleted. The folder
-holds the course's other handouts too, and perhaps folders for units and
-days: leave every file you did not make in this session exactly as it is.
+or `Name - Solutions.tex`, and `Name - Hints.tex`), a test's `Name - Full
+Solutions.tex` and their PDFs stay, with a joined `Name - with Hints.pdf` or
+`Name - with Answers.pdf` if one was made; the rendered pictures and any
+`join.tex` are deleted. The folder holds the course's other handouts too,
+and perhaps folders for units and days: leave every file you did not make in
+this session exactly as it is.
 
 ### Before you hand over
 
@@ -529,13 +642,17 @@ Go through every line, on the rendered pages of every copy:
   its first line (section 15). Every colour that means something means one
   thing, and every tinted part has its label (section 16).
 - No page is less than a third full except the last, nothing is clipped,
-  no box is split across pages, no question is parted from its parts.
+  no box is split across pages, no question is parted from its parts. In a
+  summary, no page but the last has a large blank space, no heading sits
+  alone at the foot of a page, and no page opens with a stray sentence or two
+  (section 13).
 - The corners come from the course's settings, with no placeholder left
   (section 5).
-- Every answer was solved again independently, and new questions had a
-  second reviewer (section 7); if not, say so.
+- Every answer was solved again independently, and new questions had their
+  reviewer and the question-and-answer audit (section 7); if not, say so.
 - No file is left but the ones listed above, and nothing was written in
-  `courses/` except `handouts.json` and a PDF a page hands out. No answer
+  `courses/` except `handouts.json` and a PDF a page hands out. No page links
+  to or prints a quiz's or test's solutions (section 2). No answer
   key is in the course's `Media` folder, and no answers file is there
   while an exercise is in its hints period.
 
@@ -759,12 +876,13 @@ context?**
   it is not.
 - **A relation that models a context** - a bridge arch, a ball in flight,
   supply and demand, a cost that starts at zero items. The situation gives
-  the graph its end points (the arch's two feet, the ball leaving the hand
+  the graph its end points (the two points where the arch meets the ground,
+  the ball leaving the hand
   and landing, zero and the most that can be bought), so the graph **stops
   at those end points, with no arrowheads**:
 
   ```latex
-  \addplot[thick, domain=0:40, samples=50] {-0.05*(x - 20)^2 + 20};   % the arch, foot to foot
+  \addplot[thick, domain=0:40, samples=50] {-0.05*(x - 20)^2 + 20};   % the arch, from one end to the other
   ```
 
   Mark an end point with a dot where it matters (`\addplot[only marks,
@@ -857,6 +975,32 @@ rules for graphs and tables on cards.
 - **Partly fill the first part** of a layout students have not met. Two
   short parts may sit side by side, so a question stays whole on its page.
   A shape drawn inside another is clipped to it.
+- **A new idea is met on a graph first**, then in a table, then in algebra
+  alone. Students can see where $y = 0$ by looking at a graph before they can
+  find it in a table.
+- **A "Which one fits?" card asks students to show that their choice is
+  correct**, not only to rule out the others. Reasons against the wrong
+  choices go in the teacher's prompt for fast groups.
+
+An answer to a card:
+
+- **gives the reason first**, in plain words, without a term that a later
+  card introduces, and then the result in a full statement: "The equation of
+  the axis of symmetry is $x = 3$", never "The axis is $x = 3$";
+- **answers the question as printed.** When the answer shows a check, the card
+  asks for that check and gives what students need to do it, such as a second
+  point that really tests the equation. The mirror image of the point used to
+  find $a$ always passes, so it tests nothing;
+- **stays inside the card's own situation.** Where a step would come from
+  nowhere, such as a comparison with an equation the card never mentions, the
+  card carries a hint toward it;
+- **uses no word that was never introduced.** Say "the two points where the
+  arch meets the ground", never its "feet", which beside a measurement also
+  reads as a unit. A term keeps one meaning throughout: a zero is an x-value,
+  never a point, and the coefficient $a$ is "$a$" or "the $a$ value";
+- **may draw the case beside a near miss, at one scale**, where a name comes
+  from a shape: the area of a perfect square trinomial is a square, and its
+  neighbour's is not. Each result sits under its own drawing.
 
 ### Warmup
 
@@ -866,16 +1010,46 @@ the first degree term are linked to the constant terms of the binomials.
 No number on a warmup repeats a card's question that day; check the earlier
 days too before choosing numbers.
 
+- **Room comes before page count.** A warmup may take two pages to give
+  students room to work. Below a scaffold, leave extra space for more
+  attempts instead of making the scaffold larger.
+- **A type of question that comes back looks the same each day**: the size,
+  spacing and labels of the earlier day's sheet.
+- **The key's pages match the question copy's** (section 3, `\answerroom`).
+
 ### Summary
 
 When a lesson has a summary, it states what the lesson built (its core
 cards, when it has them): accurately, completely, and nothing the lesson
 did not reach. Where a picture explains better than algebra, use the
 picture: for example, why the steps of $y = x^2$ go 1, 3, 5, shown as a
-staircase on the graph beside squares that grow by L-shaped layers. A layout
-that was taught gets a worked example or two. Never write "(Card 5)" or any
-other card number in a summary, and never split one section's explanation
-across two pages.
+staircase on the graph beside squares that grow by L-shaped layers. Never
+write "(Card 5)" or any other card number in a summary.
+
+- **A summary is short.** Each idea is said once, in a sentence or two, with
+  one worked example; a second only when it shows what the first cannot.
+  Neighbouring cards share a section, never a section for each card. An answer
+  has one check, by one method. To make it fit, cut content; never shrink the
+  type, the spacing or the drawings.
+- **Aim for two pages, or four.** Printed on both sides, three pages leave a
+  blank back, so a third page may as well become four. Three is accepted,
+  never aimed for.
+- **No large blank spaces; a section may run over a page.** Only the last page
+  may end with open space. The faults are a heading alone at the foot of a
+  page, a stray sentence or two at the top of the next, and a conclusion
+  parted from the drawings it is drawn from. Put `\roomfor{9\baselineskip}`
+  before each heading (the starters' form of `\needspace`), and no
+  `\newpage`.
+- **A graph keeps its table of values whenever the table fits**, because
+  students should see a relation in more than one form. Never cut a table to
+  save room. Two relations fit side by side on letter paper with a narrow
+  table to the left of each graph. Tint the zeros and the vertex the same way
+  in the table and on the graph (section 16).
+- **Vary the numbers.** Do not use one coefficient for every example of a
+  kind. Where a summary repeats a comparison from a card, it uses a different
+  pair, so students do not think the card's was a special case.
+- **A sentence beside a drawing names what it speaks of**: "Both terms are
+  squares", not "Both are squares".
 
 ### Exercise
 
@@ -895,8 +1069,8 @@ and needs nothing from a later lesson.
   and their difficulty, not its number of pages.
 - Graphs, tables and writing room add pages without adding work. A sheet
   that gains a page for them is fine; say that it grew.
-- A page limit belongs only where the page itself is the point: a one-page
-  warmup, a poster, a test with a time limit.
+- A page limit belongs only where the page itself is the point: a poster, a
+  test with a time limit.
 - A single skill question (a simple expanding or factoring item) may match
   a textbook's; never copy a whole run of questions.
 
@@ -1118,6 +1292,13 @@ solutions to a quiz or a test, and an answer on a page of the class website.
   form, numbers into a formula), show the general form, then the values put
   in, with brackets round the negatives ($y = 2(x - 4)(x - (-1))$), then the
   result.
+- **State the formula first for a solid too**, as the course's formula sheet
+  writes it, and call the solid by its correct name.
+- **Show a method's layout, never describe it in words**, even inside a
+  table's cell. Each result sits under the drawing it belongs to.
+- **Supporting notes look the same in every question**: the answer in the
+  answer colour, the note small and grey under it. Never grey in one question
+  and the answer colour in the next.
 - **The part letters a), b), c) sit at the left** of their part, never
   centred above a drawing, a table or a grid.
 - **Every mark that carries meaning is explained** in a short note where it

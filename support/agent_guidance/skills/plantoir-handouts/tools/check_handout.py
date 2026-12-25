@@ -51,6 +51,13 @@ Rules (each line it prints starts with the rule's name):
   answers-copy-published (with --course-config) the "- Answers" copy of a published
                     hints page that would itself be published in a section: a
                     publishForSection<N>: true line wins over publish: false
+  solutions-on-page (with --course-config) a page of the course that links to, shows
+                    or prints a quiz's or test's solutions: a PDF named
+                    "- Solutions" or "- Full Solutions", published or not. A
+                    practice test's are allowed: its name says "practice"
+  full-solutions    a paper's "- Full Solutions.pdf" that does not have exactly as many
+                    pages as the blank paper, or a "- Full Solutions.tex" that still
+                    prints the marking key (\\markflag, \\markernote)
   key-columns       (a NOTE, never a problem) the key's tasks column count differs
                     from the question copy's: allowed where the answers need the room
 
@@ -66,6 +73,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote
 
 # ---------------------------------------------------------------------------
 # Reading LaTeX
@@ -876,6 +884,9 @@ BUILD_SUFFIXES = (".aux", ".log", ".out", ".fls", ".fdb_latexmk", ".toc", ".xdv"
                   ".synctex.gz", ".synctex", ".nav", ".snm")
 
 
+FULL_SOLUTIONS = " - full solutions"
+
+
 def wrapper_names(stem):
     return [stem + " - Answers.tex", stem + " - Solutions.tex"]
 
@@ -888,6 +899,36 @@ def check_wrapper(path, stem, define, problems):
     wanted = [stem + ".tex", stem]
     if not inputs or inputs[0].strip().strip('"') not in wanted:
         problems.append(("wrappers", 0, path.name + " does not \\input{" + stem + ".tex}"))
+
+
+def pdf_information(pdf):
+    """What pdfinfo prints about a PDF, or "" when it cannot be read."""
+    try:
+        return subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def page_count(pdf):
+    """The number of pages in a PDF, or None when it cannot be read."""
+    match = re.search(r"(?m)^Pages:\s+(\d+)", pdf_information(pdf))
+    if match is None:
+        return None
+    return int(match.group(1))
+
+
+def check_full_solutions(paper, full_solutions, problems, count=page_count):
+    """Full solutions are the paper itself, filled in, so both have the same number of pages."""
+    if not paper.exists() or not full_solutions.exists():
+        return
+    paper_pages = count(paper)
+    solution_pages = count(full_solutions)
+    if paper_pages is None or solution_pages is None or paper_pages == solution_pages:
+        return
+    problems.append(("full-solutions", 0, full_solutions.name + " has " + str(solution_pages) + " page(s) and "
+                     + paper.name + " has " + str(paper_pages) + ": full solutions are the paper itself, filled in, "
+                     "so cut words until each answer fits the space the student had"))
 
 
 def check_files(source, text, problems):
@@ -903,9 +944,18 @@ def check_files(source, text, problems):
     for name in wrapper_names(stem):
         if (folder / name).exists():
             answers_wrappers.append(folder / name)
-    if not answers_wrappers:
+    # Full solutions are a source of their own, with the answers always on, so
+    # they have no wrapper.
+    is_full_solutions = stem.lower().endswith(FULL_SOLUTIONS)
+    if not answers_wrappers and not is_full_solutions:
         problems.append(("wrappers", 0, "no '" + stem + " - Answers.tex' (or '- Solutions.tex' for a quiz or test) "
                                         "beside the source"))
+    if is_full_solutions:
+        body_start = max(text.find("\\begin{document}"), 0)
+        marker = re.search(r"\\mark(flag|ernote)(?![A-Za-z])", text[body_start:])
+        if marker is not None:
+            problems.append(("full-solutions", line_of(text, body_start + marker.start()), "the marking key ("
+                             + marker.group(0) + ") is still in the students' copy: take it out"))
     for wrapper in answers_wrappers:
         check_wrapper(wrapper, stem, "showanswers", problems)
     has_hints_block = re.search(r"\\ifhints(?![A-Za-z])", text) is not None and "\\hint{" in text
@@ -959,12 +1009,7 @@ def check_files(source, text, problems):
                     break
     if shutil.which("pdfinfo"):
         for suffix, pdf in pdfs.items():
-            try:
-                output = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True,
-                                        encoding="utf-8", errors="replace", timeout=30).stdout
-            except (OSError, subprocess.SubprocessError):
-                continue
-            size = re.search(r"Page size:\s+([\d.]+) x ([\d.]+)", output)
+            size = re.search(r"Page size:\s+([\d.]+) x ([\d.]+)", pdf_information(pdf))
             if size is None:
                 continue
             width, height = round(float(size.group(1))), round(float(size.group(2)))
@@ -974,6 +1019,8 @@ def check_files(source, text, problems):
                 continue
             problems.append(("paper", 0, pdf.name + " is " + str(width) + " x " + str(height)
                              + " pt: a handout is letter paper (612 x 792), a test may be legal"))
+        paper_stem = stem[:-len(FULL_SOLUTIONS)] if is_full_solutions else stem
+        check_full_solutions(folder / (paper_stem + ".pdf"), folder / (paper_stem + " - Full Solutions.pdf"), problems)
     return assessment
 
 
@@ -1119,6 +1166,47 @@ def course_pages(course_dir):
     return pages
 
 
+def files_a_page_hands_out(path):
+    """The names of the files a page links to, shows or prints, without their folders."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    targets = [page_settings(path).get("printPdf", "").strip("[]")]
+    targets.extend(re.findall(r"\[\[([^\]]+)\]\]", text))
+    targets.extend(re.findall(r"\]\(\s*<([^>\n]+)>", text))
+    targets.extend(re.findall(r"\]\(\s*([^<\n]+?\.pdf)", text, re.IGNORECASE))
+    names = []
+    for target in targets:
+        without_label = target.split("|")[0].split("#")[0]
+        name = unquote(without_label).replace("\\", "/").split("/")[-1].strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def is_a_tests_solutions(name):
+    """
+    Whether a file's name marks it as a quiz's or test's solutions: the
+    marking key ("- Solutions") or the students' copy ("- Full Solutions").
+    A practice test's solutions are for students.
+    """
+    lower = name.lower()
+    if "practice" in lower:
+        return False
+    return lower.endswith(" - solutions.pdf") or lower.endswith(FULL_SOLUTIONS + ".pdf")
+
+
+def check_solutions_on_pages(course_dir, problems):
+    """No page of the course hands out a test's solutions, at any time, published or not."""
+    for page in sorted(course_pages(course_dir)):
+        for name in files_a_page_hands_out(page):
+            if is_a_tests_solutions(name):
+                problems.append(("solutions-on-page", 0, "the page '" + page.stem + "' links to, shows or prints "
+                                 + name + ": a quiz's or test's solutions never go on the class website, even after "
+                                 "every student has written it. Take it off the page"))
+
+
 def check_media(source, config_path, problems):
     """
     No answer key in the course's Media folder; no answers there while the
@@ -1169,6 +1257,7 @@ def check_media(source, config_path, problems):
                                      + "'s site while its hints page is: set EVERY publishForSection<N> line on it to "
                                      "false (a per-section line wins over publish: false), then check the publishing "
                                      "plan shows it is not published"))
+    check_solutions_on_pages(course_dir, problems)
     media = media_folder(course_dir)
     if media is None:
         return
@@ -1179,6 +1268,11 @@ def check_media(source, config_path, problems):
         if (stem.lower() + ending) in names:
             problems.append(("answers-in-media", 0, names[stem.lower() + ending] + " is in the course's Media folder, "
                              "which the website copies whole: an answer key on its own never goes on the site"))
+    full_solutions = stem if stem.lower().endswith(FULL_SOLUTIONS) else stem + FULL_SOLUTIONS
+    full_solutions_name = full_solutions.lower() + ".pdf"
+    if full_solutions_name in names and is_a_tests_solutions(full_solutions_name):
+        problems.append(("answers-in-media", 0, names[full_solutions_name] + " is in the course's Media folder: a "
+                         "quiz's or test's solutions never go on the class website"))
     # The hints period: a published page hands out the hints file, or, with
     # no page naming it, the hints file is still in Media. After the swap the
     # hints page is unpublished and its file taken out, so this stays quiet.
@@ -1225,6 +1319,8 @@ def report(source, problems):
         lines.append("check_handout: " + str(notes) + " note(s): each is a judgement, not a problem; say it to the "
                      "teacher if it is not what they asked for.")
     lines.append("Still to check by looking at every rendered page:")
+    if shutil.which("pdfinfo") is None:
+        lines.append("  - each PDF's paper size and number of pages (pdfinfo, which reads them, is not on this computer)")
     for item in CANNOT_CHECK:
         lines.append("  - " + item)
     return "\n".join(lines)
@@ -1452,6 +1548,57 @@ def self_test():
         found = [rule for rule, line, message in check(source, config)]
         if "answers-in-media" in found or "answers-copy-published" in found:
             failures.append("the state after the swap was reported: " + ", ".join(found))
+        # A test's solutions on a page, and in Media; a practice test's are allowed.
+        test_page = course / "Unit 2 Test.md"
+        for handed_out in ("---\nprintPdf: \"[[Unit 2 Test - Solutions.pdf]]\"\n---\n",
+                           "---\nprintPdf: Unit 2 Test - Full Solutions.pdf\n---\n",
+                           "---\npublish: false\n---\nSee [[Unit 2 Test - Full Solutions.pdf|the solutions]].\n",
+                           "![[Media/Unit 2 Test - Solutions.pdf]]\n",
+                           "[Solutions](../Media/Unit%202%20Test%20-%20Solutions.pdf)\n",
+                           "[Solutions](<Media/Unit 2 Test - Full Solutions.pdf>)\n"):
+            test_page.write_text(handed_out, encoding="utf-8")
+            found = [rule for rule, line, message in check(source, config)]
+            if found.count("solutions-on-page") != 1:
+                failures.append("solutions-on-page did not fire once for: " + handed_out)
+        for allowed in ("[[Practice Test - Full Solutions.pdf]]\n", "[[Unit 2 Test.pdf]]\n",
+                        "The solutions are handed out in class.\n", "[[Solutions]]\n"):
+            test_page.write_text(allowed, encoding="utf-8")
+            found = [rule for rule, line, message in check(source, config)]
+            if "solutions-on-page" in found:
+                failures.append("solutions-on-page fired for: " + allowed)
+        os.remove(test_page)
+        (media / "Lines - Full Solutions.pdf").write_bytes(b"%PDF-1.4\n")
+        found = [rule for rule, line, message in check(source, config)]
+        if "answers-in-media" not in found:
+            failures.append("answers-in-media did not fire for full solutions in Media")
+        # Full solutions: a source of their own, with as many pages as the paper.
+        full_source = folder / "Lines - Full Solutions.tex"
+        hints_block = CLEAN[CLEAN.index("\\ifhints"):CLEAN.index("\\fi\n") + len("\\fi\n")]
+        full_source.write_text(CLEAN.replace(hints_block, "", 1), encoding="utf-8")
+        found = [rule for rule, line, message in check(full_source)]
+        if "wrappers" in found:
+            failures.append("wrappers fired for full solutions, which have no wrapper")
+        if "full-solutions" in found:
+            failures.append("full-solutions fired with no marking key in the students' copy")
+        full_source.write_text(full_source.read_text(encoding="utf-8").replace("Its slope is", "\\markflag{K} Its slope is"),
+                               encoding="utf-8")
+        found = [rule for rule, line, message in check(full_source)]
+        if "full-solutions" not in found:
+            failures.append("full-solutions did not fire for a marking key left in the students' copy")
+        os.remove(full_source)
+        paper = folder / "Lines.pdf"
+        full_pdf = folder / "Lines - Full Solutions.pdf"
+        paper.write_bytes(b"%PDF-1.4\n")
+        full_pdf.write_bytes(b"%PDF-1.4\n")
+        for paper_pages, solution_pages, expected in ((2, 3, 1), (2, 2, 0), (None, 2, 0)):
+            pages = {paper.name: paper_pages, full_pdf.name: solution_pages}
+            found_problems = []
+            check_full_solutions(paper, full_pdf, found_problems, lambda pdf: pages[pdf.name])
+            if len(found_problems) != expected:
+                failures.append("full-solutions judged " + str(solution_pages) + " pages against "
+                                + str(paper_pages) + " wrongly")
+        os.remove(paper)
+        os.remove(full_pdf)
         shutil.rmtree(media)
         for page in (course / "Practice.md", course / "Practice - Hints.md"):
             os.remove(page)
@@ -1465,7 +1612,7 @@ def self_test():
         for failure in failures:
             print("SELF-TEST FAILED: " + failure)
         return 1
-    print("check_handout: self-test passed (" + str(len(BREAKS) + 23) + " cases)")
+    print("check_handout: self-test passed (" + str(len(BREAKS) + 40) + " cases)")
     return 0
 
 
