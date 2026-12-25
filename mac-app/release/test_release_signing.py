@@ -355,6 +355,8 @@ class ReleaseSigningTests(unittest.TestCase):
     STAND_IN_XCRUN = """#!/bin/bash
 echo "$*" >> "$FAKE_LOG"
 [[ -n "${FAKE_REFUSE_IMAGE:-}" && "$3" == *.dmg ]] && FAKE_STATUS=Invalid
+# End publish.sh itself (this program's parent's parent) while "Apple" is answering.
+[[ -n "${FAKE_END_BY:-}" && "$3" == *.dmg ]] && kill -s "$FAKE_END_BY" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
 case "$1 $2" in
   "notarytool submit")
     echo '{"id": "an-id", "status": "'"$FAKE_STATUS"'"}'; exit "${FAKE_SUBMIT_EXIT:-0}" ;;
@@ -433,7 +435,8 @@ esac
         self.assertEqual(result.returncode, 1)
         self.assertIn("could not be stapled", result.stdout)
 
-    def publish_with_stand_ins(self, *arguments: str, build_works: bool = True) -> tuple[subprocess.CompletedProcess, Path]:
+    def publish_with_stand_ins(self, *arguments: str, build_works: bool = True,
+                                end_by: str = "") -> tuple[subprocess.CompletedProcess, Path]:
         """A COPY of publish.sh, with every tool that builds, signs or reaches Apple replaced."""
         root = Path(tempfile.mkdtemp(dir=self.folder))
         mac, tools = root / "mac-app", root / "tools"
@@ -458,7 +461,8 @@ esac
             path.write_text(text, encoding="utf-8")
             path.chmod(0o755)
         environment = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", FAKE_LOG=str(root / "log.txt"),
-                           FAKE_STATUS="Accepted", FAKE_STAPLE="works", FAKE_REFUSE_IMAGE="yes" if "refuse" in arguments else "")
+                           FAKE_STATUS="Accepted", FAKE_STAPLE="works", FAKE_REFUSE_IMAGE="yes" if "refuse" in arguments else "",
+                           FAKE_END_BY=end_by)
         passed = [argument for argument in arguments if argument != "refuse"]
         result = subprocess.run([str(mac / "publish.sh"), *passed], capture_output=True, text=True, env=environment)
         return result, mac / "dist"
@@ -477,6 +481,13 @@ esac
             self.assertIn("The release stopped", result.stderr)
             self.assertEqual(sorted(path.name for path in dist.iterdir()),
                              ["Plantoir-macOS-PREVIOUS.dmg", "Plantoir-macOS-REFUSED.dmg"])
+        for signal in ("TERM", "HUP"):
+            with self.subTest("ended while Apple was answering about the image", signal=signal):
+                result, dist = self.publish_with_stand_ins(*signed, end_by=signal)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(sorted(path.name for path in dist.iterdir()),
+                                 ["Plantoir-macOS-PREVIOUS.dmg", "Plantoir-macOS-REFUSED.dmg"])
+                self.assertIn("Do not release it", result.stderr)
         with self.subTest("the build failed"):
             result, dist = self.publish_with_stand_ins(*signed, build_works=False)
             self.assertNotEqual(result.returncode, 0)

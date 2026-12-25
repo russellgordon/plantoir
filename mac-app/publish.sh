@@ -102,9 +102,11 @@ fi
 if [[ -e "${DMG_PATH}" ]]; then
   mv -f "${DMG_PATH}" "${DMG_PATH%.dmg}-PREVIOUS.dmg"
 fi
+# FINISHED says so, not $?: bash 3.2 gives this trap 0 when a signal (TERM, or
+# HUP from a closed Terminal window) ends the script. The last line sets it.
+FINISHED=false
 set_aside_an_unfinished_image() {
-  local status=$?
-  if [[ "${status}" -ne 0 && -e "${DMG_PATH}" ]]; then
+  if [[ "${FINISHED}" != true && -e "${DMG_PATH}" ]]; then
     mv -f "${DMG_PATH}" "${DMG_PATH%.dmg}-REFUSED.dmg"
     echo "❌ The unfinished image is now ${DMG_PATH%.dmg}-REFUSED.dmg. Do not release it." >&2
   fi
@@ -361,3 +363,4 @@ echo "Next: Upload ${DMG_PATH} to GitHub Release."
 echo ""
 echo "Do not rebuild, re-sign or re-staple this DMG before the release is cut:"
 echo "the update feed (website/update_feed.py) is signed against these exact bytes."
+FINISHED=true
