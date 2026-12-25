@@ -123,7 +123,7 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
         let cases: [[String: Any]] = try XCTUnwrap(try contract()["cases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(cases.count, 5)
         let presences: [String: RememberedFolder.Presence] = [
-            "there": .folder, "missing": .missing, "a file": .missing, "not allowed": .denied,
+            "there": .folder, "missing": .missing, "a file": .missing, "not allowed": .denied(.permissions),
         ]
         for row in cases {
             let why: String = try XCTUnwrap(row["why"] as? String)
@@ -363,7 +363,6 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
         XCTAssertEqual(model.stage, .choosing)
         XCTAssertEqual(model.ticked, ["Concepts/Glossary"])
         try putBack()
-        model.stoppedChange = nil
         await model.publish()
         XCTAssertNil(model.stoppedChange)
         XCTAssertTrue(try LinksChecklistTests.visible(try XCTUnwrap(pages["Glossary"])))
