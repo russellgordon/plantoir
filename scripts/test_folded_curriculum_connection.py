@@ -159,10 +159,8 @@ class PageLines:
         return end
 
     def needs_the_mark(self, index: int) -> bool:
-        """`theMark`: from `index`, just past a connection, there is an empty line
-        and then something the website shows, and no end marker ends that."""
-        if index >= len(self.lines) or self.lines[index].strip() != "":
-            return False
+        """`theMark`: from `index`, just past a connection, there is something the
+        website shows, straight under it or lower down, and no end marker ends that."""
         shown = False
         while index < len(self.lines) and not self.ends_a_connection(index):
             shown = shown or self.shown[index]
@@ -179,7 +177,10 @@ class PageLines:
         return False
 
     def holds_the_mark(self, heading: int, end: int) -> bool:
-        """The line at `end` is the mark that listing in full puts there."""
+        """The line at `end` is the mark that listing in full puts there. With a
+        quote straight under it, it stays: without it the quote would join the box."""
+        if end + 1 < len(self.lines) and self.lines[end + 1].startswith(">"):
+            return False
         carriage_return = "\r" if self.lines[heading].endswith("\r") else ""
         return (end < len(self.lines) and self.lines[end] == END + carriage_return
                 and self.is_marker(end, END) and not self.is_between_markers(heading)
