@@ -22012,7 +22012,12 @@ rulings 93, 107 and 231)** is that change. `CurriculumConnectionPage` is the
 rewrite of one page, `in_a_box` and `in_full` of
 `scripts/test_folded_curriculum_connection.py` step for step, on UTF-16 lines:
 `"\r\n"` is one `Character` in Swift, and `String(data:encoding:)` drops a
-byte-order mark. `CurriculumConnectionChange.make` reads every page, then plans
+byte-order mark. Which words open a connection is the handout's own test
+(`CurriculumConnectionForm.namesAConnection`, ruling 234.4), and the teacher's
+words go from heading to box and back as typed. Words of theirs under a box
+stay outside it (ruling 234.3): listing in full writes `%%curriculum-end%%`
+between, and folding takes out that one only (`holdsTheMark`), never the
+assistant's, which closes a start marker. `CurriculumConnectionChange.make` reads every page, then plans
 the pages and the setting into one step. A class page is passed over before it
 is read; a page that is not UTF-8 is left; one that cannot be read stops the
 change, and so does a folder that cannot be opened (ruling 238), which a
@@ -22023,8 +22028,9 @@ when another program's version of a page was left beside it, or when another
 change begins between two tries. `CurriculumConnectionChoice` is
 what the two buttons bind to: it waits for settings still being written BEFORE
 the change takes its claim, since a write of the settings waits for the claim.
-Two stops have no words yet (`connectionForms.owed`: aPageThatCannotBeRead,
-aChangeLeftPartWay) and are thrown.
+A page that cannot be read and a folder that cannot be opened are thrown, for
+the message in `courseChange.message.wording`; a change left part way is thrown
+too, and its title is still owed (`connectionForms.owed`, aChangeLeftPartWay).
 
 **The Edit menu reads the front window's folder's list (#899 M2).**
 `UndoMenuState` reads the list of the front window's working folder only:

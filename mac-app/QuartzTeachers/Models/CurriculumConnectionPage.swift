@@ -1,7 +1,8 @@
 import Foundation
 
 /// A teacher's own page, read line by line so that its Curriculum
-/// connections can be put in the other form (#1070, ruling 231.2).
+/// connections can be put in the other form (#1070, rulings 231.2 and 234.3
+/// to 234.5).
 ///
 /// The rule is `contracts/shared-rules.json` →
 /// `curriculumRules.connectionForms.rewrite`, step for step as `in_a_box` and
@@ -10,6 +11,11 @@ import Foundation
 /// title, and between it and a quote or a box above it. A line folding puts
 /// in there is marked with one space, so listing in full can take out that
 /// line and no line of the teacher's.
+///
+/// A connection may have the teacher's own words in its heading or on its box
+/// (`CurriculumConnectionForm.namesAConnection`), and they are kept as typed.
+/// The teacher's words under a box stay outside the connection: listing in
+/// full writes the end marker between them, and folding takes that one out.
 ///
 /// Lines are held as UTF-16 code units, the unit `MarkdownCode` answers in:
 /// `"\r\n"` is ONE `Character` in Swift, so a page written on Windows has no
@@ -27,6 +33,10 @@ nonisolated struct CurriculumConnectionPage {
     /// Whether each line starts in code or in a `%%` comment.
     private let isHidden: [Bool]
 
+    /// Whether the website shows anything of each line: a character that is
+    /// no space and in no comment. A line of code is shown.
+    private let isShown: [Bool]
+
     private static let lineFeed: UInt16 = 0x0A
     private static let carriageReturn: UInt16 = 0x0D
     private static let space: UInt16 = 0x20
@@ -34,8 +44,15 @@ nonisolated struct CurriculumConnectionPage {
     private static let hash: UInt16 = 0x23
     private static let greaterThan: UInt16 = 0x3E
 
-    private static let heading: [UInt16] = Array(CurriculumConnectionForm.heading.utf16)
-    private static let boxTitle: [UInt16] = Array(CurriculumConnectionForm.boxTitle.utf16)
+    /// What stands before the words of a heading, and of a box as folding
+    /// writes it.
+    private static let headingOpening: [UInt16] = Array("## ".utf16)
+    private static let boxOpening: [UInt16] = Array("> [!INFO]- ".utf16)
+
+    /// The openings a box of the teacher's may have, in any capitals: closed,
+    /// or set to start open.
+    private static let boxOpenings: [String] = ["> [!info]- ", "> [!info]+ ", "> [!info] "]
+
     private static let startMarker: [UInt16] = Array(FolderScaffold.curriculumBlockStart.utf16)
     private static let endMarker: [UInt16] = Array(FolderScaffold.curriculumBlockEnd.utf16)
 
@@ -44,37 +61,48 @@ nonisolated struct CurriculumConnectionPage {
     init(_ text: String) {
         let code: [NSRange] = MarkdownCode.ranges(in: text)
         let codeAndComments: [NSRange] = MarkdownCode.notALinkRanges(in: text)
+        let comments: [NSRange] = MarkdownCode.commentRanges(in: text)
         var found: [[UInt16]] = []
         var foundInCode: [Bool] = []
         var foundHidden: [Bool] = []
+        var foundShown: [Bool] = []
         var line: [UInt16] = []
+        var lineIsShown: Bool = false
         var lineStart: Int = 0
         var position: Int = 0
         for unit in text.utf16 {
             position += 1
             if unit != CurriculumConnectionPage.lineFeed {
                 line.append(unit)
+                if !lineIsShown && !CurriculumConnectionPage.isWhitespace(unit) {
+                    lineIsShown = !MarkdownCode.contains(position - 1, in: comments)
+                }
                 continue
             }
             found.append(line)
             foundInCode.append(MarkdownCode.contains(lineStart, in: code))
             foundHidden.append(MarkdownCode.contains(lineStart, in: codeAndComments))
+            foundShown.append(lineIsShown)
             line = []
+            lineIsShown = false
             lineStart = position
         }
         found.append(line)
         foundInCode.append(MarkdownCode.contains(lineStart, in: code))
         foundHidden.append(MarkdownCode.contains(lineStart, in: codeAndComments))
+        foundShown.append(lineIsShown)
         lines = found
         isInCode = foundInCode
         isHidden = foundHidden
+        isShown = foundShown
     }
 
     // MARK: - Functions: the two forms
 
     /// The page with every connection that is listed in full folded into a
     /// box. What stands under the heading goes inside, in its place; the
-    /// empty lines at the end of it stay outside.
+    /// empty lines at the end of it stay outside. The mark that listing in
+    /// full put at the end of it is taken out.
     func foldedIntoABox() -> String {
         var result: [[UInt16]] = []
         var index: Int = 0
@@ -92,8 +120,9 @@ nonisolated struct CurriculumConnectionPage {
             if standsUnderAQuote(result) {
                 result.append([CurriculumConnectionPage.space] + lineEnd)
             }
-            result.append(CurriculumConnectionPage.boxTitle + line.dropFirst(CurriculumConnectionPage.heading.count))
+            result.append(CurriculumConnectionPage.boxOpening + wordsOfTheHeading(line))
             let end: Int = endOfWhatStandsUnderTheHeading(at: index)
+            let after: Int = holdsTheMark(at: end, ofTheHeadingAt: index) ? end + 1 : end
             index += 1
             if index < end && !isEmpty(lines[index]) {
                 result.append([CurriculumConnectionPage.greaterThan, CurriculumConnectionPage.space] + lineEnd)
@@ -107,28 +136,35 @@ nonisolated struct CurriculumConnectionPage {
                 }
                 index += 1
             }
+            index = after
         }
         return text(of: result)
     }
 
     /// The page with every connection that is folded into a box listed in
-    /// full: folding's own steps, taken back.
+    /// full: folding's own steps, taken back. Where the teacher's own words
+    /// stand under the box, the end marker is written between them and the
+    /// connection.
     func listedInFull() -> String {
         var result: [[UInt16]] = []
         var index: Int = 0
         while index < lines.count {
             let line: [UInt16] = lines[index]
-            if !isTheTitleOfABox(index) {
+            guard let opening = openingOfTheBox(at: index) else {
                 result.append(line)
                 index += 1
                 continue
+            }
+            var lineEnd: [UInt16] = []
+            if line.last == CurriculumConnectionPage.carriageReturn {
+                lineEnd = [CurriculumConnectionPage.carriageReturn]
             }
             // The line of one space that folding put above the box.
             let above: [[UInt16]] = Array(lines[0..<index])
             if let lineAbove = above.last, isOneSpace(lineAbove), standsUnderAQuote(above) {
                 result.removeLast()
             }
-            result.append(CurriculumConnectionPage.heading + line.dropFirst(CurriculumConnectionPage.boxTitle.count))
+            result.append(CurriculumConnectionPage.headingOpening + line.dropFirst(opening))
             let end: Int = endOfTheBox(at: index)
             index += 1
             // The line that folding put under the title.
@@ -145,6 +181,9 @@ nonisolated struct CurriculumConnectionPage {
                 }
                 index += 1
             }
+            if needsTheMark(from: end) {
+                result.append(CurriculumConnectionPage.endMarker + lineEnd)
+            }
         }
         return text(of: result)
     }
@@ -152,11 +191,42 @@ nonisolated struct CurriculumConnectionPage {
     // MARK: - Functions: where a connection begins and ends
 
     private func isAHeadingOfAConnection(_ index: Int) -> Bool {
-        return !isHidden[index] && opens(lines[index], with: CurriculumConnectionPage.heading)
+        let line: [UInt16] = lines[index]
+        return !isHidden[index] && line.starts(with: CurriculumConnectionPage.headingOpening)
+            && CurriculumConnectionForm.namesAConnection(String(decoding: wordsOfTheHeading(line), as: UTF16.self))
+    }
+
+    /// Everything after `## `, as typed.
+    private func wordsOfTheHeading(_ line: [UInt16]) -> [UInt16] {
+        return Array(line.dropFirst(CurriculumConnectionPage.headingOpening.count))
+    }
+
+    /// How much of the line stands before the words of the box whose title
+    /// it is, or nil when it is the title of no connection's box.
+    private func openingOfTheBox(at index: Int) -> Int? {
+        if isHidden[index] {
+            return nil
+        }
+        let line: [UInt16] = lines[index]
+        for opening in CurriculumConnectionPage.boxOpenings {
+            let length: Int = opening.utf16.count
+            let opensTheLine: String = String(decoding: line.prefix(length), as: UTF16.self)
+            if opensTheLine.lowercased() == opening {
+                let words: String = String(decoding: line.dropFirst(length), as: UTF16.self)
+                return CurriculumConnectionForm.namesAConnection(words) ? length : nil
+            }
+        }
+        return nil
     }
 
     private func isTheTitleOfABox(_ index: Int) -> Bool {
-        return !isHidden[index] && opens(lines[index], with: CurriculumConnectionPage.boxTitle)
+        return openingOfTheBox(at: index) != nil
+    }
+
+    /// Whether the line is this marker alone. A marker is itself a comment,
+    /// so only code hides one.
+    private func isMarker(_ marker: [UInt16], at index: Int) -> Bool {
+        return !isInCode[index] && withoutSpacesAround(lines[index]) == marker
     }
 
     /// Just past the last line under the heading that is not empty.
@@ -183,12 +253,11 @@ nonisolated struct CurriculumConnectionPage {
 
     /// A curriculum marker, a heading of the connection's own level or
     /// higher, or another connection's box. A smaller heading does not end
-    /// one (`connectionForms.owed`, aSmallerHeading).
+    /// one: it goes into the box with what is under it (ruling 234.5).
     private func endsAConnection(_ index: Int) -> Bool {
-        let bare: [UInt16] = withoutSpacesAround(lines[index])
-        if bare == CurriculumConnectionPage.startMarker || bare == CurriculumConnectionPage.endMarker {
-            // A marker is itself a comment, so only code hides one.
-            return !isInCode[index]
+        if isMarker(CurriculumConnectionPage.startMarker, at: index)
+            || isMarker(CurriculumConnectionPage.endMarker, at: index) {
+            return true
         }
         if isTheTitleOfABox(index) {
             return true
@@ -232,18 +301,64 @@ nonisolated struct CurriculumConnectionPage {
         return index >= 0 && linesAbove[index].first == CurriculumConnectionPage.greaterThan
     }
 
-    // MARK: - Functions: one line
+    // MARK: - Functions: the mark at a connection's end (`rewrite.theMark`)
 
-    /// Whether the line is `opening`, whatever spaces and carriage return
-    /// end it.
-    private func opens(_ line: [UInt16], with opening: [UInt16]) -> Bool {
-        return line.starts(with: opening) && isEmpty(Array(line.dropFirst(opening.count)))
+    /// Whether the teacher's own words follow a connection that ends at
+    /// `place`: an empty line, then something the website shows, with no end
+    /// marker where that ends.
+    private func needsTheMark(from place: Int) -> Bool {
+        if place >= lines.count || !isEmpty(lines[place]) {
+            return false
+        }
+        var index: Int = place
+        var showsSomething: Bool = false
+        while index < lines.count && !endsAConnection(index) {
+            if isShown[index] {
+                showsSomething = true
+            }
+            index += 1
+        }
+        if index < lines.count && isMarker(CurriculumConnectionPage.endMarker, at: index) {
+            return false
+        }
+        return showsSomething
     }
+
+    /// Whether the line at `place` is the mark listing in full writes there,
+    /// and would write again: no other end marker is ever taken out.
+    private func holdsTheMark(at place: Int, ofTheHeadingAt headingIndex: Int) -> Bool {
+        if place >= lines.count {
+            return false
+        }
+        var mark: [UInt16] = CurriculumConnectionPage.endMarker
+        if lines[headingIndex].last == CurriculumConnectionPage.carriageReturn {
+            mark.append(CurriculumConnectionPage.carriageReturn)
+        }
+        return lines[place] == mark && isMarker(CurriculumConnectionPage.endMarker, at: place)
+            && !isBetweenMarkers(headingIndex) && needsTheMark(from: place + 1)
+    }
+
+    /// Whether a start marker above the line is still open.
+    private func isBetweenMarkers(_ index: Int) -> Bool {
+        var above: Int = index - 1
+        while above >= 0 {
+            if isMarker(CurriculumConnectionPage.endMarker, at: above) {
+                return false
+            }
+            if isMarker(CurriculumConnectionPage.startMarker, at: above) {
+                return true
+            }
+            above -= 1
+        }
+        return false
+    }
+
+    // MARK: - Functions: one line
 
     /// Whether the line holds nothing but spaces.
     private func isEmpty(_ line: [UInt16]) -> Bool {
         for unit in line {
-            if !isWhitespace(unit) {
+            if !CurriculumConnectionPage.isWhitespace(unit) {
                 return false
             }
         }
@@ -263,17 +378,17 @@ nonisolated struct CurriculumConnectionPage {
 
     private func withoutSpacesAround(_ line: [UInt16]) -> [UInt16] {
         var bare: [UInt16] = line
-        while let last = bare.last, isWhitespace(last) {
+        while let last = bare.last, CurriculumConnectionPage.isWhitespace(last) {
             bare.removeLast()
         }
-        while let first = bare.first, isWhitespace(first) {
+        while let first = bare.first, CurriculumConnectionPage.isWhitespace(first) {
             bare.removeFirst()
         }
         return bare
     }
 
     /// Unicode's own white space, all of which is one code unit.
-    private func isWhitespace(_ unit: UInt16) -> Bool {
+    private static func isWhitespace(_ unit: UInt16) -> Bool {
         guard let scalar = Unicode.Scalar(unit) else {
             return false
         }
