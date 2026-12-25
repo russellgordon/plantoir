@@ -13,6 +13,7 @@ import course_names
 import machine_line
 import markdown_code
 import page_visibility
+import pages_as_they_came
 import toolchain_paths
 import re
 import sys
@@ -1618,6 +1619,12 @@ def _copy_example_course(src: Path, dest: Path, dest_code: str,
         except Exception as e:
             print(f"⚠️ Could not update course_config.json with the new code: {e}")
 
+    # Every page of it is as Plantoir wrote it (#1194).
+    record = pages_as_they_came.Record(dest)
+    for page in dest.rglob("*"):
+        record.wrote(page)
+    record.save()
+
     print(f"✅ Example Course installed to: {shown_dest}")
     return True
 
@@ -2500,7 +2507,8 @@ def install_payload_file(source: Path, destination: Path, now_str: str,
                          weekday_step: int = DEFAULT_CLASS_WEEKDAY_STEP,
                          start_school_day: int = 1,
                          unit_word: str = class_pages.DEFAULT_UNIT_WORD,
-                         expectation_renames: dict | None = None) -> bool:
+                         expectation_renames: dict | None = None,
+                         record: pages_as_they_came.Record | None = None) -> bool:
     """
     One file from payload to course. Markdown is adjusted on the way
     through; everything else is copied as-is. Existing files are never
@@ -2511,6 +2519,9 @@ def install_payload_file(source: Path, destination: Path, now_str: str,
     poured, so nothing needs renaming afterwards. Changing the word once the
     course is in use is Plantoir's Course Settings → Rename…, which renames
     the class pages and follows the links; it is not this launcher's job.
+
+    `record` notes the page as it was WRITTEN, after every change above
+    (#1194): the copy Plantoir ships is not what the course is given.
     """
     if destination.exists():
         return False
@@ -2544,6 +2555,8 @@ def install_payload_file(source: Path, destination: Path, now_str: str,
         text = per_section_frontmatter(text, shared_sections)
     with open(destination, "w", encoding="utf-8") as handle:
         handle.write(text)
+    if record is not None:
+        record.wrote(destination)
     return True
 
 
@@ -2556,7 +2569,8 @@ def install_example_content(course_path: Path, payload_dir: Path, manifest: dict
                             course_code: str | None = None,
                             course_name: str | None = None,
                             unit_word: str = class_pages.DEFAULT_UNIT_WORD,
-                            expectation_renames: dict | None = None) -> int:
+                            expectation_renames: dict | None = None,
+                            record: pages_as_they_came.Record | None = None) -> int:
     """
     Pour the payload into the course. Only top-level items the teacher kept
     in the structure lists are installed; the curriculum folder also needs
@@ -2607,7 +2621,8 @@ def install_example_content(course_path: Path, payload_dir: Path, manifest: dict
                                         course_code=course_code,
                                         course_name=course_name,
                                         unit_word=unit_word,
-                                        expectation_renames=expectation_renames):
+                                        expectation_renames=expectation_renames,
+                                        record=record):
                     written += 1
 
     per_section_root = payload_dir / "per_section"
@@ -2634,7 +2649,8 @@ def install_example_content(course_path: Path, payload_dir: Path, manifest: dict
                                             weekday_step=weekday_step,
                                             start_school_day=start_school_day,
                                             unit_word=unit_word,
-                                            expectation_renames=expectation_renames):
+                                            expectation_renames=expectation_renames,
+                                            record=record):
                         written += 1
 
     return written
@@ -2646,7 +2662,8 @@ def install_curriculum_from_payload(course_path: Path, payload_dir: Path,
                                     reference=None,
                                     course_code: str | None = None,
                                     course_name: str | None = None,
-                                    unit_word: str = class_pages.DEFAULT_UNIT_WORD) -> int:
+                                    unit_word: str = class_pages.DEFAULT_UNIT_WORD,
+                                    record: pages_as_they_came.Record | None = None) -> int:
     """
     Pour ONLY the curriculum pages of a payload into a course that is
     starting from its subject's skeleton instead. Returns the number of
@@ -2712,7 +2729,8 @@ def install_curriculum_from_payload(course_path: Path, payload_dir: Path,
                                 shared_sections=section_numbers,
                                 course_code=course_code,
                                 course_name=course_name,
-                                unit_word=unit_word):
+                                unit_word=unit_word,
+                                record=record):
             written += 1
     return written
 
@@ -2891,7 +2909,8 @@ class ClubStart:
             "1. \n"
         )
 
-    def write_first_page(self, section_path: Path, now_str: str) -> None:
+    def write_first_page(self, section_path: Path, now_str: str,
+                         record: pages_as_they_came.Record | None = None) -> None:
         """
         The first page, for a section being MADE — never on a re-run.
 
@@ -2912,6 +2931,8 @@ class ClubStart:
             return
         with open(page, "w", encoding="utf-8") as f:
             f.write(self.first_page_text(now_str))
+        if record is not None:
+            record.wrote(page)
 
 
 # Where a course made here deploys, unless its saved file says otherwise.
@@ -3683,6 +3704,10 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         print(f"\n📘 This course calls its units “{chosen_unit_word}”, so its class pages "
               f"will be named “{chosen_unit_word} 1, Day 1” and so on.")
 
+    # Every page written from here on is noted as it was written, so an app
+    # can tell later whether the teacher has changed it (#1194).
+    record = pages_as_they_came.Record(course_path)
+
     # ---------- Install example content (before scaffolding) ----------------
     # The payload lands first so the scaffold below, which only writes files
     # that do not exist yet, fills in around it rather than over it.
@@ -3696,7 +3721,8 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 reference=now_dt,
                 course_code=course_code,
                 course_name=shown_course_name,
-                unit_word=chosen_unit_word
+                unit_word=chosen_unit_word,
+                record=record
             )
             if files_written > 0:
                 print(f"\n📖 Example content installed: {files_written} pages.")
@@ -3730,7 +3756,8 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                     reference=now_dt,
                     course_code=course_code,
                     course_name=shown_course_name,
-                    unit_word=chosen_unit_word
+                    unit_word=chosen_unit_word,
+                    record=record
                 )
                 if files_written > 0:
                     curriculum_came_from_the_payload = True
@@ -3776,12 +3803,17 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 course_code=course_code,
                 course_name=shown_course_name,
                 unit_word=chosen_unit_word,
-                expectation_renames=expectation_renames
+                expectation_renames=expectation_renames,
+                record=record
             )
             if files_written > 0:
                 print(f"\n🧱 Starting pages added: {files_written}.")
         except Exception as e:
             print(f"⚠️ Could not add the starting pages: {e}")
+
+    # Kept now as well as at the end: a run stopped below would leave these
+    # pages in the course, and the next run would pass them over unnoted.
+    record.save()
 
     # ---------- Create shared structure (with createdSectionN + publishForSectionN) ----------
     for folder in shared_folders:
@@ -3797,6 +3829,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                     f.write(f"publishForSection{sec}: true\n")
                 f.write("---\n")
                 f.write(f"This is the **{folder}** folder. Add Markdown files to this folder to build out your site. Optionally, you can remove this `index.md` file and Quartz will then show only a listing of files that exist in this folder instead.\n")
+            record.wrote(index_md_path)
     
     for file in shared_files:
         file_path = course_path / file
@@ -3809,6 +3842,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                     f.write(f"publishForSection{sec}: true\n")
                 f.write("---\n")
                 f.write(f"This is the shared file **{file}**.\n")
+            record.wrote(file_path)
     
     # ---------- Create per-section structure (with created + publish) ----------
     # Determine grade level from 4th character of course code
@@ -3841,7 +3875,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         # Before the front page, which is how it tells a section being made
         # from one set up before — see `ClubStart.write_first_page`.
         if club_start is not None:
-            club_start.write_first_page(section_path, now_str)
+            club_start.write_first_page(section_path, now_str, record=record)
     
         index_md_path = section_path / "index.md"
         if not index_md_path.exists():
@@ -3868,6 +3902,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 f.write("---\n")
                 if club_start is not None:
                     f.write(club_start.front_page_body())
+            record.wrote(index_md_path)
 
         for folder in DEFAULT_PER_SECTION_FOLDERS if not DEFAULT_PER_SECTION_FOLDERS else []:
             # (kept for compatibility; actual per_section_folders handled below)
@@ -3885,6 +3920,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                     f.write("publish: true\n")
                     f.write("---\n")
                     f.write(f"This is the **{folder}** folder. Add Markdown files to this folder to build out your site.\n")
+                record.wrote(index_md)
 
         for file in per_section_files:
             file_path = section_path / file
@@ -3900,6 +3936,9 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                         f.write(f"This is the per-section file **{file}**. It is marked `publish: false`, so it stays out of the built site — a private place for your own notes.\n")
                     else:
                         f.write(f"This is the per-section file **{file}**.\n")
+                record.wrote(file_path)
+
+    record.save()
 
     # ---------- Patch Quartz Explorer (idempotent) -----------------------------
     # This patches the working folder's own Quartz copy, never the course, so

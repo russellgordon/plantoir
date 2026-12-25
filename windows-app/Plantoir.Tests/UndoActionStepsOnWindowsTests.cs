@@ -67,7 +67,18 @@ internal static class WindowsActionsOnTheMacFixture
                 "the rollover is Windows' re-date under its own key (#949 S7b1), so it writes down the timetable as the re-date does, in the same step"),
             ["rollOverOntoANewWebsite"] = ("courses/ICS3U/.internal/timetable/section1.json", UndoOp.WriteFile,
                 "the rollover is Windows' re-date under its own key (#949 S7b1), so it writes down the timetable as the re-date does, in the same step as its website records (#949 S7b2a)"),
+            ["addSection"] = ("courses/ICS3U/.internal/pages-as-they-came.json", UndoOp.WriteFile,
+                "the pages the new section gets from Plantoir's own templates are added to the course's record of pages as they came (#1194). The mac adds them too once its half is in: when its recording names this file, this row goes"),
         };
+
+    /// <summary>The one file more: the dates a re-date used, under Windows' own source, or the digests of the pages a new section was given.</summary>
+    internal static void TheOwnFileHoldsWhatTheActionWroteDown(string where, string path, byte[] bytes)
+    {
+        if (path.EndsWith("pages-as-they-came.json", StringComparison.Ordinal))
+            Assert.True(Plantoir.Core.Models.PagesAsTheyCame.DigestsIn(bytes).Count > 0, $"{where}: {path} holds no digest");
+        else
+            Assert.StartsWith("block ", (string?)JsonNode.Parse(bytes)!["source"]);
+    }
 
     /// <summary>
     /// A converted step whose file is JSON Windows writes in its own way,
@@ -1777,8 +1788,9 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             // carries no edit (opKinds.wholeOps' order), else before the
             // first recompute.
             int firstMove = recordedKinds.IndexOf(UndoOp.Move);
+            int firstTree = recordedKinds.IndexOf(UndoOp.CreateTree);
             int firstRecompute = recordedKinds.IndexOf(UndoOp.Recompute);
-            int at = firstMove >= 0 ? firstMove : firstRecompute < 0 ? recordedKinds.Count : firstRecompute;
+            int at = firstMove >= 0 ? firstMove : firstTree >= 0 ? firstTree : firstRecompute < 0 ? recordedKinds.Count : firstRecompute;
             recordedKinds.Insert(at, ownFile.Op);
         }
         Assert.True(recordedKinds.SequenceEqual(kinds), $"{name}: ops {string.Join(",", kinds)}");
@@ -1860,9 +1872,9 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         {
             // The one file more holds what the action wrote down: the
             // section's dates the re-date used, under Windows' own source.
-            JsonNode written = JsonNode.Parse(File.ReadAllBytes(UndoDoor.FullPath(Folder, ownFile.Path)))!;
-            Assert.Equal(1, (int)written["section"]!);
-            Assert.StartsWith("block ", (string?)written["source"]);
+            byte[] bytes = File.ReadAllBytes(UndoDoor.FullPath(Folder, ownFile.Path));
+            WindowsActionsOnTheMacFixture.TheOwnFileHoldsWhatTheActionWroteDown(name, ownFile.Path, bytes);
+            if (name != "addSection") Assert.Equal(1, (int)JsonNode.Parse(bytes)!["section"]!);
         }
     }
 }

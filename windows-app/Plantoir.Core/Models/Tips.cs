@@ -11,6 +11,8 @@ public enum TipAudience
     Earlier,
     /// <summary>Opens in the same place when the tip before it goes (<see cref="TipRules.ToFollow"/>), never by itself.</summary>
     AfterTheFirst,
+    /// <summary>Every teacher, new or not, of a course whose code gives it (<see cref="SubjectTips"/>, #1194). It does not retire.</summary>
+    Subject,
 }
 
 /// <summary>How a tip that was showing went (<c>tips.whenATipIsShowing</c>).</summary>
@@ -30,9 +32,12 @@ public enum TipWentBy
 /// One tip and its words, exactly the contract's. A tip with a button opens
 /// either a page of Help (<see cref="ButtonOpensHelpPage"/>) or Settings, at
 /// the pane that holds the switch (<see cref="ButtonOpensSettings"/>).
+/// <see cref="WaitsFor"/> names the issue whose feature is not finished: until
+/// then the tip never comes.
 /// </summary>
 public sealed record Tip(string Id, TipAudience Audience, string Title, string Text,
-                         string? Button = null, string? ButtonOpensHelpPage = null, bool ButtonOpensSettings = false)
+                         string? Button = null, string? ButtonOpensHelpPage = null, bool ButtonOpensSettings = false,
+                         string? WaitsFor = null)
 {
     /// <summary>The title and the text as one, for Narrator, which WinUI has read a tip's name and nothing else.</summary>
     public string Spoken => Title + (Title.EndsWith('?') ? " " : ". ") + Text;
@@ -61,7 +66,17 @@ public sealed record TipsKept
 
     /// <summary>When a tip was last shown, UTC; null when none has been.</summary>
     public DateTime? LastShownAtUtc { get; init; }
+
+    /// <summary>
+    /// When counting began, UTC: the first launch with tips, then the last Show
+    /// Tips Again. A page changed since counts as use (<see cref="PageUses"/>);
+    /// null before a launch has settled it.
+    /// </summary>
+    public DateTime? CountingBeganAtUtc { get; init; }
 }
+
+/// <summary>What a window asking for a tip has now: the ids of the tips whose place is on screen and can be used, and the working folder it has open.</summary>
+public sealed record TipsWindowNow(IReadOnlyCollection<string> PlacesReady, string? WorkingFolder);
 
 /// <summary>
 /// Which tip shows now, to whom, and their words (#851): plain functions over
@@ -76,7 +91,7 @@ public static class TipRules
     /// <summary>A day between tips, in hours.</summary>
     public const int HoursBetweenTips = 24;
 
-    /// <summary>Every tip, in the contract's order: when several could show, the first does.</summary>
+    /// <summary>The general tips, in the contract's order: when several could show, the first does. The subject tips are <see cref="SubjectTips.All"/>.</summary>
     public static readonly IReadOnlyList<Tip> All =
     [
         new("newToPlantoir", TipAudience.New,
@@ -131,14 +146,45 @@ public static class TipRules
     public static bool IsHeld(bool hasStateDirectory, bool isForPictures, IReadOnlyCollection<string> arguments) =>
         (hasStateDirectory || isForPictures) && !arguments.Contains(ShowTipsArgument);
 
-    /// <summary>The tip to show now; null for none (<c>tips.cases</c>).</summary>
+    /// <summary>
+    /// The tip to show now; null for none (<c>tips.cases</c>,
+    /// <c>tips.subjectTips.cases</c>): a subject tip only when no general one
+    /// could show.
+    /// </summary>
     public static Tip? ToShow(TipFacts facts)
     {
         if (facts.HoursSinceLastTip is { } hours && hours < HoursBetweenTips) return null;
-        if (AudienceOf(facts) is not { } audience) return null;
-        return All.FirstOrDefault(one => one.Audience == audience && !facts.Seen.Contains(one.Id)
-                                         && !facts.Used.Contains(one.Id) && facts.PlacesReady.Contains(one.Id));
+        return GeneralToShow(facts) ?? SubjectToShow(facts);
     }
+
+    private static Tip? GeneralToShow(TipFacts facts)
+    {
+        if (AudienceOf(facts) is not { } audience) return null;
+        return FirstDue(All.Where(one => one.Audience == audience), facts);
+    }
+
+    /// <summary>
+    /// A subject tip asks no release, since it does not retire. A new teacher's
+    /// waits until the quick start tip was seen or the quick start opened, so
+    /// it comes on a later day.
+    /// </summary>
+    private static Tip? SubjectToShow(TipFacts facts)
+    {
+        if (!TipsCanCome(facts)) return null;
+        if (AudienceOf(facts) == TipAudience.New && FirstTipIsStillToCome(facts)) return null;
+        return FirstDue(SubjectTips.All, facts);
+    }
+
+    private static bool FirstTipIsStillToCome(TipFacts facts) =>
+        All.Any(one => one.Audience == TipAudience.New && !facts.Seen.Contains(one.Id) && !facts.Used.Contains(one.Id));
+
+    /// <summary>The first of <paramref name="tips"/> not seen, its feature not used, and its place ready.</summary>
+    private static Tip? FirstDue(IEnumerable<Tip> tips, TipFacts facts) =>
+        tips.FirstOrDefault(one => !facts.Seen.Contains(one.Id) && !facts.Used.Contains(one.Id)
+                                   && facts.PlacesReady.Contains(one.Id));
+
+    /// <summary>Whether any tip at all can come: tips are on, and this run shows them.</summary>
+    private static bool TipsCanCome(TipFacts facts) => facts.TipsAreOn && !facts.HeldForThisRun;
 
     /// <summary>
     /// The tip that opens where one has just gone, the same day; null for none
@@ -152,10 +198,10 @@ public static class TipRules
         return All.FirstOrDefault(one => one.Audience == TipAudience.AfterTheFirst && !facts.Seen.Contains(one.Id));
     }
 
-    /// <summary>Whose tips can come at all: a new teacher's, or an earlier one's while they are new; null for nobody's.</summary>
+    /// <summary>Whose general tips can come: a new teacher's, or an earlier one's while they are new; null for nobody's.</summary>
     private static TipAudience? AudienceOf(TipFacts facts)
     {
-        if (!facts.TipsAreOn || facts.HeldForThisRun) return null;
+        if (!TipsCanCome(facts)) return null;
         if (FeatureRelease(facts.FirstRelease) is not { } first || FeatureRelease(facts.RunningRelease) is not { } running) return null;
         if (first == running) return TipAudience.New;
         // Only what is new retires, so only these look at the release.
@@ -207,7 +253,7 @@ public static class TipTrail
 /// </summary>
 /// <remarks>
 /// At most one tip is showing, in one window. It COMES only when
-/// <see cref="ShowWhatIsDue"/> decides it, or straight after the one before it
+/// <see cref="ShowWhatIsDueAsync"/> decides it, or straight after the one before it
 /// (<see cref="TipRules.ToFollow"/>), and STAYS until it is closed, its feature
 /// is used, its place goes, tips are turned off or Show Tips Again is chosen.
 /// So whoever draws tips draws exactly what <see cref="ShowingIn"/> answers and
@@ -220,7 +266,11 @@ public sealed class TipsModel
     private readonly string _runningRelease;
     private readonly bool _heldForThisRun;
     private readonly Func<DateTime> _utcNow;
+    private readonly Func<PagesToRead, bool> _isUsedInPages;
     private readonly ListenersOnTheirThreads<Action> _changed = new();
+
+    /// <summary>One reading of the pages at a time, whichever window asked. Never waited for under <see cref="_gate"/>.</summary>
+    private readonly SemaphoreSlim _oneReading = new(1, 1);
 
     /// <summary>The tip on the screen now; null for none; under <see cref="_gate"/>.</summary>
     private Tip? _showing;
@@ -232,8 +282,11 @@ public sealed class TipsModel
     /// <param name="runningRelease">The version running now, "2.0.0".</param>
     /// <param name="heldForThisRun">Whether this run shows no tip (<see cref="TipRules.IsHeld"/>).</param>
     /// <param name="utcNow">The clock.</param>
-    public TipsModel(Func<AppSettings> settings, string runningRelease, bool heldForThisRun, Func<DateTime> utcNow)
+    /// <param name="isUsedInPages">Reads the pages, on a thread of its own; null for <see cref="PageUses.IsUsed"/>.</param>
+    public TipsModel(Func<AppSettings> settings, string runningRelease, bool heldForThisRun, Func<DateTime> utcNow,
+                     Func<PagesToRead, bool>? isUsedInPages = null)
     {
+        _isUsedInPages = isUsedInPages ?? PageUses.IsUsed;
         _settings = settings;
         _runningRelease = runningRelease;
         _heldForThisRun = heldForThisRun;
@@ -255,23 +308,66 @@ public sealed class TipsModel
     }
 
     /// <summary>
-    /// The tip due now, given the ids of those whose place in
-    /// <paramref name="window"/> is on screen and can be used, is showing there
-    /// from now: seen, however it goes away. Answers whether one came.
+    /// The tip due now is showing in <paramref name="window"/> from now: seen,
+    /// however it goes away. Answers whether one came. A tip about something
+    /// written on a page is looked for in the pages first, off this thread; one
+    /// found there is used, and does not come. What was read may have taken a
+    /// while, so everything is then asked again from the start.
     /// </summary>
-    public bool ShowWhatIsDue(object window, IReadOnlyCollection<string> placesReady)
+    /// <param name="now">What the window has at the moment it is asked, on the caller's thread; null when no tip can come there now.</param>
+    public async Task<bool> ShowWhatIsDueAsync(object window, Func<TipsWindowNow?> now)
     {
-        Tip? tip;
-        lock (_gate)
+        PagesToRead? notUsed = null;
+        while (now() is { } here)
         {
-            if (_showing is not null) return false;
-            tip = Facts(placesReady) is { } facts ? TipRules.ToShow(facts) : null;
-            if (tip is null) return false;
-            _window = window;
-            Show(tip);
+            Tip? tip;
+            PagesToRead? toRead;
+            lock (_gate)
+            {
+                if (_showing is not null) return false;
+                tip = Facts(here.PlacesReady) is { } facts ? TipRules.ToShow(facts) : null;
+                if (tip is null) return false;
+                toRead = PagesFor(tip, here.WorkingFolder);
+                if (toRead == notUsed) toRead = null;
+                if (toRead is null)
+                {
+                    _window = window;
+                    Show(tip);
+                }
+            }
+            if (toRead is null)
+            {
+                ActivityTrail.Note(ActivityTrail.Event.TipShown, TipTrail.Shown(tip));
+                return true;
+            }
+            if (await IsUsedInPagesAsync(toRead)) NoteUse(toRead.TipId, toRead.CountingBeganAtUtc);
+            else notUsed = toRead;
         }
-        ActivityTrail.Note(ActivityTrail.Event.TipShown, TipTrail.Shown(tip));
-        return true;
+        return false;
+    }
+
+    /// <summary>
+    /// <paramref name="window"/> came to the front again. If the tip showing
+    /// there is about something written on a page, the pages are read again: the
+    /// teacher may have been in Obsidian doing what it says, and then it goes.
+    /// </summary>
+    public async Task ReadThePagesAgainAsync(object window, string? workingFolder)
+    {
+        PagesToRead? toRead;
+        lock (_gate) toRead = _showing is { } showing && ReferenceEquals(_window, window) ? PagesFor(showing, workingFolder) : null;
+        if (toRead is not null && await IsUsedInPagesAsync(toRead)) NoteUse(toRead.TipId, toRead.CountingBeganAtUtc);
+    }
+
+    /// <summary>What is read for this tip; null for one not read from pages, and where there is nothing to read. Under <see cref="_gate"/>.</summary>
+    private PagesToRead? PagesFor(Tip tip, string? workingFolder) =>
+        PageUses.IsReadFromPages(tip.Id) && !string.IsNullOrEmpty(workingFolder) && _settings().TipsKept.CountingBeganAtUtc is { } began
+            ? new PagesToRead(tip.Id, workingFolder, began) : null;
+
+    private async Task<bool> IsUsedInPagesAsync(PagesToRead toRead)
+    {
+        await _oneReading.WaitAsync();
+        try { return await Task.Run(() => _isUsedInPages(toRead)); }
+        finally { _oneReading.Release(); }
     }
 
     /// <summary>
@@ -294,7 +390,10 @@ public sealed class TipsModel
     /// A tip's feature was used (each tip's <c>usedWhen</c>), with tips on or
     /// off; kept once. The tip about it goes if it is showing.
     /// </summary>
-    public void Used(string id)
+    public void Used(string id) => NoteUse(id, readSinceUtc: null);
+
+    /// <param name="readSinceUtc">For a use read from the pages, when counting had begun then: after a Show Tips Again meanwhile it says nothing.</param>
+    private void NoteUse(string id, DateTime? readSinceUtc)
     {
         Tip gone;
         Tip? next;
@@ -302,6 +401,7 @@ public sealed class TipsModel
         {
             AppSettings settings = _settings();
             TipsKept kept = settings.TipsKept;
+            if (readSinceUtc is not null && readSinceUtc != kept.CountingBeganAtUtc) return;
             if (!kept.Used.Contains(id))
             {
                 settings.TipsKept = kept with { Used = [.. kept.Used, id] };
@@ -369,7 +469,8 @@ public sealed class TipsModel
 
     /// <summary>
     /// Help ▸ Show Tips Again: tips are on, and what was seen, what was used and
-    /// when the last tip came are forgotten. The first release stays, so a
+    /// when the last tip came are forgotten, and counting use from the pages
+    /// begins again. The first release stays, so a
     /// teacher who used an earlier version is not taken for a new one. A
     /// Settings step only when tips were off: Undo of it turns them off again
     /// and brings nothing forgotten back.
@@ -392,7 +493,7 @@ public sealed class TipsModel
         lock (_gate)
         {
             AppSettings settings = _settings();
-            settings.TipsKept = settings.TipsKept with { Seen = [], Used = [], LastShownAtUtc = null };
+            settings.TipsKept = settings.TipsKept with { Seen = [], Used = [], LastShownAtUtc = null, CountingBeganAtUtc = _utcNow() };
             settings.Save();
             _showing = null;
             _window = null;

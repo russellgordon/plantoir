@@ -48,7 +48,7 @@ public sealed class TipsContractTests : IDisposable
 
     private static List<string> Strings(JsonNode? list) => list!.AsArray().Select(one => (string)one!).ToList();
 
-    private static Tip TipOf(string id) => TipRules.All.Single(tip => tip.Id == id);
+    private static Tip TipOf(string id) => TipRules.All.Concat(SubjectTips.All).Single(tip => tip.Id == id);
 
     private static List<Tip> TipsOf(JsonNode? ids) => Strings(ids).Select(TipOf).ToList();
 
@@ -95,8 +95,20 @@ public sealed class TipsContractTests : IDisposable
     /// <summary>The ids a window whose places these are is given now.</summary>
     private List<string> Shown(TipsModel model, params string[] placesReady)
     {
-        model.ShowWhatIsDue(_window, placesReady);
+        Comes(model, _window, placesReady);
         return Showing(model);
+    }
+
+    /// <summary>
+    /// Whether a tip comes in a window whose places these are. It has no working
+    /// folder, so there are no pages to read (<see cref="TipsReadFromPagesTests"/>
+    /// has them) and the answer is there at once.
+    /// </summary>
+    private static bool Comes(TipsModel model, object window, params string[] placesReady)
+    {
+        Task<bool> asked = model.ShowWhatIsDueAsync(window, () => new TipsWindowNow(placesReady, WorkingFolder: null));
+        Assert.True(asked.IsCompletedSuccessfully, "a tip with nothing to read waited");
+        return asked.Result;
     }
 
     /// <summary>The id of the tip showing in the window, alone; empty for none.</summary>
@@ -107,32 +119,63 @@ public sealed class TipsContractTests : IDisposable
     {
         var tips = Contract["tips"]!.AsArray();
         Assert.Equal(tips.Select(tip => (string)tip!["id"]!), TipRules.All.Select(tip => tip.Id));
-        foreach (JsonNode? row in tips)
-        {
-            Tip tip = TipOf((string)row!["id"]!);
-            string audience = tip.Audience switch
-            {
-                TipAudience.New => "new",
-                TipAudience.Earlier => "earlier",
-                _ => "afterTheFirst",
-            };
-            Assert.Equal((string?)row["audience"], audience);
-            Assert.Equal((string?)row["title"], tip.Title);
-            Assert.Equal((string?)row["text"], tip.Text);
-            Assert.Equal((string?)row["button"], tip.Button);
-            Assert.Equal((string?)row["buttonOpens"]?["helpPage"], tip.ButtonOpensHelpPage);
-            Assert.Equal(row["buttonOpens"]?["settings"] is not null, tip.ButtonOpensSettings);
-        }
+        foreach (JsonNode? row in tips) IsTheContracts(row!);
         Assert.Equal((string?)Contract["release"], TipRules.Release);
     }
 
+    /// <summary>
+    /// #1194: the eleven subject tips, their words and which of them wait for
+    /// their feature (<c>tips.subjectTips.tips</c>). MUST FAIL with a tip that
+    /// waits not marked so.
+    /// </summary>
     [Fact]
-    public void EveryCaseShowsWhatTheContractSays()
+    public void EverySubjectTipAndItsWordsAreTheContracts()
+    {
+        var tips = Contract["subjectTips"]!["tips"]!.AsArray();
+        Assert.NotEmpty(tips);
+        Assert.Equal(tips.Select(tip => (string)tip!["id"]!), SubjectTips.All.Select(tip => tip.Id));
+        foreach (JsonNode? row in tips) IsTheContracts(row!);
+    }
+
+    /// <summary>One tip of the app, held to its row.</summary>
+    private static void IsTheContracts(JsonNode row)
+    {
+        Tip tip = TipOf((string)row["id"]!);
+        string audience = tip.Audience switch
+        {
+            TipAudience.New => "new",
+            TipAudience.Earlier => "earlier",
+            TipAudience.Subject => "subject",
+            _ => "afterTheFirst",
+        };
+        Assert.Equal((string?)row["audience"], audience);
+        Assert.Equal((string?)row["title"], tip.Title);
+        Assert.Equal((string?)row["text"], tip.Text);
+        Assert.Equal((string?)row["button"], tip.Button);
+        Assert.Equal((string?)row["buttonOpens"]?["helpPage"], tip.ButtonOpensHelpPage);
+        Assert.Equal(row["buttonOpens"]?["settings"] is not null, tip.ButtonOpensSettings);
+        Assert.Equal((string?)row["waitsFor"], tip.WaitsFor);
+    }
+
+    [Fact]
+    public void EveryCaseShowsWhatTheContractSays() => ShowsWhatEachSays(Contract["cases"]!.AsArray());
+
+    /// <summary>
+    /// #1194: a subject tip comes after every general tip that could show now,
+    /// to a new teacher on a later day than the quick start tip, and at any
+    /// later release (<c>tips.subjectTips.cases</c>). MUST FAIL with one that
+    /// comes before Coverage, that comes on a new teacher's first day, or that
+    /// retires at 2.1.
+    /// </summary>
+    [Fact]
+    public void EverySubjectCaseShowsWhatTheContractSays() => ShowsWhatEachSays(Contract["subjectTips"]!["cases"]!.AsArray());
+
+    /// <summary>Each case through the model, by <c>tips.howToRunACase</c>.</summary>
+    private void ShowsWhatEachSays(JsonArray cases)
     {
         JsonObject defaults = Contract["factDefaults"]!.AsObject();
         Assert.Equal(new[] { "firstRelease", "heldForThisRun", "hoursSinceLastTip", "placesReady", "runningRelease", "seen", "tipsAreOn", "used" },
                      defaults.Select(fact => fact.Key).Order(StringComparer.Ordinal));
-        var cases = Contract["cases"]!.AsArray();
         Assert.NotEmpty(cases);
         foreach (JsonNode? one in cases)
         {
@@ -259,17 +302,27 @@ public sealed class TipsContractTests : IDisposable
     /// when the place went, and with a tip left by its feature's use.
     /// </summary>
     [Fact]
-    public async Task ATipGoesStaysOrIsFollowedAsTheContractSays()
+    public Task ATipGoesStaysOrIsFollowedAsTheContractSays() => GoesStaysOrIsFollowed(Contract["whenATipIsShowing"]!["cases"]!.AsArray());
+
+    /// <summary>
+    /// #1194: a subject tip goes, stays and is followed as any other
+    /// (<c>tips.subjectTips.showingCases</c>). MUST FAIL with nothing following
+    /// it, and with one following at a later release.
+    /// </summary>
+    [Fact]
+    public Task ASubjectTipGoesStaysOrIsFollowedAsTheContractSays() => GoesStaysOrIsFollowed(Contract["subjectTips"]!["showingCases"]!.AsArray());
+
+    /// <summary>Each case through the model, by <c>tips.whenATipIsShowing.howToRunACase</c>.</summary>
+    private async Task GoesStaysOrIsFollowed(JsonArray cases)
     {
         JsonObject defaults = Contract["factDefaults"]!.AsObject();
-        var cases = Contract["whenATipIsShowing"]!["cases"]!.AsArray();
         Assert.NotEmpty(cases);
         foreach (JsonNode? one in cases)
         {
             string name = (string)one!["name"]!;
             Tip showing = TipOf((string)one["showing"]!);
             JsonObject given = one["given"]?.AsObject() ?? new JsonObject();
-            Assert.All(given, fact => Assert.Contains(fact.Key, new[] { "seen", "firstRelease" }));
+            Assert.All(given, fact => Assert.Contains(fact.Key, new[] { "seen", "firstRelease", "runningRelease" }));
             List<string> seen = given["seen"] is { } said ? Strings(said) : [showing.Id];
 
             // The tip is brought to the screen as the app brings it: by itself, or after the one before it.
@@ -277,7 +330,7 @@ public sealed class TipsContractTests : IDisposable
             Tip? before = showing.Audience == TipAudience.AfterTheFirst ? TipOf(earlier[^1]) : null;
             var kept = new JsonArray(earlier.Where(id => id != before?.Id).Select(id => (JsonNode)id).ToArray());
             AppSettings settings = Kept(true, (string)(given["firstRelease"] ?? defaults["firstRelease"])!, kept, null);
-            TipsModel model = ModelOver(settings, (string)defaults["runningRelease"]!);
+            TipsModel model = ModelOver(settings, (string)(given["runningRelease"] ?? defaults["runningRelease"])!);
             Shown(model, before?.Id ?? showing.Id);
             if (before is not null) model.Close(before, TipWentBy.Closed);
             Assert.True(Showing(model).SequenceEqual([showing.Id]), $"{name}: the tip never came");
@@ -292,8 +345,8 @@ public sealed class TipsContractTests : IDisposable
                 case "used": model.Used(showing.Id); break;
                 case "anotherFeatureUsed": model.Used(everyPlace.First(id => id != showing.Id)); break;
                 // The model is told of neither: the window asks again, and that takes nothing away.
-                case "clickElsewhere": Assert.False(model.ShowWhatIsDue(_window, everyPlace), name); break;
-                case "greyed": Assert.False(model.ShowWhatIsDue(_window, []), name); break;
+                case "clickElsewhere": Assert.False(Comes(model, _window, everyPlace), name); break;
+                case "greyed": Assert.False(Comes(model, _window), name); break;
                 case "placeGone": model.Close(showing, TipWentBy.ItsPlaceWent); break;
                 case "turnedOff": Assert.True(await model.TurnAsync(false), name); break;
                 case "shownAgain": await model.ShowTipsAgainAsync(); break;
@@ -392,18 +445,18 @@ public sealed class TipsContractTests : IDisposable
         object otherWindow = new();
         int changes = 0;
         ListeningFromNoThread.Add(() => model.Changed += () => changes++);
-        Assert.True(model.ShowWhatIsDue(_window, ["planYourUnits"]));
+        Assert.True(Comes(model, _window, "planYourUnits"));
 
         _now = _now.AddDays(3);
-        Assert.False(model.ShowWhatIsDue(_window, ["seeWhatYourCourseCovers"]));
-        Assert.False(model.ShowWhatIsDue(otherWindow, ["findAnswersInHelp"]));
+        Assert.False(Comes(model, _window, "seeWhatYourCourseCovers"));
+        Assert.False(Comes(model, otherWindow, "findAnswersInHelp"));
         Assert.Equal("planYourUnits", Assert.Single(Showing(model)));
         Assert.Null(model.ShowingIn(otherWindow));
 
         model.Close(TipOf("planYourUnits"), TipWentBy.Closed);
         Assert.Equal(1, changes);
         Assert.Empty(Showing(model));
-        Assert.True(model.ShowWhatIsDue(otherWindow, ["findAnswersInHelp"]));
+        Assert.True(Comes(model, otherWindow, "findAnswersInHelp"));
     }
 
     /// <summary>

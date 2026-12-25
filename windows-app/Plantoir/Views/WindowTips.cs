@@ -32,6 +32,7 @@ internal sealed class WindowTips
     private readonly MainWindow _window;
     private readonly Grid _root;
     private readonly Func<IReadOnlyList<TipPlace>> _places;
+    private readonly Func<string?> _workingFolder;
     private readonly RedrawOnce _look;
     private readonly TipOnScreen<TeachingTip> _screen;
 
@@ -47,10 +48,14 @@ internal sealed class WindowTips
     private bool _isInFront;
     private bool _waitsForADialog;
 
+    /// <summary>Asking for a tip, which may read the pages; and whether there was cause to ask again meanwhile.</summary>
+    private bool _isAsking, _askAgain;
+
     // ---- Initializer -----------------------------------------------------------------
 
-    public WindowTips(MainWindow window, Grid root, Func<IReadOnlyList<TipPlace>> places)
+    public WindowTips(MainWindow window, Grid root, Func<IReadOnlyList<TipPlace>> places, Func<string?> workingFolder)
     {
+        _workingFolder = workingFolder;
         _window = window;
         _root = root;
         _places = places;
@@ -60,8 +65,11 @@ internal sealed class WindowTips
         App.Tips.Changed += LookSoon;
         window.Activated += (_, args) =>
         {
+            bool wasInFront = _isInFront;
             _isInFront = args.WindowActivationState != WindowActivationState.Deactivated;
-            if (_isInFront) LookSoon();
+            if (!_isInFront) return;
+            LookSoon();
+            if (!wasInFront) _ = App.Tips.ReadThePagesAgainAsync(window, _workingFolder());
         };
         window.Closed += (_, _) =>
         {
@@ -100,6 +108,7 @@ internal sealed class WindowTips
         IReadOnlyList<TipPlace> places = _places();
         if (App.Tips.ShowingIn(_window) is { } showing)
         {
+            _at ??= places.FirstOrDefault(place => place.Id == showing.Id);   // it came a moment ago
             TipPlace? now = _at is null ? null : places.FirstOrDefault(place => place.Id == _at.Id && ReferenceEquals(place.Control, _at.Control));
             if (now is not null && ReferenceEquals(now.Control, _onItsWay)) return;   // its Loaded looks again
             if (now is not { Stands: true }) App.Tips.Close(showing, TipWentBy.ItsPlaceWent);
@@ -107,12 +116,36 @@ internal sealed class WindowTips
         else if (_isInFront)
         {
             if (DialogGate.IsOpen(_window.Content?.XamlRoot)) _ = LookWhenTheDialogHasGone();
-            else if (App.Tips.ShowWhatIsDue(_window, places.Where(place => place.IsReady).Select(place => place.Id).ToList()))
-                _at = App.Tips.ShowingIn(_window) is { } came ? places.First(place => place.Id == came.Id) : null;
+            else _ = AskAsync();
         }
         Tip? shown = App.Tips.ShowingIn(_window);
         if (shown is null) _at = null;
         _screen.Show(shown, _at?.Control);   // one that follows another keeps its place
+    }
+
+    /// <summary>Asks for the tip due, one asking at a time, and looks once it has come.</summary>
+    private async Task AskAsync()
+    {
+        if (_isAsking)
+        {
+            _askAgain = true;
+            return;
+        }
+        _isAsking = true;
+        _askAgain = false;
+        bool came;
+        try { came = await App.Tips.ShowWhatIsDueAsync(_window, Now); }
+        finally { _isAsking = false; }
+        if (_window.IsClosed) return;
+        // A dialog that opened while the pages were read: the look waits for it to go.
+        if (came || _askAgain || DialogGate.IsOpen(_window.Content?.XamlRoot)) LookSoon();
+    }
+
+    /// <summary>What a tip coming at this moment would have: nothing unless this window is still in front with no dialog up.</summary>
+    private TipsWindowNow? Now()
+    {
+        if (_window.IsClosed || !_isInFront || DialogGate.IsOpen(_window.Content?.XamlRoot)) return null;
+        return new TipsWindowNow(_places().Where(place => place.IsReady).Select(place => place.Id).ToList(), _workingFolder());
     }
 
     private async Task LookWhenTheDialogHasGone()

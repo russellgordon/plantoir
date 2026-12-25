@@ -442,6 +442,17 @@ internal sealed class UndoActionStep
     internal void WriteNewFile(string fullPath, byte[] bytes) => PlanFrom(fullPath, null, bytes);
 
     /// <summary>
+    /// Plans a file Plantoir keeps beside the pages, from the bytes the
+    /// caller read (null: none was there). It is in the step; today's
+    /// in-memory undo, which is of pages, is not told of it.
+    /// </summary>
+    internal void WriteBesideThePages(string fullPath, byte[] bytes, byte[]? plannedFrom)
+    {
+        PlanFrom(fullPath, plannedFrom, bytes);
+        _notForToday.Add(Path.GetFullPath(fullPath));
+    }
+
+    /// <summary>
     /// Plans a JSON file's change as one <c>editJSON</c> per member (#899 W8-11;
     /// the mac's <c>JournaledStep.editJSON</c>, U4a): <paramref name="read"/>
     /// is the bytes the caller's plan was built from, read when planned and
