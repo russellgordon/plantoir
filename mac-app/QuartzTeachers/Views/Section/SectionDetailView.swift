@@ -812,6 +812,11 @@ struct SectionDetailView: View {
                 // to hidden pages, or the list opened from the menu answered
                 // them (#991).
                 reloadTheHiddenPages()
+                // A front page that could not be read when its deploy ended is
+                // looked at again (#1175).
+                if (notification.object as? NSWindow) === workspace.window, deployRun.frontPageToShow != nil {
+                    showAVerbResultIfWaiting()
+                }
             }
             // The SAVED destinations: what a deploy pressed now would use
             // (#335).

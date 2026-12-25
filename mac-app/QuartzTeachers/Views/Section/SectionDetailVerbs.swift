@@ -338,7 +338,7 @@ extension SectionDetailView {
             folderNotOpened = folder
             return
         }
-        if let behind = deployRun.frontPageToShow {
+        if let behind = frontPageStillBehindSinceTheDeploy() {
             deployRun.noteTheFrontPageShown()
             frontPageLeftAtDeploy = StoppedChange(behind)
             return
@@ -348,6 +348,26 @@ extension SectionDetailView {
         }
         pendingVerbResult = nil
         verbSheet = waiting
+    }
+
+    /// The front page left behind at Deploy, looked at again, since the hide
+    /// may have been undone meanwhile: dropped when the page no longer shows
+    /// that class in place of the right one. One that cannot be read just now
+    /// is kept, and looked at again when the window comes to the front or the
+    /// section is shown (#1175).
+    func frontPageStillBehindSinceTheDeploy() -> FrontPageStillShows? {
+        guard let behind = deployRun.frontPageToShow else {
+            return nil
+        }
+        switch SectionIndexPointer.lookAgain(at: behind, in: course) {
+        case .stillBehind:
+            return behind
+        case .noLongerBehind:
+            deployRun.dropTheFrontPage()
+            return nil
+        case .couldNotBeRead:
+            return nil
+        }
     }
 
     /// The sheet's default button, at whatever stage it is.

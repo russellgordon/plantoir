@@ -82,6 +82,17 @@ enum SectionIndexPointer {
         }
     }
 
+    /// What a second look at a front page left behind finds.
+    enum LookedAtAgain: Equatable {
+        case stillBehind
+
+        /// It shows the right class, or another one somebody chose since.
+        case noLongerBehind
+
+        /// It could not be read just now, which tells nothing either way.
+        case couldNotBeRead
+    }
+
     /// What the front page needs, worked out and not written.
     private struct WhatIsDue {
 
@@ -435,19 +446,40 @@ enum SectionIndexPointer {
         return whatIsDue(forSection: sectionNumber, in: course)?.anotherClassShown
     }
 
-    /// Nil when the front page is as it should be, or shows no class at all.
+    /// Whether the front page still shows the class `behind` names in place
+    /// of the right one. Nothing is written.
+    static func lookAgain(at behind: FrontPageStillShows, in course: Course) -> LookedAtAgain {
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: behind.sectionNumber, in: course)
+        guard let text = try? String(contentsOf: indexURL, encoding: .utf8) else {
+            return .couldNotBeRead
+        }
+        let due: WhatIsDue? = whatIsDue(forSection: behind.sectionNumber, in: course, frontPage: text)
+        guard let shown = due?.anotherClassShown, shown.lowercased() == behind.stillShows.lowercased() else {
+            return .noLongerBehind
+        }
+        return .stillBehind
+    }
+
+    /// Nil when the front page is as it should be, shows no class at all, or
+    /// cannot be read.
     private static func whatIsDue(forSection sectionNumber: Int, in course: Course) -> WhatIsDue? {
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: sectionNumber, in: course)
+        guard let before = try? String(contentsOf: indexURL, encoding: .utf8) else {
+            return nil
+        }
+        return whatIsDue(forSection: sectionNumber, in: course, frontPage: before)
+    }
+
+    /// The same, for a front page already read as `before`.
+    private static func whatIsDue(
+        forSection sectionNumber: Int, in course: Course, frontPage before: String
+    ) -> WhatIsDue? {
         let graph: AssistSectionGraph = AssistSectionGraph.read(
             forSection: sectionNumber, in: course, workspaceURL: nil
         )
         guard let newest = SectionIndexPointer.mostRecentVisibleClass(
             in: graph, naming: course.configuration.classPageNaming
         ) else {
-            return nil
-        }
-
-        let indexURL: URL = SectionIndexPointer.indexURL(forSection: sectionNumber, in: course)
-        guard let before = try? String(contentsOf: indexURL, encoding: .utf8) else {
             return nil
         }
 
@@ -466,6 +498,8 @@ enum SectionIndexPointer {
         ) else {
             return nil
         }
-        return WhatIsDue(indexURL: indexURL, before: before, result: result)
+        return WhatIsDue(
+            indexURL: SectionIndexPointer.indexURL(forSection: sectionNumber, in: course), before: before, result: result
+        )
     }
 }
