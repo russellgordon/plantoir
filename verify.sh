@@ -6882,7 +6882,9 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   ( cd "$LISTED_SITE" && exec python3 -m http.server "$LISTED_PORT" --bind 127.0.0.1 ) >/dev/null 2>&1 &
   LISTED_SERVER_PID=$!
   LISTED_SEEN=0
+  LISTED_READ=0
   while IFS=$'\t' read -r LISTED_FAULT LISTED_REASON; do
+    LISTED_READ=$((LISTED_READ + 1))
     if ! python3 browser-checks/lib/spoil_listed_connection.py apply "$SITE_PUBLIC/Printable-Listed.html" "$LISTED_SITE" "$LISTED_FAULT"; then
       fail "the listed Curriculum connection's fault '$LISTED_FAULT' found nothing to break (browser-checks/lib/spoil_listed_connection.py, #1070)"
     elif run_check node browser-checks/print_handout.mjs --only-listed "$PRINT_CHROME" "http://127.0.0.1:$LISTED_PORT/Printable-Listed.html" </dev/null >/tmp/verify_listed_fault.log 2>&1; then
@@ -6899,6 +6901,8 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   rm -rf "$LISTED_SITE"
   if [[ "$LISTED_SEEN" -eq 4 ]]; then
     pass "the print check sees each of 4 faults of a listed Curriculum connection for its own reason: either end mark gone, the connection printed, the handout refused (browser-checks/print_handout.mjs --only-listed, #1070)"
+  elif [[ "$LISTED_READ" -ne 4 ]]; then
+    fail "the listed Curriculum connection's faults were not all tried: $LISTED_READ of 4 were listed (browser-checks/lib/spoil_listed_connection.py, #1070)"
   fi
   # #501: ⌘P on a long page that is NOT printable, read back by its ink.
   if run_check node browser-checks/print_plain_page.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Plain-Long-Page.html" \

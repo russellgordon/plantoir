@@ -22,7 +22,7 @@ REASONS = {
     "first mark gone": "his sentence and smaller heading after a connection's end mark are not printed",
     "second mark gone": "his list straight under a connection's end mark is not printed",
     "heading not known": "a Curriculum connection listed in full is printed",
-    "handout refused": "nothing was printed",
+    "handout refused": "nothing was printed - the page said",
 }
 
 
