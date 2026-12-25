@@ -343,6 +343,44 @@ public sealed class SectionVerbs : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Try Again on a front page that could not follow a publish or a hide
+    /// (#1175, the mac's <c>SectionVerbs.tryTheFrontPageAgain</c>), with the
+    /// section held as <see cref="Perform"/> holds it. Nothing but the front
+    /// page is written, and no server is needed. Null once it is right.
+    /// </summary>
+    /// <param name="item">Where the item that published or hid the pages is in the menus.</param>
+    public async Task<FrontPageStillShows?> TryTheFrontPageAgain(FrontPageStillShows behind, string item)
+    {
+        await _oneAtATime.WaitAsync();
+        Interlocked.Increment(ref _running);
+        Changed?.Invoke();
+        IDisposable claim = SectionMenuActivity.Begin(_folder, behind.CourseCode, behind.Section);
+        try
+        {
+            var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
+            var (stillBehind, written) = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
+            if (written) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
+            NoteRan(item, written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
+            return stillBehind;
+        }
+        finally
+        {
+            claim.Dispose();
+            Interlocked.Decrement(ref _running);
+            _oneAtATime.Release();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Writing the front page runs no launcher.</summary>
+    private sealed class NoLauncher : ILauncherRunner
+    {
+        public Task<LaunchOutcome> Run(string launcher, IReadOnlyList<string> arguments, string workingFolder,
+                                       IProgress<string>? progress, CancellationToken cancellation) =>
+            throw new InvalidOperationException("Writing a front page runs no launcher.");
+    }
+
     private int? _changesToUndo;
 
     /// <summary>Hands the server's progress lines to the caller of one <see cref="Perform"/>, as well as to the runner's own.</summary>

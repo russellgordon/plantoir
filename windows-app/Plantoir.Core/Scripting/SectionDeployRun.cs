@@ -79,6 +79,22 @@ public sealed class SectionDeployRun : INotifyPropertyChanged
         set { if (_isAsking == value) return; _isAsking = value; Notify(nameof(IsAsking)); }
     }
 
+    /// <summary>
+    /// The front page that could not follow the classes hidden for this deploy
+    /// (#1175): said once, when the deploy has ended, however it ended. On the
+    /// run, not the view, which goes when the teacher clicks another section.
+    /// </summary>
+    public FrontPageStillShows? FrontPageLeftBehind { get; set; }
+
+    /// <summary>The front page to say now, handed over once; null while a deploy or its question is under way.</summary>
+    public FrontPageStillShows? TakeTheFrontPageLeftBehind()
+    {
+        if (IsUnderWayHere || IsAsking) return null;
+        FrontPageStillShows? behind = FrontPageLeftBehind;
+        FrontPageLeftBehind = null;
+        return behind;
+    }
+
     /// <summary>The working folder this deploy's work belongs to, noted once its preview stop is over; what Cancel aims at.</summary>
     public string? Folder { get; set; }
 

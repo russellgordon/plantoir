@@ -1542,7 +1542,7 @@ public sealed partial class AssistWorkspace
 
         string indexPath = SectionIndex.PathFor(course, section);
         string indexText;
-        try { indexText = ReadPlanned(indexPath); }
+        try { indexText = ReadTheFrontPage(indexPath); }
         catch { return null; }
 
         var pointer = PointerFor(course, section, newest);
@@ -2195,11 +2195,16 @@ public sealed partial class AssistWorkspace
             $"{(plan.Hiding ? "unpublished" : "published")} " +
             $"{Humanize((labelled.Count > 0 ? labelled : plan.Named.ToList()).Select(p => "“" + p.Title + "”"))} " +
             $"in {course.Code} Section {section}");
+        recording.IsAbout(course.Code, section);
 
         var changed = new List<string>();
         // The pages the teacher named, for the answer that counts them (ruling 223.13).
         var named = new HashSet<string>(plan.Named.Select(p => p.RelativePath), StringComparer.OrdinalIgnoreCase);
         int namedPagesChanged = 0;
+        // How the front page followed, on every answer below (#1175).
+        FrontPageStillShows? behind = null;
+        string? frontPageShows = null;
+        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows };
         var declined = plan.CannotBeAddedTo.Select(p => p.DisplayTitle).ToList();
         // ONE step for the whole action, made once through the door (#899
         // W7a): every page planned first, nothing written until the step is
@@ -2263,6 +2268,9 @@ public sealed partial class AssistWorkspace
             bool makesAStep = step.ChangesAnything;
             MakeTheUndoStep(step, tryingAgain: true);
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
+            // Said of pages that were moved, never of a call that moved none.
+            (behind, frontPageShows) = TheFrontPageAfterTheStep(
+                changed.Count == 0 ? null : new FrontPageStillShows.After(plan.Hiding, IsSeveral: changed.Count != 1), course, section);
             if (changed.Count > 0)
                 progress?.Report($"Changed {changed.Count} page{(changed.Count == 1 ? "" : "s")}.");
             NoteSettingsLeftAsTheyWere(act, declined.Count, course.Code, section);
@@ -2317,8 +2325,8 @@ public sealed partial class AssistWorkspace
         // So when told not to build, this returns the plain summary and
         // leaves the one visible build to the app.
         if (!preview)
-            return new AssistResult(true, Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined), backup)
-                { NamedPagesChanged = namedPagesChanged };
+            return Said(new AssistResult(true, Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined), backup)
+                { NamedPagesChanged = namedPagesChanged });
 
         // The entry is closed, so the next change need not wait for this build (#1096).
         TurnOfTheCall?.TheEntryIsClosed();
@@ -2331,9 +2339,9 @@ public sealed partial class AssistWorkspace
         var (claim, note) = ClaimTheRebuildAfterAWrite(course, section);
         using var claimHeld = claim;
         if (claim is null)
-            return new AssistResult(true,
+            return Said(new AssistResult(true,
                 Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined) + " " + note,
-                backup) { NamedPagesChanged = namedPagesChanged };
+                backup) { NamedPagesChanged = namedPagesChanged });
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
         string declinedTail = declined.Count > 0 ? " " + SettingsCannotBeAddedTo(declined) : "";
@@ -2341,19 +2349,19 @@ public sealed partial class AssistWorkspace
         // exit 3 under --non-interactive): said as that, as RebuildPreview
         // and Deploy say it, never as a broken build.
         if (build.NeededAnAnswer)
-            return new AssistResult(false,
+            return Said(new AssistResult(false,
                 $"{WhatSurvived(changed)}. {AssistWording.PreviewBuildNeedsAnAnswer(course.Code, section.ToString(System.Globalization.CultureInfo.InvariantCulture))}" +
-                declinedTail, backup);
+                declinedTail, backup));
         if (!build.Succeeded)
-            return new AssistResult(false,
+            return Said(new AssistResult(false,
                 // One clean sentence, never the raw log, and no pointer at a
                 // window this caller does not have (#481); the reason when
                 // the output has one, the launcher's own line among them
                 // when the section is being deployed (#471).
-                $"{WhatSurvived(changed)}. {PreviewDidNotBuildHere(course, section, build)}" + declinedTail, backup);
+                $"{WhatSurvived(changed)}. {PreviewDidNotBuildHere(course, section, build)}" + declinedTail, backup));
 
-        return new AssistResult(true, Summary(changed, previewed: true, course.Code, section, plan.Hiding, declined), backup)
-            { NamedPagesChanged = namedPagesChanged };
+        return Said(new AssistResult(true, Summary(changed, previewed: true, course.Code, section, plan.Hiding, declined), backup)
+            { NamedPagesChanged = namedPagesChanged });
     }
 
     /// <summary>
@@ -2435,7 +2443,7 @@ public sealed partial class AssistWorkspace
                 PlanText: null,
                 Summary: null,
                 AlreadyDoneSentence: already,
-                ErrorMessage: null);
+                ErrorMessage: null) { EverythingIsAsAsked = true };
         }
 
         string number = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -2517,7 +2525,11 @@ public sealed partial class AssistWorkspace
         string verb = publishing ? "published" : "unpublished";
         using var recording = UndoHistory.Record(_undo,
             $"{verb} {course.Configuration.UnitWord} {unit} in {course.Code} Section {section}");
+        recording.IsAbout(course.Code, section);
 
+        // How the front page followed, on every answer below (#1175).
+        FrontPageStillShows? behind = null;
+        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind };
         bool changedAnything;
         var changed = new List<string>();
         var declined = new List<string>();
@@ -2589,6 +2601,8 @@ public sealed partial class AssistWorkspace
             bool makesAStep = step.ChangesAnything;
             changedAnything = MakeTheUndoStep(step, tryingAgain: true);
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
+            if (changed.Count > 0)
+                (behind, _) = TheFrontPageAfterTheStep(new FrontPageStillShows.After(Hidden: !publishing, IsSeveral: changed.Count != 1), course, section);
             recording.Done();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -2620,14 +2634,18 @@ public sealed partial class AssistWorkspace
             string already = declinedSentence ?? (publishing
                 ? AssistWording.UnitAlreadyPublished(course.Configuration.UnitWord, unit)
                 : AssistWording.UnitAlreadyHidden(course.Configuration.UnitWord, unit));
-            return new AssistResult(true, already, backup);
+            return new AssistResult(true, already, backup)
+            {
+                EverythingWasAsAsked = declinedSentence is null
+                    ? new FrontPageStillShows.After(Hidden: !publishing, IsSeveral: unitPages.Count != 1) : null,
+            };
         }
 
         string summary = $"{course.Configuration.UnitWord} {unit} was {verb}." +
                          (declinedSentence is null ? "" : " " + declinedSentence);
 
         if (!preview)
-            return new AssistResult(true, summary, backup);
+            return Said(new AssistResult(true, summary, backup));
 
         // As in Apply: the next change need not wait for this build (#1096).
         TurnOfTheCall?.TheEntryIsClosed();
@@ -2636,16 +2654,16 @@ public sealed partial class AssistWorkspace
         var (claim, note) = ClaimTheRebuildAfterAWrite(course, section);
         using var claimHeld = claim;
         if (claim is null)
-            return new AssistResult(true, summary + " " + note, backup);
+            return Said(new AssistResult(true, summary + " " + note, backup));
         progress?.Report($"Building a preview of Section {section} of {course.Code}…");
         var build = await RunAPreviewBuild(course, section, progress, cancellation);
-        if (build.Succeeded) return new AssistResult(true, summary, backup);
+        if (build.Succeeded) return Said(new AssistResult(true, summary, backup));
         // As in Apply: a question (#478), then one clean sentence (#481, #471).
         if (build.NeededAnAnswer)
-            return new AssistResult(false,
+            return Said(new AssistResult(false,
                 $"{summary} {AssistWording.PreviewBuildNeedsAnAnswer(course.Code, section.ToString(System.Globalization.CultureInfo.InvariantCulture))}",
-                backup);
-        return new AssistResult(false, $"{summary} {PreviewDidNotBuildHere(course, section, build)}", backup);
+                backup));
+        return Said(new AssistResult(false, $"{summary} {PreviewDidNotBuildHere(course, section, build)}", backup));
     }
 
     /// <summary>
@@ -2697,17 +2715,26 @@ public sealed partial class AssistWorkspace
     /// as the frontmatter ones: change the one line, leave every other byte
     /// alone. The teacher may have this file open in Obsidian.
     /// </summary>
-    private void ApplyIndexChange(IndexChange index, string tail)
+    /// <returns>Whether it was written, had nothing to change, or was refused (#1175): falling behind never fails the publish.</returns>
+    private FrontPageFollowing ApplyIndexChange(IndexChange index, string tail)
     {
+        string path, text;
+        string? withDate;
         try
         {
-            string path = PagePaths.ResolveInside(_folder, index.RelativePath);
-            string text = File.ReadAllText(path);
-            if (index.Pointer is null
-                || SectionIndex.PointedAndDated(text, index.Pointer, index.ToDate, tail) is not { } withDate) return;
-            Save(path, withDate);
+            path = PagePaths.ResolveInside(_folder, index.RelativePath);
+            text = ReadTheFrontPage(path);
+            withDate = index.Pointer is null ? null : SectionIndex.PointedAndDated(text, index.Pointer, index.ToDate, tail);
         }
-        catch { /* the front page falling behind must not fail the publish */ }
+        catch { return new FrontPageFollowing.NothingToChange(); }
+        if (withDate is null || withDate == text) return new FrontPageFollowing.NothingToChange();
+        try { Save(path, withDate); }
+        catch (Exception error)
+        {
+            _undo?.Wrote(path, text);   // as it still is: no part of today's undo
+            return new FrontPageFollowing.Refused(IsStoppedByBeingReadOnly(error, path), ClassShownInstead(index));
+        }
+        return new FrontPageFollowing.Changed(path, text, withDate);
     }
 
     /// <summary>
@@ -6582,6 +6609,15 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
     /// Publish Class for a Date counts in its answer (ruling 223.13).
     /// </summary>
     public int NamedPagesChanged { get; init; }
+
+    /// <summary>The pages were published or hidden and the front page could not follow (#1175); null when it did.</summary>
+    public FrontPageStillShows? FrontPageStillShows { get; init; }
+
+    /// <summary>The class the front page's own line names once a publish or hide is done, read from the page; null when it names none.</summary>
+    public string? FrontPageShows { get; init; }
+
+    /// <summary>Every page of a whole unit was as asked already: what was asked, for a front page left behind earlier (#1175). Null for any other answer.</summary>
+    public FrontPageStillShows.After? EverythingWasAsAsked { get; init; }
 }
 
 /// <summary>
@@ -6642,5 +6678,9 @@ public sealed record WholeUnitPlanResult(
     string? PlanText,
     string? Summary,
     string? AlreadyDoneSentence,
-    string? ErrorMessage);
+    string? ErrorMessage)
+{
+    /// <summary>With <see cref="AlreadyDoneSentence"/>: every page is as asked, rather than one whose settings could not be added to.</summary>
+    public bool EverythingIsAsAsked { get; init; }
+}
 

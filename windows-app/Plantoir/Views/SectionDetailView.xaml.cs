@@ -2088,7 +2088,11 @@ public sealed partial class SectionDetailView : UserControl
         // course hands the sentence back with no dialog (the mac's
         // AssistSiteWork 271); DeployWillBeRefused kept the preview and the
         // question about later classes from being touched first.
-        if (CourseIsBeingCopied) return Task.FromResult<string?>(AssistWording.CourseIsBeingCopied(_course.Code));
+        if (CourseIsBeingCopied)
+        {
+            SayAFrontPageLeftBehind();
+            return Task.FromResult<string?>(AssistWording.CourseIsBeingCopied(_course.Code));
+        }
         return DeployAsync(alreadyAsked: true);
     }
 
@@ -3032,7 +3036,20 @@ public sealed partial class SectionDetailView : UserControl
         await ReadTheTokenStoreAsync();
         if (_deployRun.IsAsking || DialogGate.IsOpen(EffectiveXamlRoot)) return LaterClassesAnswer.CannotAsk;
         if (DeployWillBeRefused()) return new LaterClassesAtADeploy(LaterClassesAnswer.NothingToAsk, WillBeRefused: true);
-        return await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);
+        LaterClassesAnswer answer = await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);
+        if (answer != LaterClassesAnswer.GoAhead) SayAFrontPageLeftBehind();   // no deploy follows
+        return answer;
+    }
+
+    /// <summary>
+    /// A front page that could not follow the classes hidden for a deploy
+    /// (#1175), once that deploy has ended or its question has gone with
+    /// nothing deployed. Not awaited: the assistant awaits the deploy's answer,
+    /// never a teacher reading a dialog.
+    /// </summary>
+    private void SayAFrontPageLeftBehind()
+    {
+        if (_deployRun.TakeTheFrontPageLeftBehind() is { } behind) _ = _window.SayTheFrontPageIsBehindAfterADeploy(behind);
     }
 
     /// <summary>
@@ -3136,6 +3153,7 @@ public sealed partial class SectionDetailView : UserControl
         };
         AutomationProperties.SetAutomationId(dialog, "laterClassesDialog");
 
+        _deployRun.FrontPageLeftBehind = null;   // of a deploy that never followed its question
         _deployRun.IsAsking = true;
         RefreshChrome();
         try
@@ -3159,6 +3177,7 @@ public sealed partial class SectionDetailView : UserControl
             {
                 var hid = await _window.HideClassesForTheDeploy(_course.Code, _sectionNumber,
                                                                  hiding.Select(page => page.Place).ToList());
+                _deployRun.FrontPageLeftBehind = hid?.FrontPageStillShows;
                 if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid is not null,
                         ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is { } failed)
                 {
@@ -3524,6 +3543,7 @@ public sealed partial class SectionDetailView : UserControl
             // console stay stuck showing "Preparing to deploy…" in every view
             // of the section until quit. Clearing it redraws them.
             if (run is { IsPreparing: true }) run.IsPreparing = false;
+            SayAFrontPageLeftBehind();
         }
         return outcomeMessage;
     }

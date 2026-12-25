@@ -1,0 +1,178 @@
+using System.Collections.Concurrent;
+using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
+
+namespace Plantoir.Core.Assist;
+
+/// <summary>
+/// A front page that could not follow a publish or a hide (#1175,
+/// <c>class-planning.json</c> → <c>sectionIndexPointer.whenItCannotFollow</c>):
+/// told apart from one with nothing to change, and tried again by itself.
+/// </summary>
+public sealed partial class AssistWorkspace
+{
+    // ---- Stored properties -------------------------------------------------------------
+
+    /// <summary>
+    /// The sections whose front page was REFUSED after a publish or a hide in
+    /// this conversation, and the class each still showed. Showing a class
+    /// other than the newest is ordinary by itself ("Show on Front Page" at
+    /// Preview puts today's there while later ones are published), so a
+    /// caller that asks again mends only one of these.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, string> _refusedFrontPages = new(StringComparer.OrdinalIgnoreCase);
+
+    // ---- Functions: what it shows ------------------------------------------------------
+
+    /// <summary>
+    /// The class the front page still shows because it was refused earlier in
+    /// this conversation; null when it was not, when it has been put right, or
+    /// when it shows another class since, which somebody chose. A window's
+    /// commands are one conversation too: its menu has one server.
+    /// </summary>
+    public string? ClassLeftOnTheFrontPage(string courseCode, int sectionNumber)
+    {
+        var course = Course(courseCode);
+        int section = Section(course, sectionNumber);
+        return _refusedFrontPages.TryGetValue(FrontPageKey(course, section), out string? left)
+               && ClassShownInstead(IndexChangeFor(course, section, [], [])) is { } shown
+               && string.Equals(shown, left, StringComparison.OrdinalIgnoreCase) ? shown : null;
+    }
+
+    private static string FrontPageKey(Course course, int section) => $"{course.Code} Section {section}";
+
+    private static string? ClassShownInstead(IndexChange? index) =>
+        index is { FromClass: { } shown } && !string.Equals(shown, index.ToClass, StringComparison.OrdinalIgnoreCase) ? shown : null;
+
+    /// <summary>
+    /// After a step that keeps the front page true: what to say when it is
+    /// still behind, null when it followed, and the class it shows. A page
+    /// behind is tried once more, for the cause: the step's own try tells
+    /// nobody (<c>recompute</c> never fails an action). Called while the change
+    /// is still being recorded, so a page let go meanwhile is one of its files.
+    /// Never throws for a file: the pages are in.
+    /// </summary>
+    /// <param name="change">What was done to the pages; null when none was moved, and nothing is then said or tried.</param>
+    private (FrontPageStillShows? Behind, string? Shows) TheFrontPageAfterTheStep(FrontPageStillShows.After? change, Course course, int section)
+    {
+        try
+        {
+            IndexChange? index = IndexChangeFor(course, section, [], []);
+            if (change is not { } moved) return (null, index?.FromClass);
+            if (index is null || ClassShownInstead(index) is null)
+            {
+                Remember(null, course, section);
+                return (null, index?.FromClass);
+            }
+            FrontPageFollowing following = FollowTheNewestClass(index, course, section);
+            FrontPageStillShows? behind = FrontPageStillShows.For(following, moved, course.Code, section);
+            Remember(behind, course, section);
+            return (behind, following is FrontPageFollowing.Changed ? index.ToClass : index.FromClass);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return (null, null);
+        }
+    }
+
+    private void Remember(FrontPageStillShows? behind, Course course, int section)
+    {
+        if (behind is null) _refusedFrontPages.TryRemove(FrontPageKey(course, section), out _);
+        else _refusedFrontPages[FrontPageKey(course, section)] = behind.StillShows;
+    }
+
+    private FrontPageFollowing FollowTheNewestClass(IndexChange index, Course course, int section) =>
+        ApplyIndexChange(index, SiblingTimeAndOffset(course, section, ClassPages(course, section)));
+
+    /// <summary>The front page's text: as the step being planned will leave it, else the disk's, a page held for a moment asked for again.</summary>
+    private string ReadTheFrontPage(string path)
+    {
+        if (PlanningThrough is { } step) return step.ReadText(path);
+        HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw HeldFiles.Refusal(path, read);
+        return TextIn(read) ?? throw new FileNotFoundException(null, path);
+    }
+
+    /// <summary>Told by the system's error and the file as it now is, as <see cref="SaveThatStopped"/> tells it.</summary>
+    private static bool IsStoppedByBeingReadOnly(Exception error, string path) =>
+        error is UnauthorizedAccessException
+        && UndoSwap.IsRefusedForBeingReadOnly(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path), path);
+
+    // ---- Functions: the front page only --------------------------------------------------
+
+    /// <summary>
+    /// Try Again on a front page left behind (the mac's
+    /// <c>tryTheFrontPageAgain</c>): the class is decided again, nothing but
+    /// the front page is written, and no Undo step is made. Undo of the change
+    /// it follows puts it back, as that step says
+    /// (<see cref="UndoActionStep.KeepsTheFrontPageTrue"/>).
+    /// </summary>
+    /// <returns>What is still so, null once it is right; and whether the page was written.</returns>
+    public (FrontPageStillShows? StillBehind, bool Written) TryTheFrontPageAgain(FrontPageStillShows behind)
+    {
+        try
+        {
+            var course = Course(behind.CourseCode);
+            return ChangeTheFrontPageOnly(behind.Change, course, Section(course, behind.Section));
+        }
+        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException)
+        {
+            return (behind, false);
+        }
+    }
+
+    /// <summary>
+    /// Asked again when every page is already as asked, and the
+    /// front page was refused earlier in this conversation: the course is
+    /// backed up first, as before any change. Any other front page is left
+    /// alone, whatever class it shows.
+    /// </summary>
+    public (FrontPageStillShows? StillBehind, bool Written) TryTheFrontPageWhenAskedAgain(string courseCode, int sectionNumber,
+                                                                                         FrontPageStillShows.After change)
+    {
+        var course = Course(courseCode);
+        int section = Section(course, sectionNumber);
+        if (ClassLeftOnTheFrontPage(course.Code, section) is null) return (null, false);
+        try { BackUpOnceForThisConversation(course, section); }
+        catch (Exception error)
+        {
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
+        }
+        return ChangeTheFrontPageOnly(change, course, section);
+    }
+
+    private (FrontPageStillShows? StillBehind, bool Written) ChangeTheFrontPageOnly(FrontPageStillShows.After change, Course course, int section)
+    {
+        if (IndexChangeFor(course, section, [], []) is not { } index) return (null, false);
+        FrontPageFollowing following = FollowTheNewestClass(index, course, section);
+        if (following is FrontPageFollowing.Changed written)
+        {
+            NoteAChangeWithNoUndoEntry();
+            _undo?.AddToTheNewestChange(written.Path, written.Before, written.After, $"{course.Code} Section {section}");
+        }
+        FrontPageStillShows? behind = FrontPageStillShows.For(following, change, course.Code, section);
+        Remember(behind, course, section);
+        return (behind, following is FrontPageFollowing.Changed);
+    }
+
+    /// <summary>
+    /// The preview of a section whose front page alone was written, built as a
+    /// publish builds it for a caller with no window. Null when it was built,
+    /// else the sentence a publish adds.
+    /// </summary>
+    public async Task<string?> BuildThePreviewAfterTheFrontPage(string courseCode, int sectionNumber, IProgress<string>? progress,
+                                                                CancellationToken cancellation)
+    {
+        var course = Course(courseCode);
+        int section = Section(course, sectionNumber);
+        TurnOfTheCall?.TheEntryIsClosed();   // as in Apply (#1096)
+        var (claim, note) = ClaimTheRebuildAfterAWrite(course, section);
+        using var claimHeld = claim;
+        if (claim is null) return note;
+        progress?.Report($"Building a preview of Section {section} of {course.Code}…");
+        var build = await RunAPreviewBuild(course, section, progress, cancellation);
+        if (build.NeededAnAnswer)
+            return AssistWording.PreviewBuildNeedsAnAnswer(course.Code, section.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return build.Succeeded ? null : PreviewDidNotBuildHere(course, section, build);
+    }
+}

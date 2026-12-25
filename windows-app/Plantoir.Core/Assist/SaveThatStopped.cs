@@ -107,11 +107,15 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     /// <summary><c>aFullDisk.asAnAssistant.windows</c> (ruling 221.7).</summary>
     public const string TheDiskIsFullAskAgain = "Your PC’s disk is full. Make some room, then ask again.";
     /// <summary><c>aPageLockedOrReadOnly.theFrontPage.readOnly.windows</c> (ruling 221.6).</summary>
-    public const string TheFrontPageIsReadOnly =
-        "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again.";
+    public const string TheFrontPageIsReadOnly = "The section’s front page is read-only. " + TheFrontPageIsReadOnlySteps;
+    /// <summary>How to put the front page right, for <see cref="FrontPageStillShows"/> too.</summary>
+    public const string TheFrontPageIsReadOnlySteps =
+        "To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again.";
     /// <summary><c>aPageLockedOrReadOnly.asAnAssistant.theFrontPage.readOnly.windows</c>.</summary>
-    public const string TheFrontPageIsReadOnlyAskAgain =
-        "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again.";
+    public const string TheFrontPageIsReadOnlyAskAgain = "The section’s front page is read-only. " + TheFrontPageIsReadOnlyStepsAskAgain;
+    /// <summary>The same steps for an assistant, which has no Try Again.</summary>
+    public const string TheFrontPageIsReadOnlyStepsAskAgain =
+        "To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again.";
     /// <summary><c>aPageLockedOrReadOnly.asAnAssistant.aPage.readOnly.windows</c>.</summary>
     public const string APageIsReadOnlyAskAgain =
         "“{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again.";

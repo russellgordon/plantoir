@@ -333,6 +333,7 @@ public class QuestionDialogScanTests
         ["stopADeployOrShare"] = ("Views/TaskProgressView.xaml.cs", "AskBeforeStoppingAsync(StopQuestionAsking asking"),
         ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
         ["backupStoppedAChange"] = ("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped("),   // Get Ready and the links checklist say it in their own dialogs (AStepThatReportsAProblemHasNoSymbol)
+        ["frontPageStillShows"] = ("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make("),   // after a deploy; the Section menu's dialog says it itself (AStepThatReportsAProblemHasNoSymbol)
         ["replaceStoppedByAFullDisk"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
     };
 
@@ -467,6 +468,8 @@ public class QuestionDialogScanTests
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItStopped(", "_dialog.Title = AssistWording.RollOverStoppedTitle(")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheSaveStopped(", "_dialog.Title = stopped.Title;")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheFrontPageIsBehind(", "_dialog.Title = behind.Title;")]
+    [InlineData("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make(", "Title = behind.Title,")]
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheSaveStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheSaveStopped(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheBackupStopped(", "_dialog.Title = stopped.Title;")]
@@ -497,7 +500,7 @@ public class QuestionDialogScanTests
         Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
         Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
         Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
-        Assert.Equal(8, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+        Assert.Equal(10, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
     }
 
     /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>

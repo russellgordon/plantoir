@@ -131,6 +131,26 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
+    /// The classes unticked at Deploy were hidden and the section's front page
+    /// could not follow (#1175): said once, over the window, when that deploy
+    /// has ended, in the words Hide Pages… has. Try Again changes the front page
+    /// alone, and the message comes back only for that press.
+    /// </summary>
+    internal async Task SayTheFrontPageIsBehindAfterADeploy(FrontPageStillShows behind)
+    {
+        if (Verbs() is not { } verbs) return;
+        string item = SectionVerbDialog.MenuPath(Item.HidePages, Workspace.ClassNounOf(behind.CourseCode));
+        FrontPageStillShows? still = behind;
+        while (still is { } now)
+        {
+            var pressed = await DialogGate.ShowInTurnAsync(() => FrontPageStillShowsDialog.Make(now),
+                                                           () => IsClosed ? null : Content?.XamlRoot, () => !IsClosed);
+            if (pressed != ContentDialogResult.Primary) return;
+            still = await verbs.TryTheFrontPageAgain(now, item);
+        }
+    }
+
+    /// <summary>
     /// Whether one of the functions, or the assistant's window, is changing
     /// this section right now (<c>verbIsRunning</c>): this window's runner, a
     /// change from ANY window's menu (the in-process claim), or the assistant
