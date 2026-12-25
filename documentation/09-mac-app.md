@@ -12679,7 +12679,7 @@ sidebar's modifier chain. Both are forced:
 - adding them to the sidebar's chain directly took the type-checker past its
   limit — "unable to type-check this expression in reasonable time". Other
   groups of modifiers there are wrapped up the same way, and the chain is
-  still at the edge ("Building with two Xcodes (#613)", below).
+  still at the edge ("Which Xcode builds Plantoir (#745)", below).
 
 After an import the sidebar **reveals** what arrived
 (`WorkspaceModel.revealReferenceCourse`): both the Reference Courses group and
@@ -21148,25 +21148,27 @@ excludes the Beta bundle. And the note under "The Windows icon derives from
 `mac-app/Plantoir.icon`" in [11. Release strategy](11-release-strategy.md)
 says to re-run the script when the art changes.
 
-## Building with two Xcodes (#613)
+## Which Xcode builds Plantoir (#745)
 
-This Mac has **Xcode 26.6** (Swift 6.3.3, macOS 26 SDK) and **Xcode 27.0**
-(Swift 6.4, macOS 27 SDK) installed, and `xcode-select` has pointed at 27.0
-since 2026-10-13. **Releases are built with 26.6** until a separate,
-deliberate piece moves them (Russell, 2026-10-22): a new SDK changes what the
-app does on the NEWEST macOS through linked-on-or-after checks in SwiftUI and
-AppKit, and nobody here can see that on a macOS 26 Mac, so a compiler bump is
-not free. The source must therefore build under BOTH. `RELEASING.md` step 4
-says how a release names its Xcode (`DEVELOPER_DIR=…`), and `publish.sh`
-prints `xcodebuild -version` in its step 3 so every release log records which
-one built it. `MAC-BOOTSTRAP.md` §4 says what a piece runs under each.
+**Xcode 27.2** (27B52, macOS 27 SDK) builds everything: the suite, Russell's
+Dock copy and releases. It is the only Xcode on this Mac
+(`/Applications/Xcode.app`), and `xcode-select` points at it (Russell,
+2026-11-14: one Xcode, and 27.2 rather than 27.0). `publish.sh` prints
+`xcodebuild -version` in its step 3, so every release log records which one
+built it; `RELEASING.md` step 4 says to read that line.
 
-Both Xcodes resolve the main checkout to the SAME DerivedData folder
-(`Plantoir-apgtygotdszhhqgcdlzqyocoqnie`, by `-showBuildSettings` under each
-on 2026-10-22) — the folder Russell's Dock icon names. So a build for his
-copy names 26.6 explicitly, and the 27.0 check goes into a scratch
-`-derivedDataPath`, or the two compilers take turns over one set of build
-products.
+A new SDK changes what the app does on the NEWEST macOS through
+linked-on-or-after checks in SwiftUI and AppKit, and nobody can see that on a
+macOS 26 Mac. So a candidate built with 27.2 is fully tested on macOS 27
+before v2.0.0 ships (Russell, 2026-11-18): a gate on the cut, not a follow-up.
+
+**Until then there were two (#613).** From 2026-10-22, releases up to 1.9.3
+were built with 26.6 (Swift 6.3.3, macOS 26 SDK) while `xcode-select` pointed
+at 27.0 (Swift 6.4, macOS 27 SDK), and the source had to build under both.
+That rule, and the scratch `-derivedDataPath` that kept the two from taking
+turns over one set of build products, retired when 26.6 left the Mac. What
+each compiler refused is kept below, because both limits are easy to meet
+again.
 
 ### What failed under 27, measured
 
@@ -21236,7 +21238,7 @@ in the test target, which is `nonisolated` by default); 27 only adds
 - **Compiler flags that raise the solver's time limit.** They hide the edge
   rather than moving away from it, and per-target flags drift between
   Xcodes.
-- **Refusing a non-26.6 Xcode in `publish.sh`.** It prints the version
+- **Refusing any other Xcode in `publish.sh`.** It prints the version
   instead: a refusal is one more thing to update at every Xcode bump, and is
   worth adding only if a release is ever built with the wrong one.
 
@@ -21292,10 +21294,9 @@ strings) still read it the same way. **A new modifier goes into the stage it
 belongs to**, never back into one chain — the same rule as the sidebar's
 groups above.
 
-**And a gate:** `RELEASING.md` checklist step 2 now asks for a Release build
-with 26.6 (`DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer
-xcodebuild … -configuration Release … build`) before anything is merged for
-a cut, so the next 26.6-only failure is met before `main` carries a version
+**And a gate:** `RELEASING.md` checklist step 2 asks for a Release build
+(with 27.2 since #745; with 26.6 until then) before anything is merged for
+a cut, so a failure like this one is met before `main` carries a version
 merge that does not compile.
 
 Rejected, for this piece: **`ViewModifier` structs** for the groups (the

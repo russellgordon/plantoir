@@ -306,7 +306,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
 
 1. **Everything merged and green?** Both sides on `main`; `dotnet test` passes
    in `windows-app/`; the mac unit suite passes, and so does a Release build
-   with Xcode 26.6 (the checklist's step 2 has the command, #744). **Then open
+   with Xcode 27.2 (the checklist's step 2 has the command, #744). **Then open
    `windows-app/Plantoir.Tests/NamedGapLedger.cs`** — green can carry named
    gaps, and step 2 says what to check in it. Then **actually publish a
    section from an app** — see step 2 for why that is not optional. And
@@ -377,12 +377,14 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    from that exact installer, and commit it** ("The update feed (Windows)",
    below) — the `cut-release` skill does not do this for you, and a Windows
    release whose feed was not rebuilt is one no installed copy is offered.
-4. **Build the signed & notarized macOS bundle**, with **Xcode 26.6**:
-   `cd mac-app; DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer ./publish.sh -Sign`. Output lands in `mac-app/dist/Plantoir-macOS.dmg`.
-   `xcodebuild` otherwise uses whatever `xcode-select` points at, which on this
-   Mac is 27.0 — so name the Xcode, and check the `Xcode:` line `publish.sh`
-   prints in its step 3 says 26.6 before notarization starts (#613; why 26.6
-   and not 27: `documentation/09-mac-app.md` → "Building with two Xcodes").
+4. **Build the signed & notarized macOS bundle**, with **Xcode 27.2**:
+   `cd mac-app; ./publish.sh -Sign`. Output lands in `mac-app/dist/Plantoir-macOS.dmg`.
+   27.2 is the one Xcode on this Mac (`/Applications/Xcode.app`), and
+   `xcode-select` points at it. Check that the `Xcode:` line `publish.sh`
+   prints in its step 3 says 27.2 before notarization starts (#745;
+   `documentation/09-mac-app.md` → "Which Xcode builds Plantoir (#745)").
+   **2.0.0 is not cut until a candidate built with 27.2 has been fully tested
+   on macOS 27** (Russell, 2026-11-18, #745; checklist step 4).
    Since #204 it also signs the updater inside the app item by item and REFUSES
    a bundle whose updater is not on the app's own team, before notarization.
    Since #312 it also fetches and signs the website builder's helper programs
@@ -486,12 +488,12 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    Russell is at the keyboard: the crawl starts the app binary headless,
    measured on 2026-11-13 not to become an application or take the front,
    but what took his key window that day is still unknown. **And a
-   Release build of the mac app with Xcode 26.6, before anything is merged
-   for the cut** — `cd mac-app; DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer xcodebuild -project Plantoir.xcodeproj -scheme Plantoir -configuration Release -derivedDataPath ~/Library/Developer/Xcode/DerivedData/Plantoir-euwbmkpykeyuztbpzedmiptcsqsg build`
-   must end `** BUILD SUCCEEDED **` (about 90 s): the suite and every other
-   gate build with `xcode-select`'s Xcode 27, which type-checks what 26.6
-   gives up on, so v1.9.1's `publish.sh -Sign` was the first build to fail
-   (#744; `documentation/09-mac-app.md` → "Building with two Xcodes").
+   Release build of the mac app with Xcode 27.2, before anything is merged
+   for the cut** — `cd mac-app; xcodebuild -project Plantoir.xcodeproj -scheme Plantoir -configuration Release -derivedDataPath ~/Library/Developer/Xcode/DerivedData/Plantoir-euwbmkpykeyuztbpzedmiptcsqsg build`
+   must end `** BUILD SUCCEEDED **` (about 90 s): the suite builds Debug, so
+   without this `publish.sh -Sign` is the first Release build of the cut, and
+   v1.9.1's failed there (#744; `documentation/09-mac-app.md` → "Which Xcode
+   builds Plantoir (#745)").
 
    > **Check the TOTALS line before calling it green**, or use
    > `.\run-tests.ps1`, which reads it for you. `dotnet test` exits 1 for a
@@ -786,18 +788,25 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
      app code running THIS version's installer, so it is the one thing no
      test of the new app can stand in for.
 
-4. **Build the signed macOS bundle**, with **Xcode 26.6** — the release
-   Xcode until a deliberate piece moves it (#613):
+4. **Build the signed macOS bundle**, with **Xcode 27.2** — the release
+   Xcode since #745, and the only one installed:
 
-       DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer ./publish.sh -Sign
+       ./publish.sh -Sign
 
-   Name the Xcode every time: `xcodebuild` otherwise uses whatever
-   `xcode-select` points at, and on this Mac that has been 27.0 since
-   2026-10-13. `publish.sh` prints `Xcode: …` in its step 3, with the folder
-   it came from; check it says 26.6 before notarization starts. A new SDK
-   changes behaviour on the newest macOS through linked-on-or-after checks,
-   which nobody here can see from a macOS 26 Mac, so moving to 27 is its own
-   piece (`documentation/09-mac-app.md` → "Building with two Xcodes (#613)").
+   `publish.sh` prints `Xcode: …` in its step 3, with the folder it came
+   from; check it says 27.2 before notarization starts. If a second Xcode is
+   ever installed, name the release one:
+   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./publish.sh -Sign`.
+
+   **Look at a candidate on macOS 27 before the cut.** A new SDK changes
+   behaviour on the newest macOS through linked-on-or-after checks, which
+   nobody can see from a macOS 26 Mac. Russell ruled on 2026-11-18 (#745)
+   that Plantoir built with 27.2 is fully tested on macOS 27 before v2.0.0
+   ships: on the macOS 27 boot volume, since a guest may draw translucent
+   surfaces differently (a first pass in the macOS 27.2 guest is fine). Look
+   at the sidebar, toolbar, sheets, web view, printing, the assistant window,
+   and Check for Updates… from the last release, which 26.6 built
+   (`documentation/09-mac-app.md` → "Which Xcode builds Plantoir (#745)").
 
    One-time tooling on the Mac:
    - Developer ID Application certificate installed in Keychain Access
@@ -1259,7 +1268,7 @@ Spotlight's list.
 | Step | Tag | What |
 |---|---|---|
 | R0 | LOCAL | Record Russell's app: `defaults read /Applications/Plantoir.app/Contents/Info.plist CFBundleShortVersionString` and `CFBundleVersion`, and `codesign -dvvv /Applications/Plantoir.app 2>&1 \| grep CDHash=` — written down, for C3. Also written down: `defaults read ca.russellgordon.Plantoir 2>/dev/null \| grep -c '"\?SU'` (0 on 1.3.1, which has no updater), `mdfind "kMDItemCFBundleIdentifier == 'ca.russellgordon.Plantoir'"` (his copies today), and `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock docker ps --format '{{.Names}} {{.Ports}}'` (the ports his containers hold). Russell creates a standard account of his choosing and writes its short name down here as `<account>` (this run: `plantoir`); C2 and C3 use that name. |
-| R1 | IDENTITY | In Russell's account, on the issue branch, with the release Xcode named as step 4 names it: `DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer ./publish.sh -Sign --rehearsal-feed https://plantoir.app/updates/rehearsal-204/macos.xml` → build **A** (version `<v>-rehearsal.<build>`, `dist/Plantoir-macOS-REHEARSAL.dmg`; keep a copy as A). Record build, size, SHA-256, the notarization id, and the `Xcode:` line publish.sh printed in its step 3 (it must say 26.6, #613). **The positive team check, and must-fail (b):** the run passing `check-signatures.sh` is the first. Then, BEFORE R2 (whose `publish.sh` run `rm -rf`s `mac-app/build/`): `ditto mac-app/build/Plantoir.app /tmp/r1b/Plantoir.app`, and with `ID` the identity publish.sh printed: `codesign --force --sign - --options runtime /tmp/r1b/Plantoir.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate`; `codesign --force --timestamp --options runtime --sign "$ID" /tmp/r1b/Plantoir.app/Contents/Frameworks/Sparkle.framework`; `codesign --force --timestamp --options runtime --entitlements mac-app/QuartzTeachers/QuartzTeachers.entitlements --sign "$ID" /tmp/r1b/Plantoir.app`; then `mac-app/release/check-signatures.sh /tmp/r1b/Plantoir.app` must exit 1 naming `Autoupdate` twice (WRONG TEAM and NO SECURE TIMESTAMP) and nothing else. Delete `/tmp/r1b` after. |
+| R1 | IDENTITY | In Russell's account, on the issue branch, with the release Xcode (step 4): `./publish.sh -Sign --rehearsal-feed https://plantoir.app/updates/rehearsal-204/macos.xml` → build **A** (version `<v>-rehearsal.<build>`, `dist/Plantoir-macOS-REHEARSAL.dmg`; keep a copy as A). Record build, size, SHA-256, the notarization id, and the `Xcode:` line publish.sh printed in its step 3 (it must say 27.2, #745). **The positive team check, and must-fail (b):** the run passing `check-signatures.sh` is the first. Then, BEFORE R2 (whose `publish.sh` run `rm -rf`s `mac-app/build/`): `ditto mac-app/build/Plantoir.app /tmp/r1b/Plantoir.app`, and with `ID` the identity publish.sh printed: `codesign --force --sign - --options runtime /tmp/r1b/Plantoir.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate`; `codesign --force --timestamp --options runtime --sign "$ID" /tmp/r1b/Plantoir.app/Contents/Frameworks/Sparkle.framework`; `codesign --force --timestamp --options runtime --entitlements mac-app/QuartzTeachers/QuartzTeachers.entitlements --sign "$ID" /tmp/r1b/Plantoir.app`; then `mac-app/release/check-signatures.sh /tmp/r1b/Plantoir.app` must exit 1 naming `Autoupdate` twice (WRONG TEAM and NO SECURE TIMESTAMP) and nothing else. Delete `/tmp/r1b` after. |
 | R2 | IDENTITY | One commit later, build **B** the same way. Then `rm -rf mac-app/build` so no Release build is left registered with Launch Services in his account. |
 | R3 | IDENTITY | Twice, A first then B: `python3 website/update_feed.py macos --version <A's or B's own version, the "-rehearsal.<build>" string> --dmg <that DMG> --notes <a short notes file> --rehearsal website/updates/rehearsal-204/macos.xml --download-prefix https://github.com/russellgordon/plantoir/releases/download/v<v>-rehearsal-204/` — B's run with `--required-warning` and a fake warning in its notes, so the feed holds both items and both sections of notes. `--version` must be the rehearsal string or the DMG is refused as "built before the version was raised" (which here only means the wrong string was typed). Both items name the same download address, and only B is uploaded: harmless, since A is the version installed and never offered. From the main checkout the Keychain does not ask (Always Allow since 2026-09-29, above); from a worktree it asks twice each run — answer **Allow**. Never committed (`.gitignore`). |
 | R4 | OUTWARD | `gh release create v<v>-rehearsal-204 --prerelease --target <the issue branch's commit> -R russellgordon/plantoir` with B's DMG (`Plantoir-macOS-REHEARSAL.dmg`). `--target` keeps the tag off `main`. Then V9. |

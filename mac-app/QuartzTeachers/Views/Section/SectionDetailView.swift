@@ -650,8 +650,8 @@ struct SectionDetailView: View {
         // Built in stages, each a function below, applied in the order the
         // modifiers have always been applied — the same modifiers on the same
         // view, so nothing a teacher sees moved. One chain of all of them was
-        // more than Xcode 26.6 would type-check, and 26.6 builds the releases
-        // (#744, `documentation/09-mac-app.md` → "Building with two Xcodes").
+        // more than Xcode 26.6 would type-check, and 26.6 built the releases then
+        // (#744, `documentation/09-mac-app.md` → "Which Xcode builds Plantoir").
         // A new modifier goes into the stage it belongs to, never back into
         // one long chain here.
         let layout: some View = sectionLayout
