@@ -31,6 +31,9 @@ public class HarnessSourceRuleTests
     /// <summary>(file, method) pairs allowed the down-only call, each with a key-up in a finally.</summary>
     private static readonly (string File, string Method)[] Allowed = { ("HeldKeys.cs", "HoldWithRepeats") };
 
+    /// <summary>The process's top-level elements, counted: <c>FindAllChildren(… ByProcessId(…)).Length</c>.</summary>
+    private static readonly Regex CountedTopLevels = new(@"FindAllChildren\(\s*\w+\s*=>\s*\w+\.ByProcessId\(\s*[\w.]+\s*\)\s*\)\s*\)?\s*\??\.\s*(Length|Count)\b");
+
     private static string SourceFolder() => Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.UiTests");
 
     private static IEnumerable<(string Name, string Source)> Sources() =>
@@ -84,6 +87,25 @@ public class HarnessSourceRuleTests
         Assert.True(found.Count == 0,
             "These send a key DOWN and never UP, which leaves it held for the rest of the run (#638); " +
             "use Keyboard.Type, using (Keyboard.Pressing(...)), or HeldKeys.HoldWithRepeats for a held key's repeats: " +
+            string.Join(", ", found));
+    }
+
+    /// <summary>
+    /// #770: no UI test judges its windows by HOW MANY top-level elements the process has. A
+    /// tooltip or a menu's popup is one too, and the pointer is often left resting on a row, so a
+    /// count goes wrong with no window opened or left open. A window is asked for by its handle,
+    /// or by its class as <c>AcceleratorUnderDialogUiTests.OwnWindows</c> does.
+    /// </summary>
+    [Fact]
+    public void NoTestCountsTheProcesssTopLevelElements()
+    {
+        Assert.Matches(CountedTopLevels, "desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Length");   // the pattern finds what it names
+        var found = new List<string>();
+        foreach (var (name, source) in Sources())
+            foreach (Match match in CountedTopLevels.Matches(source))
+                if (!InAComment(source, match.Index)) found.Add($"{name}:{LineOf(source, match.Index)}");
+        Assert.True(found.Count == 0,
+            "These count the process's top-level elements, and a tooltip is one of them (#770); ask for the window itself: " +
             string.Join(", ", found));
     }
 
