@@ -426,7 +426,8 @@ public static class TodaysClassOnTheFrontPage
             // the teacher's own choice of class, so the page is the step's
             // content (writeFile), never the front page's rule (recompute).
             // Its before is read now, at plan time, by the step's Write.
-            string text = File.ReadAllText(indexPath);
+            // Not UTF-8: written back, it would lose the letters that cannot be read (#1187).
+            string text = PageToRewrite.TextAt(indexPath) ?? throw new IOException("the front page is not UTF-8");
             var day = DayAsWritten(File.ReadAllText(again.ShowPath), section, PagePaths.IsSectionLocal(course.DirectoryPath, again.ShowPath))!.Value;
             if (SectionIndex.PointedAndDated(text, pointerFor(again.ShowPath), day, tail) is not { } written)
                 throw new IOException("the front page's class line could not be rewritten");

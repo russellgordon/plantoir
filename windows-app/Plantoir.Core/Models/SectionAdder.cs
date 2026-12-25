@@ -177,13 +177,6 @@ public static class SectionAdder
     /// <summary>The course-level pages given keys, and the two counts the trail's line carries.</summary>
     internal sealed record CourseLevelPlan(List<CourseLevelPage> Pages, int GivenKeys, int HeldBack);
 
-    /// <summary>Text as <c>File.ReadAllText</c> reads it (UTF-8 by default, a byte-order mark detected and dropped).</summary>
-    internal static string TextOf(byte[] bytes)
-    {
-        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
-    }
-
     /// <summary>Bytes as <c>File.WriteAllText</c> writes text (UTF-8, no byte-order mark).</summary>
     internal static byte[] BytesOf(string text) => new UTF8Encoding(false).GetBytes(text);
 
@@ -399,7 +392,9 @@ public static class SectionAdder
             byte[] read;
             try { read = File.ReadAllBytes(file); }
             catch { continue; }
-            var (rewritten, outcome) = ExtendFrontmatter(TextOf(read), sectionNumber, created);
+            // Not UTF-8: skipped, as a page that cannot be read is (#1187).
+            if (PageToRewrite.TextOf(read) is not { } text) continue;
+            var (rewritten, outcome) = ExtendFrontmatter(text, sectionNumber, created);
             if (outcome == PageOutcome.Untouched) continue;
             try
             {

@@ -79,8 +79,8 @@ public static class DeployTokenWording
     public const string DeployScreenEnded = "The Cloudflare token ended on {date}, so deploys to Cloudflare will stop. Change it in {deployingSettings}.";
     public const string OpenSettingsButton = "Open Settings…";
 
-    /// <summary>The Help page about tokens in the web copy, the mac's <c>helpAnchor</c>.</summary>
-    public const string HelpPage = "https://plantoir.app/help/deploy-tokens.html";
+    /// <summary>The Help page about tokens in the web copy, the PC's page for the mac's <c>helpAnchor</c> (#1189).</summary>
+    public const string HelpPage = "https://plantoir.app/help/windows/deploy-tokens.html";
 
     /// <summary>Where Windows keeps passwords (<c>placeholders.passwordStore.windows</c>).</summary>
     public const string PasswordStoreOnWindows = "Credential Manager";

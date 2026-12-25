@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
@@ -898,13 +899,25 @@ internal sealed class UndoActionStep
         return before is not null;
     }
 
-    /// <summary>The file's text as the step will leave it: what is planned, else the disk's.</summary>
-    internal string ReadText(string fullPath)
+    /// <summary>
+    /// A page's text as the step will leave it, to be written back changed:
+    /// what is planned, else the disk's. A page that is not UTF-8 is refused
+    /// as one that could not be read, never written back without the letters
+    /// that cannot be (#1187, the mac's <c>readTextOrThrow</c>).
+    /// </summary>
+    internal string ReadText(string fullPath) =>
+        PageToRewrite.TextOf(BytesAsLeft(fullPath)) ?? throw CouldNotReadNow(fullPath);
+
+    /// <summary>A page's text as the step will leave it, only to be looked at and never written back: a letter that cannot be read is a placeholder.</summary>
+    internal string ReadTextToLookAt(string fullPath) => TextOf(BytesAsLeft(fullPath))!;
+
+    /// <summary>The file's bytes as the step will leave it; one the step removes, or that is not there, throws.</summary>
+    private byte[] BytesAsLeft(string fullPath)
     {
         string key = Path.GetFullPath(fullPath);
         if (_after.TryGetValue(key, out byte[]? planned))
-            return planned is null ? throw new FileNotFoundException("A file this change removes.", fullPath) : TextOf(planned)!;
-        return File.ReadAllText(PlaceOnDiskNow(key));
+            return planned ?? throw new FileNotFoundException("A file this change removes.", fullPath);
+        return File.ReadAllBytes(PlaceOnDiskNow(key));
     }
 
     /// <summary>The section's front page is kept true by its rule after the step (<c>recompute</c>, <c>sectionFrontPage</c>).</summary>

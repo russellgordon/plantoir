@@ -475,7 +475,7 @@ public sealed partial class AssistWorkspace
             foreach (var cls in stillHiddenClasses)
             {
                 string start = Path.GetFullPath(pages[LinksChecklist.Key(cls.Place)]);
-                if (PageFrontmatter.CreatedOn(step.ReadText(start), section, true) is not { } classDay) continue;
+                if (PageFrontmatter.CreatedOn(step.ReadTextToLookAt(start), section, true) is not { } classDay) continue;
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { start };
                 var queue = new Queue<string>(new[] { start });
                 while (queue.Count > 0)
@@ -824,7 +824,7 @@ public sealed partial class AssistWorkspace
     /// <summary><see cref="IsVisible"/>, the page read as <paramref name="step"/> will leave it.</summary>
     private static bool IsVisibleThrough(UndoActionStep step, string path, int section)
     {
-        try { return PageFrontmatter.Visibility(step.ReadText(path), section) == PageVisibility.Visible; }
+        try { return PageFrontmatter.Visibility(step.ReadTextToLookAt(path), section) == PageVisibility.Visible; }
         catch { return false; }
     }
 

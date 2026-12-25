@@ -2710,7 +2710,8 @@ public sealed partial class AssistWorkspace
         try
         {
             string path = PagePaths.ResolveInside(_folder, index.RelativePath);
-            string text = File.ReadAllText(path);
+            // Not UTF-8: left as it is, as the mac's repoint leaves it (#1187).
+            if (PageToRewrite.TextAt(path) is not { } text) return;
             if (index.Pointer is null
                 || SectionIndex.PointedAndDated(text, index.Pointer, index.ToDate, tail) is not { } withDate) return;
             Save(path, withDate);
@@ -5243,9 +5244,11 @@ public sealed partial class AssistWorkspace
         // Every page, as RewriteLinks walks them.
         foreach (string path in PagePaths.MarkdownPages(course.DirectoryPath, section))
         {
-            string text;
-            try { text = File.ReadAllText(path); }
+            string? text;
+            try { text = PageToRewrite.TextAt(path); }
             catch { continue; }
+            // Not UTF-8: RewriteLinks leaves it as it is, so its links are not counted (#1187).
+            if (text is null) continue;
 
             // The shared rewriter's own count (#339, #318): a link inside code
             // or a comment is not counted, and an escaped pipe is a link.
@@ -5394,7 +5397,7 @@ public sealed partial class AssistWorkspace
             // Taken (a page of the teacher's own, made after the plan was
             // shown): never written over, and named.
             if (step.Exists(rename.ToPath)) { notFinished.Add(rename.From); notRenamed++; continue; }
-            // Not to be read (another program holds it): it keeps its name, and is named.
+            // Not to be read (another program holds it, or it is not UTF-8): it keeps its name, and is named.
             if (TextIfItCanBeRead(step, rename.FromPath) is not { } text) { notFinished.Add(rename.From); notRenamed++; continue; }
             step.Write(rename.ToPath, PageFrontmatter.SetTitle(text, rename.To));
             step.Remove(rename.FromPath, nowAt: rename.ToPath);
@@ -6255,7 +6258,7 @@ public sealed partial class AssistWorkspace
     /// window offers the sheet for too (#1027 round 4).
     /// </summary>
     private static AssistRefusal NoDatesToAddClassesTo(Course course, int section) =>
-        new($"I don’t know when {course.Code} Section {section} meets, so I can’t date new classes. {AssistWording.MayIAskForYourDates}",
+        new(AssistWording.CannotDateNewClassesUntilAsked(course.Code, section),
             course.Configuration.ClassNoun == ClassNoun.Meeting
                 ? AssistWording.CannotDateANewClassWithoutDatesForAMeeting(course.Code, section)
                 : null);
@@ -6501,7 +6504,7 @@ public sealed partial class AssistWorkspace
 
     /// <summary>A page's text for a planner: through the step being planned, else the disk's.</summary>
     private string ReadPlanned(string path) =>
-        PlanningThrough is { } step ? step.ReadText(path) : File.ReadAllText(path);
+        PlanningThrough is { } step ? step.ReadTextToLookAt(path) : File.ReadAllText(path);
 
     /// <summary>The list a step goes to: a test's own; none in the app, where each step goes to this workspace's working folder's own list (#949 W1).</summary>
     internal UndoForThisProcess? UndoList { get; init; }
