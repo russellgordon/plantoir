@@ -176,7 +176,7 @@ enum CourseRenamer {
         // MARK: - Initializer
 
         init(course: Course, message: String) {
-            self.title = CourseRenamer.couldNotRenameTitle(forCode: course.code)
+            self.title = CourseRenamer.couldNotRenameTitle(course: course.displayCode)
             self.message = message
         }
     }
@@ -186,12 +186,6 @@ enum CourseRenamer {
     /// The action a rename's step is named for (U7g's title: Undo Rename
     /// Course), made by the menu, as the shelf's group rename is.
     static let renameCourseAction: String = "renameCourse"
-
-    /// The titles when a course, or a club, could not be renamed: Windows'
-    /// words too (rulings 220.16 and 222.13; `shared-rules.json` →
-    /// `problemMessages`, `couldNotRename`).
-    nonisolated static let couldNotRenameTitle: String = "Could not rename course"
-    nonisolated static let couldNotRenameClubTitle: String = "Could not rename club"
 
     /// The titles of `noticeAfterRenaming` (`problemMessages.afterRenamingACourse`).
     nonisolated static let scheduledDeploysTurnedOffTitle: String = "Deploying on a schedule was turned off."
@@ -213,14 +207,11 @@ enum CourseRenamer {
 
     // MARK: - Functions
 
-    /// The title when the course with this code could not be renamed. A club
-    /// is known by its code (`courseCode.clubDetection`), never by the word
-    /// it uses for its meetings (ruling 222.13).
-    static func couldNotRenameTitle(forCode code: String) -> String {
-        if ClubCodeRule.isClub(code) {
-            return couldNotRenameClubTitle
-        }
-        return couldNotRenameTitle
+    /// The title when a course or a club could not be renamed, naming it as
+    /// the sidebar still shows it: Windows' words too (ruling 225.9;
+    /// `shared-rules.json` → `problemMessages`, `couldNotRename`).
+    static func couldNotRenameTitle(course: String) -> String {
+        return "\(course) could not be renamed."
     }
 
     /// Renames a course as ONE step through the door (#899 U4d-6), and
