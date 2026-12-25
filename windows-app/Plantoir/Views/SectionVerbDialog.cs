@@ -73,6 +73,9 @@ internal sealed class SectionVerbDialog
 
     /// <summary>Whether an attempt of this dialog's change saved a copy: without one, an earlier change's would be used, or deleted.</summary>
     private bool _hasSavedACopy;
+
+    /// <summary>At Deploy, the change hides the classes unticked there, and a Try Again is never said to be of the pages ticked (ruling 226.1).</summary>
+    private bool _hidesWhatWasUntickedAtDeploy;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -1755,7 +1758,8 @@ internal sealed class SectionVerbDialog
             ChangesLeftPartWay.Current.NotNow(left);
             return;
         }
-        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title);
+        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title) { _hidesWhatWasUntickedAtDeploy = true };
+        view._hasSavedACopy = true;   // the hide at Deploy saved one before its first page: Try Again here goes on with that copy
         view.ShowThatItIsLeftPartWay(left, SectionVerbs.HidePages(course.Code, section, places, plan: false));
         await Plantoir.Services.DialogGate.ShowInTurnAsync(() => view._dialog, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed);
         view.LeaveItForNow();
@@ -1972,7 +1976,7 @@ internal sealed class SectionVerbDialog
             {
                 if (_stage == Stage.Working && _workingWords is not null)
                     _workingWords.Text = note == savingACopy ? savingACopy : AssistWording.MenuWorking;
-            }), tryingAgain: tryingAgain);
+            }), tryingAgain: tryingAgain, untickedAtDeploy: _hidesWhatWasUntickedAtDeploy);
         // The server names the copy it saved; a change refused before it reached the server names none.
         if (answer.ConversationBackupPath is not null && answer.BackupStopped is null) _hasSavedACopy = true;
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();

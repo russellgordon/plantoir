@@ -376,7 +376,8 @@ public sealed partial class AssistWorkspace
         var classes = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
         foreach (string page in ClassPages(course, section))
             classes[Path.GetFullPath(page)] = SaveThatStopped.UnitOf(course.Configuration.Naming, Path.GetFileNameWithoutExtension(page));
-        var asked = SaveThatStopped.WhatWasAskedFor(named, classes, course.Configuration.UnitWord, fromASheet: SpeaksFromTheMenu);
+        var asked = SaveThatStopped.WhatWasAskedFor(named, classes, course.Configuration.UnitWord, fromASheet: SpeaksFromTheMenu,
+                                                    untickedAtDeploy: SpeaksFromTheMenu && HidesWhatWasUntickedAtDeploy, noun: course.Configuration.ClassNoun);
         return plan.Hiding ? new SaveThatStopped.Change.Hidden(asked) : new SaveThatStopped.Change.Published(asked);
     }
 

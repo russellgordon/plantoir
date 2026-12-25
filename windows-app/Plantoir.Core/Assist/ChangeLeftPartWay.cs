@@ -21,6 +21,8 @@ public sealed record ChangeLeftPartWay
     public const string OnlyPartlyReady = "{course} Section {section} is only partly ready for the start of the year.";
     public const string OnlySomeTickedPublished = "Only some of the pages you ticked were published.";
     public const string OnlySomeTickedHidden = "Only some of the pages you ticked were hidden.";
+    /// <summary>At Deploy (ruling 226.1).</summary>
+    public const string OnlySomeUntickedHidden = "Only some of the {nouns} you unticked were hidden.";
     public const string OnlySomeNamedPublished = "Only some of the pages you named were published.";
     public const string OnlySomeNamedHidden = "Only some of the pages you named were hidden.";
     public const string OnlyPartlyDuplicated = "The page was only partly duplicated.";
@@ -52,6 +54,7 @@ public sealed record ChangeLeftPartWay
     {
         ["onlySomePublished"] = OnlySomePublished, ["onlySomeHidden"] = OnlySomeHidden, ["onlyPartlyReady"] = OnlyPartlyReady,
         ["onlySomeTickedPublished"] = OnlySomeTickedPublished, ["onlySomeTickedHidden"] = OnlySomeTickedHidden,
+        ["onlySomeUntickedHidden"] = OnlySomeUntickedHidden,
         ["onlySomeNamedPublished"] = OnlySomeNamedPublished, ["onlySomeNamedHidden"] = OnlySomeNamedHidden,
         ["onlyPartlyDuplicated"] = OnlyPartlyDuplicated, ["roomOnlyPartlyMade"] = RoomOnlyPartlyMade, ["onlySomeReDated"] = OnlySomeReDated,
         ["onlyPartlyAdded"] = OnlyPartlyAdded, ["severalOnlyPartlyAdded"] = SeveralOnlyPartlyAdded,
@@ -285,6 +288,9 @@ public sealed record ChangeLeftPartWay
             .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{course}", course, StringComparison.Ordinal),
         SaveThatStopped.Change.Published(var asked) => asked.IsWhatWasTicked ? OnlySomeTickedPublished : OnlySomeNamedPublished,
+        // One class unticked, also when a page it links to was to be hidden with it: there is no "some" of one class (ruling 226.1).
+        SaveThatStopped.Change.Hidden({ IsUntickedAtDeploy: true, IsSeveral: false } asked) => CouldNotFinishHiding.Replace("{page}", asked.What, StringComparison.Ordinal),
+        SaveThatStopped.Change.Hidden({ IsUntickedAtDeploy: true }) => InTheCoursesWord(OnlySomeUntickedHidden, noun),
         SaveThatStopped.Change.Hidden(var asked) => asked.IsWhatWasTicked ? OnlySomeTickedHidden : OnlySomeNamedHidden,
         SaveThatStopped.Change.Duplicated => OnlyPartlyDuplicated,
         SaveThatStopped.Change.MadeRoom => InTheCoursesWord(RoomOnlyPartlyMade, noun),
@@ -383,6 +389,7 @@ public sealed record ChangeLeftPartWay
             sent["isAWholeUnit"] = asked.IsAWholeUnit;
             sent["isSeveral"] = asked.IsSeveral;
             sent["isFromASheet"] = asked.IsFromASheet;
+            sent["isUntickedAtDeploy"] = asked.IsUntickedAtDeploy;
         }
     }
 
@@ -394,7 +401,11 @@ public sealed record ChangeLeftPartWay
             || NumberOf(sent["section"]) is not { } section) return null;
         string? what = TextOf(sent["what"]);
         SaveThatStopped.WhatWasAsked? asked = what is null ? null
-            : new SaveThatStopped.WhatWasAsked(what, IsTrue(sent["isSeveral"])) { IsAWholeUnit = IsTrue(sent["isAWholeUnit"]), IsFromASheet = IsTrue(sent["isFromASheet"]) };
+            : new SaveThatStopped.WhatWasAsked(what, IsTrue(sent["isSeveral"]))
+            {
+                IsAWholeUnit = IsTrue(sent["isAWholeUnit"]), IsFromASheet = IsTrue(sent["isFromASheet"]),
+                IsUntickedAtDeploy = IsTrue(sent["isUntickedAtDeploy"]),
+            };
         SaveThatStopped.Change? change = TextOf(sent["change"]) switch
         {
             "published" when asked is not null => new SaveThatStopped.Change.Published(asked),

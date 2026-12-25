@@ -152,7 +152,7 @@ extension SectionVerbSheetModel {
     /// unticked classes (#475) is cancelled: they are not all hidden. With the sheet gone already, its window
     /// closed while the change was at work, nobody can answer: Not Now.
     func showInTheTable(_ left: ChangeLeftPartWay) {
-        answerAtDeploy?(.cancelled)
+        cancelTheDeploy()
         guard !sheetHasGone else {
             ChangesLeftPartWay.shared.notNow(left)
             return
@@ -172,9 +172,11 @@ extension SectionVerbSheetModel {
         ChangesLeftPartWay.shared.notNow(left)
     }
 
-    /// The sheet has gone. Without a button pressed, that is Not Now.
+    /// The sheet has gone. Without a button pressed, that is Not Now, and a
+    /// deploy still waiting on the sheet's question is cancelled.
     func theSheetWentAway() {
         sheetHasGone = true
+        cancelTheDeploy()
         notNow()
     }
 }

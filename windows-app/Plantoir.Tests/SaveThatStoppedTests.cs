@@ -77,6 +77,7 @@ public sealed class SaveThatStoppedTests : IDisposable
             ["onePublished"] = SaveThatStopped.OnePublished, ["severalPublished"] = SaveThatStopped.SeveralPublished,
             ["oneHidden"] = SaveThatStopped.OneHidden, ["severalHidden"] = SaveThatStopped.SeveralHidden,
             ["pagesYouTicked"] = SaveThatStopped.PagesYouTicked, ["pagesYouNamed"] = SaveThatStopped.PagesYouNamed,
+            ["classesYouUnticked"] = SaveThatStopped.ClassesYouUnticked,
             ["duplicated"] = SaveThatStopped.NotDuplicated, ["madeRoom"] = SaveThatStopped.RoomNotMade,
             ["reDated"] = SaveThatStopped.NotReDated, ["added"] = SaveThatStopped.NotAdded,
             ["severalAdded"] = SaveThatStopped.SeveralNotAdded,
@@ -108,7 +109,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         }
         Assert.Equal(3, SaveThatStopped.UnitOf(new ClassPageNaming("Unit", ClassPageScheme.UnitDay), "Unit 3, Day 2"));
         JsonArray cases = Rule["whatCases"]!.AsArray();
-        Assert.True(cases.Count >= 8, "the contract's cases are missing");
+        Assert.True(cases.Count >= 13, "the contract's cases are missing");
         int numberedCases = 0;
         foreach (JsonNode? each in cases)
         {
@@ -116,8 +117,10 @@ public sealed class SaveThatStoppedTests : IDisposable
             if (isNumbered) numberedCases++;
             var pages = new List<string>();
             foreach (JsonNode? title in each!["pages"]!.AsArray()) pages.Add(Class(title!.ToString()));
+            string from = each["from"]!.ToString();
             SaveThatStopped.WhatWasAsked asked =
-                SaveThatStopped.WhatWasAskedFor(pages, isNumbered ? meetings : classes, isNumbered ? "Meeting" : "Unit", fromASheet: each["from"]!.ToString() == "sheet");
+                SaveThatStopped.WhatWasAskedFor(pages, isNumbered ? meetings : classes, isNumbered ? "Meeting" : "Unit", fromASheet: from is "sheet" or "deploy",
+                                                untickedAtDeploy: from == "deploy", noun: ClassPageSchemes.NounReading(each["noun"]?.ToString()));
             Assert.Equal((each["expect"]!.ToString(), each["several"]!.GetValue<bool>()), (asked.What, asked.IsSeveral));
         }
         Assert.True(numberedCases > 0, "no numbered course among the cases");
@@ -640,7 +643,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Contains("if (tryingAgain == AssistWorkspace.TryingAgainWithANewCopy) workspace.TheStoppedCopyMissesAChange();", server, StringComparison.Ordinal);
         Assert.Contains("workspace.IsTryingAgain = false;", server, StringComparison.Ordinal);
         string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionVerbDialog.cs"));
-        Assert.Contains("tryingAgain: tryingAgain);", dialog, StringComparison.Ordinal);
+        Assert.Contains("tryingAgain: tryingAgain, untickedAtDeploy: _hidesWhatWasUntickedAtDeploy);", dialog, StringComparison.Ordinal);
         string checklist = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs"));
         Assert.Contains("workspace.IsTryingAgain = ui._beforeItStopped is not null;", checklist, StringComparison.Ordinal);
         string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));

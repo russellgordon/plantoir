@@ -84,6 +84,9 @@ public interface IHearsTheMenu
     /// or with a new one in its place (<see cref="AssistWorkspace.TryingAgainWithANewCopy"/>); null when they do not.
     /// </summary>
     string? TheNextCallsTryAgain { get; set; }
+
+    /// <summary>Whether the next calls hide the classes a teacher unticked at Deploy (#1068, ruling 226.1).</summary>
+    bool TheNextCallsHideWhatWasUnticked { get; set; }
 }
 
 public interface IToolServer

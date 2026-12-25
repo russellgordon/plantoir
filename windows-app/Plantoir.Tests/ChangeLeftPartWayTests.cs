@@ -106,9 +106,10 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     private static SaveThatStopped.Change ChangeOf(JsonNode testCase)
     {
         bool isAWholeUnit = testCase["isAWholeUnit"]?.GetValue<bool>() ?? false;
-        var asked = new SaveThatStopped.WhatWasAsked(testCase["what"]?.ToString() ?? "", !isAWholeUnit && testCase["what"]?.ToString() is SaveThatStopped.PagesYouTicked or SaveThatStopped.PagesYouNamed)
+        var asked = new SaveThatStopped.WhatWasAsked(testCase["what"]?.ToString() ?? "", !isAWholeUnit && IsSeveral(testCase))
         {
             IsAWholeUnit = isAWholeUnit, IsFromASheet = testCase["fromASheet"]?.GetValue<bool>() ?? false,
+            IsUntickedAtDeploy = testCase["untickedAtDeploy"]?.GetValue<bool>() ?? false,
         };
         return testCase["change"]!.ToString() switch
         {
@@ -133,7 +134,12 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     /// <summary>The case of one page asked for by its name, with nothing known of the step.</summary>
     private static bool IsOnePageByName(JsonNode testCase) =>
         testCase["pagesChanged"] is null && testCase["isAWholeUnit"] is null
-        && testCase["what"]?.ToString() is { } what && what != SaveThatStopped.PagesYouTicked && what != SaveThatStopped.PagesYouNamed;
+        && testCase["what"] is not null && !IsSeveral(testCase);
+
+    /// <summary>Whether the case names several pages together, not a unit or a page.</summary>
+    private static bool IsSeveral(JsonNode testCase) =>
+        testCase["what"]?.ToString() is SaveThatStopped.PagesYouTicked or SaveThatStopped.PagesYouNamed
+            or "The classes you unticked" or "The meetings you unticked";
 
     /// <summary>The contract's title for a change, in the course's own word.</summary>
     private static string TheTitle(string key, string noun = "class", string nouns = "classes") =>
@@ -261,7 +267,7 @@ public sealed class ChangeLeftPartWayTests : IDisposable
     public void EveryChangeHasItsOwnTitle()
     {
         JsonArray cases = Rule["titleCases"]!.AsArray();
-        Assert.True(cases.Count >= 25, $"only {cases.Count} titleCases");
+        Assert.True(cases.Count >= 30, $"only {cases.Count} titleCases");
         foreach (JsonNode? each in cases)
         {
             ClassNoun noun = each!["noun"]?.ToString() == "meeting" ? ClassNoun.Meeting : ClassNoun.Class;

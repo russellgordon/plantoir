@@ -33,6 +33,9 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         /// <summary>Whether they were asked for in a sheet: one page has its own name either way, and the pages it brings along have not.</summary>
         public bool IsFromASheet { get; init; }
 
+        /// <summary>Whether they were unticked in the question about classes dated later at Deploy, not ticked (ruling 226.1).</summary>
+        public bool IsUntickedAtDeploy { get; init; }
+
         /// <summary>Whether the pages were ticked in a sheet, rather than named to an assistant.</summary>
         public bool IsWhatWasTicked => IsFromASheet || What == PagesYouTicked;
     }
@@ -96,6 +99,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public const string SeveralHidden = "{what} were not hidden.";
     public const string PagesYouTicked = "The pages you ticked";
     public const string PagesYouNamed = "The pages you named";
+    /// <summary>At Deploy (ruling 226.1).</summary>
+    public const string ClassesYouUnticked = "The {nouns} you unticked";
     public const string NotDuplicated = "The page was not duplicated.";
     public const string RoomNotMade = "Room was not made for {nouns}.";
     public const string NotReDated = "The {nouns} were not re-dated.";
@@ -240,17 +245,24 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
 
     /// <summary>
     /// The pages asked for, as the title names them: one page by its own name,
-    /// a whole unit by its own, and otherwise the pages ticked or named.
+    /// a whole unit by its own, and otherwise the pages ticked or named, or the
+    /// classes unticked at Deploy.
     /// </summary>
     /// <param name="pages">The pages asked for, by path from the course folder.</param>
     /// <param name="classes">Every class page of the section, by the same path, with its unit; null where the name carries none.</param>
     internal static WhatWasAsked WhatWasAskedFor(IReadOnlyCollection<string> pages, IReadOnlyDictionary<string, int?> classes,
-                                                 string unitWord, bool fromASheet)
+                                                 string unitWord, bool fromASheet, bool untickedAtDeploy = false, ClassNoun noun = ClassNoun.Class)
     {
         var asked = new HashSet<string>(pages, StringComparer.OrdinalIgnoreCase);
-        if (asked.Count == 1) return new WhatWasAsked(Path.GetFileNameWithoutExtension(asked.First()), false) { IsFromASheet = fromASheet };
+        if (asked.Count == 1)
+            return new WhatWasAsked(Path.GetFileNameWithoutExtension(asked.First()), false) { IsFromASheet = fromASheet, IsUntickedAtDeploy = untickedAtDeploy };
         if (TheWholeUnit(asked, classes) is { } unit)
             return new WhatWasAsked($"{unitWord} {unit.ToString(System.Globalization.CultureInfo.InvariantCulture)}", false) { IsAWholeUnit = true, IsFromASheet = fromASheet };
+        if (untickedAtDeploy)
+        {
+            string unticked = ClassesYouUnticked.Replace("{nouns}", noun == ClassNoun.Meeting ? "meetings" : "classes", StringComparison.Ordinal);
+            return new WhatWasAsked(unticked, true) { IsFromASheet = fromASheet, IsUntickedAtDeploy = true };
+        }
         return new WhatWasAsked(fromASheet ? PagesYouTicked : PagesYouNamed, true) { IsFromASheet = fromASheet };
     }
 

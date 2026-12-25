@@ -212,6 +212,9 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     /// <summary>How the next calls are a Try Again (#1068), sent in each call's <c>_meta</c> while set.</summary>
     public string? TheNextCallsTryAgain { get; set; }
 
+    /// <summary>Whether the next calls hide the classes unticked at Deploy (#1068), sent in each call's <c>_meta</c> while set.</summary>
+    public bool TheNextCallsHideWhatWasUnticked { get; set; }
+
     public async Task<Plantoir.Core.Assist.AssistToolAnswer> CallTool(
         string name, JsonObject arguments,
         Action<string>? progress = null,
@@ -282,6 +285,8 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
                 meta[Plantoir.Core.Assist.AssistWorkspace.CourseMetaKey] = course;
             if (TheNextCallsTryAgain is { } again)
                 meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = again;
+            if (TheNextCallsHideWhatWasUnticked)
+                meta[Plantoir.Core.Assist.AssistWorkspace.UntickedAtDeployMetaKey] = "yes";
             parameters["_meta"] = meta;
         }
 

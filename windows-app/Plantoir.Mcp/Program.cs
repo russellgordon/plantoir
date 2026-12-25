@@ -168,7 +168,7 @@ builder.Services.AddMcpServer(options =>
         }
         var topBefore = workspace.TopOfTheUndoList;
         // #990: the window names the menu its item is in, in the call's _meta,
-        // so the copy saved before it names Section or Classes. These four are
+        // so the copy saved before it names Section or Classes. These five are
         // this call's alone (#1096), and forgotten after it.
         workspace.MenuOfTheChange = AssistWorkspace.MenuNamed(
             AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.MenuMetaKey));
@@ -178,6 +178,8 @@ builder.Services.AddMcpServer(options =>
         string? tryingAgain = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.TryingAgainMetaKey);
         workspace.IsTryingAgain = tryingAgain is AssistWorkspace.TryingAgainWithItsCopy or AssistWorkspace.TryingAgainWithANewCopy;
         if (tryingAgain == AssistWorkspace.TryingAgainWithANewCopy) workspace.TheStoppedCopyMissesAChange();
+        // #1068: the classes unticked at Deploy are never called the pages ticked.
+        workspace.HidesWhatWasUntickedAtDeploy = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.UntickedAtDeployMetaKey) == "yes";
         // #1068: the changes left part way that the window still shows. Only
         // from Plantoir's own windows: an outside assistant's is never heard.
         if (workspace.ServesTheLocalWindow) ChangesLeftPartWay.HearFrom(context.Params?.Meta?[ChangesLeftPartWay.MetaKey]);
@@ -199,6 +201,7 @@ builder.Services.AddMcpServer(options =>
             workspace.MenuOfTheChange = Plantoir.Core.Models.SubjectMenuLayout.Menu.Section;
             workspace.MenuCourseOfTheCall = null;
             workspace.IsTryingAgain = false;
+            workspace.HidesWhatWasUntickedAtDeploy = false;
             workspace.MenuDomainsOfTheCall = null;
         }
         return PlantoirTools.AfterCall(workspace, topBefore, result, ChangesInTurn.WaitsItsTurn(context.Params?.Name));
