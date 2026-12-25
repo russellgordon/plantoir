@@ -333,6 +333,7 @@ final class TipPlacesTests: XCTestCase {
             host.sceneBridgingOptions = [.toolbars]
             screen.window.contentView = host
             workspace.window = screen.window
+            windowInFront = screen.window
             model.askSoon()
             screen.wait("the tip is at the button on the toolbar") {
                 return model.showing == [tip] && model.placeShowing != nil
@@ -434,9 +435,9 @@ final class TipPlacesTests: XCTestCase {
     /// what is red without `.interactiveDismissDisabled()`; the notes have the
     /// same click closing a plain popover on screen.
     func testAClickElsewhereClosesNothing() throws {
-        var shownBehaviour: NSPopover.Behavior?
-        let watcher: NotificationWatcher = NotificationWatcher(NSPopover.willShowNotification) { notification in
-            shownBehaviour = (notification.object as? NSPopover)?.behavior
+        var popover: NSPopover?
+        let watcher: NotificationWatcher = NotificationWatcher(NSPopover.didShowNotification) { notification in
+            popover = notification.object as? NSPopover
         }
         defer {
             watcher.stop()
@@ -446,8 +447,11 @@ final class TipPlacesTests: XCTestCase {
             TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
         )
         assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen)
-        let behaviour: NSPopover.Behavior = try XCTUnwrap(shownBehaviour, "the popover was not seen to open")
-        XCTAssertEqual(behaviour, .applicationDefined, "a transient one goes at any click")
+        // Read once it is drawn: SwiftUI opens every popover as transient.
+        screen.wait("the popover has opened") {
+            return popover != nil
+        }
+        XCTAssertEqual(popover?.behavior, .applicationDefined, "a transient one goes at any click")
         for type in [NSEvent.EventType.leftMouseDown, NSEvent.EventType.leftMouseUp] {
             let event: NSEvent = try XCTUnwrap(NSEvent.mouseEvent(
                 with: type, location: NSPoint(x: 40, y: 40), modifierFlags: [],

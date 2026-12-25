@@ -327,7 +327,8 @@ final class TipsModel {
     /// Asks for the window the teacher is at, and for no other: one that
     /// comes to the front asks then (`WindowRootView`).
     func askNow(now: Date = Date()) {
-        if NSApp.modalWindow != nil {
+        // One that is showing keeps its place, whichever window asks.
+        if !showing.isEmpty || NSApp.modalWindow != nil {
             return
         }
         for window in NSApp.orderedWindows {
