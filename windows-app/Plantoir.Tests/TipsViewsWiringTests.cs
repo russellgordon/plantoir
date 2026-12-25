@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
@@ -25,26 +26,30 @@ public sealed class TipsViewsWiringTests
         return string.Join("\n", files.SelectMany(File.ReadLines).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
     }
 
-    /// <summary>Every tip has its one place, but the one that comes with the first. MUST FAIL with a place taken away.</summary>
+    /// <summary>Every tip has its one place, but the one that comes where the first was. MUST FAIL with a place taken away.</summary>
     [Fact]
     public void EveryTipHasOnePlaceInTheWindow()
     {
         var placed = Regex.Matches(EverySource(), @"TipPlace\.At\(""(\w+)""").Select(match => match.Groups[1].Value).Order(StringComparer.Ordinal);
-        Assert.Equal(TipRules.All.Where(tip => tip.Audience != TipAudience.WithTheFirst).Select(tip => tip.Id).Order(StringComparer.Ordinal), placed);
+        Assert.Equal(TipRules.All.Where(tip => tip.Audience != TipAudience.AfterTheFirst).Select(tip => tip.Id).Order(StringComparer.Ordinal), placed);
     }
 
     /// <summary>
-    /// Every tip with a ruled <c>usedWhen</c> has the one line that notices it,
-    /// and the one whose use is not ruled has none. MUST FAIL with a use not noticed.
+    /// Every tip with a <c>usedWhen</c> has the one line that notices it, but
+    /// the one whose use is read from the pages (<c>subjectTips.usedInPages</c>,
+    /// #1194's to build): no control says a page was marked printable. MUST
+    /// FAIL with a use not noticed.
     /// </summary>
     [Fact]
-    public void EveryUseThatIsRuledIsNoticedInOnePlace()
+    public void EveryUseAControlTellsIsNoticedInOnePlace()
     {
         var noticed = Regex.Matches(EverySource(), @"App\.Tips\.Used\(""(\w+)""\)").Select(match => match.Groups[1].Value).Order(StringComparer.Ordinal);
-        var ruled = Contract["tips"]!.AsArray()
-            .Where(tip => tip!["usedWhen"] is not null && tip["usedOwed"] is null)
+        const string readFromThePages = "printAPageAsAHandout";
+        Assert.Contains(readFromThePages, (string)Contract["subjectTips"]!["usedInPages"]!["rule"]!);
+        var told = Contract["tips"]!.AsArray()
+            .Where(tip => tip!["usedWhen"] is not null && (string?)tip["id"] != readFromThePages)
             .Select(tip => (string)tip!["id"]!).Order(StringComparer.Ordinal);
-        Assert.Equal(ruled, noticed);
+        Assert.Equal(told, noticed);
     }
 
     /// <summary>The switch is alone in General, and General is first. MUST FAIL with Assistant first again.</summary>
@@ -69,6 +74,17 @@ public sealed class TipsViewsWiringTests
     {
         string words = (string)Contract["helpMenu"]!["item"]!;
         Assert.Contains($"Add(help, \"{words}\", \"helpShowTipsAgain\", null, null, ShowTipsAgain);", Source("MainWindow.Menus.cs"));
+    }
+
+    /// <summary>The Help menu, item by item and line by line (235.6): Show Tips Again in a group of its own, About Plantoir last. MUST FAIL with it moved.</summary>
+    [Fact]
+    public void TheHelpMenuIsInTheContractsOrder()
+    {
+        string source = Source("MainWindow.Menus.cs");
+        string help = source[source.IndexOf("var help = HelpMenu.Items;", StringComparison.Ordinal)..];
+        var items = Regex.Matches(help, @"\bAdd\(help, (?:""([^""]+)""|AssistWording\.(PublishingAndDeployingTitle))|\bhelp\.Add\(new (MenuFlyoutSeparator)\(\)\)")
+            .Select(match => match.Groups[3].Success ? "-" : match.Groups[2].Success ? AssistWording.PublishingAndDeployingTitle : match.Groups[1].Value);
+        Assert.Equal(Contract["helpMenu"]!["orderOnWindows"]!.AsArray().Select(item => (string)item!), items);
     }
 
     /// <summary>
@@ -100,8 +116,24 @@ public sealed class TipsViewsWiringTests
     public void ATipGoesWhenItsPlaceGoes()
     {
         string source = Regex.Replace(Source("Views", "WindowTips.cs"), @"\s+", " ");
-        Assert.Contains("if (!stillThere) foreach (Tip tip in showing) App.Tips.Close(tip, withItsButton: false);", source);
+        Assert.Contains("if (!stillThere) App.Tips.Close(showing, TipWentBy.ItsPlaceWent);", source);
         Assert.Contains("ReferenceEquals(place.Control, at.Control) && place.Stands", source);
+    }
+
+    /// <summary>
+    /// Closed by the teacher is the close button or Escape, and anything else
+    /// that took a tip away is its place going, after which nothing follows. The
+    /// next opens only once the last has left the screen, and a tip drawn is
+    /// not opened again while it is closing. MUST FAIL with Escape taken for the place going.
+    /// </summary>
+    [Fact]
+    public void AWindowTellsHowATipWentAndDrawsOneAtATime()
+    {
+        string source = Regex.Replace(Source("Views", "WindowTips.cs"), @"\s+", " ");
+        Assert.Contains("args.Reason == TeachingTipCloseReason.CloseButton || ReferenceEquals(_closedByEscape, drawn)", source);
+        Assert.Contains("App.Tips.Close(tip, byTheTeacher ? TipWentBy.Closed : TipWentBy.ItsPlaceWent);", source);
+        Assert.Contains("_closedByEscape = drawn; drawn.IsOpen = false;", source);
+        Assert.Contains("if (_drawn is not null || _leaving.Count > 0) return;", source);
     }
 
     /// <summary>

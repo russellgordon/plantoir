@@ -19,12 +19,13 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class CoverageTabUiTests
 {
-    private const string Code = "MPM2D", BuildId = "20261112T190405Z-ab12cd34";
+    internal const string Code = "MPM2D";
+    private const string BuildId = "20261112T190405Z-ab12cd34";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
     private static readonly UTF8Encoding Utf8 = new(false);
 
     /// <summary>Section 1 of a course whose Curriculum folder holds one expectation.</summary>
-    private static void WithACurriculum(string courses)
+    internal static void WithACurriculum(string courses)
     {
         string course = EndToEnd.WriteCourse(courses, Code, "Maths", new[] { "Concepts", "Curriculum" });
         Directory.CreateDirectory(Path.Combine(course, "Curriculum"));
@@ -37,7 +38,7 @@ public class CoverageTabUiTests
                      FolderContainers.FolderIdentifier(workspace)), Code, 1);
 
     /// <summary>An old map whose whole page is one link, to a code whose page has gone since.</summary>
-    private static void SeedAMap(string workspace)
+    internal static void SeedAMap(string workspace)
     {
         string section = SectionOutput(workspace);
         string folder = Path.Combine(section, CoverageTab.FolderName);

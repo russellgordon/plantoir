@@ -96,8 +96,11 @@ public sealed class TipsContractTests : IDisposable
     private List<string> Shown(TipsModel model, params string[] placesReady)
     {
         model.ShowWhatIsDue(_window, placesReady);
-        return model.ShowingIn(_window).Select(tip => tip.Id).ToList();
+        return Showing(model);
     }
+
+    /// <summary>The id of the tip showing in the window, alone; empty for none.</summary>
+    private List<string> Showing(TipsModel model) => model.ShowingIn(_window) is { } tip ? [tip.Id] : [];
 
     [Fact]
     public void EveryTipAndItsWordsAreTheContracts()
@@ -111,7 +114,7 @@ public sealed class TipsContractTests : IDisposable
             {
                 TipAudience.New => "new",
                 TipAudience.Earlier => "earlier",
-                _ => "withTheFirst",
+                _ => "afterTheFirst",
             };
             Assert.Equal((string?)row["audience"], audience);
             Assert.Equal((string?)row["title"], tip.Title);
@@ -149,7 +152,7 @@ public sealed class TipsContractTests : IDisposable
 
     private void CloseAll(TipsModel model)
     {
-        foreach (Tip tip in model.ShowingIn(_window)) model.Close(tip, withItsButton: false);
+        while (model.ShowingIn(_window) is { } tip) model.Close(tip, TipWentBy.Closed);
     }
 
     /// <summary>A whole day, to the minute: an hour begun is not an hour gone.</summary>
@@ -211,14 +214,25 @@ public sealed class TipsContractTests : IDisposable
             string name = (string)one!["name"]!;
             JsonNode before = one["before"]!;
             JsonNode Unsaid(JsonNode state, string key) => state[key] ?? Contract["actionStateDefaults"]![key]!;
-            AppSettings settings = Kept((bool)before["tipsAreOn"]!, "1.9.3", before["seen"], (int?)before["hoursSinceLastTip"], Unsaid(before, "used"));
-            TipsModel model = ModelOver(settings);
-
             var action = Assert.Single(one["action"]!.AsObject());
+            // It comes only as another goes, so the one before it is brought first, when the case says it came.
+            bool follows = action.Key == "shown" && TipOf(Strings(action.Value).Single()).Audience == TipAudience.AfterTheFirst;
+            AppSettings settings = follows
+                ? Kept(true, "1.9.3", new JsonArray(), null)
+                : Kept((bool)before["tipsAreOn"]!, "1.9.3", before["seen"], (int?)before["hoursSinceLastTip"], Unsaid(before, "used"));
+            TipsModel model = ModelOver(settings);
             switch (action.Key)
             {
+                case "shown" when follows:
+                    Tip first = TipOf(Strings(before["seen"]).Single());
+                    Assert.Equal(first.Id, Assert.Single(Shown(model, first.Id)));
+                    Assert.Equal(Strings(before["seen"]), settings.TipsKept.Seen);
+                    _now = _now.AddHours((int)before["hoursSinceLastTip"]!);
+                    model.Close(first, TipWentBy.Closed);
+                    Assert.Equal(Strings(action.Value), Showing(model));
+                    break;
                 case "shown": Assert.Equal(Strings(action.Value), Shown(model, [.. Strings(action.Value)])); break;
-                case "closed": foreach (Tip tip in TipsOf(action.Value)) model.Close(tip, withItsButton: false); break;
+                case "closed": foreach (Tip tip in TipsOf(action.Value)) model.Close(tip, TipWentBy.Closed); break;
                 case "turnedOff": Assert.True(await model.TurnAsync(false), name); break;
                 case "turnedOn": Assert.True(await model.TurnAsync(true), name); break;
                 case "used": foreach (string id in Strings(action.Value)) model.Used(id); break;
@@ -238,7 +252,105 @@ public sealed class TipsContractTests : IDisposable
         }
     }
 
-    /// <summary>Help ▸ Show Tips Again with tips off: the first tip can come at once, and brings the one about turning tips off again.</summary>
+    /// <summary>
+    /// One tip at a time, and how each goes, stays or is followed
+    /// (<c>tips.whenATipIsShowing</c>; 237.1 to 237.3), through the model the
+    /// window draws from. MUST FAIL with nothing following, with one following
+    /// when the place went, and with a tip left by its feature's use.
+    /// </summary>
+    [Fact]
+    public async Task ATipGoesStaysOrIsFollowedAsTheContractSays()
+    {
+        JsonObject defaults = Contract["factDefaults"]!.AsObject();
+        var cases = Contract["whenATipIsShowing"]!["cases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (JsonNode? one in cases)
+        {
+            string name = (string)one!["name"]!;
+            Tip showing = TipOf((string)one["showing"]!);
+            JsonObject given = one["given"]?.AsObject() ?? new JsonObject();
+            Assert.All(given, fact => Assert.Contains(fact.Key, new[] { "seen", "firstRelease" }));
+            List<string> seen = given["seen"] is { } said ? Strings(said) : [showing.Id];
+
+            // The tip is brought to the screen as the app brings it: by itself, or after the one before it.
+            List<string> earlier = seen.Where(id => id != showing.Id).ToList();
+            Tip? before = showing.Audience == TipAudience.AfterTheFirst ? TipOf(earlier[^1]) : null;
+            var kept = new JsonArray(earlier.Where(id => id != before?.Id).Select(id => (JsonNode)id).ToArray());
+            AppSettings settings = Kept(true, (string)(given["firstRelease"] ?? defaults["firstRelease"])!, kept, null);
+            TipsModel model = ModelOver(settings, (string)defaults["runningRelease"]!);
+            Shown(model, before?.Id ?? showing.Id);
+            if (before is not null) model.Close(before, TipWentBy.Closed);
+            Assert.True(Showing(model).SequenceEqual([showing.Id]), $"{name}: the tip never came");
+            Assert.True(seen.SequenceEqual(settings.TipsKept.Seen), $"{name}: seen [{string.Join(", ", settings.TipsKept.Seen)}]");
+            _now = _now.AddMinutes(5);
+
+            string[] everyPlace = [.. TipRules.All.Select(tip => tip.Id)];
+            switch ((string)one["happens"]!)
+            {
+                case "closed": model.Close(showing, TipWentBy.Closed); break;
+                case "itsButton": model.Close(showing, TipWentBy.ItsButton); break;
+                case "used": model.Used(showing.Id); break;
+                case "anotherFeatureUsed": model.Used(everyPlace.First(id => id != showing.Id)); break;
+                // The model is told of neither: the window asks again, and that takes nothing away.
+                case "clickElsewhere": Assert.False(model.ShowWhatIsDue(_window, everyPlace), name); break;
+                case "greyed": Assert.False(model.ShowWhatIsDue(_window, []), name); break;
+                case "placeGone": model.Close(showing, TipWentBy.ItsPlaceWent); break;
+                case "turnedOff": Assert.True(await model.TurnAsync(false), name); break;
+                case "shownAgain": await model.ShowTipsAgainAsync(); break;
+                default: Assert.Fail($"{name}: {one["happens"]} is nothing this test knows"); break;
+            }
+
+            List<string> expected = (string?)one["expect"] is { } next ? [next] : [];
+            Assert.True(expected.SequenceEqual(Showing(model)), $"{name}: shows [{string.Join(", ", Showing(model))}]");
+            TipsKept read = AppSettings.Load().TipsKept;
+            if ((string)one["happens"]! == "shownAgain")
+            {
+                Assert.Empty(read.Seen);
+                Assert.Null(read.LastShownAtUtc);
+                continue;
+            }
+            // One that follows is a new showing: seen, and the day begins again.
+            Assert.True(seen.Union(expected).SequenceEqual(read.Seen), $"{name}: seen [{string.Join(", ", read.Seen)}] afterwards");
+            bool followed = expected.Count > 0 && expected[0] != showing.Id;
+            Assert.True(read.LastShownAtUtc == (followed ? _now : _now.AddMinutes(-5)), $"{name}: last shown {read.LastShownAtUtc:o}");
+        }
+    }
+
+    /// <summary>
+    /// The tip about turning tips off follows only at the release it belongs to
+    /// (<c>whenATipIsShowing.whatFollows</c>), which no case can bring about yet.
+    /// MUST FAIL with the release not asked.
+    /// </summary>
+    [Fact]
+    public void NothingFollowsAtALaterFeatureRelease()
+    {
+        TipFacts At(string running) => new(true, false, "1.9.3", running, 0, ["planYourUnits"], [], []);
+        Assert.Equal("tipsCanBeTurnedOff", TipRules.ToFollow(At("2.0.4"), TipWentBy.Closed)?.Id);
+        Assert.Null(TipRules.ToFollow(At("2.1.0"), TipWentBy.Closed));
+    }
+
+    /// <summary>
+    /// A use closes the tip it is about once, however often it is told: the
+    /// second use, and the window hearing of the first, change nothing more.
+    /// </summary>
+    [Fact]
+    public void AUseClosesItsTipOnce()
+    {
+        TipsModel model = ModelOver(Kept(true, "1.9.3", new JsonArray(), null));
+        int changes = 0;
+        ListeningFromNoThread.Add(() => model.Changed += () => changes++);
+        Shown(model, "seeWhatYourCourseCovers");
+
+        model.Used("seeWhatYourCourseCovers");
+        model.Used("seeWhatYourCourseCovers");
+        model.Close(TipOf("seeWhatYourCourseCovers"), TipWentBy.Closed);
+
+        Assert.Equal(1, changes);
+        Assert.Equal("tipsCanBeTurnedOff", Assert.Single(Showing(model)));
+        Assert.Equal(3, TrailLines().Count);
+    }
+
+    /// <summary>Help ▸ Show Tips Again with tips off: the first tip can come at once, and the one about turning tips off can follow it again.</summary>
     [Fact]
     public async Task AfterShowTipsAgainTheFirstTipCanComeAtOnce()
     {
@@ -249,7 +361,9 @@ public sealed class TipsContractTests : IDisposable
 
         await model.ShowTipsAgainAsync();
 
-        Assert.Equal(new[] { "planYourUnits", "tipsCanBeTurnedOff" }, Shown(model, places));
+        Assert.Equal(new[] { "planYourUnits" }, Shown(model, places));
+        model.Close(TipOf("planYourUnits"), TipWentBy.Closed);
+        Assert.Equal(new[] { "tipsCanBeTurnedOff" }, Showing(model));
     }
 
     /// <summary>What a teacher's settings hold before tips: on, and nothing seen; and no tip until a launch has settled the first release.</summary>
@@ -263,7 +377,7 @@ public sealed class TipsContractTests : IDisposable
         Assert.Empty(Shown(model, "planYourUnits"));
 
         settings.NoteThisLaunch("2.0.0");
-        Assert.Equal(new[] { "planYourUnits", "tipsCanBeTurnedOff" }, Shown(model, "planYourUnits"));
+        Assert.Equal(new[] { "planYourUnits" }, Shown(model, "planYourUnits"));
     }
 
     /// <summary>
@@ -283,25 +397,13 @@ public sealed class TipsContractTests : IDisposable
         _now = _now.AddDays(3);
         Assert.False(model.ShowWhatIsDue(_window, ["seeWhatYourCourseCovers"]));
         Assert.False(model.ShowWhatIsDue(otherWindow, ["findAnswersInHelp"]));
-        Assert.Equal("planYourUnits", Assert.Single(model.ShowingIn(_window)).Id);
-        Assert.Empty(model.ShowingIn(otherWindow));
+        Assert.Equal("planYourUnits", Assert.Single(Showing(model)));
+        Assert.Null(model.ShowingIn(otherWindow));
 
-        model.Close(TipOf("planYourUnits"), withItsButton: false);
+        model.Close(TipOf("planYourUnits"), TipWentBy.Closed);
         Assert.Equal(1, changes);
-        Assert.Empty(model.ShowingIn(_window));
+        Assert.Empty(Showing(model));
         Assert.True(model.ShowWhatIsDue(otherWindow, ["findAnswersInHelp"]));
-    }
-
-    /// <summary>The first two are closed one at a time: the other stays.</summary>
-    [Fact]
-    public void ClosingOneOfTheFirstTwoLeavesTheOther()
-    {
-        TipsModel model = ModelOver(Kept(true, "1.9.3", new JsonArray(), null));
-        Assert.Equal(new[] { "planYourUnits", "tipsCanBeTurnedOff" }, Shown(model, "planYourUnits"));
-
-        model.Close(TipOf("planYourUnits"), withItsButton: false);
-
-        Assert.Equal("tipsCanBeTurnedOff", Assert.Single(model.ShowingIn(_window)).Id);
     }
 
     /// <summary>
@@ -319,11 +421,11 @@ public sealed class TipsContractTests : IDisposable
         Assert.True(await model.TurnAsync(false));
         Assert.False(await model.TurnAsync(false), "off already");
         Assert.Equal(1, StepsMade());
-        Assert.Empty(model.ShowingIn(_window));
+        Assert.Empty(Showing(model));
 
         Assert.Equal(UndoOutcomeKind.Undone, DoorOver(settings).Undo().Kind);
         Assert.True(settings.TipsAreOn);
-        Assert.Equal(new[] { "planYourUnits", "tipsCanBeTurnedOff" }, settings.TipsKept.Seen);
+        Assert.Equal(new[] { "planYourUnits" }, settings.TipsKept.Seen);
         Assert.Equal(UndoOutcomeKind.Redone, DoorOver(settings).Redo().Kind);
         Assert.False(settings.TipsAreOn);
         Assert.Equal(1, StepsMade());
@@ -345,11 +447,11 @@ public sealed class TipsContractTests : IDisposable
         Assert.True(await model.TurnAsync(false));
         await model.ShowTipsAgainAsync();
         Assert.Equal(2, StepsMade());
-        Assert.Equal(new[] { "findAnswersInHelp", "tipsCanBeTurnedOff" }, Shown(model, "findAnswersInHelp"));
+        Assert.Equal(new[] { "findAnswersInHelp" }, Shown(model, "findAnswersInHelp"));
 
         Assert.Equal(UndoOutcomeKind.Undone, DoorOver(settings).Undo().Kind);
         Assert.False(settings.TipsAreOn);
-        Assert.Empty(model.ShowingIn(_window));
+        Assert.Empty(Showing(model));
         Assert.DoesNotContain("planYourUnits", settings.TipsKept.Seen);
         Assert.Empty(settings.TipsKept.Used);
     }
@@ -368,7 +470,7 @@ public sealed class TipsContractTests : IDisposable
 
         await model.ShowTipsAgainAsync();
 
-        Assert.Equal(new[] { "planYourUnits", "tipsCanBeTurnedOff" }, heard);
+        Assert.Equal(new[] { "planYourUnits" }, heard);
     }
 
     /// <summary>The mac's <c>testOnlyARunMadeByATestOrForPicturesIsHeld</c>. MUST FAIL with a run that asks for tips held.</summary>
@@ -395,33 +497,38 @@ public sealed class TipsContractTests : IDisposable
         Tip covers = TipOf("seeWhatYourCourseCovers");
         Tip offTip = TipOf("tipsCanBeTurnedOff");
 
+        Tip help = TipOf("findAnswersInHelp");
         Shown(model, units.Id);
-        model.Close(units, withItsButton: false);
-        model.Close(units, withItsButton: false);
-        model.Close(offTip, withItsButton: true);
+        model.Close(units, TipWentBy.Closed);
+        model.Close(units, TipWentBy.Closed);
+        model.Close(offTip, TipWentBy.ItsButton);
         _now = _now.AddDays(1);
         Shown(model, covers.Id);
+        model.Used(covers.Id);
+        _now = _now.AddDays(1);
+        Shown(model, help.Id);
         await model.TurnAsync(false);
         await model.TurnAsync(false);
         await model.TurnAsync(true);
         await model.TurnAsync(false);
         await model.ShowTipsAgainAsync();
 
-        string shown = TrailRow("tip shown");
         string closed = TrailRow("tip closed");
-        const string second = "[ and “{title}”]";
         const string button = "[, with {button}]";
-        Assert.EndsWith(second, shown);
         Assert.EndsWith(button, closed);
-        string ShownAlone(Tip tip) => shown[..^second.Length].Replace("{title}", tip.Title);
+        string ShownLine(Tip tip) => TrailRow("tip shown").Replace("{title}", tip.Title);
+        string ClosedLine(Tip tip) => closed[..^button.Length].Replace("{title}", tip.Title);
         string Turned(string way) => TrailRow("tips turned off or on").Replace("{off | on}", way);
         Assert.Equal(new[]
         {
-            ShownAlone(units) + second.Trim('[', ']').Replace("{title}", offTip.Title),
+            ShownLine(units),
             // One line a tip: closed already, the second time says nothing.
-            closed[..^button.Length].Replace("{title}", units.Title),
-            closed[..^button.Length].Replace("{title}", offTip.Title) + button.Trim('[', ']').Replace("{button}", offTip.Button),
-            ShownAlone(covers),
+            ClosedLine(units),
+            ShownLine(offTip),
+            ClosedLine(offTip) + button.Trim('[', ']').Replace("{button}", offTip.Button),
+            ShownLine(covers),
+            ClosedLine(covers),
+            ShownLine(help),
             // One line a change, and none for the tip that went with it.
             Turned("off"),
             Turned("on"),
@@ -430,18 +537,12 @@ public sealed class TipsContractTests : IDisposable
         }, TrailLines());
     }
 
-    /// <summary>
-    /// The one question still open is the one <see cref="TipsOwed"/> names. Red
-    /// when it is answered in the contract, or another is opened: build the
-    /// answer then.
-    /// </summary>
+    /// <summary>Nothing about tips waits for a ruling. Red when the contract opens a question: build the answer then.</summary>
     [Fact]
-    public void WhatIsNotRuledIsStillMarkedOwed()
+    public void NothingIsStillToBeRuled()
     {
-        var owed = new List<string>();
         foreach (JsonNode? tip in Contract["tips"]!.AsArray())
-            owed.AddRange(tip!.AsObject().Where(entry => entry.Key.EndsWith("Owed", StringComparison.Ordinal)).Select(entry => $"{tip["id"]}.{entry.Key}"));
-        Assert.Equal(new[] { TipsOwed.TipWhoseUseIsNotNoticed + ".usedOwed" }, owed);
+            Assert.DoesNotContain(tip!.AsObject(), entry => entry.Key.EndsWith("Owed", StringComparison.Ordinal));
         Assert.Null(Contract["owed"]);
         Assert.Null(Contract["settingsSwitch"]!["owed"]);
     }

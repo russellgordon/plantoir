@@ -9,9 +9,9 @@ namespace Plantoir.UiTests;
 /// <summary>
 /// #851: tips through the real window. The rules are <c>TipsContractTests</c>'
 /// and the wiring <c>TipsViewsWiringTests</c>'; here, that a TeachingTip comes,
-/// that its close button takes it away for good, that the first two an
-/// earlier teacher sees stand clear of each other, and that the keyboard
-/// stays where it was. Written with no machine: UNPROVEN until their first run.
+/// that its close button takes it away for good, that the second an
+/// earlier teacher sees opens where the first was, that using a feature takes
+/// its tip away, and that the keyboard stays where it was.
 /// </summary>
 [Collection("drives the real app")]
 public class TipsUiTests
@@ -21,10 +21,17 @@ public class TipsUiTests
 
     private static Tip TipOf(string id) => TipRules.All.Single(tip => tip.Id == id);
 
-    /// <summary>A teacher whose last launch was an earlier version.</summary>
-    private static void UsedAnEarlierVersion(string workspace) =>
-        File.WriteAllText(Path.Combine(Path.GetDirectoryName(workspace)!, "state", "settings.json"),
-                          new JsonObject { ["LastLaunchedVersion"] = "1.9.3" }.ToJsonString(), new UTF8Encoding(false));
+    /// <summary>A teacher whose last launch was an earlier version, and who has seen these tips.</summary>
+    private static void UsedAnEarlierVersion(string workspace, params string[] seen) =>
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(workspace)!, "state", "settings.json"), new JsonObject
+        {
+            ["LastLaunchedVersion"] = "1.9.3",
+            [nameof(AppSettings.TipsKept)] = new JsonObject
+            {
+                [nameof(TipsKept.FirstRelease)] = "1.9.3",
+                [nameof(TipsKept.Seen)] = new JsonArray(seen.Select(id => (JsonNode)id).ToArray()),
+            },
+        }.ToJsonString(), new UTF8Encoding(false));
 
     /// <summary>The words on the screen that are the tip's title, or null.</summary>
     private static AutomationElement? TitleOf(DrivenApp app, Tip tip) =>
@@ -38,6 +45,25 @@ public class TipsUiTests
     private static void WaitUntilGone(DrivenApp app, Tip tip) =>
         Assert.True(Retry.WhileFalse(() => TitleOf(app, tip) is null, Patience, TimeSpan.FromMilliseconds(250)).Result,
                     $"the tip “{tip.Title}” stayed");
+
+    /// <summary>Not on the screen, watched for three seconds.</summary>
+    private static void NeverShows(DrivenApp app, Tip tip) =>
+        DrivenApp.AssertAbsentWith(() => app.Window.FindAllDescendants(cf => cf.ByName(tip.Title)).FirstOrDefault(found => !found.IsOffscreen),
+                                   tip.Title, $"the tip “{tip.Title}”", within: TimeSpan.FromSeconds(2), settle: TimeSpan.FromSeconds(3));
+
+    /// <summary>How far down the screen the tip's title is, once its opening animation has ended.</summary>
+    private static int TopOf(DrivenApp app, Tip tip)
+    {
+        int? last = null;
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            int? now = TitleOf(app, tip)?.BoundingRectangle.Top;
+            bool still = now is not null && now == last;
+            last = now;
+            return still;
+        }, Patience, TimeSpan.FromMilliseconds(250)).Result, $"the tip “{tip.Title}” never stood still");
+        return last!.Value;
+    }
 
     /// <summary>The close buttons of the tips on the screen, the highest first.</summary>
     private static List<AutomationElement> CloseButtons(DrivenApp app) =>
@@ -58,7 +84,7 @@ public class TipsUiTests
         var title = WaitForTip(app, tip);
         Assert.True(title.BoundingRectangle.Bottom <= app.Find("addCourseButton", "the + button").BoundingRectangle.Top, "the tip is not above the + button");
         Assert.NotEmpty(app.Window.FindAllDescendants(cf => cf.ByName(tip.Text)));
-        WaitForTheLine(app, TipTrail.Shown([tip]));
+        WaitForTheLine(app, TipTrail.Shown(tip));
         var walker = app.Window.Automation.TreeWalkerFactory.GetControlViewWalker();
         for (var at = app.Window.Automation.FocusedElement(); at is not null; at = walker.GetParent(at))
             Assert.NotEqual("tip-" + tip.Id, at.Properties.AutomationId.ValueOrDefault);
@@ -71,8 +97,7 @@ public class TipsUiTests
         EndToEnd.PressMenuBarItem(app, "File", "fileSettings");
         app.FindTopLevel("settingsWindow", "the Settings window").AsWindow().Close();
         CopyAPageEscapeUiTests.Front(app);
-        Thread.Sleep(2000);
-        Assert.Null(TitleOf(app, tip));
+        NeverShows(app, tip);
     }
 
     /// <summary>With the keyboard in it, Escape closes a tip as its close button does; and its name, which Narrator says, holds its text.</summary>
@@ -93,31 +118,72 @@ public class TipsUiTests
     }
 
     /// <summary>
-    /// An earlier teacher's first two: at the Help menu, the second wholly under
-    /// the first; closing the first leaves the second, whose own button opens
+    /// An earlier teacher's first two, at the Help menu (237.1): the first by
+    /// itself; closed, the second opens where it was, and its own button opens
     /// Settings at General.
     /// </summary>
     [UiFact]
-    public void TheFirstTwoStandApartAndCloseOneAtATime()
+    public void TheSecondOpensWhereTheFirstWas()
     {
-        using var app = new DrivenApp(CourseFixtures.WriteBoth, beforeLaunch: UsedAnEarlierVersion, extraArguments: AskingForTips);
-        Tip help = TipOf("findAnswersInHelp"), off = TipOf("tipsCanBeTurnedOff");
-        WaitForTip(app, help);
-        WaitForTip(app, off);
-        Assert.True(Retry.WhileFalse(() =>
-        {
-            var words = app.Window.FindAllDescendants(cf => cf.ByName(help.Text)).FirstOrDefault(found => !found.IsOffscreen);
-            return words is not null && TitleOf(app, off) is { } second && second.BoundingRectangle.Top >= words.BoundingRectangle.Bottom;
-        }, Patience, TimeSpan.FromMilliseconds(250)).Result, "the second tip covers the first");
-
-        CloseButtons(app)[0].AsButton().Invoke();
-        WaitUntilGone(app, help);
-        WaitForTip(app, off);
+        using var app = new DrivenApp(CourseFixtures.WriteBoth, beforeLaunch: workspace => UsedAnEarlierVersion(workspace), extraArguments: AskingForTips);
+        Tip off = TipOf("tipsCanBeTurnedOff");
+        TheFirstGoesAndTheSecondComes(app, () => Assert.Single(CloseButtons(app)).AsButton().Invoke());
 
         app.Window.FindAllDescendants(cf => cf.ByName(off.Button!)).First(found => !found.IsOffscreen).AsButton().Invoke();
         WaitUntilGone(app, off);
+        WaitForTheLine(app, TipTrail.Closed(off, withItsButton: true));
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
         Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByAutomationId("showTipsSwitch")));
+    }
+
+    /// <summary>Escape is the teacher closing the tip too, so the second follows it.</summary>
+    [UiFact]
+    public void TheSecondFollowsAFirstClosedWithEscape()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth, beforeLaunch: workspace => UsedAnEarlierVersion(workspace), extraArguments: AskingForTips);
+        TheFirstGoesAndTheSecondComes(app, () =>
+        {
+            CopyAPageEscapeUiTests.Front(app);
+            Assert.Single(CloseButtons(app)).Focus();
+            FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+        });
+    }
+
+    private static void TheFirstGoesAndTheSecondComes(DrivenApp app, Action close)
+    {
+        Tip first = TipOf("findAnswersInHelp"), second = TipOf("tipsCanBeTurnedOff");
+        int top = TopOf(app, first);
+        Assert.DoesNotContain(second.Title, MenuBar.Trail(app));
+
+        close();
+
+        WaitForTip(app, second);
+        Assert.Null(TitleOf(app, first));
+        Assert.InRange(TopOf(app, second), top - 4, top + 4);   // where the first was
+        WaitForTheLine(app, TipTrail.Closed(first, withItsButton: false));
+        WaitForTheLine(app, TipTrail.Shown(second));
+    }
+
+    /// <summary>Choosing Coverage, by a click that lands outside the tip, takes away the tip about it (237.3), and the second follows in its place.</summary>
+    [UiFact]
+    public void ChoosingCoverageTakesItsTipAway()
+    {
+        using var app = new DrivenApp(CoverageTabUiTests.WithACurriculum, beforeLaunch: workspace =>
+        {
+            CoverageTabUiTests.SeedAMap(workspace);
+            // The others a section's page has a place for are seen, so whichever control is drawn first, this one comes.
+            UsedAnEarlierVersion(workspace, "planYourUnits", "findAnswersInHelp", "printAPageAsAHandout", "seeTheWebsiteInYourFolder");
+        }, extraArguments: AskingForTips);
+        Tip covers = TipOf("seeWhatYourCourseCovers");
+        app.SelectSection(CoverageTabUiTests.Code, 1);
+        WaitForTip(app, covers);
+
+        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+
+        WaitUntilGone(app, covers);
+        WaitForTip(app, TipOf("tipsCanBeTurnedOff"));
+        Assert.Null(TitleOf(app, covers));
+        WaitForTheLine(app, TipTrail.Closed(covers, withItsButton: false));
     }
 
     /// <summary>
@@ -154,8 +220,7 @@ public class TipsUiTests
     public void ARunThatDoesNotAskShowsNone()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
-        Thread.Sleep(3000);
-        Assert.Null(TitleOf(app, TipOf("newToPlantoir")));
+        NeverShows(app, TipOf("newToPlantoir"));
         Assert.DoesNotContain("showed the tip", MenuBar.Trail(app));
     }
 }
