@@ -49,6 +49,9 @@ internal sealed class SectionVerbDialog
     /// <summary>A change only some of which was made, while the dialog says so (#1068).</summary>
     private ChangeLeftPartWay? _left;
     private IDisposable? _leftIsFollowed;
+    /// <summary>The window this dialog is in, while it is up, and whether it has closed under it.</summary>
+    private MainWindow? _window;
+    private bool _windowHasGone;
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
     /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
@@ -128,10 +131,16 @@ internal sealed class SectionVerbDialog
         // The resize handler is on the WINDOW's XamlRoot, which outlives this
         // dialog: attached while the dialog is up, and taken off when it closes
         // — at any stage, Cancel and Escape included.
-        _dialog.Opened += (_, _) => StartFollowingTheWindow();
+        _dialog.Opened += (_, _) =>
+        {
+            StartFollowingTheWindow();
+            _window = App.OpenWindows.FirstOrDefault(window => ReferenceEquals(window.Content?.XamlRoot, _dialog.XamlRoot));
+            if (_window is not null) _window.Closed += TheWindowWent;
+        };
         _dialog.Closed += (_, _) =>
         {
             StopRefitting();
+            if (_window is not null) _window.Closed -= TheWindowWent;
             LeaveItForNow();
         };
         _dialog.Closing += (_, args) =>
@@ -1644,18 +1653,91 @@ internal sealed class SectionVerbDialog
     /// <summary>
     /// Only some of the change was made, and Plantoir could not put it back
     /// (#1068; page four, drawing 25b): Finish, Put Everything Back, Not Now.
+    /// The pages of a publish or a hide are a table, a row for each (ruling 224.1).
     /// </summary>
     private void ShowThatItIsLeftPartWay(ChangeLeftPartWay left, JsonObject change)
     {
+        // The window closed while the change, or a button, was at work: nobody is here to answer.
+        if (_windowHasGone)
+        {
+            _left = null;
+            ChangesLeftPartWay.Current.NotNow(left);
+            return;
+        }
         _stage = Stage.LeftPartWay;
         _left = left;
         _changeThatStopped = change;
         var body = ChangeLeftPartWayDialog.Body(left, "sectionVerbLeftPartWay");
         body.MinWidth = 420;
+        if (ChangeLeftPartWayDialog.PutTheTableIn(body, left, "sectionVerbLeftPartWay") is { } table) KeepTheButtonsInView(body, table);
         SetContent(body);
         ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);
         _leftIsFollowed?.Dispose();
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
+    }
+
+    /// <summary>
+    /// The table's keys and its height. A ContentDialog cuts off what does not
+    /// fit, its buttons first, so in a short window, or with Windows' text made
+    /// large, the rows give way. Counted from the dialog as it is laid out,
+    /// each time it is; nothing counted depends on the rows' own height.
+    /// </summary>
+    private void KeepTheButtonsInView(StackPanel body, PageListTable table)
+    {
+        // Return is Finish and the focus is the table's, as in ShowPlanTable: a list keeps Return for itself.
+        table.List.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter || _stage != Stage.LeftPartWay) return;
+            args.Handled = true;
+            _ = Advance();
+        };
+        table.List.Loaded += (_, _) => table.List.Focus(FocusState.Programmatic);
+
+        void Fit(object? sender, object args)
+        {
+            double title = Named(_dialog, "Title") is UIElement words ? words.DesiredSize.Height : 0;
+            double buttons = Named(_dialog, "CommandSpace") is UIElement row ? row.DesiredSize.Height : 0;
+            double taken = table.Heading.DesiredSize.Height + 2 * PageTableLayout.TableBorder;
+            foreach (UIElement part in body.Children)
+            {
+                if (!ReferenceEquals(part, table.Table)) taken += part.DesiredSize.Height + body.Spacing;
+            }
+            double most = PageTableLayout.ListMostTall(WindowHeight, title + buttons + 2 * DialogPadding, taken);
+            if (table.List.MaxHeight != most) table.List.MaxHeight = most;
+        }
+        body.Loaded += (_, _) => body.LayoutUpdated += Fit;
+        body.Unloaded += (_, _) => body.LayoutUpdated -= Fit;
+    }
+
+    /// <summary>
+    /// The classes unticked at Deploy, whose hide was left part way (ruling
+    /// 224.1): the same table and buttons. The question's own dialog has
+    /// closed, so this one takes its turn for the window's place. Not shown at
+    /// all is Not Now.
+    /// </summary>
+    /// <param name="title">The question's, while a button is at work.</param>
+    internal static async Task ShowTheHideLeftPartWay(MainWindow window, SectionVerbs verbs, Course course, int section,
+                                                      string title, IReadOnlyList<string> places, ChangeLeftPartWay left)
+    {
+        if (window.IsClosed || window.Content?.XamlRoot is not { } root)
+        {
+            ChangesLeftPartWay.Current.NotNow(left);
+            return;
+        }
+        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title);
+        view.ShowThatItIsLeftPartWay(left, SectionVerbs.HidePages(course.Code, section, places, plan: false));
+        await Plantoir.Services.DialogGate.ShowInTurnAsync(() => view._dialog, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed);
+        view.LeaveItForNow();
+    }
+
+    /// <summary>
+    /// The window closed with the dialog up: Not Now (<c>buttons.notNow</c>).
+    /// While a change or a button is at work, what it ends with decides.
+    /// </summary>
+    private void TheWindowWent(object sender, WindowEventArgs args)
+    {
+        _windowHasGone = true;
+        if (_stage != Stage.Working) LeaveItForNow();
     }
 
     /// <summary>
@@ -1678,6 +1760,7 @@ internal sealed class SectionVerbDialog
         {
             if (now is { WasPutBackElsewhere: false }) ShowThatItIsLeftPartWay(now, change!);
         }
+        if (_windowHasGone) return;   // nothing more to say it in; what is still left was handed to the banner above
         if (now is { WasPutBackElsewhere: true })
         {
             _left = null;

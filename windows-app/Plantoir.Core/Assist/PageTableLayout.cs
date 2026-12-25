@@ -77,6 +77,30 @@ public static class PageTableLayout
     /// <summary>The width a row's cells share: the content less the table's border and the rows' padding.</summary>
     public static double CellsWidth(double dialogWidth) => dialogWidth - 2 * DialogPadding - 2 * TableBorder - 2 * RowPadding;
 
+    // ---- A list of names in a message: one column, or a page and what it is now (rulings 190, 224.1) ----
+
+    /// <summary>The rows such a list shows before it scrolls, with a part of the next (<c>table.mostRowsShown.windows</c>).</summary>
+    public const int MostListRows = 8;
+
+    /// <summary>What shows of the ninth row, so that the list is seen to go on.</summary>
+    public const double PartOfTheNextRow = 24;
+
+    /// <summary>The most such a list is tall, its heading not counted.</summary>
+    public const double MostListHeight = MostListRows * PlanTableLayout.RowPitch + PartOfTheNextRow;
+
+    /// <summary>The second column, wide enough for "Published" with Windows' text at 200%.</summary>
+    public const double ListSecondColumn = 112;
+
+    /// <summary>
+    /// The most the list is tall in a window: <see cref="MostListHeight"/>, or
+    /// less when the window is too short, so that the dialog's buttons stay on it.
+    /// </summary>
+    /// <param name="titleAndButtons">The dialog's title, padding and buttons as they are laid out; never counted as less than usual.</param>
+    /// <param name="taken">Everything else in the dialog but the rows, the spacing included.</param>
+    public static double ListMostTall(double windowHeight, double titleAndButtons, double taken) =>
+        Math.Clamp(windowHeight - Math.Max(PlanTableLayout.TitleAndButtons, titleAndButtons) - taken,
+                   PlanTableLayout.FewestToScroll, MostListHeight);
+
     // ---- The plan table (#548): Page | Folder | What changes ----------------
 
     public const double PlanPageAtBase = 170, PlanFolder = 150, PlanChangeMost = 320;

@@ -1,0 +1,176 @@
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using Plantoir.Core.Assist;
+
+namespace Plantoir.UiTests;
+
+/// <summary>
+/// Ruling 224.1 through the real window: Publish Pages… of a whole unit, left
+/// part way by the window's own server, is a table in the same dialog, a row
+/// for each page with what it is now. The server is made to stop so by the
+/// Debug build's <c>--menu-change-stops-part-way-for-tests</c>, which holds two
+/// pages until a button is pressed. Every wait is on a condition.
+/// </summary>
+[Collection("drives the real app")]
+public sealed class ChangeLeftPartWayTableUiTests : IDisposable
+{
+    // MARK: - Stored properties
+
+    private const string Code = "UIPART";
+    private const string Part = "sectionVerbLeftPartWay";
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+    private readonly string _letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
+
+    public void Dispose() => File.Delete(_letGo);
+
+    // MARK: - Functions: the way there
+
+    private static string Page(string courses, int day) => Path.Combine(courses, Code, "section1", "All Classes", $"Unit 1, Day {day}.md");
+
+    private static int PublishedOf(DrivenApp app, int days)
+    {
+        int published = 0;
+        for (int day = 1; day <= days; day++)
+            if (!File.ReadAllText(Page(Path.Combine(app.WorkspacePath, "courses"), day)).Contains("publish: false", StringComparison.Ordinal)) published++;
+        return published;
+    }
+
+    private static AutomationElement WaitFor(DrivenApp app, string automationId) =>
+        Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), Patience, TimeSpan.FromMilliseconds(200)).Result
+        ?? throw new Xunit.Sdk.XunitException($"{automationId} never appeared; the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+
+    private static void Until(Func<bool> holds, string otherwise) =>
+        Assert.True(Retry.WhileFalse(holds, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
+
+    /// <summary>A unit of <paramref name="days"/> hidden classes.</summary>
+    private DrivenApp Launch(int days) => new(courses =>
+    {
+        EndToEnd.WriteCourse(courses, Code, "Part Way Course", new[] { "Concepts" });
+        for (int day = 1; day <= days; day++)
+            EndToEnd.WritePage(Page(courses, day),
+                $"title: Unit 1, Day {day}\npublish: false\ncreated: {new DateOnly(2026, 1, 5).AddDays(day):yyyy-MM-dd}T07:00:00.000-0500", "A class.");
+    }, extraArguments: new[] { "--menu-change-stops-part-way-for-tests", _letGo });
+
+    /// <summary>Ticks the whole unit, goes ahead, and waits for the table.</summary>
+    private static AutomationElement PublishTheUnit(DrivenApp app)
+    {
+        app.SelectSection(Code, 1);
+        EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");
+        WaitFor(app, "sectionVerbPickerTable");
+        app.BringToFront();
+        var box = WaitFor(app, "sectionVerbGroup-unit 1").BoundingRectangle;
+        Mouse.Click(new System.Drawing.Point(box.Left + box.Height / 3, box.Top + box.Height / 2));   // the square itself
+        var picker = MenuBar.Dialog(app, "Publish Pages…");
+        Until(() => picker.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "nothing is ticked");
+        picker.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        WaitFor(app, "sectionVerbPlanTable");
+        MenuBar.Dialog(app, "the plan").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        return WaitFor(app, Part + "PageTable");
+    }
+
+    /// <summary>Large enough for eight rows and part of the next.</summary>
+    private static void AtALargeSize(DrivenApp app)
+    {
+        app.Window.Patterns.Transform.Pattern.Resize(1200, 1000);
+        WindowMinimumUiTests.Settle(app.Window);
+    }
+
+    private static AutomationElement Button(DrivenApp app, string id) =>
+        MenuBar.Dialog(app, "the change left part way").FindFirstDescendant(cf => cf.ByAutomationId(id))
+        ?? throw new Xunit.Sdk.XunitException($"the dialog has no {id}");
+
+    /// <summary>The three buttons are on the window, whole, and below the likely cause.</summary>
+    private static void TheButtonsAreInReach(DrivenApp app)
+    {
+        var window = app.Window.BoundingRectangle;
+        var cause = WaitFor(app, Part + "Row0").BoundingRectangle;
+        foreach (string id in new[] { "PrimaryButton", "SecondaryButton", "CloseButton" })
+        {
+            var button = Button(app, id);
+            var box = button.BoundingRectangle;
+            Assert.True(!button.IsOffscreen && box.Bottom <= window.Bottom && box.Top >= cause.Bottom, $"{button.Name} ({box}) is out of reach; the window is {window}, the cause {cause}");
+            var words = button.FindFirstDescendant(cf => cf.ByName(button.Name))?.BoundingRectangle ?? box;
+            Assert.True(words.Left >= box.Left && words.Right <= box.Right && words.Bottom <= box.Bottom, $"{button.Name} is cut off: {words} in {box}");
+        }
+    }
+
+    // MARK: - Functions: the tests
+
+    [UiFact]
+    public void EachPageIsARowWithWhatItIsNow_AndReturnIsFinish()
+    {
+        using var app = Launch(3);
+        PublishTheUnit(app);
+        string[] titles = { ChangeLeftPartWay.OnlySomePublished.Replace("{what}", "Unit 1"), ChangeLeftPartWay.OnlySomeTickedPublished };
+        Assert.Contains(MenuBar.Dialog(app, "the change left part way").Name, titles);
+        Assert.Equal(ChangeLeftPartWay.PageColumn, WaitFor(app, Part + "PageColumn").Name);
+        Assert.Equal(ChangeLeftPartWay.NowColumn, WaitFor(app, Part + "PageColumn2").Name);
+        Assert.Equal($"Unit 1, Day 1, {ChangeLeftPartWay.PublishedLabel}", WaitFor(app, Part + "PageRow0").Name);
+        Assert.Equal($"Unit 1, Day 2, {ChangeLeftPartWay.HiddenLabel}", WaitFor(app, Part + "PageRow1").Name);
+        Assert.Equal($"Unit 1, Day 3, {ChangeLeftPartWay.HiddenLabel}", WaitFor(app, Part + "PageRow2").Name);
+        Assert.Equal((ChangeLeftPartWay.FinishButton, ChangeLeftPartWay.PutEverythingBackButton, ChangeLeftPartWay.NotNowButton),
+                     (Button(app, "PrimaryButton").Name, Button(app, "SecondaryButton").Name, Button(app, "CloseButton").Name));
+        CopyAPageEscapeUiTests.Front(app);
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Until(() => PublishedOf(app, 3) == 3, "Return did not finish");
+        Until(() => app.OpenDialog() is null, "Finish left a dialog up");
+    }
+
+    [UiFact]
+    public void EscapeIsNotNowAndLeavesTheBanner()
+    {
+        using var app = Launch(3);
+        PublishTheUnit(app);
+        CopyAPageEscapeUiTests.Front(app);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Until(() => app.OpenDialog() is null, "Escape left the dialog up");
+        app.Find("changeLeftPartWayNotice", "the banner");
+        Assert.Equal(1, PublishedOf(app, 3));
+    }
+
+    /// <summary>
+    /// The dialog at 3, 8, 9 and 40 rows: taller to eight, then a part of the
+    /// ninth, and at forty as at nine. The headings stay as the rows scroll.
+    /// </summary>
+    [UiFact]
+    public void TheDialogIsNoTallerAtFortyRowsThanAtNine()
+    {
+        var tall = new Dictionary<int, int>();
+        foreach (int days in new[] { 3, 8, 9, 40 })
+        {
+            File.Delete(_letGo);
+            using var app = Launch(days);
+            AtALargeSize(app);
+            var table = PublishTheUnit(app);
+            TheButtonsAreInReach(app);
+            tall[days] = Button(app, "CloseButton").BoundingRectangle.Bottom - WaitFor(app, Part + "Message").BoundingRectangle.Top;
+            Console.WriteLine($"{days} rows: from the sentence to the buttons' end {tall[days]}, the list {table.BoundingRectangle.Height}");
+            if (days < 40) continue;
+            var heading = WaitFor(app, Part + "PageColumn");
+            int before = heading.BoundingRectangle.Top;
+            table.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
+            Until(() => !WaitFor(app, Part + "PageRow39").IsOffscreen, "the last page cannot be scrolled to");
+            Assert.False(heading.IsOffscreen, "the headings scrolled away");
+            Assert.Equal(before, heading.BoundingRectangle.Top);
+        }
+        Assert.True(tall[3] < tall[8] && tall[8] < tall[9], string.Join(", ", tall));
+        Assert.InRange(tall[40], tall[9] - 1, tall[9] + 1);
+    }
+
+    [UiFact]
+    public void AtTheSmallestWindowTheButtonsAreWhole()
+    {
+        using var app = Launch(40);
+        app.Window.Patterns.Transform.Pattern.Resize(400, 400);
+        WindowMinimumUiTests.Settle(app.Window);
+        PublishTheUnit(app);
+        TheButtonsAreInReach(app);
+    }
+
+    /// <summary>Windows' own text size is the computer's: only in a virtual machine.</summary>
+    [TextSizeFact]
+    public void AtTwiceTheTextSizeTheButtonsAreWhole() =>
+        WindowsTextSize.Real.During(200, AtTheSmallestWindowTheButtonsAreWhole);
+}
