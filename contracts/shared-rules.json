@@ -1757,7 +1757,7 @@
       },
       {
         "event": "tips turned off or on",
-        "carries": "off or on, written when the teacher changes the switch in Settings, one line a change. Whether the switch can turn tips on is not ruled (tips.settingsSwitch.owed): the 'on' half waits for that answer.",
+        "carries": "off or on, written when the teacher changes the switch in Settings, one line a change.",
         "line": "Settings ▸ tips turned {off | on}",
         "why": "#851. A report that no tip ever shows, or that they still do, starts with this."
       },
@@ -54039,9 +54039,14 @@
         "netlifyTokenNotWorking",
         "the deploy tokens (in the Keychain or the launcher's token store)",
         "the chosen Settings pane",
-        "every window's memory"
+        "every window's memory",
+        "what tips keep beside the switch (seen, used, the last time, the first release)"
       ],
       "steps": [
+        {
+          "key": "tipsAreOn",
+          "pane": "general"
+        },
         {
           "key": "previewOpensAt",
           "pane": "preview"
@@ -63318,11 +63323,10 @@
       "mac",
       "windows"
     ],
-    "note": "GitHub #851: a small set of tips, one for a teacher new to Plantoir and seven for a teacher who used an earlier version. Rulings: Russell, 2026-11-13 (on the issue), and ruling 127 of 2026-12-23 (prototype page four, section G: the words, as drawn). AUTHORED. The decision (which tip, if any, shows now) is each app's own plain function over the facts below; TipKit on the mac and the teaching tip on Windows only draw what it answers.",
-    "rule": "A tip shows beside the thing it names, once, and no more than one a day. The one exception: the first tip an earlier teacher sees comes with the tip that says tips can be turned off. With tips off none appears anywhere, one that a later release adds included.",
+    "note": "GitHub #851: a small set of tips, one for a teacher new to Plantoir and seven for a teacher who used an earlier version. Rulings: Russell, 2026-11-13 (on the issue), and ruling 127 of 2026-12-23 (prototype page four, section G: the words, as drawn), and 233.1 to 233.5 of 2026-12-25 (page eighteen, the first choice of each question). AUTHORED. The decision (which tip, if any, shows now) is each app's own plain function over the facts below; TipKit on the mac and the teaching tip on Windows only draw what it answers.",
+    "rule": "A tip shows beside the thing it names, once, and no more than one a day. The one exception: the first tip an earlier teacher sees comes with the tip that says tips can be turned off. With tips off none appears anywhere, one that a later release adds included. A feature the teacher has already used gets no tip (233.5).",
     "release": "2.0",
     "releaseRule": "The FEATURE release of a version is its first two numbers: 2.0.0 and 2.0.4 are both 2.0, and 1.4 (3), an older spelling a stored version may have, is 1.4. `release` belongs to the seven tips for what is new (`earlier` and `withTheFirst`), never to the new teacher's. A tip for what is new shows only while the running feature release is its own, to a teacher whose first release is an earlier feature release; it retires at the next feature release, and a bug-fix update keeps it. The new teacher's tip never retires: it shows while the teacher's first feature release is the running one, whichever release that is.",
-    "owed": "Not ruled, so no fact and no case here: whether a teacher who has already used a feature (opened Coverage, say) still gets its tip. HIG, Offering help: \"people who've already used a feature won't appreciate viewing a tip that describes it\". Do not build either answer before it is ruled.",
     "tips": [
       {
         "id": "newToPlantoir",
@@ -63333,7 +63337,8 @@
         "buttonOpens": {
           "helpPage": "quick-start"
         },
-        "pointsAt": "the Add Course or Club button at the foot of the sidebar"
+        "pointsAt": "the Add Course or Club button at the foot of the sidebar",
+        "usedWhen": "opened the quick start"
       },
       {
         "id": "planYourUnits",
@@ -63341,14 +63346,16 @@
         "title": "Plan your units here",
         "text": "Choose Planning to write a unit plan, then share your plans with colleagues.",
         "pointsAt": "the Planning tab on a course's page",
-        "placeReadyWhen": "The tab is in the bar (unitPlanning.tab.tabCases), so never for a teacher with no outside assistant installed."
+        "placeReadyWhen": "The tab is in the bar (unitPlanning.tab.tabCases), so never for a teacher with no outside assistant installed.",
+        "usedWhen": "opened Planning"
       },
       {
         "id": "seeWhatYourCourseCovers",
         "audience": "earlier",
         "title": "See what your course covers",
         "text": "Choose Coverage to see which curriculum expectations your pages address.",
-        "pointsAt": "the Coverage tab on a section's page"
+        "pointsAt": "the Coverage tab on a section's page",
+        "usedWhen": "opened Coverage"
       },
       {
         "id": "findAnswersInHelp",
@@ -63356,15 +63363,19 @@
         "title": "Find answers in Help",
         "text": "Choose Plantoir Help from the Help menu, then search for what you want to do.",
         "pointsAt": "the Help menu",
-        "placeOwed": "Nothing in a mac window can point at the menu bar; where the mac shows this tip is not ruled."
+        "onTheMac": "At the foot of the sidebar, above + and −, with no arrow (233.3): the menu bar is not in the window. The courses stay in view above it, and it goes when it is closed.",
+        "placeReadyWhen": "On the mac, whenever the sidebar is on screen, whatever is selected.",
+        "usedWhen": "opened Plantoir Help"
       },
       {
         "id": "revisePagesWithAnAssistant",
         "audience": "earlier",
         "title": "Revise pages with an assistant",
         "text": "Choose Revise With from the Section menu, then an assistant. Set Up an Assistant… adds one.",
-        "pointsAt": "Revise With in the Section menu",
-        "placeOwed": "As findAnswersInHelp: where the mac shows this tip is not ruled."
+        "pointsAt": "the Section menu",
+        "onTheMac": "At the foot of the sidebar, as findAnswersInHelp (233.3).",
+        "placeReadyWhen": "Only while a section is selected, on both: the assistants under Revise With in the Section menu are dimmed until then. On Windows not before Set Up an Assistant… is in that menu (#903).",
+        "usedWhen": "opened an assistant from Revise With"
       },
       {
         "id": "printAPageAsAHandout",
@@ -63375,8 +63386,11 @@
         "buttonOpens": {
           "helpPage": "printing"
         },
-        "pointsAt": null,
-        "placeOwed": "The thing it names is in Obsidian and on the website, not in Plantoir; where either app shows this tip is not ruled."
+        "pointsAt": "Open in Obsidian on the section's toolbar",
+        "placeReadyWhen": "Only when Obsidian is installed (233.4).",
+        "usedWhen": "marked a page as printable",
+        "usedNote": "The teacher marked it. A page that came marked does not count: four of the ready-made courses hold one.",
+        "usedOwed": "Not ruled: whether a page that an assistant marked for the teacher counts. Build neither answer before it is."
       },
       {
         "id": "seeTheWebsiteInYourFolder",
@@ -63384,7 +63398,9 @@
         "title": "See the website in your folder",
         "text": "Choose Open in Browser to use the website you deployed to a folder, just as students will.",
         "pointsAt": "Open in Browser on the section's toolbar",
-        "placeReadyWhen": "Only for a section that deploys to a folder, while the button would open that deployed folder (deployedFolderInBrowser.offeredCases says offered) and not a preview."
+        "placeReadyWhen": "Only for a section that deploys to a folder, while the button would open that deployed folder (deployedFolderInBrowser.offeredCases says offered) and not a preview.",
+        "usedWhen": "opened a deployed folder with Open in Browser",
+        "usedNote": "Not a preview opened with the same button."
       },
       {
         "id": "tipsCanBeTurnedOff",
@@ -63393,12 +63409,13 @@
         "text": "Use the switch in Settings.",
         "button": "Open Settings…",
         "buttonOpens": {
-          "settings": "the pane that holds the switch"
+          "settings": "general"
         },
-        "pointsAt": "the same thing as the tip it comes with"
+        "pointsAt": "the same thing as the tip it comes with",
+        "usedWhen": null
       }
     ],
-    "tipsRule": "In order: when more than one could show, the first in this list does. `audience` is new (a teacher new to Plantoir), earlier (one who used an earlier version) or withTheFirst (shown together with the first `earlier` tip, never alone). `button` is absent when the tip has none. Every tip has its own close button, drawn by the system. `helpPage` is an anchor of help/outline.json.",
+    "tipsRule": "In order: when more than one could show, the first in this list does. `audience` is new (a teacher new to Plantoir), earlier (one who used an earlier version) or withTheFirst (shown together with the first `earlier` tip, never alone). `button` is absent when the tip has none. Every tip has its own close button, drawn by the system. `helpPage` is an anchor of help/outline.json. `pointsAt` is where the tip's arrow points on both platforms, unless `onTheMac` says otherwise. `usedWhen` is what counts as having used the feature, in the words of page eighteen: \"It does not come if the teacher has already …\". It is null for the tip about turning tips off, which still comes with whichever tip is first.",
     "facts": {
       "tipsAreOn": "the switch in Settings; on until a teacher turns it off",
       "heldForThisRun": "true in the unit suite's host, an interface test, a marketing capture and a run that makes Help's pictures, unless that run asks for tips by the app's own test argument. What tips keep (the switch, what was seen, the last time, the first release) lives in --state-dir when one is given",
@@ -63406,7 +63423,9 @@
       "runningRelease": "the version running now",
       "hoursSinceLastTip": "whole hours since a tip was last shown, or null when none has been; a day is 24 hours",
       "seen": "the ids of the tips already shown",
-      "placesReady": "the ids of the tips whose place is on screen now and can be used: a control that is greyed, or behind a sheet or an alert, is not ready"
+      "placesReady": "the ids of the tips whose place is on screen now and can be used: a control that is greyed, or behind a sheet or an alert, is not ready",
+      "used": "the ids of the tips whose feature the teacher has used (each tip's usedWhen), noticed from the first launch of a version that has tips and never before it, whether tips are on or off",
+      "askedForAgain": "whether the teacher has ever chosen Show Tips Again: from then on what was used no longer keeps a tip away"
     },
     "factDefaults": {
       "tipsAreOn": true,
@@ -63415,7 +63434,9 @@
       "runningRelease": "2.0.0",
       "hoursSinceLastTip": null,
       "seen": [],
-      "placesReady": []
+      "placesReady": [],
+      "used": [],
+      "askedForAgain": false
     },
     "howToRunACase": "factDefaults with the case's `given` laid over it; `expect` is the ids shown now, in order, an empty list for none.",
     "cases": [
@@ -63760,6 +63781,113 @@
           ]
         },
         "expect": []
+      },
+      {
+        "name": "a feature already used gets no tip, and the next in the list takes its turn",
+        "given": {
+          "used": [
+            "planYourUnits"
+          ],
+          "placesReady": [
+            "newToPlantoir",
+            "planYourUnits",
+            "seeWhatYourCourseCovers",
+            "findAnswersInHelp",
+            "revisePagesWithAnAssistant",
+            "printAPageAsAHandout",
+            "seeTheWebsiteInYourFolder"
+          ]
+        },
+        "expect": [
+          "seeWhatYourCourseCovers",
+          "tipsCanBeTurnedOff"
+        ],
+        "why": "The tip about turning tips off still comes with whichever tip is first."
+      },
+      {
+        "name": "only a used feature on screen",
+        "given": {
+          "used": [
+            "seeWhatYourCourseCovers"
+          ],
+          "placesReady": [
+            "seeWhatYourCourseCovers"
+          ]
+        },
+        "expect": [],
+        "why": "Nothing is first, so the tip about turning tips off does not come either."
+      },
+      {
+        "name": "a new teacher who found the quick start",
+        "given": {
+          "firstRelease": "2.0.0",
+          "used": [
+            "newToPlantoir"
+          ],
+          "placesReady": [
+            "newToPlantoir",
+            "planYourUnits",
+            "seeWhatYourCourseCovers",
+            "findAnswersInHelp",
+            "revisePagesWithAnAssistant",
+            "printAPageAsAHandout",
+            "seeTheWebsiteInYourFolder"
+          ]
+        },
+        "expect": [],
+        "why": "The one tip a new teacher gets points at it."
+      },
+      {
+        "name": "used, but the teacher asked for the tips again",
+        "given": {
+          "used": [
+            "planYourUnits",
+            "seeWhatYourCourseCovers",
+            "findAnswersInHelp",
+            "revisePagesWithAnAssistant",
+            "printAPageAsAHandout",
+            "seeTheWebsiteInYourFolder"
+          ],
+          "askedForAgain": true,
+          "placesReady": [
+            "newToPlantoir",
+            "planYourUnits",
+            "seeWhatYourCourseCovers",
+            "findAnswersInHelp",
+            "revisePagesWithAnAssistant",
+            "printAPageAsAHandout",
+            "seeTheWebsiteInYourFolder"
+          ]
+        },
+        "expect": [
+          "planYourUnits",
+          "tipsCanBeTurnedOff"
+        ],
+        "why": "Show Tips Again brings back every tip, used or not."
+      },
+      {
+        "name": "switched on again a week later, two tips seen",
+        "given": {
+          "seen": [
+            "planYourUnits",
+            "tipsCanBeTurnedOff",
+            "seeWhatYourCourseCovers"
+          ],
+          "hoursSinceLastTip": 168,
+          "placesReady": [
+            "newToPlantoir",
+            "planYourUnits",
+            "seeWhatYourCourseCovers",
+            "findAnswersInHelp",
+            "revisePagesWithAnAssistant",
+            "printAPageAsAHandout",
+            "seeTheWebsiteInYourFolder"
+          ]
+        },
+        "expect": [
+          "findAnswersInHelp"
+        ],
+        "why": "233.2: the tips not yet seen come, no more than one a day."
       }
     ],
     "firstReleaseRule": "Settled once, at the first launch of a version that has tips, BEFORE that launch writes the version it runs as (UpdateTrail.lastLaunchedVersion on the mac, Settings.LastLaunchedVersion on Windows): the version kept there, or the running one when there is none. Never written again.",
@@ -63931,7 +64059,8 @@
         "after": {
           "tipsAreOn": true,
           "seen": [],
-          "hoursSinceLastTip": null
+          "hoursSinceLastTip": null,
+          "askedForAgain": true
         }
       },
       {
@@ -63955,18 +64084,171 @@
         "after": {
           "tipsAreOn": true,
           "seen": [],
-          "hoursSinceLastTip": null
+          "hoursSinceLastTip": null,
+          "askedForAgain": true
         }
+      },
+      {
+        "name": "turned on again in Settings",
+        "before": {
+          "tipsAreOn": false,
+          "seen": [
+            "planYourUnits",
+            "tipsCanBeTurnedOff"
+          ],
+          "hoursSinceLastTip": 200
+        },
+        "action": {
+          "turnedOn": true
+        },
+        "after": {
+          "tipsAreOn": true,
+          "seen": [
+            "planYourUnits",
+            "tipsCanBeTurnedOff"
+          ],
+          "hoursSinceLastTip": 200
+        },
+        "why": "233.2: what was seen stays seen, so only the tips not yet seen come."
+      },
+      {
+        "name": "turned on again the same day",
+        "before": {
+          "tipsAreOn": false,
+          "seen": [
+            "planYourUnits",
+            "tipsCanBeTurnedOff"
+          ],
+          "hoursSinceLastTip": 2
+        },
+        "action": {
+          "turnedOn": true
+        },
+        "after": {
+          "tipsAreOn": true,
+          "seen": [
+            "planYourUnits",
+            "tipsCanBeTurnedOff"
+          ],
+          "hoursSinceLastTip": 2
+        },
+        "why": "Still no more than one a day."
+      },
+      {
+        "name": "a feature used",
+        "before": {
+          "tipsAreOn": true,
+          "seen": [
+            "planYourUnits",
+            "tipsCanBeTurnedOff"
+          ],
+          "hoursSinceLastTip": 2
+        },
+        "action": {
+          "used": [
+            "seeWhatYourCourseCovers"
+          ]
+        },
+        "after": {
+          "tipsAreOn": true,
+          "seen": [
+            "planYourUnits",
+            "tipsCanBeTurnedOff"
+          ],
+          "hoursSinceLastTip": 2,
+          "used": [
+            "seeWhatYourCourseCovers"
+          ]
+        },
+        "why": "Using a feature is not seeing its tip."
+      },
+      {
+        "name": "a feature used while tips are off",
+        "before": {
+          "tipsAreOn": false,
+          "seen": [],
+          "hoursSinceLastTip": null
+        },
+        "action": {
+          "used": [
+            "planYourUnits"
+          ]
+        },
+        "after": {
+          "tipsAreOn": false,
+          "seen": [],
+          "hoursSinceLastTip": null,
+          "used": [
+            "planYourUnits"
+          ]
+        },
+        "why": "So its tip does not come if tips are turned on later."
+      },
+      {
+        "name": "a feature used a second time",
+        "before": {
+          "tipsAreOn": true,
+          "seen": [],
+          "hoursSinceLastTip": null,
+          "used": [
+            "planYourUnits"
+          ]
+        },
+        "action": {
+          "used": [
+            "planYourUnits"
+          ]
+        },
+        "after": {
+          "tipsAreOn": true,
+          "seen": [],
+          "hoursSinceLastTip": null,
+          "used": [
+            "planYourUnits"
+          ]
+        },
+        "why": "Kept once."
+      },
+      {
+        "name": "Show Tips Again after features were used",
+        "before": {
+          "tipsAreOn": true,
+          "seen": [
+            "planYourUnits",
+            "tipsCanBeTurnedOff"
+          ],
+          "hoursSinceLastTip": 2,
+          "used": [
+            "seeWhatYourCourseCovers"
+          ]
+        },
+        "action": {
+          "showTipsAgain": true
+        },
+        "after": {
+          "tipsAreOn": true,
+          "seen": [],
+          "hoursSinceLastTip": null,
+          "used": [
+            "seeWhatYourCourseCovers"
+          ],
+          "askedForAgain": true
+        },
+        "why": "What was used is kept, and no longer keeps a tip away."
       }
     ],
-    "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button and a click elsewhere only take it away. Turning tips off also takes away a tip that is showing.",
+    "actionRule": "What each thing that happens does to what is kept. Showing a tip is what marks it seen; its close button, its own button and a click elsewhere only take it away. Turning tips off also takes away a tip that is showing. `before` and `after` are laid over actionStateDefaults. Turning tips on again changes only the switch.",
     "settingsSwitch": {
-      "rule": "One switch in Settings turns every tip off. It is on for every teacher until turned off, and an update never writes it. Nothing Plantoir does by itself turns tips on again.",
-      "owed": "Not ruled, so not here: the switch's own words, the pane it is in, and whether turning it on again in Settings brings back the tips not yet seen (the ruling names Show Tips Again as the only thing that turns tips back on). Once the pane is known the switch is a row of undo.settingsSteps.steps."
+      "label": "Show tips",
+      "pane": "General",
+      "paneRule": "A new pane, first in Settings: before Assistant, a tab in the mac's toolbar and a row in the list at the left on Windows (233.1). The switch is the only thing in it.",
+      "rule": "One switch in Settings turns every tip off. It is on for every teacher until turned off, and an update never writes it. Turned on again, the tips not yet seen come back, no more than one a day; only Show Tips Again brings back all of them (233.2, which widens the ruling of 2026-11-13). Nothing Plantoir does by itself turns tips on again.",
+      "undo": "A change of it is a Settings step: undo.settingsSteps.steps, key tipsAreOn, made here or, when tips were off, by Show Tips Again. What was seen, what was used, when the last tip was shown and the first release are off that list."
     },
     "helpMenu": {
       "item": "Show Tips Again",
-      "rule": "In the Help menu, never greyed. It turns tips on and forgets which have been seen and when the last was shown, so a tip whose place is ready shows at once. The audiences do not change: a teacher who used an earlier version is not shown the new teacher's tip."
+      "rule": "In the Help menu, never greyed. It turns tips on and forgets which have been seen and when the last was shown, and a feature already used no longer keeps its tip away, so a tip whose place is ready shows at once. The audiences do not change: a teacher who used an earlier version is not shown the new teacher's tip.",
+      "place": "Last on the mac, after a line, as drawn on page eighteen under question 2. Windows is not drawn there and ends its menu with About Plantoir."
     },
     "trail": {
       "events": [
@@ -63977,11 +64259,15 @@
       ],
       "rule": "Each is a row of activityTrail.mustRecord. A tip is named by its title, never by anything of the teacher's."
     },
-    "higDiffers": "HIG, Offering help, Creating tips (read 2026-12-25): \"set the display frequency so tips display at a reasonable cadence — for example, once every 24 hours\". The first tip and the one about turning tips off come together: his ruling stands. And \"avoid including content that’s promotional or related to a different feature or user flow\": the Planning tip also speaks of sharing plans. The words are his, approved (ruling 127), and stand.",
+    "higDiffers": "HIG, Offering help, Creating tips (read 2026-12-25): \"set the display frequency so tips display at a reasonable cadence — for example, once every 24 hours\". The first tip and the one about turning tips off come together: his ruling stands. And \"avoid including content that’s promotional or related to a different feature or user flow\": the Planning tip also speaks of sharing plans. The words are his, approved (ruling 127), and stand. Popovers: \"Show one popover at a time.\" The first pair is his ruling and stands. Sidebars, macOS: \"Avoid putting critical information or actions at the bottom of a sidebar.\" A tip is not critical; he chose the place with that sentence before him (233.3).",
     "rejected": [
       "A chain of tips that walks a new teacher through Plantoir: the quick start in Help carries the sequence, and a tip says where to start (Russell, 2026-11-13).",
       "A tip for the new page blocks: offered, not chosen (the same day).",
       "Leaving which tips were seen to TipKit's own store: Show Tips Again has to clear it while Plantoir is running, and Windows has no such store, so both apps keep their own."
-    ]
+    ],
+    "actionStateDefaults": {
+      "used": [],
+      "askedForAgain": false
+    }
   }
 }
