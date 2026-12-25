@@ -58,4 +58,6 @@ Contract: `course-management.json` → `backups.stoppedByTheBackup.places` has n
 
 `NoChangeWithoutItsBackupTests` (17 ways of asking for the changes; each stopped, then made), `BackupStoppedTests`, `StoppedChangeAlertTests.testAddClassKeepsItsChoiceWhenTheBackupStopsIt`. 222-H's review, low 1: Roll Over's Try Again is now tested as the app does it.
 
+On the second Mac: red before the code (all 17 ways), then at e6a2d857c every class that makes one of these changes, 1142 tests, 0 failures.
+
 Must-fail rows: `vm-tools/guest/223-a-mustfail.json`, 17, not run. Rows 3 and 4 of `222-h-mustfail.json` name code that is gone; rows 17 and 9 here stand in for them.
