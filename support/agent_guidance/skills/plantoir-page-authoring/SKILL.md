@@ -421,6 +421,15 @@ item's words with a mark that shows whether it is ticked, linked to its
 heading on the page. A sub-heading under the success-criteria heading is
 shown above its items. The browser remembers what the student left open.
 
+**Two menus** at the top show less of the page. The first is named with the
+course's own word for a unit ("Unit:") and opens on **All Units**; the
+second, "Dates:", opens on **All Dates** and offers **Last 7 Days**, **Last
+30 Days** and **Custom Dates**, which adds a From and a To box. The tables and
+every count follow the choice. A page goes by the date of the class it is
+listed under, so pages under Other pages show only with both menus on All.
+The choice is not remembered. A club has the dates menu alone, and a page
+with nothing but Other pages has neither.
+
 **On paper** the page prints as it stands on the screen, with the student's
 own ticks, in the light and the dark look alike. What is open prints open
 and a closed table prints closed, so a student who wants the items on paper

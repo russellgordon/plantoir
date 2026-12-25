@@ -2133,6 +2133,8 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Ruling 222.4 (2026-12-24)** adds one list, AUTHORED: `class-planning.json` → `publishingAClassByItsDate.cases` (5), run by `ClassPlanningContractTests` on both platforms. Added by hand, not re-taken with the walker.
 
+**My Progress's two menus (#595, ruling 230.5, 2026-12-25)** add four lists, all AUTHORED: `shared-rules.json` → `myProgress.filter.plurals.cases` (6), run by `scripts/test_my_progress.py` (so on Windows too), and `myProgress.filter.spanCases` (5), `.units` (2) and `.cases` (7), run in the image by `scripts/check_progress_rules_against_the_site.py`. Added by hand, not re-taken with the walker.
+
 **Rulings 223.3, 223.12 and 223.13 (2026-12-24)** add no list. `assist-wording.json` gains eleven generated sentences: a plan's first line and a whole unit's two (`planPublishingPages`, `planHidingPages`, `planPublishingAUnit`, `planHidingAUnit`, `planClassesWouldBePublished`, `planClassesWouldBeHidden`, `planLinkedPagesArePublishedToo`), the answer when a day had more than one class (`publishedTheClassesOn` and its meeting form), and the two that name a backup by when it was made (`backupCouldNotBeRead`; `backedUpFirstThenTheWayBack`, said only on the Mac). `planNothingWouldChange` changes. Windows says these through members of the same names.
 
 **Rulings 222.12 and 223.19 (2026-12-24)** add one list, AUTHORED: `schedule-rules.json` → `rowsBeforeRemembering.cases` (10), run by `ScheduleRulesContractTests` on both platforms. Added by hand, not re-taken with the walker.
