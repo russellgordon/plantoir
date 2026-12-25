@@ -26,9 +26,24 @@ Class pages are named with the course's word for a unit, as in Unit 1, Day 1. If
 ## Steps
 
 1. In the sidebar, select the course. Its settings show.
+
+{{mac}}
 2. In the first part of the form, the row {{control:unitWordField}} shows the word the course uses now. Press the {{control:unitWordRename}} button beside it. A {{sheet}} opens, with the present word in its title.
+{{/mac}}
+
+{{windows}}
+2. In the first part of the form, the row {{control:unitWordField}} shows the word the course uses now. Press the {{control:unitWordRename}} button beside it. Plantoir looks over the pages first, which can take a moment. A {{sheet}} opens, with the present word in its title.
+{{/windows}}
+
 3. Type the new word. The grey word in an empty field is only a prompt, and an empty field is refused. To go back to Unit, type Unit.
+
+{{mac}}
 4. Wait a moment while Plantoir looks over the pages. The {{sheet}} then shows how many class pages would be renamed, and in which sections. It also shows an example of a new name, how many links would be changed to match, and what is not changed. If no class page uses the old word, only the course's settings change.
+{{/mac}}
+
+{{windows}}
+4. The {{sheet}} shows how many class pages would be renamed, and in which sections. It also shows an example of a new name, how many links would be changed to match, and what is not changed. If no class page uses the old word, only the course's settings change.
+{{/windows}}
 
 {{picture:unit-word-1}}
 alt: The {{sheet}} that renames the unit word, saying how many class pages and links would change, with the Rename button.

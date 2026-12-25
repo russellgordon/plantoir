@@ -795,7 +795,7 @@ unit at all yet — [#158](https://github.com/russellgordon/plantoir/issues/158)
 milestoned v1.3.0. Worth saying out loud because it is the quiet kind of gap:
 those eleven cases are UNRUN rather than failing, so no Windows gate mentions
 them and nothing goes red. The two places that DID go red — the trail event
-and `renameUnitWord.explanation` — are named in
+and `renameUnitWord.explanation` (gone since ruling 225.1) — are named in
 `windows-app/Plantoir.Tests/NamedGapLedger.cs` and will fail the moment either
 is built or withdrawn. The ten cases have no such guard; #158 carries them.
 
