@@ -406,6 +406,27 @@ from a folder publish), carrying it in every site (half a megabyte per site
 for a feature most pages never use), and committing the file (the repository
 ships recipes, not binaries). #455 adds Pyodide to the same folder (below).
 
+### `/opt/vendor/mermaid` (#566, v2.0.0)
+
+Mermaid **11.4.0** (MIT), what draws a page's ` ```mermaid ` diagrams in the
+student's browser: `dist/mermaid.min.js` (2,571,838 bytes, 743,352 gzipped,
+SHA-256 `1bca2e3c…c87b`) and `LICENSE`, fetched from the npm registry by exact
+version and checked against the tarball's SHA-256 (`26f7d5d5…0e12`). It is the
+version Quartz v4.5.0 imported from cdnjs.cloudflare.com, kept so every
+diagram is drawn as it was. Quartz's own `node_modules` does NOT carry
+mermaid, whatever #566 first said. Gated like Paged.js: a section's site
+carries it (`static/mermaid/`) only while a page students can see has a
+diagram (`shared-rules.json` → `mermaidDiagrams`). Its layer is late, after
+GeoGebra's, so a Mac that has built before downloads the 13.5 MB tarball and
+wrangler again, and nothing above them.
+
+**Rejected:** the package's 64 modules (`mermaid.esm.min.mjs` and its chunks),
+which are what cdnjs served and are lighter for a student (about 199,000 bytes
+gzipped for a flowchart, 252,000 for a pie chart, measured from the package).
+A browser refuses a module that is not sent as JavaScript, and a school's own
+web server may not know `.mjs` (07, "A school's own web server"), which would
+show every diagram as its text and report nothing.
+
 ### `/opt/vendor/function-plot` and `/opt/vendor/tikz-engine` (#485 E1, v1.7.0)
 
 Two more engines for the same folder, both for figures a teacher writes as
@@ -1167,14 +1188,16 @@ lockfile, so each tree needs one:
 | `wrangler` | `/usr/lib/node_modules/wrangler` | **none**: a global install keeps no lockfile (`npm audit` there says `ENOLOCK`). One is built from the INSTALLED tree: the folder is copied into an empty project, then `npm install --package-lock-only --ignore-scripts` runs. With no lockfile present, npm starts its ideal tree from the actual one, so the lockfile records the installed versions: miniflare, undici, ws, sharp and esbuild were checked against `npm ls`. This needs no network. | 35 |
 | `pagedjs` | `/opt/vendor/pagedjs/paged.min.js` | built from the pin's version in an empty project | 18 |
 | `function-plot` | `/opt/vendor/function-plot/function-plot.js` | built from the pin's version | 28 |
+| `mermaid` (#566) | `/opt/vendor/mermaid/mermaid.min.js` | built from the pin's version | |
 
-**The limit on the last two.** They are prebuilt files. A lockfile built from
+**The limit on the last three.** They are prebuilt files. A lockfile built from
 the pin resolves the package's declared dependencies as they are TODAY. The
 file, though, bundles whatever those dependencies were when it was published.
-So an advisory against `pagedjs@0.4.3` or `function-plot@1.25.4` themselves
+So an advisory against `pagedjs@0.4.3`, `function-plot@1.25.4` or
+`mermaid@11.4.0` themselves
 is caught exactly, and their bundled dependencies only approximately. That is
-still worth doing: these are the two trees whose code runs in a student's
-browser. The versions passed in (`wrangler`, `pagedjs`, `functionPlot`) are
+still worth doing: these are the three trees whose code runs in a student's
+browser. The versions passed in (`wrangler`, `pagedjs`, `functionPlot`, `mermaid`) are
 read from the pins, never retyped.
 
 **Not audited, and why.** GeoGebra's applet is a bundle with no npm tree.

@@ -37,7 +37,7 @@
       "does": "Constructs OpenGraph and Twitter meta tags using the section's baseUrl when present, or page-relative paths when absent, rather than defaulting to quartz.jzhao.xyz. Also replaces the single stock favicon link with three page-relative ones — static/favicon.ico (sizes=32x32), static/icon.svg (type=image/svg+xml) and apple-touch-icon pointing at static/apple-touch-icon.png — in that ORDER, because a browser takes the last icon it understands, so the .ico serves older Safari and Windows shortcuts while the SVG wins wherever it is supported. The files themselves are installed by build_site.py from support/favicon.",
       "file": "Head.tsx",
       "replaces": "quartz/components/Head.tsx",
-      "whyNotStock": "Stock Quartz unconditionally constructs og:image as https://${cfg.baseUrl}/static/og-image.png, which points to Jacky Zhao's site when baseUrl defaults to quartz.jzhao.xyz and generates invalid URLs when baseUrl is empty. The patch falls back to page-relative static/og-image.png when baseUrl is not configured. Stock Quartz also links its own quartz/static/icon.png as the favicon; the patch links Plantoir's icon set instead. If Head.tsx is ever re-derived against a newer Quartz, BOTH behaviours have to come with it — the favicon links are the half with no visible symptom during development, because a local preview looks identical either way."
+      "whyNotStock": "Stock Quartz unconditionally constructs og:image as https://${cfg.baseUrl}/static/og-image.png, which points to Jacky Zhao's site when baseUrl defaults to quartz.jzhao.xyz and generates invalid URLs when baseUrl is empty. The patch falls back to page-relative static/og-image.png when baseUrl is not configured. Stock Quartz also links its own quartz/static/icon.png as the favicon; the patch links Plantoir's icon set instead. If Head.tsx is ever re-derived against a newer Quartz, BOTH behaviours have to come with it — the favicon links are the half with no visible symptom during development, because a local preview looks identical either way. Since #566 the patch also leaves out stock Quartz's preconnect to cdnjs.cloudflare.com, which every page opened whether or not it had a diagram."
     },
     {
       "cannotBeDropped": "Without it fast rebuilds and quick retries fail with ENOTEMPTY errors on bind-mounted host filesystems, and a preview never reads its built site for a file a page needs that was left out (#901).",
@@ -127,6 +127,15 @@
       "sha256": "33974ca53165365f585601f3e304e882107b44aa8a360d0b2b089ab9daf24a77",
       "fileSha256": "4e3cc6d8015e517b0356178bc6409405db2b31385ac655b657aaad7120b802d1",
       "why": "#485 E1: draws a page's ```functionplot graphs in the student's browser, and checks each one at build time with the same file (its evaluator, $eval.builtIn) so a graph the site would refuse is reported to the teacher first. Carried at /opt/vendor/function-plot (Windows: runtime\\vendor\\function-plot) and copied into a section's site ONLY when a page students can see has a graph that can be drawn - dist/function-plot.js is 202,953 bytes (60,012 gzipped), MIT. The Obsidian functionplot plugin 1.2.1 bundles function-plot ^1.22.9; 1.25.4 is the same evaluator family (`log` is natural, `log10`, `PI`, `E`, `2x` work; `ln`, `pi`, `x**2` do not - figureFences.functionplot.expressionCases). It evaluates with `new Function`, which the Netlify header's 'unsafe-eval' already allows. The bundle names `self` as it loads, so the build's helper sets `globalThis.self` first. `sha256` is the tarball's, which the recipe checks; `fileSha256` is function-plot.js's, which verify.sh checks in the image and in a built site."
+    },
+    {
+      "pin": "mermaid",
+      "value": "11.4.0",
+      "dockerfileContains": "mermaid/-/mermaid-11.4.0.tgz",
+      "windowsRuntimeContains": "mermaid/-/mermaid-11.4.0.tgz",
+      "sha256": "26f7d5d5498cd889b32f911349b3772d517d99cb7c021f6a9cadca0d19f20e12",
+      "fileSha256": "1bca2e3c09f0e33ccc6e701e9c79d5cfa87d5e929b35d3a4aea4e1ec069dc87b",
+      "why": "#566: draws a page's ```mermaid diagrams in the student's browser from the site's own copy (static/mermaid/), where Quartz v4.5.0's mermaid.inline.ts imported this same version from cdnjs.cloudflare.com on every page with a diagram. 11.4.0 is that version, kept so every diagram is drawn as it was. Carried at /opt/vendor/mermaid (Windows: runtime\\vendor\\mermaid) and copied into a section's site ONLY when a page students can see has a diagram (shared-rules.json -> mermaidDiagrams): dist/mermaid.min.js is 2,571,838 bytes (743,352 gzipped) with the package's LICENSE (MIT). The ONE-FILE build, not the 64 modules cdnjs served (about 199,000 bytes gzipped for a flowchart, 252,000 for a pie chart): a browser refuses a module sent as anything but JavaScript, and a school's own web server may not know the .mjs ending, which would show every diagram as its text and say nothing. Quartz's lockfile does NOT install mermaid (checked 2026-12-25), so it is fetched by exact version. `sha256` is the tarball's, which the recipes check; `fileSha256` is mermaid.min.js's, which verify.sh checks in the image and on a built site."
     },
     {
       "pin": "nodeTikzjax",
@@ -492,9 +501,88 @@
       {"tree": "tikz-engine", "image": "/opt/vendor/tikz-engine", "lockfile": "package-lock.json", "windowsRuntime": "runtime\\vendor\\tikz-engine", "exposure": "node-tikzjax and its locked dependencies (support/figures/package-lock.json, npm ci --omit=dev). Build only: a site carries the SVG it draws, never the engine."},
       {"tree": "wrangler", "image": "/usr/lib/node_modules/wrangler", "lockfile": "synthesised from the installed tree", "pin": "wrangler", "windowsRuntime": "runtime\\wrangler", "exposure": "Cloudflare's deploy command line, a global install that keeps no lockfile: one is built from the installed tree (npm install --package-lock-only next to a copy of it). Runs only during a Cloudflare deploy."},
       {"tree": "pagedjs", "image": "/opt/vendor/pagedjs/paged.min.js", "lockfile": "synthesised from the pin", "pin": "pagedjs", "windowsRuntime": "runtime\\vendor\\pagedjs", "exposure": "A prebuilt file a site carries for printing: it runs in the student's browser. Its lockfile is built from the pin's version, so an advisory against pagedjs itself is caught exactly, and its bundled dependencies only as they resolve today."},
-      {"tree": "function-plot", "image": "/opt/vendor/function-plot/function-plot.js", "lockfile": "synthesised from the pin", "pin": "functionPlot", "windowsRuntime": "runtime\\vendor\\function-plot", "exposure": "A prebuilt file a site carries for graphs: it runs in the student's browser. Its lockfile is built from the pin's version, with the same limit as pagedjs."}
+      {"tree": "function-plot", "image": "/opt/vendor/function-plot/function-plot.js", "lockfile": "synthesised from the pin", "pin": "functionPlot", "windowsRuntime": "runtime\\vendor\\function-plot", "exposure": "A prebuilt file a site carries for graphs: it runs in the student's browser. Its lockfile is built from the pin's version, with the same limit as pagedjs."},
+      {"tree": "mermaid", "image": "/opt/vendor/mermaid/mermaid.min.js", "lockfile": "synthesised from the pin", "pin": "mermaid", "windowsRuntime": "runtime\\vendor\\mermaid", "exposure": "A prebuilt file a site carries for diagrams (#566): it runs in the student's browser, on diagrams only the teacher writes. Its lockfile is built from the pin's version, with the same limit as pagedjs."}
     ],
     "accepted": [
+      {
+        "tree": "mermaid",
+        "package": "mermaid",
+        "exposure": "the student's browser, on the teacher's own diagrams",
+        "reason": "All need a hostile diagram: text that slips HTML or CSS into the drawing, or a diagram that never finishes. Only the teacher writes a site's diagrams, and a teacher's page may already hold any HTML. It is the version every site has loaded from cdnjs since Quartz 4.5.0, so carrying it adds no exposure. The fixes are in 11.10.0 to 11.16.1; moving there may change how diagrams look, which is its own piece of work.",
+        "advisories": [
+          {"id": "GHSA-8gwm-58g9-j8pw", "severity": "moderate"},
+          {"id": "GHSA-7rqq-prvp-x9jh", "severity": "moderate"},
+          {"id": "GHSA-ghcm-xqfw-q4vr", "severity": "moderate"},
+          {"id": "GHSA-xcj9-5m2h-648r", "severity": "moderate"},
+          {"id": "GHSA-6m6c-36f7-fhxh", "severity": "moderate"},
+          {"id": "GHSA-87f9-hvmw-gh4p", "severity": "moderate"},
+          {"id": "GHSA-c4c3-pg64-4m4v", "severity": "low"},
+          {"id": "GHSA-6x64-9x62-f2gx", "severity": "moderate"},
+          {"id": "GHSA-2v8p-3f2j-5mp7", "severity": "moderate"}
+        ]
+      },
+      {
+        "tree": "mermaid",
+        "package": "dompurify",
+        "exposure": "the student's browser, on the teacher's own diagrams",
+        "reason": "Bundled in Mermaid, which passes a diagram's labels through it. The high one (GHSA-hrxw-jjj6-2g2j) and the other SAFE_FOR_TEMPLATES ones need that option, and the IN_PLACE and RETURN_DOM ones need those: mermaid.min.js's own calls set none of them (read 2026-12-25: a plain sanitize, one with ADD_TAGS and ADD_ATTR, and one with a diagram's own settings). The labels are the teacher's own, in a page that may already hold any HTML.",
+        "advisories": [
+          {"id": "GHSA-vhxf-7vqr-mrjg", "severity": "moderate"},
+          {"id": "GHSA-v8jm-5vwx-cfxm", "severity": "moderate"},
+          {"id": "GHSA-v2wj-7wpq-c8vv", "severity": "moderate"},
+          {"id": "GHSA-h7mw-gpvr-xq4m", "severity": "moderate"},
+          {"id": "GHSA-crv5-9vww-q3g8", "severity": "moderate"},
+          {"id": "GHSA-v9jr-rg53-9pgp", "severity": "moderate"},
+          {"id": "GHSA-hpcv-96wg-7vj8", "severity": "moderate"},
+          {"id": "GHSA-r47g-fvhr-h676", "severity": "moderate"},
+          {"id": "GHSA-rp9w-3fw7-7cwq", "severity": "moderate"},
+          {"id": "GHSA-cmwh-pvxp-8882", "severity": "moderate"},
+          {"id": "GHSA-vxr8-fq34-vvx9", "severity": "low"},
+          {"id": "GHSA-gvmj-g25r-r7wr", "severity": "low"},
+          {"id": "GHSA-x4vx-rjvf-j5p4", "severity": "low"},
+          {"id": "GHSA-76mc-f452-cxcm", "severity": "moderate"},
+          {"id": "GHSA-39q2-94rc-95cp", "severity": "moderate"},
+          {"id": "GHSA-cjmm-f4jc-qw8r", "severity": "moderate"},
+          {"id": "GHSA-cj63-jhhr-wcxv", "severity": "moderate"},
+          {"id": "GHSA-h8r8-wccr-v5f2", "severity": "moderate"},
+          {"id": "GHSA-55q2-fjhq-7xh7", "severity": "moderate"},
+          {"id": "GHSA-c2j3-45gr-mqc4", "severity": "low"},
+          {"id": "GHSA-6688-9rhm-gjv2", "severity": "low"},
+          {"id": "GHSA-c6gr-qvv4-5v3f", "severity": "low"},
+          {"id": "GHSA-mrv2-3pqr-j5jr", "severity": "low"},
+          {"id": "GHSA-qm7q-q8h9-jg8q", "severity": "moderate"},
+          {"id": "GHSA-hrxw-jjj6-2g2j", "severity": "high"}
+        ]
+      },
+      {
+        "tree": "mermaid",
+        "package": "lodash-es",
+        "exposure": "the student's browser, on the teacher's own diagrams",
+        "reason": "The high one (GHSA-r5fr-rjxr-66jc) is `_.template`, and mermaid.min.js does not contain it (read 2026-12-25: no templateSettings, no sourceURL). The other needs a path chosen by an attacker handed to `_.unset` or `_.omit`; a diagram is the teacher's own.",
+        "advisories": [
+          {"id": "GHSA-r5fr-rjxr-66jc", "severity": "high"},
+          {"id": "GHSA-xxjr-mmjv-4gpg", "severity": "moderate"}
+        ]
+      },
+      {
+        "tree": "mermaid",
+        "package": "katex",
+        "exposure": "the student's browser, on the teacher's own diagrams",
+        "reason": "Needs an existing prototype pollution to bypass KaTeX's trust settings. Mermaid uses it only for maths inside a diagram the teacher wrote.",
+        "advisories": [
+          {"id": "GHSA-238p-pmpm-9mq7", "severity": "low"}
+        ]
+      },
+      {
+        "tree": "mermaid",
+        "package": "uuid",
+        "exposure": "the student's browser, on the teacher's own diagrams",
+        "reason": "A bounds check missing when a caller passes its own buffer to v3, v5 or v6. Mermaid passes none.",
+        "advisories": [
+          {"id": "GHSA-w5hq-g745-h8pq", "severity": "moderate"}
+        ]
+      },
       {
         "tree": "quartz",
         "package": "@xmldom/xmldom",

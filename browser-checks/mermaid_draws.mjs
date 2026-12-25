@@ -2,12 +2,11 @@
 // Content-Security-Policy a Netlify publish would send (#594).
 //
 // The policy that keeps Netlify's ad badge off (scripts/netlify_badge.py)
-// once allowed the hosts of <script src> tags only. Quartz's Mermaid loader
-// is an inline module that does `await import("https://cdnjs.cloudflare.com/
-// .../mermaid.esm.min.mjs")`, and script-src governs that import too, so on
-// every Netlify site every diagram stayed as its source text while the same
-// page on Cloudflare (no policy) drew it. This serves the built site over a
-// local server that sends, on every response, the exact policy line
+// once refused the engine, which Quartz imported from cdnjs, so on every
+// Netlify site every diagram stayed as its source text while the same page on
+// Cloudflare (no policy) drew it. Since #566 the engine is the site's own
+// file (static/mermaid/), and this proves that too. It serves the built site
+// over a local server that sends, on every response, the exact policy line
 // write_netlify_headers_file wrote into the site's own _headers - read from
 // that file, so it tests the policy the deploy would send, not a copy - and
 // checks:
@@ -15,11 +14,10 @@
 // 1. every code.mermaid on the page ends up with a drawn svg (Quartz's
 //    loader puts it inside the diagram's container);
 // 2. no request was blocked by the policy (Network.loadingFailed with
-//    blockedReason "csp").
-//
-// The diagram engine comes from cdnjs, so this needs the network. When
-// cdnjs cannot be reached it prints a line starting "SKIPPED: no network"
-// and exits 3, which verify.sh reports as a skip, never a pass.
+//    blockedReason "csp");
+// 3. the engine came from the site itself, and no script came from any other
+//    host. The browser is given no way to another host, so this needs no
+//    network and is never a skip.
 //
 // Kept OUT of scripts/ for the reason print_handout.mjs is: it needs a
 // browser on the Mac, not the image. No packages: Node 22's own WebSocket.
@@ -37,8 +35,6 @@ if (!chromePath || !siteFolder || !pagePath) {
   console.error("usage: node mermaid_draws.mjs <chrome> <site folder> <page path>")
   process.exit(2)
 }
-
-const NO_NETWORK = 3
 
 // The policy line from the block write_netlify_headers_file writes: `/*`,
 // then `  Content-Security-Policy: script-src 'self' 'unsafe-eval' ...`.
@@ -65,27 +61,12 @@ if (POLICY === null) {
   process.exit(1)
 }
 
-// The engine's address, read off the page itself, so a Quartz bump that
-// moves it is still what is checked for reachability.
-const pageFile = join(siteFolder, pagePath)
-let pageText = ""
+const ENGINE = "/static/mermaid/mermaid.min.js"
 try {
-  pageText = readFileSync(pageFile, "utf-8")
+  statSync(join(siteFolder, ENGINE))
 } catch {
-  console.log("FAIL: no such page " + pageFile)
+  console.log(`FAIL: the site carries no ${ENGINE}: a page with a diagram would show its text`)
   process.exit(1)
-}
-const engineMatch = /import\(\s*["'`](https:\/\/[^"'`\s]+mermaid[^"'`\s]*)["'`]/.exec(pageText)
-const engineUrl = engineMatch ? engineMatch[1] : "https://cdnjs.cloudflare.com/"
-try {
-  const answer = await fetch(engineUrl, { method: "HEAD", signal: AbortSignal.timeout(10000) })
-  if (!answer.ok) {
-    console.log(`SKIPPED: no network - ${engineUrl} answered ${answer.status}`)
-    process.exit(NO_NETWORK)
-  }
-} catch (error) {
-  console.log(`SKIPPED: no network - ${engineUrl} could not be reached (${error?.cause?.code ?? error?.name ?? error})`)
-  process.exit(NO_NETWORK)
 }
 
 const TYPES = {
@@ -130,6 +111,7 @@ const chrome = spawnBrowser(chromePath, [
   "--use-mock-keychain", "--password-store=basic",
   "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
   "--disable-backgrounding-occluded-windows", "--hide-scrollbars", "--mute-audio",
+  "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
   "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] })
 
@@ -173,6 +155,7 @@ async function connect(chunk) {
     socket.send(JSON.stringify({ id, method, params }))
   })
   const blocked = []
+  const scripts = []
   const requested = new Map()
   let documentPolicy = null
   socket.onmessage = (event) => {
@@ -184,6 +167,7 @@ async function connect(chunk) {
     }
     if (message.method === "Network.requestWillBeSent") {
       requested.set(message.params.requestId, message.params.request.url)
+      if (message.params.type === "Script") scripts.push(message.params.request.url)
     }
     if (message.method === "Network.responseReceived" && message.params.type === "Document") {
       const headers = message.params.response.headers ?? {}
@@ -219,8 +203,11 @@ async function connect(chunk) {
     if (seen.diagrams === 0) problems.push("no code.mermaid on the page - the check would prove nothing")
     else if (seen.drawn < seen.diagrams) problems.push(`${seen.drawn} of ${seen.diagrams} diagrams drawn`)
     for (const url of blocked) problems.push(`the policy blocked ${url} (blocked=csp)`)
+    const ownAddress = new URL(pageUrl).origin
+    if (!scripts.includes(ownAddress + ENGINE)) problems.push(`the page did not ask the site for ${ENGINE}`)
+    for (const url of scripts) if (!url.startsWith(ownAddress + "/")) problems.push(`a script was asked of another website: ${url}`)
     const summary = `${seen.drawn} of ${seen.diagrams} diagrams drawn, ${blocked.length} requests blocked by the policy`
     if (problems.length > 0) return finish(1, "FAIL: " + summary + "\n" + problems.join("\n"))
-    finish(0, `OK: ${summary}, under the policy _headers carries`)
+    finish(0, `OK: ${summary}, with the site's own engine and no other website to ask, under the policy _headers carries`)
   }
 }

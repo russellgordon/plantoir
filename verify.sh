@@ -644,7 +644,7 @@ else
   cat /tmp/verify_analytics_off_test.log
 fi
 if (cd scripts && replay_or_run python3 "$(ran_by_name test_netlify_badge.py)") >/tmp/verify_netlify_badge_test.log 2>&1; then
-  pass "netlify_badge.py: shared ad-badge suppression module, and the hosts a page's scripts import code from allowed - Mermaid from cdnjs, never a fetch target (#594, scripts/test_netlify_badge.py)"
+  pass "netlify_badge.py: shared ad-badge suppression module, and the hosts a page's scripts import code from allowed - never a fetch target (#594, scripts/test_netlify_badge.py)"
 else
   fail "netlify_badge.py: shared ad-badge suppression module (scripts/test_netlify_badge.py)"
   cat /tmp/verify_netlify_badge_test.log
@@ -932,6 +932,15 @@ if (cd scripts && python3 "$(ran_by_name test_launcher_tests_keep_their_trail.py
 else
   fail "a test that runs a launcher could write the teacher's real trail (scripts/test_launcher_tests_keep_their_trail.py, #738)"
   cat /tmp/verify_launcher_tests_trail.log
+fi
+
+# Mermaid served by the site itself (#566): which sites carry the engine, and
+# the mermaid.inline.ts patch that loads it from there. Stdlib only.
+if (cd scripts && python3 "$(ran_by_name test_mermaid_assets.py)") >/tmp/verify_mermaid_assets_test.log 2>&1; then
+  pass "diagrams: Mermaid carried by a site only while a page students can see has a diagram, and loaded from the site instead of cdnjs (scripts/test_mermaid_assets.py, #566)"
+else
+  fail "diagrams: Mermaid carried by a site only while a page students can see has a diagram, and loaded from the site instead of cdnjs (scripts/test_mermaid_assets.py, #566)"
+  cat /tmp/verify_mermaid_assets_test.log
 fi
 
 # KaTeX served by the site itself (#494): the copy from Quartz's own package
@@ -2641,34 +2650,37 @@ if [[ -z "$LM_PROBLEMS" ]]; then
 else
   fail "The image's Latin Modern faces do not match contracts/toolchain.json: $LM_PROBLEMS"
 fi
-# The two figure engines (#485 E1), by the hashes their pins carry:
-# function-plot's file, node-tikzjax's version, and its TeX engine's three
+# The figure engines (#485 E1) and Mermaid (#566), by the hashes their pins
+# carry: function-plot's and Mermaid's files, node-tikzjax's version, and its TeX engine's three
 # files - the ones that are byte-identical to the Obsidian plugin's.
 FIGURE_ENGINE_PROBLEMS="$(python3 - "$DEV_TEST_IMAGE" <<'FEPY'
 import json, subprocess, sys
 pins = {p["pin"]: p for p in json.load(open("contracts/toolchain.json"))["pins"]}
-plot, tikz = pins["functionPlot"], pins["nodeTikzjax"]
+plot, tikz, mermaid = pins["functionPlot"], pins["nodeTikzjax"], pins["mermaid"]
 files = sorted(tikz["files"])
 script = ("sha256sum /opt/vendor/function-plot/function-plot.js && ls /opt/vendor/function-plot/LICENSE"
+          " && sha256sum /opt/vendor/mermaid/mermaid.min.js && ls /opt/vendor/mermaid/LICENSE"
           " && cd /opt/vendor/tikz-engine/node_modules/node-tikzjax && sha256sum " + " ".join(files)
           + " && node -p 'require(\"./package.json\").version' && ls css/bakoma/LICENCE")
 out = subprocess.run(["docker", "run", "--rm", sys.argv[1], "sh", "-c", script], capture_output=True, text=True).stdout
 problems = []
 if plot["fileSha256"] + "  /opt/vendor/function-plot/function-plot.js" not in out:
     problems.append("function-plot.js does not match its pin")
+if mermaid["fileSha256"] + "  /opt/vendor/mermaid/mermaid.min.js" not in out:
+    problems.append("mermaid.min.js does not match its pin")
 for name in files:
     if tikz["files"][name] + "  " + name not in out:
         problems.append(f"node-tikzjax's {name} does not match its pin")
 if "\n" + tikz["value"] + "\n" not in "\n" + out:
     problems.append(f"node-tikzjax is not {tikz['value']}")
-for licence in ("LICENSE", "css/bakoma/LICENCE"):
+for licence in ("/opt/vendor/function-plot/LICENSE", "/opt/vendor/mermaid/LICENSE", "css/bakoma/LICENCE"):
     if licence not in out:
         problems.append(f"{licence} is missing")
 print("; ".join(problems))
 FEPY
 )"
 if [[ -z "$FIGURE_ENGINE_PROBLEMS" ]]; then
-  pass "The image carries function-plot and node-tikzjax at /opt/vendor, matching their pins, with their licences (#485)"
+  pass "The image carries function-plot, node-tikzjax and Mermaid at /opt/vendor, matching their pins, with their licences (#485, #566)"
 else
   fail "The image's figure engines do not match contracts/toolchain.json: $FIGURE_ENGINE_PROBLEMS"
 fi
@@ -3034,8 +3046,8 @@ fi
 # npmAudit: a high or critical advisory that is not accepted for its tree, or
 # that is accepted at a lower severity than it has now, FAILS. quartz and
 # tikz-engine have lockfiles; wrangler is a global install with none, so one is
-# built next to a copy of the installed tree (no network needed); pagedjs and
-# function-plot are prebuilt files, so a lockfile is built from their pins.
+# built next to a copy of the installed tree (no network needed); pagedjs,
+# function-plot and mermaid are prebuilt files, so a lockfile is built from their pins.
 # Only npm's STDOUT is read - offline npm prints its JSON there, an `npm error`
 # line on stderr, and exits 1 either way. The registry not answering is a SKIP
 # that says no tree counts as audited until every tree can be, never a pass; output that is not JSON, or a
@@ -3074,9 +3086,13 @@ if synthesise /tmp/a/p pagedjs "$2"; then (cd /tmp/a/p && audit_here); else step
 echo "=====TREE function-plot"
 mkdir -p /tmp/a/f
 if synthesise /tmp/a/f function-plot "$3"; then (cd /tmp/a/f && audit_here); else step_failed /tmp/a/f; fi
+echo "=====TREE mermaid"
+mkdir -p /tmp/a/m
+if synthesise /tmp/a/m mermaid "$4"; then (cd /tmp/a/m && audit_here); else step_failed /tmp/a/m; fi
 """
 run = subprocess.run(["docker", "run", "--rm", sys.argv[1], "sh", "-c", inside, "sh",
-                      pins["wrangler"]["value"], pins["pagedjs"]["value"], pins["functionPlot"]["value"]],
+                      pins["wrangler"]["value"], pins["pagedjs"]["value"], pins["functionPlot"]["value"],
+                      pins["mermaid"]["value"]],
                      capture_output=True, text=True)
 out = Path("/tmp/verify_npm_audit")
 shutil.rmtree(out, ignore_errors=True)
@@ -5609,6 +5625,20 @@ for name, digest in pins["katex"]["files"].items():
     local = katex / name.replace("dist/", "", 1)
     if not local.is_file() or hashlib.sha256(local.read_bytes()).hexdigest() != digest:
         problems.append(f"static/katex/{name.replace('dist/', '', 1)} does not match the pin's {name}")
+# Mermaid (#566): the pinned file and its licence, because the site has pages
+# with a diagram, and nothing on any page names cdnjs, its preconnect included.
+drawn = [path for path in public.rglob("*.html") if re.search(r'<code class="mermaid"', path.read_text(encoding="utf-8", errors="ignore"))]
+mermaid = public / "static" / "mermaid"
+mfiles = sorted(path.name for path in mermaid.iterdir()) if mermaid.is_dir() else []
+if not drawn:
+    problems.append("no page of the site has a Mermaid diagram, so its engine was not checked")
+if mfiles != ["LICENSE", "mermaid.min.js"]:
+    problems.append(f"static/mermaid holds {mfiles}, with {len(drawn)} page(s) holding a diagram")
+elif hashlib.sha256((mermaid / "mermaid.min.js").read_bytes()).hexdigest() != pins["mermaid"]["fileSha256"]:
+    problems.append("static/mermaid/mermaid.min.js does not match its pin")
+for path in sorted(public.rglob("*")):
+    if path.suffix in (".html", ".js", ".mjs", ".css") and path.is_file() and "cdnjs.cloudflare.com" in path.read_text(encoding="utf-8", errors="ignore"):
+        problems.append(f"{path.relative_to(public)} names cdnjs.cloudflare.com")
 for name, depth in (("Help-Sessions.html", 0), ("Discussions/Runner-Printable.html", 1)):
     head = page(name)
     links = re.findall(r'<link rel="stylesheet" href="([^"]*katex\.min\.css)"', head)
@@ -5622,9 +5652,9 @@ for problem in problems:
 sys.exit(1 if problems else 0)
 RUNNERPY
 then
-  pass "runnable code: every block the contract says runs (Python and Swift) is wrapped with its id, flags and the teacher's code, the nested shape stays plain, a page that does not opt in is untouched, the hidden page counts for nothing, the site carries the pinned Python with its worker and its script carries every word; maths styled from the site's own KaTeX, and nothing on the site names a CDN but the one string the worker pins out (#455, #494)"
+  pass "runnable code: every block the contract says runs (Python and Swift) is wrapped with its id, flags and the teacher's code, the nested shape stays plain, a page that does not opt in is untouched, the hidden page counts for nothing, the site carries the pinned Python with its worker and its script carries every word; maths styled from the site's own KaTeX, diagrams drawn by the site's own Mermaid, and nothing on the site names a CDN but the one string the worker pins out (#455, #494, #566)"
 else
-  fail "runnable code or the site's own KaTeX: one of the checks above failed (#455, #494)"
+  fail "runnable code, the site's own KaTeX or its own Mermaid: one of the checks above failed (#455, #494, #566)"
 fi
 
 # ---- 6j, continued: runnable Swift (#493), as the build left it ----
@@ -6776,7 +6806,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   # policy a Netlify publish would send. The site is cloned, the publish's
   # own two _headers writers run on the clone in deploy.py's order, and the
   # check serves the clone with the policy line it reads from that file. The
-  # engine comes from cdnjs, so with no network it is a SKIP, never a pass.
+  # engine is the site's own file (#566), so no network is needed.
   MERMAID_SITE="$(mktemp -d /tmp/plantoir-verify-mermaid.XXXXXX)"
   cp -Rc "$SITE_PUBLIC/." "$MERMAID_SITE/" 2>/dev/null || cp -R "$SITE_PUBLIC/." "$MERMAID_SITE/"
   rm -f "$MERMAID_SITE/_headers"
@@ -6784,9 +6814,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   MERMAID_STATUS=0
   run_check node browser-checks/mermaid_draws.mjs "$PRINT_CHROME" "$MERMAID_SITE" /Printable-Fixture.html >>/tmp/verify_mermaid_draws.log 2>&1 || MERMAID_STATUS=$?
   if [[ "$MERMAID_STATUS" == "0" ]]; then
-    pass "Mermaid diagrams drawn under the policy a Netlify publish sends to keep its ad badge off, read from the _headers the publish writes: the engine imported from cdnjs, no request refused by the policy - $(grep '^OK: ' /tmp/verify_mermaid_draws.log | head -1 | sed 's/^OK: //') (#594, browser-checks/mermaid_draws.mjs)"
-  elif [[ "$MERMAID_STATUS" == "3" ]]; then
-    skip "Mermaid diagrams under the Netlify ad-badge policy (#594): $(grep '^SKIPPED: ' /tmp/verify_mermaid_draws.log | head -1 | sed 's/^SKIPPED: //') - the diagram engine comes from cdnjs (browser-checks/mermaid_draws.mjs)"
+    pass "Mermaid diagrams drawn under the policy a Netlify publish sends to keep its ad badge off, read from the _headers the publish writes: the engine from the site itself, nothing asked of any other website, no request refused by the policy - $(grep '^OK: ' /tmp/verify_mermaid_draws.log | head -1 | sed 's/^OK: //') (#594, #566, browser-checks/mermaid_draws.mjs)"
   else
     fail "Mermaid diagrams were not drawn under the policy a Netlify publish sends, or the policy refused a request (browser-checks/mermaid_draws.mjs, #594)"
     cat /tmp/verify_mermaid_draws.log

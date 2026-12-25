@@ -553,7 +553,7 @@ policy built from what is really there:
 ```
 # Plantoir: keeps Netlify's own ad badge off. Rewritten on every deploy; edit the lines outside this block, not these.
 /*
-  Content-Security-Policy: script-src 'self' 'unsafe-eval' 'sha256-…' 'sha256-…' … https://cdnjs.cloudflare.com;
+  Content-Security-Policy: script-src 'self' 'unsafe-eval' 'sha256-…' 'sha256-…' …;
 ```
 
 Only `script-src` is set, never `default-src` — nothing else about a page
@@ -603,10 +603,14 @@ linked KaTeX's copy-tex script from there on every page. Since every site
 serves KaTeX itself (06 → C2-26), that script is `'self'` and the host falls
 out of the list by itself — `write_netlify_headers_file` builds the list
 from the scripts the built pages really name. verify-deploy.sh checks a
-published Netlify page's CSP no longer names jsdelivr; since #594 it does
-name `https://cdnjs.cloudflare.com`, for Mermaid, below.)
+published Netlify page's CSP no longer names jsdelivr. From #594 to #566 it
+named `https://cdnjs.cloudflare.com`, for Mermaid, below; the site now carries
+that too, so a site without scripts of the teacher's own names no host.)
 
-**Code a page's scripts LOAD is a script source too (#594, v1.8.2).** From
+**Code a page's scripts LOAD is a script source too (#594, v1.8.2).**
+(Since #566, 2026-12-25, diagrams are drawn by the site's own Mermaid, 06 →
+C2-41, so the case this was found on is gone; the rule stays for a teacher's
+own scripts.) From
 the day this policy was written (2026-08-21) until 2026-10-19, every Mermaid
 diagram on every Netlify site showed as its source text (`graph TD …`)
 instead of a drawn diagram, and nothing failed at deploy time. Quartz draws
@@ -677,10 +681,9 @@ request to be refused by the policy. `verify.sh` clones the fixture site,
 runs the publish's two `_headers` writers on the clone in `deploy.py`'s
 order (#583's isolation block, then this one) and checks the Printable
 Fixture's diagram. On the old module it reads `0 of 2 diagrams drawn`, the
-mermaid import `blocked=csp`; on the new, `2 of 2`. The engine comes from
-cdnjs, so with cdnjs out of reach the check prints `SKIPPED: no network`
-and exits 3, and `verify.sh` lists a `⏭️  SKIP` — never a pass — without
-failing the run (its `skip` verb, added for this).
+mermaid import `blocked=csp`; on the new, `2 of 2`. Since #566 the engine
+is the site's own file: the check gives the browser no way to any other host,
+requires the engine to have come from the site, and is never a skip.
 
 **Quartz's page-view counter: REMOVED, not allowed (#594).** The same
 probe found one more `blocked=csp` request on every Netlify page, before
@@ -825,10 +828,10 @@ student sees `couldNotLoad` after the watchdog, not a broken page. A site
 OPENED AS FILES runs none of its scripts (measured, Safari and Chrome), so
 runnable blocks show as plain code there.
 
-**Still third-party, deliberately out of #494's scope:** Quartz's Mermaid
-(`cdnjs.cloudflare.com`, and its `preconnect` — allowed by the Netlify
-policy since #594, above), Google Fonts (a site's own font choice), and
-plausible — removed from every build since #594, above. A separate toolchain issue owns them.
+**Still third-party:** Google Fonts (a site's own font choice), which #566's
+next piece moves onto the site. Mermaid and its `preconnect` moved with
+#566's first piece (06 → C2-41), and plausible was removed from every build
+by #594, above.
 
 **The block is marked and REPLACED, never appended again (#462).** Lines
 somebody else put in `_headers` are kept, and until 2026-10-08 the function
@@ -3368,28 +3371,27 @@ section "Rendered in Chrome and in Safari's engine, on every host":
 
 **No request leaves the site's own host, on a deployed site.** On this Mac
 the own-host row allows `thirdPartyHostsToday` (Google's fonts stylesheet
-and faces, cdnjs for Mermaid), a subset, because verify.sh judges the build
+and faces), a subset, because verify.sh judges the build
 (plan review M3). On a deployed site (`--base`) the owner's rule holds: each
 of those hosts is an **EXPECTED FAILURE**, an `EXPECTED:` line by host and
 engine with the pages that asked it, counted in the checker's DONE line and
 in the Result block, never a pass and never a failure; any other host is a
 failure, as before. **Each listed host is pinned to the pages that may ask
 it and the paths it may be asked for** (`thirdPartyHostsToday.pinned`: the
-two Google hosts on every page, `/css2` and `/s/`; cdnjs on Diagrams and
-Handout, `/ajax/libs/mermaid/11.4.0/`), on this Mac and on a deployed site
-alike, so cdnjs asked for another library, or from another page, is a
-stranger (597b review finding 2: matching by host alone let both through;
+two Google hosts on every page, `/css2` and `/s/`), on this Mac and on a
+deployed site alike, so a listed host asked for another file, or from another
+page, is a stranger (597b review finding 2: matching by host alone let both through;
 proved by the gated sabotage "own host off its pin", red in both engines).
 On a deployed site a pinned page that ran without asking its host is a
 FAILURE too ("an expected failure that moved"; proved with Handout's
 diagram taken out of a copy, both engines), and `verify-deploy.sh`
 compares each host's EXPECTED count with the pinned number
-(`expectedLinesPerEngine`, 3, so 6 a host), failing a total that moved
+(`expectedLinesPerEngine`, 2, so 4 a host), failing a total that moved
 without the pin. The clean-page row's EXPECTED lines (Netlify's badge,
 `refusedByDesign`) are not in that count; they have their own, page by page. A listed host that no page asked for in an engine's
 whole run is a FAILURE ("an expected failure that stopped … take it off
-`thirdPartyHostsToday`"), so when #566 moves Mermaid and then the fonts onto
-the site, the list has to shrink with it and the gate tightens without
+`thirdPartyHostsToday`"), so when #566 moves the fonts onto
+the site, as it moved Mermaid on 2026-12-25, the list has to shrink with it and the gate tightens without
 anyone remembering to. The two judgements are pure functions in
 `browser-checks/lib/expected_failures.mjs`, with a node test the self-test
 runs. Measured on the fixture site served as a deployed site
@@ -3397,14 +3399,14 @@ runs. Measured on the fixture site served as a deployed site
 Handout), both Google hosts on 11 of 11, so 6 expected failures a host, 12
 a run; with the diagrams taken out of a copy, the run failed both engines
 with "no page asked cdnjs.cloudflare.com any more"; with a picture from
-example.com on the Quiz page, both engines failed by name. The expected
-failures as they stand today:
+example.com on the Quiz page, both engines failed by name. (Those numbers are
+from before Mermaid moved: a site now makes 4 expected failures a host.) The
+expected failures as they stand today:
 
 | Host | Pages that ask it | Why | Removed by |
 |---|---|---|---|
 | `fonts.googleapis.com` | every page | the theme's fonts stylesheet | #566 (fonts from the site) |
 | `fonts.gstatic.com` | every page | the faces that stylesheet names | #566 |
-| `cdnjs.cloudflare.com` | Diagrams, Handout | Quartz's Mermaid engine, imported when a page has a diagram | #566 (Mermaid from the site) |
 
 **What the first real run showed, and the five corrections (2026-11-13).**
 The first credentialed `--first-publish` run of this section went red on 13

@@ -564,7 +564,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    variable a missing engine is only a SKIP; with it, a FAILURE, so a cut
    never passes having checked one engine. The director's merge gate runs it
    the same way (the `direct-release` skill's gate line). Without the network,
-   the rows that still need Google's fonts or cdnjs say SKIPPED by name and
+   the row that still needs Google's fonts says SKIPPED by name and
    the summary's last lines count every SKIP; a SKIP is never a pass. The variable covers the engines only, not the network, so run the cut's `verify.sh` with the network and read the summary's SKIP lines. Fetch
    Safari's engine once per Mac with `./browser-checks/fetch-browsers.sh`
    (Node 22, npm and the network once; 296 MB, outside the repository).
@@ -577,7 +577,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    **On Windows, the same audit over the runtime** (#685): run
    `.\windows-app\audit-runtime.ps1` from the repository root, against the
    runtime the installer will carry (`-Runtime <folder>` for another one).
-   It audits the same five trees with the runtime's own npm and compares
+   It audits the same six trees with the runtime's own npm and compares
    them through the same `scripts/npm_audit.py` and the same accepted list:
    exit 0 clean, 1 a blocking advisory or a tree not audited, 2 SKIPPED
    (offline — run it again with the network). It is opt-in and in no
@@ -668,7 +668,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > that printed none). Both are failures of the run. A row the check had to
    > run twice is named there as answered on retry (#762); read those. The
    > **expected failures** below them are what a deployed site still asks of
-   > other hosts (Google's fonts, cdnjs for Mermaid), counted, never a pass;
+   > other hosts (Google's fonts), counted, never a pass;
    > #566 removes them, and a listed host that no page asks any more is a
    > failure that says to shorten the list in
    > `browser-checks/rendered_rows.json` → `thirdPartyHostsToday`. Each listed

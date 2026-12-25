@@ -30,7 +30,8 @@ The five trees, as npmAudit.trees[].windowsRuntime names them:
                         never installed. The prefix's own lockfile names
                         exactly what is installed; `npm ls --all` is run first
                         and must agree, or the tree FAILS.
-  pagedjs, function-plot  prebuilt files, so a lockfile is built from the
+  pagedjs, function-plot, mermaid
+                        prebuilt files, so a lockfile is built from the
                         pins in an empty project (`npm install
                         --package-lock-only --ignore-scripts`, needs the
                         registry), as verify.sh does.
@@ -134,6 +135,7 @@ else:
 
 outputs["pagedjs"] = synthesise(work / "pagedjs", "pagedjs", pins["pagedjs"]["value"])
 outputs["function-plot"] = synthesise(work / "function-plot", "function-plot", pins["functionPlot"]["value"])
+outputs["mermaid"] = synthesise(work / "mermaid", "mermaid", pins["mermaid"]["value"])
 
 audits = {}
 for tree, text in outputs.items():

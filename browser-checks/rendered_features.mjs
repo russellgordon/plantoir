@@ -101,7 +101,7 @@ function parseArguments(list) {
     else if (name === "--expect-red") { options.expectRed = value; index += 1 }
     else if (name === "--json") { options.json = value; index += 1 }
     // For testing the offline behaviour on a Mac that has the network: the
-    // three hosts the site still asks answer nothing, as with no network.
+    // hosts the site still asks answer nothing, as with no network.
     else if (name === "--pretend-offline") { options.pretendOffline = true }
     else throw new Error(`unknown argument ${name}`)
   }
@@ -228,15 +228,11 @@ async function reachable(url) {
   }
 }
 
-const OFFLINE_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"]
+const OFFLINE_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"]
 
 async function networkState() {
-  if (options.pretendOffline) return { cdnjs: "cdnjs.cloudflare.com could not be reached (--pretend-offline)", google: "fonts.googleapis.com could not be reached (--pretend-offline)" }
-  const [cdnjs, google] = await Promise.all([
-    reachable("https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"),
-    reachable("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono"),
-  ])
-  return { cdnjs, google }
+  if (options.pretendOffline) return { google: "fonts.googleapis.com could not be reached (--pretend-offline)" }
+  return { google: await reachable("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono") }
 }
 
 // -------------------- one page, one engine --------------------
@@ -673,8 +669,7 @@ async function untilTheIndexHasArrived(page, record) {
 
 const ROW_CHECKS = {}
 
-ROW_CHECKS.mermaid = async ({ page, network }) => {
-  if (network.cdnjs) return { skip: `no network - ${network.cdnjs}; the diagram engine comes from cdnjs until #566` }
+ROW_CHECKS.mermaid = async ({ page }) => {
   // Drawn: an svg in the diagram's code element with groups in it and its
   // labels' words (the source text is gone once Mermaid has drawn).
   const drawn = () => {
@@ -1369,11 +1364,9 @@ ROW_CHECKS.print = async ({ page, network }) => {
   }
   if (printed.error) return { fail: `the print layout could not be read: ${printed.error}` }
   if (printed.pages < 1) return { fail: "the print layout laid out no page: Print fell back to the browser's own layout" }
-  const diagramUnchecked = network.cdnjs ? `no network - ${network.cdnjs}; the diagram on the paper comes from cdnjs until #566` : null
-  if (!diagramUnchecked && printed.diagrams < 1) return { fail: `the print layout laid out ${printed.pages} page(s) without the diagram drawn on them` }
+  if (printed.diagrams < 1) return { fail: `the print layout laid out ${printed.pages} page(s) without the diagram drawn on them` }
   const latin = printed.faces.filter((face) => /LM Roman|Latin Modern/i.test(face))
   if (!latin.some((face) => face.endsWith(":loaded"))) return { fail: `the print layout's Latin Modern face is not loaded (${latin.join(", ") || "none declared"})` }
-  if (diagramUnchecked) return { ok: `the print layout laid out ${printed.pages} page(s), ${latin.filter((face) => face.endsWith(":loaded")).length} Latin Modern face(s) loaded; the diagram on them NOT checked`, partSkipped: diagramUnchecked }
   return { ok: `the print layout laid out ${printed.pages} page(s) with the diagram drawn, ${latin.filter((face) => face.endsWith(":loaded")).length} Latin Modern face(s) loaded` }
 }
 
@@ -1551,11 +1544,10 @@ function expectedLine(text) {
 
 // What a page says because a host it still asks cannot be reached (no
 // network): set aside, by host, so an offline gate is not red for the
-// network's sake (implementation review M4). Mermaid's engine is a dynamic
-// import from cdnjs, whose failure the engines word in their own ways.
+// network's sake (implementation review M4). Mermaid is the site's own file
+// since #566, so a diagram that does not draw offline is a failure.
 const OFFLINE_LINES = {
   google: /fonts\.googleapis\.com|fonts\.gstatic\.com/,
-  cdnjs: /cdnjs\.cloudflare\.com|dynamically imported module|Importing a module script failed/i,
 }
 
 // The refusals the site's policy makes on purpose, on hosts that have one
@@ -1943,7 +1935,6 @@ function toOutcome(row, outcome) {
   if (outcome?.expected) return { row, state: "EXPECTED", detail: outcome.expected, hosts: outcome.hosts ?? [], asked: outcome.asked, byDesign: outcome.byDesign, byDesignLines: outcome.byDesignLines, byDesignSeen: outcome.byDesignSeen }
   if (outcome?.fail && outcome.asked) return { row, state: "FAIL", detail: outcome.fail, asked: outcome.asked }
   if (outcome?.ok && outcome.asked) return { row, state: "OK", detail: outcome.ok, asked: outcome.asked }
-  if (outcome?.ok && outcome.partSkipped) return { row, state: "OK", detail: outcome.ok, partSkipped: outcome.partSkipped }
   if (outcome?.fail) return { row, state: "FAIL", detail: outcome.fail }
   return { row, state: "OK", detail: outcome?.ok ?? "passed" }
 }
@@ -1996,7 +1987,6 @@ async function plainRun(engines, network) {
       const expected = mine.filter((one) => one.state === "EXPECTED")
       if (row.page !== "*") {
         say(mine[0].state, row.name, engineName, mine[0].detail, mine[0].page)
-        if (mine[0].partSkipped) say("SKIPPED", `${row.name}, ${row.networkPart ?? "part of it"}`, engineName, mine[0].partSkipped)
       } else if (failed.length > 0) {
         say("FAIL", row.name, engineName, failed.map((one) => `${one.page}: ${one.detail}`).join(" || "))
       } else if (skipped.length === mine.length) {
@@ -2154,8 +2144,8 @@ async function redRun(engines, network) {
             say("SKIPPED", `sabotage ${sabotage.name}`, name, `no copy of the simulation on this Mac - ${process.env.PLANTOIR_RENDERED_NO_PHET}`)
             return
           }
-          if ((aimed.needsNetwork === "cdnjs" && network.cdnjs) || (aimed.needsNetwork === "google" && network.google)) {
-            say("SKIPPED", `sabotage ${sabotage.name}`, name, `no network - ${network.cdnjs ?? network.google}`)
+          if (aimed.needsNetwork === "google" && network.google) {
+            say("SKIPPED", `sabotage ${sabotage.name}`, name, `no network - ${network.google}`)
             return
           }
           // A browser of its own per sabotage and engine: three pages at once in

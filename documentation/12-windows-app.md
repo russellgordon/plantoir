@@ -11212,6 +11212,7 @@ phase that mirrors the Dockerfile's `/opt/vendor` into `runtime\vendor`:
 | `pagedjs\` | Paged.js 0.4.3's `paged.min.js` + `LICENSE.md` (#454) | the tarball's SHA-256, then the file's (`fileSha256`) and its 502,617 bytes |
 | `pagedjs\fonts\` | Latin Modern's six OTFs + `LICENSE-Latin-Modern.txt` (#499) | the `.deb`'s SHA-256, then each font against `latinModern.files` |
 | `function-plot\` | function-plot 1.25.4's `function-plot.js` + `LICENSE` | the tarball's SHA-256, then the file's and its 202,953 bytes |
+| `mermaid\` | Mermaid 11.4.0's `mermaid.min.js` + `LICENSE` (#566, 2026-12-25; a runtime without it stops the app's build until `fetch-runtime.ps1` is run again) | the tarball's SHA-256, then the file's and its 2,571,838 bytes |
 | `pyodide\` | Pyodide 314.0.7's five runtime files + `README.txt` naming MPL-2.0 (#455, #568) | the tarball's SHA-256 and its 6,757,104 bytes, then each file against `pyodide.files` — "Runnable code (#455)" below |
 | `tikz-engine\` | node-tikzjax 1.0.5 from `support\figures\package-lock.json` (`npm ci --omit=dev`) | `npm ls node-tikzjax@1.0.5`, then the three `tex\*.gz` against `nodeTikzjax.files` |
 
@@ -13324,7 +13325,8 @@ and once in the search index. The build's `quartz.config.ts` says
 It printed **`OK: 2 of 2 diagrams drawn, 0 requests blocked by the policy,
 under the policy _headers carries`** (3.8 s).
 
-The site does not carry its own Mermaid. The only Mermaid address in the
+(Since #566, 2026-12-25, the site carries its own Mermaid; what follows is how
+it was.) The site did not carry its own Mermaid. The only Mermaid address in the
 built files is Quartz v4.5.0's
 `https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs`,
 and the policy's `script-src` now names `https://cdnjs.cloudflare.com`. That

@@ -282,6 +282,24 @@ RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
  && python3 /tmp/geogebra_engine.py adapt /tmp/ggb.zip /opt/vendor/geogebra \
  && rm -f /tmp/ggb.zip /tmp/geogebra_engine.py
 
+# Mermaid 11.4.0 (#566): what draws a page's ```mermaid diagrams in the
+# student's browser, the version Quartz v4.5.0 used to import from
+# cdnjs.cloudflare.com on every page with one. Into /opt/vendor beside the
+# other engines, under the same gate: a section's site carries it
+# (static/mermaid, 2,571,838 bytes) only while a page students can see has a
+# diagram. The package's one-file build, not its 64 modules: a school's own web
+# server may not send a .mjs file as JavaScript. Fetched by exact version and
+# checked against the tarball's SHA-256; contracts/toolchain.json -> pins ->
+# mermaid carries the why. Quartz's own node_modules has no mermaid. MIT; the
+# licence travels beside the file. Late, its own layer, so a teacher who has
+# built before does not download the layers above again.
+RUN curl -fsSL -o /tmp/mermaid.tgz https://registry.npmjs.org/mermaid/-/mermaid-11.4.0.tgz \
+ && echo "26f7d5d5498cd889b32f911349b3772d517d99cb7c021f6a9cadca0d19f20e12  /tmp/mermaid.tgz" | sha256sum -c - \
+ && mkdir -p /tmp/mermaid /opt/vendor/mermaid \
+ && tar -xzf /tmp/mermaid.tgz -C /tmp/mermaid package/dist/mermaid.min.js package/LICENSE \
+ && cp /tmp/mermaid/package/dist/mermaid.min.js /tmp/mermaid/package/LICENSE /opt/vendor/mermaid/ \
+ && rm -rf /tmp/mermaid /tmp/mermaid.tgz
+
 # Cloudflare's own deploy CLI, used by deploy.py for the Pages destination,
 # PINNED EXACTLY at the newest 4.x on 2026-10-31 (#699): the exact pin keeps
 # the image reproducible and stops an upstream CLI change from breaking

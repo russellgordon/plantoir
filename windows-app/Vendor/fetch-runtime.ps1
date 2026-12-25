@@ -21,7 +21,8 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
     runtime\vendor\     the page features a site carries only when a page
                         asks for them (#496, #503, #568): pagedjs\ (Paged.js
                         0.4.3, and Latin Modern in pagedjs\fonts\),
-                        function-plot\ (function-plot 1.25.4), pyodide\
+                        function-plot\ (function-plot 1.25.4), mermaid\
+                        (Mermaid 11.4.0, for diagrams, #566), pyodide\
                         (Pyodide 314.0.7's five runtime files, for runnable
                         Python), tikz-engine\ (node-tikzjax 1.0.5 and its
                         locked dependencies, run at build time only) and
@@ -107,6 +108,7 @@ $QuartzPackages = "ws 8.23.1, cross-spawn 7.1.2, parse5 8.1.1, hast-util-raw 9.2
 $PagedjsVersion      = "0.4.3"
 $LatinModernVersion  = "2.005-1"
 $FunctionPlotVersion = "1.25.4"
+$MermaidVersion      = "11.4.0"
 $NodeTikzjaxVersion  = "1.0.5"
 # The SHA-256 of support\figures\package-lock.json, read with LF line endings
 # (Git may check it out with CR LF): the engine's version stays 1.0.5 when only
@@ -128,6 +130,7 @@ $PagedjsUrl      = "https://registry.npmjs.org/pagedjs/-/pagedjs-0.4.3.tgz"
 $LatinModernUrl  = "https://deb.debian.org/debian/pool/main/l/lmodern/fonts-lmodern_2.005-1_all.deb"
 $LatinModernSnapshotUrl = "https://snapshot.debian.org/archive/debian/20230101T000000Z/pool/main/l/lmodern/fonts-lmodern_2.005-1_all.deb"
 $FunctionPlotUrl = "https://registry.npmjs.org/function-plot/-/function-plot-1.25.4.tgz"
+$MermaidUrl      = "https://registry.npmjs.org/mermaid/-/mermaid-11.4.0.tgz"
 $NodeTikzjaxSpec = "node-tikzjax@1.0.5"
 $PyodideUrl      = "https://github.com/pyodide/pyodide/releases/download/314.0.7/pyodide-core-314.0.7.tar.bz2"
 # GeoGebra's own host first, then plantoir.app's mirror of the SAME zip
@@ -140,6 +143,7 @@ foreach ($pair in @(
         @($LatinModernUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
         @($LatinModernSnapshotUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
         @($FunctionPlotUrl, "function-plot-$FunctionPlotVersion.tgz"),
+        @($MermaidUrl, "mermaid-$MermaidVersion.tgz"),
         @($NodeTikzjaxSpec, "node-tikzjax@$NodeTikzjaxVersion"),
         @($PyodideUrl, "$PyodideVersion/pyodide-core-$PyodideVersion.tar.bz2"),
         @($GeogebraUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"),
@@ -252,6 +256,8 @@ $PagedMinJsSha256      = "c4af9ac4a80f15e4abf53e11fdf34659dc4913f61b541652811cfa
 $LatinModernDebSha256  = "027cd4ddc91b9254bd7fd9b9ce55d58c095319f691d4d7cbd09d2e4a99c58398"
 $FunctionPlotTgzSha256 = "33974ca53165365f585601f3e304e882107b44aa8a360d0b2b089ab9daf24a77"
 $FunctionPlotJsSha256  = "4e3cc6d8015e517b0356178bc6409405db2b31385ac655b657aaad7120b802d1"
+$MermaidTgzSha256      = "26f7d5d5498cd889b32f911349b3772d517d99cb7c021f6a9cadca0d19f20e12"
+$MermaidJsSha256       = "1bca2e3c09f0e33ccc6e701e9c79d5cfa87d5e929b35d3a4aea4e1ec069dc87b"
 $LatinModernFiles = [ordered]@{
     "lmroman10-regular.otf"    = "1aa18cfefa58132c52ce5de70db1fd1154201c19cd2b2cdaffba4906a33e6852"
     "lmroman10-bold.otf"       = "102fe06c430a8b681b2bf6876b7cd967ae4d47b4b6b41d915eb7913b726d9fb1"
@@ -306,6 +312,7 @@ $VendorPins = [ordered]@{
     pagedjs      = $PagedjsVersion
     latinModern  = $LatinModernVersion
     functionPlot = $FunctionPlotVersion
+    mermaid      = $MermaidVersion
     nodeTikzjax  = $NodeTikzjaxVersion
     tikzLockfile = $TikzLockfileSha256
     pyodide      = $PyodideVersion
@@ -913,6 +920,23 @@ if missing:
     Copy-Item (Join-Path $fpTmp "package\LICENSE") $fpDir
     Assert-Sha256 (Join-Path $fpDir "function-plot.js") $FunctionPlotJsSha256 202953
     Write-Host "function-plot $FunctionPlotVersion in place." -ForegroundColor Green
+
+    # Mermaid 11.4.0 (#566): the diagrams. The package's one-file build and its
+    # licence, as the Dockerfile takes them. The folder name is load-bearing
+    # (page_features.GATED_ASSETS): it is copied into a site's static\ under
+    # the same name.
+    $mermaidDir = Join-Path $VendorOut "mermaid"
+    New-Item -ItemType Directory -Force $mermaidDir | Out-Null
+    $mermaidTgz = Join-Path $Temp "mermaid.tgz"
+    Fetch $MermaidUrl $mermaidTgz $MermaidTgzSha256
+    $mermaidTmp = Join-Path $Temp "mermaid"
+    New-Item -ItemType Directory -Force $mermaidTmp | Out-Null
+    & $Tar -xzf $mermaidTgz -C $mermaidTmp package/dist/mermaid.min.js package/LICENSE
+    if ($LASTEXITCODE -ne 0) { throw "Unpacking Mermaid failed" }
+    Copy-Item (Join-Path $mermaidTmp "package\dist\mermaid.min.js") $mermaidDir
+    Copy-Item (Join-Path $mermaidTmp "package\LICENSE") $mermaidDir
+    Assert-Sha256 (Join-Path $mermaidDir "mermaid.min.js") $MermaidJsSha256 2571838
+    Write-Host "Mermaid $MermaidVersion in place." -ForegroundColor Green
 
     # Pyodide 314.0.7 (#455, #568): runs a page's ```python run blocks in the
     # student's browser. Five files of the core tarball are kept - pyodide.mjs

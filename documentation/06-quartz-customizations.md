@@ -354,6 +354,7 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-38 | **A picture is never taken for a YouTube video (#940)** | `quartz/plugins/transformers/ofm.ts` | Quartz's YouTube step takes any picture whose address holds `v/` and then eleven characters for a video, so `![[Media/Dev/diagram.png]]` became an empty player. `patch_youtube_addresses` holds the step to YouTube's own addresses, on every build, by the test `videoRules.js` makes before it (`scripts/test_embeds_and_watcher.py` pins that the two are one expression). Checked in the image by `scripts/check_video_rules_against_the_site.py`. |
 | C2-39 | **A picture's size in the form with a description (#1140)** | `quartz/plugins/transformers/ofm.ts` | Quartz reads a size in `![[picture.png\|400]]` only; in `![words\|400](Media/picture.png)` it kept the bar and the number in the description and drew the picture at its own size. `patch_picture_embed_size`, on every build, reads the size with the video's expression (C2-36: a size counts only when it is all that follows a bar) and hands it on as Quartz hands on the other form's (`width`, `height` or `auto`, `alt` without the size), so #612's picture sizes treat both alike. In a table the bar is typed `\\\|`, as for any bar there. A picture with no size is untouched. A YouTube or Vimeo address keeps its ruled size (`videoEmbeds`). Checked by `scripts/test_embeds_and_watcher.py`, `scripts/check_video_rules_against_the_site.py` (`OWN_PICTURES`, and two `videoEmbeds.cases`) and, on the built site at pixel ratios 1 and 2, `browser-checks/picture_heights.mjs` phase D (Media Widths Fixture, which holds a video in both forms too: #1128). |
 | C2-40 | **A PDF or a sound file written the way a picture is (#1174, ruling 220.9)** | `quartz/plugins/transformers/ofm.ts` | Quartz turns `![words](Media/clip.mp4)` into a player and left `![words](Media/handout.pdf)` and `![words](Media/market.mp3)` as broken pictures. `patch_pdf_and_sound_as_pictures`, on every build, gives each the tag the double bracket form gives: a PDF its `<iframe class="pdf">`, a sound file (`.mp3`, `.wav`, `.m4a`, `.flac`) its `<audio controls>`, named by C2-36's namer (`title`, `aria-label`): the words typed, without a size, or the file's name. The ending is read in any capitals, and the ending and the name without what follows a "#"; the address keeps it, so `#page=3` still opens the third page of a PDF (for a sound file Quartz later tidies it, `#t=30` to `#t30`). The lines are put before Quartz's own test for a video's ending, and a picture never enters them. **A build that cannot make this change, or the video's, stops with exit 1** after the line saying why, where C2-35 and C2-37 to C2-39 only say so and go on. Checked by `scripts/test_embeds_and_watcher.py` (the stop included) and, in the image, `scripts/check_video_rules_against_the_site.py`: the `videoEmbeds.cases`, and every page with a picture read with and without this change, the same to the byte. |
+| C2-41 | **Mermaid from the site itself (#566)** | `quartz/components/scripts/mermaid.inline.ts`; `quartz/static/mermaid/`; `patches/Head.tsx` | Quartz v4.5.0 imported Mermaid 11.4.0 from `cdnjs.cloudflare.com` on every page with a diagram, and told the browser to connect there (`preconnect`) from every page of every site. `patch_mermaid_local` (marker `PLANTOIR-MERMAID-LOCAL`, idempotent, independent of the font-wait and pie patches) loads the site's own `static/mermaid/mermaid.min.js` instead, by an address made from the page's own place in the site, once, kept across the site's page changes; `patches/Head.tsx` no longer has the `preconnect`. The file is there only while a page students can see has a diagram (`page_features.GATED_ASSETS`, `has_a_mermaid_diagram`; the rule and its cases are `shared-rules.json` → `mermaidDiagrams`). Every build, so a section made before the change is healed by its next one. Measured 2026-12-25 on a site built with Quartz v4.5.0 and served under a folder, every other host refused: a flowchart, a pie chart and a sequence diagram drawn in Chrome for Testing and in WebKit, after the site's own page change and after the theme button, the engine asked for once, and a page without a diagram asking for nothing of it. Quartz's output matched the rule on all 14 contract cases. The fonts still come from Google: #566's next piece. |
 
 #### Settings written inside a TypeScript string (#871)
 
@@ -5234,7 +5235,7 @@ with no engine, 9 s. Cold visits to the isolated Python page: first contentful p
 283 ms. A census of every fixture page in both engines found no console line
 at all and only `fonts.googleapis.com`, `fonts.gstatic.com` and (on a page
 with a diagram) `cdnjs.cloudflare.com` asked of other hosts, which is
-`thirdPartyHostsToday`. Neither engine found a fault in the site the other
+`thirdPartyHostsToday` as it was then (#566 took cdnjs off it on 2026-12-25). Neither engine found a fault in the site the other
 did not; what differed was in the check itself (the drag's pacing, WebKit's
 keeping of a fragment, the keys sabotage).
 
@@ -5261,11 +5262,12 @@ build that fails is a FAIL, never a skip.
   even if `--engines` leaves it out. The release gate and the director's
   merge gate set the variable (RELEASING.md step 2, the `direct-release`
   skill).
-- **Without the network.** The mermaid and fonts rows, and the diagram part
-  of the print row, say SKIPPED by name. The clean-page row sets aside only
+- **Without the network.** The fonts row says SKIPPED by name; diagrams are
+  checked offline too since #566. (Until then the mermaid row and the diagram
+  part of the print row were skipped as well, and the numbers below are from
+  then.) The clean-page row sets aside only
   what the absent hosts make a page say, and says how many lines it set
-  aside: an unresolved name for Google's fonts or cdnjs, and Mermaid's failed
-  import. Measured with `--pretend-offline` (Chromium's resolver told the
+  aside: an unresolved name for Google's fonts. Measured with `--pretend-offline` (Chromium's resolver told the
   three hosts do not exist, WebKit's requests to them failed as an
   unresolved name): 37 OK, 0 FAIL, 6 SKIPPED, exit 3. The first version was
   red on all ten pages there. Fetching the driver or the engine without the

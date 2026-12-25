@@ -34,25 +34,33 @@ expect("and on this Mac", sorted.strangers.length === 1, JSON.stringify(sorted))
 
 expect("every listed host asked: nothing stopped failing", stoppedFailing(LISTED, [...LISTED, "example.com"]).length === 0, "")
 
-// The shape #566's first half leaves: Mermaid from the site, the fonts
-// still from Google. cdnjs stops failing and must be reported.
-const after566a = stoppedFailing(["fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"], ["fonts.googleapis.com", "fonts.gstatic.com"])
-expect("a listed host no page asked any more is reported, so the list shrinks", after566a.length === 1 && after566a[0] === "cdnjs.cloudflare.com", JSON.stringify(after566a))
+// #566's first piece: Mermaid comes from the site, so cdnjs is a stranger.
+expect("cdnjs is off the list since #566", !LISTED.includes("cdnjs.cloudflare.com"), JSON.stringify(LISTED))
+sorted = sortAsked(new Map([["cdnjs.cloudflare.com", "/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"]]), LISTED, false)
+expect("a page that asks cdnjs for Mermaid again is a stranger, on this Mac too", sorted.strangers.length === 1, JSON.stringify(sorted))
+const stopped = stoppedFailing(["fonts.googleapis.com", "fonts.gstatic.com"], ["fonts.googleapis.com"])
+expect("a listed host no page asked any more is reported, so the list shrinks", stopped.length === 1 && stopped[0] === "fonts.gstatic.com", JSON.stringify(stopped))
 
 expect("an empty list (after #566) has nothing to stop", stoppedFailing([], ["example.com"]).length === 0, "")
 
-// Pins (597b review finding 2): pages and paths.
-const mermaid = { host: "cdnjs.cloudflare.com", path: "/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs" }
-expect("the pinned Mermaid engine from the Diagrams page is inside its pins", outsidePins([mermaid, { host: "fonts.googleapis.com", path: "/css2" }], PINS, "Diagrams").length === 0, "")
-let outside = outsidePins([mermaid], PINS, "Quiz")
-expect("cdnjs asked from a page it is not pinned to is a stranger", outside.length === 1 && /Quiz page/.test(outside[0]), JSON.stringify(outside))
-outside = outsidePins([{ host: "cdnjs.cloudflare.com", path: "/ajax/libs/jquery/3.7.1/jquery.min.js" }], PINS, "Diagrams")
-expect("cdnjs asked for another library is a stranger", outside.length === 1 && /outside the paths/.test(outside[0]), JSON.stringify(outside))
-expect("a host the list does not name is left to sortAsked", outsidePins([{ host: "example.com", path: "/x" }], PINS, "Quiz").length === 0, "")
-const askedBy = new Map([["Diagrams", ["cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"]], ["Handout", ["fonts.googleapis.com", "fonts.gstatic.com"]], ["Quiz", ["fonts.googleapis.com", "fonts.gstatic.com"]]])
-const missed = pinnedButNotAsked(PINS, askedBy, ["Diagrams", "Handout", "Quiz"])
-expect("a pinned page that ran and did not ask its host is reported", missed.length === 1 && missed[0].host === "cdnjs.cloudflare.com" && missed[0].page === "Handout", JSON.stringify(missed))
-expect("a pinned page that did not run is not judged", pinnedButNotAsked(PINS, new Map([["Quiz", ["fonts.googleapis.com", "fonts.gstatic.com"]]]), ["Quiz"]).length === 0, "")
+// Pins (597b review finding 2): pages and paths, on a list of the test's own,
+// so they are judged whatever the real one still holds.
+const SAMPLE = {
+  "fonts.googleapis.com": { pages: "*", paths: ["/css2"] },
+  "library.example": { pages: ["Diagrams", "Handout"], paths: ["/drawing/1.0/"] },
+}
+const drawing = { host: "library.example", path: "/drawing/1.0/drawing.js" }
+expect("a pinned file from a pinned page is inside its pins", outsidePins([drawing, { host: "fonts.googleapis.com", path: "/css2" }], SAMPLE, "Diagrams").length === 0, "")
+let outside = outsidePins([drawing], SAMPLE, "Quiz")
+expect("a listed host asked from a page it is not pinned to is a stranger", outside.length === 1 && /Quiz page/.test(outside[0]), JSON.stringify(outside))
+outside = outsidePins([{ host: "library.example", path: "/other/2.0/other.js" }], SAMPLE, "Diagrams")
+expect("a listed host asked for another file is a stranger", outside.length === 1 && /outside the paths/.test(outside[0]), JSON.stringify(outside))
+expect("a host the list does not name is left to sortAsked", outsidePins([{ host: "example.com", path: "/x" }], SAMPLE, "Quiz").length === 0, "")
+const askedBy = new Map([["Diagrams", ["library.example", "fonts.googleapis.com"]], ["Handout", ["fonts.googleapis.com"]], ["Quiz", ["fonts.googleapis.com"]]])
+const missed = pinnedButNotAsked(SAMPLE, askedBy, ["Diagrams", "Handout", "Quiz"])
+expect("a pinned page that ran and did not ask its host is reported", missed.length === 1 && missed[0].host === "library.example" && missed[0].page === "Handout", JSON.stringify(missed))
+expect("a pinned page that did not run is not judged", pinnedButNotAsked(SAMPLE, new Map([["Quiz", ["fonts.googleapis.com"]]]), ["Quiz"]).length === 0, "")
+expect("every listed host has pins", LISTED.every((host) => PINS[host] !== undefined) && Object.keys(PINS).length === LISTED.length, JSON.stringify(PINS))
 expect("one expected line per listed host and engine is the pinned count", TODAY.expectedLinesPerEngine === LISTED.length, `${TODAY.expectedLinesPerEngine} against ${LISTED.length}`)
 
 console.log(failures === 0 ? "DONE: every case passed" : `DONE: ${failures} case(s) failed`)
