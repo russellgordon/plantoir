@@ -347,6 +347,43 @@ nonisolated enum ClassesDatedLater {
         return start + ", \(hidden) hidden, \(kept) kept published"
     }
 
+    /// The classes of `unticked` that students cannot see, by the section's
+    /// class pages as they are now. One that is not among them cannot be seen.
+    static func stillHidden(_ unticked: [Flagged], among pagesNow: [Page]) -> [Flagged] {
+        var seen: Set<String> = []
+        for page in pagesNow where page.isVisible {
+            seen.insert(page.place)
+        }
+        var hidden: [Flagged] = []
+        for page in unticked where !seen.contains(page.place) {
+            hidden.append(page)
+        }
+        return hidden
+    }
+
+    /// The trail's words once Cancel at Deploy has taken back the hide of the
+    /// classes unticked there, or could not (ruling 240.3):
+    /// `untickedClassesAfterCancel`. Nil when no class was published again and
+    /// none is hidden.
+    static func afterCancelLine(
+        unticked: [Flagged], stillHidden: [Flagged], isTakenBack: Bool, noun: ClassNoun
+    ) -> String? {
+        if isTakenBack {
+            let published: Int = unticked.count - stillHidden.count
+            if published == 0 {
+                return nil
+            }
+            return "after Cancel at Deploy, published \(published) \(noun.counted(published)) again"
+        }
+        let count: Int = stillHidden.count
+        if count == 0 {
+            return nil
+        }
+        let theyAre: String = count == 1 ? "it is" : "they are"
+        return "after Cancel at Deploy, could not publish \(count) \(noun.counted(count)) again, "
+             + "so \(theyAre) still hidden: " + placesLine(stillHidden)
+    }
+
     /// The trail's words for a deploy that went out with them and nobody to
     /// ask — a scheduled deploy: `laterClassesWentOut`. Nil when nothing was
     /// flagged.
@@ -357,8 +394,8 @@ nonisolated enum ClassesDatedLater {
         return "deployed with \(noun.plural) dated after the next \(noun.singular): " + placesLine(pages)
     }
 
-    /// The trail's words for pages that went out unasked — a scheduled
-    /// deploy, which has nobody to ask: places, at most ten, the rest
+    /// How the trail names classes, for a scheduled deploy, which has nobody
+    /// to ask, and after Cancel at Deploy: places, at most ten, the rest
     /// counted (`LinksChecklistPublisher.publishedLine`'s shape). Places are
     /// names, never anything written on a page.
     static func placesLine(_ pages: [Flagged]) -> String {

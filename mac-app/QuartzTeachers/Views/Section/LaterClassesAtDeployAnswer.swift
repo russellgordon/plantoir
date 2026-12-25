@@ -256,7 +256,25 @@ extension SectionVerbSheetModel {
             return
         }
         hideAtDeploy = nil
-        await verbs.takeBackTheHideAtDeploy(hide, courseCode: course.code, sectionNumber: sectionNumber)
+        let isTakenBack: Bool = await verbs.takeBackTheHideAtDeploy(
+            hide, courseCode: course.code, sectionNumber: sectionNumber
+        )
+        noteAfterCancel(isTakenBack: isTakenBack)
+    }
+
+    /// What became of the unticked classes, on the trail (ruling 240.3): the
+    /// pages are read again, since somebody else may have published one.
+    private func noteAfterCancel(isTakenBack: Bool) {
+        let unticked: [ClassesDatedLater.Flagged] = laterHidden
+        let stillHidden: [ClassesDatedLater.Flagged] = ClassesDatedLater.stillHidden(
+            unticked, among: ClassesDatedLater.classPages(forSection: sectionNumber, in: course)
+        )
+        guard let line = ClassesDatedLater.afterCancelLine(
+            unticked: unticked, stillHidden: stillHidden, isTakenBack: isTakenBack, noun: noun
+        ) else {
+            return
+        }
+        ActivityTrail.note(.untickedClassesAfterCancel, line, course: course.code, section: sectionNumber)
     }
 
     /// Hide Pages…'s own call for the classes unticked in the question. After

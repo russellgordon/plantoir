@@ -10160,7 +10160,9 @@ front page alone and goes on, and Cancel takes back the hide
 (`AssistToolAnswer.StepMadeKey`), is undone and dropped from the list, so
 neither Undo nor Redo offers it; later steps, such as another section's deploy
 that ended meanwhile, stay as they are, and only one that wrote a file of the
-hide's stops it, `UndoTakenBack.Answer`; a refusal never clears the list). A
+hide's stops it, `UndoTakenBack.Answer`; a refusal never clears the list).
+The trail then says how many were published again, or how many are still hidden
+and which (`ClassesDatedLater.NoteAfterCancel`, ruling 240.3). A
 front page that cannot be READ has not followed: its message names the class it
 showed before the hide, and where that is not known either the deploy is
 cancelled with nothing said, unless the working folder is away, which is said

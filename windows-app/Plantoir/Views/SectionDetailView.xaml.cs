@@ -3279,7 +3279,7 @@ public sealed partial class SectionDetailView : UserControl
                     next = await ClassesDatedLater.WhatComesAfterTheHide(hid, new MessagesAtDeploy(
                         raced => Task.WhenAny(AnotherProgramChangedAPageDialog.SayInTurn(_window, raced), _window.UntilItCloses),
                         () => ClassesDatedLater.StillSeen(hiding, ClassesDatedLater.ClassPages(_course, _sectionNumber)),
-                        AsksAboutThoseSeenAgainAsync, () => SaysWhatTheHideSaidAsync(hid), () => TheFrontPageFollowsAsync(hid, frontPageBefore)));
+                        AsksAboutThoseSeenAgainAsync, () => SaysWhatTheHideSaidAsync(hid), () => TheFrontPageFollowsAsync(hid, frontPageBefore, hiding)));
                 }
                 while (next == AfterTheHide.HidesAgain);
                 if (next == AfterTheHide.IsCancelled) return LaterClassesAnswer.Cancelled;
@@ -3342,14 +3342,21 @@ public sealed partial class SectionDetailView : UserControl
         // Every class hidden, and the front page still shows one of them: before anything is deployed, and
         // Cancel publishes them again (ruling 227.2). Where the hide says nothing of it, after a Finish too,
         // it is looked at now: one that cannot be read has not followed.
-        async Task<bool> TheFrontPageFollowsAsync(ClassesDatedLater.HideAtDeploy hid, string? before)
+        async Task<bool> TheFrontPageFollowsAsync(ClassesDatedLater.HideAtDeploy hid, string? before, IReadOnlyList<ClassesDatedLater.Page> unticked)
         {
             FrontPageAtDeploy frontPage = await ClassesDatedLater.TheFrontPageAfterTheHide(hid,
                 count => SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, count, before), AsksForTheFolderAsync);
             if (frontPage.HasFollowed) return true;
-            string code = _course.Code;
+            Course course = _course;
             int section = _sectionNumber;
-            if (hid.Step is { } step) waits.TakesBackTheHide(() => isTakenBack = MainWindow.TakeBackTheHide(folder, code, section, step));
+            if (hid.Step is { } step)
+            {
+                waits.TakesBackTheHide(() =>
+                {
+                    isTakenBack = MainWindow.TakeBackTheHide(folder, course.Code, section, step);
+                    ClassesDatedLater.NoteAfterCancel(isTakenBack, unticked, course, section);
+                });
+            }
             return await ClassesDatedLater.TheFrontPageFollows(frontPage, still => FrontPageStillShowsDialog.AskInTurn(_window, ShowsThisSection, still),
                                                                still => _window.TryTheFrontPageAgainAtDeploy(folder, still));
         }

@@ -1733,6 +1733,11 @@ nonisolated enum ActivityTrail {
         /// and places only.
         /// "Why did my class disappear from the site?" is answered here.
         case laterClassesAsked = "asked about classes dated after the next class"
+        /// Cancel at Deploy took back the hide of the classes unticked there
+        /// (#1068, ruling 240.3): how many were published again, or how many
+        /// could not be, and their PLACES. Without it the trail says that
+        /// they were hidden and never what became of them.
+        case untickedClassesAfterCancel = "unticked classes after Cancel at Deploy"
         /// A deploy went out with classes dated after the next class and
         /// nobody to ask — a scheduled deploy (#475): their PLACES, at most
         /// ten, then "and N more". The deploy is not held up; this is the

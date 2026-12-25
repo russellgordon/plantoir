@@ -601,6 +601,74 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Contains(offered.Offered, each => each.Seq == before);
     }
 
+    // ---- Functions: the trail after Cancel (ruling 240.3) ---------------------------------
+
+    /// <summary>Every case of <c>unticked classes after Cancel at Deploy</c>, word for word.</summary>
+    [Fact]
+    public void EveryCaseOfTheLineAfterCancel()
+    {
+        JsonNode entry = ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray()
+            .Single(each => each!["event"]!.ToString() == ActivityTrail.KeyFor(ActivityTrail.Event.UntickedClassesAfterCancel))!;
+        JsonArray cases = entry["cases"]!.AsArray();
+        Assert.Equal(9, cases.Count);
+        foreach (JsonNode? each in cases)
+        {
+            var hidden = new List<string>();
+            foreach (JsonNode? place in each!["stillHidden"]!.AsArray()) hidden.Add(place!.ToString());
+            var unticked = new List<ClassesDatedLater.Page>();
+            var pagesNow = new List<ClassesDatedLater.Page>();
+            foreach (JsonNode? place in each["unticked"]!.AsArray())
+            {
+                var page = new ClassesDatedLater.Page(place!.ToString(), "a title", new DateOnly(2026, 9, 14), true);
+                unticked.Add(page);
+                pagesNow.Add(page with { Visible = !hidden.Contains(page.Place) });
+            }
+            Assert.Equal(each["expect"]!.ToString(), ClassesDatedLater.AfterCancelLine(
+                unticked, ClassesDatedLater.StillHidden(unticked, pagesNow), each["isTakenBack"]!.GetValue<bool>(),
+                ClassPageSchemes.NounReading(each["noun"]?.ToString())));
+        }
+    }
+
+    /// <summary>
+    /// The window's own two calls, on real pages: published again, how many;
+    /// refused under a later change that published one of them, the other alone is
+    /// still hidden. MUST FAIL with the publishing
+    /// said whatever came of it, or with the pages not read again.
+    /// </summary>
+    [Fact]
+    public async Task CancelSaysOnTheTrailWhatBecameOfTheClasses()
+    {
+        await using SectionVerbs verbs = Verbs(TheWorkspace());
+        Course course = new Course(Code, CourseFolder, CourseConfiguration.Load(Path.Combine(CourseFolder, "course_config.json")));
+        IReadOnlyList<ClassesDatedLater.Page> unticked = [.. ClassesDatedLater.ClassPages(course, 1).Where(page => TwoOfThree.Contains(page.Place))];
+        Assert.Equal(2, unticked.Count);
+        string published = File.ReadAllText(PageOf(1));
+
+        long step = Assert.IsType<long>((await HideAtDeploy(verbs, TwoOfThree, tryingAgain: null))?.StepMade);
+        ClassesDatedLater.NoteAfterCancel(UndoTakenBack.TakeBackTheHide(Folder, Code, 1, step) is null, unticked, course, 1);
+        Assert.Equal(["after Cancel at Deploy, published 2 classes again"], LinesAfterCancel());
+
+        step = Assert.IsType<long>((await HideAtDeploy(verbs, TwoOfThree, tryingAgain: null))?.StepMade);
+        var since = new UndoActionStep(new UndoStepMaker("sheet", "savePage"), Folder, Code, 1, undo: TheList);
+        since.Write(PageOf(1), published);
+        since.Make();
+        ClassesDatedLater.NoteAfterCancel(UndoTakenBack.TakeBackTheHide(Folder, Code, 1, step) is null, unticked, course, 1);
+        Assert.Equal([1, 3], PublishedDays());
+        Assert.Equal("after Cancel at Deploy, could not publish 1 class again, so it is still hidden: " + TwoOfThree[1], LinesAfterCancel().Last());
+        Assert.Equal(2, LinesAfterCancel().Count);
+    }
+
+    private List<string> LinesAfterCancel()
+    {
+        var lines = new List<string>();
+        foreach (string line in File.ReadAllLines(Trail))
+        {
+            int start = line.IndexOf("after Cancel at Deploy", StringComparison.Ordinal);
+            if (start >= 0) lines.Add(line[start..]);
+        }
+        return lines;
+    }
+
     /// <summary>
     /// A front page that cannot be read has not followed (the review's H1): Try
     /// Again while another program lets nobody read it asks again, with the
@@ -1075,12 +1143,15 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         // Read before the hide; and looked at now unless the hide itself said something of it, after a Finish too.
         int before = question.IndexOf("await SectionVerbs.TheFrontPageBeforeTheHide(folder, _course.Code, _sectionNumber);", StringComparison.Ordinal);
         Assert.True(before > 0 && before < hide, $"before {before}, hide {hide}");
-        Assert.Contains("() => TheFrontPageFollowsAsync(hid, frontPageBefore)", question[after..stops]);
+        Assert.Contains("() => TheFrontPageFollowsAsync(hid, frontPageBefore, hiding)", question[after..stops]);
         Assert.Contains("await ClassesDatedLater.TheFrontPageAfterTheHide(hid,", frontPage);
         Assert.Contains("count => SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, count, before), AsksForTheFolderAsync);", frontPage);
         Assert.Contains("if (frontPage.HasFollowed) return true;", frontPage);
         Assert.Contains("waits.LeavesTheHide();\n                    waits.Cancel();", question[stops..goesOn]);
-        int takesBack = frontPage.IndexOf("waits.TakesBackTheHide(() => isTakenBack = MainWindow.TakeBackTheHide(folder, code, section, step));", StringComparison.Ordinal);
+        int takesBack = frontPage.IndexOf("waits.TakesBackTheHide(() =>", StringComparison.Ordinal);
+        // The hide first, and then its line on the trail (ruling 240.3).
+        Assert.Contains("isTakenBack = MainWindow.TakeBackTheHide(folder, course.Code, section, step);\n"
+            + "                    ClassesDatedLater.NoteAfterCancel(isTakenBack, unticked, course, section);", frontPage);
         Assert.InRange(takesBack, 1, frontPage.IndexOf("await ClassesDatedLater.TheFrontPageFollows(frontPage,", StringComparison.Ordinal));
         Assert.DoesNotContain("LaterClassesAnswer.GoAhead", question[..keep]);
     }

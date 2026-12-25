@@ -833,6 +833,13 @@ public static class ActivityTrail
         /// </summary>
         LaterClassesAsked,
         /// <summary>
+        /// Cancel at Deploy took back the hide of the classes unticked there
+        /// (#1068, ruling 240.3): how many were published again, or how many
+        /// could not be, and their PLACES. Without it the trail says that they
+        /// were hidden and never what became of them.
+        /// </summary>
+        UntickedClassesAfterCancel,
+        /// <summary>
         /// A scheduled deploy went out with classes dated after the next class
         /// (#475): nobody is awake to ask, so it goes as it is, and this
         /// records the PLACES (at most ten, then how many more). Written only
@@ -1320,6 +1327,7 @@ public static class ActivityTrail
         Event.RanFromAMenu => "ran from a menu",
         Event.SectionMenuBackedUpACourse => "section menu backed up a course",
         Event.LaterClassesAsked => "asked about classes dated after the next class",
+        Event.UntickedClassesAfterCancel => "unticked classes after Cancel at Deploy",
         Event.LaterClassesWentOut => "deployed with classes dated after the next class",
         Event.LaterClassesHeldADeployBack => "a deploy was held back for classes dated after the next class",
         Event.CloudflareAccountIdChangedInSettings => "Cloudflare account ID changed in Settings",

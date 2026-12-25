@@ -344,6 +344,16 @@ final class DeployOffersTryAgainTests: XCTestCase {
         return lines
     }
 
+    /// Each line the trail has for the unticked classes after Cancel, from its
+    /// sentence on.
+    private func linesAfterCancel() -> [String] {
+        var lines: [String] = []
+        for line in StartOfYearTests.trail().components(separatedBy: "\n") where line.contains("after Cancel at Deploy") {
+            lines.append(line.components(separatedBy: "ICS3U/1 · ").last ?? line)
+        }
+        return lines
+    }
+
     /// Unit 2, Day 6 alone, unticked, and the drive goes as it is hidden: only
     /// part of it is done, and nothing can be put back.
     private func oneClassAloneLeftPartWay(
@@ -1050,6 +1060,85 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertTrue(
             lines.last?.hasSuffix("ICS3U/1 · the section’s front page still shows “Unit 2, Day 6”") == true, "\(lines)"
         )
+    }
+
+    // MARK: - Tests: the trail after Cancel (ruling 240.3)
+
+    /// Every case of `unticked classes after Cancel at Deploy`, word for word.
+    func testEveryCaseOfTheLineAfterCancel() throws {
+        let trail: [String: Any] = try SharedRulesContractTests.section("activityTrail")
+        var entry: [String: Any]?
+        for row in try XCTUnwrap(trail["mustRecord"] as? [[String: Any]])
+        where row["event"] as? String == ActivityTrail.Event.untickedClassesAfterCancel.rawValue {
+            entry = row
+        }
+        let cases: [[String: Any]] = try XCTUnwrap(entry?["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 9)
+        for testCase in cases {
+            let expected: String = try XCTUnwrap(testCase["expect"] as? String)
+            let hiddenPlaces: [String] = try XCTUnwrap(testCase["stillHidden"] as? [String])
+            var unticked: [ClassesDatedLater.Flagged] = []
+            var pagesNow: [ClassesDatedLater.Page] = []
+            for place in try XCTUnwrap(testCase["unticked"] as? [String]) {
+                let day: CalendarDay = try XCTUnwrap(CalendarDay(year: 2026, month: 9, day: 14))
+                unticked.append(ClassesDatedLater.Flagged(place: place, title: "a title", date: day))
+                pagesNow.append(ClassesDatedLater.Page(
+                    place: place, title: "a title", isVisible: !hiddenPlaces.contains(place), date: day
+                ))
+            }
+            let line: String? = ClassesDatedLater.afterCancelLine(
+                unticked: unticked, stillHidden: ClassesDatedLater.stillHidden(unticked, among: pagesNow),
+                isTakenBack: try XCTUnwrap(testCase["isTakenBack"] as? Bool),
+                noun: ClassNoun.reading(testCase["noun"] as? String)
+            )
+            XCTAssertEqual(line, expected)
+        }
+    }
+
+    /// Cancel publishes the class again, and the trail says so once, before
+    /// the question's own line. MUST FAIL with no line, or with it after.
+    func testCancelPutsThePublishingOnTheTrail() async throws {
+        let (_, asking, _, _): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        XCTAssertEqual(linesAfterCancel(), [])
+        await cancelAndWait(asking)
+        XCTAssertEqual(linesAfterCancel(), ["after Cancel at Deploy, published 1 class again"])
+        let trail: String = StartOfYearTests.trail()
+        let published: Range<String.Index> = try XCTUnwrap(trail.range(of: "after Cancel at Deploy"))
+        let asked: Range<String.Index> = try XCTUnwrap(trail.range(of: "asked about "))
+        XCTAssertLessThan(published.lowerBound, asked.lowerBound)
+    }
+
+    /// Two classes unticked and one locked under the message: nothing can be
+    /// taken back, and the trail names both. MUST FAIL with the publishing
+    /// said whatever came of it.
+    func testACancelThatCannotPublishNamesTheClassesOnTheTrail() async throws {
+        let made: AssistFixture.Made = try aSection()
+        _ = try lockTheFrontPage(of: made)
+        let asking: Asking = try asking(
+            unticked: [DeployOffersTryAgainTests.dayFive, DeployOffersTryAgainTests.daySix], of: made
+        )
+        _ = sheet(of: asking)
+        await asking.hide()
+        XCTAssertTrue(asking.model.stoppedChange?.holdsTheDeploy ?? false, "the front page does not hold the deploy")
+        try lock("Unit 2, Day 6", in: made)
+        await cancelAndWait(asking)
+        XCTAssertTrue(try isHidden("Unit 2, Day 5", in: made))
+        XCTAssertTrue(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(linesAfterCancel(), [
+            "after Cancel at Deploy, could not publish 2 classes again, so they are still hidden: "
+                + DeployOffersTryAgainTests.dayFive + "; " + DeployOffersTryAgainTests.daySix,
+        ])
+    }
+
+    /// Somebody else published the class again under the message: it is not
+    /// hidden, and Cancel did not publish it, so neither is said. MUST FAIL
+    /// with the classes unticked named without looking.
+    func testAClassPublishedByAnotherWindowIsNotSaidToBeHidden() async throws {
+        let (made, asking, _, _): (AssistFixture.Made, Asking, SheetHost, Data) = try await aFrontPageThatHoldsTheDeploy()
+        try await change("Unit 2, Day 6", hiding: false, in: made)
+        await cancelAndWait(asking)
+        XCTAssertEqual(linesAfterCancel(), [])
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
     }
 
     // MARK: - Tests: a page

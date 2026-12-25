@@ -9551,7 +9551,10 @@ after a Finish as well. Try Again changes the front page alone and the deploy
 goes on. Cancel, or the window closing, publishes the classes again
 (`UndoTakenBack`): the hide is undone by the path every Undo takes, under later
 steps too when none of them writes one of its files, and its step is dropped. A
-refused taking back never clears the Undo list. `lookBeforeTheDeployGoesOn` is
+refused taking back never clears the Undo list. Either way the trail says what
+became of them, before the question's own line (ruling 240.3,
+`ClassesDatedLater.afterCancelLine`): how many were published again, or how many
+are still hidden and which, once the pages have been read again. `lookBeforeTheDeployGoesOn` is
 the one way to the deploy after a hide: the folder is there, no unticked class
 can be seen, and the front page has followed. A front page that cannot be read
 has not followed, unless it showed the right class before the hide; not known

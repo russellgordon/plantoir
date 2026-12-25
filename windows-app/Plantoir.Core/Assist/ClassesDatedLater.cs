@@ -1,5 +1,6 @@
 using System.Text;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Assist;
 
@@ -403,9 +404,69 @@ public static class ClassesDatedLater
     public static string? WentOutLine(IReadOnlyList<Page> flagged, ClassNoun noun = ClassNoun.Class)
     {
         if (flagged.Count == 0) return null;
-        string line = string.Join("; ", flagged.Take(10).Select(page => page.Place));
-        if (flagged.Count > 10) line += $"; and {flagged.Count - 10} more";
-        return $"deployed with {ClassPageSchemes.Say(noun, "classes", "meetings")} dated after the next {ClassPageSchemes.Say(noun, "class", "meeting")}: " + line;
+        return $"deployed with {ClassPageSchemes.Say(noun, "classes", "meetings")} dated after the next {ClassPageSchemes.Say(noun, "class", "meeting")}: " + PlacesLine(flagged);
+    }
+
+    /// <summary>
+    /// How the trail names classes, for a scheduled deploy and after Cancel at
+    /// Deploy: places, at most ten, the rest counted (the mac's <c>placesLine</c>).
+    /// </summary>
+    private static string PlacesLine(IReadOnlyList<Page> pages)
+    {
+        string line = string.Join("; ", pages.Take(10).Select(page => page.Place));
+        if (pages.Count > 10) line += $"; and {pages.Count - 10} more";
+        return line;
+    }
+
+    /// <summary>The classes of <paramref name="unticked"/> that students cannot see. One that is not among the pages cannot be seen.</summary>
+    /// <param name="pagesNow">The section's class pages, read again.</param>
+    public static IReadOnlyList<Page> StillHidden(IReadOnlyList<Page> unticked, IReadOnlyList<Page> pagesNow)
+    {
+        var seen = new HashSet<string>();
+        foreach (Page page in pagesNow)
+        {
+            if (page.Visible) seen.Add(page.Place);
+        }
+        var hidden = new List<Page>();
+        foreach (Page page in unticked)
+        {
+            if (!seen.Contains(page.Place)) hidden.Add(page);
+        }
+        return hidden;
+    }
+
+    /// <summary>
+    /// <c>untickedClassesAfterCancel</c> (ruling 240.3): Cancel at Deploy has
+    /// taken back the hide of the classes unticked there, or could not. Null
+    /// when no class was published again and none is hidden.
+    /// </summary>
+    public static string? AfterCancelLine(IReadOnlyList<Page> unticked, IReadOnlyList<Page> stillHidden, bool isTakenBack, ClassNoun noun = ClassNoun.Class)
+    {
+        if (isTakenBack)
+        {
+            int published = unticked.Count - stillHidden.Count;
+            return published == 0 ? null : $"after Cancel at Deploy, published {Counted(published)} again";
+        }
+        if (stillHidden.Count == 0) return null;
+        return $"after Cancel at Deploy, could not publish {Counted(stillHidden.Count)} again, "
+             + $"so {(stillHidden.Count == 1 ? "it is" : "they are")} still hidden: " + PlacesLine(stillHidden);
+
+        string Counted(int count) =>
+            $"{count} {(count == 1 ? ClassPageSchemes.Say(noun, "class", "meeting") : ClassPageSchemes.Say(noun, "classes", "meetings"))}";
+    }
+
+    /// <summary>
+    /// Writes that line, with the pages read again, since somebody else may
+    /// have published one. Callable on any thread; where the pages cannot be
+    /// read, none of them can be seen.
+    /// </summary>
+    public static void NoteAfterCancel(bool isTakenBack, IReadOnlyList<Page> unticked, Course course, int section)
+    {
+        IReadOnlyList<Page> pagesNow;
+        try { pagesNow = ClassPages(course, section); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { pagesNow = []; }
+        if (AfterCancelLine(unticked, StillHidden(unticked, pagesNow), isTakenBack, course.Configuration.ClassNoun) is { } line)
+            ActivityTrail.Note(ActivityTrail.Event.UntickedClassesAfterCancel, line, course.Code, section);
     }
 }
 
