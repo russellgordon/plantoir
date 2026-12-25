@@ -32,7 +32,8 @@ is always empty.
 
 `settings`, of a plot and of a mistake, are the lines above the dashes: the
 names as the contract spells them, the values as typed. `data` is what the
-plot was made from, as typed or as it stands in the file.
+plot was made from, as typed or as it stands in the file: the shapes of
+plotFences.dataShapes, and {"words": [...]} for a bar chart from a file.
 
 **mistake**: `problem` is {"reason", "line"} and, where they apply, "name",
 "value" and "fileRow". The reasons are plotFences.errors.reasons. `line`
@@ -50,6 +51,7 @@ All arithmetic is in fractions: in binary decimals 0.3 / 0.1 is a little less
 than 3, and 0.3 would land in the wrong bar.
 """
 
+import codecs
 import csv
 import io
 import math
@@ -67,6 +69,15 @@ TRUE_MINUS = "\u2212"
 _NUMBER = re.compile(r"[-\u2212]?([0-9]+(\.[0-9]+)?|\.[0-9]+)")
 _FRACTION = re.compile(r"[0-9]+/[0-9]+")
 
+# The settings that name a column of a file. Each kind of plot must have those
+# of the first three that are for it (plotFences.settings).
+NEEDED_COLUMNS = ("column", "xColumn", "yColumn")
+GROUP_COLUMN = "groupColumn"
+
+# How a file that is not text begins: a zip file (.xlsx, .numbers), and an old
+# Excel file (plotFences.errors.reasons.notCsvFile).
+_SPREADSHEETS = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")
+
 
 class NotBuilt(Exception):
     """The contract asks for something this module has no code for: a mark
@@ -82,14 +93,6 @@ def _mark(rule: dict):
     """What a rule not built yet is marked with, or None: a line the owner has
     not answered (`awaits`), or one he has and no piece has built (`owed`)."""
     return rule.get("awaits") or rule.get("owed")
-
-
-def _awaited(*place) -> str:
-    """The mark of the rule at `place`."""
-    rule = rules(*place)
-    if _mark(rule) is None:
-        raise NotBuilt(f"plotFences.{'.'.join(place)} is settled, and plots.py does not build it yet")
-    return _mark(rule)
 
 
 def plots_on_page(text: str) -> list:
@@ -176,20 +179,19 @@ def read_block(body: str) -> dict:
         elif "file" in settings and _is_for("file", kind):
             if rows:
                 problems.append({"reason": "dataAndFile", "line": rows[0][0]})
-            if "column" not in settings:
-                problems.append({"reason": "settingMissing", "line": lines_of["file"], "name": "column"})
-        elif "column" in settings and _is_for("column", kind):
-            problems.append({"reason": "settingMissing", "line": lines_of["column"], "name": "file"})
+            for name in NEEDED_COLUMNS:
+                if name not in settings and _is_for(name, kind):
+                    problems.append({"reason": "settingMissing", "line": lines_of["file"], "name": name})
+        elif _columns(kind, settings):
+            for name in _columns(kind, settings):
+                problems.append({"reason": "settingMissing", "line": lines_of[name], "name": "file"})
         elif not rows:
             problems.append({"reason": "noData", "line": None})
         else:
             data, wrong = _typed_data(kind, kinds[kind]["data"], rows, _names_of_bars(settings))
             problems.extend(wrong)
-    if not problems and data is not None and _needs_a_line(kind, settings):
-        if best_fit(_points(data["pairs"])) is None:
-            problems.append({"reason": "sameAcross", "line": None})
     if not problems and data is not None:
-        problems.extend(_too_many_parts(kind, settings, data))
+        problems.extend(_problems_with_all_of_it(kind, settings, data))
 
     block["problem"] = _first(problems)
     if block["problem"] is None:
@@ -248,9 +250,6 @@ def _what_waits(kind, lines_of: dict):
     for setting in rules("settings"):
         if setting["name"] in lines_of and _mark(setting) is not None:
             return _mark(setting)
-    if kind is not None and kind["data"] in ("pairs", "heights"):
-        if "file" in lines_of or "column" in lines_of:
-            return _awaited("file", "fileColumns")
     return None
 
 
@@ -260,6 +259,16 @@ def _is_for(name: str, kind: str) -> bool:
         if setting["name"] == name:
             return setting["for"] == "all" or kind in setting["for"]
     raise NotBuilt(f"plotFences.settings has no '{name}'")
+
+
+def _columns(kind: str, settings: dict) -> list:
+    """The settings that name a column of the file, in the order of their
+    lines, leaving out any this kind of plot does not take."""
+    found = []
+    for name in settings:
+        if name in (*NEEDED_COLUMNS, GROUP_COLUMN) and _is_for(name, kind):
+            found.append(name)
+    return found
 
 
 def _problems_with_settings(kind, settings: dict, lines_of: dict) -> list:
@@ -320,6 +329,14 @@ def _first(problems: list):
     if not problems:
         return None
     return min(problems, key=place)
+
+
+def _problems_with_all_of_it(kind: str, settings: dict, data: dict) -> list:
+    """What can be wrong with the data only when all of it is seen, typed or
+    from a file."""
+    if _needs_a_line(kind, settings) and best_fit(_points(data["pairs"])) is None:
+        return [{"reason": "sameAcross", "line": None}]
+    return _too_many_parts(kind, settings, data)
 
 
 def _too_many_parts(kind: str, settings: dict, data: dict) -> list:
@@ -460,24 +477,36 @@ def find_file(value: str, page_path: str, content_root, off_the_website=()):
     return None if found is None else (content_root, found)
 
 
-def read_column(raw: bytes, column: str, kind: str = "dotplot") -> dict:
-    """
-    One column of a CSV file (plotFences.file): {"numbers", "problem",
-    "awaits"}, two of them None. The numbers are the file's own text. Rows are
-    counted from 1, the names of the columns being row 1.
-    """
-    answer = {"numbers": None, "problem": None, "awaits": None}
+def _text_of(raw: bytes) -> str:
+    """The words of a CSV file, whatever its encoding (plotFences.file.olderText)."""
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return raw.decode("utf-16", errors="replace")
     try:
         # "utf-8-sig" leaves out the mark Excel puts first.
-        text = raw.decode("utf-8-sig")
+        return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        answer["awaits"] = _awaited("file", "olderText")
-        return answer
+        # Five bytes have no letter in Windows-1252, and Python would stop there.
+        return raw.decode("windows-1252", errors="replace")
+
+
+def read_columns(raw: bytes, columns: dict, kind: str):
+    """
+    The columns of a CSV file that a plot uses (plotFences.file): (rows,
+    problem, about). `columns` is {setting: the word at the top}, in the order
+    of the block's lines, so that the first mistake found is the first by line.
+
+    `rows` is [{setting: cell}], each cell the file's own text. A row with
+    nothing in one of the columns is left out WHOLE, so what stands together
+    in the file stays together. With a `problem`, `rows` is None and `about`
+    is the setting whose line the mistake is on. Rows are counted from 1, the
+    names of the columns being row 1.
+    """
+    rows = []
     names = []
-    found = []
+    seen = set()
     # Strict: otherwise a quotation mark that is never closed takes every row
     # after it into one cell, and the plot is drawn without them.
-    reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+    reader = csv.reader(io.StringIO(_text_of(raw), newline=""), strict=True)
     row_number = 0
     while True:
         row_number += 1
@@ -486,35 +515,65 @@ def read_column(raw: bytes, column: str, kind: str = "dotplot") -> dict:
         except StopIteration:
             break
         except csv.Error:
-            answer["problem"] = {"reason": "quotationMarkInFile", "fileRow": row_number}
-            return answer
+            return None, {"reason": "quotationMarkInFile", "fileRow": row_number}, "file"
         cells = []
         for cell in row:
             cells.append(figures.js_trim(cell))
         if row_number == 1:
             names = cells
-            if column not in names:
+            if not set(columns.values()) <= set(names):
                 break
             continue
-        if not any(cells):
+        used = {}
+        for setting, column in columns.items():
+            place = names.index(column)
+            cell = cells[place] if place < len(cells) else ""
+            if cell:
+                used[setting] = cell
+        seen.update(used)
+        if len(used) < len(columns):
             continue
-        place = names.index(column)
-        cell = cells[place] if place < len(cells) else ""
-        if cell == "":
-            answer["awaits"] = _awaited("file", "emptyCell")
-            return answer
-        reason = _wrong_with(cell, kind)
-        if reason is not None:
-            answer["problem"] = {"reason": reason, "fileRow": row_number, "value": cell}
-            return answer
-        found.append(cell)
-    if column not in names:
-        answer["problem"] = {"reason": "columnNotFound", "value": column}
-    elif not found:
-        answer["problem"] = {"reason": "noData"}
-    else:
-        answer["numbers"] = found
-    return answer
+        for setting, cell in used.items():
+            reason = None if _holds_words(setting, kind) else _wrong_with(cell, kind)
+            if reason is not None:
+                return None, {"reason": reason, "fileRow": row_number, "value": cell}, setting
+        rows.append(used)
+    for setting, column in columns.items():
+        if column not in names:
+            return None, {"reason": "columnNotFound", "value": column}, setting
+    if not rows:
+        for setting in columns:
+            if setting not in seen:
+                return None, {"reason": "noData"}, setting
+        return None, {"reason": "noData"}, next(iter(columns))
+    return rows, None, None
+
+
+def _holds_words(setting: str, kind: str) -> bool:
+    """Whether the column this setting names is one of words, not numbers."""
+    return setting == GROUP_COLUMN or kind == "bar"
+
+
+def _data_of(kind: str, rows: list) -> dict:
+    """What read_columns found, in the shape typed data has. A bar chart has
+    "words", as they stand in the column, for they are what is shown."""
+    if kind in ("scatter", "residuals"):
+        pairs = []
+        for row in rows:
+            pairs.append([row["xColumn"], row["yColumn"]])
+        return {"pairs": pairs}
+    if kind == "boxplot":
+        numbers_of = {}
+        for row in rows:
+            numbers_of.setdefault(row.get(GROUP_COLUMN), []).append(row["column"])
+        groups = []
+        for name, numbers in numbers_of.items():
+            groups.append({"name": name, "numbers": numbers})
+        return {"groups": groups}
+    found = []
+    for row in rows:
+        found.append(row["column"])
+    return {"words" if kind == "bar" else "numbers": found}
 
 
 # ---- The arithmetic ------------------------------------------------------------------
@@ -770,13 +829,25 @@ def _draw_stemleaf(settings: dict, data: dict) -> dict:
             "key": words.format(stem=stem, leaf=leaf, number=means, unit=settings.get("unit"))}
 
 
+def _counted(words: list) -> list:
+    """A bar for each different word, as high as the times it stands in the
+    file, in the shape of bars that were typed."""
+    counts = {}
+    for word in words:
+        counts[word] = counts.get(word, 0) + 1
+    found = []
+    for word, count in counts.items():
+        found.append({"name": word, "numbers": [str(count)]})
+    return found
+
+
 def _draw_bar(settings: dict, data: dict) -> dict:
     """{"names", "stacked", "groups": [{"name", "heights"}]}, in the order
-    typed. `names` is None for one set of bars, where each group is a bar.
+    typed, or in which the words of a file first come. `names` is None for one set of bars, where each group is a bar.
     Stacked, the heights are percents of the group's own total."""
     stacked = _word(settings, "stacked") == "yes"
     groups = []
-    for group in data["heights"]:
+    for group in _counted(data["words"]) if "words" in data else data["heights"]:
         heights = _numbers(group["numbers"])
         if stacked:
             total = sum(heights)
@@ -838,6 +909,9 @@ def _table(kind: str, settings: dict, data):
     across = settings.get("xLabel")
     if "numbers" in data:
         return {"header": [across], "rows": [[", ".join(data["numbers"])]]}
+    if "words" in data:
+        # Never the counts: they may be the question.
+        return {"header": [across], "rows": [[", ".join(data["words"])]]}
     if "pairs" in data:
         # A residual plot's yLabel must never stand over the numbers typed:
         # they are not residuals.
@@ -896,20 +970,12 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
 
     file = None
     if "file" in settings:
-        file, column = _column_of(settings, kind, page_path, content_root, off_the_website)
-        if column["awaits"] is not None:
-            return {"state": "waits", "awaits": column["awaits"], "body": body}
-        if column["problem"] is not None:
-            problem = {"line": _line_in_block(column["problem"], body)}
-            problem.update(column["problem"])
+        file, rows, problem = _from_the_file(block, body, page_path, content_root, off_the_website)
+        if problem is None:
+            data = _data_of(kind, rows)
+            problem = _first(_problems_with_all_of_it(kind, settings, data))
+        if problem is not None:
             return {"state": "mistake", "type": kind, "problem": problem, "settings": settings}
-        if kind == "boxplot":
-            data = {"groups": [{"name": None, "numbers": column["numbers"]}]}
-        else:
-            data = {"numbers": column["numbers"]}
-        too_many = _too_many_parts(kind, settings, data)
-        if too_many:
-            return {"state": "mistake", "type": kind, "problem": too_many[0], "settings": settings}
 
     return {
         "state": "plot",
@@ -928,25 +994,27 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
     }
 
 
-def _column_of(settings: dict, kind: str, page_path: str, content_root, off_the_website):
-    """(where the file was found, what read_column answers)."""
-    missing = {"numbers": None, "awaits": None,
-               "problem": {"reason": "fileNotFound", "value": settings["file"]}}
+def _from_the_file(block: dict, body: str, page_path: str, content_root, off_the_website):
+    """(where the file was found, read_columns' rows, the mistake with its
+    line in the block)."""
+    settings = block["settings"]
+    lines_of = _settings_and_rows(body)[1]
+    not_found = {"reason": "fileNotFound", "line": lines_of["file"], "value": settings["file"]}
     place = find_file(settings["file"], page_path, content_root, off_the_website)
     if place is None:
-        return None, missing
+        return None, None, not_found
     folder, found = place
     try:
         raw = Path(folder, found).read_bytes()
     except OSError:
-        return None, missing
-    return found, read_column(raw, settings["column"], kind)
-
-
-def _line_in_block(problem: dict, body: str):
-    """The line of the block a file's mistake is about: its `file` or its
-    `column`. None when the mistake is on a row of the file."""
-    if "fileRow" in problem:
-        return None
-    lines_of = _settings_and_rows(body)[1]
-    return lines_of["file" if problem["reason"] == "fileNotFound" else "column"]
+        return None, None, not_found
+    # Before it is read as text: in Windows-1252 every file is text.
+    if raw.startswith(_SPREADSHEETS):
+        return found, None, {"reason": "notCsvFile", "line": lines_of["file"], "value": settings["file"]}
+    columns = {}
+    for name in _columns(block["type"], settings):
+        columns[name] = settings[name]
+    rows, problem, about = read_columns(raw, columns, block["type"])
+    if problem is not None:
+        problem["line"] = lines_of[about]
+    return found, rows, problem
