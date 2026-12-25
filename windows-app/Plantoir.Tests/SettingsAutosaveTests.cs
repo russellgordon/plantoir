@@ -789,7 +789,8 @@ public sealed partial class SettingsAutosaveTests : IDisposable
         int waited = View.IndexOf("ScheduledRun.StillToCome(workingFolder, course.Code)", StringComparison.Ordinal);
         Assert.True(taken > 0 && waited > taken, "the previews up at the write are read after the wait");
         Assert.True(View.IndexOf(".WhileOlderPreviewsAreUp(OpenPreviewsOfThisCourse()));", waited, StringComparison.Ordinal) > waited);
-        Assert.DoesNotContain("PreviewAgainButton.IsEnabled", View);
+        // The button goes with its sentence; it is greyed only for the folder's drive (#1068).
+        Assert.Equal(View.Split("PreviewAgainButton.IsEnabled").Length, View.Split("PreviewAgainButton.IsEnabled = !TheFolderIsAway;").Length);
     }
 
     /// <summary>What no model test sees: the row, its button, the alerts on the course's page, and no trace of Save or Revert.</summary>

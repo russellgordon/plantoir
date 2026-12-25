@@ -111,6 +111,7 @@ enum MenuSituation {
         }
         var situation: SubjectMenuRules.Situation = sidebar?.situation ?? SubjectMenuRules.Situation()
         situation.hasFolder = workspace.workspaceURL != nil && !workspace.isShowingPicker
+        situation.folderIsAway = workspace.folderIsAway
         situation.folderGettingReady = workspace.folderIsGettingReady
         situation.sheetIsUp = workspace.sheetIsUp
         if let site {
@@ -161,9 +162,23 @@ enum MenuRoute {
         return true
     }
 
-    /// Runs `item` in `window`, unless a sheet or modal window is up.
+    /// Whether `item` needs the working folder of `window`, and that
+    /// folder's drive is not connected (#1068, ruling 225.5). By the last
+    /// look: a drive is never asked at a press, since it may not answer.
+    static func waitsForTheDrive(_ item: SubjectMenuRules.Item, in window: NSWindow?) -> Bool {
+        guard let window else {
+            return false
+        }
+        for model in WorkspaceModel.windowModels where model.window === window {
+            return model.folderIsAway && !SubjectMenuRules.needNoFolder.contains(item)
+        }
+        return false
+    }
+
+    /// Runs `item` in `window`, unless a sheet or modal window is up, or the
+    /// item needs a folder whose drive is not connected.
     static func run(_ item: SubjectMenuRules.Item, in window: NSWindow?, action: () -> Void) {
-        if !windowIsFree(window) {
+        if !windowIsFree(window) || waitsForTheDrive(item, in: window) {
             NSSound.beep()
             return
         }

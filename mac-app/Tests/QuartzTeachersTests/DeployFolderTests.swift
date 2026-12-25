@@ -220,6 +220,16 @@ final class DeployFolderTests: XCTestCase {
         XCTAssertTrue(deployIsAvailable(watch))
     }
 
+    /// The window a "became key" notice is about. The system's own listeners
+    /// (a panel's, a web view's) raise an exception at a notice without one.
+    private func aWindowThatBecomesKey() -> NSWindow {
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: -7000, y: -7000, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: true
+        )
+        window.isReleasedWhenClosed = false
+        return window
+    }
+
     /// The folder goes and comes back while the page shows. Each of the three
     /// events makes the page look again; nothing else does.
     func testDeployComesBackWithTheFolderAtEachEvent() throws {
@@ -235,17 +245,17 @@ final class DeployFolderTests: XCTestCase {
             host.close()
         }
         let workspaceCentre: NotificationCenter = NSWorkspace.shared.notificationCenter
-        let events: [(NotificationCenter, Notification.Name)] = [
-            (NotificationCenter.default, NSWindow.didBecomeKeyNotification),
-            (workspaceCentre, NSWorkspace.didMountNotification),
-            (workspaceCentre, NSWorkspace.didUnmountNotification),
+        let events: [(NotificationCenter, Notification.Name, NSWindow?)] = [
+            (NotificationCenter.default, NSWindow.didBecomeKeyNotification, aWindowThatBecomesKey()),
+            (workspaceCentre, NSWorkspace.didMountNotification, nil),
+            (workspaceCentre, NSWorkspace.didUnmountNotification, nil),
         ]
-        for (centre, name) in events {
+        for (centre, name, sender) in events {
             try FileManager.default.removeItem(at: folder)
-            centre.post(name: name, object: nil)
+            centre.post(name: name, object: sender)
             XCTAssertTrue(runUntil { !deployIsAvailable(watch) }, "gone, after \(name.rawValue)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            centre.post(name: name, object: nil)
+            centre.post(name: name, object: sender)
             XCTAssertTrue(runUntil { deployIsAvailable(watch) }, "back, after \(name.rawValue)")
         }
     }
@@ -334,7 +344,7 @@ final class DeployFolderTests: XCTestCase {
         XCTAssertTrue(runUntil { !watch.foldersAreUsable }, "the page looks when it appears")
 
         _ = try makeFolder("first")
-        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: nil)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: aWindowThatBecomesKey())
         XCTAssertTrue(runUntil { watch.foldersAreUsable }, "the page looks again at an event")
 
         try FileManager.default.removeItem(at: second)

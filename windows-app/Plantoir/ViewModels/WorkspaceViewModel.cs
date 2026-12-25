@@ -467,8 +467,33 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     /// <summary>Set only for the length of <see cref="ReloadKeepingUnsavedEdits"/>.</summary>
     private IReadOnlyList<Course>? _keepingUnsavedEditsOf;
 
+    /// <summary>The folder the list on screen was read from; null once a reading found none.</summary>
+    private string? _folderTheListIsOf;
+
+    /// <summary>A reading was asked for while the folder's drive was not connected.</summary>
+    private bool _readingIsOwed;
+
+    /// <summary>
+    /// The folder's drive is back (#1068, ruling 225.5): a list that was not
+    /// read meanwhile, or could not be, is read now. Nothing otherwise.
+    /// </summary>
+    public void ReadTheFolderIfOwed()
+    {
+        if (_state.FolderPath is null || (State == WorkspaceState.Ready && !_readingIsOwed)) return;
+        ReloadKeepingUnsavedEdits(Courses);
+    }
+
     public void Reload()
     {
+        // A drive that is not connected says nothing about its courses: the
+        // list stays, and is read when the drive is back (#1068).
+        if (WorkingFolderDrive.IsAway(_state.FolderPath) && WorkingFolder.IsTheSame(_folderTheListIsOf, _state.FolderPath))
+        {
+            _readingIsOwed = true;
+            return;
+        }
+        _readingIsOwed = false;
+        _folderTheListIsOf = null;
         App.LogDiagnostic("WorkspaceViewModel.Reload starting");
         bool tryAFailedCopyAgain = _tryAFailedCopyAgain;
         _tryAFailedCopyAgain = false;
@@ -489,6 +514,10 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         App.LogDiagnostic("WorkspaceViewModel.Reload: RefreshWorkspace finished, Classify starting");
         State = Workspace.Classify(_state.FolderPath);
         App.LogDiagnostic($"WorkspaceViewModel.Reload: State is {State}");
+        // The drive may have gone unnoticed (a network drive says nothing): once
+        // it is found gone, its return is heard.
+        if (State != WorkspaceState.Ready) WorkingFolderDrive.LookAt(_state.FolderPath);
+        else _folderTheListIsOf = _state.FolderPath;
         if (State == WorkspaceState.Ready)
         {
             if (!Directory.Exists(Workspace.CoursesDirectory(_state.FolderPath)))

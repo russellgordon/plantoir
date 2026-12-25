@@ -539,7 +539,7 @@ final class FixWithAssistantTests: XCTestCase {
         XCTAssertTrue(view.contains("presence.copilotIsInstalled"))
         XCTAssertTrue(view.contains("courseIsKeptForReference: course.isKeptForReference"))
         XCTAssertTrue(view.contains(
-            ".disabled(!FixWithAssistant.buttonIsEnabled(assistantIsInstalled: installed, hasRows: hasRows))"
+            ".disabled(!FixWithAssistant.buttonIsEnabled(assistantIsInstalled: installed, hasRows: hasRows) || workspace.folderIsAway)"
         ))
         let fix: String = try FixWithAssistantTests.body(of: "func fix(with assistant:", in: view)
         XCTAssertTrue(fix.contains("workspace.reviseRefusal(item: item"), "Revise With's refusal at the click")

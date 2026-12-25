@@ -267,8 +267,16 @@ public static class FormBuilders
                                               Action<string, string>? onRemovalBlocked = null,
                                               Action<string>? onRenameRequested = null,
                                               Func<string, ItemProtection>? protectionWhenActedOn = null,
-                                              Action<Action>? givesRedraw = null)
+                                              Action<Action>? givesRedraw = null,
+                                              Func<bool>? renameCanBeUsed = null,
+                                              Action<Action>? givesRenameLook = null)
     {
+        // Every way to Rename… asks once more at the press: the folder it moves
+        // may be on a drive that is not connected (#1068, ruling 225.5).
+        bool CanRename() => renameCanBeUsed?.Invoke() ?? true;
+        if (onRenameRequested is { } begin)
+            onRenameRequested = folder => { if (CanRename()) begin(folder); };
+        var pencils = new List<Button>();
         // The answer at the CLICK may need fresher facts than the drawing had
         // (Course Settings walks the disk again, #348); without one, the
         // drawing's own rule is asked again.
@@ -324,15 +332,16 @@ public static class FormBuilders
         MenuFlyout? RowMenu(string item, string display)
         {
             bool canRemove = !neededAsDrawn.Contains(item);
-            if (onRenameRequested is null && !canRemove) return null;
+            bool canRename = onRenameRequested is not null && CanRename();
+            if (!canRename && !canRemove) return null;
             var menu = new MenuFlyout();
-            if (onRenameRequested is not null)
+            if (canRename)
             {
                 // The key is the lists' own, below; the menu shows it (ruling 222.10).
                 var rename = new MenuFlyoutItem { Text = "Rename…" };
                 rename.KeyboardAcceleratorTextOverride = "F2";
                 AutomationProperties.SetAutomationId(rename, $"rowMenuRename:{title}:{display}");
-                rename.Click += (_, _) => onRenameRequested(item);
+                rename.Click += (_, _) => onRenameRequested!(item);
                 menu.Items.Add(rename);
             }
             if (canRemove)
@@ -360,7 +369,7 @@ public static class FormBuilders
             {
                 if (args.Key != Windows.System.VirtualKey.F2) return;
                 args.Handled = true;
-                if (onRenameRequested is null || args.KeyStatus.WasKeyDown) return;
+                if (onRenameRequested is null || !CanRename() || args.KeyStatus.WasKeyDown) return;
                 menu.Hide();
                 onRenameRequested(item);
             };
@@ -373,6 +382,7 @@ public static class FormBuilders
             string? selected = Selected();
             list.Items.Clear();
             neededAsDrawn.Clear();
+            pencils.Clear();
             var items = get();
             empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             foreach (string item in items)
@@ -405,6 +415,8 @@ public static class FormBuilders
                     AutomationProperties.SetName(rename, $"Rename {display}…");
                     string toRename = item;
                     rename.Click += (_, _) => onRenameRequested(toRename);
+                    rename.IsEnabled = CanRename();
+                    pencils.Add(rename);
                     trailing.Children.Add(rename);
                 }
                 if (protection.IsBlocked)
@@ -424,6 +436,18 @@ public static class FormBuilders
                 if (item == selected) list.SelectedItem = entry;
             }
             GreyRemove();
+        }
+
+        // The drive went or came back: the rows stay as they are, with their
+        // selection and the keyboard, and only their Rename… changes.
+        void ShowWhetherRenameCanBeUsed()
+        {
+            foreach (Button pencil in pencils) pencil.IsEnabled = CanRename();
+            foreach (object at in list.Items)
+            {
+                if (at is ListViewItem { Content: Grid { Tag: string item } } entry)
+                    entry.ContextFlyout = RowMenu(item, Display(item));
+            }
         }
 
         // The one removal path, for −, Delete and the row's menu alike. Asked AGAIN at the
@@ -558,6 +582,7 @@ public static class FormBuilders
         panel.Children.Add(buttons);
         Rebuild();
         givesRedraw?.Invoke(Rebuild);
+        givesRenameLook?.Invoke(ShowWhetherRenameCanBeUsed);
         panel.Tag = new KeyboardOfAList(title, KeepTheKeyboardHere);
         return panel;
     }

@@ -311,6 +311,9 @@ public static class SectionProblems
     /// </summary>
     internal static Task ReadTheHiddenPages(string folder, Course course, int section)
     {
+        // A folder that is not there says nothing about its links: the line
+        // stays as it was (#1068, ruling 225.5).
+        if (!Directory.Exists(course.DirectoryPath)) return Task.CompletedTask;
         var offer = Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, section);
         bool isKeptForReference = ReferenceCourse.IsKeptForReference(course);
         var (offered, _) = Plantoir.Core.Assist.LinksChecklist.ReadAnswered(course.DirectoryPath, section, waits: false, out bool couldNotBeRead);

@@ -334,6 +334,7 @@ public sealed partial class SidebarPane
             CourseActivity.PreviewChanged -= Changed;
             CourseActivity.AssistChanged -= Changed;
             Plantoir.Core.Assist.LeaseWatcher.Changed -= Changed;
+            WorkingFolderDrive.Looks.Changed -= Changed;
             CourseActivity.UndoHoldsChanged -= Changed;
             CopyMarkChanged -= Changed;
             _openMenusStopListening.Remove(menu);
@@ -349,6 +350,7 @@ public sealed partial class SidebarPane
                 CourseActivity.PreviewChanged += Changed;
                 CourseActivity.AssistChanged += Changed;
                 Plantoir.Core.Assist.LeaseWatcher.Changed += Changed;
+                WorkingFolderDrive.Looks.Changed += Changed;   // #1068: the folder's drive gone or back
                 // #949 E3: an Undo of this copy beginning or ending (E2b's leftover).
                 CourseActivity.UndoHoldsChanged += Changed;
                 CopyMarkChanged += Changed;   // a copy of a course beginning or ending: Back Up Now waits for it
@@ -361,6 +363,24 @@ public sealed partial class SidebarPane
         };
         menu.Closed += (_, _) => StopListening();
     }
+
+    /// <summary>Whether the working folder's drive is connected, as last found (#1068, ruling 225.5).</summary>
+    private bool TheFoldersDriveIsThere => !WorkingFolderDrive.IsAway(Workspace.WorkspacePath);
+
+    /// <summary>
+    /// The items of a row's menu that wait for nothing but the working folder
+    /// itself: greyed, and so left out as the menu opens, while its drive is
+    /// not connected (<c>whileTheFolderIsAway.rowMenus</c>). Obsidian's waits
+    /// for Obsidian too.
+    /// </summary>
+    private void NeedOnlyTheFolder(MenuFlyout menu, params MenuFlyoutItem[] items) =>
+        ReadsAgainWhileOpen(menu, () =>
+        {
+            foreach (var item in items) item.IsEnabled = TheFoldersDriveIsThere;
+        });
+
+    private void ObsidianNeedsTheFolder(MenuFlyout menu, MenuFlyoutItem obsidian) =>
+        ReadsAgainWhileOpen(menu, () => obsidian.IsEnabled = FolderActions.ObsidianIsInstalled && TheFoldersDriveIsThere);
 
     /// <summary>What each menu open now must do to stop listening (<see cref="ReadsAgainWhileOpen"/>).</summary>
     private readonly Dictionary<MenuFlyout, Action> _openMenusStopListening = new();

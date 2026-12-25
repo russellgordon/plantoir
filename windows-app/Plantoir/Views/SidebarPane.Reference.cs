@@ -128,12 +128,15 @@ public sealed partial class SidebarPane
     {
         var row = new SidebarSelection.CourseItem(course.Code);
         var menu = new MenuFlyout();
-        menu.Items.Add(ObsidianItem(course, null, row));
+        var obsidian = ObsidianItem(course, null, row);
+        menu.Items.Add(obsidian);
+        ObsidianNeedsTheFolder(menu, obsidian);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem(ReferenceCourse.SetSchoolYearMenuItem, Glyphs.Clock, Selecting(row, () => _ = SetSchoolYear(course))));
+        var setSchoolYear = MenuItem(ReferenceCourse.SetSchoolYearMenuItem, Glyphs.Clock, Selecting(row, () => _ = SetSchoolYear(course)));
+        menu.Items.Add(setSchoolYear);
         var moveTo = MoveToGroupItem(course, row);
         menu.Items.Add(moveTo);
-        ReadsAgainWhileOpen(menu, () => moveTo.IsEnabled = ShelfNow().Refusal is null);
+        ReadsAgainWhileOpen(menu, () => moveTo.IsEnabled = TheFoldersDriveIsThere && ShelfNow().Refusal is null);
         // Copy a Page only READS this course (#247): offered on every row.
         var ruled = new List<RuledItem>();
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.CopyAPage,
@@ -142,8 +145,11 @@ public sealed partial class SidebarPane
             MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)))));
         ReadsTheRuleWhileOpen(menu, row, ruled);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
-        menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath)));
+        var terminal = MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath)));
+        menu.Items.Add(show);
+        menu.Items.Add(terminal);
+        NeedOnlyTheFolder(menu, setSchoolYear, show, terminal);
         AddRemoval(menu, row, SubjectMenuRules.Item.RemoveCourse, "Remove Course");
         return menu;
     }
@@ -178,10 +184,15 @@ public sealed partial class SidebarPane
         string sectionDir = course.SectionDirectory(number);
         var row = new SidebarSelection.SectionItem(course.Code, number);
         var menu = new MenuFlyout();
-        menu.Items.Add(ObsidianItem(course, number, row));
+        var obsidian = ObsidianItem(course, number, row);
+        menu.Items.Add(obsidian);
+        ObsidianNeedsTheFolder(menu, obsidian);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir))));
-        menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir))));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir)));
+        var terminal = MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir)));
+        menu.Items.Add(show);
+        menu.Items.Add(terminal);
+        NeedOnlyTheFolder(menu, show, terminal);
         // No Remove Section, deliberately: interface.whatIsWithheld lists
         // "Remove Section N (removing the whole course stays)", and the mac's
         // row offering it was a bug #457 fixed. The course's row removes it all.

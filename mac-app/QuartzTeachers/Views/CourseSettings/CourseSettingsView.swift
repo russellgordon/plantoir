@@ -137,7 +137,7 @@ struct CourseSettingsView: View {
                             // vocabulary chosen in the wizard (#267); and
                             // greyed while the course is being renamed or
                             // restored (#899 u7-24, Round 23 number 4).
-                            .disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil)
+                            .disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil || folderIsAway)
                             .accessibilityIdentifier("renameUnitWordButton")
                         }
                     }
@@ -253,6 +253,7 @@ struct CourseSettingsView: View {
                             )
                         },
                         onRename: renameFromTheSheet(scope: .shared),
+                        folderIsAway: folderIsAway,
                         onRenamePutBackAnswer: { answer, offer in
                             return CourseSettingsView.answerARenameOffer(answer, to: offer, course: course)
                         },
@@ -324,6 +325,7 @@ struct CourseSettingsView: View {
                             )
                         },
                         onRename: renameFromTheSheet(scope: .perSection),
+                        folderIsAway: folderIsAway,
                         onRenamePutBackAnswer: { answer, offer in
                             return CourseSettingsView.answerARenameOffer(answer, to: offer, course: course)
                         },
@@ -417,6 +419,7 @@ struct CourseSettingsView: View {
                         Button(SpecialNames.settingsSavedWhilePreviewingButton) {
                             previewAgain(sections: saveNotice.sectionsToPreviewAgain)
                         }
+                        .disabled(folderIsAway)
                         .accessibilityIdentifier("settingsPreviewAgainButton")
                     }
                 }
@@ -557,7 +560,7 @@ struct CourseSettingsView: View {
                         await openOrStartHowITeachPage()
                     }
                 }
-                .disabled(!FolderActions.obsidianIsInstalled || howITeachWait.isWaiting)
+                .disabled(!FolderActions.obsidianIsInstalled || howITeachWait.isWaiting || folderIsAway)
                 .help("Edit this course's pages in Obsidian")
                 .accessibilityIdentifier("howITeachButton")
                 // Greyed with the small spinner while the new page waits
@@ -894,6 +897,12 @@ struct CourseSettingsView: View {
         return nil
     }
 
+    /// The folder's drive is not connected (#1068, ruling 225.5): the form's
+    /// commands are greyed. Never so for a form built outside any window.
+    var folderIsAway: Bool {
+        return workspace?.folderIsAway ?? false
+    }
+
     /// The reason line under the Unit word's "Rename…", read where it renders.
     var unitWordRenameWaits: String? {
         return CourseSettingsView.whyTheUnitWordRenameWaits(course: course)
@@ -1060,6 +1069,11 @@ struct CourseSettingsView: View {
     /// the assistant uses, which stop and start it the way its own button
     /// does. A section whose preview has since stopped is left alone.
     func previewAgain(sections: [Int]) {
+        // Asked again before anything is stopped (#1068): a preview that is
+        // up could not be started again from a folder that is not there.
+        if folderIsAway {
+            return
+        }
         // The preview sentence is answered; a sentence about the Save itself
         // (another window's sidebar change replaced) stays to be read.
         saveNotice = saveNotice?.withoutPreviewAgain()

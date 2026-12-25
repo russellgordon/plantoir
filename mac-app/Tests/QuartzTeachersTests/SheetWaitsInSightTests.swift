@@ -389,7 +389,7 @@ final class SheetWaitsInSightTests: XCTestCase {
             ("Views/Wizard/SetSchoolYearSheet.swift", "SetSchoolYearSheet.writeJudgedOffTheMainActor(",
              "SetSchoolYearSheet.writeJudged(", "entryProblem == nil && !setWait.isWaiting)"),
             ("Views/CourseSettings/CourseSettingsView.swift", "HowITeachPage.startOrFindOffTheMainActor(",
-             "HowITeachPage.startOrFind(for: course)", "|| howITeachWait.isWaiting)"),
+             "HowITeachPage.startOrFind(for: course)", "|| howITeachWait.isWaiting || folderIsAway)"),
             ("Views/Section/SectionScheduleSheet.swift", "SectionScheduleSheet.saveOffTheMainActor(",
              "switch SectionScheduleSheet.save(", "!plan.changesNothing && !rememberWait.isWaiting)"),
         ]

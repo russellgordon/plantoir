@@ -122,8 +122,12 @@ struct AllBackupsView: View {
     // MARK: - Functions
 
     /// Whether anything in `items` can be deleted: not a backup an open
-    /// assistant conversation or a Claude, Codex or GitHub Copilot session holds.
+    /// assistant conversation or a Claude, Codex or GitHub Copilot session holds,
+    /// and none while the folder's drive is not connected (#1068).
     func canDelete(_ items: [BackupItem]) -> Bool {
+        if workspace.folderIsAway {
+            return false
+        }
         return WorkspaceModel.deletableCount(
             of: items,
             heldPaths: WorkspaceModel.everyHeldBackupPath(inWorkingFolder: workspace.workspaceURL)
@@ -155,13 +159,15 @@ struct AllBackupsView: View {
                     workspace.backupRestoreRequest = chosen[0]
                 }
             }
-            Button("Show in Finder", systemImage: "finder") {
-                selectedIdentifiers = identifiers
-                var urls: [URL] = []
-                for item in chosen {
-                    urls.append(item.fileURL)
+            if !workspace.folderIsAway {
+                Button("Show in Finder", systemImage: "finder") {
+                    selectedIdentifiers = identifiers
+                    var urls: [URL] = []
+                    for item in chosen {
+                        urls.append(item.fileURL)
+                    }
+                    NSWorkspace.shared.activateFileViewerSelecting(urls)
                 }
-                NSWorkspace.shared.activateFileViewerSelecting(urls)
             }
             if canDelete(chosen) {
                 Divider()

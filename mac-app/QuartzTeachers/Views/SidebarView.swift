@@ -157,7 +157,14 @@ struct SidebarView: View {
                                     .tag(SidebarSelection.section(course.code, sectionNumber))
                                     .accessibilityIdentifier("sidebar-\(course.code)-section\(sectionNumber)")
                                     .contextMenu {
-                                        sectionRowMenu(course: course, sectionNumber: sectionNumber, scheduledFor: scheduledFor)
+                                        // While the folder's drive is not
+                                        // connected (#1068, ruling 225.5), only
+                                        // what needs nothing from the folder.
+                                        if workspace.folderIsAway {
+                                            deployedFolderItems(course: course, sectionNumber: sectionNumber, row: SidebarSelection.section(course.code, sectionNumber))
+                                        } else {
+                                            sectionRowMenu(course: course, sectionNumber: sectionNumber, scheduledFor: scheduledFor)
+                                        }
                                     }
                             }
                         } label: {
@@ -188,7 +195,9 @@ struct SidebarView: View {
                                 .tag(SidebarSelection.course(course.code))
                                 .accessibilityIdentifier("sidebar-\(course.code)")
                                 .contextMenu {
-                                    courseRowMenu(course: course, busyReason: busyReason, structuralReason: structuralReason, undoing: undoing)
+                                    if !workspace.folderIsAway {
+                                        courseRowMenu(course: course, busyReason: busyReason, structuralReason: structuralReason, undoing: undoing)
+                                    }
                                 }
                         }
                     }
@@ -213,29 +222,33 @@ struct SidebarView: View {
                                 .tag(SidebarSelection.backup(item.id))
                                 .accessibilityIdentifier("backup-\(item.id)")
                                 .contextMenu {
-                                    // Left out, not dimmed, while it must wait (#1014).
-                                    if !workspace.restoreOfABackupWaits(item.courseCode) {
-                                        Button("Restore…", systemImage: "arrow.uturn.backward") {
-                                            select(SidebarSelection.backup(item.id))
-                                            workspace.backupRestoreRequest = item
+                                    // Nothing here can be used while the folder's drive is not
+                                    // connected (#1068, ruling 225.5).
+                                    if !workspace.folderIsAway {
+                                        // Left out, not dimmed, while it must wait (#1014).
+                                        if !workspace.restoreOfABackupWaits(item.courseCode) {
+                                            Button("Restore…", systemImage: "arrow.uturn.backward") {
+                                                select(SidebarSelection.backup(item.id))
+                                                workspace.backupRestoreRequest = item
+                                            }
                                         }
-                                    }
-                                    // The Import sheet, with this zip already
-                                    // chosen (#572): the same door, not a
-                                    // fourth one.
-                                    Button(ReferenceImportWording.importForReferenceMenuItem, systemImage: "books.vertical") {
-                                        select(SidebarSelection.backup(item.id))
-                                        workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
-                                    }
-                                    .accessibilityIdentifier("importBackupForReference-\(item.id)")
-                                    Button("Show in Finder", systemImage: "finder") {
-                                        select(SidebarSelection.backup(item.id))
-                                        NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
-                                    }
-                                    Divider()
-                                    Button("Delete Backup", systemImage: "trash", role: .destructive) {
-                                        select(SidebarSelection.backup(item.id))
-                                        workspace.requestDeleteBackup(item)
+                                        // The Import sheet, with this zip already
+                                        // chosen (#572): the same door, not a
+                                        // fourth one.
+                                        Button(ReferenceImportWording.importForReferenceMenuItem, systemImage: "books.vertical") {
+                                            select(SidebarSelection.backup(item.id))
+                                            workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
+                                        }
+                                        .accessibilityIdentifier("importBackupForReference-\(item.id)")
+                                        Button("Show in Finder", systemImage: "finder") {
+                                            select(SidebarSelection.backup(item.id))
+                                            NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+                                        }
+                                        Divider()
+                                        Button("Delete Backup", systemImage: "trash", role: .destructive) {
+                                            select(SidebarSelection.backup(item.id))
+                                            workspace.requestDeleteBackup(item)
+                                        }
                                     }
                                 }
                         }
@@ -256,30 +269,34 @@ struct SidebarView: View {
                                 .tag(SidebarSelection.archived(item.id))
                                 .accessibilityIdentifier("archived-\(item.id)")
                                 .contextMenu {
-                                    // Left out, not dimmed, while it must wait (#1014).
-                                    if !workspace.restoreFromArchivedWaits(item) {
-                                        Button("Restore", systemImage: "arrow.uturn.backward") {
-                                            select(SidebarSelection.archived(item.id))
-                                            workspace.restore(item)
+                                    // Nothing here can be used while the folder's drive is not
+                                    // connected (#1068, ruling 225.5).
+                                    if !workspace.folderIsAway {
+                                        // Left out, not dimmed, while it must wait (#1014).
+                                        if !workspace.restoreFromArchivedWaits(item) {
+                                            Button("Restore", systemImage: "arrow.uturn.backward") {
+                                                select(SidebarSelection.archived(item.id))
+                                                workspace.restore(item)
+                                            }
                                         }
-                                    }
-                                    // A whole course only: a section's archive
-                                    // holds no course to read (#572).
-                                    if item.sectionNumber == nil {
-                                        Button(ReferenceImportWording.importForReferenceMenuItem, systemImage: "books.vertical") {
-                                            select(SidebarSelection.archived(item.id))
-                                            workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
+                                        // A whole course only: a section's archive
+                                        // holds no course to read (#572).
+                                        if item.sectionNumber == nil {
+                                            Button(ReferenceImportWording.importForReferenceMenuItem, systemImage: "books.vertical") {
+                                                select(SidebarSelection.archived(item.id))
+                                                workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
+                                            }
+                                            .accessibilityIdentifier("importArchiveForReference-\(item.id)")
                                         }
-                                        .accessibilityIdentifier("importArchiveForReference-\(item.id)")
-                                    }
-                                    Button("Show in Finder", systemImage: "finder") {
-                                        select(SidebarSelection.archived(item.id))
-                                        NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
-                                    }
-                                    Divider()
-                                    Button("Delete Archive", systemImage: "trash", role: .destructive) {
-                                        select(SidebarSelection.archived(item.id))
-                                        workspace.deleteArchive(item)
+                                        Button("Show in Finder", systemImage: "finder") {
+                                            select(SidebarSelection.archived(item.id))
+                                            NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+                                        }
+                                        Divider()
+                                        Button("Delete Archive", systemImage: "trash", role: .destructive) {
+                                            select(SidebarSelection.archived(item.id))
+                                            workspace.deleteArchive(item)
+                                        }
                                     }
                                 }
                         }
@@ -811,7 +828,7 @@ struct SidebarView: View {
             // Greyed while the folder's tools are being copied, or that copy
             // failed (#476), with the reason as its help; the creator refuses
             // too, before anything is written, for every other way in.
-            .disabled(workspace.folderIsGettingReady)
+            .disabled(workspace.folderIsGettingReady || workspace.folderIsAway)
             .help(workspace.folderReadinessReason ?? "Add a course or club")
             .accessibilityIdentifier("addCourseButton")
 
@@ -1461,9 +1478,13 @@ struct SidebarView: View {
                     .tag(SidebarSelection.section(course.code, sectionNumber))
                     .accessibilityIdentifier("sidebar-\(course.code)-section\(sectionNumber)")
                     .contextMenu {
-                        let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
-                        openInObsidianItem(forReferenceCourse: course, sectionNumber: sectionNumber, row: row)
-                        folderMenuItems(for: course.sectionDirectoryURL(forSection: sectionNumber), row: row)
+                        // Nothing here can be used while the folder's drive is not
+                        // connected (#1068, ruling 225.5).
+                        if !workspace.folderIsAway {
+                            let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
+                            openInObsidianItem(forReferenceCourse: course, sectionNumber: sectionNumber, row: row)
+                            folderMenuItems(for: course.sectionDirectoryURL(forSection: sectionNumber), row: row)
+                        }
                     }
             }
         } label: {
@@ -1475,31 +1496,35 @@ struct SidebarView: View {
                 .tag(SidebarSelection.course(course.code))
                 .accessibilityIdentifier("sidebar-\(course.code)")
                 .contextMenu {
-                    let row: SidebarSelection = SidebarSelection.course(course.code)
-                    openInObsidianItem(forReferenceCourse: course, sectionNumber: nil, row: row)
-                    Button(ReferenceWording.setSchoolYearMenuItem, systemImage: "calendar") {
-                        select(row)
-                        workspace.schoolYearRequestCode = course.code
-                    }
-                    .accessibilityIdentifier("setSchoolYear-\(course.code)")
-                    moveToGroupMenu(for: course, row: row)
-                    Divider()
-                    copyAPageItem(course: course, row: row)
-                    // Backing up only READS the course, and a reference
-                    // course restores as a reference course — the marker
-                    // travels in its settings, and the restore locks it
-                    // again.
-                    if !workspace.copyOrRemovalWaits(course.code) {
-                        Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
+                    // Nothing here can be used while the folder's drive is not
+                    // connected (#1068, ruling 225.5).
+                    if !workspace.folderIsAway {
+                        let row: SidebarSelection = SidebarSelection.course(course.code)
+                        openInObsidianItem(forReferenceCourse: course, sectionNumber: nil, row: row)
+                        Button(ReferenceWording.setSchoolYearMenuItem, systemImage: "calendar") {
                             select(row)
-                            Task { await workspace.backUp(course) }
+                            workspace.schoolYearRequestCode = course.code
                         }
+                        .accessibilityIdentifier("setSchoolYear-\(course.code)")
+                        moveToGroupMenu(for: course, row: row)
                         Divider()
-                    }
-                    folderMenuItems(for: course.directoryURL, row: row)
-                    if mayBeRemovedNow(course) {
-                        Divider()
-                        removeItem("Remove Course", course: course, row: row)
+                        copyAPageItem(course: course, row: row)
+                        // Backing up only READS the course, and a reference
+                        // course restores as a reference course — the marker
+                        // travels in its settings, and the restore locks it
+                        // again.
+                        if !workspace.copyOrRemovalWaits(course.code) {
+                            Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
+                                select(row)
+                                Task { await workspace.backUp(course) }
+                            }
+                            Divider()
+                        }
+                        folderMenuItems(for: course.directoryURL, row: row)
+                        if mayBeRemovedNow(course) {
+                            Divider()
+                            removeItem("Remove Course", course: course, row: row)
+                        }
                     }
                 }
         }
@@ -2123,6 +2148,7 @@ struct SidebarView: View {
     var menuCommands: SidebarMenuCommands {
         var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
         situation.obsidianInstalled = FolderActions.obsidianIsInstalled
+        situation.folderIsAway = workspace.folderIsAway
         var scheduledFor: Date? = nil
         var sectionNumber: Int? = nil
         switch workspace.selection {

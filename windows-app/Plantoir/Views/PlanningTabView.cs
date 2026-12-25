@@ -254,6 +254,18 @@ public sealed class PlanningTabView : UserControl
         _planWithClaude.Visibility = OutsideAssistantPresence.ClaudeIsInstalled ? Visibility.Visible : Visibility.Collapsed;
         _planWithCodex.Visibility = OutsideAssistantPresence.CodexIsInstalled ? Visibility.Visible : Visibility.Collapsed;
         _planWithCopilot.Visibility = OutsideAssistantPresence.CopilotIsInstalled ? Visibility.Visible : Visibility.Collapsed;
+        bool isThere = !WorkingFolderDrive.IsAway(_workingFolder);
+        _planWithClaude.IsEnabled = isThere;
+        _planWithCodex.IsEnabled = isThere;
+        _planWithCopilot.IsEnabled = isThere;
+    }
+
+    /// <summary>Plan a Unit with…, Reload, Open in Browser and what shares a plan need the folder: greyed while its drive is not connected (#1068, ruling 225.5). The course's page says when that changes.</summary>
+    internal void ShowWhetherTheFolderIsThere()
+    {
+        ShowTheDoors();
+        ShowWhatTheButtonsCanDo();
+        _shareBar.LookAgain();
     }
 
     /// <summary>A title and a sentence in place of the plan, drawn as the window's other empty panes are (<c>MainWindow.EmptyState</c>).</summary>
@@ -310,12 +322,15 @@ public sealed class PlanningTabView : UserControl
     /// Brings the plan's look up to date, reads the planning folder again and
     /// shows what <see cref="PlanningTab.AfterALook"/> says. The disk is read
     /// off the window's thread; a look overtaken by a later one is dropped,
-    /// and what it was asked for is done by the later one.
+    /// and what it was asked for is done by the later one. A folder whose drive
+    /// is not connected is not read (#1068): it would say that the course has no
+    /// plans. The course's page asks for a look once the drive is back.
     /// </summary>
     /// <param name="pressed">Reload was pressed: the page is read again whatever is under way.</param>
     /// <param name="cameBack">This look follows one whose browser had stopped, so it is not tried a third time.</param>
     internal async void LookAgain(bool pressed = false, bool cameBack = false)
     {
+        if (WorkingFolderDrive.IsAway(_workingFolder)) return;
         int thisLook = ++_looks;
         if (pressed) _reloadPressed = true;
         string planning = _planningFolder, course = _course.DirectoryPath;
@@ -555,10 +570,12 @@ public sealed class PlanningTabView : UserControl
         CoreWebView2? core = _site is null ? null : _web?.CoreWebView2;
         _back.IsEnabled = core?.CanGoBack == true;
         _forward.IsEnabled = core?.CanGoForward == true;
-        _reload.IsEnabled = core is not null;
+        bool isThere = !WorkingFolderDrive.IsAway(_workingFolder);
+        _reload.IsEnabled = core is not null && isThere;
         PlanInTheBrowser.Answer answer = PlanInTheBrowser.PageToOpen(AddressOnScreen(), ChosenAddress, _guard);
-        string help = PlanInTheBrowser.HelpText(answer);
-        _browser.IsEnabled = answer.Refusal is null;
+        // While the drive is not connected the page is not gone from the plans, so its ordinary help stays (#1068).
+        string help = isThere ? PlanInTheBrowser.HelpText(answer) : PlanningTabWording.OpenInBrowserHelp;
+        _browser.IsEnabled = answer.Refusal is null && isThere;
         ToolTipService.SetToolTip(_browserFrame, help);
         AutomationProperties.SetHelpText(_browser, help);
         // For a test run ONLY (--state-dir): the page the view is on, on a

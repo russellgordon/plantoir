@@ -550,6 +550,8 @@ public sealed partial class MainWindow
         var situation = new SubjectMenuRules.Situation
         {
             HasFolder = hasFolder,
+            // Ruling 225.5: greyed while the folder's drive is not connected.
+            FolderIsAway = hasFolder && WorkingFolderDrive.IsAway(folder),
             FolderGettingReady = hasFolder && ToolchainReadiness.Refusal(folder) is not null,
             // Restore…'s question counts from the press, its zip's reading
             // before it opens included (#911): the slot is already taken.

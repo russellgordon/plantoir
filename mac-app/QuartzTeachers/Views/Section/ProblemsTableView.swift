@@ -223,7 +223,7 @@ struct ProblemsTableView: View {
         return Button(assistant.buttonTitle) {
             fix(with: assistant)
         }
-        .disabled(!FixWithAssistant.buttonIsEnabled(assistantIsInstalled: installed, hasRows: hasRows))
+        .disabled(!FixWithAssistant.buttonIsEnabled(assistantIsInstalled: installed, hasRows: hasRows) || workspace.folderIsAway)
         // The same reason as a help tag (#990 review), so a sighted teacher
         // who holds the pointer over a dimmed button reads why: HIG,
         // Offering help, "Consider offering context-sensitive tooltips".
@@ -250,6 +250,7 @@ struct ProblemsTableView: View {
                     repair(finding(for: tableRow.row))
                 }
                 .controlSize(.small)
+                .disabled(workspace.folderIsAway)
             }
         }
         .help(tableRow.help)

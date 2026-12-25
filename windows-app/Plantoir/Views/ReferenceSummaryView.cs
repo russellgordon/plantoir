@@ -21,6 +21,12 @@ public sealed class ReferenceSummaryView : UserControl
 {
     public string CourseCode { get; }
 
+    private readonly MainWindow _window;
+    private readonly Button _setYear;
+
+    /// <summary>Set School Year… is greyed while the folder's drive is not connected (#1068, ruling 225.5). The window says when that changes.</summary>
+    internal void ShowWhetherTheFolderIsThere() => _setYear.IsEnabled = !WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);
+
     public ReferenceSummaryView(MainWindow window, Course course)
     {
         CourseCode = course.Code;
@@ -31,6 +37,9 @@ public sealed class ReferenceSummaryView : UserControl
         var setYear = new Button { Content = ReferenceCourse.SetSchoolYearMenuItem };
         setYear.SetValue(Microsoft.UI.Xaml.Automation.AutomationProperties.AutomationIdProperty, "referenceSetSchoolYear");
         setYear.Click += (_, _) => _ = window.SidebarPane.SetSchoolYear(course);
+        _window = window;
+        _setYear = setYear;
+        ShowWhetherTheFolderIsThere();
 
         TextBlock Line(string text, double opacity = 1) =>
             new() { Text = text, TextWrapping = TextWrapping.Wrap, Opacity = opacity };
