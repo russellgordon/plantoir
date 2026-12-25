@@ -435,7 +435,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [InlineData("StartOfYearDialog.cs", "dialog.PrimaryButtonClick +=", "away = await FolderThatIsAway.LookAsync(folder);",
                 "Task.Run(() => GoAndSayWhereItStopped(", "if (away is not null) ShowThatTheFolderIsAway(dialog, away);")]
     [InlineData("LinksChecklistDialog.cs", "ui._dialog.PrimaryButtonClick +=", "away = await FolderThatIsAway.LookAsync(workspacePath);",
-                "if (away is null) (said, stopped, notBackedUp) = await PressPublish(", "ui.ShowThatTheFolderIsAway(away);")]
+                "if (away is null) (said, stopped, notBackedUp, left) = await PressPublish(", "ui.ShowThatTheFolderIsAway(away);")]
     public void TheLastButtonAsksBeforeTheCopy(string file, string press, string asks, string copies, string says)
     {
         string dialog = App("Views", file);

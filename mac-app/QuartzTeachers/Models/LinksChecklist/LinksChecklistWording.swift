@@ -173,10 +173,6 @@ nonisolated enum LinksChecklistWording {
         return "\(name) changed since it was checked, so it was left as it is."
     }
 
-    /// `linksChecklist.wording.pagesYouTicked`. Said nowhere on a Mac since
-    /// ruling 225.G2: a Publish left part way has Publish Pages' own title.
-    static let pagesYouTicked: String = "the pages you ticked"
-
     static func published(count: String, pages: String) -> String {
         return "\(count) \(pages) will be on the website the next time you deploy."
     }

@@ -105,6 +105,87 @@ public class LinksChecklistUiTests
         Assert.Contains("publishForSection1: false", page);
     }
 
+    // Only some of the ticked pages published (#1184, ruling 225.G2).
+
+    private const string LeftPart = "linksChecklistLeftPartWay";
+
+    private static void Until(Func<bool> holds, string otherwise) =>
+        Assert.True(Retry.WhileFalse(holds, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
+
+    private static AutomationElement Button(DrivenApp app, string id) =>
+        MenuBar.Dialog(app, "the links checklist").FindFirstDescendant(cf => cf.ByAutomationId(id))
+        ?? throw new Xunit.Sdk.XunitException($"the dialog has no {id}");
+
+    /// <summary>The class and the worksheet it brings are ticked and published, and the press stops part way until <paramref name="letGo"/> exists.</summary>
+    private static DrivenApp PublishAndStopPartWay(string letGo)
+    {
+        var app = new DrivenApp(WriteCourseWithAnOffer, extraArguments: new[] { "--menu-change-stops-part-way-for-tests", letGo });
+        app.SelectSection(Code, 1);
+        app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
+        app.Find(RowId(ClassPlace), "the class's row").AsCheckBox().Toggle();
+        app.Find("linksChecklistPublish", "the Publish button").AsButton().Invoke();
+        Assert.True(app.FindOrNull(LeftPart + "PageTable", TimeSpan.FromSeconds(60)) is not null, "the table never came");
+        return app;
+    }
+
+    private static int Published(DrivenApp app)
+    {
+        string course = Path.Combine(app.WorkspacePath, "courses", Code);
+        int published = 0;
+        if (File.ReadAllText(Path.Combine(course, "section1", "All Classes", "Unit 1, Day 2.md")).Contains("publish: true", StringComparison.Ordinal)) published++;
+        if (File.ReadAllText(Path.Combine(course, "Concepts", "Worksheet.md")).Contains("publishForSection1: true", StringComparison.Ordinal)) published++;
+        return published;
+    }
+
+    /// <summary>The same dialog is the table with its three buttons; Finish publishes the rest and closes it, with no banner and no line of hidden pages.</summary>
+    [UiFact]
+    public void OnlySomePublishedIsTheTableInTheSameDialogAndFinishClosesIt()
+    {
+        string letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
+        try
+        {
+            using DrivenApp app = PublishAndStopPartWay(letGo);
+            Assert.Equal("Only some of the pages you ticked were published.", app.OpenDialog()?.Name);
+            Assert.Equal(("Finish", "Put Everything Back", "Not Now"),
+                         (Button(app, "linksChecklistPublish").Name, Button(app, "SecondaryButton").Name, Button(app, "linksChecklistNotNow").Name));
+            Assert.Equal(1, Published(app));
+            // Finish may be pressed before the held pages are let go: the table then stays, and Finish again works.
+            Until(() =>
+            {
+                if (app.OpenDialog() is null) return true;
+                if (Button(app, "linksChecklistPublish").IsEnabled) Button(app, "linksChecklistPublish").AsButton().Invoke();
+                return app.OpenDialog() is null;
+            }, "Finish left the dialog up");
+            Assert.Equal(2, Published(app));
+            app.AssertAbsent("changeLeftPartWayNotice", "the banner", TimeSpan.FromSeconds(20));
+            app.AssertAbsent("hiddenPagesReview", "the hidden pages' line", TimeSpan.FromSeconds(20));
+        }
+        finally { File.Delete(letGo); }
+    }
+
+    /// <summary>Not Now is the banner, with the line of hidden pages still there; the banner's Finish takes both away.</summary>
+    [UiFact]
+    public void NotNowIsTheBannerAndItsFinishTakesTheLineToo()
+    {
+        string letGo = Path.Combine(Path.GetTempPath(), $"plantoir-let-go-{Guid.NewGuid():N}.txt");
+        try
+        {
+            using DrivenApp app = PublishAndStopPartWay(letGo);
+            Button(app, "linksChecklistNotNow").AsButton().Invoke();
+            Until(() => app.OpenDialog() is null, "Not Now left the dialog up");
+            app.Find("changeLeftPartWayNotice", "the banner");
+            app.Find("hiddenPagesReview", "the hidden pages' line");
+            Until(() =>
+            {
+                if (app.FindOrNull("changeLeftPartWayFinish", TimeSpan.Zero) is { IsEnabled: true } finish) finish.AsButton().Invoke();
+                return Published(app) == 2;
+            }, "the banner's Finish did not publish the rest");
+            app.AssertAbsent("changeLeftPartWayNotice", "the banner", TimeSpan.FromSeconds(20));
+            app.AssertAbsent("hiddenPagesReview", "the hidden pages' line", TimeSpan.FromSeconds(20));
+        }
+        finally { File.Delete(letGo); }
+    }
+
     /// <summary>
     /// Ruling 222.2, through the real window: a file another program holds
     /// stops the backup. The list says so in place, and with the file let go

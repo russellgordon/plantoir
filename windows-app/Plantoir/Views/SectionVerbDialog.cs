@@ -1738,47 +1738,16 @@ internal sealed class SectionVerbDialog
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
     }
 
-    /// <summary>
-    /// The table's keys and its height. A ContentDialog cuts off what does not
-    /// fit, its buttons first, so in a short window, or with Windows' text made
-    /// large, the rows give way. Counted from the dialog as it is laid out,
-    /// each time it is; nothing counted depends on the rows' own height.
-    /// </summary>
-    private void KeepTheButtonsInView(StackPanel body, PageListTable table)
-    {
-        // Return is Finish, or OK, and the focus is the table's, as in ShowPlanTable: a list keeps Return for itself.
-        table.List.PreviewKeyDown += (_, args) =>
+    /// <summary>The table's keys and its height (<see cref="ChangeLeftPartWayDialog.KeepTheButtonsInView"/>).</summary>
+    private void KeepTheButtonsInView(StackPanel body, PageListTable table) =>
+        ChangeLeftPartWayDialog.KeepTheButtonsInView(_dialog, body, table, () => WindowHeight, () =>
         {
-            if (args.Key != Windows.System.VirtualKey.Enter) return;
-            if (_stage == Stage.LeftPartWay)
-            {
-                args.Handled = true;
-                _ = Advance();
-            }
+            if (_stage == Stage.LeftPartWay) _ = Advance();
             // Its default is OK, which closes.
-            else if (_stage == Stage.Told)
-            {
-                args.Handled = true;
-                _dialog.Hide();
-            }
-        };
-        table.List.Loaded += (_, _) => table.List.Focus(FocusState.Programmatic);
-
-        void Fit(object? sender, object args)
-        {
-            double title = Named(_dialog, "Title") is UIElement words ? words.DesiredSize.Height : 0;
-            double buttons = Named(_dialog, "CommandSpace") is UIElement row ? row.DesiredSize.Height : 0;
-            double taken = table.Heading.DesiredSize.Height + 2 * PageTableLayout.TableBorder;
-            foreach (UIElement part in body.Children)
-            {
-                if (!ReferenceEquals(part, table.Table)) taken += part.DesiredSize.Height + body.Spacing;
-            }
-            double most = PageTableLayout.ListMostTall(WindowHeight, title + buttons + 2 * DialogPadding, taken);
-            if (table.List.MaxHeight != most) table.List.MaxHeight = most;
-        }
-        body.Loaded += (_, _) => body.LayoutUpdated += Fit;
-        body.Unloaded += (_, _) => body.LayoutUpdated -= Fit;
-    }
+            else if (_stage == Stage.Told) _dialog.Hide();
+            else return false;
+            return true;
+        });
 
     /// <summary>
     /// The classes unticked at Deploy, whose hide was left part way (ruling

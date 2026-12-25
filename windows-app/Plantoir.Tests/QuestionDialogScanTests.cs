@@ -508,6 +508,8 @@ public class QuestionDialogScanTests
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheBackupStopped(", "_dialog.Title = stopped.Title;")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheBackupStopped(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, kept);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
     [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]

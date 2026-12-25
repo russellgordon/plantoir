@@ -152,8 +152,7 @@ final class LinksChecklistTests: XCTestCase {
             "needsAPreviewFirst": LinksChecklistWording.needsAPreviewFirst(course: "{course}", section: "{section}"),
             "nothingLeftToPublish": LinksChecklistWording.nothingLeftToPublish,
             "pageChangedSince": LinksChecklistWording.pageChangedSince(name: "{name}"),
-            "published": LinksChecklistWording.published(count: "{count}", pages: "{pages}"),
-            "pagesYouTicked": LinksChecklistWording.pagesYouTicked
+            "published": LinksChecklistWording.published(count: "{count}", pages: "{pages}")
         ]
         for (key, sentence) in ours {
             XCTAssertEqual(sentence, wording[key], key)
