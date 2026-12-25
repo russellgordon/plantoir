@@ -267,6 +267,7 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// False for the hide the question at Deploy makes (#475): no preview is
     /// stopped before it or started after it (<see cref="AssistToolRunner.PreviewFollowsAChange"/>).
     /// </param>
+    /// <param name="untickedAtDeploy">True for that same hide: what could not be hidden is called the classes unticked (ruling 226.1).</param>
     /// <param name="menu">The menu the item is in (<see cref="SubjectMenuLayout.MenuContaining"/>),
     /// sent to the server so the copy it saves names it (#990). It has no
     /// default, so a caller that forgets it does not compile; null only for an
@@ -275,7 +276,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                                                 SubjectMenuLayout.Menu? menu,
                                                 string? counts = null, CancellationToken cancellation = default,
                                                 Action<string>? progress = null, bool previewFollows = true,
-                                                bool tryingAgain = false)
+                                                bool tryingAgain = false, bool untickedAtDeploy = false)
     {
         string name = call["function"]?["name"]?.GetValue<string>() ?? "";
         bool writes = AssistToolRunner.IsWriteTool(name);
@@ -307,6 +308,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                     hears.MenuOfTheNextCalls = SubjectMenuLayout.ContractName(menu ?? SubjectMenuLayout.Menu.Section);
                     hears.CourseOfTheNextCalls = course;   // #1027
                     hears.TheNextCallsTryAgain = tryingAgain;   // #1068
+                    hears.TheNextCallsHideWhatWasUnticked = untickedAtDeploy;
                 }
                 try { (answer, _) = await runner.Run(call, cancellation); }
                 finally
@@ -316,6 +318,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                         heard.MenuOfTheNextCalls = null;
                         heard.CourseOfTheNextCalls = null;
                         heard.TheNextCallsTryAgain = false;
+                        heard.TheNextCallsHideWhatWasUnticked = false;
                     }
                 }
             }

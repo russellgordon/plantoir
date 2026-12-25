@@ -4524,6 +4524,23 @@ public sealed partial class AssistWorkspace
     /// <summary>The key in a tools/call request's <c>_meta</c> that says it is a Try Again: "yes".</summary>
     public const string TryingAgainMetaKey = "plantoirTryingAgain";
 
+    /// <summary>
+    /// On the menu's server: whether the running hide is of the classes a
+    /// teacher unticked at Deploy, so that what could not be hidden is called
+    /// that, never the pages ticked (ruling 226.1). From the call's
+    /// <c>_meta</c> (<see cref="UntickedAtDeployMetaKey"/>), set for one call.
+    /// </summary>
+    public bool HidesWhatWasUntickedAtDeploy
+    {
+        get => _hidesWhatWasUntickedAtDeployHere.Value;
+        set => _hidesWhatWasUntickedAtDeployHere.Value = value;
+    }
+
+    private readonly AsyncLocal<bool> _hidesWhatWasUntickedAtDeployHere = new();
+
+    /// <summary>The key in a tools/call request's <c>_meta</c> that says it hides the classes unticked at Deploy: "yes".</summary>
+    public const string UntickedAtDeployMetaKey = "plantoirUntickedAtDeploy";
+
     /// <summary>The same copy, named for <paramref name="menu"/>: the links checklist's Publish names the Section menu, as the mac's does (#1079).</summary>
     internal string MenuBackup(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
     {

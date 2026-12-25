@@ -80,6 +80,9 @@ public interface IHearsTheMenu
 
     /// <summary>Whether the next calls are a Try Again of the change just put back (#1068), which uses that attempt's copy of the course.</summary>
     bool TheNextCallsTryAgain { get; set; }
+
+    /// <summary>Whether the next calls hide the classes a teacher unticked at Deploy (#1068, ruling 226.1).</summary>
+    bool TheNextCallsHideWhatWasUnticked { get; set; }
 }
 
 public interface IToolServer
