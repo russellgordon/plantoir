@@ -287,6 +287,11 @@ struct SectionDetailView: View {
     /// dropped (#457 batch B's review, note 4).
     @State var pendingVerbResult: SectionVerbSheetModel?
 
+    /// Says that the working folder is away, for a function with no sheet of
+    /// its own (#1068): waits, as `pendingVerbResult` does, until nothing is
+    /// on the window (`showAVerbResultIfWaiting`).
+    @State var folderAwayToSay: (@MainActor () -> Void)?
+
     @Environment(WorkspaceModel.self) var workspace
 
     // MARK: - Computed properties
@@ -878,7 +883,9 @@ struct SectionDetailView: View {
                         // for reference it re-locks the pages and shows the note
                         // the first time, as the row and the menu bar do.
                         // #518: the page the preview shows, while it shows one.
-                        workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: true)
+                        workspace.whenTheFolderIsThere {
+                            workspace.openInObsidian(course: course, sectionNumber: sectionNumber, atThePreviewedPage: true)
+                        }
                     }
                     .disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)
                     .help("Edit this section's pages in Obsidian")
@@ -2590,6 +2597,9 @@ struct SectionDetailView: View {
     /// The Deploy button. The work itself is `deployAndWait()`, so the
     /// assistant can press the same button and be told how it went.
     func startDeploy() {
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { startDeploy() }) {
+            return
+        }
         Task {
             // Classes dated after the next class (#475): asked AFTER the
             // deploy's own refusals — a refusal never follows a change — and

@@ -203,6 +203,44 @@ public static class ClassesDatedLater
     }
 
     /// <summary>
+    /// The hide before a deploy, asked for again when the folder was away, or
+    /// the backup or a page could not be saved, and Try Again was chosen
+    /// (#1068, ruling 225.5). An answer that comes back so stopped
+    /// (<see cref="WasStoppedWithNothingHidden"/>) was left by the teacher: said
+    /// already, and nothing is deployed.
+    /// </summary>
+    /// <param name="hide">Hides the classes; true for the Try Again after a page could not be saved, which uses the backup already made.</param>
+    /// <param name="sayItStopped">Says that the backup or a page could not be saved; true for Try Again.</param>
+    public static async Task<AssistToolAnswer?> HideBeforeTheDeploy(Func<bool, Task<AssistToolAnswer?>> hide, Func<Task<WhereTheFolderIs>> askForTheFolder,
+                                                                    Func<FactsQuestion, Task<bool>> sayItStopped)
+    {
+        bool isTryingAgain = false;
+        while (true)
+        {
+            AssistToolAnswer? hid = await hide(isTryingAgain);
+            if (hid?.FolderAway is not null)
+            {
+                if (await askForTheFolder() == WhereTheFolderIs.Away) return hid;
+                continue;
+            }
+            if ((hid?.BackupStopped?.AsQuestion ?? hid?.SaveStopped?.AsQuestion) is not { } stopped || !await sayItStopped(stopped)) return hid;
+            isTryingAgain = hid?.SaveStopped is not null;
+        }
+    }
+
+    /// <summary>Whether that hide was stopped before it hid anything, and said why itself (the mac's <c>isStoppedWithNothingChanged</c>).</summary>
+    public static bool WasStoppedWithNothingHidden(AssistToolAnswer? hid) =>
+        hid is not null && (hid.FolderAway is not null || hid.BackupStopped is not null || hid.SaveStopped is not null);
+
+    /// <summary>
+    /// Whether that hide did its work. Not when the folder was away, nor when
+    /// the backup or the saving stopped it: every unticked class is still
+    /// visible then, and a folder that has gone shows none of them, so reading
+    /// the pages again cannot say so.
+    /// </summary>
+    public static bool TheHideWasDone(AssistToolAnswer? hid) => hid is not null && !WasStoppedWithNothingHidden(hid);
+
+    /// <summary>
     /// <c>laterClassesHeldADeployBack</c>: an assistant's deploy refused while
     /// classes dated later wait on an answer. The contract's line, "{N} with
     /// no answer" — who asked is not part of it.

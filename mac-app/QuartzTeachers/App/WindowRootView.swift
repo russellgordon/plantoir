@@ -98,6 +98,7 @@ struct WindowRootView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { notification in
                 if (notification.object as? NSWindow) === workspace.window {
                     workspace.sheetIsUp = false
+                    workspace.goOnWithTheStoppedCommand()
                 }
             }
             // Whether the folder's drive is connected (#1068, ruling 225.5):

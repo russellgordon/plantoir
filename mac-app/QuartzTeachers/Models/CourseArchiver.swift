@@ -997,6 +997,10 @@ enum CourseArchiver {
         coursesDirectoryPath: String,
         for occasion: BackupOccasion
     ) async throws -> URL {
+        // A course that is not there, its working folder moved: making the
+        // folder for its backups would make the working folder anew, empty,
+        // where it was, and Plantoir would then find one there (#1068).
+        _ = try FileManager.default.attributesOfItem(atPath: courseDirectoryPath)
         let backupsPath: String = URL(fileURLWithPath: coursesDirectoryPath)
             .appendingPathComponent("_backups").appendingPathComponent(code).path
         let backupName: String = backupName(

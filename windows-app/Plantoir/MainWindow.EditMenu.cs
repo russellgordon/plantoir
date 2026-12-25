@@ -349,6 +349,23 @@ public sealed partial class MainWindow
         try
         {
             choice = await _editUndo.Choose(backward, item, box);
+            // Nothing moved: said when that is because the folder is away (#1068, ruling
+            // 225.5). Asked after, since a step in Settings needs no folder.
+            while (!IsClosed && box is null && item.IsEnabled && !choice.MovedTheStep && !choice.ChoseCancel)
+            {
+                WhereTheFolderIs asked = await AskForTheFolderAsync();
+                if (asked == WhereTheFolderIs.Here) break;
+                if (asked == WhereTheFolderIs.Away)
+                {
+                    ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+                    return;
+                }
+                // Back again: judged again first, or the step still reads as one that cannot be moved.
+                await _editUndo.Refresh();
+                (EditMenuItemShown undoNow, EditMenuItemShown redoNow) = _editUndo.Shown(Workspace.WorkspacePath, SelectedCourseCode(), null);
+                item = backward ? undoNow : redoNow;
+                choice = await _editUndo.Choose(backward, item, null);
+            }
         }
         catch (Exception ex)
         {

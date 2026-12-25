@@ -50,6 +50,10 @@ final class StartOfYearSheetModel {
         /// versions of several pages were kept (`VersionsKeptStep`).
         case versionsKept(AnotherProgramChangedAPage)
 
+        /// The working folder is away (#1068, ruling 225.5): the plan Try
+        /// Again carries out, or nil when none could be read yet.
+        case folderAway(StartOfYearPlan?)
+
         /// Put Everything Back or Finish has worked: the sheet closes.
         case settled
     }
@@ -91,6 +95,8 @@ final class StartOfYearSheetModel {
     var planShown: StartOfYearPlan? {
         switch stage {
         case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan):
+            return plan
+        case .folderAway(let plan):
             return plan
         default:
             return nil
@@ -144,6 +150,11 @@ final class StartOfYearSheetModel {
             today: readToday(), scheduledDeploy: scheduled
         ) {
         case .failure(let problem):
+            if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
+                // A section with no pages, read from a folder that has gone.
+                say(away, over: nil)
+                return
+            }
             stage = .problem(problem.sentence)
         case .success(let plan):
             stage = .ready(plan)
@@ -165,9 +176,23 @@ final class StartOfYearSheetModel {
         switch stage {
         case .saveStopped(_, let plan), .backupStopped(_, let plan):
             await carryOut(plan)
+        case .folderAway(let plan):
+            if let plan {
+                await carryOut(plan)
+                return
+            }
+            stoppedChange = nil
+            load()
         default:
             return
         }
+    }
+
+    /// The working folder is away (#1068, ruling 225.5), over the plan if one
+    /// was read.
+    private func say(_ away: FolderThatIsAway, over plan: StartOfYearPlan?) {
+        stage = .folderAway(plan)
+        stoppedChange = StoppedChange.theFolderIsAway(away)
     }
 
     private func carryOut(_ plan: StartOfYearPlan) async {
@@ -189,6 +214,10 @@ final class StartOfYearSheetModel {
             notice = StartOfYearWording.changedSinceShown
             stage = .ready(fresh)
         case .refused(let sentence):
+            if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
+                say(away, over: plan)
+                return
+            }
             stage = .problem(sentence)
         case .saveStopped(let stopped, let copy):
             copyOfTheStoppedGo = copy
@@ -405,13 +434,13 @@ struct StartOfYearSheet: View {
     @ViewBuilder
     var content: some View {
         switch model.stage {
-        case .reading, .working, .settled:
+        case .reading, .working, .settled, .folderAway(nil):
             ProgressView()
                 .accessibilityLabel(Text(StartOfYearWording.wheel))
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
-        case .ready, .saveStopped, .backupStopped, .leftPartWay, .versionsKept:
+        case .ready, .saveStopped, .backupStopped, .leftPartWay, .versionsKept, .folderAway:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()
         case .done(let done):
@@ -616,7 +645,8 @@ struct StartOfYearSheet: View {
         HStack {
             Spacer()
             switch model.stage {
-            case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan):
+            case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan),
+                 .folderAway(let plan?):
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }
@@ -638,7 +668,7 @@ struct StartOfYearSheet: View {
                 // button the default button." Escape is still Cancel.
                 .defaultButton(isEnabled: !plan.changesNothing, isTheDefault: false)
                 .accessibilityIdentifier("startOfYearGo")
-            case .reading, .working, .settled:
+            case .reading, .working, .settled, .folderAway(nil):
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }

@@ -105,16 +105,29 @@ extension SectionDetailView {
         guard let workspaceURL = workspace.workspaceURL else {
             return
         }
-        linksChecklist = LinksChecklistSheetModel.opened(
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: reviewTheHiddenPages) {
+            return
+        }
+        let opened: LinksChecklistSheetModel? = LinksChecklistSheetModel.opened(
             .fromTheBand, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
         )
+        if (opened?.hasNothingToList ?? true)
+            && workspace.stopsBecauseTheFolderIsAway(goingOnWith: reviewTheHiddenPages) {
+            return
+        }
+        linksChecklist = opened
         if linksChecklist == nil {
             // The build since has nothing to list: the line goes.
             reloadTheHiddenPages()
         }
     }
 
+    /// While the folder is away the answer could not be kept, so the line
+    /// stays and the window says why (#1068).
     func dismissTheHiddenPagesLine() {
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: dismissTheHiddenPagesLine) {
+            return
+        }
         if let offer = LinksChecklistOffer.read(courseDirectory: course.directoryURL, section: sectionNumber)?.offer {
             let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
                 courseDirectory: course.directoryURL, section: sectionNumber

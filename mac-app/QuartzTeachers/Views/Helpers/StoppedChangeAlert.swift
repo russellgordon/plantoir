@@ -8,7 +8,9 @@ import SwiftUI
 /// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b); a
 /// publish or a hide says it in the sheet itself (`ChangeLeftPartWayStep`).
 /// A page another program changed at the same moment is said here too, with
-/// Show in Finder and OK (`AnotherProgramChangedAPage`).
+/// Show in Finder and OK (`AnotherProgramChangedAPage`). The working folder
+/// being away is said here as well, over a sheet or on the window itself
+/// (`FolderThatIsAway`), with OK alone when it was moved.
 ///
 /// Made at the moment of the stop: two stops with the same words are two
 /// alerts, told apart by `id`.
@@ -24,7 +26,7 @@ struct StoppedChange: Identifiable, Equatable {
     /// but for Rename of the unit word (ruling 225.3).
     let leaveButton: String
 
-    /// Try Again, or Finish: the default.
+    /// Try Again, or Finish: the default. Empty when there is only OK.
     let tryAgainButton: String
 
     /// The change only some of which was made, which has a third button.
@@ -110,7 +112,34 @@ struct StoppedChange: Identifiable, Equatable {
         tryAgainButton = SaveThatStopped.Wording.tryAgainButton
     }
 
+    /// The working folder is away. Moved, it has OK alone: trying again would
+    /// not help.
+    private init(away: FolderThatIsAway) {
+        title = FolderAwayWording.title(folderName: away.folderName)
+        paragraphs = FolderAwayWording.paragraphs(for: away.reason)
+        switch away.reason {
+        case .driveNotConnected:
+            leaveButton = FolderAwayWording.cancelButton
+            tryAgainButton = FolderAwayWording.tryAgainButton
+        case .gone:
+            leaveButton = FolderAwayWording.okButton
+            tryAgainButton = ""
+        }
+    }
+
     // MARK: - Functions
+
+    /// The working folder is away (#1068, ruling 225.5), with one line on the
+    /// trail each time it is said, as Open Recent has.
+    @MainActor
+    static func theFolderIsAway(_ away: FolderThatIsAway) -> StoppedChange {
+        ActivityTrail.note(
+            .workingFolderNotReopened,
+            "did not reopen the working folder " + LogRedactor.redacting(away.path)
+                + " as " + WorkspaceModel.ReopenOccasion.command.rawValue + " — " + away.reason.rawValue
+        )
+        return StoppedChange(away: away)
+    }
 
     /// A course's word for a unit, not renamed because the disk is full or a
     /// place could not be written to (rulings 224.3 and 211.25E).
@@ -174,6 +203,11 @@ struct StoppedChangeAlert: ViewModifier {
                     Button(AnotherProgramChangedAPage.Wording.showButton) {
                         answer = .showInFinder
                     }
+                } else if said?.tryAgainButton.isEmpty == true {
+                    Button(said?.leaveButton ?? "") {
+                        answer = .leave
+                    }
+                    .keyboardShortcut(.defaultAction)
                 } else {
                     Button(said?.leaveButton ?? "", role: .cancel) {
                         answer = .leave
@@ -198,7 +232,8 @@ struct StoppedChangeAlert: ViewModifier {
             }
             .alertLook(
                 .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,
-                .sectionNotRolledOver, .unitWordNotRenamed, .anotherChangeReachedAPage, .anotherProgramsVersionWasKept
+                .sectionNotRolledOver, .unitWordNotRenamed, .anotherChangeReachedAPage, .anotherProgramsVersionWasKept,
+                .commandNeedsTheFolder
             )
             .onChange(of: stopped, initial: true) {
                 if let stopped {

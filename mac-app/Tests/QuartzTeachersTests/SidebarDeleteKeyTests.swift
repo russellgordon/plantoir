@@ -65,7 +65,7 @@ final class SidebarDeleteKeyTests: XCTestCase {
         let body: String = SheetConventionScanTests.functionBody(named: "deleteKeyPressed", in: sidebar)
         XCTAssertTrue(body.contains("if !workspace.selectedRowIsInTheList {"), "never on a row that is not in the list (#1164)")
         XCTAssertTrue(body.contains("SubjectMenuRules.deleteKeyItem(for: menuCommands.situation.row)"))
-        XCTAssertTrue(body.contains("performMenuItem(item)"), "through the item's own enablement check and closure")
+        XCTAssertTrue(body.contains("performFromTheKeyboardOrAButton(item)"), "through the item's own enablement check and closure")
     }
 }
 

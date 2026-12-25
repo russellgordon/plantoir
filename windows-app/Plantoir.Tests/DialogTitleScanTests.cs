@@ -42,10 +42,12 @@ public class DialogTitleScanTests
         ["Views/AddSectionDialog.cs"] = 1,
         ["Views/AnotherProgramChangedAPageDialog.cs"] = 1,   // #1068: from the banner and at Deploy, its title a plain string of the contract's, no explanation under it
         ["Views/AssistWindow.xaml.cs"] = 1,   // #949 S5d: Restore Section N asks no question now; the download offer stays
+        ["Views/ChangeStoppedDialog.cs"] = 1,   // #1068: a backup or a page not saved, said at Deploy; its title the message's own, a plain string
         ["Views/CopyAPageDialog.cs"] = 1,
         ["Views/CourseFolderNotOpenedDialog.cs"] = 1,   // #870: a deploy or a preview that stopped at a folder it could not open; its title the contract's, its reason and advice the message, a paragraph each (no explanation under the title)
         ["Views/CourseSettingsView.xaml.cs"] = 5,   // +1 with #986: the settings that could not be saved, title and message the contract's; +1 with #899 W8b-19a2: Preview Again's "Cannot Preview Yet" while a Rename folder holds the course; +1 with #1182: the word for a unit could not be changed, title and message the contract's
         ["Views/FactsQuestionDialog.cs"] = 1,   // #1000, #992: a question with facts as rows, its title the question's plain string, its message a sentence beside Plantoir's icon
+        ["Views/FolderAwayDialog.cs"] = 1,   // #1068, ruling 225.5: a command while the working folder is away, its title Open Recent's, a plain string
         ["Views/FolderProblemsDialog.cs"] = 1,   // -1 with #991: new problems are a line in the band; what a repair did stays
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,

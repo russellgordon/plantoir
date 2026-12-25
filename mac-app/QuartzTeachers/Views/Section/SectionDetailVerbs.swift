@@ -107,9 +107,15 @@ extension SectionDetailView {
     }
 
     /// Section ▸ Publish Pages… and the rest: what each one opens or does.
+    ///
+    /// Not while the working folder is away (#1068, ruling 225.5): the window
+    /// says so, and Try Again comes back here.
     func performVerb(_ item: SubjectMenuRules.Item, afterTheDates: Bool = false) {
         if !verbMayRunNow(item, afterTheDates: afterTheDates) {
             NSSound.beep()
+            return
+        }
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
             return
         }
         guard let verbs = workspace.sectionVerbs() else {
@@ -117,10 +123,16 @@ extension SectionDetailView {
         }
         switch item {
         case .publishPages, .hidePages:
-            verbSheet = SectionVerbSheetModel.choosingPages(
+            let model: SectionVerbSheetModel = SectionVerbSheetModel.choosingPages(
                 publishing: item == .publishPages, course: course, sectionNumber: sectionNumber,
                 workspaceURL: workspace.workspaceURL
             )
+            // No page to list, from a folder that has just gone, is not a
+            // section with none.
+            if model.pageRows.isEmpty && workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+                return
+            }
+            verbSheet = model
         case .publishClassForADate:
             let model: SectionVerbSheetModel = SectionVerbSheetModel(
                 kind: .publishClass, course: course, sectionNumber: sectionNumber,
@@ -159,6 +171,9 @@ extension SectionDetailView {
                 item: item
             )
             model.classRows = SectionVerbSheetModel.classRows(course: course, sectionNumber: sectionNumber)
+            if model.classRows.isEmpty && workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+                return
+            }
             model.chosenClass = model.classRows.first?.title ?? ""
             verbSheet = model
         case .addClass:
@@ -216,6 +231,10 @@ extension SectionDetailView {
         if !SectionVerbs.hasNoTimetable(forSection: sectionNumber, in: course) {
             return false
         }
+        // No dates on file, in a folder that has just gone.
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+            return true
+        }
         let noun: ClassNoun = course.configuration.classNoun
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: .classDates, course: course, sectionNumber: sectionNumber, title: "", item: .classDates
@@ -264,6 +283,19 @@ extension SectionDetailView {
                 call, item: item, courseCode: course.code, sectionNumber: sectionNumber
             )
             refreshEditedMarker()
+            if let away = outcome.folderAway {
+                if working != nil && verbSheet?.id == working?.id {
+                    verbSheet = nil
+                }
+                // Kept until nothing is on the window, its own sheet
+                // included: an alert asked for while a sheet is closing can
+                // be lost.
+                folderAwayToSay = {
+                    workspace.say(away, goingOnWith: { performVerb(item) })
+                }
+                showAVerbResultIfWaiting()
+                return
+            }
             if SectionDetailView.theTeacherHasSeenTheAnswer(
                 outcome, item: item, courseCode: course.code, sectionNumber: sectionNumber
             ) {
@@ -321,10 +353,16 @@ extension SectionDetailView {
     }
 
     /// An answer that waited for the window to be free, shown now that it is:
-    /// a folder the last preview or deploy could not open first (#870), then
-    /// a function's own.
+    /// the working folder being away first, which says why nothing else could
+    /// be done (#1068), then a folder the last preview or deploy could not
+    /// open (#870), then a function's own.
     func showAVerbResultIfWaiting() {
         if somethingIsUpOnThisWindow {
+            return
+        }
+        if let sayTheFolderIsAway = folderAwayToSay {
+            folderAwayToSay = nil
+            sayTheFolderIsAway()
             return
         }
         // A build's sheet waits while Coverage shows (`alertsWait`); an answer
@@ -483,6 +521,11 @@ extension SectionDetailView {
     func tryAgain(_ model: SectionVerbSheetModel) {
         let theSaveStopped: Bool = model.saveStopped != nil
         model.letGoOfTheStop()
+        if model.kind == .laterClassesAtDeploy {
+            // The unticked classes could not be hidden.
+            answerAtDeploy(model, isTryingAgain: theSaveStopped)
+            return
+        }
         if model.hasNoPlanToTryAgain {
             goAhead(model, isTryingAgain: theSaveStopped)
             return
@@ -754,11 +797,24 @@ extension SectionDetailView {
     /// the deploy builds the site itself straight after. If an unticked class
     /// is still visible afterwards, nothing is deployed and the sheet says why,
     /// and the trail says cancelled, as Windows' does (#533).
-    func answerAtDeploy(_ model: SectionVerbSheetModel) {
+    ///
+    /// When that hide is stopped with nothing changed (the working folder went
+    /// away, or the backup or a page could not be saved), the deploy waits
+    /// behind the message, which offers what it always does: Try Again comes
+    /// back here, and Cancel or OK is a Cancel of the deploy (#1068). The
+    /// ticked classes are kept only once the deploy goes ahead, so a stop
+    /// records nothing. With every class left ticked nothing is hidden, and
+    /// the folder is asked for here, before they are kept.
+    func answerAtDeploy(_ model: SectionVerbSheetModel, isTryingAgain: Bool = false) {
         let hidden: [ClassesDatedLater.Flagged] = model.laterHidden
         let kept: [ClassesDatedLater.Flagged] = model.laterKept
-        ClassesDatedLater.keep(kept, forSection: sectionNumber, in: course)
         if hidden.isEmpty {
+            if let folderPath = workspace.workspaceURL?.path, let away = workspace.lookForTheFolder(folderPath) {
+                // Keeping the ticked classes would make the folder anew.
+                model.stoppedChange = StoppedChange.theFolderIsAway(away)
+                return
+            }
+            ClassesDatedLater.keep(kept, forSection: sectionNumber, in: course)
             noteLaterClassesAnswer(model, hidden: 0, kept: kept.count, cancelled: false)
             model.answerAtDeploy?(.goAhead)
             verbSheet = nil
@@ -782,10 +838,17 @@ extension SectionDetailView {
             let outcome: AssistToolOutcome = await verbs.perform(
                 SectionVerbs.hidePages(course: course.code, section: sectionNumber, names: names, planning: false),
                 item: .hidePages, courseCode: course.code, sectionNumber: sectionNumber,
-                counts: AssistWording.untickedAtDeployCounts(count: hidden.count, noun: course.configuration.classNoun)
+                counts: AssistWording.untickedAtDeployCounts(count: hidden.count, noun: course.configuration.classNoun),
+                isTryingAgain: isTryingAgain
             )
             verbs.toolRunner.previewFollowsAChange = true
             refreshEditedMarker()
+            if outcome.isStoppedWithNothingChanged {
+                // Nothing was hidden, and a folder that is not there shows no
+                // class: it must not read as every unticked class hidden.
+                model.show(finished: outcome)
+                return
+            }
             var stillShowing: Bool = outcome.leftPartWay != nil
             for page in ClassesDatedLater.flagged(forSection: sectionNumber, in: course, today: CalendarDay.today())
             where places.contains(page.place) {
@@ -807,6 +870,7 @@ extension SectionDetailView {
                 model.answerAtDeploy?(.cancelled)
                 return
             }
+            ClassesDatedLater.keep(kept, forSection: sectionNumber, in: course)
             noteLaterClassesAnswer(model, hidden: hidden.count, kept: kept.count, cancelled: false)
             anotherProgramsChangeAtDeploy = outcome.anotherProgramChanged
             model.answerAtDeploy?(.goAhead)
