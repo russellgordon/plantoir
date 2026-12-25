@@ -650,7 +650,7 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain, copyToReplace);", getReady, StringComparison.Ordinal);
         // Try Again with a section changed meanwhile shows the list as it stands now.
         Assert.Contains("folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,", getReady, StringComparison.Ordinal);
-        Assert.Contains("showInTurn, askForTheFolder, copyToReplace: copyToReplace);", getReady, StringComparison.Ordinal);
+        Assert.Contains("showInTurn, askForTheFolder, copyToReplace: copyToReplace, theFrontPageWasLeft: theFrontPageWasLeft);", getReady, StringComparison.Ordinal);
     }
 
     /// <summary>A whole numbered course is never "Unit 1": it has no unit to name.</summary>
