@@ -100,8 +100,10 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
         self.assertEqual(result["drawn"], {"points": [[0, 1], [2, 2]], "line": None})
         self.assertEqual(result["leftOut"], [])
         result = typed(body.replace("\n---", "\nline: best fit\n---"))
-        self.assertEqual(result["drawn"], {"points": [[0, 1], [2, 2]], "line": {"slope": 0.5, "intercept": 1}})
-        self.assertEqual(result["leftOut"], ["bestFitEnds"])
+        # Past each end by a twentieth of the 2 between the points.
+        self.assertEqual(result["drawn"], {"points": [[0, 1], [2, 2]], "line": {
+            "slope": 0.5, "intercept": 1, "from": [-0.1, 0.95], "to": [2.1, 2.05]}})
+        self.assertEqual(result["leftOut"], [])
 
     def test_a_residual_plot(self):
         # y = x + 4/3 by hand: the means are 1 and 7/3, and the slope is 2/2.

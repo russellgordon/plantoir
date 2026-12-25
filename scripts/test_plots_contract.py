@@ -107,51 +107,6 @@ class TheRules:
     piece builds a rule, its test moves to the code and this reading goes."""
 
     @staticmethod
-    def worked_out(body):
-        """The parts of `drawn` that plotFences.workedOut asks for."""
-        above, _, below = body.partition("---\n")
-        given = {}
-        for line in above.strip().split("\n"):
-            name, value = line.split(":", 1)
-            given[name] = value.strip()
-        kind = given["type"]
-        rows = [line.rsplit(":", 1) for line in below.split("\n")]
-        if kind == "normal":
-            shade = None
-            if "shade" in given:
-                words = given["shade"].split(" ")
-                if words[0] == "below":
-                    shade = [None, float(words[1])]
-                elif words[0] == "above":
-                    shade = [float(words[1]), None]
-                else:
-                    shade = sorted([float(words[0]), float(words[2])])
-            return {"mean": float(given["mean"]), "standardDeviation": float(given["standard deviation"]), "shade": shade}
-        if kind == "bar":
-            stacked = given.get("stacked") == "yes"
-            groups = []
-            for name, typed in rows:
-                heights = [Fraction(one.strip()) for one in typed.split(",")]
-                if stacked:
-                    heights = [100 * one / sum(heights) for one in heights]
-                groups.append({"name": name, "heights": heights})
-            names = [one.strip() for one in given["bars"].split(",")] if "bars" in given else None
-            return {"names": names, "stacked": stacked, "groups": groups}
-        if kind == "probability":
-            bars = []
-            for value, chance in rows:
-                bars.append({"value": int(value), "from": int(value) - 0.5, "to": int(value) + 0.5,
-                             "height": Fraction(chance.strip())})
-            return {"bars": bars}
-        if kind == "scatter":
-            points = [tuple(Fraction(one) for one in line.split(",")) for line in below.split("\n")]
-            slope, intercept = plots.best_fit(points)
-            across = [x for x, _ in points]
-            past = (max(across) - min(across)) / 20
-            ends = [[x, slope * x + intercept] for x in (min(across) - past, max(across) + past)]
-            return {"line": {"slope": slope, "intercept": intercept, "from": ends[0], "to": ends[1]}}
-
-    @staticmethod
     def sentence(reason, facts):
         """What the Problems row says (errors.saying)."""
         for one in reason["words"]:
@@ -319,8 +274,6 @@ class PlotContractTests(unittest.TestCase):
     def test_what_is_handed_to_the_drawing_step(self):
         for case in rules("workedOut", "cases"):
             with self.subTest(case=case["name"]):
-                if "owed" in case:
-                    self.same(TheRules.worked_out(case["body"]), case["drawn"])
                 self.met(case, lambda case=case: self.same(
                     plots.work_out(case["body"], "Lesson.md", "/nowhere")["drawn"], case["drawn"]))
 

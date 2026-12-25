@@ -620,6 +620,18 @@ def best_fit(points: list):
     return slope, mean_y - slope * mean_x
 
 
+def ends_of_the_line(points: list, slope: Fraction, intercept: Fraction) -> list:
+    """The two ends [x, y] of the line of best fit: past the lowest and the
+    highest first number by a twentieth of the distance between them
+    (plotFences.bestFit.ends)."""
+    across = [x for x, _ in points]
+    past = (max(across) - min(across)) / 20
+    ends = []
+    for x in (min(across) - past, max(across) + past):
+        ends.append([x, slope * x + intercept])
+    return ends
+
+
 def residuals(points: list) -> list:
     """[(x, how far the point is above the line of best fit)]."""
     slope, intercept = best_fit(points)
@@ -729,13 +741,14 @@ def _draw_boxplot(settings: dict, data: dict) -> dict:
 
 
 def _draw_scatter(settings: dict, data: dict) -> dict:
-    """{"points": [[x, y]], "line": {"slope", "intercept"} or None}. Where the
-    line begins and ends is left out (bestFitEnds)."""
+    """{"points": [[x, y]], "line": {"slope", "intercept", "from", "to"} or
+    None}. `from` and `to` are the line's two ends, each [x, y]."""
     points = _points(data["pairs"])
     line = None
     if _needs_a_line("scatter", settings):
         slope, intercept = best_fit(points)
-        line = {"slope": slope, "intercept": intercept}
+        start, end = ends_of_the_line(points, slope, intercept)
+        line = {"slope": slope, "intercept": intercept, "from": start, "to": end}
     return {"points": points, "line": line}
 
 
@@ -850,8 +863,6 @@ def _table(kind: str, settings: dict, data):
 
 def _left_out(kind: str, settings: dict, table) -> list:
     """The lines of plotFences.owed this plot still lacks something for."""
-    if kind == "scatter" and _needs_a_line(kind, settings):
-        return [_awaited("bestFit", "ends")]
     if kind == "residuals" and table is not None:
         return [_awaited("dataLine", "residualHeading")]
     return []
