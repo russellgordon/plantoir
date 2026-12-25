@@ -417,6 +417,8 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
             at: root.appendingPathComponent("courses/ICS4U"), withIntermediateDirectories: true
         )
         let media: URL = root.appendingPathComponent("courses/ICS4U/Media", isDirectory: true)
+        // Named before the disk fills, as a folder a teacher works in is.
+        _ = try FolderIdentityFile.identifier(forWorkingFolder: root)
         let picture: Data = Data(repeating: 0x41, count: 1_000_000)
         let stopped: JournaledStep = step(in: root)
         stopped.makeTree(at: media, folders: [], files: ["one.png": picture])
@@ -434,6 +436,14 @@ final class StoppedByAFullDiskOrAPageTests: XCTestCase {
         again.makeTree(at: media, folders: [], files: ["one.png": picture])
         try again.make()
         XCTAssertEqual(try Data(contentsOf: media.appendingPathComponent("one.png")), picture)
+    }
+
+    /// A disk that fills as a staged file is pushed to it is a full disk too.
+    /// MUST FAIL with only the write's own error read.
+    func testAStagedFileThatCouldNotBePushedToTheDiskGivesItsError() {
+        XCTAssertEqual(UndoSwap.stagingErrorNumber(of: UndoJournalError.couldNotStoreContent(ENOSPC)), ENOSPC)
+        XCTAssertEqual(UndoSwap.stagingErrorNumber(of: UndoJournalError.couldNotSync(ENOSPC)), ENOSPC)
+        XCTAssertEqual(UndoSwap.stagingErrorNumber(of: CocoaError(.fileNoSuchFile)), 0)
     }
 
     /// The disk fills as a FOLDER is made: on the way to a new folder, inside
