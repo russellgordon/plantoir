@@ -312,6 +312,9 @@ class PlotPagesTests(unittest.TestCase):
             ("title: Quiz\n---\n1", "line 6: there is no type: line - add one, such as type: histogram"),
             ("type: pie\n---\n1", "line 7: “pie” isn’t a kind of plot - use histogram, boxplot, scatter, residuals, "
                                   "dotplot, stemleaf, normal, bar or probability"),
+            ("type: bar\nbars: A, B, C, D, E, F, G\n---\nGrade 9: 1, 2, 3, 4, 5, 6, 7",
+             "line 8: bars: has 7 names, and each group can have 6 - put some of them together under one name, such as "
+             "Other"),
             ("type: dotplot\nFriday’s quiz\n---\n1", "line 8: this line has no colon - write a setting as "
                                                      "title: Friday’s quiz, and put data under a line of three dashes"),
             ("type: boxplot\noutlier: no\n---\n1", "line 8: “outlier:” isn’t a plot setting - check the spelling, "
@@ -369,6 +372,8 @@ class PlotPagesTests(unittest.TestCase):
         (beside / "Survey.xlsx").write_bytes(b"PK\x03\x04 and the rest")
         (beside / "Points.csv").write_text("Hours,Mark,Class\n1,52,\n2,absent,\n", encoding="utf-8")
         (beside / "Groups.csv").write_text("Minutes,How\n12,\n15,\n", encoding="utf-8")
+        seven = "".join(f"{9 + place % 2},{how}\n" for place, how in enumerate("ABCDEFG"))
+        (beside / "Seven.csv").write_text("Grade,How\n" + seven, encoding="utf-8")
         body = "type: histogram\nfile: {}\ncolumn: Minutes"
         points = "type: scatter\nfile: Points.csv\nxColumn: Hours\nyColumn: Mark"
         for typed, expected in (
@@ -396,6 +401,9 @@ class PlotPagesTests(unittest.TestCase):
                      "or leave the cell empty"),
             (body.replace("{}", "Empty.csv") + "\n---\n12",
              "line 11: this plot has a file: line and typed data - keep one of them"),
+            ("type: bar\nfile: Seven.csv\ncolumn: How\ngroupColumn: Grade",
+             "line 9: How has 7 different answers, and each group can have 6 - put some of them together under one "
+             "name, such as Other"),
             ("type: bar\nfile: Groups.csv\ncolumn: How\nstacked: yes",
              "line 10: stacked: needs two groups - add a groupColumn: line, such as groupColumn: Grade, or take this "
              "line out"),

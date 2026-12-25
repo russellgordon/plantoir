@@ -287,6 +287,9 @@ def _problems_with_settings(kind, settings: dict, lines_of: dict) -> list:
             continue
         if kind is not None and not _is_for(name, kind):
             problems.append({"reason": "settingNotForThisKind", "line": lines_of[name], "name": name})
+        elif name == "bars" and len(_names_of_bars(settings)) > _most_bars():
+            problems.append({"reason": "tooManyBars", "line": lines_of[name], "name": name,
+                             "value": str(len(_names_of_bars(settings)))})
         elif not _is_a_value(setting["value"], settings[name]):
             problems.append({"reason": "badValue", "line": lines_of[name], "name": name, "value": settings[name]})
     return problems
@@ -364,6 +367,22 @@ def _too_many_parts(kind: str, settings: dict, data: dict) -> list:
     if how_many <= rules("limits", "most"):
         return []
     return [{"reason": "tooManyParts", "line": None, "value": str(how_many)}]
+
+
+def _most_bars() -> int:
+    """How many bars a group may have: as many as can be told apart."""
+    return rules("twoGroups", "mostBars", "most")
+
+
+def _too_many_answers(data: dict, line: int) -> list:
+    """The mistake `tooManyBars` in a file with a column of groups, or nothing.
+    `line` is the line that names the column of answers."""
+    if "groups" not in data or "words" not in data["groups"][0]:
+        return []
+    names, _ = _counted_in_groups(data["groups"])
+    if len(names) <= _most_bars():
+        return []
+    return [{"reason": "tooManyBars", "line": line, "value": str(len(names))}]
 
 
 def _names_of_bars(settings: dict):
@@ -1009,7 +1028,8 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
         file, rows, problem = _from_the_file(block, body, page_path, content_root, off_the_website)
         if problem is None:
             data = _data_of(kind, rows)
-            problem = _first(_problems_with_all_of_it(kind, settings, data))
+            answers_line = _settings_and_rows(body)[1].get("column")
+            problem = _first(_problems_with_all_of_it(kind, settings, data) + _too_many_answers(data, answers_line))
         if problem is not None:
             return {"state": "mistake", "type": kind, "problem": problem, "settings": settings}
 

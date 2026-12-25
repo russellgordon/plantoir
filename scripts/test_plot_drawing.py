@@ -67,6 +67,11 @@ PAGE = {
                     "0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16"),
 }
 
+# Six bars in each group, as page twenty-five drew them (ruling 239.6).
+SIX = ("type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car, Bike, Train, Skateboard\n---\n"
+       "Grade 9: 11, 9, 5, 3, 6, 4\nGrade 12: 6, 4, 10, 2, 5, 7")
+SIX_STACKED = SIX.replace("Students", "Percent").replace("\n---", "\nstacked: yes\n---")
+
 # Awkward numbers: tenths, below 0, one value, wide values, many bars.
 AWKWARD = {
     "tenths": "type: histogram\ninterval: 0.1\n---\n0.1, 0.2, 0.3, 0.7",
@@ -90,6 +95,8 @@ AWKWARD = {
     "shaded above": "type: normal\nmean: -4.5\nstandard deviation: 0.25\nshade: above -4.25",
     "shaded past the end of the curve": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: 38 to 500",
     "one bar in tenths": "type: bar\n---\nBus: 2.5",
+    "six in a group": SIX,
+    "six in a stack": SIX_STACKED,
     "a bar of nothing": "type: bar\n---\nBus: 11\nWalk: 0\nCar: 5",
     "three groups in thirds": "type: bar\nbars: Yes, No\nstacked: yes\n---\nA: 1, 2\nB: 0, 3\nC: 5, 5",
     "thousands of students": "type: bar\nbars: Bus, Walk, Car\n---\nLakefield: 1200, 850, 1\nNorwood: 90, 3, 1640",
@@ -415,9 +422,34 @@ class DescriptionTests(unittest.TestCase):
                     names = list(looks)
                     self.assertLess(names.index(start + "Lined"), names.index(start + "Lines"))
 
-    def test_more_bars_than_can_be_told_apart_are_not_drawn(self):
+    def test_there_is_a_look_for_every_bar_a_group_may_have(self):
+        """Six (ruling 239.6), in the contract's order. The four with the page's
+        own colour behind them are told apart by which way their lines run."""
+        most = contracts.section("shared-rules", "plotFences", "twoGroups", "mostBars", "most")
+        self.assertEqual([look[0] for look in plot_drawing.LOOKS],
+                         ["Solid", "Lined", "Pale", "Back", "Level", "Crossed"])
+        self.assertEqual(len(plot_drawing.LOOKS), most)
+        plot = worked_out(SIX)
+        plot["drawn"]["names"].append("One more")
+        for group in plot["drawn"]["groups"]:
+            group["heights"].append(1)
         with self.assertRaises(plots.NotBuilt):
-            plot_drawing.describe(worked_out("type: bar\nbars: A, B, C, D\n---\nGrade 9: 1, 2, 3, 4"))
+            plot_drawing.describe(plot)
+        for body in (SIX, SIX_STACKED):
+            ways = {}
+            for layer in plot_drawing.describe(worked_out(body))["layer"]:
+                if layer["mark"]["type"] == "rule" and layer["name"].endswith("Lines"):
+                    self.assertEqual(layer["mark"]["color"], plot_drawing.COLOUR)
+                    found = set()
+                    for line in layer["data"]["values"]:
+                        across, down = line["toX"] - line["x"], line["toY"] - line["y"]
+                        found.add("level" if abs(down) < 0.001 else "back" if across * down > 0 else "slant")
+                    ways[layer["name"]] = found
+            wanted = {}
+            for start in ("key", "bars"):
+                wanted.update({start + "Lines": {"slant"}, start + "BackLines": {"back"},
+                               start + "LevelLines": {"level"}, start + "CrossedLines": {"slant", "back"}})
+            self.assertEqual(ways, wanted)
 
     def test_the_numbers_under_a_probability_histogram(self):
         """Each value while they fit, then every 2nd, 5th, 10th and so on."""
@@ -812,7 +844,7 @@ class DrawingTests(unittest.TestCase):
         slot = middles[1] - middles[0] if len(groups) > 1 else 10 ** 6
         reached = [0] * len(groups)
         edges = [[] for _ in groups]
-        looks = ["barsSolid", "barsLined", "barsPale"]
+        looks = ["barsSolid", "barsLined", "barsPale", "barsBack", "barsLevel", "barsCrossed"]
         for place, look in enumerate(looks):
             drawn = drawing.rectangles(look)
             for index, group in enumerate(groups):
@@ -836,19 +868,23 @@ class DrawingTests(unittest.TestCase):
                     self.assertAlmostEqual(one[1], other[0], delta=0.001, msg="they touch, in the order typed")
             if 0 not in group["heights"]:
                 self.assertAlmostEqual((edges[index][0][0] + edges[index][-1][1]) / 2, middles[index], delta=0.001)
-        lined = drawing.rectangles("barsLined")
-        crossed = set()
-        for start, end, one, other in drawing.rules("barsLines"):
-            inside = []
+        for look, lines in (("barsLined", "barsLines"), ("barsBack", "barsBackLines"),
+                            ("barsLevel", "barsLevelLines"), ("barsCrossed", "barsCrossedLines")):
+            lined = drawing.rectangles(look)
+            with_lines = set()
+            for start, end, one, other in drawing.rules(lines):
+                inside = []
+                for index, (left, right, top, bottom) in enumerate(lined):
+                    if (left - 0.01 <= min(start, end) < max(start, end) <= right + 0.01
+                            and top - 0.01 <= min(one, other) <= max(one, other) <= bottom + 0.01):
+                        inside.append(index)
+                self.assertEqual(len(inside), 1, why)
+                self.assertAlmostEqual(0 if look == "barsLevel" else abs(end - start), abs(one - other), delta=0.003,
+                                       msg="level, or at 45 degrees")
+                with_lines.update(inside)
             for index, (left, right, top, bottom) in enumerate(lined):
-                if left - 0.01 <= start < end <= right + 0.01 and top - 0.01 <= other < one <= bottom + 0.01:
-                    inside.append(index)
-            self.assertEqual(len(inside), 1, why)
-            self.assertAlmostEqual(end - start, one - other, delta=0.003, msg="at 45 degrees")
-            crossed.update(inside)
-        for index, (left, right, top, bottom) in enumerate(lined):
-            if bottom - top > 10:
-                self.assertIn(index, crossed, "a bar with no lines in it")
+                if bottom - top > 10:
+                    self.assertIn(index, with_lines, "a bar with no lines in it")
         self.assertEqual([squeezed(name) for name in drawing.words("names")],
                          [squeezed(group["name"]) for group in groups], why)
         self.assertEqual(drawing.words("barNames"), numbers["names"] or [], why)

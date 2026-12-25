@@ -204,7 +204,11 @@ class PlotContractTests(unittest.TestCase):
                     numbers.add(one["message"])
                     self.assertEqual(plot_words.words_for(reason["reason"], one["given"]), one["says"])
                     self.assertEqual(one["says"].count(" - "), 1, "what is wrong, a dash, what to do")
-        self.assertEqual(numbers, set(range(1, 34)) | {37, 38, 39, 42})
+        self.assertEqual(numbers, set(range(1, 34)) | {37, 38, 39, 41, 42})
+        for one in rules("errors", "reasons"):
+            if one["reason"] == "tooManyBars":
+                for said in one["words"]:
+                    self.assertIn(f"can have {rules('twoGroups', 'mostBars', 'most')} - ", said["says"])
 
     def test_every_setting_has_a_sentence_for_a_wrong_value(self):
         for item in rules("settings"):
@@ -444,7 +448,7 @@ class PlotContractTests(unittest.TestCase):
         self.assertEqual(result.get("problem"), case["problem"])
         if "namesColumn" in case:
             # The fact `column` of errors.saying, not the advice after the dash.
-            self.assertIn(f" {case['namesColumn']} ", plot_words.sentence(result, case["body"]))
+            self.assertIn(f" {case['namesColumn']} ", " " + plot_words.sentence(result, case["body"]))
         if case["problem"] is None:
             self.assertEqual(result["table"], case["table"])
             self.same(result["drawn"], case.get("drawn", {}))

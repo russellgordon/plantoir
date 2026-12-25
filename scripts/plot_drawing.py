@@ -379,9 +379,12 @@ def _stroke(kind: str) -> dict:
 
 
 # How the bars of a group are told apart, with no need of the colour: solid,
-# slanted lines, pale. In the order of `bars:`, and [name, fill, outline].
-LOOKS = [("Solid", COLOUR, PAPER), ("Lined", PAPER, COLOUR), ("Pale", WASH, COLOUR)]
+# slanted lines, pale, lines that slant the other way, level lines, crossed
+# (ruling 239.6). In the order of `bars:`, and [name, fill, outline].
+LOOKS = [("Solid", COLOUR, PAPER), ("Lined", PAPER, COLOUR), ("Pale", WASH, COLOUR),
+         ("Back", PAPER, COLOUR), ("Level", PAPER, COLOUR), ("Crossed", PAPER, COLOUR)]
 SLANT = 6 * math.sqrt(2)
+LEVEL = 5
 SWATCH = 12
 
 
@@ -405,17 +408,44 @@ def _slants(left: float, right: float, top: float, bottom: float) -> list:
     return rows
 
 
+def _slants_back(left: float, right: float, top: float, bottom: float) -> list:
+    """The same lines, slanted the other way."""
+    rows = []
+    for line in _slants(left, right, top, bottom):
+        rows.append(dict(line, x=round(left + right - line["x"], 3), toX=round(left + right - line["toX"], 3)))
+    return rows
+
+
+def _levels(left: float, right: float, top: float, bottom: float) -> list:
+    rows = []
+    at = bottom - LEVEL
+    while at > top + 1:
+        rows.append({"x": round(left, 3), "y": round(at, 3), "toX": round(right, 3), "toY": round(at, 3)})
+        at -= LEVEL
+    return rows
+
+
+def _crossed(*place) -> list:
+    return _slants(*place) + _slants_back(*place)
+
+
+# The looks with lines: [the name of their layer, what draws them, how thick].
+LINES = {"Lined": ("Lines", _slants, 2), "Back": ("BackLines", _slants_back, 2),
+         "Level": ("LevelLines", _levels, 2), "Crossed": ("CrossedLines", _crossed, 1.5)}
+
+
 def _looked(name: str, look: tuple, rows: list, encoding: dict, places: list, edge: float = 1.5) -> list:
     """The bars of one look: `encoding` places them, and `places` are the same
     bars as [left, right, top, bottom] in the drawing's own places."""
     called, fill, outline = look
     layers = [_layer(name + called, rows, {"type": "rect", "color": fill, "stroke": outline, "strokeWidth": edge},
                      encoding)]
-    if called == "Lined":
+    if called in LINES:
+        layer_name, drawn_by, thick = LINES[called]
         lines = []
         for place in places:
-            lines += _slants(*place)
-        layers.append(_layer(name + "Lines", lines, {"type": "rule", "color": COLOUR, "strokeWidth": 2}, {
+            lines += drawn_by(*place)
+        layers.append(_layer(name + layer_name, lines, {"type": "rule", "color": COLOUR, "strokeWidth": thick}, {
             "x": _pixels("x"), "x2": {"field": "toX"}, "y": _pixels("y"), "y2": {"field": "toY"}}))
     return layers
 
