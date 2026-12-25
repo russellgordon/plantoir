@@ -46,10 +46,14 @@ public static class RollOverLastStep
     public enum Record { TheOldWebsite, PublishedPages, AnswersAboutPublishing, ClassesKeptPublished, APage }
 
     /// <summary>What a rollover stopped at, with nothing changed.</summary>
-    /// <param name="At">The record, or that it was a page.</param>
+    /// <param name="At">The record, or that it was a page; null when the disk was full, which stops a rollover wherever it filled and is no record's doing.</param>
     /// <param name="Page">The page's title, from the plan; null for every other record.</param>
     /// <param name="Why">Why the page could not be changed, when Windows said; not told for every other record.</param>
-    public sealed record Stop(Record At, string? Page = null, PageProblem Why = PageProblem.NotTold);
+    public sealed record Stop(Record? At, string? Page = null, PageProblem Why = PageProblem.NotTold)
+    {
+        /// <summary>The disk was full (<c>whenItCannotFinish.aFullDisk</c>, ruling 222.1).</summary>
+        public static readonly Stop AFullDisk = new((Record?)null);
+    }
 
     /// <summary>What is wrong with the page itself (<c>whenItCannotFinish.aPageLockedOrReadOnly</c>, ruling 216).</summary>
     public enum PageProblem { NotTold, ReadOnly }
@@ -138,6 +142,7 @@ public static class RollOverLastStep
     /// <summary>What Plantoir could not update or change.</summary>
     public static string Sentence(Stop stop, ClassNoun noun) => stop.At switch
     {
+        null => SaveThatStopped.TheDiskIsFull,
         Record.APage => AssistWording.RollOverStoppedAtAPage(stop.Page ?? ""),
         Record.TheOldWebsite => AssistWording.RollOverStoppedAtTheOldWebsite,
         Record.PublishedPages => AssistWording.RollOverStoppedAtPublishedPages,
@@ -150,14 +155,16 @@ public static class RollOverLastStep
         record == Record.AnswersAboutPublishing ? AssistWording.RollOverMayBeUsingThem : AssistWording.RollOverMayBeUsingIt;
 
     /// <summary>
-    /// What the sheet says under its title, a paragraph each: a read-only page
+    /// What the sheet says under its title, a paragraph each: a full disk says
+    /// so and what to do (ruling 222.1); a read-only page
     /// says so and how to put it right (ruling 216); anything else says what
     /// could not be changed and its likely cause, then to wait.
     /// </summary>
     public static IReadOnlyList<string> Paragraphs(Stop stop, ClassNoun noun)
     {
-        if (stop.At == Record.APage && stop.Why == PageProblem.ReadOnly) return [AssistWording.RollOverPageReadOnlyOnWindows(stop.Page ?? "")];
-        return [Sentence(stop, noun) + " " + LikelyCause(stop.At), AssistWording.RollOverWaitAndTryAgain];
+        if (stop.At is not { } record) return [SaveThatStopped.TheDiskIsFull];
+        if (record == Record.APage && stop.Why == PageProblem.ReadOnly) return [AssistWording.RollOverPageReadOnlyOnWindows(stop.Page ?? "")];
+        return [Sentence(stop, noun) + " " + LikelyCause(record), AssistWording.RollOverWaitAndTryAgain];
     }
 
     /// <summary>A record as <c>_meta</c> and the contract spell it.</summary>
@@ -181,7 +188,8 @@ public static class RollOverLastStep
     /// <summary>What a rollover stopped at, as it travels in <c>_meta</c> (<see cref="AssistToolAnswer.RollOverStoppedAtKey"/>).</summary>
     public static JsonObject ToJson(Stop stop)
     {
-        var sent = new JsonObject { ["record"] = Spelled(stop.At) };
+        if (stop.At is not { } record) return new JsonObject { ["cause"] = DiskIsFullCause };
+        var sent = new JsonObject { ["record"] = Spelled(record) };
         if (stop.Page is not null) sent["page"] = stop.Page;
         if (stop.Why == PageProblem.ReadOnly) sent["cause"] = ReadOnlyCause;
         return sent;
@@ -190,7 +198,9 @@ public static class RollOverLastStep
     /// <summary>Back out of a <c>_meta</c> value; null when missing, not this shape, or a page with no title, and the text is then shown.</summary>
     public static Stop? StopFromJson(JsonNode? node)
     {
-        if (node is not JsonObject sent || RecordSpelled(sent["record"]) is not { } record) return null;
+        if (node is not JsonObject sent) return null;
+        if (sent["record"] is null && TextOf(sent["cause"]) == DiskIsFullCause) return Stop.AFullDisk;
+        if (RecordSpelled(sent["record"]) is not { } record) return null;
         string? page = TextOf(sent["page"]);
         if (record == Record.APage && string.IsNullOrEmpty(page)) return null;
         bool isReadOnly = record == Record.APage && TextOf(sent["cause"]) == ReadOnlyCause;
@@ -200,11 +210,16 @@ public static class RollOverLastStep
     /// <summary><see cref="PageProblem.ReadOnly"/> as <c>_meta</c> and the contract spell it.</summary>
     private const string ReadOnlyCause = "readOnly";
 
+    /// <summary><see cref="Stop.AFullDisk"/> as <c>_meta</c> spells it.</summary>
+    private const string DiskIsFullCause = "diskIsFull";
+
     /// <summary>
     /// What <paramref name="error"/> stopped at, when NOTHING was
-    /// changed because a file of it could not be read or changed; null for
-    /// any other file, a full disk, and a step left part way or a record not
-    /// put back, which are never this sheet. The step names a file in its
+    /// changed because a file of it could not be read or changed, or the disk
+    /// was full; null for any other file, and a step left part way or a record
+    /// not put back, which are never this sheet. A full disk is asked first,
+    /// and only of the step: one at the copy of the course made first is said
+    /// with the message for that (ruling 223.1). The step names a file in its
     /// refusal; the copy of the course made first names it in its own. A page
     /// is one of <paramref name="pages"/>, those the rollover would give a new
     /// date: any other page is not named, for it was not to be changed. A page
@@ -212,6 +227,7 @@ public static class RollOverLastStep
     /// </summary>
     internal static Stop? WhatStopped(Exception error, int section, IEnumerable<PlannedDate> pages, string workingFolder)
     {
+        if (error is UndoStepRefusedException { IsForAFullDisk: true }) return Stop.AFullDisk;
         if (error is AssistWorkspace.OlderRecordNotBroughtInException) return new Stop(Record.TheOldWebsite);
         if (PathThatStopped(error) is not { } path) return null;
         if (RecordAt(path, section) is { } record) return new Stop(record);

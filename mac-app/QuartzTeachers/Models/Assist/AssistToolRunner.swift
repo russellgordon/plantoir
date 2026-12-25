@@ -2583,6 +2583,19 @@ final class AssistToolRunner {
         return "\(nothing): \(error.localizedDescription)"
     }
 
+    /// Adding curriculum mentions and writing How I Teach, whose step did not
+    /// go in: a full disk, or the page and how to unlock it, after the opening
+    /// as a sentence of its own (rulings 222.1 and 222.15). Anything else as
+    /// any action's (`saidWhenTheStepStopped`).
+    private func saidWhenAPageOfTheTeachersStopped(
+        _ error: Error, nothing: String = "Nothing was changed", what: String, course: Course, sectionNumber: Int
+    ) -> String {
+        if let whatToDo = SaveThatStopped.whatToDoAndAskAgain(error, workingFolder: course.workingFolderURL) {
+            return "\(nothing). \(whatToDo)"
+        }
+        return saidWhenTheStepStopped(error, nothing: nothing, what: what, sectionNumber: sectionNumber)
+    }
+
     /// The refusal of a change of several pages whose step did not go in
     /// (#1068): what was not done, that nothing was changed, and the page in
     /// the way or why, which the menu's sheet shows with Try Again. The model reads
@@ -6344,6 +6357,13 @@ final class AssistToolRunner {
                 course: course.displayCode, section: "\(sectionNumber)", said: error.localizedDescription
             )
         }
+        // Before the record of published pages: a full disk is said wherever
+        // it filled (rulings 222.1 and 222.15).
+        if let whatToDo = SaveThatStopped.whatToDoAndAskAgain(error, workingFolder: course.workingFolderURL) {
+            return RolloverStoppedAfterARecordMoved.didNotHappen(
+                course: course.displayCode, section: "\(sectionNumber)", said: whatToDo
+            )
+        }
         if PublishedPagesRecord.couldNotBeUpdated(error, section: sectionNumber) {
             return AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord
         }
@@ -7673,9 +7693,10 @@ final class AssistToolRunner {
             do {
                 change = try await AssistCurriculumMentions.apply(asked.plan, by: undoMaker("addCurriculumMentions"))
             } catch {
-                return AssistToolOutcome.refused(
-                    saidWhenTheStepStopped(error, what: "the curriculum mentions", sectionNumber: asked.located.sectionNumber)
-                )
+                return AssistToolOutcome.refused(saidWhenAPageOfTheTeachersStopped(
+                    error, what: "the curriculum mentions", course: asked.located.course,
+                    sectionNumber: asked.located.sectionNumber
+                ))
             }
             history.record(change)
 
@@ -7943,7 +7964,10 @@ final class AssistToolRunner {
             // of this write is in it.
             return AssistToolOutcome.refused(AssistWording.howITeachChangedSincePlanned(course: planned.course.code))
         } catch {
-            return AssistToolOutcome.refused(saidWhenTheStepStopped(error, nothing: "Nothing was saved", what: "the How I Teach page", sectionNumber: standInSection))
+            return AssistToolOutcome.refused(saidWhenAPageOfTheTeachersStopped(
+                howITeachStep.sayingWhenTheListHadNoRoom(error), nothing: "Nothing was saved",
+                what: "the How I Teach page", course: planned.course, sectionNumber: standInSection
+            ))
         }
 
         // `after` is the file as the undo will READ it back — Foundation's

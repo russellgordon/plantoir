@@ -1358,6 +1358,11 @@ nonisolated enum UndoKillPoints {
     /// instant. Set only by tests.
     static let exclusiveRenameFailsSeam: UndoSeam<(@Sendable (String, String) -> Int32?)?> = UndoSeam(nil)
 
+    /// Answers an error number to make making the folder at a path fail, as a
+    /// full disk does (`ENOSPC`, `UndoPlacePath.makeFolders`); nil lets it be
+    /// made. Set only by tests.
+    static let makingAFolderFailsSeam: UndoSeam<(@Sendable (String) -> Int32?)?> = UndoSeam(nil)
+
     /// Answers an error number to make the look before a plain rename fail,
     /// as a drive failing in that instant does (`UndoPlacePath.lookAt`); nil
     /// lets it look. Set only by tests.
@@ -1505,6 +1510,16 @@ nonisolated enum UndoKillPoints {
         }
         set {
             exclusiveRenameFailsSeam.value = newValue
+        }
+    }
+
+    /// `makingAFolderFailsSeam`'s value, read and written under its lock.
+    static var makingAFolderFails: (@Sendable (String) -> Int32?)? {
+        get {
+            return makingAFolderFailsSeam.value
+        }
+        set {
+            makingAFolderFailsSeam.value = newValue
         }
     }
 

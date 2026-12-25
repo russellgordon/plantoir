@@ -98,6 +98,32 @@ public sealed class UndoTrashOpTests : IDisposable
         Assert.Equal(BackupBytes, BytesAt(Trashed));
     }
 
+    /// <summary>
+    /// The folder the file goes back to cannot be made: the Undo is refused
+    /// with the file still in the Recycle Bin, and a full disk is told apart
+    /// from any other cause (#1068, ruling 222.1). MUST FAIL with the disk not told.
+    /// </summary>
+    [Theory]
+    [InlineData(0x80070070, true)]    // the disk is full
+    [InlineData(0x80070005, false)]   // access is denied
+    public void AnUndoWhoseFolderCannotBeMadeSaysWhetherTheDiskIsFull(uint windowsSays, bool theDiskIsFull)
+    {
+        MakeTheBackup();
+        UndoJournal journal = Journal();
+        Assert.Equal(UndoOutcomeKind.Applied, TrashTheBackup(journal).Kind);
+        string folder = Path.GetDirectoryName(Backup)!;
+        Directory.Delete(folder);
+        var seams = new UndoSeams { AsTheFolderOfAMoveIsMade = () => throw new IOException("what Windows says", unchecked((int)windowsSays)) };
+
+        UndoOutcome undone = new UndoDoor(journal, seams: seams).Undo();
+
+        Assert.Equal(UndoOutcomeKind.Refused, undone.Kind);
+        Assert.Equal(UndoRefusalKind.CouldNotWrite, undone.Refusal?.Kind);
+        Assert.Equal(theDiskIsFull, undone.Refusal!.DiskIsFull);
+        Assert.False(Directory.Exists(folder));
+        Assert.Equal(BackupBytes, BytesAt(Trashed));
+    }
+
     /// <summary>(2) The Recycle Bin emptied: changed since, nothing moved.</summary>
     [Fact]
     public void TheRecycleBinEmptiedIsChangedSince()

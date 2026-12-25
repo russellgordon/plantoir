@@ -7363,6 +7363,15 @@ from one course into another", and its "On Windows" subsection has the numbers.
   close (`args.Cancel = true` at once, holding no deferral: #1064, below) so one
   dialog walks the three stages; the picker is an `AutoSuggestBox` fed only on
   `AutoSuggestionBoxTextChangeReason.UserInput`, so nothing opens on focus.
+- **A full disk leaves the dialog where Copy was pressed (#1068, ruling
+  222.1).** `CoursePageCopy` gives each page it stopped the reason
+  `thePageCouldNotBeWrittenTheDiskIsFull`, told by the system's error; the
+  dialog then puts back the very panel that was on it (a checklist made again
+  would lose its ticks) with `CopyPageStoppedPanel` as its last child: four
+  rows and then scrolling, and the red sentence under them. The checklist gives
+  up height for it through `DialogScroller`, from 380 to 200 at most. Copy tries
+  again with no second backup. **Pinned** by `CopyAPageFullDiskTests` and, on a
+  disk really filled, `CopyAPageFullDiskUiTests`.
 
 ## Clubs, Course Settings and today's class on Windows (parity bundle 7: #274, #390, #387, #269, #406)
 
