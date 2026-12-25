@@ -6820,7 +6820,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
     cat /tmp/verify_geogebra_applet.log
   fi
   # #818: a sketch whose first tap failed or ran out of time, tapped again.
-  if run_check node browser-checks/geogebra_second_tap.mjs "$PRINT_CHROME" "$GEOGEBRA_SITE" /Investigations/GeoGebra-Fixture.html >/tmp/verify_geogebra_second_tap.log 2>&1; then
+  if run_check node browser-checks/geogebra_second_tap.mjs "$PRINT_CHROME" "$GEOGEBRA_SITE" /Investigations/GeoGebra-Fixture.html /Discussions/GeoGebra-Second.html >/tmp/verify_geogebra_second_tap.log 2>&1; then
     pass "a GeoGebra sketch that failed or ran out of time opens on the next tap, whichever of the files it needs was refused, never answered, late or slow, and one already open goes on working - $(grep '^OK: ' /tmp/verify_geogebra_second_tap.log | head -1 | sed 's/^OK: //') (#818, browser-checks/geogebra_second_tap.mjs)"
   else
     fail "a GeoGebra sketch that did not open does not open on the next tap, though the page says to try again (browser-checks/geogebra_second_tap.mjs, #818)"

@@ -4464,17 +4464,18 @@ GeoGebra comes in three files, each asked for by the one before:
 in a hidden frame. The site's loader kept its first promise for
 `deployggb.js`, and `deployggb.js` asks for the starter once and then only
 waits. Measured on dev's loader (headless Chrome for Testing 155, the server
-spoiling the first request for one file, then answering every other): of 19
-cases ten never opened on the second tap, each waiting out the whole 60 s
+spoiling the first request for one file, then answering every other): of the
+19 cases first tried ten never opened on the second tap, each waiting out the whole 60 s
 again: `deployggb.js` never answered; the starter refused, never answered, or
 answered late; the engine's file, a stylesheet it asks for or a part of itself
-it asks for, each refused or never answered. All 19 now open, 0.1 to 0.5 s
-after the second tap (8 s when the engine's file is slow). In WebKit 2359, by
-hand, the faults of the three files and of the sketch's own open too; the
-stylesheet and the part were measured in Chrome only.
+it asks for, each refused or never answered. All now open, 0.1 to 0.6 s
+after the tap (8 s when the engine's file is slow). In WebKit 2359, by
+hand, all of them open too, with every stylesheet's rules there (14 faults: the
+three files, the sketch's own, three stylesheets and part 15).
 
 - **How.** A tap that runs out of time (or is refused `deployggb.js`) sets
-  `gaveUp`. The next tap finds the one file that has not arrived and asks for
+  `gaveUp`; the next tap takes it over, and hands it on if it ends before a
+  sketch has opened, even when what failed was only its own sketch's file. That tap finds the one file that has not arrived and asks for
   it again beside the script already waiting (`askAgain`), at an address of
   its own (`?again=1`), because a browser asked for the same address may share
   the wait that went wrong. The first request is left to go on, whichever
@@ -4483,11 +4484,24 @@ stylesheet and the part were measured in Chrome only.
 - **An engine that arrived and opened nothing is started afresh**
   (`startAfresh`). Once running it asks for five stylesheets and several parts
   of itself, each once, and waits for ever for one that does not come. So its
-  frame and its names go, each stylesheet that had not come is asked for anew,
-  and the next engine's parts are asked for at addresses of their own (at the
-  same address Chrome waits 20 s for the first request, measured). Never with
-  a sketch open on the page: its engine would go too, and one that opened
-  shows that everything has come.
+  frame and its names go, and the next engine asks for its parts again. Never
+  with a sketch open on the page: its engine would go too, and one that opened
+  shows that everything has come. Only the parts the engine asks its starter
+  the place of (15, and 3 for a 3D sketch) get an address of their own
+  (`askForPartsAnew`); it asks for 5 to 10 by itself, at the plain address.
+  Chrome can hold such a request for 20 s behind one never answered: measured
+  with two sketches tapped at once, whose next tap then opened in 20.5 s; with
+  one sketch, 0.3 to 0.5 s.
+- **A stylesheet has come only when its `load` event says so**
+  (`styleCame`). Chrome gives a link that was refused, or whose connection was
+  dropped, a `sheet` all the same, and GeoGebra draws without it: the applet
+  out of its place without `simple-bundle.css`, the toolbar and the algebra
+  list out of order without `bundle.css`. Every retry asks anew for each that
+  has not come (`askForStylesAgain`), in its own place among the others, and
+  waits for it, since the engine does not wait for one it finds on the page.
+  Which have not come is noted when a
+  tap gives up and when the page changes, because Quartz then takes the links
+  out of `<head>`.
 - **The starter goes to `<head>`** as soon as `deployggb.js` has put it in the
   sketch's box (`keepStarter`). Clearing the box on a failure took it off the
   page, and a starter that arrives while off the page looks for its engine
@@ -4500,7 +4514,12 @@ stylesheet and the part were measured in Chrome only.
   not open (measured: the late and the slow cases).
 - **The check** is `browser-checks/geogebra_second_tap.mjs`, apart from
   `geogebra_applet.mjs` because it needs a server that spoils requests and a
-  first tap whose 60 s is shortened. The second tap has the page's whole limit.
+  first tap whose 60 s is shortened. The last tap has the page's whole limit.
+  58 cases: each file refused and never answered, a stylesheet's connection
+  dropped, answers that come between the taps or after the second, a second
+  tap with everything still refused, a page change between the taps. In every
+  one it reads that each of the five stylesheets is in force, by a rule of its
+  own that an unspoiled open showed, and that they are in the same order.
 
 **While it opens (#756).** The tap's words are said inside the sketch's own
 card, where the student tapped: `words.site.loading` ("Opening the sketch…")

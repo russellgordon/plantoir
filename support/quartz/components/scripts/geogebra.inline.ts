@@ -14,8 +14,9 @@
 //   in English, scaled down to the page (scaleContainerClass). Until it
 //   draws, the sketch's own box says it is on its way (#756, showOpening).
 // * A tap after one that ran out of time asks again for whichever of
-//   GeoGebra's files has not come (#818, askAgain, startAfresh), so nothing the first tap
-//   left waiting can hold up the second.
+//   GeoGebra's files has not come (#818: askAgain, startAfresh and
+//   askForStylesAgain), so nothing the first tap left waiting can hold up
+//   the second.
 // * Quartz's page change (geogebraFences.spa): each applet is removed
 //   (api.remove) when the page changes, which also takes GeoGebra's own
 //   styles and libraries out of <head> - the next tap puts them back. What
@@ -82,6 +83,15 @@ let gaveUp = false
 let timesAsked = 0
 // Whether GeoGebra has been started afresh on this page (startAfresh).
 let startedAfresh = false
+// GeoGebra's stylesheets (its class for what it adds to <head>): the links
+// whose file came, and, by their ids and in GeoGebra's order, all it had asked
+// for when they were last looked at. Kept here, not read off the page when
+// wanted: a page change takes the links away, and a link whose file was
+// refused has a sheet all the same.
+type Style = { href: string; className: string; came: boolean }
+const STYLES = "link.ggw_resource"
+const stylesCame = new WeakSet<HTMLLinkElement>()
+const styles = new Map<string, Style>()
 // Counts Quartz's page changes. A sketch that finishes opening after the
 // page it was tapped on has gone marks nothing on the page now showing
 // (stage 2 review item 3): its figure may be gone, or a figure on the new
@@ -179,10 +189,12 @@ function retire(script: HTMLScriptElement) {
   document.implementation.createHTMLDocument("").adoptNode(script)
 }
 
-// Once GeoGebra has been started afresh, the parts it fetches as it starts are
-// each asked for at an address of their own: the engine asks its starter
-// where each part is. (Asked for at the same address, a part that had never
-// been answered was waited for 20 s more: Chrome's own wait, measured.)
+// Once GeoGebra has been started afresh, the parts the engine asks its starter
+// the place of are each asked for at an address of their own. That is the
+// first it waits for (15) and a 3D sketch's (3); the others it asks for by
+// itself, at their plain addresses. Asked for at the same address, a part that
+// has not been answered can hold up the next request for it for 20 s (Chrome's
+// own wait, measured), which still leaves the tap time to open its sketch.
 function askForPartsAnew() {
   const starter = (window as unknown as { web3d?: { __startLoadingFragment?: (part: string) => string } }).web3d
   const place = starter?.__startLoadingFragment
@@ -200,10 +212,7 @@ function askForPartsAnew() {
 // Never with a sketch open on the page (loadGeoGebra): taking the engine's
 // frame away ends that sketch, and one that opened shows that everything the
 // engine asked for has come.
-//
-// Answers whether the stylesheets that had not come have come now, asked for
-// anew: the new engine finds them on the page and does not wait for them.
-function startAfresh(): Promise<boolean> {
+function startAfresh() {
   for (const script of [...FILES.deploy.scripts(), ...FILES.starter.scripts()]) {
     retire(script)
   }
@@ -214,44 +223,86 @@ function startAfresh(): Promise<boolean> {
   document.querySelector("iframe#web3d")?.remove()
   deploy = null
   startedAfresh = true
+}
+
+// A stylesheet of GeoGebra's has come: only its load event says so.
+function styleCame(event: Event) {
+  const link = event.target
+  if (link instanceof HTMLLinkElement && link.matches(STYLES)) {
+    stylesCame.add(link)
+    const noted = styles.get(link.id)
+    if (noted !== undefined) {
+      noted.came = true
+    }
+  }
+}
+
+// Takes note of the stylesheets on the page, and which of them have come.
+function noteStyles() {
+  for (const link of Array.from(document.head.querySelectorAll<HTMLLinkElement>(STYLES))) {
+    styles.set(link.id, { href: link.href, className: link.className, came: stylesCame.has(link) })
+  }
+}
+
+// Asks anew for every stylesheet that has not come, and answers whether they
+// all have now (#818). The engine finds them on the page by their ids and
+// does not wait for them itself, so the tap waits here. Each goes in its own
+// place among the others, since a later one overrules an earlier; so one that
+// came, but went with a page change, is put back too.
+function askForStylesAgain(): Promise<boolean> {
+  noteStyles()
+  const noted = Array.from(styles)
+  if (noted.every(([, style]) => style.came)) {
+    return Promise.resolve(true)
+  }
   const coming: Array<Promise<boolean>> = []
-  // GeoGebra's own class for what it adds to <head>.
-  for (const missing of Array.from(document.head.querySelectorAll<HTMLLinkElement>("link.ggw_resource"))) {
-    if (missing.sheet !== null) {
+  let next: HTMLElement | null = null
+  for (const [id, style] of noted.reverse()) {
+    const earlier = document.getElementById(id)
+    if (earlier !== null && style.came) {
+      next = earlier
       continue
     }
-    // Should it still come, the engine that waited for it is not told: it
-    // would open the sketch that was given up on.
-    missing.onload = null
+    if (earlier !== null) {
+      // Should it still come, the engine that waited for it is not told: it
+      // would open the sketch that was given up on.
+      earlier.onload = null
+      earlier.remove()
+    }
     const again = document.createElement("link")
-    again.id = missing.id
-    again.className = missing.className
-    again.rel = missing.rel
-    again.href = anew(missing.href)
+    again.id = id
+    again.className = style.className
+    again.rel = "stylesheet"
+    again.href = style.came ? style.href : anew(style.href)
     coming.push(
       new Promise((resolve) => {
         again.addEventListener("load", () => resolve(true), { once: true })
         again.addEventListener("error", () => resolve(false), { once: true })
       }),
     )
-    missing.replaceWith(again)
+    document.head.insertBefore(again, next)
+    next = again
   }
   return Promise.all(coming).then((came) => !came.includes(false))
 }
 
-async function loadGeoGebra(root: string): Promise<boolean> {
-  if (gaveUp && engineReady()) {
-    gaveUp = false
-    if (open.size === 0 && !(await startAfresh())) {
+// Loads GeoGebra for a tap. `again` is true when an earlier tap gave up on it.
+async function loadGeoGebra(root: string, again: boolean): Promise<boolean> {
+  // The same function each time, so it is only ever added once. A link's load
+  // event does not bubble, but it can be heard on its way down.
+  document.addEventListener("load", styleCame, true)
+  if (again && open.size === 0) {
+    if (engineReady()) {
+      startAfresh()
+    }
+    if (!(await askForStylesAgain())) {
       return false
     }
   }
-  return await loadDeploy(root)
+  return await loadDeploy(root, again && !engineReady())
 }
 
-function loadDeploy(root: string): Promise<boolean> {
-  const again = gaveUp
-  gaveUp = false
+function loadDeploy(root: string, again: boolean): Promise<boolean> {
   if (FILES.deploy.arrived()) {
     if (again) {
       askAgain(FILES.starter.arrived() ? FILES.engine : FILES.starter)
@@ -762,9 +813,15 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
   // True while only the sketch's own file is waited for, which each tap
   // fetches for itself.
   let fetchingSketch = false
+  // What an earlier tap gave up on is this one's to ask for again. If this one
+  // ends before GeoGebra has opened a sketch, for whatever reason, it is the
+  // next tap's.
+  const again = gaveUp
+  gaveUp = false
   const timer = window.setTimeout(() => {
-    if (!settled && !fetchingSketch) {
+    if (!settled && (again || !fetchingSketch)) {
       gaveUp = true
+      noteStyles()
     }
     failed()
   }, GIVE_UP_MS)
@@ -813,8 +870,7 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
     } catch {}
   }
   try {
-    if (!(await loadGeoGebra(spec.root))) {
-      gaveUp = true
+    if (!(await loadGeoGebra(spec.root, again))) {
       throw new Error("GeoGebra did not load")
     }
     const parameters: Record<string, unknown> = {
@@ -922,6 +978,9 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
     keepStarter(box)
   } catch {
     window.clearTimeout(timer)
+    if (!settled && (again || !fetchingSketch)) {
+      gaveUp = true
+    }
     failed()
   }
 }
@@ -984,6 +1043,7 @@ document.addEventListener("nav", () => {
   }
   window.addCleanup(() => {
     pageChanges += 1
+    noteStyles()
     for (const [figure, api] of open) {
       try {
         api.remove()

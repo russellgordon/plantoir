@@ -10,12 +10,12 @@
 // one file a sketch needs, taps the sketch, waits for the contract's
 // couldNotLoad with the button back, and taps again with every later request
 // answered. The second tap must open it: drawn, its construction there, its
-// message gone, and its picture for paper made. The files are the four a
-// first tap asks for in turn, and one stylesheet and one part of itself of
-// those the engine asks for as it starts; each is spoiled two ways:
+// message gone, its picture for paper made, and every stylesheet of GeoGebra's
+// in force. The files are the four a first tap asks for in turn, and the five
+// stylesheets and one part of itself the engine asks for as it starts; each is
+// spoiled two ways:
 //
-//   refused   the site answers 503 (the first load FAILS). A connection
-//             broken off would not do: Chrome asks again by itself;
+//   refused   the site answers 503 (the first load FAILS);
 //   silent    no answer ever comes (the first load TIMES OUT), as when the
 //             network drops for a moment.
 //
@@ -23,13 +23,27 @@
 // so that Chrome's own sharing of a request that is still open, one of the
 // ways a second tap can go on waiting for the first, is part of the test.
 //
-// Three more cases:
-//   late       the silent answer arrives after the second tap, so both the
-//              first tap's engine and the second's turn up;
-//   slow       the engine's main file is still arriving, slowly, when the
-//              page gives up, and nothing is ever refused: a slow network;
-//   another    the page gives up on a sketch while one opened before it is
-//              on the page: that one must go on working.
+// Further cases:
+//   dropped      the connection is broken off, for as long as the first tap
+//                lasts (Chrome asks again by itself);
+//   late         the silent answer arrives after the second tap, so both the
+//                first tap's engine and the second's turn up;
+//   between      it arrives after the first tap gave up, before the second;
+//   slow         the engine's main file is still arriving, slowly, when the
+//                page gives up, and nothing is ever refused: a slow network;
+//   still down   the second tap finds the site still refusing everything, so
+//                it is the THIRD that must open the sketch;
+//   page changed the first tap gives up, and the next is on another page, by
+//                the site's own page change;
+//   another      the page gives up on a sketch while one opened before it is
+//                on the page: that one must go on working.
+//
+// That a sketch draws does not show that its stylesheets came: Chrome gives a
+// stylesheet that was refused an empty sheet, and GeoGebra draws without it
+// (#818 review H1). So an unspoiled open is read first: for each stylesheet, a
+// rule of its own that changes something only while that stylesheet is in
+// force (a computed style, or a font the page has). Every case must show the
+// same, with the stylesheets in the same order.
 //
 // The page's own limit (GIVE_UP_MS, 60 s, geogebra.inline.ts) is shortened for
 // the FIRST tap only, by a setTimeout in the page that answers that one delay
@@ -39,10 +53,11 @@
 // Loads nothing but the site it is given, from [::1]: a request to any other
 // host once a sketch has been tapped is a failure.
 //
-//   node browser-checks/geogebra_second_tap.mjs <chrome> <site folder> <page>
+//   node browser-checks/geogebra_second_tap.mjs <chrome> <site folder> <page> <second page>
 //
 // <page>'s first and fourth sketches must be from a file, its second from
-// commands (verify.sh's GeoGebra Fixture). One line per case; the last starts
+// commands (verify.sh's GeoGebra Fixture); <second page>'s first from a file
+// (GeoGebra Second). One line per case; the last starts
 // "OK:" or "FAIL:". No packages: Node 22's own WebSocket.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
@@ -53,9 +68,9 @@ import { realPointer } from "./lib/real_press.mjs"
 import { MESSAGE_CEILING_MS } from "./lib/refused_sketch.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 
-const [chromePath, siteFolder, page, only] = process.argv.slice(2)
-if (!chromePath || !siteFolder || !page) {
-  console.error("usage: node geogebra_second_tap.mjs <chrome> <site folder> <page> [<only cases whose name holds this>]")
+const [chromePath, siteFolder, page, secondPage, only] = process.argv.slice(2)
+if (!chromePath || !siteFolder || !page || !secondPage) {
+  console.error("usage: node geogebra_second_tap.mjs <chrome> <site folder> <page> <second page> [<only cases whose name holds this>]")
   process.exit(2)
 }
 
@@ -80,17 +95,31 @@ const isDeploy = (path) => path.endsWith("/static/geogebra/deployggb.js")
 const isStarter = (path) => path.endsWith("/web3d/web3d.nocache.js")
 const isEngine = (path) => /\/web3d\/[0-9A-F]{32}\.cache\.js$/.test(path)
 // What the engine asks for as it starts, once each.
-const isStyle = (path) => path.endsWith("/css/bundles/simple-bundle.css")
+const STYLES = ["simple-bundle.css", "bundle.css", "keyboard-styles.css", "fonts.css", "greek-font.css"]
+const isStyleNamed = (name) => (path) => path.includes("/static/geogebra/HTML5/5.0/css/") && path.endsWith(`/${name}`)
 const isPart = (path) => /\/web3d\/deferredjs\/[0-9A-F]{32}\/\d+\.cache\.js$/.test(path)
 const isSketch = (path) => path.endsWith(".ggb")
 
 const CASES = []
-for (const [file, matches] of [["deployggb.js", isDeploy], ["web3d.nocache.js", isStarter], ["the engine's main file", isEngine], ["a stylesheet of the engine's", isStyle], ["a part of the engine", isPart], ["the sketch's own file", isSketch]]) {
+const SCRIPTS = [["deployggb.js", isDeploy], ["web3d.nocache.js", isStarter], ["the engine's main file", isEngine], ["a part of the engine", isPart]]
+const SHEETS = STYLES.map((name) => [name, isStyleNamed(name)])
+const OF_GEOGEBRA = [...SCRIPTS, ...SHEETS]
+for (const [file, matches] of [...OF_GEOGEBRA, ["the sketch's own file", isSketch]]) {
   for (const how of ["refused", "silent"]) CASES.push({ name: `${file} ${how}`, matches, how })
 }
-for (const [file, matches] of [["deployggb.js", isDeploy], ["web3d.nocache.js", isStarter], ["the engine's main file", isEngine], ["a stylesheet of the engine's", isStyle], ["a part of the engine", isPart]]) {
+for (const [file, matches] of SHEETS) CASES.push({ name: `${file} dropped`, matches, how: "dropped" })
+// One stylesheet stands for the five from here on.
+const EACH_KIND = [...SCRIPTS, SHEETS[0]]
+for (const [file, matches] of EACH_KIND) {
   CASES.push({ name: `${file} late`, matches, how: "late" })
+  CASES.push({ name: `${file} between the taps`, matches, how: "between" })
+  for (const how of ["refused", "silent"]) {
+    CASES.push({ name: `${file} ${how}, still down at the second tap`, matches, how, stillDown: true })
+    CASES.push({ name: `${file} ${how}, then the page changed`, matches, how, changePage: true })
+  }
 }
+// One that is not the first, for its place among the others.
+CASES.push({ name: `${STYLES[1]} silent, then the page changed`, matches: SHEETS[1][1], how: "silent", changePage: true })
 CASES.push({ name: "the engine's main file slow", matches: isEngine, how: "slow" })
 CASES.push({ name: "another sketch open, the sketch's own file silent", matches: isSketch, how: "silent", sketch: 3, openFirst: true })
 
@@ -98,8 +127,15 @@ CASES.push({ name: "another sketch open, the sketch's own file silent", matches:
 let armed = null
 let spoiled = 0
 let letGo = null
+// While true, the site refuses everything.
+let down = false
 const server = await startSiteServer(siteFolder, {
   first: (path, request, response) => {
+    const refuse = () => response.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }).end("not now")
+    if (down) {
+      refuse()
+      return true
+    }
     if (armed === null || !armed.matches(path)) return false
     if (armed.how === "slow") {
       // Every request for it is slow: a slow network stays slow.
@@ -120,10 +156,15 @@ const server = await startSiteServer(siteFolder, {
       response.on("close", () => clearInterval(step))
       return true
     }
+    if (armed.how === "dropped") {
+      spoiled += 1
+      request.socket.destroy()
+      return true
+    }
     if (spoiled > 0) return false
     spoiled += 1
-    if (armed.how === "refused") response.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }).end("not now")
-    if (armed.how === "late") {
+    if (armed.how === "refused") refuse()
+    if (armed.how === "late" || armed.how === "between") {
       letGo = () => {
         response.writeHead(200, { "Content-Type": path.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "Cache-Control": "no-cache" })
         response.end(readFileSync(join(siteFolder, decodeURIComponent(path))))
@@ -182,6 +223,17 @@ const BEFORE = `(() => {
   }
 })()`
 
+// In the page: what `proof` reads as, a font's presence or a computed style.
+const SHOWS = `const shows = (proof) => {
+  if (proof.font) return Array.from(document.fonts).some((font) => font.family.replace(/["']/g, "") === proof.font.replace(/["']/g, "")) ? "present" : "absent"
+  const elements = proof.classes.map((name) => Object.assign(document.createElement("div"), { className: name }))
+  elements.reduce((outer, inner) => outer.appendChild(inner))
+  document.body.appendChild(elements[0])
+  const value = getComputedStyle(elements[elements.length - 1]).getPropertyValue(proof.property)
+  elements[0].remove()
+  return value
+};`
+
 async function drive(port) {
   const created = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json()
   const socket = new WebSocket(created.webSocketDebuggerUrl)
@@ -237,11 +289,43 @@ async function drive(port) {
   // it: an applet whose engine was taken away answers nothing.
   const works = (index) => evaluate(`(() => { try { const box = ${figure(index)}.querySelector(".pl-geogebra-applet"); const api = window[box.id.replace(/-box$/, "")]; api.evalCommand("plantoirStillWorks = 7"); return api.getValue("plantoirStillWorks") === 7 && api.getAllObjectNames().length > 1 && api.getPNGBase64(1, false, 96).length > 500 } catch (error) { return String(error) } })()`)
 
+  // Read on an unspoiled open, in the page: for each of GeoGebra's stylesheets,
+  // a rule of it that shows only while it is in force, found by turning the
+  // stylesheet off and on.
+  const findProofs = () => evaluate(`(() => {
+    const proofs = {}
+    ${SHOWS}
+    for (const link of document.head.querySelectorAll("link.ggw_resource")) {
+      const name = new URL(link.href).pathname.split("/").pop()
+      for (const rule of link.sheet.cssRules) {
+        const candidates = []
+        if (rule instanceof CSSFontFaceRule) candidates.push({ font: rule.style.getPropertyValue("font-family") })
+        else if (rule instanceof CSSStyleRule && /^\\.[A-Za-z][\\w-]*( \\.[A-Za-z][\\w-]*)?$/.test(rule.selectorText)) for (const property of rule.style) candidates.push({ classes: rule.selectorText.replaceAll(".", "").split(" "), property })
+        for (const proof of candidates) {
+          const on = shows(proof)
+          link.sheet.disabled = true
+          const off = shows(proof)
+          link.sheet.disabled = false
+          if (on !== off) { proofs[name] = { ...proof, value: on }; break }
+        }
+        if (proofs[name]) break
+      }
+    }
+    return proofs
+  })()`)
+  // The stylesheets whose rule does not show now.
+  const missingStyles = (proofs) => evaluate(`(() => { ${SHOWS} return Object.entries(${JSON.stringify(proofs)}).filter(([, proof]) => shows(proof) !== proof.value).map(([name]) => name) })()`)
+  // Their order, which decides between two that style the same thing.
+  const styleOrder = () => evaluate(`Array.from(document.head.querySelectorAll("link.ggw_resource")).map((link) => new URL(link.href).pathname.split("/").pop()).join(" ")`)
+  let proofs = null
+  let order = ""
+
   // One case; answers what went wrong, "" when nothing did.
   const run = async (item) => {
     armed = null
     spoiled = 0
     letGo = null
+    down = false
     offSite = null
     const index = item.sketch ?? 0
     await send("Page.navigate", { url: server.origin + page })
@@ -265,11 +349,33 @@ async function drive(port) {
     if (spoiled === 0) return { why: "the file was never asked for, so the first tap was not spoiled" }
     if (gaveUp.now.message !== words.couldNotLoad || gaveUp.now.loaded) return { why: `the first tap did not end in couldNotLoad: ${JSON.stringify(gaveUp.now)}` }
     if (!gaveUp.now.button || gaveUp.now.opening || gaveUp.now.boxShown || gaveUp.now.words !== "") return { why: `after the first tap the sketch is not back to its button: ${JSON.stringify(gaveUp.now)}` }
+    if (item.how === "dropped") armed = null
+    if (item.how === "between") {
+      letGo()
+      // Any length is a fair one: a file still on its way at the second tap
+      // is the late case.
+      await pause(1000)
+    }
+    if (item.stillDown) {
+      down = true
+      await press(index)
+      const again = await until(index, (now) => now.message !== "" || now.loaded)
+      down = false
+      if (again.now.message !== words.couldNotLoad) return { why: `with everything refused, the second tap did not end in couldNotLoad: ${JSON.stringify(again.now)}` }
+    }
+    if (item.changePage) {
+      const changed = await evaluate(`(() => { window.spaNavigate(new URL(${JSON.stringify(server.origin + secondPage)})); return true })()`)
+      if (changed !== true) return { why: `the site's own page change did not run: ${JSON.stringify(changed)}` }
+      for (const from = performance.now(); (await evaluate(`location.pathname === ${JSON.stringify(new URL(server.origin + secondPage).pathname)} && document.querySelectorAll("figure.pl-geogebra .pl-geogebra-open").length > 1 && ${figure(0)}.querySelector(".pl-geogebra-message").hidden`)) !== true;) {
+        if (performance.now() - from >= MESSAGE_CEILING_MS) return { why: `the page change to ${secondPage} did not happen` }
+        await pause(100)
+      }
+    }
     await evaluate("window.__plantoirFirstTap = false")
     await press(index)
-    if (letGo !== null) letGo()
+    if (item.how === "late") letGo()
     const second = await until(index, (now) => now.loaded || now.message !== "")
-    if (!second.now.loaded) return { why: `the second tap did not open it in ${second.ms} ms: ${JSON.stringify(second.now)}` }
+    if (!second.now.loaded) return { why: `the next tap did not open it in ${second.ms} ms: ${JSON.stringify(second.now)}` }
     // Not after a wait of the browser's own on a request that is still open
     // (Chrome gives up on sharing one after 20 s, measured).
     if (item.how !== "slow" && second.ms > SHARED_WAIT_MS) return { why: `the second tap opened it only after ${second.ms} ms, as long as Chrome waits for the first tap's request` }
@@ -282,6 +388,10 @@ async function drive(port) {
       const answer = await works(each)
       if (answer !== true) return { why: `sketch ${each} is drawn but does not work: ${JSON.stringify(answer)}` }
     }
+    const unstyled = await missingStyles(proofs)
+    if (!Array.isArray(unstyled) || unstyled.length > 0) return { why: `it opened without GeoGebra's ${JSON.stringify(unstyled)}` }
+    const ordered = await styleOrder()
+    if (ordered !== order) return { why: `GeoGebra's stylesheets are in the order ${ordered}, not ${order}` }
     await evaluate(`window.dispatchEvent(new Event("beforeprint"))`)
     const pictured = await evaluate(`(${figure(index)}.querySelector(":scope > img.pl-geogebra-print")?.src ?? "").startsWith("data:image/png;base64,")`)
     if (pictured !== true) return { why: "no picture of it was made for paper" }
@@ -298,10 +408,25 @@ async function drive(port) {
   const failures = []
   const chosen = CASES.filter((item) => only === undefined || item.name.includes(only))
   if (chosen.length === 0) return finish(1, `FAIL: no case is named ${only}`)
+  // The unspoiled open every case is compared with.
+  await send("Page.navigate", { url: server.origin + page })
+  for (const from = performance.now(); (await evaluate(`document.readyState === "complete" && document.querySelector("figure.pl-geogebra .pl-geogebra-open") !== null`)) !== true;) {
+    if (performance.now() - from >= MESSAGE_CEILING_MS) return finish(1, `FAIL: ${page} has no sketch`)
+    await pause(100)
+  }
+  await evaluate("window.__plantoirFirstTap = false")
+  await press(0)
+  const unspoiled = await until(0, (now) => now.loaded || now.message !== "")
+  if (!unspoiled.now.loaded) return finish(1, `FAIL: with nothing spoiled the sketch did not open: ${JSON.stringify(unspoiled.now)}`)
+  proofs = await findProofs()
+  order = await styleOrder()
+  const unread = STYLES.filter((name) => !proofs?.[name])
+  if (unread.length > 0) return finish(1, `FAIL: no rule was found that shows ${unread.join(", ")} in force: ${JSON.stringify(proofs)}`)
+  console.log(`STYLES: ${JSON.stringify(proofs)}`)
   for (const item of chosen) {
     const answer = await run(item)
     if (answer.why) failures.push(`${item.name}: ${answer.why}`)
-    console.log(answer.why ? `NOT OPENED: ${item.name}: ${answer.why}` : `OPENED: ${item.name}: ${answer.ms} ms after the second tap`)
+    console.log(answer.why ? `NOT OPENED: ${item.name}: ${answer.why}` : `OPENED: ${item.name}: ${answer.ms} ms after the last tap`)
   }
   if (failures.length > 0) return finish(1, `FAIL: ${failures.length} of ${chosen.length} cases: ${failures.join("; ")}`)
   finish(0, `OK: ${chosen.length} first taps spoiled, each sketch opened by the next tap`)
