@@ -113,11 +113,16 @@ public class LinksChecklistUiTests
     [UiFact]
     public void ABackupThatStoppedIsSaidInTheListAndTryAgainPublishesTheTickedPages()
     {
-        using var app = new DrivenApp(WriteCourseWithAnOffer);
+        // Before the offer: with a file newer than it, Review… asks for a preview instead of opening the list.
+        using var app = new DrivenApp(coursesDir =>
+        {
+            Directory.CreateDirectory(Path.Combine(coursesDir, Code));
+            File.WriteAllText(Path.Combine(coursesDir, Code, "Unit 2 Handout.docx"), "A handout.");
+            WriteCourseWithAnOffer(coursesDir);
+        });
         string course = Path.Combine(app.WorkspacePath, "courses", Code);
         string handout = Path.Combine(course, "Unit 2 Handout.docx");
         string classPage = Path.Combine(course, "section1", "All Classes", "Unit 1, Day 2.md");
-        File.WriteAllText(handout, "A handout.");
         app.SelectSection(Code, 1);
         app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
         app.Find(RowId(ClassPlace), "the class's row").AsCheckBox().Toggle();
