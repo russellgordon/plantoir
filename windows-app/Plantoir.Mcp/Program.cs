@@ -172,6 +172,9 @@ builder.Services.AddMcpServer(options =>
         workspace.MenuCourseOfTheCall = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.CourseMetaKey);
         // #1068: Try Again uses the copy of the course the stopped attempt saved.
         workspace.IsTryingAgain = AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.TryingAgainMetaKey) == "yes";
+        // #1068: the changes left part way that the window still shows. Only
+        // from Plantoir's own windows: an outside assistant's is never heard.
+        if (workspace.ServesTheLocalWindow) ChangesLeftPartWay.HearFrom(context.Params?.Meta?[ChangesLeftPartWay.MetaKey]);
         // #957: what the Roll Over dialog chose for each custom domain, in an
         // argument no schema declares.
         workspace.MenuDomainsOfTheCall = AssistWorkspace.MenuDomainsIn(arguments);

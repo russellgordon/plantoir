@@ -435,6 +435,15 @@ internal sealed record UndoStep
         new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>
+    /// The pages the command was asked for and found as asked already
+    /// (<c>stepKeys.foundRight</c>, #1068), in no op: set aside from an earlier
+    /// step left part way once this one is done (<see cref="UndoLaterChange"/>).
+    /// Empty when the key is missing or cannot be read, which never makes the
+    /// step unreadable.
+    /// </summary>
+    internal IReadOnlyList<string> FoundRight { get; init; } = [];
+
+    /// <summary>
     /// The blobs it keeps while it is kept: for a readable step every op's
     /// <see cref="UndoOp.Blobs"/>; for one this version cannot read, every
     /// 64-character lower-case hexadecimal name its begin line's text holds
@@ -867,7 +876,21 @@ internal static class UndoFormat
             ActionKey = actionKey,
             ActionArguments = arguments,
             Blobs = blobs,
+            FoundRight = FoundRightIn(element),
         };
+    }
+
+    /// <summary><c>foundRight</c> as a list of paths; empty for anything else.</summary>
+    private static IReadOnlyList<string> FoundRightIn(JsonElement step)
+    {
+        if (!step.TryGetProperty("foundRight", out JsonElement listed) || listed.ValueKind != JsonValueKind.Array) return [];
+        var paths = new List<string>();
+        foreach (JsonElement path in listed.EnumerateArray())
+        {
+            if (path.ValueKind != JsonValueKind.String) return [];
+            paths.Add(path.GetString()!);
+        }
+        return paths;
     }
 
     /// <summary>

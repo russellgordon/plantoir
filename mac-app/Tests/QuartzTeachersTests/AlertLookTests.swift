@@ -47,17 +47,8 @@ final class AlertLookTests: XCTestCase {
 
     static func rows() throws -> [Row] {
         let table: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["problemMessages"])
-        // Rows only Windows still has, and the Mac's in their place (#1068).
-        let marked: [String: Any] = try XCTUnwrap(table["windowsUntilItsHalf"] as? [String: Any])
-        let onlyOnWindows: [String] = try XCTUnwrap(marked["ids"] as? [String])
-        var messages: [[String: Any]] = try XCTUnwrap(marked["inTheirPlace"] as? [[String: Any]])
-        for message in try XCTUnwrap(table["messages"] as? [[String: Any]]) {
-            if !onlyOnWindows.contains(try XCTUnwrap(message["id"] as? String)) {
-                messages.append(message)
-            }
-        }
         var rows: [Row] = []
-        for message in messages {
+        for message in try XCTUnwrap(table["messages"] as? [[String: Any]]) {
             rows.append(Row(
                 id: try XCTUnwrap(message["id"] as? String),
                 says: try XCTUnwrap(message["says"] as? String),

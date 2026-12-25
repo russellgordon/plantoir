@@ -1,0 +1,220 @@
+using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
+
+namespace Plantoir.Core.Assist;
+
+/// <summary>
+/// Every change this app left part way and has not yet put right (#1068,
+/// drawing 25c; the mac's <c>ChangesLeftPartWay</c>): the banner of each
+/// section reads its own here, and until the teacher presses one of its
+/// buttons Plantoir goes on trying to put everything back. Its state is
+/// guarded by one lock, so any thread may ask; <see cref="Changed"/> is raised
+/// outside it, on the thread that made the change.
+/// </summary>
+public sealed class ChangesLeftPartWay
+{
+    // ---- Stored properties -----------------------------------------------------------
+
+    /// <summary>The app's. A test makes its own.</summary>
+    public static ChangesLeftPartWay Current { get; } = new();
+
+    private readonly object _guard = new();
+    private readonly List<ChangeLeftPartWay> _waiting = [];
+    /// <summary>The changes one of whose buttons, or Plantoir's own try, is at work.</summary>
+    private readonly HashSet<string> _beingSettled = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CancellationTokenSource> _tries = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// How long between two tries (<c>banner.keepsTryingEverySeconds</c>): the
+    /// pause is the point, the drive or the other program being given time.
+    /// </summary>
+    public TimeSpan KeepsTryingEvery { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Shows the section as its pages are now, once a change is settled: a
+    /// preview that runs is built again, and one the change stopped
+    /// (<see cref="ChangeLeftPartWay.PreviewWasStopped"/>) is started. The app's; null shows nothing.
+    /// </summary>
+    public Func<ChangeLeftPartWay, Task>? ShowTheSectionAsItIsNow { get; set; }
+
+    /// <summary>Starts the preview a change stopped, at Not Now. The app's.</summary>
+    public Action<ChangeLeftPartWay>? StartThePreviewOwed { get; set; }
+
+#if DEBUG
+    /// <summary>A UI test's: called as a button is pressed, so that the files it holds open are let go. A Debug build only.</summary>
+    public static Action? AButtonIsPressedForTests { get; set; }
+#endif
+
+    /// <summary>What waits, or whether its buttons can work, may have changed. A subscriber lets go on close.</summary>
+    public event Action? Changed;
+
+    // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>The change the banner of this section says, the last one left first; null for none.</summary>
+    public ChangeLeftPartWay? ChangeOf(string folder, string courseCode, int section)
+    {
+        lock (_guard)
+        {
+            return _waiting.LastOrDefault(change => change.Section == section
+                                                    && string.Equals(change.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase)
+                                                    && WorkingFolder.IsTheSame(change.Folder, folder));
+        }
+    }
+
+    /// <summary>Whether the change still stands.</summary>
+    internal bool IsWaiting(ChangeLeftPartWay change)
+    {
+        lock (_guard) return _waiting.Any(other => other.Id == change.Id);
+    }
+
+    /// <summary>
+    /// Whether the banner's two buttons can work now: not while the course is
+    /// being deployed, and not while one of them is at work.
+    /// </summary>
+    public bool CanBeSettledNow(ChangeLeftPartWay change)
+    {
+        lock (_guard)
+        {
+            if (_beingSettled.Contains(change.Id)) return false;
+        }
+        return !CourseActivity.IsBeingDeployed(change.Folder, change.CourseCode);
+    }
+
+    /// <summary>Not Now: the banner stands, and Plantoir keeps trying.</summary>
+    public void NotNow(ChangeLeftPartWay change)
+    {
+        if (change.PreviewWasStopped) StartThePreviewOwed?.Invoke(change);
+        ChangeLeftPartWay kept = change with { PreviewWasStopped = false };
+        kept.Left.IsToldToTheTeacher();
+        Forget(kept.Id);
+        var tries = new CancellationTokenSource();
+        lock (_guard)
+        {
+            _waiting.Add(kept);
+            _tries[kept.Id] = tries;
+        }
+        Changed?.Invoke();
+        _ = KeepTrying(kept, tries.Token);
+    }
+
+    private async Task KeepTrying(ChangeLeftPartWay change, CancellationToken stopped)
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(KeepsTryingEvery, stopped).ConfigureAwait(false);
+                if (!IsWaiting(change)) return;
+                if (CanBeSettledNow(change) && await Settle(change, UndoSettleWish.EverythingBack).ConfigureAwait(false) is null) return;
+            }
+        }
+        catch (OperationCanceledException) { }
+        // Nothing waits for these tries, so an error would end them unsaid.
+        catch (Exception error)
+        {
+            string next = IsWaiting(change) ? UndoRecovery.ChangeLeftAsItWas : "";
+            ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError,
+                               ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoRecovery.SettlingAChangeThatStopped, null,
+                                                                   ActivityTrail.ErrorKind(error), next).TrimEnd(),
+                               change.CourseCode, change.Section);
+        }
+    }
+
+    /// <summary>Null when every page is as it was before the command; otherwise the change as it stands now, to be said again.</summary>
+    public Task<ChangeLeftPartWay?> PutEverythingBack(ChangeLeftPartWay change) => AButtonSettles(change, UndoSettleWish.EverythingBack);
+
+    /// <summary>Null when the change is wholly made; otherwise as it stands now.</summary>
+    public Task<ChangeLeftPartWay?> Finish(ChangeLeftPartWay change) => AButtonSettles(change, UndoSettleWish.EverythingMade);
+
+    private Task<ChangeLeftPartWay?> AButtonSettles(ChangeLeftPartWay change, UndoSettleWish wish)
+    {
+#if DEBUG
+        AButtonIsPressedForTests?.Invoke();
+#endif
+        return Settle(change, wish);
+    }
+
+    private async Task<ChangeLeftPartWay?> Settle(ChangeLeftPartWay change, UndoSettleWish wish)
+    {
+        if (CourseActivity.IsBeingDeployed(change.Folder, change.CourseCode)) return change;
+        lock (_guard)
+        {
+            if (!_beingSettled.Add(change.Id)) return change;
+        }
+        bool isSettled = false;
+        ChangeLeftPartWay now = change;
+        try
+        {
+            Changed?.Invoke();
+            (isSettled, now) = await Task.Run(() =>
+            {
+                using var held = UndoHeldLeases.Take([new UndoStepLease(change.Folder, change.CourseCode.ToUpperInvariant(), change.Left.Section)]);
+                bool settled = change.Left.Settle(wish);
+                return (settled, change.AsItStandsNow());
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_guard) _beingSettled.Remove(change.Id);
+            if (isSettled) Forget(change.Id);
+            Changed?.Invoke();
+        }
+        if (!isSettled) return now;
+        if (ShowTheSectionAsItIsNow is { } show) await show(change).ConfigureAwait(false);
+        // Finish, and not one page made: another program put it all back first.
+        UndoStanding standing = await Task.Run(change.Left.StandingNow).ConfigureAwait(false);
+        return wish == UndoSettleWish.EverythingMade && standing.Done.Count == 0 && standing.StillToDo.Count > 0
+            ? change with { WasPutBackElsewhere = true, PreviewWasStopped = false }
+            : null;
+    }
+
+    private void Forget(string id)
+    {
+        CancellationTokenSource? tries;
+        lock (_guard)
+        {
+            _tries.Remove(id, out tries);
+            _waiting.RemoveAll(change => change.Id == id);
+        }
+        tries?.Cancel();
+    }
+
+    /// <summary>Between two tests.</summary>
+    internal void ForgetAll()
+    {
+        List<string> ids;
+        lock (_guard) ids = _waiting.Select(change => change.Id).ToList();
+        foreach (string id in ids) Forget(id);
+    }
+
+    // ---- To another Plantoir process -------------------------------------------------
+
+    /// <summary>
+    /// The <c>_meta</c> key of a call to one of the window's servers: the
+    /// changes still waiting here, so a command that finds a page right
+    /// already sets it aside from the change that wrote it, whichever process
+    /// made that one (<see cref="UndoLaterChange"/>).
+    /// </summary>
+    public const string MetaKey = "plantoir.app/changesLeftPartWay";
+
+    /// <summary>What <see cref="MetaKey"/> carries; null when nothing waits.</summary>
+    public JsonArray? ToMeta()
+    {
+        lock (_guard)
+        {
+            if (_waiting.Count == 0) return null;
+            var sent = new JsonArray();
+            foreach (ChangeLeftPartWay change in _waiting) sent.Add(change.ToJson());
+            return sent;
+        }
+    }
+
+    /// <summary>In a server: leaves the steps the window knows of to the teacher here too.</summary>
+    public static void HearFrom(JsonNode? meta)
+    {
+        if (meta is not JsonArray sent) return;
+        foreach (JsonNode? one in sent) ChangeLeftPartWay.FromJson(one)?.Left.IsToldToTheTeacher();
+    }
+}

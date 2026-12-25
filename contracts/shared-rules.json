@@ -28137,17 +28137,6 @@
         "why": "#614. Curriculum pages are never drafted (the never set, as for kind curriculum), and a folder the course declares in curriculum_folders is a curriculum folder whatever it is called (curriculumRules.isCurriculumPage). Before #614 a curriculum folder renamed 'Expectations' lost that protection, so getting ready for the year drafted every expectation page first linked after Day 1, and every visible class that embeds one."
       }
     ],
-    "windowsUntilItsHalf": {
-      "note": "#1068, drawing 26b: NOT the rule. What Windows still says and replays until its half of undo.savesOfSeveralPages.whenPuttingBackFails is built: the offer to restore the course, which that replaced. The Mac says none of these sentences and replays none of these cases; its cases are leftPartWayCases. Windows' half takes out every key named here, and this object with them. wording: keys of startOfYear.wording. cases: keys of startOfYear.",
-      "wording": ["writeFailed", "stoppedPartWay", "restoreOffer", "leaveAsItIsButton", "restoreCourseButton"],
-      "cases": ["howToRunAStoppedPartWayCase", "stoppedPartWayCases"]
-    },
-    "howToRunAStoppedPartWayCase": "#899, Russell's ruling of 2026-11-26. Lay out the course of the first of startOfYear.cases (`the plain year`): its plan puts Unit 1, Day 2 and Watt into draft (Joule is already hidden, Unit 1, Day 3 already in draft). Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there, and `putBackFailsAt` the file that then cannot be put back, so it keeps what the step wrote and what it held before is kept beside it under a hidden name. `expect` is the sheet's outcome: `stoppedPartWay` (some pages in draft, some as they were: the sheet says wording.stoppedPartWay, then wording.restoreOffer, and has exactly two buttons, wording.leaveAsItIsButton on the leading side answering Escape and wording.restoreCourseButton on the trailing side answering Return, the default) or `saveStopped` (nothing written: undo.savesOfSeveralPages with wording.madeReady, and Cancel and Try Again; #1068, drawing 26). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. Neither outcome's sentences name a hidden file. `then`: `leaveAsItIs` changes nothing (every file of the course, and the backup, byte for byte as they were after Go) and restores nothing; `restoreCourse` hands the backup Go made, and only it, to the app's whole-course restore (the one Restore from Backup... runs; there is no second restore), with no second confirmation.",
-    "stoppedPartWayCases": [
-      {"name": "the second page is held open and the first cannot be put back", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "leaveAsItIs", "why": "The ruling's case: one page went into draft and stays there, the other is as it was. The teacher is offered the backup and may decline it; it stays in Backups."},
-      {"name": "the same stop, and the teacher restores", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "restoreCourse", "why": "Restore Course runs the existing whole-course restore from the backup Go made, with no second confirmation: Archived holds the course as it was, so it can be got back."},
-      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: no offer to restore, and Try Again (#1068)."}
-    ],
     "howToRunALeftPartWayCase": "#1068, page four drawings 26 and 26b (rulings 129 and 132; this replaces the offer to restore the course, ruled 2026-11-26). Lay out the course of the first of startOfYear.cases (`the plain year`): its plan hides the three pages of that case's expectDraft. Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there; `putBackFailsAt` the file that then cannot be put back; and with `everythingStaysInUse` every later swap, Plantoir's own put-back included, is refused too, until the case's `then` is pressed. `expect` is the sheet's outcome: `leftPartWay` (undo.savesOfSeveralPages.whenPuttingBackFails, its title onlyPartlyReady) or `saveStopped` (every page as it was: undo.savesOfSeveralPages with wording.madeReady). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. `then` is the button pressed, with nothing in use any more, and `expectInDraftAfter` the count once it has worked: putEverythingBack leaves every page byte for byte as it was before Go and no step on the Undo list; finish leaves the whole plan carried out, as one step that Edit > Undo takes back; notNow changes nothing and leaves the banner.",
     "leftPartWayCases": [
       {"name": "a page cannot be put back, and Not Now", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true}, "expect": "leftPartWay", "expectInDraft": 1, "then": "notNow", "expectInDraftAfter": 1, "why": "Nothing is changed; the banner on the section keeps both ways out."},
@@ -28191,11 +28180,6 @@
       "changedSinceShown": "The section changed after this list was made, so nothing was changed. This is the list as it stands now.",
       "deployUnderWay": "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.",
       "backupFailed": "Plantoir could not save a copy of {course} first, so nothing was changed.",
-      "writeFailed": "Plantoir could not finish hiding the pages. The backup “{backup}” holds the course as it was before you pressed the button.",
-      "stoppedPartWay": "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.",
-      "restoreOffer": "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup of {course} made {when}. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.",
-      "leaveAsItIsButton": "Leave As It Is",
-      "restoreCourseButton": "Restore Course",
       "noFirstClass": "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed."
     },
     "rejected": [
@@ -62354,13 +62338,6 @@
       "schoolYearNotChanged": "The school year was not changed.",
       "noCopyMade": "No copy was made."
     },
-    "windowsUntilItsHalf": {
-      "note": "#1068, drawing 26b: until Windows' half of undo.savesOfSeveralPages.whenPuttingBackFails is built. ids: rows of messages only Windows still has; the Mac has no such alert. inTheirPlace: the rows the Mac has instead, a part of the table like any other. Windows' half puts inTheirPlace into messages, and takes out the rows named in ids and this object.",
-      "ids": ["restoreHeldBackInGetReady"],
-      "inTheirPlace": [
-        { "id": "changeOnlyPartlyMade", "says": "shared-rules.json undo.savesOfSeveralPages.whenPuttingBackFails.wording", "couldBeLost": null, "critical": false }
-      ]
-    },
     "messages": [
       { "id": "quitWhileWorkIsUnderWay", "says": "shared-rules.json quittingWhileWorkIsUnderWay", "couldBeLost": "a website part way updated, until it is deployed again", "critical": false, "ruled": "221.5" },
       { "id": "quitWhileAPasswordIsChanging", "says": "shared-rules.json quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words", "couldBeLost": "a new password that may not be saved yet", "critical": false, "ruled": "221.5" },
@@ -62417,7 +62394,7 @@
       { "id": "cannotDeployYet", "says": "Cannot Deploy Yet", "couldBeLost": null, "critical": false },
       { "id": "whatARepairDid", "says": "What a repair pressed on the Problems tab did", "couldBeLost": null, "critical": false },
       { "id": "deployedFolderNotOpened", "says": "shared-rules.json deployedFolderInBrowser.wording.couldNotOpenTitle", "couldBeLost": null, "critical": false },
-      { "id": "restoreHeldBackInGetReady", "says": "Could not restore {course}, over the Get Ready for the Year sheet", "couldBeLost": null, "critical": false },
+      { "id": "changeOnlyPartlyMade", "says": "shared-rules.json undo.savesOfSeveralPages.whenPuttingBackFails.wording", "couldBeLost": null, "critical": false },
       { "id": "changeNotSaved", "says": "shared-rules.json undo.savesOfSeveralPages.wording", "couldBeLost": null, "critical": false },
       { "id": "anotherChangeIsStillBeingMade", "says": "shared-rules.json undo.savesOfSeveralPages.anotherChange", "couldBeLost": null, "critical": false },
       { "id": "sectionNotRolledOver", "says": "assist-wording.json wording.rollOverStoppedTitle", "couldBeLost": null, "critical": false },

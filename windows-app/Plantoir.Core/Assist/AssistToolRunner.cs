@@ -415,6 +415,15 @@ public sealed class AssistToolRunner
         bool handed = IsWriteTool(name)
                       || name.Equals("check_section", StringComparison.OrdinalIgnoreCase)
                       || name.Equals("read_remembered_timetable", StringComparison.OrdinalIgnoreCase);
+        if (answer.LeftPartWay is { } left)
+        {
+            // From the menu the dialog asks first, and the preview this stopped
+            // is owed a start once it is answered; the assistant has no dialog,
+            // so the section's banner says it at once (#1068, drawing 25c).
+            if (Surface == AssistSurface.Menu)
+                return (answer with { LeftPartWay = left with { PreviewWasStopped = edits && hadPreview } }, handed);
+            ChangesLeftPartWay.Current.NotNow(left);
+        }
         if (edits && PreviewFollowsAChange && (hadPreview || AlwaysStartsPreview.Contains(name)) && ShowPreviewInApp is not null &&
             !ThisSectionIsBeingDeployed())
         {

@@ -27,7 +27,7 @@ public static class StartOfYearDialog
     public static async Task<string?> OfferAsync(string folder, Course course, int section,
                                                  Func<ContentDialog, Task<ContentDialogResult?>> show,
                                                  Func<bool> folderMovedMeanwhile,
-                                                 StartOfYearRestoreAnswers restoreAnswers, string? notice = null)
+                                                 string? notice = null)
     {
         var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
         {
@@ -64,19 +64,20 @@ public static class StartOfYearDialog
         DialogButtons.AskWithNoDefault(dialog);
         AutomationProperties.SetAutomationId(dialog, "startOfYearDialog");
         StartOfYearSheetView.Build(dialog, sheet);
-        // Go runs in its own press, with the sheet still up (#899 W8c-2b):
-        // a part-way stop keeps this dialog open and turns it into the offer,
-        // so no second dialog ever stands over it (Apple's HIG, Sheets: "If
+        // Go runs in its own press, with the sheet still up (#899 W8c-2b): a
+        // part-way stop keeps this dialog open and says it there (#1068), so
+        // no second dialog ever stands over it (Apple's HIG, Sheets: "If
         // something people do within a sheet results in another sheet
         // appearing, close the first sheet before displaying the new one";
         // WinUI allows one ContentDialog per window). Every other outcome
         // closes it and is said as before.
         string? said = null;
-        StartOfYearRestoreOffer? offer = null;
-        bool restoreCourse = false;
+        // Some of the pages hidden, and what the three buttons are about (#1068, drawing 26b).
+        ChangeLeftPartWay? left = null;
+        IDisposable? leftIsFollowed = null;
         // While Go runs, the sheet stays up with its Cancel greyed (#912 W14,
         // the mac's .working stage: Cancel .disabled(true)), so Go's result,
-        // or its part-way offer, is always shown. Escape asks to close too, so
+        // or its part-way stop, is always shown. Escape asks to close too, so
         // it is held here while Go runs, as a greyed Cancel is on the mac.
         bool goIsRunning = false;
         object ownTitle = dialog.Title;
@@ -86,130 +87,131 @@ public static class StartOfYearDialog
         string? copyForTryAgain = null;
         bool changedSinceShown = false;
         dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
+        void SayWhatIsLeft(ChangeLeftPartWay change)
+        {
+            left = change;
+            leftIsFollowed?.Dispose();
+            ShowThatItIsLeftPartWay(dialog, change);
+            leftIsFollowed = ChangeLeftPartWayDialog.Follow(dialog, change);
+        }
+        // Finish or Put Everything Back: the wheel while it works, then the
+        // dialog closes, or says what is still so.
+        async Task SettleWhatIsLeft(ChangeLeftPartWay change, bool finishing)
+        {
+            if (goIsRunning || !ChangesLeftPartWay.Current.CanBeSettledNow(change)) return;
+            leftIsFollowed?.Dispose();
+            goIsRunning = true;
+            ChangeLeftPartWayDialog.CanBeSettled(dialog, false);
+            CancelIsEnabled(dialog, false);
+            ShowThatGoIsWorking(dialog);
+            IDisposable goingMark = StartOfYearGoing.Begin();
+            ChangeLeftPartWay? now = change;
+            try
+            {
+                now = finishing ? await ChangesLeftPartWay.Current.Finish(change) : await ChangesLeftPartWay.Current.PutEverythingBack(change);
+            }
+            finally
+            {
+                goingMark.Dispose();
+                goIsRunning = false;
+                CancelIsEnabled(dialog, true);
+                if (now is { WasPutBackElsewhere: false }) SayWhatIsLeft(now);
+            }
+            if (now is { WasPutBackElsewhere: true })
+            {
+                left = null;
+                ShowThatTheSaveStopped(dialog, now.NotMade);
+            }
+            else if (now is null)
+            {
+                left = null;
+                dialog.Hide();
+            }
+        }
+        dialog.SecondaryButtonClick += async (_, args) =>
+        {
+            args.Cancel = true;   // the press never closes the dialog, and holds no deferral across the work (#1064)
+            if (left is { } change) await SettleWhatIsLeft(change, finishing: false);
+        };
         dialog.PrimaryButtonClick += async (_, args) =>
         {
-            if (offer is null)
+            if (left is { } change)
             {
-                if (folderMovedMeanwhile()) return;
-                // Go runs off the UI thread with the sheet still up (#912
-                // W13b, the mac's copy off the main actor), closed by Hide when
-                // Go ends whole: no deferral is held across it (#1064, as the
-                // Rename folder sheet). Its copy can take a while, and the sheet
-                // stays as it is meanwhile, Go greyed
-                // so a second press cannot start a second Go. Safe, because
-                // 2a turns every IO or permission error of Go into an outcome
-                // (AssistWorkspace.PrepareForStartOfYear), so nothing escapes
-                // the handler (2b's review, LOW 3).
                 args.Cancel = true;
-                if (goIsRunning) return;
-                DialogButtons.EnablePrimary(dialog, false);
-                goIsRunning = true;
-                CancelIsEnabled(dialog, false);
-                dialog.Title = ownTitle;   // Try Again after a page could not be saved (#1068)
-                ShowThatGoIsWorking(dialog);
-                SaveThatStopped? notSaved = null;
-                // The last window's close waits for this mark to end (#912 C),
-                // as it waits for a Rename folder's swap: it covers exactly
-                // the time goIsRunning is true.
-                IDisposable goingMark = StartOfYearGoing.Begin();
-                try
-                {
-                    if (copyForTryAgain is not null)
-                        changedSinceShown = await Task.Run(() => workspace.PlanStartOfYear(course.Code, section).Code) != proposal.Code;
-                    if (changedSinceShown) return;   // closed in the finally, and shown again below
-                    (string? Said, StartOfYearStoppedPartWay? Stop, SaveThatStopped? NotSaved, string? Copy) gone =
-                        await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
-                    copyForTryAgain = gone.Copy;
-                    said = gone.Said;
-                    notSaved = gone.NotSaved;
-                    if (gone.Stop is not null)
-                    {
-                        offer = new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsBeingDeployed(folder, course.Code), folder);
-                        ShowTheOffer(dialog, offer);
-                    }
-                }
-                finally
-                {
-                    goingMark.Dispose();
-                    goIsRunning = false;
-                    CancelIsEnabled(dialog, true);
-                    if (offer is null) DialogButtons.EnablePrimary(dialog, true);
-                    if (changedSinceShown) dialog.Hide();
-                }
-                if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
-                else if (offer is null) dialog.Hide();
+                await SettleWhatIsLeft(change, finishing: true);
                 return;
             }
-            // Answered in the press's own turn (the mac's restoreCourseIsPressed).
-            switch (offer.RestoreCourseIsPressed())
+            if (folderMovedMeanwhile()) return;
+            // Go runs off the UI thread with the sheet still up (#912
+            // W13b, the mac's copy off the main actor), closed by Hide when
+            // Go ends whole: no deferral is held across it (#1064, as the
+            // Rename folder sheet). Its copy can take a while, and the sheet
+            // stays as it is meanwhile, Go greyed
+            // so a second press cannot start a second Go. Safe, because
+            // 2a turns every IO or permission error of Go into an outcome
+            // (AssistWorkspace.PrepareForStartOfYear), so nothing escapes
+            // the handler (2b's review, LOW 3).
+            args.Cancel = true;
+            if (goIsRunning) return;
+            DialogButtons.EnablePrimary(dialog, false);
+            goIsRunning = true;
+            CancelIsEnabled(dialog, false);
+            dialog.Title = ownTitle;   // Try Again after a page could not be saved (#1068)
+            ShowThatGoIsWorking(dialog);
+            SaveThatStopped? notSaved = null;
+            // The last window's close waits for this mark to end (#912 C),
+            // as it waits for a Rename folder's swap: it covers exactly
+            // the time goIsRunning is true.
+            IDisposable goingMark = StartOfYearGoing.Begin();
+            try
             {
-                case RestoreCoursePress.HeldBackByARename:
-                case RestoreCoursePress.HeldBackByADeploy:
-                    args.Cancel = true;
-                    ShowTheOffer(dialog, offer, offer.HeldBackSentence);
-                    break;
-                case RestoreCoursePress.Closes:
-                    restoreCourse = true;
-                    break;
-                case RestoreCoursePress.AlreadyAnswered:
-                    break;
+                if (copyForTryAgain is not null)
+                    changedSinceShown = await Task.Run(() => workspace.PlanStartOfYear(course.Code, section).Code) != proposal.Code;
+                if (changedSinceShown) return;   // closed in the finally, and shown again below
+                (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, string? Copy) gone =
+                    await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
+                copyForTryAgain = gone.Copy;
+                said = gone.Said;
+                notSaved = gone.NotSaved;
+                left = gone.Left;
             }
+            finally
+            {
+                goingMark.Dispose();
+                goIsRunning = false;
+                CancelIsEnabled(dialog, true);
+                if (left is null) DialogButtons.EnablePrimary(dialog, true);
+                else SayWhatIsLeft(left);
+                if (changedSinceShown) dialog.Hide();
+            }
+            if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
+            else if (left is null) dialog.Hide();
         };
-        // Leave As It Is: Escape, or the button itself. Changes nothing; the backup stays in Backups.
-        dialog.CloseButtonClick += (_, _) => offer?.LeaveAsItIs();
 
         await show(dialog);
+        leftIsFollowed?.Dispose();
         if (changedSinceShown)
-            return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, restoreAnswers, StartOfYearWording.ChangedSinceShown);
-        if (offer is not null)
+            return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown);
+        if (left is not null)
         {
-            // Closed some other way (the window went): as Leave As It Is.
-            offer.LeaveAsItIs();
-            if (restoreCourse) await offer.RestoreCourseAsync(restoreAnswers);
+            // Not Now, Escape, or the window went: the section's banner says it.
+            ChangesLeftPartWay.Current.NotNow(left);
             return null;
         }
         return said;
     }
 
     /// <summary>
-    /// The offer, in the Go dialog itself: <c>stoppedPartWay</c>, then
-    /// <c>restoreOffer</c>, then the restore's busy sentence while a deploy
-    /// holds it back. Restore Course is the primary button and the default
-    /// (Enter), Leave As It Is the close button (Escape): Microsoft's Dialog
-    /// controls, "The 'do it' action button(s) should appear as the leftmost
-    /// buttons. The safe, nondestructive action should appear as the rightmost
-    /// button." Restore Course is not destructive (Archived keeps the course
-    /// as it is now), so it may be the default (Apple's HIG, Buttons ▸ Role).
+    /// Some of the pages were hidden and Plantoir could not put them back
+    /// (#1068, drawing 26b), said in the Go dialog itself.
     /// </summary>
-    private static void ShowTheOffer(ContentDialog dialog, StartOfYearRestoreOffer offer, string? heldBack = null)
+    private static void ShowThatItIsLeftPartWay(ContentDialog dialog, ChangeLeftPartWay left)
     {
-        var lines = new StackPanel { Spacing = 12 };
-        foreach (string sentence in offer.Sentences)
-            lines.Children.Add(new TextBlock { Text = sentence, TextWrapping = TextWrapping.Wrap });
-        if (heldBack is not null)
-        {
-            var busy = new TextBlock { Text = heldBack, TextWrapping = TextWrapping.Wrap };
-            AutomationProperties.SetAutomationId(busy, "startOfYearRestoreHeldBack");
-            AutomationProperties.SetLiveSetting(busy, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
-            // A live region is announced only when it says it changed
-            // (Microsoft Learn, AutomationProperties.LiveSetting: "the
-            // 'politeness' level that a client should use to notify the user
-            // of changes to the live region"): raised from its peer once it is
-            // in the visual tree, after the content is set (2b's review, LOW 4).
-            busy.Loaded += (_, _) =>
-                Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(busy)?
-                    .RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
-            lines.Children.Add(busy);
-        }
-        dialog.Content = new ScrollViewer { Content = lines, MaxHeight = 480 };
-        dialog.PrimaryButtonText = StartOfYearWording.RestoreCourseButton;
-        dialog.CloseButtonText = StartOfYearWording.LeaveAsItIsButton;
-        // The Go page had no default (Q-B on #975); the offer's is Restore Course.
-        dialog.PrimaryButtonStyle = null;
-        DialogButtons.EnablePrimary(dialog, true);
+        dialog.Content = ChangeLeftPartWayDialog.Body(left, "startOfYearLeftPartWay");
+        ChangeLeftPartWayDialog.SetTheButtons(dialog, left);
         // Enter goes to the focused button before the default, so the focus
         // is put on the default itself (it may have been on Cancel).
-        if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control restore) restore.Focus(FocusState.Programmatic);
+        if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control finish) finish.Focus(FocusState.Programmatic);
     }
 
     /// <summary>
@@ -222,8 +224,9 @@ public static class StartOfYearDialog
         dialog.Title = stopped.Title;
         dialog.Content = FactsQuestionDialog.Body(stopped.AsQuestion, "startOfYearSaveStopped", reportsAProblem: true);
         dialog.PrimaryButtonText = SaveThatStopped.TryAgainButton;
+        dialog.SecondaryButtonText = "";
         dialog.CloseButtonText = SaveThatStopped.CancelButton;
-        // The Go page had no default (Q-B on #975); Try Again is one, as the offer's Restore Course is.
+        // The Go page had no default (Q-B on #975); Try Again is one.
         dialog.PrimaryButtonStyle = null;
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
@@ -231,8 +234,8 @@ public static class StartOfYearDialog
     }
 
     /// <summary>
-    /// The sheet's Cancel (WinUI's Close button, which becomes Leave As It Is
-    /// on the offer) in its standard enabled or disabled state: the mac greys
+    /// The sheet's Cancel (WinUI's Close button, which becomes Not Now
+    /// once some of the pages are hidden) in its standard enabled or disabled state: the mac greys
     /// Cancel while Go runs (<c>StartOfYearSheet.swift</c>, <c>.working</c>).
     /// </summary>
     private static void CancelIsEnabled(ContentDialog dialog, bool enabled)
@@ -248,7 +251,7 @@ public static class StartOfYearDialog
     /// size. Its spoken name is the contract's startOfYear.wording.wheel (#912 D, the mac's
     /// pm-2, Russell's round 9, read through StartOfYearWording.Wheel); WinUI's own peer
     /// says "Busy" before it, as for the Rename wheel (19b3). Nothing draws the words. Go then
-    /// closes the sheet, or <see cref="ShowTheOffer"/> replaces the wheel.
+    /// closes the sheet, or what stopped it replaces the wheel.
     /// </summary>
     private static void ShowThatGoIsWorking(ContentDialog dialog)
     {
@@ -273,23 +276,23 @@ public static class StartOfYearDialog
     }
 
     /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
-    private static (string? Said, StartOfYearStoppedPartWay? Stop, SaveThatStopped? NotSaved, string? Copy) GoAndSayWhereItStopped(string folder, Course course, int section,
+    private static (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, string? Copy) GoAndSayWhereItStopped(string folder, Course course, int section,
                                                                                          AssistWorkspace workspace, StartOfYearProposal proposal, string? copyAlreadySaved)
     {
 #if DEBUG
         // A UI test's (#912 C): Go holds here, its mark begun, before it changes anything.
         StartOfYearGoing.HoldForTests();
 #endif
-        string? said = Go(folder, course, section, workspace, proposal, ref copyAlreadySaved, out StartOfYearStoppedPartWay? stop,
+        string? said = Go(folder, course, section, workspace, proposal, ref copyAlreadySaved, out ChangeLeftPartWay? left,
                           out SaveThatStopped? notSaved);
-        return (said, stop, notSaved, copyAlreadySaved);
+        return (said, left, notSaved, copyAlreadySaved);
     }
 
-    /// <summary>Go itself, with the deploy check: what to say once the sheet has closed, or the part-way stop the sheet offers the restore for.</summary>
+    /// <summary>Go itself, with the deploy check: what to say once the sheet has closed, or the part-way stop the sheet says.</summary>
     private static string? Go(string folder, Course course, int section, AssistWorkspace workspace, StartOfYearProposal proposal,
-                              ref string? copyForTryAgain, out StartOfYearStoppedPartWay? stop, out SaveThatStopped? notSaved)
+                              ref string? copyForTryAgain, out ChangeLeftPartWay? left, out SaveThatStopped? notSaved)
     {
-        stop = null;
+        left = null;
         notSaved = null;
         // Never while a Rename folder holds the course, in any window (#899
         // W8b-19a4c), asked before the deploy: nothing written, no backup.
@@ -310,10 +313,10 @@ public static class StartOfYearDialog
         var outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
             new BackupOccasion.BeforeAnAction(), copyForTryAgain);
         copyForTryAgain = outcome.CopyForTryAgain;
-        // Part way: the sheet's offer, never the assistants' sentence (no per-file kept sentence, the ruling).
-        if (outcome.StoppedPartWay is { } partWay)
+        // Part way: rows and buttons, never the assistants' sentences.
+        if (outcome.LeftPartWay is { } partWay)
         {
-            stop = partWay;
+            left = partWay;
             return null;
         }
         // Every page put back: the sheet says so, with Try Again (#1068).

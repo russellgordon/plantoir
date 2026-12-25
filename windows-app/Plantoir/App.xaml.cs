@@ -148,6 +148,9 @@ public partial class App : Application
         if (Plantoir.Core.Scripting.StdioState.Describe(Plantoir.Core.Scripting.StdioState.FileTypeOf) is { } redirected)
             LogDiagnostic(redirected);
 
+        // #1068: what shows a section as its pages are, once a change left part way is settled.
+        Views.ChangeLeftPartWayDialog.ShowTheSectionsFrom(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+
         // The windows opened below read what the token store says (#1129).
         Plantoir.Core.Models.DeployTokenStates.AskTheRealLauncher();
 
@@ -279,7 +282,7 @@ public partial class App : Application
         testFeed = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--update-feed-for-tests");
         testKey = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--update-key-for-tests");
         testFirstLook = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--update-first-look-for-tests");
-        // #899 W8c-2b: Get Ready's Go stops part way, so a UI test can drive the restore offer.
+        // #899 W8c-2b: Get Ready's Go stops part way, so a UI test can drive its three buttons (#1068).
         if (Environment.GetCommandLineArgs().Contains("--start-of-year-stops-part-way-for-tests")
             || (args.Arguments ?? "").Contains("--start-of-year-stops-part-way-for-tests", StringComparison.Ordinal))
             Views.StartOfYearDialog.StopsPartWayForUiTests = true;

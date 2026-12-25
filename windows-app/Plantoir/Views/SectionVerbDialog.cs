@@ -37,7 +37,7 @@ namespace Plantoir.Views;
 /// </remarks>
 internal sealed class SectionVerbDialog
 {
-    private enum Stage { Choose, Plan, Working, Stopped, Result }
+    private enum Stage { Choose, Plan, Working, Stopped, LeftPartWay, Result }
 
     private readonly ContentDialog _dialog;
     private readonly SectionVerbs _verbs;
@@ -46,6 +46,9 @@ internal sealed class SectionVerbDialog
     private readonly Item _item;
     private readonly string _title;
     private Stage _stage = Stage.Choose;
+    /// <summary>A change only some of which was made, while the dialog says so (#1068).</summary>
+    private ChangeLeftPartWay? _left;
+    private IDisposable? _leftIsFollowed;
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
     /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
@@ -126,7 +129,11 @@ internal sealed class SectionVerbDialog
         // dialog: attached while the dialog is up, and taken off when it closes
         // — at any stage, Cancel and Escape included.
         _dialog.Opened += (_, _) => StartFollowingTheWindow();
-        _dialog.Closed += (_, _) => StopRefitting();
+        _dialog.Closed += (_, _) =>
+        {
+            StopRefitting();
+            LeaveItForNow();
+        };
         _dialog.Closing += (_, args) =>
         {
             // While a call runs, nothing closes it — Escape included.
@@ -827,6 +834,8 @@ internal sealed class SectionVerbDialog
     private void BackPressed(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         args.Cancel = true;
+        // Put Everything Back, in the second button's place (#1068).
+        if (_stage == Stage.LeftPartWay && _left is { } left) _ = SettleWhatIsLeft(left, finishing: false);
         if (_rollOver is not { } rollOver) return;
         if (_stage == Stage.Plan)
         {
@@ -1632,6 +1641,65 @@ internal sealed class SectionVerbDialog
         _dialog.DefaultButton = ContentDialogButton.Primary;
     }
 
+    /// <summary>
+    /// Only some of the change was made, and Plantoir could not put it back
+    /// (#1068; page four, drawing 25b): Finish, Put Everything Back, Not Now.
+    /// </summary>
+    private void ShowThatItIsLeftPartWay(ChangeLeftPartWay left, JsonObject change)
+    {
+        _stage = Stage.LeftPartWay;
+        _left = left;
+        _changeThatStopped = change;
+        var body = ChangeLeftPartWayDialog.Body(left, "sectionVerbLeftPartWay");
+        body.MinWidth = 420;
+        SetContent(body);
+        ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);
+        _leftIsFollowed?.Dispose();
+        _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
+    }
+
+    /// <summary>
+    /// Finish or Put Everything Back: "Working…" while it works, then the
+    /// dialog closes, or says what is still so. Finish on a change another
+    /// window put back meanwhile is the ordinary stop, with its Try Again.
+    /// </summary>
+    private async Task SettleWhatIsLeft(ChangeLeftPartWay left, bool finishing)
+    {
+        if (!ChangesLeftPartWay.Current.CanBeSettledNow(left)) return;
+        JsonObject? change = _changeThatStopped;
+        _leftIsFollowed?.Dispose();
+        ShowWorking(AssistWording.MenuWorking);
+        ChangeLeftPartWay? now = left;
+        try
+        {
+            now = finishing ? await ChangesLeftPartWay.Current.Finish(left) : await ChangesLeftPartWay.Current.PutEverythingBack(left);
+        }
+        finally
+        {
+            if (now is { WasPutBackElsewhere: false }) ShowThatItIsLeftPartWay(now, change!);
+        }
+        if (now is { WasPutBackElsewhere: true })
+        {
+            _left = null;
+            ShowThatTheSaveStopped(now.NotMade, change!);
+        }
+        else if (now is null)
+        {
+            _left = null;
+            _stage = Stage.Result;   // Working holds the dialog open
+            _dialog.Hide();
+        }
+    }
+
+    /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying (drawing 25c).</summary>
+    private void LeaveItForNow()
+    {
+        _leftIsFollowed?.Dispose();
+        if (_left is not { } left) return;
+        _left = null;
+        ChangesLeftPartWay.Current.NotNow(left);
+    }
+
     private void ShowResult(string said)
     {
         _stage = Stage.Result;
@@ -1667,6 +1735,7 @@ internal sealed class SectionVerbDialog
                  && (TheAddressChanged(planned) || planned.MustLookAgain(atThePlan: true, DomainsNow(_course, _section)))) ShowTheRollOverStep();
         else if (_stage == Stage.Choose && _planCall is not null) await RunPlan(_planCall());
         else if (_stage == Stage.Plan && _pendingCall is not null) await RunChange(_pendingCall);
+        else if (_stage == Stage.LeftPartWay && _left is { } left) await SettleWhatIsLeft(left, finishing: true);
         else if (_stage == Stage.Stopped && _changeThatStopped is { } change) await TryTheChangeAgain(change);
         else if (_stage == Stage.Stopped && _planCall is not null) await TryAgain(_planCall);
     }
@@ -1749,6 +1818,7 @@ internal sealed class SectionVerbDialog
         if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);
+        else if (answer.LeftPartWay is { } partWay) ShowThatItIsLeftPartWay(partWay, call);
         else ShowResult(answer.Summary);
     }
 

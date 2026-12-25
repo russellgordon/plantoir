@@ -57,6 +57,39 @@ internal sealed class UndoStepLeftPartWayException(UndoRefusal refusal, IReadOnl
 {
     internal UndoRefusal Refusal { get; } = refusal;
     internal IReadOnlyList<string> KeptOriginals { get; } = keptOriginals;
+
+    /// <summary>The step this very error is about, to be put back or finished (#1068); null when its list could not be read.</summary>
+    internal UndoLeftPartWay? Left { get; init; }
+
+    /// <summary>The refusal's own reason, for when every page has been put back after all and the step is a refused one.</summary>
+    internal string Reason { get; init; } = message;
+
+    /// <summary>The refusal's reason, then where each page's earlier content is kept, for the kept files that are there now.</summary>
+    internal static UndoStepLeftPartWayException Naming(UndoRefusal refusal, IReadOnlyList<string> keptOriginals, string reason, UndoLeftPartWay? left)
+    {
+        var said = new StringBuilder(reason);
+        var stillThere = new List<string>();
+        foreach (string kept in keptOriginals)
+        {
+            if (IsGone(kept)) continue;
+            stillThere.Add(kept);
+            string name = Path.GetFileName(kept);
+            said.Append(' ').Append(UndoActionStep.KeptSentence("“" + (UndoSwap.PlaceOfStagedName(name) ?? name) + "”", name));
+        }
+        return new UndoStepLeftPartWayException(refusal, stillThere, said.ToString()) { Left = left, Reason = reason };
+    }
+
+    /// <summary>
+    /// The same once Plantoir has tried to put the pages back and could not: a
+    /// try removes a kept file whose content the list holds, and a file that is
+    /// gone is never named (#1068).
+    /// </summary>
+    internal UndoStepLeftPartWayException AfterItsTries() =>
+        KeptOriginals.Any(IsGone) ? Naming(Refusal, KeptOriginals, Reason, Left) : this;
+
+    /// <summary>Whether a kept file is gone from its folder. One whose drive is not there cannot be looked for, and is not.</summary>
+    private static bool IsGone(string kept) =>
+        UndoCurrent.ReadWithoutFollowingALink(kept) is UndoCurrent.Absent && Directory.Exists(Path.GetDirectoryName(kept));
 }
 
 /// <summary>
@@ -158,6 +191,8 @@ internal sealed class UndoActionStep
     private readonly Dictionary<string, byte[]?> _before = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]?> _after = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _shownAs = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Pages asked for and right already (<see cref="IsRightAlready"/>): no part of the change, so they never make a plan one that changes anything.</summary>
+    private readonly List<string> _foundRight = [];
     private readonly List<(string FullPath, long Section)> _frontPages = [];
     /// <summary>Planned files today's in-memory undo does not keep (a record beside the pages).</summary>
     private readonly HashSet<string> _notForToday = new(StringComparer.OrdinalIgnoreCase);
@@ -885,6 +920,32 @@ internal sealed class UndoActionStep
     /// <summary>The folder of an outside change's list of its own (none for any other step); for a test.</summary>
     internal string? ListOfItsOwnFolder => _listOfItsOwn?.Folder;
 
+    /// <summary>
+    /// A page the action was asked for that is as it asked already, so nothing
+    /// is planned for it (#1068, the mac's <c>isRightAlready</c>): once the
+    /// step is made, or <see cref="SetAsideWhatIsRightAlready"/> is called for
+    /// want of one, an earlier change left part way no longer takes it back.
+    /// </summary>
+    internal void IsRightAlready(string fullPath)
+    {
+        if (RelativeOf(Path.GetFullPath(fullPath)) is { } path && !_foundRight.Contains(path)) _foundRight.Add(path);
+    }
+
+    /// <summary>
+    /// For an action that had nothing to change, and so makes no step. An
+    /// outside assistant's has no place on the list, and does nothing. Waits
+    /// for the list's lock, so never on the window's thread.
+    /// </summary>
+    internal void SetAsideWhatIsRightAlready()
+    {
+        if (_listOfItsOwn is not null || _root is null || _foundRight.Count == 0) return;
+        UndoJournal? journal;
+        // Looked for without making anything: a folder with no list has nothing part way.
+        try { journal = _door?.Journal ?? _lists.ExistingJournalFor(_root); }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { return; }
+        if (journal is not null) UndoLaterChange.SetAsideWhatIsRightAlready(_foundRight, journal, _trail);
+    }
+
     internal void Make()
     {
         try
@@ -956,6 +1017,7 @@ internal sealed class UndoActionStep
             Changes = changes,
             Recomputes = recomputes,
             SettlesARace = SettlesARace,
+            FoundRight = _foundRight,
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
         UndoOutcome outcome = PerformThroughTheList(door => door.Perform(draft));
@@ -1048,6 +1110,7 @@ internal sealed class UndoActionStep
             Blobs = WithTheAlreadyMadeBlobs(blobs),
             BlobFiles = blobFiles,
             TakenIn = takenIn,
+            FoundRight = _foundRight,
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
         UndoOutcome outcome = PerformThroughTheList(door => door.Perform(draft));
@@ -1122,7 +1185,7 @@ internal sealed class UndoActionStep
             case UndoOutcomeKind.CouldNotFinish:
                 throw new UndoStepCouldNotFinishException(outcome.Seq!.Value, outcome.Refusal);
             case UndoOutcomeKind.Refused when outcome.LeftPartWay:
-                throw LeftPartWay(outcome.Refusal!, keptBefore);
+                throw LeftPartWay(outcome, keptBefore);
             case UndoOutcomeKind.Refused:
                 throw new UndoStepRefusedException(outcome.Refusal!, Reason(outcome.Refusal!));
             case UndoOutcomeKind.StoppedByATest:
@@ -1258,8 +1321,15 @@ internal sealed class UndoActionStep
         };
     }
 
-    private UndoStepLeftPartWayException LeftPartWay(UndoRefusal refusal, HashSet<string> keptBefore)
+    /// <summary>
+    /// The part-way exception, with the step to put back or finish. An outside
+    /// assistant's list goes with this call, so its step is put back at once,
+    /// once, when nothing another program wrote is beside a page: it is then a
+    /// refused one (<c>undo.savesOfSeveralPages.whenPuttingBackFails</c>, #1068).
+    /// </summary>
+    private IOException LeftPartWay(UndoOutcome outcome, HashSet<string> keptBefore)
     {
+        UndoRefusal refusal = outcome.Refusal!;
         var kept = new List<string>();
         foreach (string name in KeptOriginalsNow())
         {
@@ -1267,10 +1337,26 @@ internal sealed class UndoActionStep
             kept.Add(name);
             UndoSwap.HideAKeptFileLeft(name);
         }
-        var said = new StringBuilder(Reason(refusal));
-        foreach (string name in kept)
-            said.Append(' ').Append(KeptSentence("“" + (UndoSwap.PlaceOfStagedName(Path.GetFileName(name)) ?? Path.GetFileName(name)) + "”", Path.GetFileName(name)));
-        return new UndoStepLeftPartWayException(refusal, kept, said.ToString());
+        UndoLeftPartWay? left = outcome.Seq is { } seq ? TheStepLeft(seq, kept) : null;
+        if (left is { IsOnAListOfItsOwn: true, MayBePutBackSilently: true } && left.Settle(UndoSettleWish.EverythingBack))
+            return new UndoStepRefusedException(refusal, Reason(refusal));
+        return UndoStepLeftPartWayException.Naming(refusal, kept, Reason(refusal), left);
+    }
+
+    /// <summary>The step left in flight, as it stands at the stop; null for a step of no course or no folder, which no banner can show.</summary>
+    private UndoLeftPartWay? TheStepLeft(long seq, IReadOnlyList<string> kept)
+    {
+        if (_root is null || _course is null || _door is null) return null;
+        var changed = new Dictionary<string, (byte[]? Before, byte[]? After)>(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in _order) changed[path] = (_before[path], _after[path]);
+        var left = new UndoLeftPartWay(seq, Environment.ProcessId, _root, _course, _section)
+        {
+            IsOnAListOfItsOwn = _listOfItsOwn is not null,
+            KeptOriginals = kept,
+            MayBePutBackSilently = UndoLeftPartWay.HoldsNothingElse(kept, changed),
+            GivenDoor = _door,
+        };
+        return left with { StandingAtTheStop = left.StandingNow() };
     }
 
     /// <summary>

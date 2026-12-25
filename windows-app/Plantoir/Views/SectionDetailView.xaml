@@ -132,6 +132,31 @@
              record of an overnight failure. Never covers the toolbar; the
              preview keeps the row below. -->
         <StackPanel Grid.Row="1">
+        <!-- #1068 (drawing 25c): only some of a change was made. Above every
+             other notice, until one of its two buttons has worked or Plantoir
+             has put everything back by itself; so it has nothing to close it.
+             Drawn as the two lines below are, since an InfoBar holds one
+             button. The words are the contract's, set in code; the main
+             action is first, as in every dialog here. -->
+        <Grid x:Name="ChangeLeftPartWayNotice" Margin="12,8,12,0" Padding="16,8" ColumnSpacing="8" Visibility="Collapsed"
+              Background="{ThemeResource InfoBarWarningSeverityBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}"
+              BorderBrush="{ThemeResource InfoBarBorderBrush}" BorderThickness="{ThemeResource InfoBarBorderThickness}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
+                      Foreground="{ThemeResource InfoBarWarningSeverityIconBackground}" />
+            <TextBlock x:Name="ChangeLeftPartWayText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="changeLeftPartWayNotice" />
+            <Button x:Name="ChangeLeftPartWayFinish" Grid.Column="2" Style="{ThemeResource AccentButtonStyle}"
+                    Click="ChangeLeftPartWayFinish_Click"
+                    AutomationProperties.AutomationId="changeLeftPartWayFinish" />
+            <Button x:Name="ChangeLeftPartWayPutBack" Grid.Column="3" Click="ChangeLeftPartWayPutBack_Click"
+                    AutomationProperties.AutomationId="changeLeftPartWayPutBack" />
+        </Grid>
         <InfoBar x:Name="ScheduledPublishNotice" Margin="12,8,12,0"
                  IsOpen="False" IsClosable="True" Closed="ScheduledPublishNotice_Closed"
                  AutomationProperties.AutomationId="scheduledPublishNotice">

@@ -35,6 +35,9 @@ internal sealed class UndoFoldedStep
     /// </summary>
     internal List<string> SetAsidePaths { get; } = [];
 
+    /// <summary>Why they were, the last line's word: what the step's closing line gives as its reason (<c>lineKeys.reason</c>).</summary>
+    internal string SetAsideReason { get; set; } = UndoRestoreSetAside.Reason;
+
     /// <summary>
     /// The one-page version an Undo of a first deploy stood in, by the op's
     /// target, the newest per target (#1071 D4d, the mac's
@@ -131,7 +134,7 @@ internal sealed class UndoFolded
         };
         foreach ((long seq, UndoFoldedStep step) in Steps)
         {
-            var stepCopy = new UndoFoldedStep { Step = step.Step, State = step.State, Process = step.Process, MarkedByAClearing = step.MarkedByAClearing, MovedFrom = step.MovedFrom };
+            var stepCopy = new UndoFoldedStep { Step = step.Step, State = step.State, Process = step.Process, MarkedByAClearing = step.MarkedByAClearing, MovedFrom = step.MovedFrom, SetAsideReason = step.SetAsideReason };
             foreach (int segment in step.Segments) stepCopy.Segments.Add(segment);
             stepCopy.SetAsidePaths.AddRange(step.SetAsidePaths);
             foreach ((string target, UndoJson version) in step.StoodIn) stepCopy.StoodIn[target] = version;
@@ -285,6 +288,7 @@ internal static class UndoFold
             // No move: the files join those set aside while it is in flight;
             // ignored for a step not in flight, as any event that does not follow.
             if (!target.IsInFlight) return;
+            if (line.Reason is { Length: > 0 } because) target.SetAsideReason = because;
             foreach (string path in line.Paths)
             {
                 if (!target.SetAsidePaths.Contains(path, StringComparer.Ordinal)) target.SetAsidePaths.Add(path);

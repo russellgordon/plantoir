@@ -59,8 +59,6 @@ public sealed class SmallBackupSentenceTests : IDisposable
             ("AssistWording.BackedUpCourse", AssistWording.BackedUpCourse(Code, fileName)),
             ("AssistSectionRestore.UnreadableBackup", AssistSectionRestore.UnreadableBackup(fileName)),
             ("StartOfYearWording.TakeThisBack", Fill(StartOfYearWording.TakeThisBack)),
-            ("StartOfYearWording.WriteFailed", Fill(StartOfYearWording.WriteFailed)),
-            ("StartOfYearWording.RestoreOffer", Fill(StartOfYearWording.RestoreOffer)),
             ("ClassChangeWording.OtherClassesMoved", ClassChangeWording.OtherClassesMoved(path)),
             ("ClassChangeWording.ThePlaceForTheCopyIsStillTaken",
                 ClassChangeWording.ThePlaceForTheCopyIsStillTaken("Unit 1, Day 3", path)),
@@ -82,16 +80,15 @@ public sealed class SmallBackupSentenceTests : IDisposable
         var small = EverySentenceNaming(SmallName);
         var whole = EverySentenceNaming(WholeTwin);
         Assert.Equal(whole.Count, small.Count);
-        // By when it was made, never by its file (rulings 211.23 and 223.3), but for the one they do not list.
+        // By when it was made, never by its file (rulings 211.23 and 223.3).
         string madeWhen = Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(WholeTwin).When;
         Assert.NotEqual(Plantoir.Core.SharedMedia.SharedMediaWording.WhenNotRead, madeWhen);
         for (int index = 0; index < small.Count; index++)
         {
             var (builder, sentence) = small[index];
-            bool namesTheFile = builder is "StartOfYearWording.WriteFailed";
-            Assert.True(sentence.Contains(namesTheFile ? WholeTwin : "made " + madeWhen, StringComparison.Ordinal),
+            Assert.True(sentence.Contains("made " + madeWhen, StringComparison.Ordinal),
                 $"{builder} does not name the backup: {sentence}");
-            Assert.True(namesTheFile || !sentence.Contains("_backup_", StringComparison.Ordinal),
+            Assert.False(sentence.Contains("_backup_", StringComparison.Ordinal),
                 $"{builder} names the file: {sentence}");
             Assert.False(sentence.Contains("shared-media", StringComparison.Ordinal),
                 $"{builder} names the small ending: {sentence}");
@@ -127,12 +124,6 @@ public sealed class SmallBackupSentenceTests : IDisposable
             string name = shownCase!["name"]!.ToString();
             string shownAs = shownCase["shownAs"]!.ToString();
             Assert.Equal(shownAs, BackupItem.NameAsShown(name));
-            string fromName = StartOfYearWording.Fill(StartOfYearWording.WriteFailed, ("backup", name));
-            string fromShown = StartOfYearWording.Fill(StartOfYearWording.WriteFailed, ("backup", shownAs));
-            Assert.True(string.Equals(fromShown, fromName, StringComparison.Ordinal),
-                $"StartOfYearWording.WriteFailed for {name}: {fromName}");
-            Assert.Contains(shownAs, fromName, StringComparison.Ordinal);
-            Assert.DoesNotContain("_shared-media", fromName, StringComparison.Ordinal);
         }
     }
 
@@ -140,7 +131,7 @@ public sealed class SmallBackupSentenceTests : IDisposable
     /// Test 3. The MCP <c>back_up_course</c> result names the whole twin (red on
     /// the base); the trail line written for the same copy holds the REAL small
     /// name (green on the base). Windows' start-of-year result names no backup
-    /// when it succeeds; its <c>writeFailed</c> sentence is held by test 1.
+    /// when it succeeds.
     /// </summary>
     [Fact]
     public void TheAssistantIsToldASmallBackupsNameAsItsWholeTwin()
@@ -196,7 +187,6 @@ public sealed class SmallBackupSentenceTests : IDisposable
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.StartOfYear.cs", "StartOfYearStoppedPartWayLine(where"),
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.StartOfYear.cs", "left as they were; backup {Path.GetFileName(backup)}"),
             ("windows-app/Plantoir.Core/Assist/AssistWorkspace.HowITeach.cs", "backup is null ? null : Path.GetFileName(backup)"),
-            ("windows-app/Plantoir.Core/Assist/StartOfYearRestoreOffer.cs", "string backupFileName = Path.GetFileName(Stop.Backup.FilePath);"),
             ("windows-app/Plantoir.Core/Models/UnitWordRenamer.cs", "StoppedTrailLine(course.Code, plan.From, plan.To, Path.GetFileName(backup)"),
             ("windows-app/Plantoir.Core/Models/UnitWordRenamer.cs", "; backup {Path.GetFileName(outcome.BackupPath)}"),
             ("windows-app/Plantoir.Core/Models/CoursePageCopy.cs", "left alone; backup {outcome.BackupName}"),

@@ -417,6 +417,10 @@ public sealed partial class SectionDetailView : UserControl
         // #889: a deployed folder shown or stopped (from any place, or on its own).
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         DeployedFolderShows.Shared.Changed += OnDeployedFolderShowsChanged;
+        // #1068: a change left part way, settled, or being settled. Static, so let go on Unloaded.
+        ChangesLeftPartWay.Current.Changed -= OnChangesLeftPartWayChanged;
+        ChangesLeftPartWay.Current.Changed += OnChangesLeftPartWayChanged;
+        ShowTheChangeLeftPartWay();
         // #899 W8b-19b2: a Rename folder's claim beginning or ending greys or
         // ungreys Preview and Deploy. Static, so let go on Unloaded.
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
@@ -495,6 +499,7 @@ public sealed partial class SectionDetailView : UserControl
         SectionProblems.Changed -= OnProblemsChanged;
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+        ChangesLeftPartWay.Current.Changed -= OnChangesLeftPartWayChanged;
         CourseActivity.PublishChanged -= OnPublishChanged;
         AssistActivity.Changed -= OnPublishChanged;
         CourseActivity.AssistChanged -= OnPublishChanged;
@@ -852,6 +857,7 @@ public sealed partial class SectionDetailView : UserControl
     {
         if (_isTornDown) return;
         RefreshChrome();
+        ShowTheChangeLeftPartWay();
         _window.ApplyMenuEnablement();
         // #811: another program's build began, or has ended and left its map. The
         // leases are looked at far oftener than that, and a reading walks the course.
@@ -1333,7 +1339,12 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>Raised on any thread: a deploy of this course can have begun or ended, from any window or the assistant.</summary>
     private void OnPublishChanged() =>
-        DispatcherQueue?.TryEnqueue(() => { if (!_isTornDown) RefreshReview(); });
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_isTornDown) return;
+            RefreshReview();
+            ShowTheChangeLeftPartWay();
+        });
 
     /// <summary>Reads the hidden pages' line again, for every window showing the section.</summary>
     private void ReadTheHiddenPages()

@@ -37,6 +37,9 @@ internal sealed record UndoStepDraft
     /// (<see cref="UndoRaceOnOneFile"/>, #1068).
     /// </summary>
     internal bool SettlesARace { get; init; }
+
+    /// <summary>Pages asked for and right already (<see cref="UndoStep.FoundRight"/>, #1068), as an op would name them.</summary>
+    internal IReadOnlyList<string> FoundRight { get; init; } = [];
 }
 
 /// <summary>A step given as its ops (the mac's <c>UndoOpsDraft</c>): the one entry for every kind, with every blob its ops need.</summary>
@@ -74,6 +77,9 @@ internal sealed record UndoOpsDraft
     /// (<c>undo.deployStep.scheduledRun</c>). Null: none.
     /// </summary>
     internal string? ScheduledDeployThatRan { get; init; }
+
+    /// <summary>Pages asked for and right already (<see cref="UndoStep.FoundRight"/>, #1068), as an op would name them.</summary>
+    internal IReadOnlyList<string> FoundRight { get; init; } = [];
 
     /// <summary>Every op the step's begin holds: those already made, then <see cref="Ops"/>.</summary>
     internal JsonArray AllOps
@@ -367,7 +373,7 @@ internal sealed partial class UndoDoor
         long seq;
         try
         {
-            seq = Begin(header, draft.WorkingFolder, ops, blobs, draft.Course);
+            seq = Begin(header, draft.WorkingFolder, ops, blobs, draft.Course, foundRight: draft.FoundRight);
         }
         catch (AnotherChangeIsUnderWayException)
         {
@@ -552,7 +558,7 @@ internal sealed partial class UndoDoor
         Recover();
         _seams?.BeforeTheBegin?.Invoke();
         long seq;
-        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)allOps.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles, draft.PicturesToHold); }
+        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)allOps.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles, draft.PicturesToHold, draft.FoundRight); }
         catch (AnotherChangeIsUnderWayException)
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
@@ -1046,7 +1052,7 @@ internal sealed partial class UndoDoor
     /// written throws before the begin, and a begin that cannot be written removes the hold.</param>
     private long Begin(JsonObject header, string? workingFolder, JsonArray ops, IReadOnlyList<byte[]> blobs, string? course,
                        IReadOnlyList<string>? mustBeHeld = null, IReadOnlyList<UndoBlobFile>? blobFiles = null,
-                       IReadOnlySet<string>? picturesToHold = null)
+                       IReadOnlySet<string>? picturesToHold = null, IReadOnlyList<string>? foundRight = null)
     {
         // A step none of whose ops names a path (an external op alone) has no
         // working folder, and names none.
@@ -1106,7 +1112,7 @@ internal sealed partial class UndoDoor
             try
             {
                 _seams?.AsTheBeginIsWritten?.Invoke();
-                writer.Append(BeginLine(seq, header, folder, ops, madeAt));
+                writer.Append(BeginLine(seq, header, folder, ops, madeAt, UndoLaterChange.WorthRecording(foundRight, writer)));
                 writer.Sync();
             }
             catch
@@ -1428,13 +1434,20 @@ internal sealed partial class UndoDoor
         return header;
     }
 
-    private JsonObject BeginLine(long seq, JsonObject header, JsonObject? workingFolder, JsonArray ops, DateTimeOffset madeAt)
+    private JsonObject BeginLine(long seq, JsonObject header, JsonObject? workingFolder, JsonArray ops, DateTimeOffset madeAt,
+                                 IReadOnlyList<string>? foundRight = null)
     {
         var step = (JsonObject)header.DeepClone();
         step["seq"] = seq;
         step["madeAt"] = UndoMoment.Format(madeAt);
         if (workingFolder is not null) step["workingFolder"] = workingFolder.DeepClone();
         step["ops"] = ops.DeepClone();
+        if (foundRight is { Count: > 0 })
+        {
+            var right = new JsonArray();
+            foreach (string path in foundRight) right.Add(path);
+            step["foundRight"] = right;
+        }
         return new JsonObject { ["seq"] = seq, ["event"] = "begin", ["step"] = step, ["process"] = _process.DeepClone() };
     }
 

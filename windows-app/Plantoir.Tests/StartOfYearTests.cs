@@ -262,16 +262,13 @@ public partial class StartOfYearTests : IDisposable
 
     /// <summary>
     /// Rulings 131, 132 and 211.F2: a page students cannot see is hidden, never
-    /// a draft. The sentence for a Go that stopped part way is left out: it is
-    /// replaced by drawings 26 and 26b, not built yet (#1068, B2c).
+    /// a draft.
     /// </summary>
     [Fact]
     public void NoSentenceSaysDraft()
     {
-        string[] replacedByTheDrawings = { "stoppedPartWay" };
         foreach (var (key, sentence) in StartOfYearWording.ByKey)
-            if (!replacedByTheDrawings.Contains(key))
-                Assert.False(sentence.Contains("draft", StringComparison.OrdinalIgnoreCase), $"{key} says draft: {sentence}");
+            Assert.False(sentence.Contains("draft", StringComparison.OrdinalIgnoreCase), $"{key} says draft: {sentence}");
         Assert.Equal("Hide These Pages", StartOfYearWording.GoButton);
     }
 

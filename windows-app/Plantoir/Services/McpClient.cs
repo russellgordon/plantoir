@@ -264,6 +264,14 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         // a teacher who had just been told the assistant was working.
         if (onProgress is not null)
             parameters["_meta"] = new JsonObject { ["progressToken"] = id };
+        // A command that finds a page right already sets it aside from a change
+        // left part way, whichever process made that one (#1068).
+        if (method == "tools/call" && Plantoir.Core.Assist.ChangesLeftPartWay.Current.ToMeta() is { } stillLeft)
+        {
+            var meta = parameters["_meta"] as JsonObject ?? new JsonObject();
+            meta[Plantoir.Core.Assist.ChangesLeftPartWay.MetaKey] = stillLeft;
+            parameters["_meta"] = meta;
+        }
         if (method == "tools/call" && MenuOfTheNextCalls is { } menu)
         {
             var meta = parameters["_meta"] as JsonObject ?? new JsonObject();

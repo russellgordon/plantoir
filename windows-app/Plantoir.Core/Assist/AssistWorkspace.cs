@@ -1148,6 +1148,11 @@ public sealed partial class AssistWorkspace
             }
         }
 
+        // Every page asked for and right already, before the curriculum pages
+        // are left out of the card (#1068).
+        var foundRight = named.Concat(linked).Where(page => page.IsVisibleToStudents == isPublish && page.VisibilityIsCertain)
+                              .DistinctBy(page => page.RelativePath, StringComparer.OrdinalIgnoreCase).ToList();
+
         // #308 (the mac's #186): ask the REAL writer now whether it can write
         // each change. A page whose settings have no column-0 place for the
         // new line is declined at the write, so promising it on the card —
@@ -1199,6 +1204,7 @@ public sealed partial class AssistWorkspace
             NamedPages = named,
             Changes = changes,
             AlreadyRight = alreadyRight,
+            PagesFoundRight = foundRight,
             Kept = kept,
             DateMoves = dateMoves,
             Destination = DestinationOf(course),
@@ -2157,6 +2163,7 @@ public sealed partial class AssistWorkspace
         if (plan.ChangesNothing && !plan.Publishes)
         {
             NoteSettingsLeftAsTheyWere(act, plan.CannotBeAddedTo.Count, course.Code, section);
+            KeepWhatIsRightAlready(plan);
             return new AssistResult(true, plan.CannotBeAddedToSentence ?? "Nothing needed changing.", null);
         }
 
@@ -2219,6 +2226,11 @@ public sealed partial class AssistWorkspace
                     changed.Add(page.Title);
                     if (named.Contains(page.RelativePath)) namedPagesChanged++;
                 }
+                foreach (var page in WrittenAfterAll(plan, step, course, section))
+                {
+                    if (!changed.Contains(page.Title)) changed.Add(page.Title);
+                    if (named.Contains(page.RelativePath)) namedPagesChanged++;
+                }
 
                 // Pages only this class uses take its date.
                 string tail = SiblingTimeAndOffset(course, section, ClassPages(course, section));
@@ -2246,7 +2258,9 @@ public sealed partial class AssistWorkspace
             }
             finally { PlanningThrough = null; }
 
+            bool makesAStep = step.ChangesAnything;
             MakeTheUndoStep(step, tryingAgain: true);
+            if (!makesAStep) step.SetAsideWhatIsRightAlready();
             if (changed.Count > 0)
                 progress?.Report($"Changed {changed.Count} page{(changed.Count == 1 ? "" : "s")}.");
             NoteSettingsLeftAsTheyWere(act, declined.Count, course.Code, section);
@@ -2260,6 +2274,8 @@ public sealed partial class AssistWorkspace
             // Every page put back: which pages, and the one in the way (#1068).
             if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
                 throw RefusalForASaveThatStopped(error, ThePagesOf(plan, course, section), "the pages you named", course, section);
+            // Only some of it made, and not put back: a whole unit has words of its own (#1068).
+            if (RefusalForAChangeLeftPartWay(error, ThePagesOf(plan, course, section)) is { } leftPartWay) throw leftPartWay;
             StoppedWhileWriting(error is UndoStepLeftPartWayException, error);
             throw;
         }
@@ -2405,6 +2421,9 @@ public sealed partial class AssistWorkspace
 
         if (moving.Count == 0)
         {
+            // Said to be right, so an earlier change left part way no longer takes them back (#1068).
+            KeepWhatIsRightAlready(PlanPublish(course.Code, section, unitPages.Select(page => page.RelativePath).ToList(),
+                                               draft: !publishing, publishes: publishing));
             string already = publishing
                 ? AssistWording.UnitAlreadyPublished(course.Configuration.UnitWord, unit)
                 : AssistWording.UnitAlreadyHidden(course.Configuration.UnitWord, unit);
@@ -2524,6 +2543,11 @@ public sealed partial class AssistWorkspace
                         course.Code, section, new[] { page.RelativePath }, draft: !publishing, publishes: publishing);
                     foreach (var refused in pagePlan.CannotBeAddedTo) Decline(refused.DisplayTitle);
 
+                    foreach (var right in WrittenAfterAll(pagePlan, step, course, section))
+                    {
+                        if (!changed.Contains(right.Title)) changed.Add(right.Title);
+                    }
+
                     if (pagePlan.ChangesNothing) continue;
 
                     foreach (var change in pagePlan.Changing)
@@ -2560,7 +2584,9 @@ public sealed partial class AssistWorkspace
             }
             finally { PlanningThrough = null; }
 
+            bool makesAStep = step.ChangesAnything;
             changedAnything = MakeTheUndoStep(step, tryingAgain: true);
+            if (!makesAStep) step.SetAsideWhatIsRightAlready();
             recording.Done();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -2569,16 +2595,16 @@ public sealed partial class AssistWorkspace
             // (its earlier content kept beside it); otherwise nothing was
             // written, and "Nothing was changed" is true (#550, W7a).
             // Every page put back: the unit, and the page in the way (#1068).
+            string wholeUnit = $"{course.Configuration.UnitWord} {unit}";
+            // A numbered course has no unit to name.
+            var asked = course.Configuration.Naming.UnitName(unit) is { } named
+                ? new SaveThatStopped.WhatWasAsked(named, false) { IsAWholeUnit = true }
+                : new SaveThatStopped.WhatWasAsked(SpeaksFromTheMenu ? SaveThatStopped.PagesYouTicked : SaveThatStopped.PagesYouNamed, true);
+            SaveThatStopped.Change askedFor = publishing ? new SaveThatStopped.Change.Published(asked) : new SaveThatStopped.Change.Hidden(asked);
             if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
-            {
-                string wholeUnit = $"{course.Configuration.UnitWord} {unit}";
-                // A numbered course has no unit to name.
-                var asked = course.Configuration.Naming.UnitName(unit) is { } named
-                    ? new SaveThatStopped.WhatWasAsked(named, false)
-                    : new SaveThatStopped.WhatWasAsked(SpeaksFromTheMenu ? SaveThatStopped.PagesYouTicked : SaveThatStopped.PagesYouNamed, true);
-                throw RefusalForASaveThatStopped(error, publishing ? new SaveThatStopped.Change.Published(asked) : new SaveThatStopped.Change.Hidden(asked),
-                                                 wholeUnit, course, section);
-            }
+                throw RefusalForASaveThatStopped(error, askedFor, wholeUnit, course, section);
+            // Only some of it made, and not put back (#1068, drawing 25b).
+            if (RefusalForAChangeLeftPartWay(error, askedFor) is { } leftPartWay) throw leftPartWay;
             StoppedWhileWriting(error is UndoStepLeftPartWayException, error);
             throw;
         }
@@ -6331,11 +6357,11 @@ public sealed partial class AssistWorkspace
 
 #if DEBUG
     /// <summary>
-    /// A UI test's (#899 W8c-2b): every step of this workspace stops part way
-    /// as <c>startOfYear.stoppedPartWayCases</c>' first case's <c>door</c>
-    /// says, a real holder on the second file as it is swapped in and the
-    /// first file's put-back refused. The holder is let go as the put-back is
-    /// tried, so nothing stays held. Set only by the app's
+    /// A UI test's (#899 W8c-2b, #1068): every step of this workspace is left
+    /// part way as <c>startOfYear.leftPartWayCases</c>' door says, a real
+    /// holder on the second file as it is swapped in, the first file's
+    /// put-back refused, and both held open (<c>everythingStaysInUse</c>) until
+    /// a button of the dialog or the banner is pressed. Set only by the app's
     /// <c>--start-of-year-stops-part-way-for-tests</c>, which exists only in a
     /// Debug build: compiled out of a Release build, so no teacher reaches it.
     /// </summary>
@@ -6344,17 +6370,25 @@ public sealed partial class AssistWorkspace
         init
         {
             if (!value) return;
-            FileStream? holder = null;
+            var holders = new List<FileStream>();
+            string? first = null;
+            void LetGo()
+            {
+                foreach (FileStream holder in holders) holder.Dispose();
+                holders.Clear();
+            }
+            void Hold(string fullPath) => holders.Add(new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            ChangesLeftPartWay.AButtonIsPressedForTests = LetGo;
             UndoSeams = new UndoSeams
             {
                 BeforeEachSwap = (index, fullPath) =>
                 {
-                    if (index == 1) holder ??= new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    if (index == 0) first = fullPath;
+                    if (index == 1 && holders.Count == 0) Hold(fullPath);
                 },
                 PutBackFailsAt = index =>
                 {
-                    holder?.Dispose();
-                    holder = null;
+                    if (index == 0 && holders.Count == 1 && first is not null) Hold(first);
                     return index == 0;
                 },
             };
@@ -6530,6 +6564,9 @@ public sealed class AssistRefusal(string message, string? forTheTeacher = null) 
 
     /// <summary>A change of several pages that could not be saved, every page put back (#1068), which the menu's sheet shows with Try Again; null for any other refusal.</summary>
     public SaveThatStopped? SaveStopped { get; init; }
+
+    /// <summary>A change only some of which was made, and which could not be put back (#1068): the menu's dialog says so, and the assistant's banner; null for any other refusal.</summary>
+    public ChangeLeftPartWay? LeftPartWay { get; init; }
 }
 
 /// <summary>How an operation ended, and where the backup went.</summary>

@@ -154,8 +154,8 @@ public sealed class UndoStartOfYearStepTests : IDisposable
     /// <summary>
     /// The door leaves a page holding its new content with its earlier
     /// content kept beside it (another program writes into it as it is saved,
-    /// and putting it back fails): the part-way sentence, naming the kept
-    /// file, never "Nothing was changed", never the done sentence.
+    /// and putting it back fails): the part-way sentence (#1068, drawing 26b), naming
+    /// no hidden file, never "Nothing was changed", never the done sentence.
     /// </summary>
     [Fact]
     public void APartWayStopSaysThePartWaySentence()
@@ -175,9 +175,10 @@ public sealed class UndoStartOfYearStepTests : IDisposable
         StartOfYearOutcome outcome = Go(Open(partWay));
 
         Assert.False(outcome.Changed);
-        Assert.StartsWith(AssistWording.PublishStoppedPartWay("the pages put into draft", ""), outcome.Message);
+        Assert.EndsWith(" Section 1 is only partly ready for the start of the year.", Assert.IsType<ChangeLeftPartWay>(outcome.LeftPartWay).Title);
+        Assert.Equal(outcome.LeftPartWay!.AsSentences, outcome.Message);
         string kept = Assert.Single(KeptOriginalsUnder(Path.Combine(Folder, "courses")));
-        Assert.Contains(Path.GetFileName(kept), outcome.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Path.GetFileName(kept), outcome.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Nothing was changed", outcome.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("couldn’t be read", outcome.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(StartOfYearWording.Done[..StartOfYearWording.Done.IndexOf('{')], outcome.Message, StringComparison.Ordinal);
