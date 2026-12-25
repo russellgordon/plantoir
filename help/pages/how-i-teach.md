@@ -71,4 +71,14 @@ To show students something like it, write a page with another name.
 ## If it does not work
 
 - **The page could not be made.** Plantoir says so and gives the reason.
+- **An assistant says the course could not be backed up, so the page was not changed.** Plantoir saves a copy of the course before an assistant's How I Teach page is saved. This time the copy could not be saved, so the page was not saved either. A page you already had is as it was, and a new one was not made. For a course named ICS3U, the answer is:
+  {{say:course-management#backups.stoppedByTheBackup.wording.title ; CODE = ICS3U ; NOT_DONE = the page was not changed}}
+  Then it says what to do:
+  {{say:course-management#backups.stoppedByTheBackup.wording.anyOther}}
+  Check both, then ask the assistant to save the page again.
+{{windows}}
+- **The same answer says that a file is in use, or says to wait a moment.** Another program had a file of the course open, so the copy could not be saved. The answer then ends with one of these:
+  {{say:course-management#backups.stoppedByTheBackup.wording.closeThatFile}}
+  {{say:course-management#backups.stoppedByTheBackup.wording.waitAMoment}}
+{{/windows}}
 - **Students can see a page you meant to keep to yourself.** Check that it is named exactly How I Teach. Check too that it sits at the top of the course folder, not in a folder inside it.
