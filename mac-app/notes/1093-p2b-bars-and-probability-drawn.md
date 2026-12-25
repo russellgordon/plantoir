@@ -5,6 +5,8 @@
 - **Three looks, in the order of `bars:`:** solid, slanted lines, pale with an outline. The page drew the third in gold. No colour of the site is gold, and on paper a plot has one colour, so it is the pale tint a box plot's box has.
 - **The slanted lines are finished lines,** worked out bar by bar. Rejected: an SVG pattern, which needs an id that two plots on one page would share.
 - **A group of four or more is not drawn** (`NotBuilt`, so `drawingStopped`): a fourth would look like one of the three. Rejected: beginning again with the first look.
+- **A group without a height for each name is not drawn** either: `bars:` with a `file:` hands over such a thing, and it is set aside.
+- **A probability may be typed `1 / 4`,** with spaces round the slash; the Data line shows it as typed.
 - **The heights are numbered by fours too** (0, 4, 8, 12), as the page has them; no other plot is. A probability axis writes 0 and never 0.0.
 - **The key** is above the plot, its small bars drawn by the code that draws the bars. The names of the groups are under the plot, on more lines when long, and nothing is cut off. `axes(plot)` gives None across for a bar chart.
 - Every kind in the contract is drawn now, and a test holds that.

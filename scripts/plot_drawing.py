@@ -457,6 +457,9 @@ def _bar(plot: dict) -> dict:
     in_a_group = 1 if names is None else len(names)
     if in_a_group > len(LOOKS):
         raise plots.NotBuilt(f"{in_a_group} bars in a group, and {len(LOOKS)} can be told apart")
+    for group in groups:
+        if len(group["heights"]) != in_a_group:
+            raise plots.NotBuilt(f"{len(group['heights'])} heights for {in_a_group} bars")
     if drawn["stacked"]:
         up = _Axis([Fraction(0), Fraction(25), Fraction(50), Fraction(75), Fraction(100)], Fraction(25))
         wide = 0.5

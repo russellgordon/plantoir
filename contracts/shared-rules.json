@@ -35677,7 +35677,7 @@
       "rule": "A number is digits, with a decimal point or not, and a minus sign or not (the hyphen or the true minus sign). Nothing else is: no thousands commas, no units, no per cent sign, no fraction except as a probability, and nothing longer than `longest` characters. All arithmetic is exact (fractions, not binary decimals), so 0.3 with an interval of 0.1 falls in the bar that starts at 0.3.",
       "longest": 50,
       "probability": {
-        "rule": "A probability is a number, or a fraction: two whole numbers with a slash between them, such as 4/16.",
+        "rule": "A probability is a number, or a fraction: two whole numbers with a slash between them, such as 4/16, with spaces round the slash or not.",
         "source": "page twenty-two"
       },
       "source": "writer"
@@ -35781,6 +35781,7 @@
       {"name": "stacked that is not yes or no", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car\nstacked: none\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "problem": {"reason": "badValue", "line": 5, "name": "stacked", "value": "none"}},
       {"name": "the page's probability histogram, in fractions", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16", "type": "probability", "settings": {"type": "probability", "xLabel": "Heads in 4 tosses", "yLabel": "Probability"}, "data": {"chances": [["0", "1/16"], ["1", "4/16"], ["2", "6/16"], ["3", "4/16"], ["4", "1/16"]]}, "problem": null},
       {"name": "the same in decimals", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 0.0625\n1: 0.25\n2: 0.375\n3: 0.25\n4: 0.0625", "type": "probability", "settings": {"type": "probability", "xLabel": "Heads in 4 tosses", "yLabel": "Probability"}, "data": {"chances": [["0", "0.0625"], ["1", "0.25"], ["2", "0.375"], ["3", "0.25"], ["4", "0.0625"]]}, "problem": null},
+      {"name": "fractions with spaces round the slash", "source": "writer", "body": "type: probability\n---\n0: 1 / 4\n1: 2/ 4\n2: 1 /4", "type": "probability", "settings": {"type": "probability"}, "data": {"chances": [["0", "1 / 4"], ["1", "2/ 4"], ["2", "1 /4"]]}, "problem": null},
       {"name": "a fraction where there is no probability", "source": "page twenty-two", "body": "type: bar\n---\nBus: 1/2", "problem": {"reason": "notANumber", "line": 3, "value": "1/2"}},
       {"name": "the page's frequency polygon", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: yes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "histogram", "settings": {"type": "histogram", "title": "Getting to school", "xLabel": "Minutes", "yLabel": "Students", "interval": "10", "polygon": "yes"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
       {"name": "a polygon that is not yes or no", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: none\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "problem": {"reason": "badValue", "line": 6, "name": "polygon", "value": "none"}},

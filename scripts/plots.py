@@ -66,7 +66,7 @@ import markdown_code
 LANGUAGE = "plot"
 TRUE_MINUS = "\u2212"
 _NUMBER = re.compile(r"[-\u2212]?([0-9]+(\.[0-9]+)?|\.[0-9]+)")
-_FRACTION = re.compile(r"[0-9]+/[0-9]+")
+_FRACTION = re.compile(r"([0-9]+) */ *([0-9]+)")
 
 # The settings that name a column of a file. Each kind of plot must have those
 # of the first three that are for it (plotFences.settings).
@@ -116,8 +116,9 @@ def number(text: str):
 def probability(text: str):
     """The number `text` is as a probability, where a fraction such as 4/16 is
     one too, or None (plotFences.numbers.probability)."""
-    if len(text) <= rules("numbers", "longest") and _FRACTION.fullmatch(text) is not None:
-        return Fraction(text)
+    parts = _FRACTION.fullmatch(text)
+    if len(text) <= rules("numbers", "longest") and parts is not None:
+        return Fraction(int(parts[1]), int(parts[2]))
     return number(text)
 
 

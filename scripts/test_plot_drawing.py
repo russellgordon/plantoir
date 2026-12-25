@@ -467,8 +467,12 @@ class DescriptionTests(unittest.TestCase):
                 del lacking["drawn"][part]
             with self.subTest(kind), self.assertRaises(KeyError):
                 plot_drawing.job(lacking, 1)
-        with self.assertRaises(plots.NotBuilt):
-            plot_drawing.describe({"type": "pie"})
+        # Two names, and one height in each group.
+        short = worked_out(PAGE["bar"])
+        short["drawn"]["names"] = ["Bus", "Walk"]
+        for plot in (short, {"type": "pie"}):
+            with self.subTest(plot["type"]), self.assertRaises(plots.NotBuilt):
+                plot_drawing.describe(plot)
         for kind, body in PAGE.items():
             self.assertEqual(plot_drawing.job(worked_out(body), 4)["id"], 4, kind)
 

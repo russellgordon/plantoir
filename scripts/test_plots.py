@@ -327,6 +327,14 @@ class ReadingABlock(PlotsTestCase):
         self.problem("type: normal\nmean: 1/2\nstandard deviation: 1",
                      {"reason": "badValue", "line": 2, "name": "mean", "value": "1/2"})
 
+    def test_a_fraction_may_have_spaces_round_its_slash(self):
+        for text in ("1/4", "1 / 4", "1/ 4", "1 /4", "1  /  4"):
+            with self.subTest(text=text):
+                answer = plots.work_out(f"type: probability\n---\n0: {text}", "Lesson.md", "/nowhere")
+                self.assertEqual((answer["state"], answer["drawn"]["bars"][0]["height"]), ("plot", 0.25))
+                self.assertEqual(answer["data"], {"chances": [["0", text]]}, "as typed")
+        self.problem("type: probability\n---\n0: 1 4", {"reason": "notANumber", "line": 3, "value": "1 4"})
+
     def test_a_probability_histogram_is_never_from_a_file(self):
         """It is not asked for a column it could not use."""
         self.problem("type: probability\nfile: a.csv", {"reason": "settingNotForThisKind", "line": 2, "name": "file"})
