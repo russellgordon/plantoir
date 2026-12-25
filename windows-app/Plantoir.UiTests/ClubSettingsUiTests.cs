@@ -87,6 +87,10 @@ public class ClubSettingsUiTests
         app.SelectCourse(CourseFixtures.NeverAsked);
         app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
         app.Find("renameUnitWordField", "the new word").AsTextBox().Text = "Chapter";
+        // Narrator reads the row as its label and its value, in the word typed (ruling 225.1).
+        AutomationElement names = app.Find("renameUnitWordRow1", "the row of names");
+        Assert.True(Retry.WhileFalse(() => names.Name.Contains(", “") && names.Name.Contains("“Chapter 1, Day 1”"), TimeSpan.FromSeconds(10)).Result,
+                    $"the row does not follow the box: {names.Name}");
         var rename = app.Find("PrimaryButton", "the sheet's Rename");
         Assert.True(Retry.WhileFalse(() => rename.IsEnabled, TimeSpan.FromSeconds(10)).Result, "Rename never became available");
         rename.AsButton().Invoke();

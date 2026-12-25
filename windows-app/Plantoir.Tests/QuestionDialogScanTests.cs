@@ -398,6 +398,35 @@ public class QuestionDialogScanTests
     }
 
     /// <summary>
+    /// The Rename dialog for the word for a unit says its facts in rows that
+    /// follow the box, and in no paragraph (ruling 225.1): the only line of
+    /// its own is an interrupted rename's, and what is typed changes the rows
+    /// where they stand.
+    /// </summary>
+    [Fact]
+    public void TheRenameDialogForTheWordForAUnitSaysItsFactsInRows()
+    {
+        string rename = Drawn("Views/CourseSettingsView.xaml.cs", "private async Task OpenRenameUnitWordDialog()").Replace("\r\n", "\n");
+        int made = rename.IndexOf("var body = new StackPanel", StringComparison.Ordinal);
+        int shown = rename.IndexOf("var dialog = new ContentDialog", StringComparison.Ordinal);
+        Assert.True(made >= 0 && shown > made, "the dialog is not made as it was");
+        string body = rename[made..shown];
+        Assert.Single(Regex.Matches(body, "new TextBlock"));
+        Assert.Contains("UnitWordRenameWording.InterruptedRename(", body);
+        Assert.Matches(@"body\.Children\.Add\(entry\);\s*body\.Children\.Add\(planRows\);\s*body\.Children\.Add\(problem\);", body);
+        Assert.Contains("FactsQuestionDialog.SayAgain(planRows, UnitWordRenameWording.Rows(survey, oldWord, field.Text));", Between(rename, "void Recheck()", "field.TextChanged += (_, _) => Recheck();"));
+    }
+
+    private static string Between(string source, string start, string end)
+    {
+        int from = source.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(from >= 0, $"not found: {start}");
+        int to = source.IndexOf(end, from, StringComparison.Ordinal);
+        Assert.True(to >= 0, $"not found after it: {end}");
+        return source[from..to];
+    }
+
+    /// <summary>
     /// The word for a unit that a full disk or a page in use stopped (#1182):
     /// the message, and the Rename dialog after Cancel, each wait their turn
     /// for the window's one place, so neither is refused and lost; the dialog

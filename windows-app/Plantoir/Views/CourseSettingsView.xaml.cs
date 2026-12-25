@@ -832,9 +832,9 @@ public sealed partial class CourseSettingsView : UserControl
     }
 
     /// <summary>
-    /// The sheet: the wizard's own question, the explanation, the "prose is
-    /// left alone" line, the plan (pages, sections, links — surveyed once,
-    /// OFF the UI thread, when the sheet opens), and a live refusal. Rename
+    /// The sheet: the wizard's own question with a live refusal, and the plan
+    /// as rows that follow the word typed, in no paragraph (ruling 225.1; the
+    /// pages and links are counted once, OFF the UI thread, first). Rename
     /// runs the whole rename off the UI thread and the sheet cannot be
     /// dismissed while it runs. The mac's UnitWordRenameSheet.
     /// </summary>
@@ -842,17 +842,12 @@ public sealed partial class CourseSettingsView : UserControl
     {
         string oldWord = Config.UnitWord;
         var facts = UnitWordRenamer.Facts(_course);
-        string? interruptedTarget = null;
-        UnitWordSurvey? survey = null;
-        await Task.Run(() =>
-        {
-            interruptedTarget = UnitWordRenamer.InterruptedRenameTarget(facts);
-            survey = UnitWordRenamer.Survey(facts);
-        });
+        (string? interruptedTarget, UnitWordSurvey survey) = await Task.Run(() =>
+            (UnitWordRenamer.InterruptedRenameTarget(facts), UnitWordRenamer.Survey(facts)));
 
         var field = new TextBox { Text = interruptedTarget ?? oldWord, Header = UnitWordRenameWording.FieldLabel };
         AutomationProperties.SetAutomationId(field, "renameUnitWordField");
-        var planText = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
+        Border planRows = FactsQuestionDialog.TheFacts(UnitWordRenameWording.Rows(survey, oldWord, field.Text), "renameUnitWord");
         var entry = new RefusedEntry(field, "renameUnitWordProblem");
         // What no other word would put right marks no box (#1154).
         var problem = new TextBlock
@@ -867,9 +862,7 @@ public sealed partial class CourseSettingsView : UserControl
         if (interruptedTarget is not null)
             body.Children.Add(new TextBlock { Text = UnitWordRenameWording.InterruptedRename(oldWord, interruptedTarget), TextWrapping = TextWrapping.Wrap });
         body.Children.Add(entry);
-        body.Children.Add(new TextBlock { Text = UnitWordRenameWording.Explanation, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
-        body.Children.Add(new TextBlock { Text = UnitWordRenameWording.ProseIsLeftAlone, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
-        body.Children.Add(planText);
+        body.Children.Add(planRows);
         body.Children.Add(problem);
 
         var dialog = new ContentDialog
@@ -888,10 +881,7 @@ public sealed partial class CourseSettingsView : UserControl
 
         void Recheck()
         {
-            string typed = field.Text.Trim();
-            planText.Text = survey is null ? UnitWordRenameWording.LookingOver
-                : UnitWordRenameWording.Pages(survey.Pages, survey.Sections, _course.Code, oldWord, typed.Length == 0 ? oldWord : typed)
-                  + " " + UnitWordRenameWording.Links(survey.Links);
+            FactsQuestionDialog.SayAgain(planRows, UnitWordRenameWording.Rows(survey, oldWord, field.Text));
             string? why = UnitWordRenamer.Problem(oldWord, field.Text, interruptedTarget);
             entry.Show(why);
             problem.Visibility = Visibility.Collapsed;

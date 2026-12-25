@@ -121,11 +121,10 @@ public static class FactsQuestionDialog
 
             var value = new TextBlock
             {
-                Text = row.Value,
                 FontSize = FactSize,
                 TextWrapping = TextWrapping.Wrap,
             };
-            AutomationProperties.SetName(value, row.Spoken);
+            SayTheValue(value, row);
             AutomationProperties.SetAutomationId(value, $"{identifier}Row{index}");
             Grid.SetRow(value, index);
             Grid.SetColumn(value, 1);
@@ -134,6 +133,26 @@ public static class FactsQuestionDialog
         var block = (Border)XamlReader.Load(TintedBlock);
         block.Child = table;
         return block;
+    }
+
+    /// <summary>
+    /// The same facts with new values, where they stand: for a dialog whose
+    /// facts follow what is typed. <paramref name="facts"/> is what
+    /// <see cref="TheFacts"/> made, and <paramref name="rows"/> are its rows,
+    /// as many and in the same order.
+    /// </summary>
+    internal static void SayAgain(Border facts, IReadOnlyList<FactsQuestionRow> rows)
+    {
+        foreach (TextBlock value in ((Grid)facts.Child).Children.OfType<TextBlock>().Where(words => Grid.GetColumn(words) == 1))
+            SayTheValue(value, rows[Grid.GetRow(value)]);
+    }
+
+    /// <summary>A row's value, and what Narrator reads for the row.</summary>
+    private static void SayTheValue(TextBlock value, FactsQuestionRow row)
+    {
+        if (value.Text == row.Value) return;
+        value.Text = row.Value;
+        AutomationProperties.SetName(value, row.Spoken);
     }
 
     private const double FactSize = 13;
