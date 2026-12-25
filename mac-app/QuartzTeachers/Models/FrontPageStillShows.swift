@@ -120,7 +120,7 @@ nonisolated struct FrontPageStillShows: Equatable, Sendable {
     static func from(
         _ following: SectionIndexPointer.Following, change: Change, course: Course, sectionNumber: Int
     ) -> FrontPageStillShows? {
-        guard case .refused(let problem, let shown) = following, let shown, shown.isEmpty else {
+        guard case .refused(let problem, let shown) = following, let shown else {
             return nil
         }
         return FrontPageStillShows(

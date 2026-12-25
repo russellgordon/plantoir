@@ -432,7 +432,7 @@ enum SectionIndexPointer {
     /// The class the front page shows when it should show a newer one, or
     /// nil. Nothing is written.
     static func classShownInstead(forSection sectionNumber: Int, in course: Course) -> String? {
-        return nil
+        return whatIsDue(forSection: sectionNumber, in: course)?.anotherClassShown
     }
 
     /// Nil when the front page is as it should be, or shows no class at all.
