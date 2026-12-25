@@ -84,10 +84,12 @@ public sealed class UndoRolloverStepTests : IDisposable
     }
 
     private AssistWorkspace Workspace(AssistSurface surface = AssistSurface.LocalWindow, UndoSeams? seams = null,
-                                      long? pid = null, UndoHistory? history = null, IUndoExternalPlaces? places = null) =>
+                                      long? pid = null, UndoHistory? history = null, IUndoExternalPlaces? places = null,
+                                      SavePatience? patience = null) =>
         new(Folder, new FakeLauncher(), undo: history)
         {
             Surface = surface,
+            Patience = patience ?? SavePatience.AFewSeconds,
             UndoList = new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock),
             UndoDoorOfATest = _scribe.Door(seams, pid, places: places),
             MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0),
@@ -999,7 +1001,9 @@ public sealed class UndoRolloverStepTests : IDisposable
     /// The dates already right and the step left PART WAY: said with
     /// <c>wording.publishStoppedPartWay</c> and the mac's own literal for it
     /// (<c>AssistToolRunner.swift</c> 5351), never as the tool's general
-    /// failure. MUST FAIL with the part-way exception left for no one to say.
+    /// failure. The file stays in use: one that can be put back a moment later
+    /// is, with nothing said (<c>whenPuttingBackFails</c>, #1068). MUST FAIL
+    /// with the part-way exception left for no one to say.
     /// </summary>
     [Fact]
     public void ADatesAlreadyRightStepLeftPartWayIsSaidAsPartWay()
@@ -1011,9 +1015,9 @@ public sealed class UndoRolloverStepTests : IDisposable
         LastYearsLeftovers();
         string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
         Scheduler.RefusesToDelete.Add(kept);
-        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
 
-        string said = RollOver(Workspace(seams: seams, places: TaskSchedulerPlaces), website: "new");
+        string said = RollOver(Workspace(seams: inUse.Seams, places: TaskSchedulerPlaces, patience: EverythingStaysInUse.Brief), website: "new");
 
         Assert.Contains(AssistWording.PublishStoppedPartWay("the section's record and website", ""), said);
         Assert.DoesNotContain("Nothing was changed", said);
@@ -1197,17 +1201,23 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.True(File.Exists(Netlify));
     }
 
-    /// <summary>The mac's testAStepLeftPartWayIsNeverTriedAgainAndIsSaidAsPartWay; MUST FAIL with the step retried.</summary>
+    /// <summary>
+    /// The mac's testAStepLeftPartWayIsNeverTriedAgainAndIsSaidAsPartWay; MUST
+    /// FAIL with the step retried. The page stays in use: one that can be put
+    /// back a moment later is, and the step is then a refused one, made again
+    /// without the schedule (<c>whenPuttingBackFails</c>, #1068).
+    /// </summary>
     [Fact]
     public void AStepLeftPartWayIsNeverTriedAgainAndIsSaidAsPartWay()
     {
         LastYearsRecords();
         string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
         Scheduler.RefusesToDelete.Add(kept);
-        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
 
-        string said = RollOver(Workspace(seams: seams, places: TaskSchedulerPlaces), website: "new");
+        string said = RollOver(Workspace(seams: inUse.Seams, places: TaskSchedulerPlaces, patience: EverythingStaysInUse.Brief), website: "new");
 
+        Assert.Contains(AssistWording.PublishStoppedPartWay(AssistWording.PartWay(PartWayWhat.TheSectionsClassDates, ClassNoun.Class), ""), said);
         Assert.DoesNotContain("Nothing was changed", said);
         Assert.Single(Steps());
     }
