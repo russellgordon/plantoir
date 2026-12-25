@@ -220,10 +220,14 @@ final class TipsContractTests: XCTestCase {
             let suite: String = freshSuite()
             let defaults: UserDefaults = PlantoirDefaults.defaults(for: .suite(name: suite))
             defaults.set("1.9.3", forKey: TipsModel.firstReleaseKey)
-            write(
-                tipsAreOn: try XCTUnwrap(before["tipsAreOn"] as? Bool), seen: try XCTUnwrap(before["seen"] as? [String]),
-                hours: before["hoursSinceLastTip"] as? Int, into: defaults
-            )
+            let tipsAreOnBefore: Bool = try XCTUnwrap(before["tipsAreOn"] as? Bool)
+            let seenBefore: [String] = try XCTUnwrap(before["seen"] as? [String])
+            let hoursBefore: Int? = before["hoursSinceLastTip"] as? Int
+            // Only a tip that is showing can be closed, so that case reaches
+            // its `before` by showing the tip, not by writing it in the store.
+            if action["closed"] == nil {
+                write(tipsAreOn: tipsAreOnBefore, seen: seenBefore, hours: hoursBefore, into: defaults)
+            }
             let model: TipsModel = TipsModel(store: .suite(name: suite), runningRelease: "2.0.0", heldForThisRun: false)
             var runningAfterwards: String = "2.0.0"
             XCTAssertEqual(action.count, 1, name)
@@ -233,8 +237,17 @@ final class TipsContractTests: XCTestCase {
                     model.showWhatIsDue(placesReady: [tips[0]], now: now)
                     XCTAssertEqual(model.showing, tips, name)
                 } else if let closed = action["closed"] as? [String] {
-                    for tip in try TipsContractTests.tips(closed) {
+                    let tips: [PlantoirTip] = try TipsContractTests.tips(closed)
+                    let shownAt: Date = now.addingTimeInterval(-3600 * Double(try XCTUnwrap(hoursBefore, name)))
+                    model.showWhatIsDue(placesReady: [tips[0]], now: shownAt)
+                    let factsBefore: TipRules.Facts = model.facts(placesReady: [], now: now)
+                    XCTAssertEqual(factsBefore.tipsAreOn, tipsAreOnBefore, name)
+                    XCTAssertEqual(factsBefore.seen, seenBefore, name)
+                    XCTAssertEqual(factsBefore.hoursSinceLastTip, hoursBefore, name)
+                    for tip in tips {
+                        XCTAssertTrue(model.showing.contains(tip), "\(name): \(tip) is showing")
                         model.close(tip, withItsButton: false)
+                        XCTAssertFalse(model.showing.contains(tip), "\(name): \(tip) has gone")
                     }
                 } else if action["turnedOff"] as? Bool == true {
                     model.turnOff()
@@ -323,6 +336,8 @@ final class TipsContractTests: XCTestCase {
         XCTAssertNotNil(block["owed"], "whether a feature already used still gets its tip: TipRules has no fact for it")
         let settingsSwitch: [String: Any] = try XCTUnwrap(block["settingsSwitch"] as? [String: Any])
         XCTAssertNotNil(settingsSwitch["owed"], "the switch's words and pane, and turning it on: TipsModel has only turnOff()")
+        // `owed` holds three questions, so a part answered shows as a new key.
+        XCTAssertEqual(Set(settingsSwitch.keys), ["rule", "owed"], "part of the switch's question has been answered")
         var tipsWithNoPlace: [String] = []
         for tip in try TipsContractTests.list("tips") {
             if tip["placeOwed"] != nil {
