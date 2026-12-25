@@ -20,6 +20,7 @@ import base64
 import json
 import math
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -54,8 +55,8 @@ def setting(name):
 
 
 # Every place in plotFences that waits for the owner, and for which line of
-# `owed`. Held here by PLACE. None since his rulings of 2026-12-25.
-WAITING = {}
+# `owed`. Held here by PLACE.
+WAITING = {"errors.reasons.settingMissing.words.6": "noFileLine"}
 
 
 def kinds_in(shared: dict) -> dict:
@@ -71,7 +72,7 @@ def without_words(shared: dict) -> list:
     errors = shared["plotFences"]["errors"]
     found = []
     for reason in errors["reasons"]:
-        if not reason["words"] or not all(one["words"].strip() for one in reason["words"]):
+        if not reason["words"] or not all((one["words"] or "").strip() for one in reason["words"]):
             found.append(reason["reason"])
     if not (errors["whatStudentsSee"]["words"] or "").strip():
         found.append("whatStudentsSee")
@@ -180,7 +181,7 @@ class TheRules:
                 shown = dict(facts)
                 if reason["reason"] == "tooManyParts":
                     shown["value"] = f"{int(facts['value']):,}"
-                return one["words"].format(**shown)
+                return one["words"] and one["words"].format(**shown)
         return None
 
     @staticmethod
@@ -214,7 +215,7 @@ class PlotContractTests(unittest.TestCase):
             return
         try:
             check()
-        except (AssertionError, plots.NotBuilt, KeyError, TypeError, ValueError, AttributeError):
+        except (AssertionError, plots.NotBuilt, ImportError, KeyError, TypeError, ValueError, AttributeError):
             return
         self.fail(f"“{case['name']}” is met now: take its `owed` mark off the contract")
 
@@ -298,6 +299,8 @@ class PlotContractTests(unittest.TestCase):
         numbers = set()
         for reason in rules("errors", "reasons"):
             for one in reason["words"]:
+                if "awaits" in one:
+                    continue
                 with self.subTest(message=one["message"], says=one["says"]):
                     numbers.add(one["message"])
                     self.assertEqual(TheRules.sentence(reason, one["given"]), one["says"])
@@ -309,7 +312,7 @@ class PlotContractTests(unittest.TestCase):
         for item in rules("settings"):
             if item["value"] not in ("text", "names with commas between them"):
                 self.assertIsNotNone(TheRules.sentence(reasons["badValue"], {"name": item["name"], "value": "x"}), item["name"])
-        for name in ("type", "file", "column", "xColumn", "yColumn", "mean", "standard deviation"):
+        for name in ("type", "column", "xColumn", "yColumn", "mean", "standard deviation"):
             self.assertIn(f"no {name}: line", TheRules.sentence(reasons["settingMissing"], {"name": name}))
         self.assertEqual(set(rules("errors", "kindNames")), {kind["type"] for kind in rules("kinds")})
 
@@ -317,6 +320,38 @@ class PlotContractTests(unittest.TestCase):
         for case in rules("description", "cases"):
             for word in ("median", "quartile", "outlier", "deviation", "slope"):
                 self.assertNotIn(word, case["says"].lower(), case["name"])
+
+    def test_the_problems_row_says_every_message(self):
+        """The mark `messages`: plot_words.py gives every sentence, or it stays."""
+        def check():
+            import plot_words
+            for reason in rules("errors", "reasons"):
+                for one in reason["words"]:
+                    if "awaits" not in one:
+                        self.assertEqual(plot_words.words_for(reason["reason"], one["given"]), one["says"])
+        self.met(dict(rules("errors", "saying"), name="errors.saying"), check)
+
+    def test_a_screen_reader_is_given_every_description(self):
+        """The mark `descriptionWords`: every case, or it stays."""
+        def check():
+            import plot_words
+            for case in rules("description", "cases"):
+                worked = plots.work_out(case["body"], "Lesson.md", "/nowhere")
+                self.assertEqual(plot_words.description(worked, plot_drawing.axes(worked)), case["says"], case["name"])
+        self.met(dict(rules("description"), name="description"), check)
+
+    def test_nothing_of_the_data_line_is_on_paper(self):
+        """The mark `dataOnPaper`, as the style says it. That a handout with an
+        open line prints is seen on a built page (the browser checks)."""
+        style = Path(__file__).resolve().parent.parent / "support/quartz/components/styles/figures.scss"
+        if not style.is_file():
+            self.skipTest("the site's styles are not beside the scripts here")
+        text = re.sub(r"//[^\n]*|/\*.*?\*/", "", style.read_text(encoding="utf-8"), flags=re.DOTALL)
+        gone = []
+        for selectors in re.findall(r"([^{};]+)\{\s*display:\s*none[^{}]*\}", text.partition("@media print")[2]):
+            gone.extend(one.split(">")[-1].split()[-1] for one in selectors.split(","))
+        self.met(dict(rules("dataLine", "onPaper"), name="dataLine.onPaper"),
+                 lambda: self.assertIn(".pl-statplot-data", gone))
 
     def test_the_lettering_is_the_size_he_chose(self):
         self.met(dict(rules("look", "lettering"), name="look.lettering"),
@@ -401,7 +436,6 @@ class PlotContractTests(unittest.TestCase):
         shared = json.loads((contracts.contracts_dir() / "shared-rules.json").read_text(encoding="utf-8"))
         errors = shared["plotFences"]["errors"]
         kinds = kinds_in(shared)
-        self.assertEqual(without_words(shared), [])
         for reason in errors["reasons"]:
             reason["words"] = [{"words": "words"}]
         errors["whatStudentsSee"]["words"] = "words"
