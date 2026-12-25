@@ -332,7 +332,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     /// </summary>
     [Theory]
     [InlineData("MainWindow.Menus.cs", "if (item is { } needs && SubjectMenuRules.AsksForTheFolder(needs))")]
-    [InlineData("MainWindow.EditMenu.cs", "while (!IsClosed && box is null && !choice.MovedTheStep && !choice.ChoseCancel)")]
+    [InlineData("MainWindow.EditMenu.cs", "while (!IsClosed && box is null && item.IsEnabled && !choice.MovedTheStep && !choice.ChoseCancel)")]
     [InlineData("MainWindow.xaml.cs", "button.Click += (_, _) => WhenTheFolderIsThere(action);")]
     [InlineData("Views/SidebarPane.Menus.cs", "_window.WhenTheFolderIsThere(action);")]
     [InlineData("Views/SidebarPane.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard());")]
@@ -370,6 +370,27 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         string ready = App("Views", "StartOfYearDialog.cs");
         int asked = ready.IndexOf("if (await askForTheFolder() == WhereTheFolderIs.Away) return null;", StringComparison.Ordinal);
         Assert.InRange(asked, 1, ready.IndexOf("new AssistWorkspace(", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The folder is asked for again at the last button of Get Ready and of
+    /// Pages Hidden from Students (<c>whenItGoesBetween</c>; the Windows
+    /// review's W2): before the copy, or a moved folder reads as a backup that
+    /// could not be saved. Said in the dialog that is up.
+    /// </summary>
+    [Theory]
+    [InlineData("StartOfYearDialog.cs", "dialog.PrimaryButtonClick +=", "away = await FolderThatIsAway.LookAsync(folder);",
+                "Task.Run(() => GoAndSayWhereItStopped(", "if (away is not null) ShowThatTheFolderIsAway(dialog, away);")]
+    [InlineData("LinksChecklistDialog.cs", "ui._dialog.PrimaryButtonClick +=", "away = await FolderThatIsAway.LookAsync(workspacePath);",
+                "if (away is null) (said, stopped, notBackedUp) = await PressPublish(", "ui.ShowThatTheFolderIsAway(away);")]
+    public void TheLastButtonAsksBeforeTheCopy(string file, string press, string asks, string copies, string says)
+    {
+        string dialog = App("Views", file);
+        dialog = dialog[dialog.IndexOf(press, StringComparison.Ordinal)..];
+        int asked = dialog.IndexOf(asks, StringComparison.Ordinal);
+        int copied = dialog.IndexOf(copies, StringComparison.Ordinal);
+        int said = dialog.IndexOf(says, StringComparison.Ordinal);
+        Assert.True(asked > 0 && copied > asked && said > copied, $"asked {asked}, copied {copied}, said {said}");
     }
 
     /// <summary>A Dismiss that could not be kept, and a Review… of a folder that has gone, leave the hidden pages' line where it is.</summary>

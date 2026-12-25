@@ -106,6 +106,8 @@ public static class StartOfYearDialog
         BackupStopped? backupStopped = null;
         // A page that could not be saved, held like the backup's: still said when Try Again cannot read the course.
         SaveThatStopped? notSaved = null;
+        // The working folder went while the sheet was up (#1068, ruling 225.5): said in it, and Try Again is Go again.
+        FolderThatIsAway? away = null;
         dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
         void SayWhatIsLeft(ChangeLeftPartWay change)
         {
@@ -198,12 +200,16 @@ public static class StartOfYearDialog
             IDisposable goingMark = StartOfYearGoing.Begin();
             try
             {
+                // Before the copy, which can only say that it could not be saved. The
+                // disk may take a while to answer, so the wheel is already up.
+                away = await FolderThatIsAway.LookAsync(folder);
                 bool? changed = false;
-                if (copyForTryAgain is not null || backupStopped is not null)
+                if (away is not null) changed = null;
+                else if (copyForTryAgain is not null || backupStopped is not null)
                     changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));
                 changedSinceShown = changed == true;
                 if (changedSinceShown) return;   // closed in the finally, and shown again below
-                // Null: the working folder is still away, so what stopped it before is said again.
+                // Null: the working folder is away.
                 if (changed is not null)
                 {
                     (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy) gone =
@@ -224,7 +230,8 @@ public static class StartOfYearDialog
                 else SayWhatIsLeft(left);
                 if (changedSinceShown) dialog.Hide();
             }
-            if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
+            if (away is not null) ShowThatTheFolderIsAway(dialog, away);
+            else if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
             else if (backupStopped is not null) ShowThatTheBackupStopped(dialog, backupStopped);
             else if (left is null) dialog.Hide();
         };
@@ -302,6 +309,22 @@ public static class StartOfYearDialog
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// The working folder is away (#1068, ruling 225.5), said in the Go dialog
+    /// itself: Try Again is the default and does Go again; Cancel, or OK for a
+    /// folder that was moved, closes.
+    /// </summary>
+    private static void ShowThatTheFolderIsAway(ContentDialog dialog, FolderThatIsAway away)
+    {
+        away.NoteThatItWasSaid();
+        dialog.Content = FolderAwayDialog.Body(away);
+        // The Go page had no default (Q-B on #975); this message has one.
+        dialog.PrimaryButtonStyle = null;
+        dialog.DefaultButton = ContentDialogButton.Primary;
+        FolderAwayDialog.SetTheButtons(dialog, away);
+        if (DialogButtons.TemplatePart(dialog, away.OffersTryAgain ? "PrimaryButton" : "CloseButton") is Control first) first.Focus(FocusState.Programmatic);
     }
 
     /// <summary>

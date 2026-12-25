@@ -714,7 +714,7 @@ public sealed class SaveThatStoppedTests : IDisposable
     [Theory]
     [InlineData("SectionVerbDialog.cs", "else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);")]
     [InlineData("LinksChecklistDialog.cs", "ui.ShowThatTheSaveStopped(stopped);")]
-    [InlineData("StartOfYearDialog.cs", "if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);")]
+    [InlineData("StartOfYearDialog.cs", "else if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);")]
     public void EachSheetOffersTryAgain(string file, string shows)
     {
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file));

@@ -477,6 +477,8 @@ public class QuestionDialogScanTests
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(_dialog, away);")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheFolderIsAway(", "FolderAwayDialog.SetTheButtons(dialog, away);")]
     [InlineData("Views/FolderAwayDialog.cs", "internal static StackPanel Body(", "Text = away.Paragraphs[index]")]
     [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowWhatAnotherProgramChanged(", "AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);")]

@@ -351,7 +351,7 @@ public sealed partial class MainWindow
             choice = await _editUndo.Choose(backward, item, box);
             // Nothing moved: said when that is because the folder is away (#1068, ruling
             // 225.5). Asked after, since a step in Settings needs no folder.
-            while (!IsClosed && box is null && !choice.MovedTheStep && !choice.ChoseCancel)
+            while (!IsClosed && box is null && item.IsEnabled && !choice.MovedTheStep && !choice.ChoseCancel)
             {
                 WhereTheFolderIs asked = await AskForTheFolderAsync();
                 if (asked == WhereTheFolderIs.Here) break;
