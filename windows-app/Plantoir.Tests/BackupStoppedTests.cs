@@ -63,6 +63,7 @@ public sealed class BackupStoppedTests : IDisposable
 
     public void Dispose()
     {
+        CourseArchiver.StoreForTesting.Value = null;
         CourseActivity.Reset();
         try { Directory.Delete(_folder, recursive: true); } catch { }
     }
@@ -240,6 +241,85 @@ public sealed class BackupStoppedTests : IDisposable
                 return () => Task.Run(() => workspace.ApplyMenuDuplicate(request));
         }
     }
+
+    // ---- Functions: the three places of rulings 222.2 and 223.1 ---------------------------
+
+    /// <summary>
+    /// Every one of the contract's <c>places</c>, its copy refused by the
+    /// store: the ruled title and sentence, and not one file changed. MUST
+    /// FAIL with any place's old sentence back.
+    /// </summary>
+    [Fact]
+    public void EachPlaceSaysTheRuledMessage()
+    {
+        JsonArray places = Rule["places"]!.AsArray();
+        Assert.True(places.Count >= 3, $"Only {places.Count} places");
+        foreach (JsonNode? each in places)
+        {
+            string place = each!["place"]!.ToString();
+            var workspace = new AssistWorkspace(_folder, new FakeLauncher(), undo: new UndoHistory())
+            {
+                Surface = place == "rollOverFromTheMenu" ? AssistSurface.Menu : AssistSurface.LocalWindow,
+            };
+            StartOfYearProposal ready = workspace.PlanStartOfYear(Code, 1);
+            var row = new LinksChecklistRow("section1/All Classes/Unit 1, Day 2", "class", true, [], "Unit 1, Day 2", "2026-09-08", null, null);
+            LinksChecklistSheet links = workspace.OpenLinksChecklist(new LinksChecklistOffer(Code, 1, "build-1", [row]));
+            var before = SectionSwapFixture.Snapshot(CourseFolder);
+            CourseArchiver.StoreForTesting.Value = _ => throw new IOException(SystemMessage);
+
+            BackupStopped? said = place switch
+            {
+                "rollOverFromTheMenu" => Assert.Throws<AssistRefusal>(() => workspace.BackUpBeforeARolloverFromTheMenu(Code, 1)).BackupStopped,
+                "getReadyForTheStartOfTheYear" => workspace.PrepareForStartOfYear(Code, 1, ready.Code, StartOfYearAskedFrom.TheApp,
+                                                                                  new BackupOccasion.BeforeAnAction()).BackupStopped,
+                "linksToHiddenPages" => Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(links)).BackupStopped,
+                _ => throw new Xunit.Sdk.XunitException($"no such place here: {place}"),
+            };
+            CourseArchiver.StoreForTesting.Value = null;
+
+            Assert.True(said is not null, $"{place}: not the ruled message");
+            string ending = Wording["notDone"]![each["notDone"]!.ToString()]!.ToString();
+            Assert.Equal(Wording["title"]!.ToString().Replace("{CODE}", Code).Replace("{NOT_DONE}", ending), said.Title);
+            Assert.Equal(Wording["anyOther"]!.ToString(), said.Sentence);
+            Assert.Empty(said.Rows);
+            NothingOfWindows(said.AsText);
+            Assert.Equal(before, SectionSwapFixture.Snapshot(CourseFolder));
+        }
+    }
+
+    /// <summary>
+    /// Get Ready and the links checklist say it in the sheet that is up, with
+    /// Try Again and Cancel, so no second dialog is asked for; the ticks are
+    /// kept behind it; and a list shown again because the section changed
+    /// waits its turn. Read from source: the app cannot be loaded here.
+    /// </summary>
+    [Fact]
+    public void TheTwoSheetsSayItThemselvesWithTryAgain()
+    {
+        string links = View("LinksChecklistDialog.cs"), ready = View("StartOfYearDialog.cs");
+        Assert.Contains("ui.ShowThatTheBackupStopped(notBackedUp);", links);
+        Assert.Contains("else if (backupStopped is not null) ShowThatTheBackupStopped(dialog, backupStopped);", ready);
+        foreach (string dialog in new[] { links, ready })
+        {
+            int start = dialog.IndexOf("void ShowThatTheBackupStopped(", StringComparison.Ordinal);
+            Assert.True(start >= 0, "the sheet does not say that the backup stopped");
+            string drawn = dialog[start..dialog.IndexOf("\n    }", start, StringComparison.Ordinal)];
+            Assert.Contains("FactsQuestionDialog.Body(stopped.AsQuestion, ", drawn);
+            Assert.Contains("PrimaryButtonText = BackupStopped.TryAgainButton;", drawn);
+            Assert.Contains("CloseButtonText = BackupStopped.CancelButton;", drawn);
+            Assert.DoesNotContain("ShowAsync", drawn);
+            if (dialog == links) Assert.Contains("_beforeItStopped ??= (_dialog.Title, _dialog.Content);", drawn);
+        }
+        // A section changed before Try Again shows its list as it stands now, at its turn.
+        Assert.Contains("if (copyForTryAgain is not null || backupStopped is not null)", ready);
+        Assert.Contains("OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile,", ready);
+        Assert.Contains("showInTurn: ShowWhenTheSlotIsFree);", View("SidebarPane.xaml.cs"));
+        // Roll Over's Try Again looks at the website and its domains again, as its own stop does.
+        Assert.Contains("if (_rollOver is not null && _planCall is not null) await TryAgain(_planCall);", View("SectionVerbDialog.cs"));
+    }
+
+    private static string View(string file) =>
+        File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file)).Replace("\r\n", "\n");
 
     // ---- Functions: from the menu's server to the window ---------------------------------
 

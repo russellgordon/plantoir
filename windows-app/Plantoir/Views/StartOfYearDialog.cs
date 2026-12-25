@@ -19,15 +19,17 @@ namespace Plantoir.Views;
 /// draft with its reason, what stays, the links that will lead to hidden pages
 /// and the warnings — all of it <see cref="StartOfYearWording.Describe"/>, the
 /// same words an outside assistant is shown. Go re-plans with the code the
-/// sheet was made from, takes the teacher's own backup, and refuses if it
-/// cannot. Nothing reaches students until a deploy.
+/// sheet was made from, takes the teacher's own backup, and changes nothing
+/// if it cannot, saying so in the sheet with Try Again. Nothing reaches students until a deploy.
 /// </summary>
 public static class StartOfYearDialog
 {
+    /// <param name="showInTurn">Shows the list again after Try Again found the section changed: it waits its turn, so it is never lost to another dialog. Null: <paramref name="show"/>.</param>
     public static async Task<string?> OfferAsync(string folder, Course course, int section,
                                                  Func<ContentDialog, Task<ContentDialogResult?>> show,
                                                  Func<bool> folderMovedMeanwhile,
-                                                 string? notice = null)
+                                                 string? notice = null,
+                                                 Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null)
     {
         var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
         {
@@ -86,6 +88,10 @@ public static class StartOfYearDialog
         // was read, when the list as it stands now is shown in place of this one.
         string? copyForTryAgain = null;
         bool changedSinceShown = false;
+        // The copy itself could not be saved (ruling 222.2): Try Again has none to use, so Go saves it afresh.
+        BackupStopped? backupStopped = null;
+        // A page that could not be saved, held like the backup's: still said when Try Again cannot read the course.
+        SaveThatStopped? notSaved = null;
         dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
         void SayWhatIsLeft(ChangeLeftPartWay change)
         {
@@ -120,6 +126,7 @@ public static class StartOfYearDialog
             if (now is { WasPutBackElsewhere: true })
             {
                 left = null;
+                notSaved = now.NotMade;
                 ShowThatTheSaveStopped(dialog, now.NotMade);
             }
             else if (now is null)
@@ -158,22 +165,28 @@ public static class StartOfYearDialog
             CancelIsEnabled(dialog, false);
             dialog.Title = ownTitle;   // Try Again after a page could not be saved (#1068)
             ShowThatGoIsWorking(dialog);
-            SaveThatStopped? notSaved = null;
             // The last window's close waits for this mark to end (#912 C),
             // as it waits for a Rename folder's swap: it covers exactly
             // the time goIsRunning is true.
             IDisposable goingMark = StartOfYearGoing.Begin();
             try
             {
-                if (copyForTryAgain is not null)
-                    changedSinceShown = await Task.Run(() => workspace.PlanStartOfYear(course.Code, section).Code) != proposal.Code;
+                bool? changed = false;
+                if (copyForTryAgain is not null || backupStopped is not null)
+                    changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));
+                changedSinceShown = changed == true;
                 if (changedSinceShown) return;   // closed in the finally, and shown again below
-                (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, string? Copy) gone =
-                    await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
-                copyForTryAgain = gone.Copy;
-                said = gone.Said;
-                notSaved = gone.NotSaved;
-                left = gone.Left;
+                // Null: the working folder is still away, so what stopped it before is said again.
+                if (changed is not null)
+                {
+                    (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy) gone =
+                        await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
+                    copyForTryAgain = gone.Copy;
+                    said = gone.Said;
+                    notSaved = gone.NotSaved;
+                    backupStopped = gone.NotBackedUp;
+                    left = gone.Left;
+                }
             }
             finally
             {
@@ -185,13 +198,14 @@ public static class StartOfYearDialog
                 if (changedSinceShown) dialog.Hide();
             }
             if (notSaved is not null) ShowThatTheSaveStopped(dialog, notSaved);
+            else if (backupStopped is not null) ShowThatTheBackupStopped(dialog, backupStopped);
             else if (left is null) dialog.Hide();
         };
 
         await show(dialog);
         leftIsFollowed?.Dispose();
         if (changedSinceShown)
-            return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown);
+            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, StartOfYearWording.ChangedSinceShown);
         if (left is not null)
         {
             // Not Now, Escape, or the window went: the section's banner says it.
@@ -226,6 +240,25 @@ public static class StartOfYearDialog
         dialog.PrimaryButtonText = SaveThatStopped.TryAgainButton;
         dialog.SecondaryButtonText = "";
         dialog.CloseButtonText = SaveThatStopped.CancelButton;
+        // The Go page had no default (Q-B on #975); Try Again is one.
+        dialog.PrimaryButtonStyle = null;
+        DialogButtons.EnablePrimary(dialog, true);
+        dialog.DefaultButton = ContentDialogButton.Primary;
+        if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// The course could not be backed up first, so nothing was changed (ruling
+    /// 222.2), said in the Go dialog itself: Try Again is the primary button and
+    /// the default, and does Go again with a copy made afresh; Cancel closes.
+    /// </summary>
+    private static void ShowThatTheBackupStopped(ContentDialog dialog, BackupStopped stopped)
+    {
+        dialog.Title = stopped.Title;
+        dialog.Content = FactsQuestionDialog.Body(stopped.AsQuestion, "startOfYearBackupStopped", reportsAProblem: true);
+        dialog.PrimaryButtonText = BackupStopped.TryAgainButton;
+        dialog.SecondaryButtonText = "";
+        dialog.CloseButtonText = BackupStopped.CancelButton;
         // The Go page had no default (Q-B on #975); Try Again is one.
         dialog.PrimaryButtonStyle = null;
         DialogButtons.EnablePrimary(dialog, true);
@@ -276,7 +309,7 @@ public static class StartOfYearDialog
     }
 
     /// <summary><see cref="Go"/>, with its part-way stop returned beside what to say, so it can run inside <c>Task.Run</c>.</summary>
-    private static (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, string? Copy) GoAndSayWhereItStopped(string folder, Course course, int section,
+    private static (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy) GoAndSayWhereItStopped(string folder, Course course, int section,
                                                                                          AssistWorkspace workspace, StartOfYearProposal proposal, string? copyAlreadySaved)
     {
 #if DEBUG
@@ -284,16 +317,18 @@ public static class StartOfYearDialog
         StartOfYearGoing.HoldForTests();
 #endif
         string? said = Go(folder, course, section, workspace, proposal, ref copyAlreadySaved, out ChangeLeftPartWay? left,
-                          out SaveThatStopped? notSaved);
-        return (said, left, notSaved, copyAlreadySaved);
+                          out SaveThatStopped? notSaved, out BackupStopped? notBackedUp);
+        return (said, left, notSaved, notBackedUp, copyAlreadySaved);
     }
 
     /// <summary>Go itself, with the deploy check: what to say once the sheet has closed, or the part-way stop the sheet says.</summary>
     private static string? Go(string folder, Course course, int section, AssistWorkspace workspace, StartOfYearProposal proposal,
-                              ref string? copyForTryAgain, out ChangeLeftPartWay? left, out SaveThatStopped? notSaved)
+                              ref string? copyForTryAgain, out ChangeLeftPartWay? left, out SaveThatStopped? notSaved,
+                              out BackupStopped? notBackedUp)
     {
         left = null;
         notSaved = null;
+        notBackedUp = null;
         // Never while a Rename folder holds the course, in any window (#899
         // W8b-19a4c), asked before the deploy: nothing written, no backup.
         if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
@@ -310,8 +345,13 @@ public static class StartOfYearDialog
             return StartOfYearWording.Fill(StartOfYearWording.DeployUnderWay, ("course", course.Code));
         }
 
-        var outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
-            new BackupOccasion.BeforeAnAction(), copyForTryAgain);
+        StartOfYearOutcome outcome;
+        try
+        {
+            outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
+                new BackupOccasion.BeforeAnAction(), copyForTryAgain);
+        }
+        catch (AssistRefusal refusal) { outcome = workspace.StartOfYearWithoutItsCourse(course, section, refusal, copyForTryAgain); }
         copyForTryAgain = outcome.CopyForTryAgain;
         // Part way: rows and buttons, never the assistants' sentences.
         if (outcome.LeftPartWay is { } partWay)
@@ -325,13 +365,17 @@ public static class StartOfYearDialog
             notSaved = save;
             return null;
         }
+        // No copy of the course, so nothing was changed: the sheet says so, with Try Again (ruling 222.2).
+        if (outcome.BackupStopped is { } backup)
+        {
+            notBackedUp = backup;
+            return null;
+        }
         if (!outcome.Changed)
         {
             // Over MCP these are the assistant's sentences; from the app the sheet's own.
             if (outcome.Message == AssistWording.StartOfYearPlanHasChanged(course.Code, section.ToString()))
                 return StartOfYearWording.ChangedSinceShown + "\n\n" + workspace.PlanStartOfYear(course.Code, section).TeacherText;
-            if (outcome.Message == AssistWording.StartOfYearNeedsABackup(course.Code))
-                return StartOfYearWording.Fill(StartOfYearWording.BackupFailed, ("course", course.Code));
             return outcome.Message;
         }
 

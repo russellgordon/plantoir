@@ -1,5 +1,4 @@
 using Plantoir.Core.Models;
-using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Assist;
@@ -216,16 +215,6 @@ public sealed partial class AssistWorkspace
 
     /// <summary>"Nothing was changed: " followed by <paramref name="sentence"/>, unchanged (its blank lines kept).</summary>
     internal static string NothingWasChanged(string sentence) => "Nothing was changed: " + sentence;
-
-    /// <summary>
-    /// A safety copy that could not be saved, before anything was written (#912 G): the
-    /// store's own sentence for a <see cref="SharedMediaProblem"/>, which names a picture or a
-    /// count and never the system's words; <see cref="SharedMediaWording.CouldNotSave"/> for
-    /// any other cause, whose words reach only the trail.
-    /// </summary>
-    internal static string NothingWasChangedForACopy(Exception error) => error is SharedMediaProblem problem
-        ? NothingWasChanged(problem.Message)
-        : NothingWasChanged(SharedMediaWording.CouldNotSave);
 
     /// <summary>
     /// A copy whose new page could not be made: nothing was created — the

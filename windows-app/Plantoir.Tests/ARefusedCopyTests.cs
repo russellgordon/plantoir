@@ -78,7 +78,10 @@ public sealed class ARefusedCopyTests : IDisposable
 
     // MARK: - Functions: the tests
 
-    /// <summary>The start of the year from the app is not done: nothing changed, the backup sentence, no zip, the trail's reason. A guard.</summary>
+    /// <summary>
+    /// The start of the year from the app is not done: nothing changed, no zip, the trail's reason, and the
+    /// one ruled message (222.2). Try Again saves a copy afresh and does it. MUST FAIL with the assistant's sentence.
+    /// </summary>
     [Fact]
     public void TheStartOfTheYearIsNotDoneWhenItsCopyIsRefused()
     {
@@ -93,11 +96,79 @@ public sealed class ARefusedCopyTests : IDisposable
             new BackupOccasion.BeforeAnAction());
 
         Assert.False(outcome.Changed);
-        Assert.Equal(AssistWording.StartOfYearNeedsABackup(Code), outcome.Message);
+        BackupStopped stopped = Assert.IsType<BackupStopped>(outcome.BackupStopped);
+        Assert.Equal("ICS3U could not be backed up, so nothing was changed.", stopped.Title);
+        Assert.Equal("Make sure your working folder is available and has free space, then try again.", stopped.Sentence);
+        Assert.Empty(stopped.Rows);
+        Assert.Equal(stopped.AsText, outcome.Message);
+        Assert.Null(outcome.SaveStopped);
+        Assert.Null(outcome.CopyForTryAgain);
         Assert.Equal(before, SectionSwapFixture.Snapshot(_fixture.CourseDir));
         Assert.Empty(ZipsOfTheCourse());
         string notDone = Assert.Single(TrailLinesContaining("did not get ready for the start of the year"));
         Assert.EndsWith("(backupFailed)", notDone, StringComparison.Ordinal);
+
+        CourseArchiver.StoreForTesting.Value = null;
+        StartOfYearOutcome again = workspace.PrepareForStartOfYear(Code, 1, proposal.Code, StartOfYearAskedFrom.TheApp,
+            new BackupOccasion.BeforeAnAction(), outcome.CopyForTryAgain);
+        Assert.True(again.Changed, again.Message);
+        Assert.Null(again.BackupStopped);
+        Assert.Single(ZipsOfTheCourse());
+    }
+
+    /// <summary>
+    /// The working folder is away when Go or Try Again is pressed: the ruled message, never an
+    /// error that ends Plantoir; once it is back, Try Again goes on. MUST FAIL with the refusal thrown.
+    /// </summary>
+    [Fact]
+    public void GetReadyWithTheWorkingFolderAwaySaysTheMessageAndGoesOnOnceItIsBack()
+    {
+        AssistWorkspace workspace = LocalWindow();
+        StartOfYearProposal proposal = workspace.PlanStartOfYear(Code, 1);
+        Course course = _fixture.Course();
+        string away = _fixture.CoursesDir + "-away";
+        Directory.Move(_fixture.CoursesDir, away);
+        StartOfYearOutcome outcome;
+        try
+        {
+            Assert.Null(workspace.StartOfYearHasChangedSince(proposal));
+            AssistRefusal refusal = Assert.Throws<AssistRefusal>(() =>
+                workspace.PrepareForStartOfYear(Code, 1, proposal.Code, StartOfYearAskedFrom.TheApp, new BackupOccasion.BeforeAnAction()));
+            outcome = workspace.StartOfYearWithoutItsCourse(course, 1, refusal, copyAlreadySaved: null);
+        }
+        finally { Directory.Move(away, _fixture.CoursesDir); }
+
+        BackupStopped stopped = Assert.IsType<BackupStopped>(outcome.BackupStopped);
+        Assert.Equal("ICS3U could not be backed up, so nothing was changed.", stopped.Title);
+        Assert.Equal("Make sure your working folder is available and has free space, then try again.", stopped.Sentence);
+        Assert.False(workspace.StartOfYearHasChangedSince(proposal));
+        Assert.True(workspace.PrepareForStartOfYear(Code, 1, proposal.Code, StartOfYearAskedFrom.TheApp,
+            new BackupOccasion.BeforeAnAction(), outcome.CopyForTryAgain).Changed);
+
+        // The sheet asks through both, so its press meets no refusal it does not catch.
+        string sheet = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
+        Assert.Contains("changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));", sheet);
+        Assert.Contains("if (changed is not null)", sheet);
+        Assert.Contains("catch (AssistRefusal refusal) { outcome = workspace.StartOfYearWithoutItsCourse(course, section, refusal, copyForTryAgain); }", sheet);
+    }
+
+    /// <summary>An assistant keeps its own sentence, told apart by who asked: never the app's message. MUST FAIL with an assistant given it.</summary>
+    [Theory]
+    [InlineData(StartOfYearAskedFrom.TheAssistant)]
+    [InlineData(StartOfYearAskedFrom.AnOutsideAssistant)]
+    public void AnAssistantsStartOfTheYearKeepsItsOwnSentence(StartOfYearAskedFrom from)
+    {
+        AssistWorkspace workspace = LocalWindow();
+        StartOfYearProposal proposal = workspace.PlanStartOfYear(Code, 1);
+        var before = SectionSwapFixture.Snapshot(_fixture.CourseDir);
+        RefuseEveryCopy();
+
+        StartOfYearOutcome outcome = workspace.PrepareForStartOfYear(Code, 1, proposal.Code, from);
+
+        Assert.False(outcome.Changed);
+        Assert.Equal(AssistWording.StartOfYearNeedsABackup(Code), outcome.Message);
+        Assert.Null(outcome.BackupStopped);
+        Assert.Equal(before, SectionSwapFixture.Snapshot(_fixture.CourseDir));
     }
 
     /// <summary>The unit word rename throws the store's problem: no page and no setting changed, no zip. A guard.</summary>
@@ -301,7 +372,7 @@ public sealed class ARefusedCopyTests : IDisposable
         Assert.True(saving >= 0 && press > saving && finallyAfterPress > press,
                     "the links checklist's Publish no longer runs between showing that it saves a copy and its finally");
         int publish = links.IndexOf(".PublishAndRemember(", StringComparison.Ordinal);
-        int pressPublish = links.IndexOf("private static async Task<(string? Said, SaveThatStopped? Stopped)> PressPublish(", StringComparison.Ordinal);
+        int pressPublish = links.IndexOf("private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp)> PressPublish(", StringComparison.Ordinal);
         Assert.True(pressPublish >= 0 && publish > pressPublish, "the links checklist reaches PublishAndRemember other than through PressPublish");
         Assert.Equal(publish, links.LastIndexOf(".PublishAndRemember(", StringComparison.Ordinal));
     }

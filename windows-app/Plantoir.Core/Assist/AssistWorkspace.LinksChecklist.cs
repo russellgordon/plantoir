@@ -296,9 +296,8 @@ public sealed partial class AssistWorkspace
     /// could not read just now that really cannot be read, the unreadable-page sentence naming the course; a
     /// section page changed since it was checked, <c>linksChecklist.wording.pageChangedSince</c>; a step left
     /// part way, the checklist's part-way sentence (<see cref="LinksChecklistWording.PagesYouTicked"/>);
-    /// anything else, "Nothing was changed: …". Or the safety copy saved first could not be saved (#912 G):
-    /// "Nothing was changed: " and the store's own sentence for it, or <c>backups.sharedMedia.wording.couldNotSave</c>
-    /// for any other cause (<see cref="NothingWasChangedForACopy"/>); nothing is published.</exception>
+    /// anything else, "Nothing was changed: …". Or the safety copy saved first could not be saved (#912 G,
+    /// ruling 222.2): <see cref="AssistRefusal.BackupStopped"/>, which the sheet says with Try Again; nothing is published.</exception>
     public LinksChecklistPublished PublishAndRemember(LinksChecklistSheet sheet)
     {
         var course = Course(sheet.CourseCode);
@@ -308,15 +307,14 @@ public sealed partial class AssistWorkspace
                 new Dictionary<string, string> { ["course"] = course.Code }));
 
         // The safety copy comes first (#912 G, Russell's ruling of 2026-12-12): one that
-        // cannot be saved publishes nothing and says "Nothing was changed: " with the
-        // copy's own sentence, or the store's plain one; never the system's words. A
-        // failed copy is never remembered, so the next Publish tries again.
+        // cannot be saved publishes nothing and says the one message for that (ruling
+        // 222.2), never the system's words. A failed copy is never remembered, so Try
+        // Again, or the next Publish, saves it afresh.
         // The Section menu's kind of copy (#1079's rider; the mac's pm-8 saves
         // BackupOccasion.menu(sectionNumber:inMenu: .section)): a fresh one at every
         // Publish, named and recorded as the Section menu's, never an assistant chat's.
         try { MenuCopy(course, section, SubjectMenuLayout.Menu.Section); }
-        catch (AssistRefusal) { throw; }
-        catch (Exception error) { throw new AssistRefusal(NothingWasChangedForACopy(error)); }
+        catch (Exception error) { throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error); }
         using var recording = UndoHistory.Record(_undo, $"published pages that links lead to in {course.Code} Section {section}");
         var step = NewUndoStep(LinksChecklist.AnsweredActionKey, course.Code, section, madeBy: "sheet");
         LinksChecklistPublished result;

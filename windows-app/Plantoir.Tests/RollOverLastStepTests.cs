@@ -435,6 +435,38 @@ public sealed class RollOverLastStepTests : IDisposable
         AssistToolAnswer said;
         using (RollOverRecordsTests.HeldOpen(held, FileShare.None)) said = RollOver("new", planning: false);
         Assert.Equal(expected, said.RollOverStoppedAt is { } stop ? RollOverLastStep.Spelled(stop.At) : null);
+        // The record of published pages keeps its own words; under the others the text is the ruled message (223.1).
+        if (expected == "publishedPages") Assert.Null(said.BackupStopped);
+        else Assert.StartsWith("ICS3U could not be backed up, so nothing was changed.", said.Summary);
+        Assert.Equal(before, Everything());
+    }
+
+    /// <summary>
+    /// A held file that is neither a record nor a class page the rollover
+    /// would change has no sheet of its own: the ruled message (223.1) says
+    /// so, with the file in its row. MUST FAIL with the row left out.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnyOtherHeldFileIsSaidWithTheOneMessage(bool datesAlreadyRight)
+    {
+        Lay(Netlify, LastYear);
+        string handout = Path.Combine(Course, "section1", "Unit 2 Handout.docx");
+        Lay(handout, "A handout.");
+        if (datesAlreadyRight) PutTheDatesRight();
+        var before = Everything();
+        AssistToolAnswer said;
+        using (HeldFiles.PausingWith(_ => { }))
+        using (RollOverRecordsTests.HeldOpen(handout, FileShare.None)) said = RollOver("new", planning: false);
+
+        Assert.Null(said.RollOverStoppedAt);
+        BackupStopped stopped = Assert.IsType<BackupStopped>(said.BackupStopped);
+        Assert.Equal("ICS3U could not be backed up, so nothing was changed.", stopped.Title);
+        FactsQuestionRow row = Assert.Single(stopped.Rows);
+        Assert.Equal(BackupStopped.InUse, row.Label);
+        Assert.StartsWith("Unit 2 Handout.docx", row.Value);
+        Assert.Equal(BackupStopped.CloseThatFile, stopped.Sentence);
         Assert.Equal(before, Everything());
     }
 

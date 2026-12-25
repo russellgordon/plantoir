@@ -73,7 +73,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
 
     private const string LinksFile = "Plantoir/Views/LinksChecklistDialog.cs";
     private const string LinksOffer = "public static async Task<string?> OfferAsync(";
-    private const string LinksPress = "private static async Task<(string? Said, SaveThatStopped? Stopped)> PressPublish(";
+    private const string LinksPress = "private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp)> PressPublish(";
     private const string GetReadyFile = "Plantoir/Views/StartOfYearDialog.cs";
     private const string GetReadysGo = "private static string? Go(";
 

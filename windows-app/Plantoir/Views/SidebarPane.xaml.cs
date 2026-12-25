@@ -2743,7 +2743,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         string? said = await StartOfYearDialog.OfferAsync(folder, course, section, ShowDialogSafelyAsync,
-                                                          () => TheFolderMovedUnderThisConfirmation(folder));
+                                                          () => TheFolderMovedUnderThisConfirmation(folder), showInTurn: ShowWhenTheSlotIsFree);
         await SayAfterStartOfYear(said);
     }
 

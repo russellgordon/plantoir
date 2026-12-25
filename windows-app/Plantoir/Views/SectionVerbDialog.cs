@@ -1750,7 +1750,9 @@ internal sealed class SectionVerbDialog
     {
         _changeThatStopped = null;
         _isTryingAgain = true;
-        if (_planAsked is { } asked && _planRead is { } read) await RunPlan(asked, alreadyRead: read);
+        // Roll Over's answers may be about a website or a domain changed meanwhile: its own Try Again asks (#958).
+        if (_rollOver is not null && _planCall is not null) await TryAgain(_planCall);
+        else if (_planAsked is { } asked && _planRead is { } read) await RunPlan(asked, alreadyRead: read);
         else await RunChange(change);
     }
 
