@@ -11,17 +11,49 @@ nonisolated enum ClubShortLabel {
 
     // MARK: - Functions
 
-    /// Whether a course has the box at all (`clubShortLabel.shownWhen`, ruling
-    /// 233.6): one recorded as a club, whatever its code; one whose code is a
-    /// club's; and one whose code is too short to judge and that has a label
-    /// saved, which its teacher must be able to change or clear.
+    /// Whether a course is a club (`clubShortLabel.shownWhen.isAClub`): one
+    /// recorded as a club, whatever its code, or one whose code is a club's.
+    @MainActor
+    static func isAClub(code: String, isRecordedAsAClub: Bool) -> Bool {
+        return isRecordedAsAClub || ClubCodeRule.isClub(code)
+    }
+
+    /// The words beside the emoji on the website, as `resolve_header_label` in
+    /// `scripts/build_site.py` makes them (`clubShortLabel.onTheWebsite`): the
+    /// label, for a club whatever its code and for a course whose code has no
+    /// grade in it; else the code in capitals.
+    @MainActor
+    static func shownOnTheWebsite(code: String, isRecordedAsAClub: Bool, savedLabel: String) -> String {
+        let trimmedLabel: String = OneLineText.cleaned(savedLabel).trimmingCharacters(in: .whitespaces)
+        if trimmedLabel.isEmpty {
+            return code.uppercased()
+        }
+        if SectionAdder.gradeLabel(forCourseCode: code).isEmpty
+            || isAClub(code: code, isRecordedAsAClub: isRecordedAsAClub) {
+            return trimmedLabel
+        }
+        return code.uppercased()
+    }
+
+    /// Whether Course Settings has the box (`clubShortLabel.shownWhen`,
+    /// rulings 233.6 and 237.6): for a club, and for any other course whose
+    /// website shows a saved label, which its teacher must be able to change
+    /// or clear.
     @MainActor
     static func hasABox(code: String, isRecordedAsAClub: Bool, savedLabel: String) -> Bool {
-        if isRecordedAsAClub || ClubCodeRule.isClub(code) {
+        if isAClub(code: code, isRecordedAsAClub: isRecordedAsAClub) {
             return true
         }
         let trimmedLabel: String = OneLineText.cleaned(savedLabel).trimmingCharacters(in: .whitespaces)
-        return !trimmedLabel.isEmpty && ClubCodeRule.cannotJudge(code)
+        return !trimmedLabel.isEmpty && SectionAdder.gradeLabel(forCourseCode: code).isEmpty
+    }
+
+    /// What Course Settings calls the box (`clubShortLabel.shownWhen.names`).
+    static func boxName(onAClub: Bool) -> String {
+        if onAClub {
+            return "Short label beside emoji (clubs, ≤ 12 characters)"
+        }
+        return "Short label beside emoji (≤ 12 characters)"
     }
 
     /// What the box holds after an edit that would turn `earlier` into `typed`.

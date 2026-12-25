@@ -8,6 +8,25 @@ final class ClubFillTests: XCTestCase {
 
     // MARK: - Functions
 
+    /// "Show the grade in the site title" starts off for a new club (ruling
+    /// 238.6, #1185): every case, and the window asks it.
+    func testANewClubsTitleStartsWithNoGrade() throws {
+        let rule: [String: Any] = try XCTUnwrap(clubToggle()["gradeInTitle"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 5)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let isClub: Bool = try XCTUnwrap(testCase["isClub"] as? Bool)
+            let starts: Bool = ClubFill.showsGradeInTitle(
+                isClub: isClub, teachersChoice: testCase["teachersChoice"] as? Bool
+            )
+            XCTAssertEqual(starts, try XCTUnwrap(testCase["expect"] as? Bool), name)
+        }
+        XCTAssertFalse(NewCourseWizardView(courseCode: "FRC2026", isClubCourse: true).showsGradeInTitle)
+        XCTAssertFalse(NewCourseWizardView(courseCode: "ROBOT12").showsGradeInTitle, "a club by its code")
+        XCTAssertTrue(NewCourseWizardView(courseCode: "ICS3U").showsGradeInTitle)
+    }
+
     private func clubToggle() throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()

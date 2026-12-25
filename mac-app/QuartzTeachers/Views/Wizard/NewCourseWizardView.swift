@@ -104,8 +104,9 @@ struct NewCourseWizardView: View {
     @State var colourSchemeID: String = "quartz-standard"
     @State var showsSectionMarker: Bool = true
 
-    /// Whether the site title leads with the grade ("Grade 12 …").
-    @State var showsGradeInTitle: Bool = true
+    /// The teacher's own setting of "Show the grade in the site title", once
+    /// they have made one; until then it follows "This is a club".
+    @State var teachersGradeChoice: Bool? = nil
 
     /// Whether the new course starts with the ready-made example content
     /// written for its course code (when the app has some).
@@ -254,6 +255,24 @@ struct NewCourseWizardView: View {
     var isClubCourse: Bool {
         return ClubCodeRule.isTicked(
             code: courseCode, teachersChoice: teachersClubChoice, cameForReference: cameForReference
+        )
+    }
+
+    /// Whether the site title leads with the grade ("Grade 12 …").
+    var showsGradeInTitle: Bool {
+        return ClubFill.showsGradeInTitle(isClub: isClubCourse, teachersChoice: teachersGradeChoice)
+    }
+
+    /// The grade switch's binding: a setting of the teacher's own is theirs
+    /// from then on, whatever the club box becomes.
+    var gradeInTitleBinding: Binding<Bool> {
+        return Binding(
+            get: {
+                return showsGradeInTitle
+            },
+            set: { newValue in
+                teachersGradeChoice = newValue
+            }
         )
     }
 
@@ -1482,7 +1501,7 @@ struct NewCourseWizardView: View {
                     ExampleCaption(WizardWording.panelWords(isClub: isClubCourse).sectionMarkerCaption)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Show the grade in the site title", isOn: $showsGradeInTitle)
+                    Toggle("Show the grade in the site title", isOn: gradeInTitleBinding)
                         .accessibilityLabel(Text("Show the grade in the site title"))
                     if let warning = CourseConfiguration.gradeInTitleWarning(
                         courseName: courseName,

@@ -30,7 +30,7 @@ import class_pages
 import course_names
 # The site's own title: worked out in course_names.py, where the sharing card
 # (social_card.py) calls the same function.
-from course_names import computed_landing_title, get_grade_label
+from course_names import computed_landing_title, get_grade_label, is_a_club
 import custom_domains
 import markdown_code
 import how_i_teach
@@ -976,10 +976,12 @@ def resolve_header_label(config: dict, course_code: str) -> str:
     "Ap Calc". A teacher who wants prose in that spot has "custom_short_name",
     which is their own text and is used as typed.
     """
-    grade_label = get_grade_label(course_code)
-    if grade_label:
+    # An ordinary course whose code has a grade in it always shows the code. A
+    # club shows its label whatever its code (ruling 237.4,
+    # contracts/shared-rules.json -> clubShortLabel.onTheWebsite).
+    if get_grade_label(course_code) and not is_a_club(config, course_code):
         return course_code.upper()
-    # Club or otherwise non-standard code: the teacher's own short name if
+    # The teacher's own short name if
     # they set one, and otherwise the code itself — in capitals. Cleaned by
     # the course name's rule first (#822): it is written into the pageTitle
     # line of quartz.config.ts, where a line feed breaks the line.

@@ -81,7 +81,7 @@ struct CourseSettingsView: View {
 
                     if configuration.hasAShortLabelBox || hasShownTheShortLabel {
                         ClubShortLabelField(
-                            title: "Short label beside emoji (clubs, ≤ 12 characters)",
+                            title: ClubShortLabel.boxName(onAClub: configuration.isAClub),
                             label: $configuration.customShortName
                         )
                             // Its title shows only as a placeholder, which

@@ -55,19 +55,45 @@ public class ClubShortLabelTests
         Assert.Equal("Robotics and Coding", ClubShortLabel.Held("Aerobotics and Coding", "Robotics and Coding"));
     }
 
-    /// <summary>Which courses have the box in Course Settings (ruling 233.6, #1185): every case of the contract.</summary>
+    /// <summary>
+    /// Which courses have the box in Course Settings, and what it is called (rulings 233.6 and 237.6,
+    /// #1185): every case of the contract.
+    /// </summary>
     [Fact]
     public void WhichCoursesHaveTheBoxIsTheContracts()
     {
         var catalog = CourseNameCatalog.Shared;
+        var names = Rule["shownWhen"]!["names"]!;
         var cases = Rule["shownWhen"]!["cases"]!.AsArray();
+        Assert.Equal(15, cases.Count);
+        foreach (var one in cases)
+        {
+            var config = Holding(one!["config"]!);
+            bool hasTheBox = (bool)one["expect"]!;
+            Assert.True(hasTheBox == config.HasAShortLabelBox(catalog), one["name"]!.ToString());
+            if (hasTheBox)
+                Assert.Equal(names[one["called"]!.ToString()]!.ToString(), ClubShortLabel.BoxName(config.IsAClub(catalog)));
+        }
+    }
+
+    /// <summary>
+    /// What the website shows beside the emoji (ruling 237.4, #1185), which the small preview in Course
+    /// Settings says too: every case.
+    /// </summary>
+    [Fact]
+    public void WhatThePreviewShowsBesideTheEmojiIsTheContracts()
+    {
+        var cases = Rule["onTheWebsite"]!["cases"]!.AsArray();
         Assert.Equal(13, cases.Count);
         foreach (var one in cases)
         {
-            var config = CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes(one!["config"]!.ToJsonString()));
-            Assert.True((bool)one["expect"]! == config.HasAShortLabelBox(catalog), one["name"]!.ToString());
+            string shown = SectionPreviewLook.For(Holding(one!["config"]!), 1, Array.Empty<ColourScheme>()).SiteTitle;
+            Assert.True($"📚 {one["expect"]} S1" == shown, $"{one["name"]}: \"{shown}\"");
         }
     }
+
+    private static CourseConfiguration Holding(JsonNode settings) =>
+        CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes(settings.ToJsonString()));
 
     /// <summary>
     /// The New Course window asks the same question of what is chosen there, when the code changes and
@@ -88,6 +114,7 @@ public class ClubShortLabelTests
         Assert.Contains("RefreshClubRow();", box[..box.IndexOf("\n    }\n", StringComparison.Ordinal)]);
         string settings = Source("CourseSettingsView.xaml.cs");
         Assert.Contains("_showsTheShortLabel = _showsTheShortLabel || Config.HasAShortLabelBox(CourseNameCatalogs.Shared);\n        if (_showsTheShortLabel)", settings);
+        Assert.Contains("LabeledRow(ClubShortLabel.BoxName(Config.IsAClub(CourseNameCatalogs.Shared)), shortBox)", settings);
     }
 
     /// <summary>Both windows' boxes are the one that follows the rule.</summary>

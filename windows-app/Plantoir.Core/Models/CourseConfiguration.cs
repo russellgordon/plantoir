@@ -1840,9 +1840,13 @@ public sealed class CourseConfiguration
         SharedFolders.Concat(SharedFiles).Concat(PerSectionFolders).Concat(PerSectionFiles).ToList();
 
     /// <summary>
-    /// Whether Course Settings has the box for a club's short label. Only
-    /// "This is a club" writes a numbered scheme, so that records a club.
+    /// Whether this is a club (<see cref="ClubShortLabel"/>). Only "This is a
+    /// club" writes a numbered scheme, so that records one.
     /// </summary>
+    public bool IsAClub(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
+        ClubShortLabel.IsAClub(CourseCode, Naming.IsNumbered, catalog);
+
+    /// <summary>Whether Course Settings has the box for the short label.</summary>
     public bool HasAShortLabelBox(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
         ClubShortLabel.HasABox(CourseCode, Naming.IsNumbered, CustomShortName, catalog);
 

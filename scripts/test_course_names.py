@@ -311,7 +311,8 @@ class TheReaders(unittest.TestCase):
         self.assertTrue(written["course_name"])
         self.assertTrue(any(f"[Default: {written['course_name']}]" in prompt for prompt in prompts), prompts)
 
-    def setup_run_over(self, key: str, value: str | None, code: str, also: dict | None = None) -> tuple:
+    def setup_run_over(self, key: str, value: str | None, code: str, also: dict | None = None,
+                       nothing_saved: bool = False) -> tuple:
         """Runs setup with Return at every prompt over a saved file whose
         `key` is `value` (None: absent), and `also` beside it; gives the file it writes, its
         prompts and section 1's front page."""
@@ -332,7 +333,8 @@ class TheReaders(unittest.TestCase):
         if value is not None:
             saved[key] = value
         config_path = course / "course_config.json"
-        config_path.write_text(json.dumps(saved), encoding="utf-8")
+        if not nothing_saved:
+            config_path.write_text(json.dumps(saved), encoding="utf-8")
         prompts = []
 
         def answer(prompt: str = "") -> str:
@@ -355,6 +357,39 @@ class TheReaders(unittest.TestCase):
             toolchain_paths.COURSES_DIR, toolchain_paths.QUARTZ_DIR, builtins.input, setup_course.getch = kept
         front_page = course / "section1" / "index.md"
         return (json.loads(config_path.read_text(encoding="utf-8")), prompts, front_page.read_text(encoding="utf-8"))
+
+    def grade_switches(self, code: str, saved: dict | None) -> tuple:
+        """What setup saves about the grade in the title for `code` over
+        `saved` (None: no settings yet), and the title section 1's
+        website then has."""
+        if saved is None:
+            written, _, _ = self.setup_run_over("", None, code, nothing_saved=True)
+        else:
+            written, _, _ = self.setup_run_over("", None, code, also=saved)
+        return written.get("show_grade_in_title"), course_names.computed_landing_title(written, 1, True)
+
+    def test_a_new_clubs_title_has_no_grade(self):
+        """Ruling 238.6 (#1185): the switch starts off for a new club, and a
+        club already made, or any course, is as it was."""
+        switches, title = self.grade_switches("ROBOT12", None)
+        self.assertTrue(switches and switches["sections"])
+        self.assertEqual(set(switches["sections"].values()), {False})
+        self.assertNotIn("Grade", title)
+
+        switches, title = self.grade_switches("XYZ3U", None)
+        self.assertIsNone(switches)
+        self.assertIn("Grade 11", title)
+
+        switches, title = self.grade_switches("ROBOT12", {"course_name": "Robotics Club"})
+        self.assertIsNone(switches)
+        self.assertIn("Grade 12 Robotics Club", title)
+
+        off = {"sections": {"section1": False}}
+        switches, title = self.grade_switches(
+            "FRC2026", {"course_name": "Robotics Club", "class_page_scheme": "numbered", "show_grade_in_title": off}
+        )
+        self.assertEqual(switches, off)
+        self.assertNotIn("Grade", title)
 
     def test_an_empty_short_label_stays_empty(self):
         """Ruling 237.5 (#1185): setup never makes a label up."""

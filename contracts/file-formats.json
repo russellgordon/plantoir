@@ -177,7 +177,8 @@
       },
       {
         "key": "show_grade_in_title",
-        "type": "per-section map of booleans"
+        "type": "per-section map of booleans",
+        "why": "Whether a section's site title starts with the grade its code names. ABSENT means yes. Written as false for every section of a new club unless its teacher turned it on (shared-rules.json → wizard.clubToggle.gradeInTitle)."
       },
       {
         "key": "show_reading_time",

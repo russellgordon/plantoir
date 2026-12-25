@@ -27,7 +27,7 @@ A club gets a website the same way a course does, from the {{control:newCourseOr
 1. Choose {{menu:newCourse}} to open the {{control:newCourseOrClub}} {{sheet}}.
 2. In the {{control:newCourseSheetCourseCode}} field, type a short code for the club, such as CODING. A club's name typed there is accepted.
 3. Check that {{control:newCourseSheetThisIsAClub}} is on. Plantoir turns it on already for most longer codes that are not a course's, such as CODING. If it is off, as it is for a three-letter code such as CHS, turn it on. The fields are then labelled {{control:newCourseSheetClubCode}} and {{control:newCourseSheetClubName}}.
-4. Fill in the {{control:newCourseSheetClubShortLabel}} field. It shows while {{control:newCourseSheetThisIsAClub}} is on. For the codes that turn the switch on by themselves, it also shows with the switch off. The short label is shown beside the club's emoji, and holds 12 characters at most.
+4. Fill in the {{control:newCourseSheetClubShortLabel}} field. It shows while {{control:newCourseSheetThisIsAClub}} is on. For the codes that turn the switch on by themselves, it also shows with the switch off. On the website, the short label is shown beside the club's emoji, in place of its code. It holds 12 characters at most. If you leave the field empty, the code is shown.
 
 {{picture:club-1}}
 alt: The New Course or Club {{sheet}} with This is a club turned on, and the Meetings part with the club's words.
@@ -48,6 +48,7 @@ The {{control:newCourseSheetMeetingsPart}} part has one more choice, which sets 
 - Its pages are numbered one after another, with no units and days.
 - It has no curriculum, and no ready-made pages or starting skeleton.
 - It starts with empty folders and one page, for its first meeting.
+- {{control:sectionSettingsShowTheGrade}} starts off, because the grade is read from the code. Turn it on if your club is for one grade.
 - While a club is selected, the menu that a course calls Classes is titled Meetings. It holds the same items, in the same order, and they say meeting in place of class: {{say:shared-rules#subjectMenus.layout.itemTitles.items.addClass.titleForAMeeting}}, {{say:shared-rules#subjectMenus.layout.itemTitles.items.classDates.titleForAMeeting}}, {{say:shared-rules#subjectMenus.layout.itemTitles.items.reDateClasses.titleForAMeeting}} and {{say:shared-rules#subjectMenus.layout.itemTitles.items.makeRoomForClasses.titleForAMeeting}}. In the Section menu, {{say:shared-rules#subjectMenus.layout.itemTitles.items.publishClassForADate.titleForAMeeting}} does the same.
 
 Everything else works as it does for a course. You write the pages in Obsidian, then preview and deploy.

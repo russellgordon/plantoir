@@ -13117,6 +13117,18 @@
       "namingCaption": "Chosen once, when the club is made — the pages are named this way as they are written",
       "createButton": "Create Club",
       "creatingTitle": "Creating your club",
+      "gradeInTitle": {
+        "why": "Russell 2026-12-25, ruling 238.6 (page twenty-four, 6b): “A club's grade in its title: the switch stays, but starts OFF for a new club; a club he already has stays as it is.” The grade is guessed from the code, so a new club FRC2026 was titled “Grade 10 Robotics Club”.",
+        "rule": "In the New Course window “Show the grade in the site title” is on for a course and off for a club, following “This is a club”, until the teacher sets it; after that it is theirs. What it holds is written for every section (`show_grade_in_title`). Setup, making a club with no settings saved yet, writes it off too; over saved settings it writes back what they say.",
+        "neverDone": "A section with nothing saved about the grade still shows it, as before: a club already made is not changed, and neither is its website's title.",
+        "cases": [
+          {"name": "a new course", "isClub": false, "teachersChoice": null, "expect": true},
+          {"name": "a new club", "isClub": true, "teachersChoice": null, "expect": false},
+          {"name": "a club whose teacher turned it on", "isClub": true, "teachersChoice": true, "expect": true},
+          {"name": "a course whose teacher turned it off", "isClub": false, "teachersChoice": false, "expect": false},
+          {"name": "turned on, and then the box unticked", "isClub": false, "teachersChoice": true, "expect": true}
+        ]
+      },
       "codeLabel": "Club code",
       "nameLabel": "Club name",
       "sectionMarkerCaption": "e.g. “S1” appears beside the club code",

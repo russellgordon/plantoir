@@ -41,13 +41,6 @@ public static class ClubCodeRule
     }
 
     /// <summary>
-    /// Whether <paramref name="code"/> is too short for the guess above, and in
-    /// no list of courses: it says neither club nor course.
-    /// </summary>
-    public static bool CannotJudge(string code, CourseNameCatalog catalog) =>
-        code.Trim().Length < 4 && catalog.Names(code.Trim()) is null;
-
-    /// <summary>
     /// What "This is a club" holds once the code box holds <paramref name="code"/>
     /// (<c>wizard.clubToggle.typingCases</c>): the code's own answer, until the
     /// teacher touches the box. Never in the panel opened from New Reference

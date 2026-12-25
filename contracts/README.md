@@ -2143,7 +2143,7 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Ruling 225.4 (2026-12-24), #886** adds no list. `assist-wording.json` loses two generated sentences, `classDatesPurpose` and `classDatesPurposeForAMeeting`: Class Dates has no sentence that explains.
 
-**Rulings 233.6 and 237.4 to 237.6 (2026-12-25), #1185** add three lists, AUTHORED, in `shared-rules.json` → `clubShortLabel`: `shownWhen.cases` (15) and `onTheWebsite.cases` (13), run by `ClubShortLabelTests` on both platforms and by `scripts/test_course_names.py`, and `leftEmpty.cases` (8), run by `scripts/test_course_names.py` (so on Windows too). Added by hand, not re-taken with the walker.
+**Rulings 233.6 and 237.4 to 237.6 (2026-12-25), #1185** add three lists, AUTHORED, in `shared-rules.json` → `clubShortLabel`: `shownWhen.cases` (15) and `onTheWebsite.cases` (13), run by `ClubShortLabelTests` on both platforms and by `scripts/test_course_names.py`, and `leftEmpty.cases` (8), run by `scripts/test_course_names.py` (so on Windows too). **Ruling 238.6, #1185** adds one more, AUTHORED: `wizard.clubToggle.gradeInTitle.cases` (5), run by `ClubFillTests` on the mac and `ClubWizardTests` on Windows; `scripts/test_course_names.py` runs setup for a new club and for one already made. Added by hand, not re-taken with the walker.
 
 **Re-take it rather than trusting this paragraph** — a census nobody can repeat
 is a number that rots. A case list is *an array of objects reached through

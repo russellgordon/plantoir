@@ -14,13 +14,38 @@ public static class ClubShortLabel
     public const int Limit = 12;
 
     /// <summary>
-    /// Whether a course has the box at all (<c>clubShortLabel.shownWhen</c>, ruling 233.6): one recorded
-    /// as a club, whatever its code; one whose code is a club's; and one whose code is too short to judge
-    /// and that has a label saved, which its teacher must be able to change or clear.
+    /// Whether a course is a club (<c>clubShortLabel.shownWhen.isAClub</c>): one recorded as a club,
+    /// whatever its code, or one whose code is a club's.
+    /// </summary>
+    public static bool IsAClub(string code, bool isRecordedAsAClub, CourseNameCatalog catalog) =>
+        isRecordedAsAClub || ClubCodeRule.IsClub(code, catalog);
+
+    /// <summary>
+    /// The words beside the emoji on the website, as <c>build_site.resolve_header_label</c> makes them
+    /// (<c>clubShortLabel.onTheWebsite</c>): the label, for a club whatever its code and for a course
+    /// whose code has no grade in it; else the code in capitals.
+    /// </summary>
+    public static string ShownOnTheWebsite(string code, bool isRecordedAsAClub, string savedLabel, CourseNameCatalog catalog)
+    {
+        string label = OneLineText.Cleaned(savedLabel).Trim();
+        bool labelShows = label.Length > 0 &&
+            (SectionAdder.GradeLabel(code).Length == 0 || IsAClub(code, isRecordedAsAClub, catalog));
+        return labelShows ? label : code.ToUpperInvariant();
+    }
+
+    /// <summary>
+    /// Whether Course Settings has the box (<c>clubShortLabel.shownWhen</c>, rulings 233.6 and 237.6): for a
+    /// club, and for any other course whose website shows a saved label, which its teacher must be able to
+    /// change or clear.
     /// </summary>
     public static bool HasABox(string code, bool isRecordedAsAClub, string savedLabel, CourseNameCatalog catalog) =>
-        isRecordedAsAClub || ClubCodeRule.IsClub(code, catalog) ||
-        OneLineText.Cleaned(savedLabel).Trim().Length > 0 && ClubCodeRule.CannotJudge(code, catalog);
+        IsAClub(code, isRecordedAsAClub, catalog) ||
+        OneLineText.Cleaned(savedLabel).Trim().Length > 0 && SectionAdder.GradeLabel(code).Length == 0;
+
+    /// <summary>What Course Settings calls the box (<c>clubShortLabel.shownWhen.names</c>).</summary>
+    public static string BoxName(bool onAClub) => onAClub
+        ? "Short label beside emoji (clubs, ≤ 12 characters)"
+        : "Short label beside emoji (≤ 12 characters)";
 
     /// <summary>What the box holds after an edit that would turn <paramref name="earlier"/> into <paramref name="typed"/>.</summary>
     /// <param name="afterTheCaret">

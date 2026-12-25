@@ -32,6 +32,7 @@ the contract, so a change to one without the other fails a test.
 """
 import json
 
+import class_pages
 import toolchain_paths
 
 # The two lists the apps read (`CourseNameCatalog` on both platforms). No code
@@ -134,6 +135,20 @@ def get_grade_label(course_code: str) -> str:
     if len(trimmed) >= 4 and trimmed[3].isdigit():
         return GRADE_LABELS.get(trimmed[3], "Grade ?")
     return ""
+
+
+def is_a_club(cfg: dict, course_code: str) -> bool:
+    """Whether a course is a club, as both apps tell one
+    (`contracts/shared-rules.json` -> `clubShortLabel.shownWhen.isAClub`):
+    recorded as one, by "This is a club", or by its code
+    (`contracts/course-management.json` -> `courseCode.clubDetection`): in no
+    list of courses, four characters or more, and the fourth no digit."""
+    if class_pages.scheme_from_config(cfg) == class_pages.NUMBERED_SCHEME:
+        return True
+    trimmed = (course_code or "").strip()
+    if len(trimmed) < 4 or trimmed[3].isdigit():
+        return False
+    return short_title_for_code(trimmed) is None
 
 
 def resolve_show_grade_in_title(cfg, section_number):

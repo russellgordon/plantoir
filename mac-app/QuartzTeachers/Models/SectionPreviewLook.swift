@@ -34,8 +34,10 @@ struct SectionPreviewLook: Equatable {
     init(configuration: CourseConfiguration, sectionNumber: Int) {
         let showsMarker: Bool = configuration.showsSectionMarker(forSection: sectionNumber)
         var title: String = configuration.emoji(forSection: sectionNumber)
-        title += " " + SectionPreviewLook.headerLabel(
-            courseCode: configuration.courseCode, shortName: configuration.customShortName
+        title += " " + ClubShortLabel.shownOnTheWebsite(
+            code: configuration.courseCode,
+            isRecordedAsAClub: configuration.classPageNaming.isNumbered,
+            savedLabel: configuration.customShortName
         )
         if showsMarker {
             title += " S\(sectionNumber)"
@@ -65,18 +67,5 @@ struct SectionPreviewLook: Equatable {
         bodyFont = fonts.body
         startLine = CourseSettingsWording.sectionPreviewStart(unitWord: configuration.unitWord)
         startLink = CourseSettingsWording.sectionPreviewStartLink(unitWord: configuration.unitWord)
-    }
-
-    // MARK: - Functions
-
-    /// The words beside the emoji, as `resolve_header_label` in
-    /// `scripts/build_site.py` makes them: the code in capitals, or for a
-    /// code with no grade in it, the course's own short label when it has one.
-    static func headerLabel(courseCode: String, shortName: String) -> String {
-        let trimmedName: String = shortName.trimmingCharacters(in: .whitespaces)
-        if SectionAdder.gradeLabel(forCourseCode: courseCode).isEmpty && !trimmedName.isEmpty {
-            return trimmedName
-        }
-        return courseCode.uppercased()
     }
 }

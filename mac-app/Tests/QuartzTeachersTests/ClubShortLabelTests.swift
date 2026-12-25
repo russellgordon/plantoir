@@ -248,31 +248,54 @@ final class ClubShortLabelTests: XCTestCase {
         return CourseConfiguration(values: values, lastSavedData: Data())
     }
 
-    /// Which courses have the box in Course Settings (ruling 233.6, #1185):
-    /// every case of the contract.
+    /// Which courses have the box in Course Settings, and what it is called
+    /// (rulings 233.6 and 237.6, #1185): every case of the contract.
     func testWhichCoursesHaveTheBoxIsTheContracts() throws {
         let rule: [String: Any] = try SharedRulesContractTests.section("clubShortLabel")
         let shownWhen: [String: Any] = try XCTUnwrap(rule["shownWhen"] as? [String: Any])
+        let names: [String: String] = try XCTUnwrap(shownWhen["names"] as? [String: String])
         let cases: [[String: Any]] = try XCTUnwrap(shownWhen["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 15)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let values: [String: Any] = try XCTUnwrap(testCase["config"] as? [String: Any])
+            let made: CourseConfiguration = configuration(holding: values)
+            let hasTheBox: Bool = try XCTUnwrap(testCase["expect"] as? Bool)
+            XCTAssertEqual(made.hasAShortLabelBox, hasTheBox, name)
+            if hasTheBox {
+                let called: String = try XCTUnwrap(testCase["called"] as? String, name)
+                XCTAssertEqual(ClubShortLabel.boxName(onAClub: made.isAClub), try XCTUnwrap(names[called]), name)
+            }
+        }
+    }
+
+    /// What the website shows beside the emoji (ruling 237.4, #1185), which
+    /// the small preview in Course Settings says too: every case.
+    func testWhatThePreviewShowsBesideTheEmojiIsTheContracts() throws {
+        let rule: [String: Any] = try SharedRulesContractTests.section("clubShortLabel")
+        let onTheWebsite: [String: Any] = try XCTUnwrap(rule["onTheWebsite"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(onTheWebsite["cases"] as? [[String: Any]])
         XCTAssertEqual(cases.count, 13)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let values: [String: Any] = try XCTUnwrap(testCase["config"] as? [String: Any])
-            XCTAssertEqual(
-                configuration(holding: values).hasAShortLabelBox, try XCTUnwrap(testCase["expect"] as? Bool), name
+            let look: SectionPreviewLook = SectionPreviewLook(
+                configuration: configuration(holding: values), sectionNumber: 1
             )
+            XCTAssertEqual(look.siteTitle, "📚 \(try XCTUnwrap(testCase["expect"] as? String)) S1", name)
         }
     }
 
     /// Course Settings draws the box for a club with a three-letter code, and
-    /// for an older one that has a label. Clearing the label does not take the
+    /// for a course that has a label its website shows. Clearing the label does not take the
     /// box away while the form is open.
-    func testCourseSettingsOffersTheShortLabelToAClubWithAThreeLetterCode() throws {
-        for isRecorded in [true, false] {
+    func testCourseSettingsOffersTheShortLabelWhereTheWebsiteShowsIt() throws {
+        for code in ["CHS", "AP1", "ESLAO"] {
+            let isRecorded: Bool = code == "CHS"
             let made: Course = try CourseSettingsGestureScript.makeCourse(
-                in: rootURL.appendingPathComponent("recorded-\(isRecorded)", isDirectory: true)
+                in: rootURL.appendingPathComponent(code, isDirectory: true)
             )
-            made.configuration.setCourseCode("CHS")
+            made.configuration.setCourseCode(code)
             if isRecorded {
                 made.configuration.values["class_page_scheme"] = "numbered"
             }
@@ -291,15 +314,15 @@ final class ClubShortLabelTests: XCTestCase {
             XCTAssertTrue(runUntil {
                 found = editableField(under: content, showing: "Mine")
                 return found != nil
-            }, "recorded \(isRecorded): no box for the short label")
+            }, "\(code): no box for the short label")
             let field: NSTextField = try XCTUnwrap(found)
             made.configuration.customShortName = ""
-            XCTAssertTrue(runUntil { field.stringValue.isEmpty }, "recorded \(isRecorded): the box was not cleared")
+            XCTAssertTrue(runUntil { field.stringValue.isEmpty }, "\(code): the box was not cleared")
             made.configuration.courseName = "Another name"
             XCTAssertTrue(runUntil {
                 return editableField(under: content, showing: "Another name") != nil
-            }, "recorded \(isRecorded): the form was not drawn again")
-            XCTAssertNotNil(field.window, "recorded \(isRecorded): clearing the label took the box away")
+            }, "\(code): the form was not drawn again")
+            XCTAssertNotNil(field.window, "\(code): clearing the label took the box away")
         }
     }
 
@@ -313,11 +336,11 @@ final class ClubShortLabelTests: XCTestCase {
         XCTAssertFalse(NewCourseWizardView(courseCode: "ICS3U").hasAShortLabelBox)
     }
 
-    /// Course Settings offers the box to a club alone (#1185): a British
-    /// Columbia course's code has no digit in fourth place, and its form has
-    /// no such box.
-    func testCourseSettingsOffersNoShortLabelToACourseThatIsNotAClub() throws {
-        for code in ["MTEL-12", "ESLAO", "ICS3U"] {
+    /// A course whose website never shows a label has no box for one (#1185),
+    /// though a label is saved: British Columbia's have no digit in fourth
+    /// place and were offered it.
+    func testCourseSettingsOffersNoShortLabelWhereTheWebsiteNeverShowsOne() throws {
+        for code in ["MTEL-12", "ICS3U"] {
             let made: Course = try CourseSettingsGestureScript.makeCourse(
                 in: rootURL.appendingPathComponent(code, isDirectory: true)
             )

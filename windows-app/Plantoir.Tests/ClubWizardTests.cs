@@ -23,6 +23,26 @@ public class ClubWizardTests
 
     private static List<string> Strings(JsonNode? node) => node!.AsArray().Select(x => x!.ToString()).ToList();
 
+    /// <summary>
+    /// "Show the grade in the site title" starts off for a new club (ruling 238.6, #1185): every case, and
+    /// the New Course window asks it when "This is a club" changes.
+    /// </summary>
+    [Fact]
+    public void ANewClubsTitleStartsWithNoGrade()
+    {
+        var cases = ClubToggle["gradeInTitle"]!["cases"]!.AsArray();
+        Assert.Equal(5, cases.Count);
+        foreach (var one in cases)
+            Assert.True((bool)one!["expect"]! == ClubFill.ShowsGradeInTitle((bool)one["isClub"]!, (bool?)one["teachersChoice"]),
+                        one["name"]!.ToString());
+
+        string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs")).Replace("\r\n", "\n");
+        string box = window[window.IndexOf("private void OnClubBoxChanged()", StringComparison.Ordinal)..];
+        Assert.Contains("FollowTheClubInTheGrade();", box[..box.IndexOf("\n    }\n", StringComparison.Ordinal)]);
+        Assert.Contains("_showsGrade = ClubFill.ShowsGradeInTitle(IsClub, _teachersGradeChoice);", window);
+        Assert.Contains("_teachersGradeChoice = _showsGrade;", window);
+    }
+
     [Fact]
     public void TheFillCasesAreFollowed()
     {

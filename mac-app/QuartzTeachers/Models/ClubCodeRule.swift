@@ -41,13 +41,6 @@ enum ClubCodeRule {
         return !characters[3].isNumber
     }
 
-    /// Whether `code` is too short for the guess above, and in no list of
-    /// courses: it says neither club nor course.
-    static func cannotJudge(_ code: String) -> Bool {
-        let trimmed: String = code.trimmingCharacters(in: .whitespaces)
-        return trimmed.count < 4 && CourseNameCatalog.names(forCode: trimmed) == nil
-    }
-
     /// Whether "This is a club" is ticked (`shared-rules.json` →
     /// `wizard.clubToggle`): the teacher's own choice once they have made one
     /// (#267). Until then it follows the code, except when they came for a
