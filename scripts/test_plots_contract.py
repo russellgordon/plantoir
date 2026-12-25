@@ -23,6 +23,7 @@ import re
 import tempfile
 import time
 import unittest
+from unittest import mock
 from fractions import Fraction
 from pathlib import Path
 
@@ -56,7 +57,7 @@ def setting(name):
 
 # Every place in plotFences that waits for the owner, and for which line of
 # `owed`. Held here by PLACE.
-WAITING = {"errors.reasons.settingMissing.words.6": "noFileLine"}
+WAITING = {}
 
 
 def kinds_in(shared: dict) -> dict:
@@ -204,7 +205,7 @@ class PlotContractTests(unittest.TestCase):
                     numbers.add(one["message"])
                     self.assertEqual(plot_words.words_for(reason["reason"], one["given"]), one["says"])
                     self.assertEqual(one["says"].count(" - "), 1, "what is wrong, a dash, what to do")
-        self.assertEqual(numbers, set(range(1, 34)) | {37, 38, 39, 41, 42})
+        self.assertEqual(numbers, set(range(1, 34)) | set(range(37, 43)))
         for one in rules("errors", "reasons"):
             if one["reason"] == "tooManyBars":
                 for said in one["words"]:
@@ -224,7 +225,10 @@ class PlotContractTests(unittest.TestCase):
                 self.assertNotIn(word, case["says"].lower(), case["name"])
 
     def test_a_mistake_with_no_sentence_yet_has_none(self):
-        self.assertIsNone(plot_words.words_for("settingMissing", {"name": "file"}))
+        """None waits now; the next one that does is not to be given words."""
+        with mock.patch.object(plots, "rules", return_value=[
+                {"reason": "settingMissing", "words": [{"if": {"name": "file"}, "words": None, "awaits": "x"}]}]):
+            self.assertIsNone(plot_words.words_for("settingMissing", {"name": "file"}))
 
     def test_a_screen_reader_is_given_every_description(self):
         for case in rules("description", "cases"):

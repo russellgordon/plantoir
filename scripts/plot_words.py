@@ -75,17 +75,21 @@ def sentence(worked: dict, body: str):
         facts["barCount"] = len(settings["bars"].split(","))
     if worked["type"] is not None:
         facts["kind"] = plots.rules("errors", "kindNames")[worked["type"]]
-    facts["column"] = _column_with_the_mistake(settings, problem, body)
+    named_by = _setting_with_the_mistake(settings, problem, body)
+    if named_by is not None:
+        facts["column"] = settings[named_by]
+        if plots._holds_words(named_by, worked["type"]):
+            facts["holds"] = "words"
     return words_for(problem["reason"], facts)
 
 
-def _column_with_the_mistake(settings: dict, problem: dict, body: str):
-    """The column the block's line with the mistake names, or None when that
-    line names none."""
+def _setting_with_the_mistake(settings: dict, problem: dict, body: str):
+    """The setting on the block's line with the mistake, when it names a
+    column, or None."""
     lines_of = plots._settings_and_rows(body)[1]
     for name in ("column", "xColumn", "yColumn", "groupColumn"):
         if name in settings and lines_of[name] == problem["line"]:
-            return settings[name]
+            return name
     return None
 
 
@@ -126,9 +130,17 @@ def description(worked: dict, axes) -> str:
         for part, facts in _FACTS[kind](worked):
             # A part goes when its label, or what it counts, was not given.
             if None not in facts.values():
-                said.append(filled(words[part], facts))
+                said.append(_counted(words[part], facts))
     # A title that is a question has its own mark at the end.
     return " ".join(words if words.endswith((".", "?", "!")) else words + "." for words in said)
+
+
+def _counted(words: str, facts: dict) -> str:
+    """`words` with its facts filled in, and of one thing: 1 value, 1 bar."""
+    if facts.get("count") == 1:
+        for of_many, of_one in plots.rules("description", "whenThereIsOne", "words"):
+            words = words.replace(of_many, of_one)
+    return filled(words, facts)
 
 
 def _parts(kind: str) -> list:
@@ -140,7 +152,8 @@ def _parts(kind: str) -> list:
 
 def _written_along_the_axes(worked: dict, axes: dict) -> list:
     """With `data: hide`: each label, from the first number written on its axis
-    to the last, or the label alone where no numbers are written."""
+    to the last, or the label alone where no numbers are written; then the
+    names that are written along an axis."""
     words = plots.rules("description", "whenHidden", "parts")
     said = []
     for channel, label in (("x", "xLabel"), ("y", "yLabel")):
@@ -152,7 +165,20 @@ def _written_along_the_axes(worked: dict, axes: dict) -> list:
             first, last = axes[channel]
             said.append(filled(words["withNumbers"], {"label": worked[label], "first": _written(first),
                                                       "last": _written(last)}))
+    names = []
+    if worked["type"] in ("bar", "boxplot"):
+        for one in worked["drawn"]["groups" if worked["type"] == "bar" else "boxes"]:
+            names.append(one["name"])
+    if names and None not in names:
+        called = "boxes"
+        if worked["type"] == "bar":
+            called = "groups" if _is_side_by_side(worked) else "bars"
+        said.append(_counted(words[called], {"count": len(names), "names": ", ".join(names)}))
     return said
+
+
+def _is_side_by_side(worked: dict) -> bool:
+    return worked["drawn"]["names"] is not None and not worked["drawn"]["stacked"]
 
 
 def _written(value) -> str:
@@ -220,14 +246,15 @@ def _of_a_curve(worked: dict) -> list:
 
 
 def _of_bars(worked: dict) -> list:
-    """The names of one set of bars. Of two groups the owner has not said what
-    is to be said, and nothing is."""
-    found = [(0, {"yLabel": worked["yLabel"]})]
-    if worked["drawn"]["names"] is None:
-        names = []
-        for bar in worked["drawn"]["groups"]:
-            names.append(bar["name"])
-        found.append((1, {"count": len(names), "names": ", ".join(names)}))
+    """The names under the plot, and of two groups the names in the key too."""
+    names = []
+    for bar in worked["drawn"]["groups"]:
+        names.append(bar["name"])
+    found = [(0, {"yLabel": worked["yLabel"]}),
+             (2 if _is_side_by_side(worked) else 1, {"count": len(names), "names": ", ".join(names)})]
+    in_each = worked["drawn"]["names"]
+    if in_each is not None:
+        found.append((4 if worked["drawn"]["stacked"] else 3, {"count": len(in_each), "bars": ", ".join(in_each)}))
     return found
 
 

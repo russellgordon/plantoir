@@ -394,7 +394,10 @@ class PlotPagesTests(unittest.TestCase):
             (points.replace("Mark", "Class"),
              "line 10: Points.csv has nothing under Class - add the numbers, or name another column"),
             (body.replace("histogram", "boxplot").replace("{}", "Groups.csv") + "\ngroupColumn: How",
-             "line 10: Groups.csv has nothing under How - add the numbers, or name another column"),
+             "line 10: Groups.csv has nothing under How - add the words, or name another column"),
+            ("type: bar\nfile: Groups.csv\ncolumn: How",
+             "line 9: Groups.csv has nothing under How - add the words, or name another column"),
+            ("type: bar\ncolumn: How", "line 8: there is no file: line - add one, such as file: Commute Survey.csv"),
             (body.replace("{}", name),
              "line 9: row 3 of " + name + " has something that isn’t a number under Minutes - type a number, or leave the cell empty"),
             (points, "line 10: row 3 of Points.csv has something that isn’t a number under Mark - type a number, "
@@ -443,8 +446,9 @@ class PlotPagesTests(unittest.TestCase):
                 self.assertEqual(plot_words.description(worked, None), expected)
 
     def test_a_mistake_with_no_sentence_yet_is_not_on_the_problems_tab(self):
-        """A column and no file: the owner has not given its sentence."""
-        outcome = self.prepare([page(fence("type: dotplot\ncolumn: Minutes") + "\n" + fence("FAIL", "tikz"))])
+        """None waits now, so one is made to."""
+        with mock.patch.object(plot_words, "words_for", return_value=None):
+            outcome = self.prepare([page(fence("type: dotplot\ncolumn: Minutes") + "\n" + fence("FAIL", "tikz"))])
         self.assertEqual([one["engine"] for one in outcome["problems"]], ["tikz", "statplot"])
         self.assertEqual([one["engine"] for one in figures.health_finding_facts(outcome)], ["tikz"])
         self.assertIn("plantoir: error: Unit 1/Lesson.md: plot block 1, line 2 of the block: settingMissing",
