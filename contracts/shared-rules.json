@@ -23103,6 +23103,19 @@
       "thePageCouldNotBeWritten": "“{page}” could not be copied.",
       "aPictureCouldNotBeCopied": "“{name}” could not be copied, so the page that shows it will not find it."
     },
+    "whenTheDiskIsFull": {
+      "note": "Ruling 222.1 (Russell, 2026-12-24). The copy is one step, so a full disk stops the whole of it and nothing is created, wherever it filled: at a page, at a picture, or at the Undo list, which is written before any page. Told by the system's error, never by its words, and carried with each skipped page as data (reason thePageCouldNotBeWrittenTheDiskIsFull). The sheet goes back to where Copy was pressed, with the page, the course, the folder and the ticks as they were, and says it in red above Cancel and Copy (savingSettings.refusedEntry.notMarked); Copy then tries again, with no second backup. With several pages each has wording.thePageCouldNotBeWritten on a line of its own, and only the last says the rest, once. The full disk is said only of a page it stopped: a page whose place was taken meanwhile keeps aPageOfThatNameIsAlreadyHere, and one left out for a reason of its own keeps that reason; those lines come first. The pictures of a copy it stopped are not listed: no page was copied that would show them. A backup saved first that could not be saved keeps wording.theCopyOfTheCourseCouldNotBeSaved. cases: what became of each page, and the lines said, in order, each a key and its page; sentence is sentences for the platform, every other key is of wording.",
+      "sentences": {
+        "mac": "“{page}” could not be copied. This Mac’s disk is full. Make some room, then try again.",
+        "windows": "“{page}” could not be copied. Your PC’s disk is full. Make some room, then try again."
+      },
+      "cases": [
+        {"why": "One page.", "skipped": [["Lab safety", "thePageCouldNotBeWrittenTheDiskIsFull"]], "lines": [["sentence", "Lab safety"]]},
+        {"why": "Two pages: the disk is said once, after the last.", "skipped": [["Lab safety", "thePageCouldNotBeWrittenTheDiskIsFull"], ["Glassware", "thePageCouldNotBeWrittenTheDiskIsFull"]], "lines": [["thePageCouldNotBeWritten", "Lab safety"], ["sentence", "Glassware"]]},
+        {"why": "A page left out for another reason keeps it, and comes first.", "skipped": [["Lab safety", "thePageCouldNotBeWrittenTheDiskIsFull"], ["Glassware", "aPageOfThatNameIsAlreadyHere"]], "lines": [["aPageOfThatNameIsAlreadyHere", "Glassware"], ["sentence", "Lab safety"]]},
+        {"why": "Refused for any other cause.", "skipped": [["Lab safety", "thePageCouldNotBeWritten"]], "lines": [["thePageCouldNotBeWritten", "Lab safety"]]}
+      ]
+    },
     "theTrail": {
       "event": "pages copied from another course",
       "carries": "the course the pages came FROM by its folder name, the course and folder they landed in, how many pages and pictures were created, reused, brought in under a new name and left alone, and the backup's file name",
@@ -32911,7 +32924,7 @@
         ]
       },
       "whenItCannotFinish": {
-        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221): on a Mac the system's own alert over the sheet, which stays at its last step behind it; on Windows the dialog's own title, the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. Nor is a backup saved first that could not be saved for a reason that names none of these (ruling 223.1): course-management.json backups.stoppedByTheBackup says it, with Cancel and Try Again. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
+        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221): on a Mac the system's own alert over the sheet, which stays at its last step behind it; on Windows the dialog's own title, the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. A full disk is this sheet too, with no record (aFullDisk). Any other file is not: it says what an assistant says, with OK. Nor is a backup saved first that could not be saved for a reason that names none of these (ruling 223.1): course-management.json backups.stoppedByTheBackup says it, with Cancel and Try Again. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
         "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"], "aPage": ["rollOverStoppedAtAPage", "rollOverMayBeUsingIt"]},
         "cases": [
           {"why": "The record of the website the section deploys to.", "held": "theWebsiteRecord", "record": "theOldWebsite"},
@@ -32929,6 +32942,15 @@
             {"why": "An access list denies this account writing or replacing the page.", "platform": "mac", "page": "deniedByItsAccessList", "cause": "readOnly"},
             {"why": "Only its own permissions say Read only, in a folder that can be written. A Mac lets the page be replaced, so nothing stops.", "platform": "mac", "page": "readOnlyPermissions", "cause": null},
             {"why": "The Read-only checkbox in Properties.", "platform": "windows", "page": "readOnlyAttribute", "cause": "readOnly"}
+          ]
+        },
+        "aFullDisk": {
+          "note": "Ruling 222.1 (Russell, 2026-12-24). When the rollover stopped because the disk is full, the one paragraph under wording.rollOverStoppedTitle is undo.savesOfSeveralPages.aFullDisk.sentences, each platform's own, with Done and Try Again as for every other stop. Said wherever the disk filled (stoppedBy): at a page, at one of Plantoir's own records, or at the Undo list, which is written before any of them. It names no record and no page, and never says that another program may be using one. Told by the system's error, never by its words, and carried as data (on Windows through _meta too). A step left part way is not this. An older website record moved first and not put back keeps undo.wording.rolloverDidNotHappen as it is.",
+          "says": "undo.savesOfSeveralPages.aFullDisk.sentences",
+          "cases": [
+            {"stoppedBy": "page"},
+            {"stoppedBy": "aRecord"},
+            {"stoppedBy": "theList"}
           ]
         }
       },
@@ -57777,7 +57799,7 @@
         ]
       },
       "aFileWithNoPermission": {
-        "note": "Ruling 221.12 (Russell, 2026-12-24), Windows only. The reason said after “Nothing was changed: ”, or in place of the system's own words, when Windows refuses a change for want of permission and the change has no sheet of its own: Roll Over from an assistant, How I Teach, curriculum mentions, and every other step or write that stops so. It replaces “change one of them”, which named nothing.",
+        "note": "Ruling 221.12 (Russell, 2026-12-24), Windows only. The reason said after “Nothing was changed: ”, or in place of the system's own words, when Windows refuses a change for want of permission, the file is not a page of the teacher's, and the change has no sheet of its own: Roll Over from an assistant, How I Teach, curriculum mentions, and every other step or write that stops so. When it is a page of the teacher's, those three name it and say what to do (anAssistantsOtherChanges, ruling 222.15). It replaces “change one of them”, which named nothing.",
         "sentences": {
           "windows": "Plantoir doesn’t have permission to change one of this course’s files."
         }
@@ -57796,6 +57818,22 @@
         "cases": [
           {"stoppedBy": "page", "row": true},
           {"stoppedBy": "theList", "row": false}
+        ]
+      },
+      "anAssistantsOtherChanges": {
+        "note": "Rulings 222.1 and 222.15 (Russell, 2026-12-24): Roll Over, adding curriculum mentions and writing How I Teach. Stopped by a page of the teacher's that is itself locked or read-only, or by a full disk, each says its opening, a space, then the sentence of aPageLockedOrReadOnly.asAnAssistant (the page's, or the section's front page's) or of aFullDisk.asAnAssistant, for the model and for the teacher alike. rollOver's opening is the start of undo.wording.rolloverDidNotHappen, whose {said} is that sentence. The menu's sheet for Roll Over shows subjectMenus.rollOverSheet.whenItCannotFinish instead. A full disk is said wherever it filled: at a page, at one of Plantoir's own records or at the Undo list. A page is named only when it is a page of the teacher's (rowCases). Everything else keeps what is said today: a record of published pages that cannot be changed, any other file (on Windows aFileWithNoPermission, for want of permission), any other cause, a step left part way, and an older website record moved first and not put back.",
+        "openings": {
+          "rollOver": "{course} Section {section} was not rolled over, and your pages are as they were.",
+          "addCurriculumMentions": "Nothing was changed.",
+          "writeHowITeach": "Nothing was saved."
+        },
+        "cases": [
+          {"change": "rollOver", "stoppedBy": "aPage", "says": "aPageLockedOrReadOnly"},
+          {"change": "rollOver", "stoppedBy": "aFullDisk", "says": "aFullDisk"},
+          {"change": "addCurriculumMentions", "stoppedBy": "aPage", "says": "aPageLockedOrReadOnly"},
+          {"change": "addCurriculumMentions", "stoppedBy": "aFullDisk", "says": "aFullDisk"},
+          {"change": "writeHowITeach", "stoppedBy": "aPage", "says": "aPageLockedOrReadOnly"},
+          {"change": "writeHowITeach", "stoppedBy": "aFullDisk", "says": "aFullDisk"}
         ]
       },
       "anotherChange": {
