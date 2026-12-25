@@ -4116,14 +4116,15 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            // Classes ▸ Roll Over… (#954, the mac's #897 piece
-            // B, the director's ruling on its implementation review's I2): no
-            // copy, no rollover, said with the one message for a copy that
-            // could not be saved (ruling 223.1). Nothing has been written yet.
+            // A rollover, from the menu (#954, the mac's #897 piece B, the
+            // director's ruling on its implementation review's I2) or from an
+            // assistant (#1068): no copy, no rollover, said with the one
+            // message for a copy that could not be saved (ruling 223.1).
+            // Nothing has been written yet.
             RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing, _folder) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
-            if (SpeaksFromTheMenu && isARollover)
+            if (isARollover)   // the menu's or an assistant's
                 throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error, stoppedAt);
             throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NoDatesChanged, error);
         }
