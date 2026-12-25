@@ -44,6 +44,11 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
         // MARK: - Functions
 
+        /// At Deploy (ruling 226.1).
+        static func classesYouUnticked(nouns: String) -> String {
+            return "The \(nouns) you unticked"
+        }
+
         static func published(_ what: String, several: Bool) -> String {
             return several ? "\(what) were not published." : "\(what) was not published."
         }
@@ -155,6 +160,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         /// Whether the one page of `what` was chosen in a sheet: pages it
         /// links to may be changed with it.
         var isFromASheet: Bool = false
+
+        /// Whether `what` was unticked in the question about classes dated
+        /// later at Deploy, not ticked.
+        var isUntickedAtDeploy: Bool = false
 
         // MARK: - Computed properties
 
@@ -353,11 +362,13 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     }
 
     /// The pages asked for, as the title names them: a whole unit by its own
-    /// name, one page by its own, and otherwise the pages ticked or named.
-    /// On the main actor, where the class pages are read.
+    /// name, one page by its own, and otherwise the pages ticked or named, or
+    /// the classes unticked at Deploy. On the main actor, where the class pages
+    /// are read.
     @MainActor
     static func whatWasAsked(
-        for pageFiles: [URL], classes: [ClassPageSummary], unitWord: String, fromASheet: Bool
+        for pageFiles: [URL], classes: [ClassPageSummary], unitWord: String, fromASheet: Bool,
+        untickedAtDeploy: Bool = false, noun: ClassNoun = .class
     ) -> WhatWasAsked {
         var asked: Set<String> = []
         for file in pageFiles {
@@ -365,11 +376,17 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         }
         if asked.count == 1, let only = pageFiles.first {
             return WhatWasAsked(
-                what: only.deletingPathExtension().lastPathComponent, isSeveral: false, isFromASheet: fromASheet
+                what: only.deletingPathExtension().lastPathComponent, isSeveral: false, isFromASheet: fromASheet,
+                isUntickedAtDeploy: untickedAtDeploy
             )
         }
         if let unit = theWholeUnit(asked, classes: classes) {
             return WhatWasAsked(what: "\(unitWord) \(unit)", isSeveral: false, isAWholeUnit: true)
+        }
+        if untickedAtDeploy {
+            return WhatWasAsked(
+                what: Wording.classesYouUnticked(nouns: noun.plural), isSeveral: true, isUntickedAtDeploy: true
+            )
         }
         return WhatWasAsked(what: fromASheet ? Wording.pagesYouTicked : Wording.pagesYouNamed, isSeveral: true)
     }

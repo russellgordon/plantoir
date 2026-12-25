@@ -76,6 +76,11 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
             return "Only some of \(what) was hidden."
         }
 
+        /// At Deploy (ruling 226.1).
+        static func onlySomeUntickedHidden(nouns: String) -> String {
+            return "Only some of the \(nouns) you unticked were hidden."
+        }
+
         static func couldNotFinishPublishing(_ page: String) -> String {
             return "Plantoir could not finish publishing “\(page)”."
         }
@@ -301,6 +306,9 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
             }
             guard asked.isSeveral || pagesChanged.count > 1 else {
                 return Wording.couldNotFinishHiding(asked.what)
+            }
+            if asked.isUntickedAtDeploy {
+                return Wording.onlySomeUntickedHidden(nouns: noun.plural)
             }
             return asked.isWhatWasTicked ? Wording.onlySomeTickedHidden : Wording.onlySomeNamedHidden
         case .madeReady(let course, let section):

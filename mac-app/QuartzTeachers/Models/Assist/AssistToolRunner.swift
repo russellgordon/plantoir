@@ -199,6 +199,11 @@ final class AssistToolRunner {
     /// one call.
     @ObservationIgnored var previewFollowsAChange: Bool = true
 
+    /// Whether the running hide is of the classes a teacher unticked at
+    /// Deploy: what could not be hidden is then called that, never the pages
+    /// ticked (ruling 226.1). Set in code around that one call, as above.
+    @ObservationIgnored var hidesWhatWasUntickedAtDeploy: Bool = false
+
     /// How many times this runner has written the teacher's files WITHOUT
     /// adding an undo entry (#531): Make Room for Classes (which records none
     /// on purpose), an undo that put some files
@@ -2305,7 +2310,8 @@ final class AssistToolRunner {
             }
             let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.whatWasAsked(
                 for: named, classes: ClassPages.list(forSection: sectionNumber, in: course),
-                unitWord: course.configuration.unitWord, fromASheet: surface == .menu
+                unitWord: course.configuration.unitWord, fromASheet: surface == .menu,
+                untickedAtDeploy: hidesWhatWasUntickedAtDeploy, noun: course.configuration.classNoun
             )
             return refusedWhenTheSaveStopped(
                 error, change: plan.publishes ? .published(asked) : .hidden(asked), course: course,
