@@ -41,9 +41,8 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
     nonisolated enum Destination: Equatable, Sendable {
         /// A page of Plantoir's Help, by its anchor in `help/outline.json`.
         case helpPage(String)
-        /// Settings, at the switch. Which pane holds the switch is not ruled
-        /// (`tips.settingsSwitch.owed`), so no pane is named here.
-        case settings
+        /// Settings, at the pane that holds the switch.
+        case settings(SettingsPane)
     }
 
     // MARK: - Computed properties
@@ -109,7 +108,7 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
         case .printAPageAsAHandout:
             return Button(title: "Show How in Help", opens: .helpPage("printing"))
         case .tipsCanBeTurnedOff:
-            return Button(title: "Open Settings…", opens: .settings)
+            return Button(title: "Open Settings…", opens: .settings(.general))
         case .planYourUnits, .seeWhatYourCourseCovers, .findAnswersInHelp,
              .revisePagesWithAnAssistant, .seeTheWebsiteInYourFolder:
             return nil

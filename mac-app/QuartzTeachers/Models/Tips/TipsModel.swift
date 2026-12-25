@@ -8,8 +8,9 @@ import Observation
 /// were seen is kept here and not in TipKit's own store, which can only be
 /// cleared before TipKit starts, while Show Tips Again has to work at once.
 ///
-/// Turning the switch in Settings on again is not here: what that does is not
-/// ruled (`tips.settingsSwitch.owed`).
+/// The switch itself is `AppSettings.tipsAreOn`, because a change of it is a
+/// step on the Undo list and that step is the only writer of its key. This
+/// only reads it. What is kept here is never on that list.
 @Observable
 final class TipsModel {
 
@@ -18,16 +19,17 @@ final class TipsModel {
     /// The app's own, one for every window, so one tip a day is one in all.
     static let shared: TipsModel = TipsModel()
 
-    static let tipsAreOnKey: String = "Tips.areOn"
     static let seenKey: String = "Tips.seen"
+    static let usedKey: String = "Tips.used"
     static let lastShownKey: String = "Tips.lastShown"
     static let firstReleaseKey: String = "Tips.firstRelease"
 
-    /// The switch in Settings; on until a teacher turns it off.
-    private(set) var tipsAreOn: Bool
-
     /// The ids of the tips already shown, in the order they were.
     private(set) var seen: [String]
+
+    /// The ids of the tips whose feature the teacher has used, noticed
+    /// whether tips are on or off.
+    private(set) var used: [String]
 
     /// When a tip was last shown, or nil when none has been.
     private(set) var lastShown: Date?
@@ -35,11 +37,17 @@ final class TipsModel {
     /// The tips on screen now.
     private(set) var showing: [PlantoirTip] = []
 
+    private let settings: AppSettings
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let runningRelease: String
     @ObservationIgnored private let heldForThisRun: Bool
 
     // MARK: - Computed properties
+
+    /// The switch in Settings; on until a teacher turns it off.
+    var tipsAreOn: Bool {
+        return settings.tipsAreOn
+    }
 
     /// False while the unit suite drives the real app, so a test cannot
     /// change what the teacher's own Plantoir remembers.
@@ -54,6 +62,7 @@ final class TipsModel {
 
     init(
         store: PreferenceStore = .theApps,
+        settings: AppSettings = AppSettings.shared,
         runningRelease: String = AppUpdates.runningVersion,
         heldForThisRun: Bool = TipRules.isHeld(
             isInsideTestBundle: RealHome.isInsideTestBundle,
@@ -63,16 +72,16 @@ final class TipsModel {
         )
     ) {
         let defaults: UserDefaults = PlantoirDefaults.defaults(for: store)
+        self.settings = settings
         self.defaults = defaults
         self.runningRelease = runningRelease
         self.heldForThisRun = heldForThisRun
-        if defaults.object(forKey: TipsModel.tipsAreOnKey) == nil {
-            self.tipsAreOn = true
-        } else {
-            self.tipsAreOn = defaults.bool(forKey: TipsModel.tipsAreOnKey)
-        }
         self.seen = defaults.stringArray(forKey: TipsModel.seenKey) ?? []
+        self.used = defaults.stringArray(forKey: TipsModel.usedKey) ?? []
         self.lastShown = defaults.object(forKey: TipsModel.lastShownKey) as? Date
+        settings.whenTheTipsSwitchChanges = { [weak self] in
+            self?.theSwitchChanged()
+        }
     }
 
     // MARK: - Functions
@@ -109,7 +118,8 @@ final class TipsModel {
             runningRelease: runningRelease,
             hoursSinceLastTip: hoursSinceLastTip,
             seen: seen,
-            placesReady: placesReady
+            placesReady: placesReady,
+            used: used
         )
     }
 
@@ -145,25 +155,48 @@ final class TipsModel {
         ActivityTrail.note(.tipClosed, TipsTrail.closedLine(tip, withItsButton: withItsButton))
     }
 
-    /// The switch in Settings, turned off. Also takes away a tip that is
-    /// showing.
-    func turnOff() {
-        if !tipsAreOn {
+    /// The teacher turned the switch in Settings off or on. Turned on again,
+    /// what was seen stays seen, so only the tips not yet seen come (233.2).
+    func changeTheSwitch(to turnedOn: Bool) {
+        if turnedOn == tipsAreOn {
             return
         }
-        tipsAreOn = false
-        showing = []
-        remember()
-        ActivityTrail.note(.tipsTurnedOffOrOn, TipsTrail.turnedOffLine)
+        settings.tipsAreOn = turnedOn
+        if tipsAreOn == turnedOn {
+            ActivityTrail.note(.tipsTurnedOffOrOn, TipsTrail.turnedLine(on: turnedOn))
+        }
     }
 
-    /// Help ▸ Show Tips Again: tips are on, and none counts as seen.
+    /// The switch changed, in Settings or by an Undo or a Redo: a tip that is
+    /// showing goes when tips are off.
+    private func theSwitchChanged() {
+        if !tipsAreOn {
+            showing = []
+        }
+    }
+
+    /// The teacher used the feature this tip is about (`usedWhen`), so its
+    /// tip does not come (233.5). Kept once.
+    ///
+    /// Nothing calls this for `printAPageAsAHandout`: whether a page an
+    /// assistant marked counts is not ruled (`usedOwed`).
+    func noteUse(ofTheFeatureOf tip: PlantoirTip) {
+        if used.contains(tip.rawValue) {
+            return
+        }
+        used.append(tip.rawValue)
+        remember()
+    }
+
+    /// Help ▸ Show Tips Again: tips are on, and every tip comes back, seen or
+    /// used. Turning them on is the switch's own step; the rest is not undone.
     func showTipsAgain() {
-        tipsAreOn = true
         seen = []
+        used = []
         lastShown = nil
         showing = []
         remember()
+        settings.tipsAreOn = true
         ActivityTrail.note(.tipsShownAgain, TipsTrail.shownAgainLine)
     }
 
@@ -171,8 +204,8 @@ final class TipsModel {
         if !canRemember {
             return
         }
-        defaults.set(tipsAreOn, forKey: TipsModel.tipsAreOnKey)
         defaults.set(seen, forKey: TipsModel.seenKey)
+        defaults.set(used, forKey: TipsModel.usedKey)
         if let lastShown {
             defaults.set(lastShown, forKey: TipsModel.lastShownKey)
         } else {

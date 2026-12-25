@@ -6,14 +6,15 @@ nonisolated enum TipsTrail {
 
     // MARK: - Stored properties
 
-    /// `tips turned off or on`. Only the "off" half: whether the switch can
-    /// turn tips on is not ruled (`tips.settingsSwitch.owed`).
-    static let turnedOffLine: String = "Settings ▸ tips turned off"
-
     /// `tips shown again`.
     static let shownAgainLine: String = "Help ▸ Show Tips Again — tips are on, and none counts as seen"
 
     // MARK: - Functions
+
+    /// `tips turned off or on`.
+    static func turnedLine(on: Bool) -> String {
+        return "Settings ▸ tips turned " + (on ? "on" : "off")
+    }
 
     /// `tip shown`: one title, or two when the tip about turning tips off
     /// comes with the first.

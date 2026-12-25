@@ -170,6 +170,7 @@ struct QuartzTeachersApp: App {
             CommandGroup(after: .help) {
                 PublishingAndDeployingCommand()
                 ProblemReportCommands()
+                ShowTipsAgainCommand()
             }
         }
 

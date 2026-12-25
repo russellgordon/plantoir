@@ -1,10 +1,9 @@
 import Foundation
 
 /// Which tip, if any, shows now (#851): plain functions over the facts of
-/// `contracts/shared-rules.json` → `tips`. The only place that decides.
-///
-/// Not ruled, so neither answer is built: whether a teacher who has already
-/// used a feature still gets its tip (`tips.owed`). There is no fact for it.
+/// `contracts/shared-rules.json` → `tips`. The only place that decides
+/// whether a tip comes. It is never asked whether one may stay: showing a tip
+/// marks it seen, so the answer is none from the next moment.
 nonisolated enum TipRules {
 
     // MARK: - Types
@@ -28,6 +27,8 @@ nonisolated enum TipRules {
         var seen: [String]
         /// The tips whose place is on screen now and can be used.
         var placesReady: Set<PlantoirTip>
+        /// The ids of the tips whose feature the teacher has used.
+        var used: [String]
     }
 
     /// A version's feature release, its first two numbers: 2.0.0 and 2.0.4
@@ -93,6 +94,9 @@ nonisolated enum TipRules {
         }
         for tip in PlantoirTip.allCases {
             if tip.audience != audience || facts.seen.contains(tip.rawValue) || !facts.placesReady.contains(tip) {
+                continue
+            }
+            if facts.used.contains(tip.rawValue) {
                 continue
             }
             var tipsShownNow: [PlantoirTip] = [tip]
