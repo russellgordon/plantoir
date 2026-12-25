@@ -2597,6 +2597,12 @@
           "why": "The teacher's answer to today's class on the front page (#397), which belongs to the pages it was asked about."
         },
         {
+          "path": ".publish_state/section{N}.front-page-left-behind.json",
+          "folder": false,
+          "treatment": "fromTheBackup",
+          "why": "The class the front page still showed when a change was refused it and the teacher pressed Done (#1175, ruling 227.5), which belongs to the front page it was read from."
+        },
+        {
           "path": ".publish_state/section{N}.links-checklist.json",
           "folder": false,
           "treatment": "discarded",
