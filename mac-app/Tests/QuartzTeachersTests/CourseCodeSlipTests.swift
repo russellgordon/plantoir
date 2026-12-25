@@ -60,7 +60,7 @@ final class CourseCodeSlipTests: XCTestCase {
 
     func testEveryCaseOfTheContract() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try CourseCodeSlipTests.rules()["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 19)
+        XCTAssertEqual(cases.count, 20)
         for testCase in cases {
             let typed: String = try XCTUnwrap(testCase["typed"] as? String)
             let province: String = try XCTUnwrap(testCase["province"] as? String)
