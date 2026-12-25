@@ -51,9 +51,12 @@ public static class RefusedForAnotherChange
     public static string RestoreCourse(string course, bool listIsBusy) =>
         $"{course} could not be restored {Ending(course, listIsBusy)}";
 
-    /// <summary><c>renameCourse</c>.</summary>
+    /// <summary>
+    /// <c>renameCourse</c>, or <c>renameCourseWhenTheListIsBusy</c>: only the
+    /// reason, since the title above it has said what could not be done (ruling 227.6).
+    /// </summary>
     public static string RenameCourse(string course, bool listIsBusy) =>
-        $"{course} could not be renamed {Ending(course, listIsBusy)}";
+        listIsBusy ? "Another change is still being made." : $"Another change to {course} is still being made.";
 
     /// <summary><c>removeCourse</c>.</summary>
     public static string RemoveCourse(string course, bool listIsBusy) =>

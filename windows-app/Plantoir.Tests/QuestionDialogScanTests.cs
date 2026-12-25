@@ -305,7 +305,7 @@ public class QuestionDialogScanTests
         ["codexDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["copilotDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["reviseWithCannotStart"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
-        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),   // with Try Again it is drawn by AskToTryAgain, as earlierRestoreNotTidied is (#1031, rulings 227.6 and 227.7)
         ["referenceGroupsNotChanged"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
         ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
         ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
