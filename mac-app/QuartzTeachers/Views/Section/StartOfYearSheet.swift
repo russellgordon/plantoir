@@ -75,6 +75,10 @@ final class StartOfYearSheetModel {
     /// The copy the stopped Go saved, which Try Again uses (#1068).
     private var copyOfTheStoppedGo: URL?
 
+    /// A copy saved before another change finished, which the next Go saves a
+    /// new one in place of (`theCopyOfTheCourse`).
+    private var copyToReplace: URL?
+
     /// When this section's own scheduled deploy will run, if one is set.
     /// Injectable so a test can show the sheet with that warning (#589's
     /// worst case) without setting a real one.
@@ -165,6 +169,7 @@ final class StartOfYearSheetModel {
             workspaceURL: workspaceURL,
             today: readToday(),
             copyAlreadySaved: copyOfTheStoppedGo,
+            copyToReplace: copyToReplace,
             backUp: backUp
         )
         switch outcome {
@@ -177,8 +182,9 @@ final class StartOfYearSheetModel {
             stage = .problem(sentence)
         case .saveStopped(let stopped, let copy):
             // One saved before another change finished does not hold it, so
-            // Try Again saves a new one.
+            // Try Again saves a new one in its place.
             copyOfTheStoppedGo = stopped.isForAnotherChange ? nil : copy
+            copyToReplace = stopped.isForAnotherChange ? copy : nil
             stage = .saveStopped(stopped, plan)
             stoppedChange = StoppedChange(stopped)
         case .backupStopped(let stopped):

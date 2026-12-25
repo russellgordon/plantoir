@@ -87,6 +87,10 @@ final class LinksChecklistSheetModel: Identifiable {
     /// The safety copy the last press saved, which Try Again uses (#1068).
     private var copyOfTheStoppedPress: URL?
 
+    /// A safety copy saved before another change finished, which the next
+    /// press saves a new one in place of (`theCopyOfTheCourse`).
+    private var copyToReplace: URL?
+
     /// Publish's press, through the wait every sheet's button uses (#899
     /// mac-c, the review's LOW 4), so a quit waits for the pages as it
     /// waits for a Save in hand (`ButtonWaitsForTheList.waitForEveryPress`).
@@ -380,8 +384,10 @@ final class LinksChecklistSheetModel: Identifiable {
             ticked: ticked, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
             shownComingWith: Set(comingWith.keys),
             copyAlreadySaved: copyOfTheStoppedPress,
+            copyToReplace: copyToReplace,
             whenTheCopyIsSaved: { (copy: URL) -> Void in
                 self.copyOfTheStoppedPress = copy
+                self.copyToReplace = nil
                 self.stage = .writing
             }
         )
@@ -392,7 +398,8 @@ final class LinksChecklistSheetModel: Identifiable {
             stage = .problem(sentence)
         case .saveStopped(let stopped):
             if stopped.isForAnotherChange {
-                // It does not hold the other change, so Try Again saves a new one.
+                // It does not hold the other change, so Try Again saves a new one in its place.
+                copyToReplace = copyOfTheStoppedPress
                 copyOfTheStoppedPress = nil
             }
             stage = .saveStopped(stopped)

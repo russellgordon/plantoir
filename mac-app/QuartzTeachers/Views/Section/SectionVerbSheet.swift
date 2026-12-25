@@ -227,6 +227,11 @@ final class SectionVerbSheetModel: Identifiable {
     /// back (#1068): the alert over the sheet then offers Try Again.
     var saveStopped: SaveThatStopped?
 
+    /// Whether another change still being made is what stopped this sheet's
+    /// change last: the copy it saved is then replaced by the next one, a
+    /// changed plan shown first or not (`theCopyOfTheCourse`).
+    var wasStoppedForAnotherChange: Bool = false
+
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
 

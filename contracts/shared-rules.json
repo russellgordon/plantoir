@@ -58093,10 +58093,11 @@
         ]
       },
       "theCopyOfTheCourse": {
-        "note": "Try Again uses the copy of the course the stopped attempt saved, for the menus, the links checklist and Get Ready alike: nothing was changed, so one copy serves the whole chain of attempts and none is left over. A new one is saved when that copy is gone, or when the plan is no longer the one the teacher read. A change begun afresh saves its own, as ever. Never after a stop because another change was still being made (anotherChange): that copy was saved before the other change finished, so restoring it would take the other change out of the course, and Try Again saves a new one. Each case is a change stopped once and then tried again with the same plan, in each of the three places: how many copies there are then.",
+        "note": "Try Again uses the copy of the course the stopped attempt saved, for the menus, the links checklist and Get Ready alike: nothing was changed, so one copy serves the whole chain of attempts and none is left over. A new one is saved when that copy is gone, or when the plan is no longer the one the teacher read. A change begun afresh saves its own, as ever. Never after a stop because another change was still being made (anotherChange): that copy was saved before the other change finished, so restoring it would take the other change out of the course, and Try Again saves a new one IN PLACE of it: once the new one is safely saved, the one it replaces is deleted, never before, and before the copies past the five are cleared, so it pushes no earlier copy out. However many times the change is refused, ONE copy belongs to it. When the new one cannot be saved, the old one stays, and the next Try Again replaces it. The same holds when the plan has changed and is shown first. Only the copy these attempts saved is ever deleted, never an earlier change's, and never one something still needs (course-management.json backups.pruneHolds asks who does; waiting for its own space pass is no hold here, since the pass passes over a file that has gone). Only the app deletes it, as it does the copies past the five (pruneHolds.whoRemoves): on Windows the menus' server names it in its answer and the app deletes it once the call has ended. Each case is a change stopped refusedTimes times and then made, with the same plan, in each of the three places: how many copies there are then, and whether that is the first one saved.",
         "cases": [
-          {"stoppedBy": "aPageInUse", "expectCopies": 1},
-          {"stoppedBy": "anotherChange", "expectCopies": 2}
+          {"stoppedBy": "aPageInUse", "refusedTimes": 1, "expectCopies": 1, "expectTheFirstOne": true},
+          {"stoppedBy": "anotherChange", "refusedTimes": 1, "expectCopies": 1, "expectTheFirstOne": false},
+          {"stoppedBy": "anotherChange", "refusedTimes": 2, "expectCopies": 1, "expectTheFirstOne": false}
         ]
       },
       "wording": {

@@ -491,7 +491,7 @@ extension SectionDetailView {
         }
         model.stage = .working
         Task { @MainActor in
-            let outcome: AssistToolOutcome = await verbs.plan(planCall)
+            let outcome: AssistToolOutcome = await verbs.plan(planCall, isTryingAgain: true)
             if model.hasShown(outcome) {
                 goAhead(model, isTryingAgain: theSaveStopped)
                 return
@@ -537,7 +537,7 @@ extension SectionDetailView {
         Task { @MainActor in
             let outcome: AssistToolOutcome = await verbs.perform(
                 call, item: item, courseCode: course.code, sectionNumber: sectionNumber, counts: countsLine(model),
-                isTryingAgain: isTryingAgain
+                isTryingAgain: isTryingAgain || model.wasStoppedForAnotherChange
             )
             model.show(finished: outcome)
             refreshEditedMarker()

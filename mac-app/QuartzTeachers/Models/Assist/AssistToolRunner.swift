@@ -142,12 +142,14 @@ final class AssistToolRunner {
     /// makes none at all.
     private var conversationBackups: [String: URL] = [:]
 
-    /// The menu's runner: whether the running call is a Try Again of the
-    /// change just put back (#1068), set for one call by `SectionVerbs`.
+    /// The menu's runner: whether the running call goes on with the change
+    /// just put back, as Try Again does (#1068), set for one call by `SectionVerbs`.
     @ObservationIgnored var isTryingAgain: Bool = false
 
-    /// The menu's runner: the copy the last change saved, which its Try Again uses.
-    @ObservationIgnored private var copyOfTheLastMenuChange: (courseCode: String, fileURL: URL)?
+    /// The menu's runner: the copy the last change saved, which its Try Again
+    /// uses, or replaces when it was saved before another change finished and
+    /// so does not hold that one (`missesAChange`).
+    @ObservationIgnored private var copyOfTheLastMenuChange: (courseCode: String, fileURL: URL, missesAChange: Bool)?
 
     /// The most recent backup this conversation made, for a window that wants
     /// to offer the teacher a way back to where the chat started. Nil until
@@ -2023,14 +2025,20 @@ final class AssistToolRunner {
         }
         // Try Again after a change that was put back (#1068): the copy that
         // attempt saved still holds the course as it is, so none is added.
-        // One stopped by another change was let go
-        // (`refusedWhenTheSaveStopped`), since it does not hold that change.
+        // One stopped by another change does not hold that change, so a new
+        // one is saved in its place (`theCopyOfTheCourse`); it is remembered
+        // until then, for a new one that cannot be saved.
+        var copyToReplace: URL? = nil
         if surface == .menu {
             if isTryingAgain, let copy = copyOfTheLastMenuChange, copy.courseCode == code,
                FileManager.default.fileExists(atPath: copy.fileURL.path) {
-                return true
+                if !copy.missesAChange {
+                    return true
+                }
+                copyToReplace = copy.fileURL
+            } else {
+                copyOfTheLastMenuChange = nil
             }
-            copyOfTheLastMenuChange = nil
         }
         if let underWay = backupsInFlight[code] {
             let sharedURL: URL? = await underWay.value
@@ -2039,12 +2047,15 @@ final class AssistToolRunner {
         guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
             return false
         }
+        let replacedURL: URL? = copyToReplace
         let saving: Task<URL?, Never> = Task { @MainActor in
             let backupURL: URL
             do {
-                backupURL = try await self.savingACopy(
-                    of: course, forSection: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
-                )
+                backupURL = try await CourseArchiver.$copyToReplace.withValue(replacedURL) {
+                    return try await self.savingACopy(
+                        of: course, forSection: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
+                    )
+                }
             } catch {
                 self.backupProblems[code] = error
                 return nil
@@ -2090,7 +2101,7 @@ final class AssistToolRunner {
         if surface == .menu {
             conversationBackups[code] = backupURL
             conversationBackupURL = backupURL
-            copyOfTheLastMenuChange = (courseCode: code, fileURL: backupURL)
+            copyOfTheLastMenuChange = (courseCode: code, fileURL: backupURL, missesAChange: false)
             return
         }
         if conversationBackups[code] != nil {
@@ -2608,8 +2619,8 @@ final class AssistToolRunner {
         }
         if stopped.isForAnotherChange {
             // Saved before the other change finished, so it does not hold it:
-            // Try Again saves a new one (`theCopyOfTheCourse`).
-            copyOfTheLastMenuChange = nil
+            // Try Again saves a new one in its place (`theCopyOfTheCourse`).
+            copyOfTheLastMenuChange?.missesAChange = true
         }
         return AssistToolOutcome(
             summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
@@ -5365,9 +5376,13 @@ final class AssistToolRunner {
         }
         let course: Course = located.course
         if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
-            // This attempt saves no backup, so its Try Again makes one: an
-            // earlier change's does not hold the course as it is now.
-            copyOfTheLastMenuChange = nil
+            // This attempt saves no backup, so its Try Again makes one. One of
+            // an earlier attempt is then replaced; an earlier change's is let go.
+            if isTryingAgain {
+                copyOfTheLastMenuChange?.missesAChange = true
+            } else {
+                copyOfTheLastMenuChange = nil
+            }
             let change: SaveThatStopped.Change = .added(count: howManyClassesAreAskedFor(arguments))
             let stopped: SaveThatStopped = SaveThatStopped.forAnotherChange(
                 change, noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
