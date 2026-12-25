@@ -90,6 +90,8 @@ public static class StartOfYearDialog
         bool changedSinceShown = false;
         // The copy itself could not be saved (ruling 222.2): Try Again has none to use, so Go saves it afresh.
         BackupStopped? backupStopped = null;
+        // A page that could not be saved, held like the backup's: still said when Try Again cannot read the course.
+        SaveThatStopped? notSaved = null;
         dialog.Closing += (_, args) => { if (goIsRunning) args.Cancel = true; };
         void SayWhatIsLeft(ChangeLeftPartWay change)
         {
@@ -124,6 +126,7 @@ public static class StartOfYearDialog
             if (now is { WasPutBackElsewhere: true })
             {
                 left = null;
+                notSaved = now.NotMade;
                 ShowThatTheSaveStopped(dialog, now.NotMade);
             }
             else if (now is null)
@@ -162,24 +165,28 @@ public static class StartOfYearDialog
             CancelIsEnabled(dialog, false);
             dialog.Title = ownTitle;   // Try Again after a page could not be saved (#1068)
             ShowThatGoIsWorking(dialog);
-            SaveThatStopped? notSaved = null;
             // The last window's close waits for this mark to end (#912 C),
             // as it waits for a Rename folder's swap: it covers exactly
             // the time goIsRunning is true.
             IDisposable goingMark = StartOfYearGoing.Begin();
             try
             {
+                bool? changed = false;
                 if (copyForTryAgain is not null || backupStopped is not null)
-                    changedSinceShown = await Task.Run(() => workspace.PlanStartOfYear(course.Code, section).Code) != proposal.Code;
+                    changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));
+                changedSinceShown = changed == true;
                 if (changedSinceShown) return;   // closed in the finally, and shown again below
-                backupStopped = null;
-                (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy) gone =
-                    await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
-                copyForTryAgain = gone.Copy;
-                said = gone.Said;
-                notSaved = gone.NotSaved;
-                backupStopped = gone.NotBackedUp;
-                left = gone.Left;
+                // Null: the working folder is still away, so what stopped it before is said again.
+                if (changed is not null)
+                {
+                    (string? Said, ChangeLeftPartWay? Left, SaveThatStopped? NotSaved, BackupStopped? NotBackedUp, string? Copy) gone =
+                        await Task.Run(() => GoAndSayWhereItStopped(folder, course, section, workspace, proposal, copyForTryAgain));
+                    copyForTryAgain = gone.Copy;
+                    said = gone.Said;
+                    notSaved = gone.NotSaved;
+                    backupStopped = gone.NotBackedUp;
+                    left = gone.Left;
+                }
             }
             finally
             {
@@ -338,8 +345,13 @@ public static class StartOfYearDialog
             return StartOfYearWording.Fill(StartOfYearWording.DeployUnderWay, ("course", course.Code));
         }
 
-        var outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
-            new BackupOccasion.BeforeAnAction(), copyForTryAgain);
+        StartOfYearOutcome outcome;
+        try
+        {
+            outcome = workspace.PrepareForStartOfYear(course.Code, section, proposal.Code, StartOfYearAskedFrom.TheApp,
+                new BackupOccasion.BeforeAnAction(), copyForTryAgain);
+        }
+        catch (AssistRefusal refusal) { outcome = workspace.StartOfYearWithoutItsCourse(course, section, refusal, copyForTryAgain); }
         copyForTryAgain = outcome.CopyForTryAgain;
         // Part way: rows and buttons, never the assistants' sentences.
         if (outcome.LeftPartWay is { } partWay)

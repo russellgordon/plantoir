@@ -21,6 +21,7 @@ All eight places were as the Mac's note says; lines had moved (`AssistWorkspace.
 
 - No failed copy is remembered (`MenuCopy` forgets first; `CopyForTryAgain` is null), so each Try Again saves one.
 - Get Ready plans again first; a changed section shows its list as it stands now. That dialog waits its turn (`showInTurn`, `DialogGate.ShowInTurnAsync`); it could be lost before. The message itself opens no dialog.
+- In Get Ready, a working folder still away at Try Again keeps the same message up, and one gone at the first Go says it (the review's MEDIUM: either ended Plantoir).
 - Roll Over's goes through its own Try Again (#958), so a website or a domain changed meanwhile shows its step. This holds for a page that could not be saved too.
 
 ## Red against the contract, green by this change
@@ -39,7 +40,7 @@ Dialog controls (learn.microsoft.com/windows/apps/develop/ui/controls/dialogs-an
 
 ## Owed
 
-`vm-tools/guest/222-h-win-proof.json` (31 classes, two window classes, 15 must-fail rows; row 15 is a window row). An assistant's Roll Over still says "no dates were changed": 223-A's line.
+`vm-tools/guest/222-h-win-proof.json` (31 classes, two window classes, 17 must-fail rows; row 15 is a window row). An assistant's Roll Over still says "no dates were changed": 223-A's line.
 
 ## Set aside
 

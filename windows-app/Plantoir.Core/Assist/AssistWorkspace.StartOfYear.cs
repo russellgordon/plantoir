@@ -131,6 +131,34 @@ public sealed partial class AssistWorkspace
         };
     }
 
+    /// <summary>
+    /// Whether the section has changed since <paramref name="shown"/> was made,
+    /// which Get Ready's Try Again asks first; null when the course cannot be
+    /// read now, as when its working folder is still away. Never throws for that.
+    /// </summary>
+    public bool? StartOfYearHasChangedSince(StartOfYearProposal shown)
+    {
+        try { return PlanStartOfYear(shown.CourseCode, shown.Section).Code != shown.Code; }
+        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// The app's Go could not find <paramref name="course"/>, as when its working
+    /// folder has gone away: nothing was backed up or changed, said with the one
+    /// message for that (ruling 222.2), whose Try Again works once it is back.
+    /// </summary>
+    /// <param name="copyAlreadySaved">Kept for that Try Again, when an earlier Go saved one.</param>
+    public StartOfYearOutcome StartOfYearWithoutItsCourse(Course course, int section, AssistRefusal refusal, string? copyAlreadySaved)
+    {
+        ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
+            "did not get ready for the start of the year from the app — nothing was changed (backupFailed)", course.Code, section);
+        var stopped = BackupStopped.For(course, BackupStopped.NotDone.NothingChanged, refusal, ProgramsOfATest);
+        return new StartOfYearOutcome(false, stopped.AsText, null, new Dictionary<string, (string, string)>())
+        {
+            BackupStopped = stopped, CopyForTryAgain = copyAlreadySaved,
+        };
+    }
+
     private static string StartOfYearCode(Course course, int section, IEnumerable<StartOfYearPage> pages)
     {
         var hash = new StringBuilder($"{course.Code}\n{section}\n");

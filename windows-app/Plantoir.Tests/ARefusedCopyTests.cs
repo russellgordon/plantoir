@@ -116,6 +116,42 @@ public sealed class ARefusedCopyTests : IDisposable
         Assert.Single(ZipsOfTheCourse());
     }
 
+    /// <summary>
+    /// The working folder is away when Go or Try Again is pressed: the ruled message, never an
+    /// error that ends Plantoir; once it is back, Try Again goes on. MUST FAIL with the refusal thrown.
+    /// </summary>
+    [Fact]
+    public void GetReadyWithTheWorkingFolderAwaySaysTheMessageAndGoesOnOnceItIsBack()
+    {
+        AssistWorkspace workspace = LocalWindow();
+        StartOfYearProposal proposal = workspace.PlanStartOfYear(Code, 1);
+        Course course = _fixture.Course();
+        string away = _fixture.CoursesDir + "-away";
+        Directory.Move(_fixture.CoursesDir, away);
+        StartOfYearOutcome outcome;
+        try
+        {
+            Assert.Null(workspace.StartOfYearHasChangedSince(proposal));
+            AssistRefusal refusal = Assert.Throws<AssistRefusal>(() =>
+                workspace.PrepareForStartOfYear(Code, 1, proposal.Code, StartOfYearAskedFrom.TheApp, new BackupOccasion.BeforeAnAction()));
+            outcome = workspace.StartOfYearWithoutItsCourse(course, 1, refusal, copyAlreadySaved: null);
+        }
+        finally { Directory.Move(away, _fixture.CoursesDir); }
+
+        BackupStopped stopped = Assert.IsType<BackupStopped>(outcome.BackupStopped);
+        Assert.Equal("ICS3U could not be backed up, so nothing was changed.", stopped.Title);
+        Assert.Equal("Make sure your working folder is available and has free space, then try again.", stopped.Sentence);
+        Assert.False(workspace.StartOfYearHasChangedSince(proposal));
+        Assert.True(workspace.PrepareForStartOfYear(Code, 1, proposal.Code, StartOfYearAskedFrom.TheApp,
+            new BackupOccasion.BeforeAnAction(), outcome.CopyForTryAgain).Changed);
+
+        // The sheet asks through both, so its press meets no refusal it does not catch.
+        string sheet = File.ReadAllText(Path.Combine(WindowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
+        Assert.Contains("changed = await Task.Run(() => workspace.StartOfYearHasChangedSince(proposal));", sheet);
+        Assert.Contains("if (changed is not null)", sheet);
+        Assert.Contains("catch (AssistRefusal refusal) { outcome = workspace.StartOfYearWithoutItsCourse(course, section, refusal, copyForTryAgain); }", sheet);
+    }
+
     /// <summary>An assistant keeps its own sentence, told apart by who asked: never the app's message. MUST FAIL with an assistant given it.</summary>
     [Theory]
     [InlineData(StartOfYearAskedFrom.TheAssistant)]
