@@ -8,3 +8,4 @@
 - Apple, Icons, read live 2026-12-24: "all interface icons in your app need to use a consistent size, level of detail, stroke thickness (or weight), and perspective." It also says "In general, match the weights of interface icons and adjacent text", "Unless you want to emphasize either the icons or the text": the marks are emphasized here, as the ruling draws them.
 - Windows is already so (`TaskProgressView.xaml.cs`, `RenderDestinationChecklist`). No words and no contract change.
 - Tests: `OneRedMarkTests` (`testAPlaceThatFailedWearsACrossAndNotTheRedMark`, `testTheTickAndTheCrossAreDrawnInOneWeight`, which compares the drawn rows). Must-fail rows: `vm-tools/guest/225-p-mustfail.json`.
+- Looked at in Light and Dark: the view file itself, compiled into a small program with sample places (no deploy to two places was staged, so it is not a picture of Plantoir's window).
