@@ -1678,9 +1678,13 @@ final class FrontPageStillShowsTests: XCTestCase {
         let runner: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
             "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift"
         ))
-        let calls: Int = runner.components(separatedBy: putRight).count - 1
-        let whenAskedFor: Int = runner.components(separatedBy: "if !afterAChange {\n").count - 1
-        XCTAssertEqual(calls, 2, "a window's preview and the one with no window")
-        XCTAssertEqual(whenAskedFor, 2, "a preview that follows a change is not one the teacher asked for")
+        let beforeEachCall: [String] = Array(runner.components(separatedBy: putRight).dropLast())
+        XCTAssertEqual(beforeEachCall.count, 2, "a window's preview and the one with no window")
+        for before in beforeEachCall {
+            XCTAssertTrue(
+                before.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("if !afterAChange {"),
+                "a preview that follows a change is not one the teacher asked for"
+            )
+        }
     }
 }
