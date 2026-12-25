@@ -302,8 +302,8 @@ final class SectionVerbSheetModel: Identifiable {
     /// deploy.
     var finishHasWorkedAtDeploy: Bool = false
 
-    /// The page another program saved during that hide, said once the deploy
-    /// goes on.
+    /// The page another program saved during that hide, said once the sheet
+    /// has gone, whether the deploy goes on or not.
     var anotherProgramAtDeploy: AnotherProgramChangedAPage?
 
     // MARK: - Computed properties

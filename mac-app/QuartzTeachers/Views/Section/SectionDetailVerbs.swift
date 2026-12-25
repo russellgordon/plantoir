@@ -401,6 +401,7 @@ extension SectionDetailView {
         case .planned:
             goAhead(model)
         case .finished:
+            anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy
             verbSheet = nil
         case .working, .leftPartWay, .versionsKept:
             // Each table of pages has buttons of its own.
@@ -622,6 +623,7 @@ extension SectionDetailView {
     /// answer that nothing goes.
     func cancelVerbSheet(_ model: SectionVerbSheetModel) {
         if model.kind == .laterClassesAtDeploy {
+            anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy
             model.cancelTheDeploy()
         } else if model.stage == .planned, model.stoppedChange == nil, let item = model.item {
             // After a stop the trail has said already that nothing changed.
@@ -875,6 +877,7 @@ extension SectionDetailView {
             model.letTheDeployGoAhead()
             verbSheet = nil
         case .isOver:
+            anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy
             verbSheet = nil
         }
     }
