@@ -139,7 +139,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `page-settings` | What to know before you type | Hiding a page sets its |  | 5 |
 | `start-of-year` | Steps | (steps 3 and 4) Read the lists. The first |  | 8 |
 | `start-of-year` | opening | Get Ready for the Start |  | 8 |
-| `unit-word` | Steps | The sheet explains what the | ruling 211.20: the quoted sentence loses its last sentence; the token follows the contract | 211 |
 | `unit-word` | If it does not work | A page could not be | ruling 211.19B: no sync service named | 211 |
 | `problems` | If it does not work | The row says the problem | ruling 211.26B: fixed on the page; the token follows the contract | 211 |
 

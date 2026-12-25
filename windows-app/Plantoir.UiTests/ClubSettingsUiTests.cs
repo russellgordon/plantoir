@@ -87,6 +87,10 @@ public class ClubSettingsUiTests
         app.SelectCourse(CourseFixtures.NeverAsked);
         app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
         app.Find("renameUnitWordField", "the new word").AsTextBox().Text = "Chapter";
+        // Narrator reads the row as its label and its value, in the word typed (ruling 225.1).
+        AutomationElement names = app.Find("renameUnitWordRow1", "the row of names");
+        Assert.True(Retry.WhileFalse(() => names.Name.Contains(", “") && names.Name.Contains("“Chapter 1, Day 1”"), TimeSpan.FromSeconds(10)).Result,
+                    $"the row does not follow the box: {names.Name}");
         var rename = app.Find("PrimaryButton", "the sheet's Rename");
         Assert.True(Retry.WhileFalse(() => rename.IsEnabled, TimeSpan.FromSeconds(10)).Result, "Rename never became available");
         rename.AsButton().Invoke();
@@ -103,6 +107,56 @@ public class ClubSettingsUiTests
         AutomationElement? on = app.Window.Automation.FocusedElement();
         return (app.IsInFront ? "Plantoir is in front" : "Plantoir is NOT in front") + ", the keyboard is in " +
                (on is null ? "nothing" : $"\"{on.Properties.Name.ValueOrDefault}\" ({on.Properties.AutomationId.ValueOrDefault}, process {on.Properties.ProcessId.ValueOrDefault}; Plantoir is {app.ProcessId})");
+    }
+
+    /// <summary>
+    /// The rows of the unit word's sheet stay where they are as she types: when
+    /// the refusal goes and comes back, and when the word makes its row the
+    /// widest thing in the sheet.
+    /// </summary>
+    [UiFact]
+    public void TheUnitWordsRowsStayWhereTheyAre()
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            CourseFixtures.WriteBothAndAClub(courses);
+            // With a page to rename, the row of names has both words in it.
+            File.WriteAllText(Path.Combine(courses, CourseFixtures.NeverAsked, "section1", "All Classes", "Unit 1, Day 1.md"), "# Unit 1, Day 1\n");
+        });
+        app.SelectCourse(CourseFixtures.NeverAsked);
+        app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
+        // It opens on the present word, which is refused.
+        app.Find("renameUnitWordProblem", "the refusal of the present word");
+
+        // Where the first row is once it has stopped moving: two readings in a
+        // row the same. WinUI draws a dialog a little large as it opens, and
+        // shrinks it to its size.
+        System.Drawing.Point Place()
+        {
+            System.Drawing.Point? before = null;
+            System.Drawing.Point now = default;
+            Assert.True(Retry.WhileFalse(() =>
+            {
+                System.Drawing.Rectangle row = app.Find("renameUnitWordRow0", "the first row").BoundingRectangle;
+                now = new System.Drawing.Point(row.Left, row.Top);
+                bool isStill = row.Width > 0 && before == now;
+                before = now;
+                return isStill;
+            }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "the first row never stopped moving");
+            return now;
+        }
+
+        System.Drawing.Point opened = Place();
+        foreach (string word in new[] { "Module", "Research Investigation", "" })
+        {
+            app.Find("renameUnitWordField", "the new word").AsTextBox().Text = word;
+            bool refused = word.Length == 0;
+            string shown = refused ? "Unit" : word;
+            Assert.True(Retry.WhileFalse(() => app.Find("renameUnitWordRow1", "the row of names").Name.Contains($"becomes “{shown} 1, Day 1”")
+                                               && (app.FindOrNull("renameUnitWordProblem", TimeSpan.Zero) is not null) == refused, TimeSpan.FromSeconds(10)).Result,
+                        $"the sheet never followed \"{word}\"");
+            Assert.Equal(opened, Place());
+        }
     }
 
     /// <summary>
