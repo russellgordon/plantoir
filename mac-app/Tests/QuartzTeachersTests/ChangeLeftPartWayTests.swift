@@ -807,8 +807,8 @@ final class ChangeLeftPartWayTests: XCTestCase {
     /// Finder's order over the whole table, two pages of one name included.
     func testTheTableIsTheContracts() async throws {
         let block: [String: Any] = try XCTUnwrap(rules()["table"] as? [String: Any])
-        let most: [String: Int] = try XCTUnwrap(block["mostRowsShown"] as? [String: Int])
-        XCTAssertEqual(ListTableMetrics.mostRowsShown, most["mac"])
+        let most: [String: Any] = try XCTUnwrap(block["mostRowsShown"] as? [String: Any])
+        XCTAssertEqual(PageListTable.mostRowsShown, most["mac"] as? Int)
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(cases.count, 3)
         let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)

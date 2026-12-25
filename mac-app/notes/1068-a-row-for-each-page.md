@@ -26,6 +26,9 @@ As the packet says. 223-E is in: the names stayed a list until `ChangeLeftPartWa
 - **Put back elsewhere** (`wasPutBackElsewhere`) stays the ordinary alert with Try Again.
 - **The alert** never joins names any more (`paragraphsUnderTheTitle` leaves them out). `Row.value` still does, for an assistant only: follow-up 1 is the owner's.
 
+- **Sixteen rows, then it scrolls** (`PageListTable.mostRowsShown`; review M2).
+- **At Deploy** (review M1): the hide of the classes unticked there shows the same table when it is left part way, and the deploy is cancelled. Touched in `SectionDetailVerbs.answerAtDeploy`, which 223-F edits too: `stillShowing` starts as `outcome.leftPartWay != nil`, and three lines before `model.body = outcome.summary` show the table and return. Nothing else there. `showInTheTable` answers the deploy.
+
 The counted changes, the banner, an assistant's words and one page alone are not touched.
 
 ## What Windows owes (224-B)
@@ -36,14 +39,16 @@ The counted changes, the banner, an assistant's words and one page alone are not
 |---|---|
 | `wording.pageColumn`, `wording.nowColumn` | Two new words. `TheWordsAreTheContracts` is red until they are there |
 | `table.columns`, `table.note` | A step of the same dialog: title, sentence, table, Likely cause, Finish, Put Everything Back, Not Now |
-| `table.mostRowsShown.windows` (8) | Eight rows and part of the next; the headings stay in view |
+| `table.mostRowsShown.windows` (8; the Mac's is 16, and is not Windows') | Eight rows and part of the next; the headings stay in view |
 | `table.cases` (3) | Run them: the Finder's order over the whole table, a finished hide reads Hidden, two pages of one name |
+| `table.note`, at Deploy | The hide of the classes unticked at Deploy, left part way, is the table too, and the deploy is cancelled |
 | `buttons.notNow` | The dialog gone without a button is Not Now |
 | `rows.note` | Names joined only for an assistant; `pageListCases` stay for that |
 
 ## For the owner
 
-- **On the smallest screen, a long unit's sheet may not fit.** With the 20 rows drawn it is 697 points tall. A 13-inch MacBook Air set to Larger Text has about 654, so its buttons could be out of reach; at the usual setting it fits. The app's plans are kept to 620. Recommended: 16 rows (601 points). Built with 20, as drawn.
+- **To tell:** on a Mac the table shows 16 rows before it scrolls, not the 20 written under the drawing, so that the buttons stay on the smallest screen (697 points with 20; 601 with 16; the app's limit is 620).
+- **At Deploy the title may read wrongly.** The classes hidden there are the ones the teacher UNticked, and the title is "Only some of the pages you ticked were hidden." The words are the ruled ones, and no ruling gives others for Deploy.
 
 ## Set aside
 
@@ -52,13 +57,14 @@ The counted changes, the banner, an assistant's words and one page alone are not
 - The course is deployed from elsewhere while the table is up: Put Everything Back and Finish do nothing and the table comes again (as the alert did). The banner's two are grey then.
 - A change that is counted, whose window closes while its alert is up or a button is at work: no banner, as before this packet.
 - The question about later classes at Deploy counts on `onDisappear` to be a Cancel when its window closes (`SectionVerbSheet`). In the test host `onDisappear` was not told, so the deploy may be left waiting. Older than this packet, not looked into.
+- At Deploy, put back by another window while the table is up: the ordinary alert comes, and its Try Again only closes the sheet. The deploy was cancelled already.
 - The section's front page is a row, "Front page" (follow-up 2 is with the owner).
 
 ## Tests
 
 `ChangeLeftPartWayTests`: nine new, four changed. Five tests seen red before the change (`w224a-red2`: the words, the message, and three of the sheet), each for its own reason. The rest came with the code and were not seen red: their rows that must fail are in `vm-tools/guest/224-a-mustfail.json` (11), none run.
 
-Heights measured by `testTheTableShowsTwentyRowsAndTheSheetComesBackToItsSize`: 337 points with 5 rows, 697 with 20 and with 21.
+@HEIGHTS@
 
 Last run (`w224a-g5`, second Mac, with the tree b024d5292 merged in): 231 tests in twelve classes, 0 failures.
 

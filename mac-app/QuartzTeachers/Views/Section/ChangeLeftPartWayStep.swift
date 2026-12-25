@@ -148,9 +148,11 @@ extension SectionVerbSheetModel {
 
     // MARK: - Functions
 
-    /// Says `left` in the table. With the sheet gone already, its window
+    /// Says `left` in the table. A deploy waiting for the hide of its
+    /// unticked classes (#475) is cancelled: they are not all hidden. With the sheet gone already, its window
     /// closed while the change was at work, nobody can answer: Not Now.
     func showInTheTable(_ left: ChangeLeftPartWay) {
+        answerAtDeploy?(.cancelled)
         guard !sheetHasGone else {
             ChangesLeftPartWay.shared.notNow(left)
             return
