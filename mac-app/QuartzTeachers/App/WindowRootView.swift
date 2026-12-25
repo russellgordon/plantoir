@@ -51,6 +51,7 @@ struct WindowRootView: View {
             }
             .background(WindowAccessor { window in
                 workspace.window = window
+                TipsModel.shared.askSoon()
                 attemptClaim(for: window)
                 let folderPath: String = LogRedactor.redacting(workspace.workspaceURL?.path ?? "")
                 AppLog.interface.info("""
@@ -79,6 +80,8 @@ struct WindowRootView: View {
                 guard (notification.object as? NSWindow) === workspace.window else {
                     return
                 }
+                // The teacher is back at this window: a tip may be due.
+                TipsModel.shared.askSoon()
                 if let path = workspace.workspaceURL?.path {
                     WorkspaceModel.mostRecentKeyFolderPath = path
                     // And for the next LAUNCH: the last working folder is
@@ -98,6 +101,7 @@ struct WindowRootView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { notification in
                 if (notification.object as? NSWindow) === workspace.window {
                     workspace.sheetIsUp = false
+                    TipsModel.shared.askSoon()
                 }
             }
             .onDisappear {

@@ -1,0 +1,455 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import QuartzTeachers
+
+/// Each tip at its place (#851), drawn by the app's own views in a window
+/// off the screen, and read as VoiceOver reads it. What decides whether a tip
+/// comes is `TipsContractTests`'; this is where it comes, that it stays, and
+/// what takes it away.
+@MainActor
+final class TipPlacesTests: XCTestCase {
+
+    // MARK: - Types
+
+    /// What a test's window shows, changed as the teacher changes it.
+    @Observable
+    final class Shown {
+
+        // MARK: - Stored properties
+
+        var tabs: [(tab: Int, title: String)] = [(tab: 1, title: "Website"), (tab: 2, title: "Coverage")]
+        var page: Bool = true
+        var sheet: Bool = false
+    }
+
+    /// The tab bar both detail pages use, with a tip at its second tab.
+    struct TabPage: View {
+
+        // MARK: - Stored properties
+
+        @Bindable var shown: Shown
+        let tip: PlantoirTip
+
+        // MARK: - Body
+
+        var body: some View {
+            VStack {
+                if shown.page {
+                    DetailTabs(
+                        tabs: shown.tabs, selection: .constant(1), name: "EXC2O Section 1", identifier: "tabsUnderTest",
+                        tabWithATip: (tab: 2, tip: tip)
+                    )
+                }
+                Spacer()
+            }
+            .sheet(isPresented: $shown.sheet) {
+                Text("A sheet").frame(width: 200, height: 100)
+            }
+        }
+    }
+
+    /// A button on a window's toolbar, as the section's are.
+    struct ToolbarPage: View {
+
+        // MARK: - Stored properties
+
+        let tip: PlantoirTip
+
+        // MARK: - Body
+
+        var body: some View {
+            Color.white
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Open", systemImage: "globe") {}
+                            .accessibilityIdentifier("toolbarButtonUnderTest")
+                            .tipPlace(tip)
+                    }
+                }
+        }
+    }
+
+    // MARK: - Stored properties
+
+    let suiteName: String = "TipPlacesTests-" + UUID().uuidString
+    let folder: URL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("tip-places-\(UUID().uuidString)", isDirectory: true)
+    var screens: [ScreenUnderTest] = []
+    var fixtures: [URL] = []
+
+    // MARK: - Functions
+
+    override func setUp() async throws {
+        useThrowawayTrail(prefix: "tip-places-trail")
+        UndoJournalLocation.folderOverride = folder
+    }
+
+    override func tearDown() async throws {
+        for screen in screens {
+            screen.close()
+        }
+        UndoJournalLocation.folderOverride = nil
+        for made in fixtures + [folder] {
+            try? FileManager.default.removeItem(at: made)
+        }
+        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+    }
+
+    /// A model for which `tip` alone is left to see, or for which nothing is
+    /// seen.
+    func model(leaving tip: PlantoirTip?, newTeacher: Bool = false) throws -> TipsModel {
+        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set(newTeacher ? "2.0.0" : "1.9.0", forKey: TipsModel.firstReleaseKey)
+        defaults.removeObject(forKey: TipsModel.lastShownKey)
+        var seen: [String] = []
+        for other in PlantoirTip.allCases {
+            if let tip, other != tip {
+                seen.append(other.rawValue)
+            }
+        }
+        defaults.set(seen, forKey: TipsModel.seenKey)
+        let store: PreferenceStore = .suite(name: suiteName)
+        return TipsModel(
+            store: store, settings: AppSettings(store: store, windows: { UndoMenuWindows.none }),
+            runningRelease: "2.0.0", heldForThisRun: false
+        )
+    }
+
+    /// Shows `view` in a window of its own, with its workspace and its tips.
+    func show(_ view: some View, workspace: WorkspaceModel, model: TipsModel) -> ScreenUnderTest {
+        let screen: ScreenUnderTest = ScreenUnderTest(showing: view.environment(workspace).environment(model))
+        screens.append(screen)
+        workspace.window = screen.window
+        model.askSoon()
+        return screen
+    }
+
+    func emptyWorkspace() -> WorkspaceModel {
+        return WorkspaceModel(defaults: TestDefaults.make())
+    }
+
+    func tree(_ screen: ScreenUnderTest) -> AccessibilityTree {
+        return AccessibilityTree(ofWindowTitled: screen.window.title)
+    }
+
+    func isDrawn(_ tip: PlantoirTip, on screen: ScreenUnderTest) -> Bool {
+        return !tree(screen).elements(identifiedAs: "tip-\(tip.rawValue)").isEmpty
+    }
+
+    /// Waits for the tip, and checks VoiceOver has its words.
+    func assertDrawnAndRead(
+        _ tip: PlantoirTip, on screen: ScreenUnderTest, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        screen.wait("\(tip.rawValue) is drawn", file: file, line: line) {
+            return isDrawn(tip, on: screen)
+        }
+        let read: String = tree(screen).described()
+        XCTAssertTrue(read.contains(tip.title), "VoiceOver has no title:\n\(read)", file: file, line: line)
+        XCTAssertTrue(read.contains(tip.text), "VoiceOver has no text:\n\(read)", file: file, line: line)
+    }
+
+    /// Lets everything already asked for happen, for a check that nothing
+    /// came.
+    func settle() {
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+    }
+
+    // MARK: - Tests: the sidebar
+
+    /// The real sidebar over a real working folder.
+    func sidebar(_ model: TipsModel) throws -> (screen: ScreenUnderTest, workspace: WorkspaceModel, courseCode: String) {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        fixtures.append(made.root)
+        let workspace: WorkspaceModel = emptyWorkspace()
+        workspace.chooseWorkspace(at: made.root)
+        let screen: ScreenUnderTest = show(SidebarView(), workspace: workspace, model: model)
+        return (screen: screen, workspace: workspace, courseCode: made.course.code)
+    }
+
+    func testTheNewTeachersTipIsAtTheAddButton() throws {
+        let model: TipsModel = try model(leaving: nil, newTeacher: true)
+        let made = try sidebar(model)
+        assertDrawnAndRead(.newToPlantoir, on: made.screen)
+        XCTAssertEqual(model.showing, [.newToPlantoir])
+        let read: AccessibilityTree = tree(made.screen)
+        let tip: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-newToPlantoir").first).frame
+        let button: CGRect = try XCTUnwrap(read.elements(identifiedAs: "addCourseButton").first).frame
+        XCTAssertLessThanOrEqual(tip.maxY, button.maxY, "above the button, not over what is under it: \(tip) \(button)")
+    }
+
+    func testTheHelpTipIsAtTheFootOfTheSidebar() throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let made = try sidebar(model)
+        assertDrawnAndRead(.findAnswersInHelp, on: made.screen)
+        let read: AccessibilityTree = tree(made.screen)
+        let tip: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-findAnswersInHelp").first).frame
+        let button: CGRect = try XCTUnwrap(read.elements(identifiedAs: "addCourseButton").first).frame
+        let list: CGRect = try XCTUnwrap(read.elements(identifiedAs: SidebarView.listIdentifier).first).frame
+        XCTAssertLessThanOrEqual(tip.maxY, button.minY, "above + and −: \(tip) \(button)")
+        XCTAssertGreaterThanOrEqual(tip.minY, list.maxY - 1, "under the courses, not over them: \(tip) \(list)")
+    }
+
+    /// Only while a section is selected, and it goes when none is.
+    func testTheReviseTipComesWithASectionAndGoesWithIt() throws {
+        let model: TipsModel = try model(leaving: .revisePagesWithAnAssistant)
+        let made = try sidebar(model)
+        settle()
+        XCTAssertEqual(model.showing, [], "no section is selected")
+        made.workspace.selection = .section(made.courseCode, 1)
+        assertDrawnAndRead(.revisePagesWithAnAssistant, on: made.screen)
+        made.workspace.selection = .course(made.courseCode)
+        made.screen.wait("the tip goes with its place") {
+            return model.showing.isEmpty && !isDrawn(.revisePagesWithAnAssistant, on: made.screen)
+        }
+    }
+
+    // MARK: - Tests: the tabs
+
+    /// Both tabs' tips: at the middle of the tab, below it.
+    func testATabsTipIsUnderItsTab() throws {
+        for tip in [PlantoirTip.planYourUnits, PlantoirTip.seeWhatYourCourseCovers] {
+            let model: TipsModel = try model(leaving: tip)
+            let screen: ScreenUnderTest = show(TabPage(shown: Shown(), tip: tip), workspace: emptyWorkspace(), model: model)
+            assertDrawnAndRead(tip, on: screen)
+            let read: AccessibilityTree = tree(screen)
+            let bar: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tabsUnderTest").first).frame
+            let drawn: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-\(tip.rawValue)").first).frame
+            XCTAssertEqual(drawn.midX, bar.minX + bar.width * 0.75, accuracy: 12, "\(tip.rawValue): the second of two tabs")
+            XCTAssertGreaterThanOrEqual(drawn.minY, bar.maxY - 2, tip.rawValue)
+        }
+    }
+
+    /// `DetailTabs` points at the middle of the tab wherever it is, and at
+    /// none that is not in the bar.
+    func testWhereTheTabIs() {
+        let three: DetailTabs<Int> = DetailTabs(
+            tabs: [(tab: 1, title: "a"), (tab: 2, title: "b"), (tab: 3, title: "c")], selection: .constant(1),
+            name: "x", identifier: "x", tabWithATip: (tab: 2, tip: .planYourUnits)
+        )
+        XCTAssertEqual(three.pointOfTheTip.x, 0.5, accuracy: 0.001)
+        XCTAssertEqual(three.pointOfTheTip.y, 1)
+        let without: DetailTabs<Int> = DetailTabs(
+            tabs: [(tab: 1, title: "a")], selection: .constant(1),
+            name: "x", identifier: "x", tabWithATip: (tab: 2, tip: .planYourUnits)
+        )
+        XCTAssertNil(without.positionOfTheTip)
+    }
+
+    func testNoTipWhileItsTabIsNotInTheBarAndItGoesWithTheTab() throws {
+        let model: TipsModel = try model(leaving: .seeWhatYourCourseCovers)
+        let shown: Shown = Shown()
+        shown.tabs = [(tab: 1, title: "Website")]
+        let screen: ScreenUnderTest = show(
+            TabPage(shown: shown, tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
+        )
+        settle()
+        XCTAssertEqual(model.showing, [])
+        XCTAssertFalse(model.seen.contains(PlantoirTip.seeWhatYourCourseCovers.rawValue), "it still comes in its turn")
+        shown.tabs = [(tab: 1, title: "Website"), (tab: 2, title: "Coverage")]
+        assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
+        shown.tabs = [(tab: 1, title: "Website")]
+        screen.wait("the tip goes with its tab") {
+            return model.showing.isEmpty
+        }
+    }
+
+    // MARK: - Tests: the toolbar
+
+    func testTheToolbarsTipsAreUnderTheirButtons() throws {
+        for tip in [PlantoirTip.printAPageAsAHandout, PlantoirTip.seeTheWebsiteInYourFolder] {
+            let model: TipsModel = try model(leaving: tip)
+            let workspace: WorkspaceModel = emptyWorkspace()
+            let screen: ScreenUnderTest = ScreenUnderTest(showing: EmptyView())
+            screens.append(screen)
+            let host: NSHostingView = NSHostingView(
+                rootView: ToolbarPage(tip: tip).environment(workspace).environment(model)
+            )
+            host.sceneBridgingOptions = [.toolbars]
+            screen.window.contentView = host
+            workspace.window = screen.window
+            model.askSoon()
+            assertDrawnAndRead(tip, on: screen)
+            let read: AccessibilityTree = tree(screen)
+            let button: CGRect = try XCTUnwrap(read.elements(identifiedAs: "toolbarButtonUnderTest").first).frame
+            let drawn: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-\(tip.rawValue)").first).frame
+            XCTAssertGreaterThanOrEqual(drawn.minY, button.midY, tip.rawValue)
+        }
+    }
+
+    // MARK: - Tests: two at once
+
+    /// An earlier teacher's first tip has "Tips can be turned off" with it:
+    /// one under the other in one popover, neither over the other.
+    func testTheFirstTipAndHowToTurnThemOffAreBothInView() throws {
+        let model: TipsModel = try model(leaving: nil)
+        let screen: ScreenUnderTest = show(
+            TabPage(shown: Shown(), tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
+        )
+        assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
+        assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen)
+        let read: AccessibilityTree = tree(screen)
+        let first: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-seeWhatYourCourseCovers").first).frame
+        let second: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-tipsCanBeTurnedOff").first).frame
+        XCTAssertFalse(first.insetBy(dx: 1, dy: 1).intersects(second), "\(first) \(second)")
+        XCTAssertGreaterThan(second.minY, first.minY)
+    }
+
+    // MARK: - Tests: what takes a tip away
+
+    /// The close button takes it away and it does not come back; Show Tips
+    /// Again brings it back, drawn: TipKit never draws a closed tip twice, so
+    /// this is red with one TipKit id for every showing.
+    func testTheCloseButtonTakesItAwayAndShowTipsAgainBringsItBack() throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let made = try sidebar(model)
+        assertDrawnAndRead(.findAnswersInHelp, on: made.screen)
+        try pressClose(on: made.screen)
+        made.screen.wait("the close button closes it") {
+            return model.showing.isEmpty && !isDrawn(.findAnswersInHelp, on: made.screen)
+        }
+        model.askSoon()
+        settle()
+        XCTAssertEqual(model.showing, [], "it does not come back")
+
+        model.showTipsAgain()
+        assertDrawnAndRead(.findAnswersInHelp, on: made.screen)
+    }
+
+    /// Presses TipKit's own close button: the first button inside the tip,
+    /// which has none of its own.
+    func pressClose(on screen: ScreenUnderTest) throws {
+        let application: AXUIElement = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
+        for window in AccessibilityTree.elementList(of: application, attribute: kAXWindowsAttribute) {
+            if AccessibilityTree.text(of: window, attribute: kAXTitleAttribute) != screen.window.title {
+                continue
+            }
+            var tips: [AXUIElement] = []
+            AccessibilityTree.collectElements(
+                identifiedAs: "tip-findAnswersInHelp", under: window, into: &tips, depth: 0
+            )
+            if let tip = tips.first, let button = firstButton(under: tip) {
+                XCTAssertEqual(AXUIElementPerformAction(button, kAXPressAction as CFString), .success)
+                return
+            }
+        }
+        XCTFail("no close button:\n\(tree(screen).described())")
+    }
+
+    func firstButton(under node: AXUIElement) -> AXUIElement? {
+        if AccessibilityTree.text(of: node, attribute: kAXRoleAttribute) == "AXButton" {
+            return node
+        }
+        for child in AccessibilityTree.elementList(of: node, attribute: kAXChildrenAttribute) {
+            if let found = firstButton(under: child) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    /// The page it is on goes, and so does it; nothing else takes it away:
+    /// not another ask, though it is seen by then.
+    func testItStaysUntilItsPlaceGoes() throws {
+        let model: TipsModel = try model(leaving: .seeWhatYourCourseCovers)
+        let shown: Shown = Shown()
+        let screen: ScreenUnderTest = show(
+            TabPage(shown: shown, tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
+        )
+        assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
+        model.askNow(now: Date(timeIntervalSinceNow: 60 * 60 * 48))
+        settle()
+        XCTAssertEqual(model.showing, [.seeWhatYourCourseCovers])
+        shown.page = false
+        screen.wait("the tip goes with its place") {
+            return model.showing.isEmpty
+        }
+    }
+
+    func testTurningTipsOffTakesItOffTheScreen() throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let made = try sidebar(model)
+        assertDrawnAndRead(.findAnswersInHelp, on: made.screen)
+        GeneralSettingsView.isOn(model).wrappedValue = false
+        made.screen.wait("the tip goes") {
+            return !isDrawn(.findAnswersInHelp, on: made.screen)
+        }
+    }
+
+    // MARK: - Tests: when none comes
+
+    /// Behind a sheet nothing is ready; it comes when the sheet has gone.
+    func testNoTipBehindASheet() throws {
+        let model: TipsModel = try model(leaving: .seeWhatYourCourseCovers)
+        let shown: Shown = Shown()
+        shown.page = false
+        let screen: ScreenUnderTest = show(
+            TabPage(shown: shown, tip: .seeWhatYourCourseCovers), workspace: emptyWorkspace(), model: model
+        )
+        shown.sheet = true
+        screen.wait("the sheet is up") {
+            return screen.window.attachedSheet != nil
+        }
+        shown.page = true
+        settle()
+        XCTAssertEqual(model.showing, [], "behind a sheet")
+        shown.sheet = false
+        screen.wait("the sheet has gone") {
+            return screen.window.attachedSheet == nil
+        }
+        model.askSoon()
+        assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
+    }
+
+    /// Two windows: the tip is in one of them only.
+    func testATipIsInOneWindowOnly() throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let first = try sidebar(model)
+        assertDrawnAndRead(.findAnswersInHelp, on: first.screen)
+        let second = try sidebar(model)
+        settle()
+        XCTAssertTrue(isDrawn(.findAnswersInHelp, on: first.screen))
+        XCTAssertFalse(isDrawn(.findAnswersInHelp, on: second.screen))
+    }
+
+    // MARK: - Tests: the wiring
+
+    func source(_ path: String) throws -> String {
+        let root: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent("QuartzTeachers/" + path), encoding: .utf8)
+    }
+
+    /// Read from the source, because neither Obsidian, an assistant nor a
+    /// deployed folder is on every Mac that runs this: each tip is at the
+    /// place the contract names, and each feature's use is noticed where the
+    /// teacher uses it. The printable page's is not (`usedOwed`).
+    func testEachPlaceAndEachUseIsWhereTheContractSays() throws {
+        let places: [(path: String, words: String)] = [
+            ("Views/SidebarView.swift", ".tipPlace(.newToPlantoir"),
+            ("Views/SidebarView.swift", "TipsAtTheFootOfTheSidebar()"),
+            ("Views/CourseSettings/CourseDetailView.swift", "tabWithATip: (tab: .planning, tip: .planYourUnits)"),
+            ("Views/Section/SectionDetailView.swift", "tabWithATip: (tab: .coverage, tip: .seeWhatYourCourseCovers)"),
+            ("Views/Section/SectionDetailView.swift", """
+                .accessibilityIdentifier("openInObsidianButton")
+                                    .tipPlace(.printAPageAsAHandout, isReady: FolderActions.obsidianIsInstalled)
+                """),
+            ("Views/Section/SectionDetailView.swift", ".tipPlace(.seeTheWebsiteInYourFolder, isHere: previewURL == nil && deployedFolderIsReady)"),
+        ]
+        for place in places {
+            XCTAssertEqual(try source(place.path).components(separatedBy: place.words).count, 2, place.words)
+        }
+        let uses: [(path: String, tip: PlantoirTip, times: Int)] = [
+            ("App/PlantoirHelpPage.swift", .newToPlantoir, 1),
+            ("Views/CourseSettings/CourseDetailView.swift", .planYourUnits, 1),
+            ("Views/Section/SectionDetailCoverage.swift", .seeWhatYourCourseCovers, 1),
+            ("App/PlantoirHelpCommand.swift", .findAnswersInHelp, 1),
+            ("Views/SidebarView.swift", .revisePagesWithAnAssistant, 4),
+            ("Views/Section/SectionDetailDeployedFolder.swift", .seeTheWebsiteInYourFolder, 2),
+        ]
+        for use in uses {
+            let words: String = "noteUse(ofTheFeatureOf: .\(use.tip.rawValue))"
+            XCTAssertEqual(try source(use.path).components(separatedBy: words).count - 1, use.times, use.tip.rawValue)
+        }
+    }
+}

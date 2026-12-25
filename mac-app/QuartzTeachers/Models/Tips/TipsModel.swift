@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 
@@ -13,6 +14,20 @@ import Observation
 /// only reads it. What is kept here is never on that list.
 @Observable
 final class TipsModel {
+
+    // MARK: - Types
+
+    /// One tip's place in one window: a control it points at, or the foot of
+    /// the sidebar. Kept while the place is on screen.
+    private struct Place {
+
+        // MARK: - Stored properties
+
+        let tip: PlantoirTip
+        weak var workspace: WorkspaceModel?
+        /// Whether what the tip names can be used now.
+        var isReady: Bool
+    }
 
     // MARK: - Stored properties
 
@@ -36,6 +51,19 @@ final class TipsModel {
 
     /// The tips on screen now.
     private(set) var showing: [PlantoirTip] = []
+
+    /// The place `showing` is drawn at, and in no other.
+    private(set) var placeShowing: UUID?
+
+    /// Which showing this is. TipKit never draws a tip again once it is
+    /// closed, so each showing is a new tip to it.
+    private(set) var showingNumber: Int = 0
+
+    /// The places on screen now, each by a number of its own.
+    @ObservationIgnored private var places: [UUID: Place] = [:]
+
+    /// True from the moment something changes to the ask that follows it.
+    @ObservationIgnored private var isAboutToAsk: Bool = false
 
     private let settings: AppSettings
     @ObservationIgnored private let defaults: UserDefaults
@@ -124,13 +152,18 @@ final class TipsModel {
     }
 
     /// Shows the tip that is due, if one is. Showing it is what marks it
-    /// seen, however it goes away.
+    /// seen, however it goes away. One that is showing stays: nothing comes
+    /// until it has gone.
     func showWhatIsDue(placesReady: Set<PlantoirTip>, now: Date = Date()) {
+        if !showing.isEmpty {
+            return
+        }
         let due: [PlantoirTip] = TipRules.tipsToShow(facts(placesReady: placesReady, now: now))
         if due.isEmpty {
             return
         }
         showing = due
+        showingNumber += 1
         for tip in due {
             seen.append(tip.rawValue)
         }
@@ -152,6 +185,9 @@ final class TipsModel {
             return
         }
         showing = stillShowing
+        if showing.isEmpty {
+            placeShowing = nil
+        }
         ActivityTrail.note(.tipClosed, TipsTrail.closedLine(tip, withItsButton: withItsButton))
     }
 
@@ -170,8 +206,10 @@ final class TipsModel {
     /// The switch changed, in Settings or by an Undo or a Redo: a tip that is
     /// showing goes when tips are off.
     private func theSwitchChanged() {
-        if !tipsAreOn {
-            showing = []
+        if tipsAreOn {
+            askSoon()
+        } else {
+            takeAway()
         }
     }
 
@@ -194,10 +232,99 @@ final class TipsModel {
         seen = []
         used = []
         lastShown = nil
-        showing = []
+        takeAway()
         remember()
         settings.tipsAreOn = true
         ActivityTrail.note(.tipsShownAgain, TipsTrail.shownAgainLine)
+        askSoon()
+    }
+
+    /// Takes away what is showing, with no line of its own: what did it has
+    /// one.
+    private func takeAway() {
+        showing = []
+        placeShowing = nil
+    }
+
+    // MARK: - Functions: the places
+
+    /// The tips to draw at a place, none when they are drawn at another.
+    func showing(at place: UUID) -> [PlantoirTip] {
+        if placeShowing == place {
+            return showing
+        }
+        return []
+    }
+
+    /// A tip's place is on screen in this window, or whether it can be used
+    /// has changed.
+    func placeIsHere(_ place: UUID, for tip: PlantoirTip, in workspace: WorkspaceModel?, isReady: Bool) {
+        places[place] = Place(tip: tip, workspace: workspace, isReady: isReady)
+        askSoon()
+    }
+
+    /// A tip's place has gone: another tab, another page, a closed window. A
+    /// tip that was there goes with it.
+    func placeHasGone(_ place: UUID) {
+        places.removeValue(forKey: place)
+        if placeShowing == place {
+            closeAll()
+        }
+    }
+
+    /// A click elsewhere, or the place gone: every tip there is closed.
+    func closeAll() {
+        for tip in showing {
+            close(tip, withItsButton: false)
+        }
+    }
+
+    /// Asks what is due once everything now changing has changed: a page
+    /// that appears brings several places at once, and the first tip in the
+    /// list is the one to come, not the first place to appear.
+    func askSoon() {
+        if isAboutToAsk {
+            return
+        }
+        isAboutToAsk = true
+        Task { @MainActor in
+            isAboutToAsk = false
+            askNow()
+        }
+    }
+
+    /// Asks for each window in turn, front one first.
+    func askNow(now: Date = Date()) {
+        if NSApp.modalWindow != nil {
+            return
+        }
+        for window in NSApp.orderedWindows {
+            if !showing.isEmpty {
+                return
+            }
+            askNow(in: window, now: now)
+        }
+    }
+
+    /// Shows what is due in one window, at its place there. Behind a sheet or
+    /// an alert nothing is ready.
+    private func askNow(in window: NSWindow, now: Date) {
+        if !window.isVisible || window.attachedSheet != nil {
+            return
+        }
+        var placeOfTip: [PlantoirTip: UUID] = [:]
+        for (number, place) in places {
+            if place.isReady, let itsWindow = place.workspace?.window, itsWindow === window {
+                placeOfTip[place.tip] = number
+            }
+        }
+        if placeOfTip.isEmpty {
+            return
+        }
+        showWhatIsDue(placesReady: Set(placeOfTip.keys), now: now)
+        if let first = showing.first {
+            placeShowing = placeOfTip[first]
+        }
     }
 
     private func remember() {

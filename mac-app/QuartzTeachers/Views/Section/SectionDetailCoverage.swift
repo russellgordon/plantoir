@@ -54,6 +54,9 @@ extension SectionDetailView {
         return Binding(
             get: { selectedTab },
             set: { chosen in
+                if chosen == .coverage {
+                    TipsModel.shared.noteUse(ofTheFeatureOf: .seeWhatYourCourseCovers)
+                }
                 if let folder = workspace.workspaceURL {
                     SectionProblems.shared.show(chosen, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
                 }

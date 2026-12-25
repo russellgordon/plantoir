@@ -104,7 +104,7 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
     var button: Button? {
         switch self {
         case .newToPlantoir:
-            return Button(title: "Open Quick Start", opens: .helpPage("quick-start"))
+            return Button(title: "Open Quick Start", opens: .helpPage(PlantoirHelpPage.quickStart))
         case .printAPageAsAHandout:
             return Button(title: "Show How in Help", opens: .helpPage("printing"))
         case .tipsCanBeTurnedOff:
