@@ -9,15 +9,13 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
 
     // MARK: - Types
 
-    /// One row under the title. Which pages is a list of their names until it
-    /// is said: `value` is the only place that puts them into words, and only
-    /// for an assistant. A teacher reads them in a table (`pageRows`).
+    /// One row under the title. The pages are counted, never named: which
+    /// they are is the table's (`pageRows`).
     struct Row: Equatable, Sendable {
 
         // MARK: - Types
 
         enum Says: Equatable, Sendable {
-            case pages([String])
             case count(Int)
             case words(String)
         }
@@ -31,8 +29,6 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
 
         var value: String {
             switch says {
-            case .pages(let names):
-                return ChangeLeftPartWay.list(of: names)
             case .count(let number):
                 return StartOfYearWording.pages(number)
             case .words(let words):
@@ -112,6 +108,12 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     /// What is done and what is not, then the likely cause.
     let rows: [Row]
 
+    /// The table of a publish or a hide (ruling 224.1): each page and what it
+    /// is now, in the Finder's order over the whole table. Of two pages of
+    /// one name, the finished one is first. Empty for any other change, and
+    /// for one page alone.
+    let pageRows: [PageListRow]
+
     /// The step itself, which Put Everything Back and Finish settle.
     let left: UndoLeftPartWay
 
@@ -146,12 +148,12 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         return SaveThatStopped(title: change.title(noun: noun), row: nil)
     }
 
-    /// What the alert says under the title, a paragraph each. Never a list of
-    /// names: those are the table's (ruling 224.1).
+    /// What the alert says under the title, a paragraph each. Without the
+    /// counts when there is a table, which says each page (ruling 224.1).
     var paragraphsUnderTheTitle: [String] {
         var paragraphs: [String] = [Wording.canPutBackOrFinish]
         for row in rows {
-            if case .pages = row.says {
+            if case .count = row.says, isSaidInATable {
                 continue
             }
             paragraphs.append("\(row.label): \(row.value)")
@@ -165,33 +167,6 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         return !pageRows.isEmpty
     }
 
-    /// The table of a publish or a hide (ruling 224.1): each page and what it
-    /// is now, in the Finder's order over the whole table. Of two pages of
-    /// one name, the finished one is first. Empty for a change that counts.
-    var pageRows: [PageListRow] {
-        // A row's label is what its pages are now: Published or Hidden.
-        var pages: [PageListRow] = []
-        for row in rows {
-            if case .pages(let names) = row.says {
-                for name in names {
-                    pages.append(PageListRow(position: pages.count, page: name, says: row.label))
-                }
-            }
-        }
-        let inOrder: [PageListRow] = pages.sorted { (first: PageListRow, second: PageListRow) -> Bool in
-            let order: ComparisonResult = first.page.localizedStandardCompare(second.page)
-            if order == .orderedSame {
-                return first.position < second.position
-            }
-            return order == .orderedAscending
-        }
-        var table: [PageListRow] = []
-        for page in inOrder {
-            table.append(PageListRow(position: table.count, page: page.page, says: page.says))
-        }
-        return table
-    }
-
     /// The rows under that table: the likely cause.
     var factsUnderTheTable: [FactsQuestionRow] {
         var facts: [FactsQuestionRow] = []
@@ -203,7 +178,8 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         return facts
     }
 
-    /// The same facts for an assistant. An outside one is not told that
+    /// The same facts for an assistant, which has no table: the pages are
+    /// counted (ruling 225.8). An outside one is not told that
     /// Plantoir can still put them right: its change has no list to do it from.
     var asSentences: String {
         var said: String = title
@@ -237,6 +213,9 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         self.rows = ChangeLeftPartWay.rows(
             of: change, standing: standing, isOnePageAlone: pagesChanged.count == 1,
             anotherProgramWrote: !left.mayBePutBackSilently
+        )
+        self.pageRows = ChangeLeftPartWay.pageRows(
+            of: change, standing: standing, isOnePageAlone: pagesChanged.count == 1
         )
     }
 
@@ -323,34 +302,64 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         of change: SaveThatStopped.Change, standing: UndoLeftPartWay.Standing,
         isOnePageAlone: Bool = false, anotherProgramWrote: Bool = false
     ) -> [Row] {
-        let done: [String] = pageNames(standing.done)
-        let stillToDo: [String] = pageNames(standing.stillToDo)
-        var doneLabel: String = Wording.done
-        var stillToDoLabel: String = Wording.stillToDo
-        var areCounted: Bool = false
-        switch change {
-        case .published:
-            doneLabel = Wording.published
-            stillToDoLabel = Wording.hidden
-        case .hidden:
-            doneLabel = Wording.hidden
-            stillToDoLabel = Wording.published
-        case .madeReady, .duplicated, .madeRoom, .reDated, .added:
-            areCounted = true
-        }
-        if isOnePageAlone && !areCounted {
+        let labels: (done: String, stillToDo: String)? = nowLabels(of: change)
+        if isOnePageAlone && labels != nil {
             let cause: String = anotherProgramWrote ? Wording.driveOrAnotherProgram : Wording.driveDisconnected
             return [Row(label: Wording.likelyCause, says: .words(cause))]
         }
+        let doneCount: Int = pageNames(standing.done).count
+        let stillToDoCount: Int = pageNames(standing.stillToDo).count
         var rows: [Row] = []
-        if !done.isEmpty {
-            rows.append(Row(label: doneLabel, says: areCounted ? .count(done.count) : .pages(done)))
+        if doneCount > 0 {
+            rows.append(Row(label: labels?.done ?? Wording.done, says: .count(doneCount)))
         }
-        if !stillToDo.isEmpty {
-            rows.append(Row(label: stillToDoLabel, says: areCounted ? .count(stillToDo.count) : .pages(stillToDo)))
+        if stillToDoCount > 0 {
+            rows.append(Row(label: labels?.stillToDo ?? Wording.stillToDo, says: .count(stillToDoCount)))
         }
         rows.append(Row(label: Wording.likelyCause, says: .words(Wording.driveOrAnotherProgram)))
         return rows
+    }
+
+    /// The table's rows, or none for a change that has no table.
+    private static func pageRows(
+        of change: SaveThatStopped.Change, standing: UndoLeftPartWay.Standing, isOnePageAlone: Bool
+    ) -> [PageListRow] {
+        guard !isOnePageAlone, let labels = nowLabels(of: change) else {
+            return []
+        }
+        var pages: [PageListRow] = []
+        for name in pageNames(standing.done) {
+            pages.append(PageListRow(position: pages.count, page: name, says: labels.done))
+        }
+        for name in pageNames(standing.stillToDo) {
+            pages.append(PageListRow(position: pages.count, page: name, says: labels.stillToDo))
+        }
+        let inOrder: [PageListRow] = pages.sorted { (first: PageListRow, second: PageListRow) -> Bool in
+            let order: ComparisonResult = first.page.localizedStandardCompare(second.page)
+            if order == .orderedSame {
+                return first.position < second.position
+            }
+            return order == .orderedAscending
+        }
+        var table: [PageListRow] = []
+        for page in inOrder {
+            table.append(PageListRow(position: table.count, page: page.page, says: page.says))
+        }
+        return table
+    }
+
+    /// What a page the step has done is now, and one still to do: for a
+    /// publish or a hide. Nil for any other change, whose rows are Done and
+    /// Still to do.
+    private static func nowLabels(of change: SaveThatStopped.Change) -> (done: String, stillToDo: String)? {
+        switch change {
+        case .published:
+            return (done: Wording.published, stillToDo: Wording.hidden)
+        case .hidden:
+            return (done: Wording.hidden, stillToDo: Wording.published)
+        case .madeReady, .duplicated, .madeRoom, .reDated, .added:
+            return nil
+        }
     }
 
     private static func pageNames(_ paths: [String]) -> [String] {
@@ -361,32 +370,6 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
             }
         }
         return names
-    }
-
-    /// "Unit 3, Day 2 and Day 3": in the Finder's order, a unit named once
-    /// for the pages of it that follow one another.
-    static func list(of pages: [String]) -> String {
-        let inOrder: [String] = pages.sorted { (first: String, second: String) -> Bool in
-            return first.localizedStandardCompare(second) == .orderedAscending
-        }
-        var names: [String] = []
-        var unitBefore: String? = nil
-        for page in inOrder {
-            var unit: String? = nil
-            var name: String = page
-            if let comma = page.range(of: ", ") {
-                unit = String(page[..<comma.lowerBound])
-                if unit == unitBefore {
-                    name = String(page[comma.upperBound...])
-                }
-            }
-            unitBefore = unit
-            names.append(name)
-        }
-        guard names.count > 1, let last = names.popLast() else {
-            return names.first ?? ""
-        }
-        return names.joined(separator: ", ") + " and " + last
     }
 }
 
