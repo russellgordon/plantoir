@@ -1760,7 +1760,11 @@ internal sealed class SectionVerbDialog
         {
             if (now is { WasPutBackElsewhere: false }) ShowThatItIsLeftPartWay(now, change!);
         }
-        if (_windowHasGone) return;   // nothing more to say it in; what is still left was handed to the banner above
+        if (_windowHasGone)
+        {
+            _left = null;   // nothing more to say it in; what is still left was handed to the banner above
+            return;
+        }
         if (now is { WasPutBackElsewhere: true })
         {
             _left = null;

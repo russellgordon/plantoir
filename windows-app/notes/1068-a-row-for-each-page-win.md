@@ -35,7 +35,19 @@
 
 ## Joins
 
-- **223-F and 224-D:** the review's J1 holds here. When a button HAS worked and another program's version was kept, `SettleWhatIsLeft` must not show the table again. One page alone is not a table (`IsSaidInATable`).
+- **223-F and 224-D (the review's J1).** When a button HAS worked and another program's version was kept, `SettleWhatIsLeft` in `SectionVerbDialog.cs` must not show the table again. It needs BOTH parts (the property's name is 224-D's to choose):
+
+  ```csharp
+  finally
+  {
+      if (now is { WasPutBackElsewhere: false, AnotherProgramsVersion: null }) ShowThatItIsLeftPartWay(now, change!);
+  }
+  ...
+  else if (now is { AnotherProgramsVersion: not null }) { _left = null; /* 224-D's message, OK */ }
+  ```
+
+  Without the second part neither branch below takes the change, and the dialog stays at "Working..." with no button and no Escape. `StartOfYearDialog.SettleWhatIsLeft` needs the same two parts if 224-D's message can come from there.
+- **`IsSaidInATable`** asks here what was asked for (several, or a whole unit); the Mac asks whether there are page rows. When 224-D gives one changed page a message of its own (224.G3), a whole unit in which only one page changes must stop being a table here too.
 
 ## Tests to run
 

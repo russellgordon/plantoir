@@ -70,6 +70,33 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         return WaitFor(app, Part + "PageTable");
     }
 
+    /// <summary>
+    /// Has the server let the held pages go, and waits until it has: Finish
+    /// tries a held page only for a moment, and Return is pressed once.
+    /// </summary>
+    private void LetThePagesGo(DrivenApp app, int days)
+    {
+        File.WriteAllText(_letGo, "");
+        for (int day = 1; day <= days; day++)
+        {
+            string page = Page(Path.Combine(app.WorkspacePath, "courses"), day);
+            Until(() => IsHeldByNobody(page), $"{page} is still held");
+        }
+    }
+
+    private static bool IsHeldByNobody(string page)
+    {
+        try
+        {
+            using var alone = new FileStream(page, FileMode.Open, FileAccess.Read, FileShare.None);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Large enough for eight rows and part of the next.</summary>
     private static void AtALargeSize(DrivenApp app)
     {
@@ -112,6 +139,7 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         Assert.Equal($"Unit 1, Day 3, {ChangeLeftPartWay.HiddenLabel}", WaitFor(app, Part + "PageRow2").Name);
         Assert.Equal((ChangeLeftPartWay.FinishButton, ChangeLeftPartWay.PutEverythingBackButton, ChangeLeftPartWay.NotNowButton),
                      (Button(app, "PrimaryButton").Name, Button(app, "SecondaryButton").Name, Button(app, "CloseButton").Name));
+        LetThePagesGo(app, 3);
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.RETURN);
         Until(() => PublishedOf(app, 3) == 3, "Return did not finish");
