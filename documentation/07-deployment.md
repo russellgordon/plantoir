@@ -1226,6 +1226,25 @@ Cloudflare's community forum; no refusal has been seen, and none is to be made
 by filling a real account. If the code is another, the teacher sees Cloudflare's
 own words, as before.
 
+**Deleting old projects, and why Plantoir does not offer to (#723).** Only the
+teacher makes room, at Cloudflare: in the dashboard, **Workers & Pages**, the
+project, then **Settings** ▸ **General** ▸ **Delete project** (Cloudflare's own
+steps, read 2026-12-25, not followed on a real account). A project with a custom
+domain has that domain's CNAME record deleted first, or the domain goes on
+pointing at nothing. Plantoir names a project for its course, section and year
+(`suggest_pages_name`), which is how an old one is told from one in use. Plantoir
+does not offer to do it. A deleted website's address stops working for every
+student who saved it, and Undo cannot bring it back; and Plantoir cannot tell a
+website nobody needs from one last year's students still read. The only projects
+it deletes are its own to take back: a new website, when the teacher undoes the
+Roll Over that led to it and chooses to delete it, and a unit plan's share. The
+start of the year was looked at too: neither Get Ready for the Start of the Year
+nor Roll Over says anything of the cap. Neither makes a project (a new address is
+made at the next deploy), and since accounts differ Plantoir could not say how much
+room is left; a warning there would be a guess shown to every teacher, most of whom
+never meet the cap. The refusal at that deploy says what to do, and the section can
+be deployed again once there is room.
+
 **What the teacher is told.** No figures in the app — the hosts change them;
 the dated figures are here and on plantoir.app's deploying page. The one
 figure kept is Cloudflare's 25 MB per file, in `cloudflareSizeNote`, because
