@@ -248,6 +248,10 @@ final class SectionVerbSheetModel: Identifiable {
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
 
+    /// The page another program saved in the same change, waiting while the
+    /// alert says the front page (#1175): said once that one is over.
+    var anotherProgramToSayNext: AnotherProgramChangedAPage?
+
     /// The table of pages left part way has been shown
     /// (`ChangeLeftPartWayStep`).
     var hasShownPagesLeftPartWay: Bool = false

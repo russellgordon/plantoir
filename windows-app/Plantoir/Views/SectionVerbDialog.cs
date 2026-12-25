@@ -66,6 +66,8 @@ internal sealed class SectionVerbDialog
     private JsonObject? _changeThatStopped;
     /// <summary>The front page that could not follow a change that was made, and that change's own answer (#1175); null at every other stage.</summary>
     private (FrontPageStillShows Behind, string Answer)? _frontPage;
+    /// <summary>The page another program saved in that same change, said once the front page's message is over (#1175); null when there is none.</summary>
+    private AnotherProgramChangedAPage? _toldNext;
 
     /// <summary>The call the folder was away for, made again by Try Again (#1068, ruling 225.5); null at every other stage.</summary>
     private Func<Task>? _waitsForTheFolder;
@@ -179,7 +181,7 @@ internal sealed class SectionVerbDialog
                 args.Cancel = true;
                 LeaveTheFrontPage();
                 _dialog.Title = _title;
-                ShowResult(left.Answer);
+                ShowWhatFollowsTheFrontPage(left.Answer);
                 return;
             }
             // The act went well and has its own answer still to show, by OK, Escape or Show in File Explorer.
@@ -1790,8 +1792,23 @@ internal sealed class SectionVerbDialog
         finally
         {
             if (tried.StillBehind is { } stillBehind) ShowThatTheFrontPageIsBehind(stillBehind, answer);
-            else ShowResult(behind.AnswerAfter(tried, answer));
+            else ShowWhatFollowsTheFrontPage(behind.AnswerAfter(tried, answer));
         }
+    }
+
+    /// <summary>
+    /// The front page's message is over, by Done or because Try Again worked:
+    /// what another program did to the page in the same change, when it did,
+    /// and its OK then shows the change's own answer; otherwise that answer.
+    /// </summary>
+    private void ShowWhatFollowsTheFrontPage(string answer)
+    {
+        if (_toldNext is { } raced)
+        {
+            _toldNext = null;
+            ShowWhatAnotherProgramChanged(raced, answer);
+        }
+        else ShowResult(answer);
     }
 
     /// <summary>
@@ -2106,7 +2123,11 @@ internal sealed class SectionVerbDialog
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);
         else if (answer.LeftPartWay is { } partWay) ShowThatItIsLeftPartWay(partWay, call);
-        else if (answer.FrontPageStillShows is { } behind) ShowThatTheFrontPageIsBehind(behind, answer.Summary);
+        else if (answer.FrontPageStillShows is { } behind)
+        {
+            _toldNext = answer.AnotherProgramChangedAPage;   // both are read, this one second
+            ShowThatTheFrontPageIsBehind(behind, answer.Summary);
+        }
         else if (answer.AnotherProgramChangedAPage is { } raced) ShowWhatAnotherProgramChanged(raced, answer.Summary);
         else ShowResult(answer.Summary);
     }

@@ -109,10 +109,25 @@ extension SectionVerbSheetModel {
         }
         body = outcome.summary
         stage = .finished
-        // The change was made: its answer is behind the alert (#1175).
+        // The change was made: its answer is behind the alert (#1175). With
+        // both to say, the front page is first.
+        anotherProgramToSayNext = outcome.anotherProgramChanged
         if let behind = outcome.frontPageStillShows {
             stoppedChange = StoppedChange(behind)
-        } else if let another = outcome.anotherProgramChanged {
+        } else {
+            sayWhatAnotherProgramChanged()
+        }
+    }
+
+    /// The page another program saved in the same change, when there is one:
+    /// at once, or when the front page's message is over. Not with the sheet
+    /// gone, when nobody is there to read it.
+    private func sayWhatAnotherProgramChanged() {
+        guard let another = anotherProgramToSayNext else {
+            return
+        }
+        anotherProgramToSayNext = nil
+        if !sheetHasGone {
             stoppedChange = StoppedChange(another)
         }
     }
@@ -133,16 +148,20 @@ extension SectionVerbSheetModel {
         stage = .finished
         if let stillBehind = tried.stillBehind {
             stoppedChange = StoppedChange(stillBehind)
+        } else {
+            sayWhatAnotherProgramChanged()
         }
     }
 
     /// Done, where the sheet stays with its answer to read. A front page left
-    /// behind is remembered for the next preview or deploy (ruling 227.5).
+    /// behind is remembered for the next preview or deploy (ruling 227.5), and
+    /// another program's change of the page is said after it.
     func leaveTheStop(_ verbs: SectionVerbs?) {
         if let behind = stoppedChange?.frontPage {
             FrontPageLeftBehind.leave(behind, in: course, windowsVerbs: verbs)
         }
         letGoOfTheStop()
+        sayWhatAnotherProgramChanged()
     }
 
     /// Put Everything Back or Finish: the wheel while it works. True once it
