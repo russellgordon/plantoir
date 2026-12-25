@@ -1109,6 +1109,21 @@ final class DeployOffersTryAgainTests: XCTestCase {
         XCTAssertEqual(askedLines(), ["2 flagged, 0 hidden, 2 kept published"])
     }
 
+    /// The window closed with only the question up, no button pressed yet: a
+    /// Cancel, told as the window closes, or Deploy would stay grey in every
+    /// window of the section.
+    func testTheWindowClosedUnderTheQuestionIsACancel() async throws {
+        let made: AssistFixture.Made = try aSection()
+        let asking: Asking = try asking(unticked: [DeployOffersTryAgainTests.daySix], of: made)
+        let shown: SheetHost = sheet(of: asking)
+        await shown.settle()
+        XCTAssertNotNil(shown.sheet, "the question is not up")
+        shown.window.close()
+        XCTAssertEqual(asking.answers, [.cancelled], "the deploy waits, and Deploy stays grey")
+        XCTAssertFalse(try isHidden("Unit 2, Day 6", in: made))
+        XCTAssertEqual(askedLines(), ["2 flagged, cancelled"])
+    }
+
     /// The window closed while the alert waited is a Cancel, told and written
     /// once; a hide that ends after it keeps nothing.
     func testTheWindowClosedUnderTheAlertIsACancel() async throws {
