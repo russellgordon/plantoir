@@ -3,11 +3,11 @@
 The rules for statistical plots (#1093), checked against themselves.
 
 `contracts/shared-rules.json` -> `plotFences` says how a teacher writes a
-```plot block and what Plantoir works out from it. Nothing builds a plot yet,
-so this file holds the smallest reading of those rules that can answer every
-case (`TheRules`), and runs each case through it: a case that contradicts its
-own rule fails here, before anybody builds from it. The piece that writes
-scripts/plots.py points these same tests at it and deletes `TheRules`.
+```plot block and what Plantoir works out from it. Every case that does not
+wait for the owner (`awaits`) is run through scripts/plots.py. `TheRules`
+holds the smallest reading of what still waits, so that a waiting case cannot
+contradict its own rule; plots.py must hand each of those on, unbuilt.
+scripts/test_plots.py holds what the contract's cases do not reach.
 
 All arithmetic is in fractions, as the rule asks: 0.3 / 0.1 is exactly 3.
 
@@ -19,18 +19,16 @@ import base64
 import csv
 import io
 import math
-import posixpath
-import re
+import tempfile
 import unittest
 from fractions import Fraction
 from pathlib import Path
 
 import contracts
-import markdown_code
+import plots
 import toolchain_paths
 
 SOURCES = ("page", "facts", "recommendation", "existing", "writer")
-NUMBER = re.compile(r"[-\u2212]?(\d+(\.\d+)?|\.\d+)")
 
 
 def use_the_repository_contract():
@@ -102,265 +100,55 @@ def places(value, path=""):
 
 
 class TheRules:
-    """The contract's rules, read as plainly as they are written."""
+    """What still waits for the owner, read as plainly as it is written. No
+    piece builds from here: when he answers, the rule moves to plots.py."""
 
     @staticmethod
-    def number(text):
-        text = text.strip()
-        if not NUMBER.fullmatch(text):
-            return None
-        return Fraction(text.replace("\u2212", "-"))
-
-    # ---- the block ---------------------------------------------------------
-
-    @classmethod
-    def parse(cls, body):
-        kinds = {}
-        for kind in rules("kinds"):
-            kinds[kind["type"]] = kind
-        known = {}
-        for setting in rules("settings"):
-            known[setting["name"]] = setting
-        problems = []
-        lines = body.split("\n")
-        dashes = None
+    def normal_curve(body):
+        """(settings, problem) of a normal curve's block (normalSettings)."""
+        settings, _, rows = body.partition("\n---\n")
         given = {}
         where = {}
-        for index, line in enumerate(lines):
-            text = line.strip()
-            if text == "---":
-                dashes = index
-                break
-            if not text:
-                continue
-            if ":" not in text:
-                problems.append({"reason": "notASetting", "line": index + 1})
-                continue
-            name, value = text.split(":", 1)
-            name, value = name.strip(), value.strip()
-            if name not in known:
-                problems.append({"reason": "unknownSetting", "line": index + 1, "name": name})
-            elif name in where:
-                problems.append({"reason": "settingTwice", "line": index + 1, "name": name})
-            else:
-                where[name] = index + 1
-                if value:
-                    given[name] = value
-        kind = given.get("type")
-        if kind is None:
-            problems.append({"reason": "settingMissing", "line": None, "name": "type"})
-        elif kind not in kinds:
-            problems.append({"reason": "unknownKind", "line": where["type"], "value": kind})
-            kind = None
-        for name, value in given.items():
-            allowed = known[name]["for"]
-            if kind is not None and allowed != "all" and kind not in allowed:
-                problems.append({"reason": "settingNotForThisKind", "line": where[name], "name": name})
-                continue
-            if not cls.value_is_right(known[name]["value"], value):
-                problems.append({"reason": "badValue", "line": where[name], "name": name, "value": value})
-        if kind is not None:
-            for name in kinds[kind].get("needs", []):
-                if name not in given:
-                    problems.append({"reason": "settingMissing", "line": None, "name": name})
-        rows = []
-        if dashes is not None:
-            for index in range(dashes + 1, len(lines)):
-                if lines[index].strip():
-                    rows.append((index + 1, lines[index].strip()))
-        data = None
-        if kind is not None:
-            shape = kinds[kind]["data"]
-            if shape == "none":
-                if rows:
-                    problems.append({"reason": "dataNotUsed", "line": rows[0][0]})
-            elif "file" in given:
-                if rows:
-                    problems.append({"reason": "dataAndFile", "line": rows[0][0]})
-                if "column" not in given:
-                    problems.append({"reason": "settingMissing", "line": where["file"], "name": "column"})
-            elif not rows:
-                problems.append({"reason": "noData", "line": None})
-            else:
-                data, wrong = cls.data(shape, rows)
-                problems.extend(wrong)
-        order = [error["reason"] for error in rules("errors", "reasons")]
-        problems.sort(key=lambda item: (item["line"] is None, item["line"] or 0, order.index(item["reason"])))
-        problem = problems[0] if problems else None
-        return kind, given, (None if problem else data), problem
-
-    @classmethod
-    def value_is_right(cls, value_rule, value):
-        if value_rule == "text":
-            return True
-        if value_rule == "number":
-            return cls.number(value) is not None
-        if value_rule == "number above 0":
-            return cls.number(value) is not None and cls.number(value) > 0
-        if value_rule == "number to number":
-            ends = value.split(" to ")
-            if len(ends) != 2 or cls.number(ends[0]) is None or cls.number(ends[1]) is None:
-                return False
-            return cls.number(ends[0]) < cls.number(ends[1])
-        return value in value_rule
-
-    @classmethod
-    def data(cls, shape, rows):
-        wrong = []
-
-        def numbers(text, line):
-            parts = [part.strip() for part in text.split(",")]
-            if len(parts) > 1 and parts[-1] == "":
-                parts.pop()
-            for part in parts:
-                if cls.number(part) is None:
-                    wrong.append({"reason": "notANumber", "line": line, "value": part})
-                    break
-            return parts
-
-        if shape == "numbers":
-            found = []
-            for line, text in rows:
-                found.extend(numbers(text, line))
-            return {"numbers": found}, wrong
-        if shape == "groups":
-            groups = []
-            for line, text in rows:
-                name = None
-                if ":" in text:
-                    name, text = text.rsplit(":", 1)
-                    name = name.strip() or None
-                groups.append({"name": name, "numbers": numbers(text, line)})
-            return {"groups": groups}, wrong
-        if shape == "pairs":
-            pairs = []
-            for line, text in rows:
-                parts = [part.strip() for part in text.split(",")]
-                if len(parts) != 2:
-                    wrong.append({"reason": "notAPair", "line": line})
-                    continue
-                pairs.append(numbers(text, line))
-            return {"pairs": pairs}, wrong
-        raise AssertionError(f"no such shape: {shape}")
-
-    # ---- the arithmetic ----------------------------------------------------
+        for number, line in enumerate(settings.split("\n"), start=1):
+            name, value = line.split(":", 1)
+            given[name] = value.strip()
+            where[name] = number
+        for name in ("mean", "sd"):
+            if name not in given:
+                return given, {"reason": "settingMissing", "line": None, "name": name}
+        if "shade" in given:
+            low, high = given["shade"].split(" to ")
+            if Fraction(low) >= Fraction(high):
+                return given, {"reason": "badValue", "line": where["shade"], "name": "shade", "value": given["shade"]}
+        if rows:
+            return given, {"reason": "dataNotUsed", "line": len(where) + 2}
+        return given, None
 
     @staticmethod
-    def median(ordered):
-        middle = len(ordered) // 2
-        if len(ordered) % 2:
-            return ordered[middle]
-        return (ordered[middle - 1] + ordered[middle]) / 2
-
-    @classmethod
-    def box(cls, values, outliers=None):
-        outliers = outliers or setting("outliers")["default"]
-        ordered = sorted(values)
-        half = len(ordered) // 2
-        if half:
-            q1 = cls.median(ordered[:half])
-            q3 = cls.median(ordered[-half:])
-        else:
-            q1 = q3 = ordered[0]
-        reach = Fraction(3, 2) * (q3 - q1)
-        fences = [q1 - reach, q3 + reach]
-        inside = ordered
-        if outliers == "yes":
-            inside = [value for value in ordered if fences[0] <= value <= fences[1]]
-        return {"q1": q1, "median": cls.median(ordered), "q3": q3, "fences": fences,
-                "whiskers": [inside[0], inside[-1]],
-                "outliers": [value for value in ordered if value < inside[0] or value > inside[-1]]}
-
-    @staticmethod
-    def bars(values, interval):
-        first = math.floor(min(values) / interval)
-        last = math.floor(max(values) / interval)
-        counts = [0] * (last - first + 1)
-        for value in values:
-            counts[math.floor(value / interval) - first] += 1
-        return first * interval, counts
-
-    @classmethod
-    def interval(cls, values):
+    def interval(values):
         if min(values) == max(values):
             return Fraction(1)
         power = math.floor(math.log10(max(values) - min(values))) - 2
         while True:
             for step in (1, 2, 5):
                 interval = Fraction(10) ** power * step
-                if len(cls.bars(values, interval)[1]) <= 10:
+                if len(plots.bars(values, interval)[1]) <= 10:
                     return interval
             power += 1
 
     @staticmethod
-    def fit(points):
-        count = len(points)
-        mean_x = sum(x for x, _ in points) / count
-        mean_y = sum(y for _, y in points) / count
-        across = sum((x - mean_x) ** 2 for x, _ in points)
-        if across == 0:
-            return None
-        slope = sum((x - mean_x) * (y - mean_y) for x, y in points) / across
-        return slope, mean_y - slope * mean_x
-
-    @staticmethod
-    def stems(texts):
-        places = 0
-        for text in texts:
-            if "." in text:
-                places = max(places, len(text.split(".")[1]))
-            if Fraction(text) < 0:
-                return None, {"reason": "negativeInStemAndLeaf", "value": text}
-        whole = sorted(int(Fraction(text) * 10 ** places) for text in texts)
-        found = []
-        for stem in range(whole[0] // 10, whole[-1] // 10 + 1):
-            found.append([stem, [value % 10 for value in whole if value // 10 == stem]])
-        return found, None
-
-    @classmethod
-    def key(cls, texts):
+    def key(texts):
         places = max(len(text.split(".")[1]) if "." in text else 0 for text in texts)
-        for stem, leaves in cls.stems(texts)[0]:
+        for stem, leaves in plots.stems(texts):
             if leaves:
                 means = Fraction(stem * 10 + leaves[0], 10 ** places)
                 return [stem, leaves[0], f"{float(means):.{places}f}"]
 
-    # ---- the file ----------------------------------------------------------
-
-    @classmethod
-    def column(cls, raw, column):
-        try:
-            text = raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            text = raw.decode("cp1252", errors="replace")
-        rows = list(csv.reader(io.StringIO(text, newline="")))
-        header = [cell.strip() for cell in rows[0]] if rows else []
-        if column not in header:
-            return None, {"reason": "columnNotFound", "value": column}
-        at = header.index(column)
-        found = []
-        for number, row in enumerate(rows[1:], start=2):
-            if not any(cell.strip() for cell in row):
-                continue
-            cell = row[at].strip() if at < len(row) else ""
-            if cls.number(cell) is None:
-                return None, {"reason": "notANumber", "fileRow": number, "value": cell}
-            found.append(cell)
-        if not found:
-            return None, {"reason": "noData"}
-        return found, None
-
     @staticmethod
-    def find(files, page, value):
-        wanted = [posixpath.normpath(posixpath.join(posixpath.dirname(page), value)),
-                  posixpath.normpath(value), "Media/" + posixpath.basename(value)]
-        for place in wanted:
-            if place in files:
-                return place
-            for file in files:
-                if file.lower() == place.lower():
-                    return file
-        return None
+    def older_text(raw, column):
+        rows = list(csv.reader(io.StringIO(raw.decode("cp1252"), newline="")))
+        at = rows[0].index(column)
+        return [row[at] for row in rows[1:]]
 
 
 class PlotContractTests(unittest.TestCase):
@@ -428,20 +216,29 @@ class PlotContractTests(unittest.TestCase):
         for case in rules("fences", "cases"):
             with self.subTest(case=case["name"]):
                 found = []
-                for block in markdown_code.fenced_blocks_the_site_shows(case["page"]):
-                    if block["lang"] == "plot" and not block["nested"]:
-                        found.append({"block": len(found) + 1, "line": block["line"]})
+                for plot in plots.plots_on_page(case["page"]):
+                    found.append({"block": plot["block"], "line": plot["line"]})
                 self.assertEqual(found, case["found"])
 
     def test_reading_a_block(self):
         for case in rules("blockCases"):
             with self.subTest(case=case["name"]):
-                kind, settings, data, problem = TheRules.parse(case["body"])
-                self.assertEqual(problem, case["problem"])
-                if problem is None:
-                    self.assertEqual(kind, case["type"])
-                    self.assertEqual(settings, case["settings"])
-                    self.assertEqual(data, case["data"])
+                block = plots.read_block(case["body"])
+                if "awaits" in case:
+                    self.assertEqual(block["awaits"], case["awaits"])
+                    self.assertIsNone(block["problem"])
+                    settings, problem = TheRules.normal_curve(case["body"])
+                    self.assertEqual(problem, case["problem"])
+                    if problem is None:
+                        self.assertEqual(settings, case["settings"])
+                    continue
+                self.assertEqual(block["problem"], case["problem"])
+                if case["problem"] is None:
+                    self.assertEqual(block["type"], case["type"])
+                    self.assertEqual(block["settings"], case["settings"])
+                    self.assertEqual(block["data"], case["data"])
+                    waits = case["type"] == "histogram" and "interval" not in case["settings"]
+                    self.assertEqual(block["awaits"], "noInterval" if waits else None)
 
     def test_every_kind_and_every_mistake_has_a_case(self):
         kinds = set()
@@ -468,7 +265,7 @@ class PlotContractTests(unittest.TestCase):
         for case in rules("boxPlot", "cases"):
             with self.subTest(case=case["name"]):
                 values = [Fraction(str(value)) for value in case["numbers"]]
-                box = TheRules.box(values, case.get("outliers"))
+                box = plots.box(values, case.get("outliers", setting("outliers")["default"]))
                 expected = case["expect"]
                 for name in ("q1", "median", "q3"):
                     self.assertEqual(box[name], Fraction(str(expected[name])), name)
@@ -483,7 +280,7 @@ class PlotContractTests(unittest.TestCase):
                     interval = TheRules.interval(values)
                 else:
                     interval = Fraction(str(case["interval"]))
-                start, counts = TheRules.bars(values, interval)
+                start, counts = plots.bars(values, interval)
                 self.assertEqual(interval, Fraction(str(case["expect"]["interval"])))
                 self.assertEqual(start, Fraction(str(case["expect"]["start"])))
                 self.assertEqual(counts, case["expect"]["counts"])
@@ -492,7 +289,7 @@ class PlotContractTests(unittest.TestCase):
     def test_the_points_of_a_frequency_polygon(self):
         for case in rules("histogram", "polygon", "cases"):
             interval = Fraction(str(case["interval"]))
-            start, counts = TheRules.bars([Fraction(str(value)) for value in case["numbers"]], interval)
+            start, counts = plots.bars([Fraction(str(value)) for value in case["numbers"]], interval)
             middles = [[start + interval * (Fraction(index) - Fraction(1, 2)), count]
                        for index, count in enumerate([0] + counts + [0])]
             self.assertEqual(middles, [[Fraction(str(x)), y] for x, y in case["points"]])
@@ -501,22 +298,29 @@ class PlotContractTests(unittest.TestCase):
         for case in rules("bestFit", "cases"):
             with self.subTest(case=case["name"]):
                 points = [(Fraction(str(x)), Fraction(str(y))) for x, y in case["points"]]
-                line = TheRules.fit(points)
                 if case.get("problem"):
-                    self.assertIsNone(line)
+                    typed = "\n".join(f"{x}, {y}" for x, y in case["points"])
+                    for settings in ("type: residuals", "type: scatter\nline: best fit"):
+                        block = plots.read_block(settings + "\n---\n" + typed)
+                        self.assertEqual(block["problem"], dict(case["problem"], line=None))
                     continue
-                self.assertAlmostEqual(float(line[0]), case["expect"]["slope"], places=9)
-                self.assertAlmostEqual(float(line[1]), case["expect"]["intercept"], places=9)
-                self.assertEqual(len(points), len(case["expect"]["residuals"]))
-                for (x, y), residual in zip(points, case["expect"]["residuals"]):
-                    self.assertAlmostEqual(float(y - (line[0] * x + line[1])), residual, places=9)
+                slope, intercept = plots.best_fit(points)
+                self.assertAlmostEqual(float(slope), case["expect"]["slope"], places=9)
+                self.assertAlmostEqual(float(intercept), case["expect"]["intercept"], places=9)
+                residuals = plots.residuals(points)
+                self.assertEqual(len(residuals), len(case["expect"]["residuals"]))
+                for (x, _), (across, residual), expected in zip(points, residuals, case["expect"]["residuals"]):
+                    self.assertEqual(across, x)
+                    self.assertAlmostEqual(float(residual), expected, places=9)
 
     def test_stems_and_leaves(self):
         for case in rules("stemAndLeaf", "cases"):
             with self.subTest(case=case["name"]):
-                stems, problem = TheRules.stems(case["numbers"])
-                self.assertEqual(stems, case["stems"])
-                self.assertEqual(problem, case["problem"])
+                if case["problem"]:
+                    block = plots.read_block("type: stemleaf\n---\n" + ", ".join(case["numbers"]))
+                    self.assertEqual(block["problem"], dict(case["problem"], line=3))
+                else:
+                    self.assertEqual(plots.stems(case["numbers"]), case["stems"])
 
     def test_the_key_of_a_stem_and_leaf_plot(self):
         for case in rules("stemAndLeaf", "key", "cases"):
@@ -527,10 +331,8 @@ class PlotContractTests(unittest.TestCase):
 
     def test_the_stacks_of_a_dot_plot(self):
         for case in rules("dotPlot", "cases"):
-            counts = {}
-            for value in case["numbers"]:
-                counts[value] = counts.get(value, 0) + 1
-            self.assertEqual([[value, counts[value]] for value in sorted(counts)], case["expect"]["stacks"])
+            with self.subTest(case=case["name"]):
+                self.assertEqual(plots.stacks(case["numbers"]), case["expect"]["stacks"])
 
     # ---- a file --------------------------------------------------------------
 
@@ -538,41 +340,38 @@ class PlotContractTests(unittest.TestCase):
         for case in rules("file", "cases"):
             with self.subTest(case=case["name"]):
                 raw = base64.b64decode(case["base64"]) if "base64" in case else case["text"].encode("utf-8")
-                numbers, problem = TheRules.column(raw, case["column"])
-                self.assertEqual(numbers, case["numbers"])
-                self.assertEqual(problem, case["problem"])
+                column = plots.read_column(raw, case["column"])
+                if "awaits" in case:
+                    self.assertEqual(column, {"numbers": None, "problem": None, "awaits": case["awaits"]})
+                    if case["awaits"] == "csvEncoding":
+                        self.assertEqual(TheRules.older_text(raw, case["column"]), case["numbers"])
+                    continue
+                self.assertEqual(column, {"numbers": case["numbers"], "problem": case["problem"], "awaits": None})
 
     def test_where_a_file_is_looked_for(self):
         for case in rules("file", "whereCases"):
-            with self.subTest(case=case["name"]):
-                self.assertEqual(TheRules.find(case["files"], case["page"], case["value"]), case["found"])
-                self.assertEqual(case["problem"] is None, case["found"] is not None)
+            with self.subTest(case=case["name"]), tempfile.TemporaryDirectory() as folder:
+                for name in case["files"]:
+                    file = Path(folder, name)
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text("Minutes\n12\n", encoding="utf-8")
+                self.assertEqual(plots.find_file(case["value"], case["page"], folder), case["found"])
+                body = f"type: dotplot\nfile: {case['value']}\ncolumn: Minutes"
+                result = plots.work_out(body, case["page"], folder)
+                if case["problem"]:
+                    self.assertEqual(result["problem"], dict(case["problem"], line=2))
+                else:
+                    self.assertEqual(result["file"], case["found"])
 
     # ---- the Data line -------------------------------------------------------
 
     def test_the_data_line_holds_what_was_typed_and_nothing_worked_out(self):
         for case in rules("dataLine", "cases"):
             with self.subTest(case=case["name"]):
-                kind, settings, data, problem = TheRules.parse(case["body"])
-                self.assertIsNone(problem)
-                table = None
-                if data is not None and settings.get("data") != "hide":
-                    across, up = settings.get("xLabel"), settings.get("yLabel")
-                    if "numbers" in data:
-                        table = {"header": [across], "rows": [[", ".join(data["numbers"])]]}
-                    elif "groups" in data:
-                        if any(group["name"] for group in data["groups"]):
-                            table = {"header": [None, across],
-                                     "rows": [[group["name"], ", ".join(group["numbers"])] for group in data["groups"]]}
-                        else:
-                            table = {"header": [across],
-                                     "rows": [[", ".join(group["numbers"])] for group in data["groups"]]}
-                    else:
-                        if kind == "residuals":
-                            # What is typed is not a residual (owed: residualHeading).
-                            up = None
-                        table = {"header": [across, up], "rows": data["pairs"]}
-                self.assertEqual(table, case["table"])
+                result = plots.work_out(case["body"], "Lesson.md", "/nowhere")
+                self.assertEqual(result["state"], "plot")
+                self.assertEqual(result["table"], case["table"])
+                self.assertEqual(case.get("awaits") in result["leftOut"], "awaits" in case)
 
 
 if __name__ == "__main__":
