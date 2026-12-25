@@ -1192,8 +1192,9 @@ def files_a_page_hands_out(path):
     return names
 
 
-SAYS_TEST = re.compile(r"\b(tests?|quiz|quizzes|exams?)\b")
-SAYS_NOT_A_TEST = re.compile(r"\b(worksheets?|exercises?|homework|handouts?|warm-?ups?|reviews?|practice)\b")
+# A digit or an underscore may touch the word ("Quiz2", "Worksheet_3"); a letter may not ("Contest").
+SAYS_TEST = re.compile(r"(?<![a-z])(tests?|quiz|quizzes|exams?)(?![a-z])")
+SAYS_NOT_A_TEST = re.compile(r"(?<![a-z])(worksheets?|exercises?|homework|handouts?|warm-?ups?|reviews?|practice)(?![a-z])")
 
 
 def is_a_tests_solutions(name):
@@ -1584,13 +1585,13 @@ def self_test():
                            "<iframe src='Media/Unit 2 Test - Full Solutions.pdf'></iframe>\n",
                            "[[Unit 2 - Solutions.pdf]]\n", "[[Version A - Solutions.pdf]]\n",
                            "[[Review Quiz - Solutions.pdf]]\n", "[[Homework Test - Full Solutions.pdf]]\n",
-                           "[[Practice Test - Solutions.pdf]]\n"):
+                           "[[Practice Test - Solutions.pdf]]\n", "[[Quiz2 Review - Solutions.pdf]]\n"):
             test_page.write_text(handed_out, encoding="utf-8")
             found = [rule for rule, line, message in check(source, config)]
             if found.count("solutions-on-page") != 1:
                 failures.append("solutions-on-page did not fire once for: " + handed_out)
         for allowed in ("[[Practice Test - Full Solutions.pdf]]\n", "[[Unit 2 Test.pdf]]\n",
-                        "[[Slope Worksheet - Solutions.pdf]]\n", "[[Slope Exercises - Solutions.pdf]]\n",
+                        "[[Slope Worksheet - Solutions.pdf]]\n", "[[Worksheet3 - Solutions.pdf]]\n", "[[Slope Exercises - Solutions.pdf]]\n",
                         "[[Homework 3 - Solutions.pdf]]\n", "[[Slope Handout - Solutions.pdf]]\n",
                         "[[Day 2 Warm-up - Solutions.pdf]]\n", "[[Unit 2 Review - Solutions.pdf]]\n",
                         "[[Slope Practice - Solutions.pdf]]\n", "[[Contest Worksheet - Solutions.pdf]]\n",
@@ -1646,7 +1647,7 @@ def self_test():
         for failure in failures:
             print("SELF-TEST FAILED: " + failure)
         return 1
-    print("check_handout: self-test passed (" + str(len(BREAKS) + 58) + " cases)")
+    print("check_handout: self-test passed (" + str(len(BREAKS) + 60) + " cases)")
     return 0
 
 
