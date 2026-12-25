@@ -33284,6 +33284,52 @@
       "Leaving gone folders out of the menu: asking the disk while the menu bar is drawn is the trap Canopy recorded (no I/O in the commands tree); choosing one says why instead."
     ]
   },
+  "aCommandWhileTheFolderIsAway": {
+    "note": "Ruling 225.5 (Russell, 2026-12-24, page eleven, 5a): \"Show this message when it has not seen it yet, or the folder is gone for another reason.\" The other half of subjectMenus.whileTheFolderIsAway, which greys these commands once Plantoir has seen that the drive is gone. For every command that needs the working folder, on both computers.",
+    "rule": "A command that needs the working folder first asks whether the folder can be opened, at ONE door in each app, and begins only when it can. When the folder is gone the message is said and nothing of the command is done: no sheet opens, nothing is written, and nothing is said about the course. The door asks the disk; it does not use the last look the greying uses.",
+    "whichIsSaid": "driveNotConnected when the folder is on a drive that is not connected; gone when the drive is there, or the folder is on none, and there is no folder at its path any more. A folder that opens is never away. A folder that is there and may not be read is neither: the command goes on as it did.",
+    "title": "openRecent.wording.title",
+    "wording": {
+      "driveNotConnected": {
+        "what": "It is on a drive that isn’t connected.",
+        "whatToDo": "Connect the drive, then choose Try Again."
+      },
+      "gone": {
+        "what": "It can’t be found.",
+        "whatToDo": "If you moved it, choose File ▸ Open Working Folder…, then choose it again."
+      }
+    },
+    "wordingHow": "what and whatToDo are two paragraphs under the title.",
+    "buttons": {
+      "driveNotConnected": {
+        "mac": ["Cancel", "Try Again"],
+        "windows": ["Try Again", "Cancel"],
+        "default": "Try Again"
+      },
+      "gone": {
+        "mac": ["OK"],
+        "windows": ["OK"],
+        "default": "OK"
+      }
+    },
+    "buttonsWhy": "In the order they stand, from the left. There is only OK for a folder that was moved, because trying again would not help.",
+    "tryAgain": "Asks the door again and, when the folder is there, goes on with the command that was chosen, after the message has closed. When it is still away the message is said again, by what is true now.",
+    "whenItGoesBetween": "A command that began while the folder was there can find it gone: a page list, a plan or a write that changed nothing. Before such a command says anything about the course, the door is asked again; when the folder is gone this message is said instead, over the sheet if one is open. Try Again keeps what was chosen in the sheet; Cancel and OK close it, because the File menu cannot be used while it is open. A change stopped part of the way, a page or a backup that could not be saved, and another program's change keep their own messages.",
+    "keepTheirOwn": {
+      "backUpNow": "It says that the backup could not be made.",
+      "preview": "Cannot Preview Yet, from Preview itself."
+    },
+    "needNoFolder": "subjectMenus.whileTheFolderIsAway.staysLive: those never ask the door. The question about today's class before a preview may stay silent, because the preview then speaks for itself.",
+    "notThisMessage": "An assistant's answers in its own window. The working folder that could not be reopened at launch, or chosen from Open Recent: they keep their own sentences.",
+    "trail": "One line each time it is said: activityTrail.mustRecord's \"working folder not reopened\", as Open Recent's, with the occasion \"a command that needs it\" and the reason (gone or driveNotConnected).",
+    "cases": [
+      { "why": "The folder is where it was.", "driveIsConnected": true, "folder": "there", "says": null },
+      { "why": "The drive was unplugged.", "driveIsConnected": false, "folder": "missing", "says": "driveNotConnected" },
+      { "why": "The folder was moved, renamed or put in the Trash: there is nothing at its path.", "driveIsConnected": true, "folder": "missing", "says": "gone" },
+      { "why": "A file stands where the folder was.", "driveIsConnected": true, "folder": "a file", "says": "gone" },
+      { "why": "The folder is there and may not be read: no message of this rule.", "driveIsConnected": true, "folder": "not allowed", "says": null }
+    ]
+  },
   "sidebarDeleteKey": {
     "note": "GitHub #457 item 4 (the HIG sweep; Russell, 2026-10-08: yes). The Delete key on a selected sidebar row asks to remove or delete it, as in Finder and Mail. It RUNS THE MENU ITEM named here: that item's own enablement (subjectMenus) decides whether anything happens, and its own action does what the menu bar, the row's context menu and the − button do. Since #1002 (Round 42 number 3) removing a course or a section asks nothing, unless the course is open in Obsidian: it goes to Archived at once and Edit > Undo takes it back. Where the item is greyed — a section of a course kept for reference, anything under a sheet, a course whose copy is being zipped — the key beeps, as a greyed menu item's key does. Only on a row that is in the list (rowInTheList, ruling 213.10); minusButton and renameKey are the sidebar's other two.",
     "rule": "Delete on the row → the item. Inside a text field the key edits the text, never this: it is not a key equivalent on the menu item, because a menu key equivalent is matched before the field editor and would take ⌫ (and ⌘⌫, delete to the start of the line) from every field in the window.",
@@ -62743,6 +62789,7 @@
       { "id": "couldNotRename", "says": "{course} could not be renamed.", "couldBeLost": null, "critical": false },
       { "id": "renameChangedAScheduledDeploy", "says": "shared-rules.json problemMessages.afterRenamingACourse", "couldBeLost": null, "critical": false },
       { "id": "folderCouldNotBeOpened", "says": "shared-rules.json workingFolderReach.wording.headline", "couldBeLost": null, "critical": false },
+      { "id": "commandNeedsTheFolder", "says": "shared-rules.json openRecent.wording.title", "couldBeLost": null, "critical": false },
       { "id": "coursePagesAreLocked", "says": "About this course's pages", "couldBeLost": null, "critical": false },
       { "id": "obsidianAddOnsOffer", "says": "shared-rules.json obsidianAddOnsForFigures.wording.offerTitle", "couldBeLost": null, "critical": false },
       { "id": "reopenObsidian", "says": "shared-rules.json obsidianAddOnsForFigures.wording.reopenTitle", "couldBeLost": null, "critical": false },
