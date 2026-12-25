@@ -342,6 +342,13 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
                     folder.SetAccessControl(rules);
                 }
             case "theRecord":
+                // No seam fills the disk at this one write: the answer is asked
+                // for here, and that the write asks it is read from the source.
+                string renamer = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models", "UnitWordRenamer.cs"));
+                int write = renamer.IndexOf("try { RecordRenameStarting(plan.From", StringComparison.Ordinal);
+                string whenItFails = renamer[write..renamer.IndexOf("var step = new UndoActionStep(", write, StringComparison.Ordinal)];
+                Assert.Contains("PutTheRecordBack(facts.DirectoryPath, earlierRecord);", whenItFails);
+                Assert.Contains("throw CouldNotWrite(course.Code, error);", whenItFails);
                 return UnitWordRenamer.CouldNotWrite(course.Code, Win32(diskIsFull ? 112 : 5));
             default:
                 throw new InvalidOperationException("the contract stops a rename at a place this test does not know: " + stoppedAt);

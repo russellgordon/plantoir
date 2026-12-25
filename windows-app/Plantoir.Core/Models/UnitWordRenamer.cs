@@ -265,6 +265,8 @@ public static class UnitWordRenamer
         try { RecordRenameStarting(plan.From, plan.To, facts.DirectoryPath); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            // The failed write may have cut an earlier record short.
+            PutTheRecordBack(facts.DirectoryPath, earlierRecord);
             throw CouldNotWrite(course.Code, error);
         }
 

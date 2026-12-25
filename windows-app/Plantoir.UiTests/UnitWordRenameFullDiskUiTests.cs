@@ -54,7 +54,13 @@ public sealed class UnitWordRenameFullDiskUiTests
 
             File.Delete(filler);
             app.Find("PrimaryButton", "Try Again").AsButton().Invoke();
-            Assert.True(Becomes(() => File.Exists(Path.Combine(classes, "Module 1, Day 1.md"))), "Try Again did not rename");
+            bool theSheetCameBack = false;
+            Assert.True(Becomes(() =>
+            {
+                if (app.FindOrNull("renameUnitWordField", TimeSpan.Zero) is not null) theSheetCameBack = true;
+                return File.Exists(Path.Combine(classes, "Module 1, Day 1.md"));
+            }), "Try Again did not rename");
+            Assert.False(theSheetCameBack, "the Rename dialog came back while Try Again renamed");
             Assert.True(Becomes(() => app.OpenDialog() is null), "a dialog is still open after the rename");
         }
         finally { File.Delete(filler); }   // nothing when it is gone already

@@ -11,6 +11,8 @@
 - A page in use is asked again first for as long as the backup asks (`HeldFiles.Pauses`). It is named by the name it still has, without `.md`. "In use by" is there only when Windows names one program that is not Plantoir.
 - "In use" is said only when Windows said so or a holder is found: a drive that is gone keeps its line.
 - `OpenRenameUnitWordDialog`: one dialog at a time, so the Rename dialog closes for the message. Try Again renames from the message, which shows the Rename dialog's own "looking over" line while it runs. Cancel, or a failure that has only a line, shows the same Rename dialog again, so the word is still in it.
+- Both dialogs are shown through `DialogGate.ShowInTurnAsync`, so neither is refused because the one before is still closing.
+- For the clerk: a line met from Try Again must still be seen in the Rename dialog when it comes back (a late `TextChanged` would hide it).
 - Not touched: the refusals under the box, Rename for a folder, the dialog's three paragraphs.
 
 ## What the Mac owes (the full disk only; a page in use is Windows only)
@@ -18,10 +20,11 @@
 After 222-H and 223-E, whose files it shares:
 
 1. `UnitWordRenameWording.swift`: `aFullDisk.title.mac` and `aFullDisk.sentence`.
-2. `UnitWordRenamer.swift` (about 291 to 334): ask `FullDisk.isTheReason(for:)` at a page and at the Undo list, which throws `NoRoomToRecordTheStep` and not a `JournaledStepError`; carry the answer as data.
+2. `UnitWordRenamer.swift` (about 291 to 334): ask `FullDisk.isTheReason(for:)` at a page. At the Undo list it answers no: the rename goes through `SpecialFolderRenamer.make(step)`, a plain `step.make()`, which throws `JournaledStepError.couldNotRecordTheStep`. Catch that `where step.theListHadNoRoom`, as `ReferenceShelfStore.swift` 949 does (`NoRoomToRecordTheStep` comes only from there and from `makeTryingAgain()`). Carry the answer as data.
 3. The backup is caught in the sheet, not the renamer: `UnitWordRenameSheet.swift` (about 285 to 308) asks the same there.
 4. `StoppedChangeAlert.swift`: `unitWordNotRenamed()` with the full disk's title and sentence, buttons Cancel and Try Again.
-5. Tests: `UndoUnitWordRenameStepTests` (run `aFullDisk.cases`, leaving out `onlyOn: windows`), `StoppedChangeAlertTests`, `AlertLookTests`, `SharedRulesContractTests`.
+5. `problemMessages.messages`, row `unitWordNotRenamed`: its `says` names only `recordNotWritten`. `AlertLookTests` walks it as one path, so `aFullDisk` goes in with the Mac's own change, in that test's form.
+6. Tests: `UndoUnitWordRenameStepTests` (run `aFullDisk.cases`, leaving out `onlyOn: windows`), `StoppedChangeAlertTests`, `AlertLookTests`, `SharedRulesContractTests`.
 
 ## Microsoft's guidance (read live, 2026-12-24)
 

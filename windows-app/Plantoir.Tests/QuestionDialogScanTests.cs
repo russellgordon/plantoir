@@ -397,6 +397,28 @@ public class QuestionDialogScanTests
     }
 
     /// <summary>
+    /// The word for a unit that a full disk or a page in use stopped (#1182):
+    /// the message, and the Rename dialog after Cancel, each wait their turn
+    /// for the window's one place, so neither is refused and lost; the dialog
+    /// is made once, before the loop, so the word typed is still in it; and a
+    /// refusal with only a line is said in it before it comes back.
+    /// </summary>
+    [Fact]
+    public void TheRenameDialogAndItsMessageEachWaitTheirTurn()
+    {
+        string rename = Drawn("Views/CourseSettingsView.xaml.cs", "private async Task OpenRenameUnitWordDialog()").Replace("\r\n", "\n");
+        Assert.DoesNotContain(".ShowAsync(", rename);
+        Assert.Contains("DialogGate.ShowInTurnAsync(() => next, () => _window.IsClosed ? null : _window.Content?.XamlRoot, () => !_window.IsClosed);", rename);
+        Assert.Contains("await ShowInTurn(message);", rename);
+        int loop = rename.IndexOf("        while (true)\n", StringComparison.Ordinal);
+        Assert.True(loop >= 0, "the Rename dialog does not come back");
+        Assert.Contains("var dialog = new ContentDialog", rename[..loop]);
+        Assert.DoesNotContain("new ContentDialog", rename[loop..]);
+        Assert.Contains("await ShowInTurn(dialog);", rename[loop..]);
+        Assert.Contains("if (ended.Line is { } line) Say(line);\n                comesBack = !ended.Renamed;\n                message.Hide();", rename);
+    }
+
+    /// <summary>
     /// After that message the import is there again as the teacher left it
     /// (ruling 223.18): the same sheet, made once before the loop, while what
     /// the disk holds is read again at each press, and a zip it came from is

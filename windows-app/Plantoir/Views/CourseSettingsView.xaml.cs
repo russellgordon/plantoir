@@ -981,27 +981,30 @@ public sealed partial class CourseSettingsView : UserControl
                 if (ended.Stopped is { } again)
                 {
                     lookingOver = ShowThatNothingWasRenamed(message, again);
+                    // Greyed while it had the keyboard, it takes it back.
+                    if (DialogButtons.TemplatePart(message, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
                     return;
                 }
                 if (ended.Line is { } line) Say(line);
                 comesBack = !ended.Renamed;
                 message.Hide();
             };
-            await message.ShowAsync();
+            await ShowInTurn(message);
             return comesBack;
         }
 
-        try
+        // Each waits until the one before has given up the window's one place,
+        // so neither the message nor the word typed is lost.
+        Task<ContentDialogResult?> ShowInTurn(ContentDialog next) =>
+            DialogGate.ShowInTurnAsync(() => next, () => _window.IsClosed ? null : _window.Content?.XamlRoot, () => !_window.IsClosed);
+
+        while (true)
         {
-            while (true)
-            {
-                stopped = null;
-                await dialog.ShowAsync();
-                // The same sheet again, so the word typed is still in it.
-                if (stopped is null || !await TheSheetComesBackAfter(stopped) || _window.IsClosed) return;
-            }
+            stopped = null;
+            await ShowInTurn(dialog);
+            // The same sheet again, so the word typed is still in it.
+            if (stopped is null || !await TheSheetComesBackAfter(stopped) || _window.IsClosed) return;
         }
-        catch (Exception ex) { App.LogDiagnostic($"rename unit word dialog: {ex.Message}"); }
     }
 
     /// <summary>
