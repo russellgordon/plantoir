@@ -12,7 +12,7 @@ Row numbers are those of `vm-tools/reference/1016-windows-timed-waits.md`.
 | 1 | guidance question, 2 s timer | done: in the line; Keep Working and activation ask again |
 | 4 | quit question, 20 looks of 50 ms | done: in the line. The work under way is read again at its turn; with nothing left the window stays open, never a quit unasked (review M1). A second Close meanwhile adds nothing |
 | 10, 11 | a script's question, 200 ms and 500 ms | done: in the line; leaving the view leaves the line, after the question is handed on |
-| 16 | `SectionVerbDialog.Show`, 10 x 150 ms | **left**: file held by another writer; steps below |
+| 16 | `SectionVerbDialog.Show`, 10 x 150 ms | done with #1126: `Show` waits its turn in the line (`DialogLineTests`) |
 | 17, 18 | problems alert, checklist | already gone (#991: `SectionProblemsView`) |
 | 19 | repair's report, 5 x 150 ms | done: `ShowInTurnAsync` |
 | 43 | assistant's Open in Obsidian, 300 ms | done: waits on the closing; the ten minutes stay |
@@ -35,7 +35,7 @@ HIG, Alerts, and WinUI's dialog guidance were not re-read live: nothing drawn, n
 
 ## Left, with steps
 
-1. **Row 16.** In `SectionVerbDialog.Show`, replace the loop by `await DialogGate.ShowInTurnAsync(() => _dialog, () => _dialog.XamlRoot, () => true);` (add `using Plantoir.Services;` if it is not there). How it loses its answer today: it looks ten times, 150 ms apart, and then returns without a word. A dialog in the line is let in at the closing itself, so it normally gets in between two looks; if it stays up longer than what is left of the 1.5 s, the ten looks are spent and the answer to the change just made is never shown. Do this one soon. Add `SectionVerbDialog.cs`, `private async Task Show()` to the theory in `DialogLineTests` (its text is `ShowInTurnAsync(`, so give it a fact of its own), and take the bullet out of documentation 12.
+1. **Row 16:** **done** on `issue/1126-windows-waits-on-events`, 2026-12-25, as it was owed: `SectionVerbDialog.Show` waits its turn. It had looked ten times in 1.5 s, then given up without a word.
 2. **Row 3, automation hooks** (`MainWindow.RunAutomationHooks`, five of 1.5 s and one of 3 s). Not written blind: every interface suite starts through them. One `WindowIsUpAsync()` that completes on the root's `Loaded` (at once when `IsLoaded`), awaited in place of each 1.5 s, before `FolderIsReadyForAutomation`; `--details` waits for the shown runner's `IsRunning` through `WatchTheStanding`. Then run every interface suite.
 3. **Row 27a, `SidebarPane.ReassertExpansion`:** **done** on `issue/213-ab-group-keys`, 2026-12-24, adapted: TreeView has no `ContainerContentChanging`, so the list inside it is listened to, found when the tree loads. As it was owed: Set each row open from `TreeView.ContainerContentChanging`, drop the timer.
 4. **#1022's lows:** `AssistToolRunner` marks a refusal `ShownInTheWindow` even when its dialog failed: `RebuildPreviewInApp` must hand back whether it was shown. And a deploy, set-up or new-course run that cannot launch writes its reason nowhere: note `LaunchProblem` on the trail where `ScriptRunner` sets it.

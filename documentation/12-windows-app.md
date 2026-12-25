@@ -312,12 +312,6 @@ restoration, and `App.OnLaunched` hands each remembered window its own entry
 (`OpenWindow(entry.Path, entry)`). And no view polls for its window: WinUI
 gives a view its `XamlRoot` through `Loaded`.
 
-**Still owed** (each waits out something an event announces; inventoried for
-#1016 with a verdict for every timed wait in `Plantoir` and `Plantoir.Core`):
-
-- **The Section menu's dialog** (`SectionVerbDialog.Show`, ten tries 150 ms
-  apart): the one dialog that has not joined the line below.
-
 **The automation hooks** (`MainWindow.RunAutomationHooks`) act when the
 window's content is `Loaded`, then wait for the folder to be ready.
 
@@ -338,7 +332,7 @@ whose view or window has gone, is not shown. Refused with no dialog up, it is
 tried once more when the window has done what it already had to do, and is then
 the caller's to say. In the line: the guidance question, the quit question, a
 script's question, the report after a repair, the dialog of a share of unit
-plans. A window that closes empties its line. A script's question refused
+plans, the Section menu's dialog (it holds the answer to a change just made). A window that closes empties its line. A script's question refused
 with no dialog up is asked again at the panel's next one-second tick, since
 nothing announces when it can be shown. The refusal of Preview Again is read
 again at its turn. The quit question reads the work under way again when its

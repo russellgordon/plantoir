@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Services;
 using Item = Plantoir.Core.Models.SubjectMenuRules.Item;
 
 namespace Plantoir.Views;
@@ -907,28 +908,13 @@ internal sealed class SectionVerbDialog
     // ---- The stages ---------------------------------------------------------------
 
     /// <summary>
-    /// Shown, waiting for a dialog that is still closing — the class dates
-    /// dialog just before it, say: WinUI's ShowAsync completes as a dialog
-    /// BEGINS to close, and a second asked for then is refused. Dropping the
-    /// answer to a change the teacher just asked for is the one thing this
+    /// Shown when its turn for the window's one place comes, by the closing of
+    /// the dialog before it, however long that one stays up (#1022). Dropping
+    /// the answer to a change the teacher just asked for is the one thing this
     /// must not do (the mac's implementation review, note 4).
     /// </summary>
-    private async Task Show()
-    {
-        for (int attempt = 0; attempt < 10; attempt++)
-        {
-            try
-            {
-                await _dialog.ShowAsync();
-                return;
-            }
-            catch (Exception ex)
-            {
-                if (attempt == 0) App.LogDiagnostic($"The Section menu's dialog waited for another to close: {ex.Message}");
-                await Task.Delay(150);
-            }
-        }
-    }
+    private async Task Show() =>
+        await DialogGate.ShowInTurnAsync(() => _dialog, () => _dialog.XamlRoot, () => true);
 
     // Left-aligned: a TextBlock narrower than its panel is otherwise centred,
     // and since #634 the panel is as wide as the window makes the dialog.

@@ -210,8 +210,7 @@ public class DialogLineTests
 
     /// <summary>
     /// Every place that once looked again on a clock for another dialog to
-    /// close now waits its turn. <c>SectionVerbDialog.Show</c> is still owed
-    /// (notes/3n-waits.md) and joins this list when it is done.
+    /// close now waits its turn. The Section menu's dialog has a fact of its own below.
     /// </summary>
     [Theory]
     [InlineData("MainWindow.Guidance.cs", "private async System.Threading.Tasks.Task AskAboutTheNextFileAsync()")]
@@ -223,6 +222,19 @@ public class DialogLineTests
         string body = Method(AppSource(file.Split('/')), signature);
         Assert.Contains("DialogGate.InTurnAsync(", body);
         Assert.DoesNotContain("Task.Delay", body);
+    }
+
+    /// <summary>
+    /// The Section menu's dialog holds the answer to a change just made. It
+    /// once looked ten times, 150 ms apart, then gave up without a word.
+    /// </summary>
+    [Fact]
+    public void TheSectionMenusDialogWaitsItsTurnHoweverLongThatIs()
+    {
+        string dialog = AppSource("Views", "SectionVerbDialog.cs");
+        Assert.Matches(new Regex(@"private async Task Show\(\) =>\s*await DialogGate\.ShowInTurnAsync\(\(\) => _dialog, "), dialog);
+        Assert.DoesNotContain("_dialog.ShowAsync(", dialog);
+        Assert.DoesNotContain("Task.Delay", dialog);
     }
 
     [Fact]
