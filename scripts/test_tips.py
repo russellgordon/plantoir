@@ -50,6 +50,8 @@ def tips_to_show(facts, tips, release):
             continue
         if tip["id"] in facts["seen"] or tip["id"] not in facts["placesReady"]:
             continue
+        if tip["id"] in facts["used"]:
+            continue
         shown = [tip["id"]]
         for other in tips:
             if audience == "earlier" and other["audience"] == "withTheFirst" and other["id"] not in facts["seen"]:
@@ -66,8 +68,13 @@ def after_action(before, action):
         after["hoursSinceLastTip"] = 0
     if "turnedOff" in action:
         after["tipsAreOn"] = False
+    if "turnedOn" in action:
+        after["tipsAreOn"] = True
+    for tip_id in action.get("used", []):
+        if tip_id not in after["used"]:
+            after["used"] = after["used"] + [tip_id]
     if "showTipsAgain" in action:
-        after = {"tipsAreOn": True, "seen": [], "hoursSinceLastTip": None}
+        after = {"tipsAreOn": True, "seen": [], "hoursSinceLastTip": None, "used": []}
     return after
 
 
@@ -88,7 +95,7 @@ class TheTips(unittest.TestCase):
         for case in self.block["cases"]:
             with self.subTest(case=case["name"]):
                 facts = self.facts_of(case)
-                for tip_id in facts["seen"] + facts["placesReady"] + case["expect"]:
+                for tip_id in facts["seen"] + facts["used"] + facts["placesReady"] + case["expect"]:
                     self.assertIn(tip_id, self.ids)
                 self.assertEqual(tips_to_show(facts, self.tips, self.block["release"]), case["expect"])
 
@@ -111,7 +118,25 @@ class TheTips(unittest.TestCase):
     def test_each_action_does_what_the_rules_say(self):
         for case in self.block["actionCases"]:
             with self.subTest(case=case["name"]):
-                self.assertEqual(after_action(case["before"], case["action"]), case["after"])
+                before = {**self.block["actionStateDefaults"], **case["before"]}
+                after = {**self.block["actionStateDefaults"], **case["after"]}
+                self.assertEqual(after_action(before, case["action"]), after)
+
+    def test_every_tip_has_a_place_and_says_what_counts_as_used(self):
+        for tip in self.tips:
+            with self.subTest(tip=tip["id"]):
+                self.assertTrue(tip["pointsAt"])
+                self.assertNotIn("placeOwed", tip)
+                # Null only for the one that comes with whichever tip is first.
+                self.assertEqual(tip["usedWhen"] is None, tip["audience"] == "withTheFirst")
+
+    def test_the_switch_is_a_settings_step_on_its_pane(self):
+        switch = self.block["settingsSwitch"]
+        self.assertEqual((switch["pane"], switch["label"]), ("General", "Show tips"))
+        steps = self.rules["undo"]["settingsSteps"]["steps"]
+        self.assertEqual([row["pane"] for row in steps if row["key"] == "tipsAreOn"], ["general"])
+        opens = [tip["buttonOpens"]["settings"] for tip in self.tips if "settings" in tip.get("buttonOpens", {})]
+        self.assertEqual(opens, ["general"])
 
     def test_one_tip_for_a_new_teacher_and_seven_for_an_earlier_one(self):
         audiences = [tip["audience"] for tip in self.tips]
