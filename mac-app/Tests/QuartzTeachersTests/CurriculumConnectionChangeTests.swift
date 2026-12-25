@@ -263,19 +263,18 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             let form: CurriculumConnectionForm = try XCTUnwrap(CurriculumConnectionForm(rawValue: chosen))
             let buttons: CurriculumConnectionChoice = choice(for: course)
 
-            // What could not be read, by its place: thrown, for the message.
-            var notRead: String?
-            do {
-                try await press(form, buttons)
-            } catch CurriculumConnectionChangeProblem.folderCouldNotBeOpened(let folder) {
-                notRead = UndoFolderPlaces.relativePath(of: folder, under: course.directoryURL)
-                XCTAssertEqual(notRead, stoppedBy?["folder"] as? String, name)
-            } catch CurriculumConnectionChangeProblem.pageCannotBeRead(let page) {
-                notRead = UndoFolderPlaces.relativePath(of: page, under: course.directoryURL)
-                XCTAssertEqual(notRead, stoppedBy?["path"] as? String, name)
-            }
-            if stoppedBy?["at"] as? String == "read" {
-                XCTAssertNotNil(notRead, "\(name): the change went past it")
+            try await press(form, buttons)
+            if let stoppedBy, stoppedBy["at"] as? String == "read" {
+                // What could not be read is named by its own name alone.
+                let place: String = try XCTUnwrap((stoppedBy["folder"] ?? stoppedBy["path"]) as? String)
+                let named: String = URL(fileURLWithPath: place).deletingPathExtension().lastPathComponent
+                XCTAssertEqual(
+                    buttons.stopped?.paragraphs.last,
+                    stoppedBy["folder"] == nil
+                        ? SaveThatStopped.Wording.pageCouldNotBeRead(named)
+                        : SaveThatStopped.Wording.folderCouldNotBeOpened(named),
+                    name
+                )
                 // Read again below, which it could not be while it was shut.
                 putEveryPageRight()
             }
@@ -309,7 +308,7 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             if stoppedBy == nil {
                 XCTAssertNil(buttons.stopped, "\(name): something was said when it worked")
             } else {
-                XCTAssertTrue(buttons.stopped != nil || notRead != nil, "\(name): nothing was said")
+                XCTAssertNotNil(buttons.stopped, "\(name): nothing was said")
                 XCTAssertEqual(after["course_config.json"], before["course_config.json"], name)
             }
             putEveryPageRight()
