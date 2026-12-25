@@ -21,7 +21,14 @@ final class DiagramsNotSetUpReportTests: XCTestCase {
     // MARK: - Set up and tear down
 
     override func setUpWithError() throws {
-        let rule: [String: Any] = try SharedRulesContractTests.section("mermaidDiagrams")
+        let url: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("contracts/shared-rules.json")
+        let all: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any]
+        )
+        let rule: [String: Any] = try XCTUnwrap(all["mermaidDiagrams"] as? [String: Any])
         marker = try XCTUnwrap(rule["marker"] as? [String: Any])
         trailRule = try XCTUnwrap(marker["trail"] as? [String: Any])
         scratchFolderURL = FileManager.default.temporaryDirectory
