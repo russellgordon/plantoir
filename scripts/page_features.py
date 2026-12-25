@@ -110,11 +110,17 @@ ENGINE_WORDS = {
         "failed": "⚠️ Could not set up the graphs: {error}",
     },
     # No "carried" line: a site with diagrams has always drawn them, so there
-    # is nothing new to say (#566).
+    # is nothing new to say (#566). The words are ruling 232.1's, line for line
+    # (shared-rules.json -> mermaidDiagrams.buildMessages); the computer's own
+    # reason is not in them, so `failed` has no {error}.
     "mermaid": {
-        "missing": "⚠️ {pages} page(s) have a diagram, but this copy of Plantoir is missing "
-                   "what draws diagrams, so students will see each diagram's text instead.",
-        "failed": "⚠️ Could not set up the diagrams: {error}",
+        "missing": "⚠️ Students will see text in place of the diagrams on {pages} {noun}.\n"
+                   "   This copy of Plantoir is missing what draws diagrams.\n"
+                   "   Choose Report a Problem… from the Help menu.",
+        "failed": "⚠️ Students may see text in place of the diagrams on {pages} {noun}.\n"
+                  "   What draws diagrams could not be put on the website. The disk may be full.\n"
+                  "   Make some room, then preview or deploy again. "
+                  "If it happens again, choose Report a Problem… from the Help menu.",
     },
     "geogebra": {
         "missing": "⚠️ {pages} page(s) have a GeoGebra sketch, but this copy of Plantoir is missing "
@@ -135,6 +141,34 @@ for _row in RUNNER_LANGUAGES.values():
     ENGINE_WORDS[_row["engine"]] = {
         kind: text.replace("{language}", _row["displayName"]) for kind, text in _RUNNER_ENGINE_WORDS.items()
     }
+
+# The engines whose copy is tried a second time, into a fresh folder, before
+# anything is said, and whose failure's reason goes to `report` instead of the
+# message (ruling 232.1).
+TRIED_AGAIN = {"mermaid"}
+
+# Said by build_site._mermaid_for_the_gate when the site's pages still take
+# Mermaid from Quartz's own address (ruling 232.1).
+MERMAID_FROM_ANOTHER_WEBSITE = (
+    "⚠️ The diagrams on {pages} {noun} come from another website, cdnjs.cloudflare.com.\n"
+    "   Where a school blocks that website, students see text instead.\n"
+    "   What draws diagrams could not be put on your own website.\n"
+    "   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu."
+)
+
+
+def pages_noun(pages: int) -> str:
+    return "page" if pages == 1 else "pages"
+
+
+def the_computers_reason(error) -> str:
+    """
+    Why something failed, for a problem report: the system's own words for the
+    error, without the path it adds, or the kind of any other error, whose
+    words could hold something written on a page.
+    """
+    return getattr(error, "strerror", None) or type(error).__name__
+
 
 # A PDF's first five bytes. A file named .pdf that does not start with them
 # opens in a browser as an error page, which is worse than the handout.
@@ -287,12 +321,34 @@ def _sync_folder(sources, target: Path) -> int:
     return copied
 
 
-def install_gated_assets(output_dir, counts: dict, vendor_dir=None, printer=print, support_dir=None) -> dict:
+def _copy_engine(sources, target: Path, again: bool) -> int:
+    """
+    `_sync_folder`, and when it fails and `again` is asked for, once more into
+    a fresh folder: whatever was in the way (a file that cannot be replaced, a
+    half-written one) goes first. A second failure is raised.
+    """
+    try:
+        return _sync_folder(sources, target)
+    except OSError:
+        if not again:
+            raise
+    if target.is_dir():
+        shutil.rmtree(target, ignore_errors=True)
+    elif target.exists():
+        target.unlink()
+    return _sync_folder(sources, target)
+
+
+def install_gated_assets(output_dir, counts: dict, vendor_dir=None, printer=print, support_dir=None,
+                         report=None) -> dict:
     """
     Put each engine into the site's quartz/static when at least one page
     students can see asks for it, and take it out when none does.
 
-    `counts` is {engine: pages asking}. Never raises: a missing engine is said
+    `counts` is {engine: pages asking}; None means the pages could not be
+    looked through, so the engine is carried and nothing is said, since any
+    number would be a guess (#566). `report(engine, reason)` is told why a
+    TRIED_AGAIN engine could not be copied. Never raises: a missing engine is said
     in one plain line and the build carries on, because the Print button still
     prints without it (the browser lays the page out instead), a graph shows
     its text, and runnable code stays plain code.
@@ -308,7 +364,9 @@ def install_gated_assets(output_dir, counts: dict, vendor_dir=None, printer=prin
     static = Path(output_dir) / "quartz" / "static"
     outcome = {}
     for engine in GATED_ASSETS:
-        pages = int(counts.get(engine, 0) or 0)
+        counted = counts.get(engine, 0)
+        pages = 1 if counted is None else int(counted or 0)
+        say = (lambda line: None) if counted is None else printer
         target = static / engine
         outcome[engine] = {"pages": pages, "copied": 0, "installed": False}
         try:
@@ -324,18 +382,19 @@ def install_gated_assets(output_dir, counts: dict, vendor_dir=None, printer=prin
             if not source.is_dir():
                 if target.exists():
                     shutil.rmtree(target, ignore_errors=True)
-                printer(said["missing"].format(pages=pages))
+                say(said["missing"].format(pages=pages, noun=pages_noun(pages)))
                 continue
             sources = [source]
             if overlay.is_dir() and overlay != source:
                 sources.append(overlay)
-            outcome[engine]["copied"] = _sync_folder(sources, target)
+            outcome[engine]["copied"] = _copy_engine(sources, target, engine in TRIED_AGAIN)
             outcome[engine]["installed"] = True
-            noun = "page" if pages == 1 else "pages"
             if "carried" in said:
-                printer(said["carried"].format(pages=pages, noun=noun))
+                say(said["carried"].format(pages=pages, noun=pages_noun(pages)))
         except OSError as error:
-            printer(ENGINE_WORDS[engine]["failed"].format(error=error))
+            say(ENGINE_WORDS[engine]["failed"].format(error=error, pages=pages, noun=pages_noun(pages)))
+            if engine in TRIED_AGAIN and report is not None:
+                report(engine, the_computers_reason(error))
     return outcome
 
 

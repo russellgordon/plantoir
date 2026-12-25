@@ -17,7 +17,10 @@ Run with:
     python3 scripts/test_mermaid_assets.py
 """
 import contextlib
+import errno
 import io
+import json
+import os
 import re
 import shutil
 import tempfile
@@ -95,6 +98,7 @@ class Workspace(unittest.TestCase):
         (self.output / "quartz" / "static").mkdir(parents=True)
         self.carried = self.output / "quartz" / "static" / "mermaid"
         self.said = []
+        self.reported = []
 
     def tearDown(self):
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -102,7 +106,8 @@ class Workspace(unittest.TestCase):
     def install(self, pages, vendor=None):
         return page_features.install_gated_assets(
             self.output, {"mermaid": pages}, vendor_dir=vendor or self.vendor,
-            support_dir=self.folder / "support", printer=self.said.append)
+            support_dir=self.folder / "support", printer=self.said.append,
+            report=lambda engine, reason: self.reported.append((engine, reason)))
 
 
 class WhichSitesCarryItTests(Workspace):
@@ -118,9 +123,9 @@ class WhichSitesCarryItTests(Workspace):
                     if "\r\n" in page["text"]:
                         heading = heading.replace("\n", "\r\n")
                     (content / f"Page {number}.md").write_bytes((heading + page["text"]).encode("utf-8"))
-                counts = build_site._count_mermaid_pages(content)
-                self.assertEqual(counts["mermaid"] > 0, case["carries"])
-                self.install(counts["mermaid"])
+                count = build_site._count_mermaid_pages(content)
+                self.assertEqual(count > 0, case["carries"])
+                self.install(count)
                 self.assertEqual(self.carried.is_dir(), case["carries"])
 
     def test_a_page_with_a_diagram_brings_the_engine_and_its_licence(self):
@@ -136,25 +141,133 @@ class WhichSitesCarryItTests(Workspace):
         self.install(3)
         self.assertEqual(self.said, [])
 
-    def test_a_missing_engine_is_said_in_words_about_diagrams(self):
-        self.install(2, vendor=self.folder / "none")
-        self.assertEqual(len(self.said), 1)
-        self.assertIn("2 page(s) have a diagram", self.said[0])
-        self.assertNotIn("Mermaid", self.said[0])
 
-    def test_pages_that_cannot_be_looked_through_carry_the_engine(self):
-        kept = build_site.figures.pages_students_see
+def message(name, pages):
+    """A build message (mermaidDiagrams.buildMessages) as the build prints it."""
+    lines = contracts.section("shared-rules", "mermaidDiagrams", "buildMessages", name, "lines")
+    return "\n   ".join(lines).format(pages=pages, noun="page" if pages == 1 else "pages")
 
+
+def full_disk(*args, **kwargs):
+    raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), "/a/place/on/this/computer")
+
+
+@contextlib.contextmanager
+def replaced(owner, name, stand_in):
+    kept = getattr(owner, name)
+    setattr(owner, name, stand_in)
+    try:
+        yield kept
+    finally:
+        setattr(owner, name, kept)
+
+
+class MessagesTests(Workspace):
+    """Ruling 232.1: three messages, in the build's own output."""
+
+    def test_a_missing_engine_is_said_in_the_ruled_words(self):
+        self.install(3, vendor=self.folder / "none")
+        self.assertEqual(self.said, [message("missing", 3)])
+        self.assertEqual(self.reported, [])
+
+    def test_one_page_is_not_pages(self):
+        self.install(1, vendor=self.folder / "none")
+        self.assertTrue(self.said[0].startswith("⚠️ Students will see text in place of the diagrams on 1 page.\n   This copy"))
+
+    def test_a_copy_that_fails_twice_is_said_once_and_its_reason_is_reported(self):
+        with replaced(page_features.shutil, "copyfile", full_disk):
+            self.install(3)
+        self.assertEqual(self.said, [message("notCopied", 3)])
+        self.assertEqual(self.reported, [("mermaid", os.strerror(errno.ENOSPC))])
+
+    def test_a_copy_that_works_the_second_time_says_nothing(self):
+        tries = []
+
+        def fails_once(source, destination):
+            tries.append(destination)
+            if len(tries) == 1:
+                full_disk()
+            return kept(source, destination)
+
+        with replaced(page_features.shutil, "copyfile", fails_once) as kept:
+            self.install(3)
+        self.assertEqual(sorted(path.name for path in self.carried.iterdir()), ["LICENSE", "mermaid.min.js"])
+        self.assertEqual((self.said, self.reported), ([], []))
+
+    def test_something_in_the_engines_place_is_cleared_away_by_the_second_try(self):
+        self.carried.write_text("not a folder", encoding="utf-8")
+        self.install(3)
+        self.assertTrue((self.carried / "mermaid.min.js").is_file())
+        self.assertEqual((self.said, self.reported), ([], []))
+
+    def test_pages_that_were_not_counted_carry_the_engine_and_nothing_is_said(self):
+        self.install(None)
+        self.assertTrue(self.carried.is_dir())
+        self.install(None, vendor=self.folder / "none")
+        self.assertEqual(self.said, [])
+
+    def test_no_message_names_a_file_or_the_computers_reason(self):
+        for name in ("missing", "notCopied", "fromAnotherWebsite"):
+            words = message(name, 2)
+            for unwanted in ("ermaid", ".ts", "Errno", "{"):
+                self.assertNotIn(unwanted, words)
+
+
+class ForTheGateTests(Workspace):
+    """What the build hands the gate, and what it says when a page is not served the site's own copy."""
+
+    def gate(self, pages, not_served=None):
+        content = self.folder / "content"
+        content.mkdir(exist_ok=True)
+        for number in range(pages):
+            (content / f"Page {number}.md").write_text(
+                "---\npublish: true\n---\n\n```mermaid\ngraph LR\n```\n", encoding="utf-8")
+        return build_site._mermaid_for_the_gate(
+            content, not_served, printer=self.said.append,
+            report=lambda what, reason: self.reported.append((what, reason)))
+
+    def cannot_look(self, not_served=None):
         def cannot(*args, **kwargs):
-            raise RuntimeError("no")
+            raise RuntimeError("words from a page")
 
-        build_site.figures.pages_students_see = cannot
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                counts = build_site._count_mermaid_pages(self.folder)
-        finally:
-            build_site.figures.pages_students_see = kept
-        self.assertEqual(counts, {"mermaid": 1})
+        with replaced(build_site.figures, "pages_students_see", cannot):
+            return self.gate(1, not_served)
+
+    def test_pages_are_counted_and_nothing_is_said(self):
+        self.assertEqual(self.gate(2), {"mermaid": 2})
+        self.assertEqual((self.said, self.reported), ([], []))
+
+    def test_pages_that_cannot_be_looked_through_are_only_reported(self):
+        self.assertEqual(self.cannot_look(), {"mermaid": None})
+        self.assertEqual(self.said, [])
+        self.assertEqual(self.reported, [("notChecked", "RuntimeError")])
+
+    def test_diagrams_from_another_website_are_said_and_no_unused_engine_is_carried(self):
+        self.assertEqual(self.gate(3, "changed shape"), {"mermaid": 0})
+        self.assertEqual(self.said, [message("fromAnotherWebsite", 3)])
+        self.assertEqual(self.reported, [("notServed", "changed shape")])
+
+    def test_a_site_without_a_diagram_hears_nothing_of_it(self):
+        self.assertEqual(self.gate(0, "changed shape"), {"mermaid": 0})
+        self.assertEqual((self.said, self.reported), ([], []))
+
+    def test_neither_counted_nor_served_is_only_reported(self):
+        self.assertEqual(self.cannot_look("changed shape"), {"mermaid": 0})
+        self.assertEqual(self.said, [])
+        self.assertEqual(self.reported, [("notChecked", "RuntimeError"), ("notServed", "changed shape")])
+
+    def test_the_marker_is_the_contracts(self):
+        marker = contracts.section("shared-rules", "mermaidDiagrams", "marker")
+        for example in marker["examples"]:
+            told = json.loads(example[len(marker["prefix"]):])
+            self.assertIn(told["what"], marker["what"])
+            said = []
+            build_site.announce_diagrams(told["course"], told["section"], told["what"], told["reason"],
+                                         printer=said.append)
+            self.assertEqual(said, [example])
+        said = []
+        build_site.announce_diagrams("ICS3U", 1, "notCopied", "r" * 5000, printer=said.append)
+        self.assertEqual(len(json.loads(said[0][len(marker["prefix"]):])["reason"]), build_site.LONGEST_DIAGRAMS_REASON)
 
 
 class PatchTests(Workspace):
@@ -162,15 +275,16 @@ class PatchTests(Workspace):
         super().setUp()
         self.path = self.folder / "mermaid.inline.ts"
         self.path.write_text(MERMAID_TS_V450, encoding="utf-8")
+        self.builders_own = self.folder / "the builder's own mermaid.inline.ts"
 
     def patch(self):
-        return build_site.patch_mermaid_local(self.path, printer=self.said.append)
+        return build_site.patch_mermaid_local(self.path, self.builders_own)
 
     def text(self):
         return self.path.read_text(encoding="utf-8")
 
     def test_the_patched_file_asks_no_other_website(self):
-        self.assertTrue(self.patch())
+        self.assertIsNone(self.patch())
         self.assertNotIn("https://", self.text())
         self.assertNotIn("mermaidImport", self.text())
         self.assertIn('joinSegments(pathToRoot(getFullSlug(window)), "static/mermaid/mermaid.min.js")', self.text())
@@ -185,7 +299,7 @@ class PatchTests(Workspace):
     def test_patching_twice_changes_nothing(self):
         self.patch()
         once = self.text()
-        self.assertFalse(self.patch())
+        self.assertIsNone(self.patch())
         self.assertEqual(self.text(), once)
 
     def test_the_other_patches_give_the_same_file_in_either_order(self):
@@ -201,20 +315,50 @@ class PatchTests(Workspace):
         self.path.write_text(MERMAID_TS_V450, encoding="utf-8")
         others()
         self.assertNotEqual(self.text(), MERMAID_TS_V450)
-        self.assertTrue(self.patch())
+        self.assertIsNone(self.patch())
         self.assertEqual(self.text(), before)
 
-    def test_a_file_that_changed_shape_is_left_alone_and_said(self):
+    def test_a_file_that_changed_shape_is_left_alone_and_the_reason_given(self):
         changed = MERMAID_TS_V450.replace("11.4.0", "11.9.0")
         self.path.write_text(changed, encoding="utf-8")
-        self.assertFalse(self.patch())
+        self.builders_own.write_text(changed, encoding="utf-8")
+        self.assertEqual(self.patch(), "changed shape")
         self.assertEqual(self.text(), changed)
-        self.assertEqual(len(self.said), 1)
 
-    def test_a_missing_file_is_said_and_never_raises(self):
+    def test_a_missing_file_gives_the_reason_and_never_raises(self):
         self.path.unlink()
-        self.assertFalse(self.patch())
-        self.assertEqual(len(self.said), 1)
+        self.assertEqual(self.patch(), os.strerror(errno.ENOENT))
+
+    def test_the_second_try_starts_from_the_builders_own_copy(self):
+        self.patch()
+        wanted = self.text()
+        self.builders_own.write_text(MERMAID_TS_V450, encoding="utf-8")
+        for broken in (b"", b"\xff\xfe not text", MERMAID_TS_V450.replace("11.4.0", "11.9.0").encode("utf-8")):
+            with self.subTest(broken=broken[:20]):
+                self.path.write_bytes(broken)
+                self.assertIsNone(self.patch())
+                self.assertEqual(self.text(), wanted)
+        self.path.unlink()
+        self.assertIsNone(self.patch())
+        self.assertEqual(self.text(), wanted)
+
+    def test_a_write_that_fails_leaves_the_file_whole(self):
+        # The third message says the diagrams still come from the old website,
+        # which is true only while the file is as Quartz wrote it.
+        self.builders_own.write_text(MERMAID_TS_V450, encoding="utf-8")
+        with replaced(build_site.os, "replace", full_disk):
+            self.assertEqual(self.patch(), os.strerror(errno.ENOSPC))
+        self.assertEqual(self.text(), MERMAID_TS_V450)
+        self.assertEqual(sorted(path.name for path in self.folder.iterdir() if path.is_file()),
+                         sorted([self.path.name, self.builders_own.name]))
+
+    def test_the_patch_prints_nothing(self):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.patch()
+            self.path.write_text("another shape", encoding="utf-8")
+            self.patch()
+        self.assertEqual(printed.getvalue(), "")
 
     def test_no_page_opens_a_connection_to_the_old_website(self):
         # Stock Quartz told the browser to connect to cdnjs from every page,
@@ -225,8 +369,9 @@ class PatchTests(Workspace):
 
     def test_the_build_applies_the_patch_and_the_count(self):
         source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
-        self.assertIn("\n    patch_mermaid_local(mermaid_ts)\n", source)
-        self.assertIn("\n    gated_counts.update(_count_mermaid_pages(content_root))\n", source)
+        self.assertIn("\n    mermaid_not_served = patch_mermaid_local(\n        mermaid_ts, toolchain_paths.QUARTZ_DIR /", source)
+        self.assertIn("\n    gated_counts.update(_mermaid_for_the_gate(content_root, mermaid_not_served, report=say_diagrams))\n", source)
+        self.assertIn('report=lambda engine, reason: say_diagrams("notCopied", reason)', source)
 
 
 class PublishedPolicyTests(Workspace):
@@ -250,7 +395,7 @@ class PublishedPolicyTests(Workspace):
 
         # Stock Quartz does name a host, so an empty answer below means something.
         self.assertEqual(hosts_the_page_loads_from(), ["https://cdnjs.cloudflare.com"])
-        build_site.patch_mermaid_local(self.path, printer=self.said.append)
+        self.assertIsNone(build_site.patch_mermaid_local(self.path, self.folder / "none"))
         self.assertEqual(hosts_the_page_loads_from(), [])
 
 

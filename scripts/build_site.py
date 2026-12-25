@@ -2732,27 +2732,62 @@ def _count_runner_pages(content_root: Path) -> dict:
     return counts
 
 
-def _count_mermaid_pages(content_root: Path) -> dict:
+DIAGRAMS_MARKER = "PLANTOIR_DIAGRAMS:"
+# The reason is the system's own words, a few of them; the cut only keeps the
+# marker line bounded (machineLineLength).
+LONGEST_DIAGRAMS_REASON = 300
+
+
+def announce_diagrams(course: str, section_number: int, what: str, reason: str, printer=print) -> None:
+    """
+    Why this build could not set up the diagrams, for a problem report only
+    (shared-rules.json -> mermaidDiagrams.marker; `what` is a key of its
+    `what`). A machine line, so no teacher reads it in the console.
+    """
+    printer(machine_line.text(DIAGRAMS_MARKER, {
+        "course": course, "section": section_number, "what": what, "reason": reason[:LONGEST_DIAGRAMS_REASON]}))
+
+
+def _count_mermaid_pages(content_root: Path) -> int:
     """
     How many pages students can see hold a Mermaid diagram (#566;
-    page_features.has_a_mermaid_diagram), as the gate's counts: the same pages
-    figures.py reads, by the build's own visibility rule. If the pages cannot
-    be looked through at all the site carries the engine, because a missing
-    one shows every diagram as its text.
+    page_features.has_a_mermaid_diagram): the same pages figures.py reads, by
+    the build's own visibility rule. Raises what stopped it looking.
     """
-    try:
-        pages = figures.pages_students_see(
-            content_root, _is_draft,
-            lambda page: _place_in_the_course(page, content_root),
-            lambda page: None, skip=_is_media_name, must_contain="")
-    except Exception as error:
-        print(f"⚠️ Could not look for diagrams: {error}")
-        return {MERMAID_ENGINE: 1}
+    pages = figures.pages_students_see(
+        content_root, _is_draft,
+        lambda page: _place_in_the_course(page, content_root),
+        lambda page: None, skip=_is_media_name, must_contain="")
     count = 0
     for page in pages:
         if page_features.has_a_mermaid_diagram(page["text"]):
             count += 1
-    return {MERMAID_ENGINE: count}
+    return count
+
+
+def _mermaid_for_the_gate(content_root: Path, not_served, printer=print, report=lambda what, reason: None) -> dict:
+    """
+    The gate's count for Mermaid. None when the pages cannot be looked
+    through: the site then carries the engine, because a missing one shows
+    every diagram as its text, and only `report` hears of it.
+
+    `not_served` is patch_mermaid_local's reason, or None. With a reason the
+    pages still take Mermaid from Quartz's own address, so the site carries no
+    engine it would never use, and the teacher is told - when a page students
+    can see has a diagram.
+    """
+    try:
+        pages = _count_mermaid_pages(content_root)
+    except Exception as error:
+        report("notChecked", page_features.the_computers_reason(error))
+        pages = None
+    if not_served is None:
+        return {MERMAID_ENGINE: pages}
+    if pages:
+        printer(page_features.MERMAID_FROM_ANOTHER_WEBSITE.format(pages=pages, noun=page_features.pages_noun(pages)))
+    if pages is None or pages > 0:
+        report("notServed", not_served)
+    return {MERMAID_ENGINE: 0}
 
 
 def _prepare_runnable_swift(content_root: Path, output_dir: Path, course_dir: Path) -> dict:
@@ -6903,7 +6938,7 @@ def patch_font_variable_stacks(theme_ts_path: Path):
 MERMAID_LOCAL_MARKER = "PLANTOIR-MERMAID-LOCAL"
 MERMAID_ENGINE = "mermaid"
 
-# Quartz v4.5.0's own lines, exactly; anything else is said and left alone.
+# Quartz v4.5.0's own lines, exactly; a file of another shape is left alone.
 _MERMAID_CDN_STATE = "let mermaidImport = undefined\n"
 _MERMAID_CDN_IMPORT = """  mermaidImport ||= await import(
     // @ts-ignore
@@ -6944,21 +6979,15 @@ function loadMermaid(): Promise<any> {
 _MERMAID_LOCAL_IMPORT = "  const mermaid = await loadMermaid()\n"
 
 
-def patch_mermaid_local(mermaid_ts_path, printer=print) -> bool:
+def _point_mermaid_at_the_site(source: Path, target: Path) -> bool:
     """
-    Load Mermaid from the site's own copy instead of cdnjs.cloudflare.com
-    (#566). Idempotent (its own marker), and independent of the three patches
-    below, which edit other lines of the file. Answers whether the file
-    changed; a file of another shape is said once and left alone.
+    Write `source`'s text, loading Mermaid from the site itself, to `target`.
+    False when the text is not Quartz v4.5.0's. The new text takes the file's
+    place whole, so a write that fails leaves it as it was.
     """
-    path = Path(mermaid_ts_path)
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as error:
-        printer(f"⚠️ Could not serve Mermaid from the site: mermaid.inline.ts could not be read ({error})")
-        return False
-    if MERMAID_LOCAL_MARKER in text:
-        return False
+    text = source.read_text(encoding="utf-8")
+    if MERMAID_LOCAL_MARKER in text and source == target:
+        return True
     replacements = [
         (_MERMAID_ESCAPE_IMPORT, _MERMAID_LOCAL_IMPORTS),
         (_MERMAID_CDN_STATE, _MERMAID_LOCAL_STATE),
@@ -6966,17 +6995,41 @@ def patch_mermaid_local(mermaid_ts_path, printer=print) -> bool:
     ]
     for old, _ in replacements:
         if text.count(old) != 1:
-            printer("⚠️ Could not serve Mermaid from the site: mermaid.inline.ts has changed shape; left unchanged.")
             return False
     for old, new in replacements:
         text = text.replace(old, new, 1)
+    beside = target.with_name(target.name + ".new")
     try:
-        path.write_text(text, encoding="utf-8")
-    except OSError as error:
-        printer(f"⚠️ Could not serve Mermaid from the site: {error}")
-        return False
-    printer("✅ Patched mermaid.inline.ts to load Mermaid from the site itself")
+        beside.write_text(text, encoding="utf-8")
+        os.replace(beside, target)
+    finally:
+        beside.unlink(missing_ok=True)
     return True
+
+
+def patch_mermaid_local(mermaid_ts_path, builders_own):
+    """
+    Load Mermaid from the site's own copy instead of cdnjs.cloudflare.com
+    (#566). Idempotent (its own marker), and independent of the three patches
+    below, which edit other lines of the file. When it does not work it is
+    tried once more from `builders_own`, the website builder's own copy of the
+    file; the three patches below run after this on every build, so what they
+    add comes back.
+
+    Prints nothing. Answers None when the pages load the site's own copy, or
+    the reason they do not (_mermaid_for_the_gate says it, once it is known
+    whether a page has a diagram).
+    """
+    path = Path(mermaid_ts_path)
+    reason = None
+    for source in (path, Path(builders_own)):
+        try:
+            if _point_mermaid_at_the_site(source, path):
+                return None
+            reason = "changed shape"
+        except (OSError, UnicodeError) as error:
+            reason = page_features.the_computers_reason(error)
+    return reason
 
 
 def patch_mermaid_font_wait(mermaid_ts_path: Path):
@@ -12372,7 +12425,8 @@ def build_section_site(
     latex_ts = output_dir / "quartz" / "plugins" / "transformers" / "latex.ts"
     patch_katex_mhchem(latex_ts)
     patch_katex_local(latex_ts)
-    patch_mermaid_local(mermaid_ts)
+    mermaid_not_served = patch_mermaid_local(
+        mermaid_ts, toolchain_paths.QUARTZ_DIR / "quartz" / "components" / "scripts" / "mermaid.inline.ts")
     patch_mermaid_font_wait(mermaid_ts)
     patch_mermaid_pie_title_fit(mermaid_ts)
     patch_mermaid_pie_colours(mermaid_ts)
@@ -12843,8 +12897,12 @@ def build_section_site(
     gated_counts.update(geogebra_here["counts"])
     gated_counts.update(runner_pages_here)
     # Mermaid (#566): only a site with a diagram students can see carries it.
-    gated_counts.update(_count_mermaid_pages(content_root))
-    gated_outcome = page_features.install_gated_assets(output_dir, gated_counts)
+    def say_diagrams(what, reason):
+        announce_diagrams(course_code, section_number, what, reason)
+
+    gated_counts.update(_mermaid_for_the_gate(content_root, mermaid_not_served, report=say_diagrams))
+    gated_outcome = page_features.install_gated_assets(
+        output_dir, gated_counts, report=lambda engine, reason: say_diagrams("notCopied", reason))
     carried_runner_engines = set()
     for engine in runner_pages_here:
         if gated_outcome.get(engine, {}).get("installed"):

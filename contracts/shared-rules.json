@@ -12755,6 +12755,11 @@
           "why": "Glued to the tail of somebody else's half line: hidden whole, as siteHealth.marker says."
         },
         {
+          "line": "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notCopied\", \"reason\": \"No space left on device\"}",
+          "hidden": true,
+          "why": "#566: the computer's own reason a site could not be given what draws its diagrams (mermaidDiagrams.marker). Printed by the shared build_site.py, so on both platforms."
+        },
+        {
           "line": "PLANTOIR_SOMETHING_NEW: 1",
           "hidden": true,
           "why": "A marker no app knows yet."
@@ -34197,7 +34202,7 @@
   "mermaidDiagrams": {
     "rule": "#566. A class site draws its Mermaid diagrams with its OWN copy of Mermaid (static/mermaid/mermaid.min.js, the version pinned in toolchain.json -> pins -> mermaid) and asks no other website for it. The build puts the file into a site only while a page students can see has a diagram, and takes it out when none does: the gate function-plot rides (figureFences.siteCarriesEngine).",
     "whatIsADiagram": "A fence the site's parser opens whose info string's first word is exactly `mermaid` (readingALink's fence rule, wherever it sits: a callout, a list, a quote), or an HTML <code> element whose tag names the class `mermaid`. A fence shown inside a longer fence is an example of one and is not a diagram. A doubtful page counts: a site carrying the engine for nothing holds one file nobody fetches, and a site without it shows a diagram's text.",
-    "where": "scripts/page_features.py (has_a_mermaid_diagram, GATED_ASSETS) and scripts/build_site.py (patch_mermaid_local, _count_mermaid_pages). Both platforms run those same files, so neither app holds a copy of the rule.",
+    "where": "scripts/page_features.py (has_a_mermaid_diagram, GATED_ASSETS) and scripts/build_site.py (patch_mermaid_local, _count_mermaid_pages, _mermaid_for_the_gate). Both platforms run those same files, so neither app holds a copy of the rule.",
     "siteCarriesEngine": {
       "cases": [
         {
@@ -34345,6 +34350,67 @@
           "carries": true
         }
       ]
+    },
+    "buildMessages": {
+      "rule": "Ruling 232.1 (2026-12-25). What a build says when a site cannot draw its own diagrams. Three messages, each in the build's own output and nowhere else: a teacher sees one under Show details, the task still says Done, and there is no row on the Problems tab and no alert. At most one is said by a build. Each `lines` entry is one line of output; the second and later ones are printed with three spaces in front.",
+      "pages": "{pages} is the number of pages students can see that hold a diagram, and {noun} is `page` for one and `pages` otherwise.",
+      "where": "Said by the shared Python (scripts/page_features.py -> ENGINE_WORDS and MERMAID_FROM_ANOTHER_WEBSITE), so on both platforms. The apps show the build's own text: neither app copies these words.",
+      "missing": {
+        "when": "What draws diagrams is not in this copy of Plantoir. Never tried again: there is nothing to copy.",
+        "lines": [
+          "⚠️ Students will see text in place of the diagrams on {pages} {noun}.",
+          "This copy of Plantoir is missing what draws diagrams.",
+          "Choose Report a Problem… from the Help menu."
+        ]
+      },
+      "notCopied": {
+        "when": "It is there, but it could not be put on the website, twice: the second time into a fresh folder.",
+        "lines": [
+          "⚠️ Students may see text in place of the diagrams on {pages} {noun}.",
+          "What draws diagrams could not be put on the website. The disk may be full.",
+          "Make some room, then preview or deploy again. If it happens again, choose Report a Problem… from the Help menu."
+        ]
+      },
+      "fromAnotherWebsite": {
+        "when": "The section's mermaid.inline.ts could not be pointed at the site's own copy, twice: the second time from the website builder's own copy of that file. The site then keeps Quartz's address, so it does not carry the unused engine, and neither message above is said.",
+        "lines": [
+          "⚠️ The diagrams on {pages} {noun} come from another website, cdnjs.cloudflare.com.",
+          "Where a school blocks that website, students see text instead.",
+          "What draws diagrams could not be put on your own website.",
+          "Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu."
+        ]
+      },
+      "saysNothing": [
+        "All is well: the site carries what draws its diagrams.",
+        "The first try failed and the second worked.",
+        "No page students can see has a diagram.",
+        "The pages could not be looked through: the site carries the engine, and only the marker says it."
+      ]
+    },
+    "marker": {
+      "prefix": "PLANTOIR_DIAGRAMS:",
+      "rule": "One line on stdout, after the message if there is one: the prefix, then a single-line JSON object with course, section, what and reason. The computer's own reason goes here and never into a message (ruling 232.1: into the problem report). Both apps keep it out of the console a teacher reads by transcriptStripping.machineLines, whatever its name.",
+      "what": {
+        "notChecked": "The pages could not be looked through for diagrams.",
+        "notCopied": "With the notCopied message.",
+        "notServed": "With the fromAnotherWebsite message."
+      },
+      "reason": "The system's own words for the error (`No space left on device`), never its path; for any other error the name of its kind, since its words could hold something written on a page; `changed shape` when mermaid.inline.ts is not Quartz v4.5.0's.",
+      "examples": [
+        "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notCopied\", \"reason\": \"No space left on device\"}",
+        "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notServed\", \"reason\": \"changed shape\"}",
+        "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notChecked\", \"reason\": \"RuntimeError\"}"
+      ],
+      "trail": {
+        "event": "diagrams could not be set up",
+        "line": "{course}/{section} · {whatWords}: {reason}",
+        "whatWords": {
+          "notChecked": "the build could not look through the pages for diagrams",
+          "notCopied": "the build could not put what draws diagrams on the website",
+          "notServed": "the build left the diagrams coming from another website"
+        },
+        "owed": "BOTH apps owe the reader: it writes this line on the activity trail, which a problem report carries, from the same places as PLANTOIR_KEPT_BY_UNDO: (keptByUndoOffTheWebsite.marker). Until then the line is hidden and lost. The change that adds the readers also adds the event to activityTrail.mustRecord, since both apps' tests fail on an event listed there that an app does not have."
+      }
     }
   },
   "figureFences": {
@@ -44229,7 +44295,8 @@
       "PLANTOIR_PREFLIGHT_CHANGES:",
       "PLANTOIR_SITE_LANDED:",
       "PLANTOIR_FOLDER_NOT_OPENED:",
-      "PLANTOIR_KEPT_BY_UNDO:"
+      "PLANTOIR_KEPT_BY_UNDO:",
+      "PLANTOIR_DIAGRAMS:"
     ],
     "boundedNote": "PLANTOIR_CLOUDFLARE_REMADE: is space-separated rather than JSON (deploy.py) and names one project and one address. The others carry counts, one page or one reason; PLANTOIR_PREFLIGHT_CHANGES: carries only the SHA-256 of the file a preview's build writes its whole report to (#899 U4d-P1, file-formats.json → sidebarHiding.buildKeepsHidden), so it is never shortened. scripts/test_machine_line_length.py holds each under the cap at its worst plausible size, so a list added to one of them later is caught there.",
     "why": "The mac's kernel pseudo terminal never splits a line, but Windows' pseudo console has a width: a line longer than the console that wraps on the bottom row while Quartz's spinner redraws comes back as two lines (CR LF, a cursor move, then the rest), and its reader gets a cut-off JSON head and records nothing (#662, measured 2026-10-23 on a Lenovo 20QES70500, i5-8365U, Windows 11 Pro 26200: a 611-character finding split at 400 columns). #662 widened the app's console to 8,192 columns, the widest Windows PowerShell 5.1 can afford (documentation/12 -> How wide the console is, and why), but nothing bounded the lines: PLANTOIR_DATED: names every re-dated page, about 40 characters each, so roughly 200 pages pass 8,192; PLANTOIR_MAPS: every map; a ten-block health finding is about 2,300. 4,000 is half the narrowest of the limits a line meets on the way, because 'characters' are counted three ways: Python counts code points, the app's carry guard (ScriptRunner, 8,000) counts UTF-16 units, and the console counts cells, and a CJK character or an emoji is two of either; so 2 x maxCharacters must fit both 8,000 and ConPtyProcess.LauncherColumns, which the Windows suite pins. A cap protects any future reader with a width, not only Windows'.",

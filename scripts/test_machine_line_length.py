@@ -146,6 +146,9 @@ class TheCapHolds(unittest.TestCase):
                                                          "folder": "F" * 1024}),
             # #1068: a count, never a page or a name.
             "PLANTOIR_KEPT_BY_UNDO: " + json.dumps({"course": long_code, "section": 99, "count": 99999}),
+            # #566: one word and the computer's own reason, cut to a length.
+            "PLANTOIR_DIAGRAMS: " + json.dumps({"course": long_code, "section": 99, "what": "notChecked",
+                                                "reason": "r" * build_site.LONGEST_DIAGRAMS_REASON}),
             # #674: counts and a reason, never a page or a name.
             "PLANTOIR_DOWNLOADED: " + json.dumps({"kind": "phet", "course": long_code, "section": 99,
                                                   "downloaded": 99999, "bytes": 99999999999, "seconds": 99999.9}),
