@@ -139,7 +139,9 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         case "locked":
             try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: page.path)
         case "readOnly":
-            try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: page.path)
+            // What stops a save on a Mac: the page's own access list. Plain
+            // permissions (0444) do not (`aPageLockedOrReadOnly.cases`).
+            try RollOverLastStepTests.setMyOwnAccess(to: page, "deny:write,delete")
         case "cannotBeRead":
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: page.path)
         default:
