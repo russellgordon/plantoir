@@ -410,6 +410,39 @@ class MarketingScreenshotCase: XCTestCase {
         }
     }
 
+    /// Waits for a deploy to describe its progress, first answering the
+    /// question Deploy asks about classes dated after the next one, if it
+    /// appears. Returns whether progress is being described.
+    ///
+    /// Every class in the question starts ticked to go out, so Return, its
+    /// "Deploy Ticked" button, keeps them all. That is what the Keep All and
+    /// Deploy button did until #694 removed it. Return rather than a click,
+    /// so the pointer stays where it was parked.
+    ///
+    /// Both outcomes are watched for together. Waiting for the question alone
+    /// would use up a deploy that asks nothing and is over in seconds.
+    func keepAllClassesDatedLaterIfAsked(in application: XCUIApplication, orUntil progress: XCUIElement) -> Bool {
+        let question: XCUIElement = application.descendants(matching: .any)
+            .matching(identifier: "laterClassesTable")
+            .firstMatch
+        let deadline: Date = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if progress.exists {
+                return true
+            }
+            if question.exists {
+                application.typeKey(.return, modifierFlags: [])
+                // The sheet has to be gone before the window is photographed.
+                guard question.waitForNonExistence(timeout: 20) else {
+                    return false
+                }
+                return progress.waitForExistence(timeout: 60)
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        return false
+    }
+
     /// A pause long enough for a view to settle before it is photographed.
     /// Screenshots are the one place where "it exists" is not the same as
     /// "it has finished drawing".
@@ -467,6 +500,15 @@ final class MarketingScreenshots: MarketingScreenshotCase {
     }
 
     /// Plantoir in the middle of deploying, showing the deployment progress.
+    ///
+    /// The demo course publishes classes dated after the next one, so the
+    /// first Deploy of section 1 asks about them, and every class is kept
+    /// (Russell's ruling on #492, 2026-10-09). The question cannot appear a
+    /// second time: the demo folder keeps the record of that answer
+    /// (`courses/<CODE>/.publish_state/section1.later-classes-kept.json`),
+    /// and a class kept at its date is not asked about again. So in a run of
+    /// both appearances only the light one can meet it. A demo folder made
+    /// afresh, or a class whose date has changed, is asked about once more.
     func test3Deploying() throws {
         let workspacePath: String = try demoWorkspacePath()
         let application: XCUIApplication = launchApp(workspacePath: workspacePath)
@@ -484,7 +526,12 @@ final class MarketingScreenshots: MarketingScreenshotCase {
         deployButton.click()
 
         let milestone: XCUIElement = application.staticTexts["taskMilestoneLabel"]
-        XCTAssertTrue(milestone.waitForExistence(timeout: 60), "Progress should be described while the site deploys")
+        guard keepAllClassesDatedLaterIfAsked(in: application, orUntil: milestone) else {
+            // Nothing is saved: at the v1.5.0 cut the picture filed here was
+            // of the question, not of a deploy.
+            XCTFail("Progress should be described while the site deploys")
+            return
+        }
 
         // Prefer a step past the first: on a set-up Mac the opening
         // milestone reads "Getting this Mac ready…", which is a confusing
