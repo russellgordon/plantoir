@@ -305,6 +305,201 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         Assert.Contains("the word for a unit was not renamed: ", File.ReadAllText(TrailPath));
     }
 
+    // ---- A full disk and a page in use have a message of their own (#1182, rulings 224.3 and 224.G5) ----
+
+    private static JsonNode Problems => ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["renameUnitWord"]!["problems"]!;
+
+    private static IOException Win32(int code) => new("what Windows says", unchecked((int)0x80070000) | code);
+
+    /// <summary>Refuses a rename where <paramref name="stoppedAt"/> says, by a full disk (112) or for want of permission.</summary>
+    private UnitWordRenameProblem StoppedAt(string stoppedAt, bool diskIsFull, Course course, UndoForThisProcess list)
+    {
+        switch (stoppedAt)
+        {
+            case "theBackup":
+                Assert.True(diskIsFull, "a backup refused for another cause is said as the backup says it (ARefusedCopyTests)");
+                var hooks = new Plantoir.Core.SharedMedia.SharedMediaStore.Hooks { Reached = _ => throw Win32(112) };
+                CourseArchiver.StoreForTesting.Value = courses => new Plantoir.Core.SharedMedia.SharedMediaStore(courses, hooks: hooks);
+                try { return Assert.Throws<UnitWordRenameProblem>(() => Rename(course, list)); }
+                finally { CourseArchiver.StoreForTesting.Value = null; }
+            case "theUndoList":
+                var noList = new UndoSeams { OnceTheContentIsKept = () => throw Win32(diskIsFull ? 112 : 5) };
+                return Assert.Throws<UnitWordRenameProblem>(() => RenameThrough(course, list, DoorWith(list, noList, Environment.ProcessId)));
+            case "aPage" when diskIsFull:
+                var noRoom = new UndoSeams { RenameAnswers = (from, _) => string.Equals(from, OldDayTwo, StringComparison.OrdinalIgnoreCase) ? 112 : null };
+                return Assert.Throws<UnitWordRenameProblem>(() => RenameThrough(course, list, DoorWith(list, noRoom, Environment.ProcessId)));
+            case "aPage":
+                var folder = new DirectoryInfo(ClassFolder);
+                var deny = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                    System.Security.AccessControl.FileSystemRights.CreateFiles, System.Security.AccessControl.AccessControlType.Deny);
+                var rules = folder.GetAccessControl();
+                rules.AddAccessRule(deny);
+                folder.SetAccessControl(rules);
+                try { return Assert.Throws<UnitWordRenameProblem>(() => Rename(course, list)); }
+                finally
+                {
+                    rules.RemoveAccessRule(deny);
+                    folder.SetAccessControl(rules);
+                }
+            case "theRecord":
+                // No seam fills the disk at this one write: the answer is asked
+                // for here, and that the write asks it is read from the source.
+                string renamer = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models", "UnitWordRenamer.cs"));
+                int write = renamer.IndexOf("try { RecordRenameStarting(plan.From", StringComparison.Ordinal);
+                string whenItFails = renamer[write..renamer.IndexOf("var step = new UndoActionStep(", write, StringComparison.Ordinal)];
+                Assert.Contains("PutTheRecordBack(facts.DirectoryPath, earlierRecord);", whenItFails);
+                Assert.Contains("throw CouldNotWrite(course.Code, error);", whenItFails);
+                return UnitWordRenamer.CouldNotWrite(course.Code, Win32(diskIsFull ? 112 : 5));
+            default:
+                throw new InvalidOperationException("the contract stops a rename at a place this test does not know: " + stoppedAt);
+        }
+    }
+
+    private void AssertNothingChanged()
+    {
+        Assert.Equal(DayOne, File.ReadAllText(OldDayOne));
+        Assert.Equal(DayTwo, File.ReadAllText(OldDayTwo));
+        Assert.Equal(LoopsBefore, File.ReadAllText(Loops));
+        Assert.Equal(ConfigBefore, File.ReadAllText(ConfigFile));
+        Assert.False(File.Exists(RecordFile));
+        Assert.Equal(0, RenamedLines());
+    }
+
+    public static TheoryData<string, bool, string> FullDiskCases()
+    {
+        var cases = new TheoryData<string, bool, string>();
+        foreach (JsonNode? one in Problems["aFullDisk"]!["cases"]!.AsArray())
+        {
+            if ((string?)one!["onlyOn"] is null or "windows") cases.Add((string)one["stoppedAt"]!, (bool)one["diskIsFull"]!, (string)one["says"]!);
+        }
+        return cases;
+    }
+
+    /// <summary>
+    /// Wherever the disk fills, the message says so, with its two buttons in
+    /// order, and nothing is changed; any other cause keeps its line. MUST
+    /// FAIL before #1182 (the record's sentence, or the backup's).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(FullDiskCases))]
+    public void AFullDiskIsSaidWhereverItFilled(string stoppedAt, bool diskIsFull, string says)
+    {
+        Course course = MakeCourse();
+
+        UnitWordRenameProblem refused = StoppedAt(stoppedAt, diskIsFull, course, List());
+
+        if (says == "aFullDisk")
+        {
+            JsonNode words = Problems["aFullDisk"]!;
+            FactsQuestion message = Assert.IsType<FactsQuestion>(refused.OwnMessage);
+            Assert.Equal((string)words["title"]!["windows"]!, message.Title);
+            Assert.Equal((string)words["sentence"]!, message.Message);
+            Assert.Empty(message.Rows);
+            Assert.Equal((string)words["buttons"]!["windows"]![0]!, message.Action);
+            Assert.Equal((string)words["buttons"]!["windows"]![1]!, message.Cancel);
+        }
+        else
+        {
+            Assert.Null(refused.OwnMessage);
+            Assert.Equal((string)Problems[says]!, refused.Message);
+        }
+        Assert.False(refused.ChangedTheCourse);
+        AssertNothingChanged();
+        if (stoppedAt != "theBackup") Assert.Contains("the word for a unit was not renamed: ", File.ReadAllText(TrailPath));
+    }
+
+    private sealed class Says(string? program) : IProgramUsingAFile
+    {
+        public FileHolders WhoHolds(string fullPath) =>
+            program is null ? FileHolders.NoneOrCannotTell : new FileHolders(FileHoldersKind.OneName, program);
+    }
+
+    /// <summary>Every case of <c>aPageInUse</c>: the page without <c>.md</c>, the one program as a row, and nothing for a file that is no page.</summary>
+    [Fact]
+    public void AHeldPageIsNamedAsObsidianShowsItWithItsProgram()
+    {
+        foreach (JsonNode? one in Problems["aPageInUse"]!["cases"]!.AsArray())
+        {
+            string file = Path.Combine(_root, ((string)one!["file"]!).Replace('/', Path.DirectorySeparatorChar));
+            var plan = new UnitWordRenamePlan("ICS3U", "Unit", "Module", [], new Dictionary<string, string>(), 0, [], []);
+            FactsQuestion? message = UnitWordRenamer.PageInUse(plan, _root, file, new Says((string?)one["program"]))?.OwnMessage;
+            Assert.Equal((string?)one["title"], message?.Title);
+            if (message is null) continue;
+            Assert.Equal(Plantoir.Core.Assist.BackupStopped.CloseThatFile, message.Message);
+            Assert.Equal((string)Problems["aPageInUse"]!["buttons"]![0]!, message.Action);
+            Assert.Equal((string)Problems["aPageInUse"]!["buttons"]![1]!, message.Cancel);
+            if (one["row"] is { } row) Assert.Equal(new FactsQuestionRow((string)row["label"]!, (string)row["value"]!), Assert.Single(message.Rows));
+            else Assert.Empty(message.Rows);
+        }
+    }
+
+    private UnitWordRenameOutcome RenameAsked(Course course, UndoForThisProcess list, UndoSeams seams, IProgramUsingAFile programs)
+    {
+        UnitWordRenamePlan plan = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
+        return UnitWordRenamer.Rename(plan, course, CoursesFolder, list, DoorWith(list, seams, Environment.ProcessId), programs);
+    }
+
+    /// <summary>
+    /// A class page held as it is renamed: asked again for a moment, then
+    /// named by the name it still has; let go in that moment, the rename is
+    /// made. MUST FAIL before #1182 (the line with <c>.md</c> in it).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APageHeldAsItIsRenamedIsAskedAgainThenNamed(bool isLetGo)
+    {
+        Course course = MakeCourse();
+        bool held = true;
+        int pauses = 0;
+        var seams = new UndoSeams { RenameAnswers = (from, _) => held && string.Equals(from, OldDayTwo, StringComparison.OrdinalIgnoreCase) ? 32 : null };
+        using IDisposable pausing = HeldFiles.PausingWith(_ => { pauses++; if (isLetGo) held = false; });
+
+        if (isLetGo)
+        {
+            Assert.Equal(2, RenameAsked(course, List(), seams, new Says("Microsoft OneDrive")).PagesRenamed);
+            Assert.Equal(1, pauses);
+            return;
+        }
+        UnitWordRenameProblem refused = Assert.Throws<UnitWordRenameProblem>(() => RenameAsked(course, List(), seams, new Says("Microsoft OneDrive")));
+
+        FactsQuestion message = Assert.IsType<FactsQuestion>(refused.OwnMessage);
+        Assert.Equal("Nothing was renamed, because “Unit 1, Day 2” is in use.", message.Title);
+        Assert.Equal(new FactsQuestionRow("In use by", "Microsoft OneDrive"), Assert.Single(message.Rows));
+        Assert.True(pauses > 1, "the page was not asked for again");
+        AssertNothingChanged();
+    }
+
+    /// <summary>A page held whole is met first as the pages are read, and a linking page at the backup: the same message for both.</summary>
+    [Theory]
+    [InlineData(true, "Nothing was renamed, because “Unit 1, Day 1” is in use.")]
+    [InlineData(false, "Nothing was renamed, because “Loops” is in use.")]
+    public void APageHeldBeforeAnythingIsWrittenIsNamed(bool isAClassPage, string title)
+    {
+        Course course = MakeCourse();
+        UnitWordRenamePlan plan = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
+        UndoForThisProcess list = List();
+        UnitWordRenameProblem refused;
+        using (new FileStream(isAClassPage ? OldDayOne : Loops, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+            refused = Assert.Throws<UnitWordRenameProblem>(() => UnitWordRenamer.Rename(plan, course, CoursesFolder, list, list.Door(), new Says(null)));
+
+        Assert.Equal(title, refused.OwnMessage?.Title);
+        AssertNothingChanged();
+    }
+
+    /// <summary>A drive that is gone is neither a full disk nor a page in use.</summary>
+    [Fact]
+    public void ADriveThatIsGoneIsNeitherAFullDiskNorAPageInUse()
+    {
+        Course course = MakeCourse();
+        var seams = new UndoSeams { RenameAnswers = (from, _) => string.Equals(from, OldDayTwo, StringComparison.OrdinalIgnoreCase) ? 21 : null };
+        using IDisposable pausing = HeldFiles.PausingWith(_ => { });
+
+        Assert.Null(Assert.Throws<UnitWordRenameProblem>(() => RenameAsked(course, List(), seams, new Says(null))).OwnMessage);
+        AssertNothingChanged();
+    }
+
     /// <summary>
     /// 6. Undo puts every page, link and the word back; Redo makes them again.
     /// MUST FAIL before Win-17 (nothing to undo).

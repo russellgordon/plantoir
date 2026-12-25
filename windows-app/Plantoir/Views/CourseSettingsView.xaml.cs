@@ -220,7 +220,7 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (_renameUnitWordButton is null || _renameUnitWordWaits is null) return;
         string? waits = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.UnitWordRenameWaits(folder, _course.Code) : null;
-        _renameUnitWordButton.IsEnabled = waits is null;
+        _renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord;
         _renameUnitWordWaits.Text = waits ?? "";
         _renameUnitWordWaits.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(_renameUnitWordButton, waits);
@@ -814,6 +814,24 @@ public sealed partial class CourseSettingsView : UserControl
     // ---- Renaming the word for a unit (#158) -----------------------------------
 
     /// <summary>
+    /// Rename…, greyed until its dialogs are done: a second press while the
+    /// pages are still being read would wait its turn and open the dialog
+    /// again, about the word as it was (#1182).
+    /// </summary>
+    private async Task RenameTheUnitWord()
+    {
+        if (_renamingUnitWord) return;
+        _renamingUnitWord = true;
+        RefreshUnitWordButton();
+        try { await OpenRenameUnitWordDialog(); }
+        finally
+        {
+            _renamingUnitWord = false;
+            RefreshUnitWordButton();
+        }
+    }
+
+    /// <summary>
     /// The sheet: the wizard's own question, the explanation, the "prose is
     /// left alone" line, the plan (pages, sections, links — surveyed once,
     /// OFF the UI thread, when the sheet opens), and a live refusal. Rename
@@ -882,14 +900,11 @@ public sealed partial class CourseSettingsView : UserControl
         field.TextChanged += (_, _) => Recheck();
         Recheck();
 
-        dialog.PrimaryButtonClick += async (_, args) =>
+        // The rename, off the UI thread, and what came of it: whether it was
+        // made, else the line the sheet says, or the message of its own a full
+        // disk and a page in use have (rulings 224.3 and 224.G5).
+        async Task<(bool Renamed, string? Line, FactsQuestion? Stopped)> RenameNow()
         {
-            // The press never closes the sheet itself, and holds no deferral
-            // across the rename (#1064, as the Rename folder sheet below):
-            // Hide closes it once the rename has ended whole.
-            args.Cancel = true;
-            if (running) return;
-            bool renamed = false;
             string newWord = field.Text.Trim();
             string workingFolder = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(_course.DirectoryPath)!)!;
             string coursesDirectory = System.IO.Path.GetDirectoryName(_course.DirectoryPath)!;
@@ -897,24 +912,9 @@ public sealed partial class CourseSettingsView : UserControl
             {
                 // A Rename folder of the course first (#899 W8b-19a4b): the
                 // sheet stays open with the sentence on its problem line.
-                if (CourseActivity.FolderRenameRefusal(workingFolder, _course.Code) is { } renaming)
-                {
-                    problem.Text = renaming;
-                    problem.Visibility = Visibility.Visible;
-                    return;
-                }
+                if (CourseActivity.FolderRenameRefusal(workingFolder, _course.Code) is { } renaming) return (false, renaming, null);
                 if (CourseActivity.IsPreviewing(workingFolder, _course.Code) || CourseActivity.IsPublishing(workingFolder, _course.Code))
-                {
-                    problem.Text = UnitWordRenameWording.ProblemBusy(_course.Code);
-                    problem.Visibility = Visibility.Visible;
-                    return;
-                }
-                running = true;
-                field.IsEnabled = false;
-                DialogButtons.EnablePrimary(dialog, false);
-                DialogButtons.EnableClose(dialog, false);   // as on the mac; Closing above holds it against Escape
-                problem.Text = UnitWordRenameWording.LookingOver;
-                problem.Visibility = Visibility.Visible;
+                    return (false, UnitWordRenameWording.ProblemBusy(_course.Code), null);
                 var outcome = await Task.Run(() =>
                 {
                     // The plan is redone at Rename: the destination check
@@ -924,32 +924,122 @@ public sealed partial class CourseSettingsView : UserControl
                 });
                 ShowFolderNotice(UnitWordRenameWording.Done(oldWord, newWord, outcome));
                 BuildFormKeepingTheField();
-                renamed = true;
+                return (true, null, null);
             }
-            catch (UnitWordRenameProblem failure)
+            catch (UnitWordRenameProblem failure) when (failure.OwnMessage is not null) { return (false, null, failure.OwnMessage); }
+            catch (Exception error) { return (false, error.Message, null); }
+        }
+
+        void Say(string line)
+        {
+            problem.Text = line;
+            problem.Visibility = Visibility.Visible;
+        }
+
+        // Why the press now ending did not rename, when that has a message of
+        // its own: there is one dialog at a time, so the sheet closes for it.
+        FactsQuestion? stopped = null;
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            // The press never closes the sheet itself, and holds no deferral
+            // across the rename (#1064, as the Rename folder sheet below):
+            // Hide closes it once the rename has ended whole.
+            args.Cancel = true;
+            if (running) return;
+            running = true;
+            field.IsEnabled = false;
+            DialogButtons.EnablePrimary(dialog, false);
+            DialogButtons.EnableClose(dialog, false);   // as on the mac; Closing above holds it against Escape
+            Say(UnitWordRenameWording.LookingOver);
+            var ended = await RenameNow();
+            running = false;
+            field.IsEnabled = true;
+            DialogButtons.EnablePrimary(dialog, true);
+            DialogButtons.EnableClose(dialog, true);
+            problem.Visibility = Visibility.Collapsed;
+            stopped = ended.Stopped;
+            if (ended.Renamed || stopped is not null)
             {
-                problem.Text = failure.Message;
-                problem.Visibility = Visibility.Visible;
+                dialog.Hide();
+                return;
             }
-            catch (Exception error)
-            {
-                problem.Text = error.Message;
-                problem.Visibility = Visibility.Visible;
-            }
-            finally
-            {
-                running = false;
-                field.IsEnabled = true;
-                DialogButtons.EnablePrimary(dialog, true);
-                DialogButtons.EnableClose(dialog, true);
-                // The sheet stays open: the field, greyed while it had the keyboard, takes it back.
-                if (!renamed) field.Focus(FocusState.Programmatic);
-            }
-            if (renamed) dialog.Hide();
+            if (ended.Line is { } line) Say(line);
+            // The sheet stays open: the field, greyed while it had the keyboard, takes it back.
+            field.Focus(FocusState.Programmatic);
         };
 
-        try { await dialog.ShowAsync(); }
-        catch (Exception ex) { App.LogDiagnostic($"rename unit word dialog: {ex.Message}"); }
+        // The message of its own: Try Again renames with the word typed, the
+        // message still up; true when the sheet is to be there again, after
+        // Cancel or for a line of its own.
+        async Task<bool> TheSheetComesBackAfter(FactsQuestion why)
+        {
+            bool comesBack = true;
+            var message = new ContentDialog
+            {
+                PrimaryButtonText = why.Action,
+                CloseButtonText = why.Cancel,
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = XamlRoot,
+            };
+            AutomationProperties.SetAutomationId(message, "renameUnitWordStopped");
+            TextBlock lookingOver = ShowThatNothingWasRenamed(message, why);
+            message.Closing += (_, args) => { if (running) args.Cancel = true; };
+            message.PrimaryButtonClick += async (_, args) =>
+            {
+                args.Cancel = true;   // as the sheet's own press
+                if (running) return;
+                running = true;
+                DialogButtons.EnablePrimary(message, false);
+                DialogButtons.EnableClose(message, false);
+                lookingOver.Visibility = Visibility.Visible;
+                var ended = await RenameNow();
+                running = false;
+                DialogButtons.EnablePrimary(message, true);
+                DialogButtons.EnableClose(message, true);
+                if (ended.Stopped is { } again)
+                {
+                    lookingOver = ShowThatNothingWasRenamed(message, again);
+                    // Greyed while it had the keyboard, it takes it back.
+                    if (DialogButtons.TemplatePart(message, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+                    return;
+                }
+                if (ended.Line is { } line) Say(line);
+                comesBack = !ended.Renamed;
+                message.Hide();
+            };
+            await ShowInTurn(message);
+            return comesBack;
+        }
+
+        // Each waits until the one before has given up the window's one place,
+        // so neither the message nor the word typed is lost.
+        Task<ContentDialogResult?> ShowInTurn(ContentDialog next) =>
+            DialogGate.ShowInTurnAsync(() => next, () => _window.IsClosed ? null : _window.Content?.XamlRoot, () => !_window.IsClosed);
+
+        while (true)
+        {
+            stopped = null;
+            await ShowInTurn(dialog);
+            // The same sheet again, so the word typed is still in it.
+            if (stopped is null || !await TheSheetComesBackAfter(stopped) || _window.IsClosed) return;
+        }
+    }
+
+    /// <summary>
+    /// A rename of the unit word that a full disk or a page in use stopped
+    /// (rulings 224.3 and 224.G5), in the message's own words.
+    /// </summary>
+    /// <returns>The line the message shows while Try Again renames, the Rename dialog's own; not shown yet.</returns>
+    private static TextBlock ShowThatNothingWasRenamed(ContentDialog dialog, FactsQuestion stopped)
+    {
+        var lookingOver = new TextBlock { Text = UnitWordRenameWording.LookingOver, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetAutomationId(lookingOver, "renameUnitWordStoppedLookingOver");
+        StackPanel body = FactsQuestionDialog.Body(stopped, "renameUnitWordStopped", reportsAProblem: true);
+        body.MinWidth = 420;   // as the others that offer Try Again
+        body.Children.Add(lookingOver);
+        dialog.Title = stopped.Title;
+        dialog.Content = body;
+        return lookingOver;
     }
 
     // ---- Renaming a folder ---------------------------------------------------
@@ -1296,6 +1386,8 @@ public sealed partial class CourseSettingsView : UserControl
 
     /// <summary>The Unit word's Rename… and the reason line beneath it while it waits (#899 Win-37, Round 23 number 4); null for a numbered course, whose Rename… never opens.</summary>
     private Button? _renameUnitWordButton;
+    /// <summary>From the press of Rename… until its dialogs are done; the interface thread's own.</summary>
+    private bool _renamingUnitWord;
     private TextBlock? _renameUnitWordWaits;
 
     private PublishingChoiceView? _publishingChoice;
@@ -1329,7 +1421,9 @@ public sealed partial class CourseSettingsView : UserControl
         var unitWord = new TextBlock { Text = Config.UnitWord, VerticalAlignment = VerticalAlignment.Center };
         var renameUnitWord = new Button { Content = UnitWordRenameWording.RenameButton, Margin = new Thickness(12, 0, 0, 0) };
         AutomationProperties.SetAutomationId(renameUnitWord, "renameUnitWordButton");
-        renameUnitWord.Click += (_, _) => _ = OpenRenameUnitWordDialog();
+        // Greyed by its own press, it keeps the keyboard, which its dialogs then give back to it.
+        renameUnitWord.AllowFocusWhenDisabled = true;
+        renameUnitWord.Click += (_, _) => _ = RenameTheUnitWord();
         var unitWordRow = new StackPanel { Orientation = Orientation.Horizontal };
         unitWordRow.Children.Add(unitWord);
         unitWordRow.Children.Add(renameUnitWord);

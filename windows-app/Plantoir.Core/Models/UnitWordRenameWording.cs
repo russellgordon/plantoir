@@ -1,3 +1,5 @@
+using Plantoir.Core.Assist;
+
 namespace Plantoir.Core.Models;
 
 /// <summary>
@@ -51,6 +53,25 @@ public static class UnitWordRenameWording
 
     public const string ProblemRecordNotWritten =
         "Nothing was renamed, because the working folder could not be written to. Check that it is available, then try again.";
+
+    // ---- Two refusals with a message of their own (rulings 224.3 and 224.G5)
+
+    /// <summary><c>problems.aFullDisk.title.windows</c>.</summary>
+    public const string DiskIsFullTitle = "Nothing was renamed, because your PC’s disk is full.";
+
+    /// <summary><c>problems.aFullDisk.sentence</c>.</summary>
+    public const string DiskIsFullSentence = "Make some room, then choose Try Again.";
+
+    /// <summary><c>problems.aPageInUse.title</c>; <paramref name="page"/> has no <c>.md</c>.</summary>
+    public static string PageInUseTitle(string page) => $"Nothing was renamed, because “{page}” is in use.";
+
+    public static FactsQuestion DiskIsFull => new(DiskIsFullTitle, DiskIsFullSentence, [], BackupStopped.TryAgainButton, BackupStopped.CancelButton);
+
+    /// <param name="program">The one program using the page; null when Windows does not name one, and then there is no row.</param>
+    public static FactsQuestion PageInUse(string page, string? program) =>
+        new(PageInUseTitle(page), BackupStopped.CloseThatFile,
+            program is null ? [] : [new FactsQuestionRow(BackupStopped.InUseBy, program)],
+            BackupStopped.TryAgainButton, BackupStopped.CancelButton);
 
     public static string ProblemBusy(string code) =>
         $"{code} is previewing or deploying right now. Stop that first, then rename.";

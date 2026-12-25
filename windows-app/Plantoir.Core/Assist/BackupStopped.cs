@@ -102,14 +102,17 @@ public sealed record BackupStopped(string Title, string Sentence, IReadOnlyList<
     /// </summary>
     private static (string Path, string? Program)? TheHeldFile(Course course, Exception error, IProgramUsingAFile programs)
     {
-        FileHeldOpenException? stoppedAt = error as FileHeldOpenException ?? error.InnerException as FileHeldOpenException;
-        if (stoppedAt is not null) return (stoppedAt.FilePath, programs.WhoHolds(stoppedAt.FilePath).Name);
+        if (FileThatWasHeld(error) is { } file) return (file, programs.WhoHolds(file).Name);
         if (error is not SharedMediaProblem { Case: SharedMediaProblemCase.MediaUnreadable, Named: { } insideMedia }) return null;
         string picture = Path.Combine(course.DirectoryPath, SharedMediaList.MediaFolderName,
                                       insideMedia.Replace('/', Path.DirectorySeparatorChar));
         FileHolders holders = programs.WhoHolds(picture);
         return holders.AnotherHolderFound || HeldFiles.IsHeld(picture) ? (picture, holders.Name) : null;
     }
+
+    /// <summary>The file the zip was reading when another program's hold stopped it, whole; null for any other failure.</summary>
+    internal static string? FileThatWasHeld(Exception error) =>
+        (error as FileHeldOpenException ?? error.InnerException as FileHeldOpenException)?.FilePath;
 
     /// <summary>Whether a teacher can see a file of the course: nothing in its path inside the course begins with a dot, and it is not marked hidden.</summary>
     internal static bool CanBeSeen(string courseFolder, string path)

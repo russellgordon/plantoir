@@ -344,7 +344,7 @@ public class QuestionDialogScanTests
         ["changeOnlyPartlyMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["anotherChangeIsStillBeingMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
         ["sectionNotRolledOver"] = "Roll Over's own dialog says it (AStepThatReportsAProblemHasNoSymbol)",
-        ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, in words alone",
+        ["unitWordNotRenamed"] = "Rename of the unit word says it in its own dialog, and a full disk or a page in use in a message of its own (AStepThatReportsAProblemHasNoSymbol)",
     };
 
     /// <summary>
@@ -397,6 +397,35 @@ public class QuestionDialogScanTests
     }
 
     /// <summary>
+    /// The word for a unit that a full disk or a page in use stopped (#1182):
+    /// the message, and the Rename dialog after Cancel, each wait their turn
+    /// for the window's one place, so neither is refused and lost; the dialog
+    /// is made once, before the loop, so the word typed is still in it; and a
+    /// refusal with only a line is said in it before it comes back.
+    /// Rename… is greyed from its press until all that is done, so a second
+    /// press never waits in the same line.
+    /// </summary>
+    [Fact]
+    public void TheRenameDialogAndItsMessageEachWaitTheirTurn()
+    {
+        string rename = Drawn("Views/CourseSettingsView.xaml.cs", "private async Task OpenRenameUnitWordDialog()").Replace("\r\n", "\n");
+        Assert.DoesNotContain(".ShowAsync(", rename);
+        Assert.Contains("DialogGate.ShowInTurnAsync(() => next, () => _window.IsClosed ? null : _window.Content?.XamlRoot, () => !_window.IsClosed);", rename);
+        Assert.Contains("await ShowInTurn(message);", rename);
+        string settings = AppSource("Views/CourseSettingsView.xaml.cs");
+        Assert.Contains("_renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord;", settings);
+        Assert.Single(Regex.Matches(settings, @"(?<!Task )OpenRenameUnitWordDialog\(\)"));
+        Assert.Matches(@"if \(_renamingUnitWord\) return;\s*_renamingUnitWord = true;\s*RefreshUnitWordButton\(\);\s*try \{ await OpenRenameUnitWordDialog\(\); \}\s*finally\s*\{\s*_renamingUnitWord = false;\s*RefreshUnitWordButton\(\);",
+                       Drawn("Views/CourseSettingsView.xaml.cs", "private async Task RenameTheUnitWord()"));
+        int loop = rename.IndexOf("        while (true)\n", StringComparison.Ordinal);
+        Assert.True(loop >= 0, "the Rename dialog does not come back");
+        Assert.Contains("var dialog = new ContentDialog", rename[..loop]);
+        Assert.DoesNotContain("new ContentDialog", rename[loop..]);
+        Assert.Contains("await ShowInTurn(dialog);", rename[loop..]);
+        Assert.Contains("if (ended.Line is { } line) Say(line);\n                comesBack = !ended.Renamed;\n                message.Hide();", rename);
+    }
+
+    /// <summary>
     /// After that message the import is there again as the teacher left it
     /// (ruling 223.18): the same sheet, made once before the loop, while what
     /// the disk holds is read again at each press, and a zip it came from is
@@ -442,6 +471,7 @@ public class QuestionDialogScanTests
     [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);")]
     [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatItIsLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     [InlineData("Views/ChangeLeftPartWayDialog.cs", "internal static StackPanel Body(", "dialog.Title = left.Title;")]
+    [InlineData("Views/CourseSettingsView.xaml.cs", "private static TextBlock ShowThatNothingWasRenamed(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
     public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
     {
@@ -464,7 +494,7 @@ public class QuestionDialogScanTests
         Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
         Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
         Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
-        Assert.Equal(5, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+        Assert.Equal(6, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
     }
 
     /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>
