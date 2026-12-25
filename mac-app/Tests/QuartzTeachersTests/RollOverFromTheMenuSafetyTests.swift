@@ -184,7 +184,6 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
             copies.append(copy)
             return copy
         }
-        made.runner.isTryingAgain = true
         let again: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
         )

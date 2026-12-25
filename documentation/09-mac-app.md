@@ -8877,10 +8877,11 @@ above, and
 - **No copy, no rollover** (the director's ruling on the review's I2): when
   that copy cannot be saved (a full disk, a folder that cannot be written),
   the rollover is REFUSED before the preview is stopped or a file is written,
-  with `startOfYearNeedsABackup`, the start of the year's sentence for the
-  same fact. The window's path says so in `detail` and goes on, as #457 set
-  it; the menu's errs toward refusing because it is the most consequential
-  item on the menu. Pinned by
+  with `BackupStopped`'s message (`course-management.json` →
+  `backups.stoppedByTheBackup`, rulings 222.2 and 223.1). An assistant's
+  rollover, and every other change that saves a backup first, stops the same
+  way since rulings 223.2 and 224.G4 ("No change without its backup", below).
+  Pinned by
   `RollOverFromTheMenuSafetyTests.testARolloverWithNoCopyIsRefusedBeforeAnythingChanges`.
 - **The undo entry holds only the half of each marker's move that left the
   marker's place** (`AssistToolRunner.onlyTheHalvesMovedAway`; the review's
@@ -18538,10 +18539,8 @@ its file carries `_shared-media`, and the name it is listed by is unchanged) and
 refuse if that fails; stop the preview if one is running and no other program
 holds the course (#156 — then the preview is left up and the result says it
 was not rebuilt); write, as one step on the Undo list; write the trail line; start the preview
-again. **Why the app refuses without a backup when the assistant's ordinary
-writes do not:** this is the largest single write the app makes, on one press,
-usually weeks before anyone looks at the site, and the backup is the way back
-once Edit > Undo is past it.
+again. It refuses without a backup as every change does ("No change without
+its backup", below): the backup is the way back once Edit > Undo is past it.
 
 **The undo** is Edit > Undo (Round 33 number 3, 2026-12-17): Go's write is one
 step on the working folder's Undo list, and the finished sheet says
@@ -20976,7 +20975,19 @@ shows `AssistWording.backingUpFirst` under the three dots
 off the main thread, an outside assistant's second write can arrive at the
 await, and without `backupsInFlight` one conversation made two zips of the
 same course. A copy that failed is never remembered, so the next write tries
-again and the write's sentence says nothing about a backup. The
+again.
+
+**No change without its backup** (#1068, rulings 223.2 and 224.G4). Publish
+Pages, Hide Pages, Publish Class for a Date, Re-date Classes, Roll Over, Make
+Room, Add Class, Duplicate and an assistant's curriculum mentions stop straight
+after the copy fails, before the preview is stopped or a page is touched
+(`AssistToolRunner.refusedWithoutABackup`, `BackupStopped`): the menu's sheet
+says it in the alert over the sheet with Cancel and Try Again, which makes the
+backup afresh; an assistant reads the same words. Until then they went ahead
+and said nothing. A copy made earlier in the same conversation still counts.
+Pinned by `NoChangeWithoutItsBackupTests`.
+
+The
 `back_up_course` tool makes a new copy each call, as it always did, with the
 same line. New trail event "assistant backed up a course": the file name, its
 MB and seconds (or the reason it failed), one line per real zip — the reused

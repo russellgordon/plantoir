@@ -1542,6 +1542,9 @@ final class AssistToolRunner {
         let backedUp: Bool = await backUpOnceForThisConversation(
             located.course, forSection: located.sectionNumber
         )
+        if !backedUp {
+            return refusedWithoutABackup(located.course, notDone: .nothingChanged)
+        }
         _ = await stopThePreviewBeforeWriting(
             for: located.course, sectionNumber: located.sectionNumber
         )
@@ -1678,9 +1681,7 @@ final class AssistToolRunner {
             said += " " + aboutTheLeftAlone
         }
         var detail: String = said
-        if backedUp {
-            detail += "\n\n" + AssistToolRunner.backedUpNote
-        }
+        detail += "\n\n" + AssistToolRunner.backedUpNote
         detail += "\n\n" + (await bringThePreviewUpToDate(
             for: located.course, sectionNumber: located.sectionNumber
         ))
@@ -2005,8 +2006,8 @@ final class AssistToolRunner {
     /// the window for up to two minutes after the teacher approved a change.
     /// A second call for the same course while the first copy is still being
     /// saved waits for that copy (`backupsInFlight`); a copy that failed is
-    /// not remembered, so the write says nothing about a backup and the next
-    /// one tries again.
+    /// not remembered, so the next change tries again. A change whose copy
+    /// failed is not made (`refusedWithoutABackup`).
     private func backUpOnceForThisConversation(
         _ course: Course,
         forSection sectionNumber: Int
@@ -2058,6 +2059,20 @@ final class AssistToolRunner {
         let savedURL: URL? = await saving.value
         backupsInFlight[code] = nil
         return savedURL != nil
+    }
+
+    /// A change that was not begun, because the backup saved first could not
+    /// be (rulings 223.1, 223.2 and 224.G4). Said straight after the backup
+    /// fails, before the preview is stopped or a page is touched: the menu's
+    /// sheet says it in an alert with Try Again, an assistant reads the same
+    /// words as sentences.
+    private func refusedWithoutABackup(_ course: Course, notDone: BackupStopped.NotDone) -> AssistToolOutcome {
+        let stopped: BackupStopped = BackupStopped(
+            course: course.displayCode, notDone: notDone, error: backupProblems[course.code]
+        )
+        return AssistToolOutcome(
+            summary: stopped.asSentences, detail: stopped.asSentences, shouldContinue: false, backupStopped: stopped
+        )
     }
 
     /// Makes a backup this conversation's way back for a course, if it has
@@ -2241,6 +2256,9 @@ final class AssistToolRunner {
         // conversation. The undo history covers the rest of it; the backup
         // outlives the conversation.
         let backedUp: Bool = await backUpOnceForThisConversation(course, forSection: sectionNumber)
+        if !backedUp {
+            return refusedWithoutABackup(course, notDone: .nothingChanged)
+        }
 
         // Stop → write → start, and the stop is HERE rather than beside the
         // start for a reason. A preview left serving while the pages beneath
@@ -2305,9 +2323,7 @@ final class AssistToolRunner {
         if !declinedNow.isEmpty {
             detail += "\n\n" + AssistPublishPlan.sayingPagesWithNoRoomForAKey(named: declinedNow)
         }
-        if backedUp {
-            detail += "\n\n" + AssistToolRunner.backedUpNote
-        }
+        detail += "\n\n" + AssistToolRunner.backedUpNote
 
         // Not when the change is the classes a teacher unticked at
         // Deploy (#475, #694): the deploy builds the site itself, straight after.
@@ -4639,6 +4655,9 @@ final class AssistToolRunner {
         let backedUp: Bool = await backUpOnceForThisConversation(
             request.located.course, forSection: request.located.sectionNumber
         )
+        if !backedUp {
+            return refusedWithoutABackup(request.located.course, notDone: .nothingCopied)
+        }
         // Held again to the plan after the copy (#351's plan/write gap): the
         // source's words are compared too, since they are what is copied.
         guard case .success(let again)? = duplicateAsked(arguments),
@@ -4880,9 +4899,7 @@ final class AssistToolRunner {
             // recorded no "before" for a page it created, was not quite true.
             detail += "\n\n" + AssistWording.aCreatedPageCanBeTakenBack
         }
-        if backedUp {
-            detail += "\n\n" + AssistToolRunner.backedUpNote
-        }
+        detail += "\n\n" + AssistToolRunner.backedUpNote
 
         return AssistToolOutcome.wrote(
             AssistWording.duplicated(page: request.sourceTitle, as: request.newTitle),
@@ -5233,7 +5250,12 @@ final class AssistToolRunner {
             request = made
         }
 
-        _ = await backUpOnceForThisConversation(request.located.course, forSection: request.located.sectionNumber)
+        let backedUp: Bool = await backUpOnceForThisConversation(
+            request.located.course, forSection: request.located.sectionNumber
+        )
+        if !backedUp {
+            return refusedWithoutABackup(request.located.course, notDone: .nothingCopied)
+        }
         // Held again to the plan after the copy (#351's plan/write gap): the
         // source's words, the page it becomes and the copy itself.
         guard case .success(let again)? = menuDuplicateAsked(arguments),
@@ -5643,20 +5665,6 @@ final class AssistToolRunner {
         )
     }
 
-    /// A rollover from the menu whose copy of the course could not be saved
-    /// first (the director's ruling on the implementation review's I2: the
-    /// most consequential item on the menu errs toward refusing). Nothing has
-    /// been written when this is said, and the sheet's alert says it with
-    /// Try Again (ruling 223.1).
-    private func menuRolloverRefusedWithoutACopy(_ course: Course) -> AssistToolOutcome {
-        let stopped: BackupStopped = BackupStopped(
-            course: course.displayCode, notDone: .nothingChanged, error: backupProblems[course.code]
-        )
-        return AssistToolOutcome(
-            summary: stopped.asSentences, detail: stopped.asSentences, shouldContinue: false, backupStopped: stopped
-        )
-    }
-
     /// The plan's line for a new website, after a re-date's card. The window
     /// shows it after its re-date too, with the same bytes as before it was
     /// named (what the model reads is unchanged); the menu also shows it
@@ -5685,7 +5693,7 @@ final class AssistToolRunner {
         // review's I2): refused before anything is written.
         let backedUp: Bool = await backUpOnceForThisConversation(located.course, forSection: located.sectionNumber)
         if !backedUp {
-            return menuRolloverRefusedWithoutACopy(located.course)
+            return refusedWithoutABackup(located.course, notDone: .nothingChanged)
         }
         // ONE step (#899 U3b): the record and the website, made together
         // or not at all, before anything is said or recorded.
@@ -5823,12 +5831,11 @@ final class AssistToolRunner {
             let backedUp: Bool = await backUpOnceForThisConversation(
                 asked.located.course, forSection: asked.located.sectionNumber
             )
-            // From the menu, a rollover with no copy saved first is refused
-            // here, before the preview is stopped or a page is touched (the
-            // director's ruling on the implementation review's I2). The
-            // window's path is unchanged: it says so in `detail` and goes on.
-            if !backedUp && surface == .menu && isARollover(arguments) {
-                return menuRolloverRefusedWithoutACopy(asked.located.course)
+            // Roll Over runs here too, and has its own ending.
+            if !backedUp {
+                return refusedWithoutABackup(
+                    asked.located.course, notDone: isARollover(arguments) ? .nothingChanged : .noDatesChanged
+                )
             }
             _ = await stopThePreviewBeforeWriting(
                 for: asked.located.course, sectionNumber: asked.located.sectionNumber
@@ -5992,9 +5999,7 @@ final class AssistToolRunner {
                 anyDeclined: !leftAlone.isEmpty
             )
             var detail: String = summary
-            if backedUp {
-                detail += "\n\n" + AssistToolRunner.backedUpNote
-            }
+            detail += "\n\n" + AssistToolRunner.backedUpNote
             detail += "\n\n" + (await bringThePreviewUpToDate(
                 for: asked.located.course, sectionNumber: asked.located.sectionNumber
             ))
@@ -7010,6 +7015,9 @@ final class AssistToolRunner {
             let backedUp: Bool = await backUpOnceForThisConversation(
                 asked.located.course, forSection: asked.located.sectionNumber
             )
+            if !backedUp {
+                return refusedWithoutABackup(asked.located.course, notDone: .nothingMoved)
+            }
             // Held again to the plan after the copy (#351's plan/write gap).
             guard case .planned(let again) = roomPlan(arguments),
                   again.plan.description == asked.plan.description else {
@@ -7057,9 +7065,7 @@ final class AssistToolRunner {
             if asked.plan.movesAnythingElse {
                 detail += "\n\n" + AssistWording.otherClassesMoved
             }
-            if backedUp {
-                detail += "\n\n" + AssistToolRunner.backedUpNote
-            }
+            detail += "\n\n" + AssistToolRunner.backedUpNote
             var said: String = AssistWording.madeRoom(
                 count: asked.count, at: asked.plan.positionTitle,
                 noun: asked.located.course.configuration.classNoun
@@ -7406,6 +7412,9 @@ final class AssistToolRunner {
             let backedUp: Bool = await backUpOnceForThisConversation(
                 asked.located.course, forSection: asked.located.sectionNumber
             )
+            if !backedUp {
+                return refusedWithoutABackup(asked.located.course, notDone: .noPagesCreated)
+            }
             // Held again to the plan after the copy (#351's plan/write gap) —
             // and a course removed meanwhile is not locatable, so its section
             // folder is never made again by the apply.
@@ -7484,9 +7493,7 @@ final class AssistToolRunner {
             detail += "\n\nThe preview was not rebuilt, because an unpublished page does not appear on the "
                     + "site. Publishing it when it is written rebuilds by itself."
             detail += "\n\n" + AssistWording.aCreatedPageCanBeTakenBack
-            if backedUp {
-                detail += "\n\n" + AssistToolRunner.backedUpNote
-            }
+            detail += "\n\n" + AssistToolRunner.backedUpNote
 
             var summary: String = AssistWording.addedTheNextPage(
                 noun: asked.located.course.configuration.classNoun
@@ -7620,6 +7627,9 @@ final class AssistToolRunner {
             let backedUp: Bool = await backUpOnceForThisConversation(
                 asked.located.course, forSection: asked.located.sectionNumber
             )
+            if !backedUp {
+                return refusedWithoutABackup(asked.located.course, notDone: .pageNotChanged)
+            }
             // Held again to the plan after the copy (#351's plan/write gap).
             guard case .success(let again) = mentionsPlan(arguments),
                   again.plan.describe() == asked.plan.describe() else {
@@ -7643,9 +7653,7 @@ final class AssistToolRunner {
                 + AssistCurriculumMentions.codeList(of: asked.plan.adding) + "."
             detail += "\n\nThey are wrapped in the curriculum markers, so a course installed without "
                     + "curriculum still builds. Look the page over in Plantoir."
-            if backedUp {
-                detail += "\n\n" + AssistToolRunner.backedUpNote
-            }
+            detail += "\n\n" + AssistToolRunner.backedUpNote
             detail += "\n\nThis changed the teacher's files. It did not put anything in front of students — "
                     + "deploying does that, and only when they ask."
 

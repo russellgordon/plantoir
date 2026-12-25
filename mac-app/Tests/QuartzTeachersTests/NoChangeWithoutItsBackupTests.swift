@@ -220,4 +220,24 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
         XCTAssertNil(second.backupStopped, second.summary)
         XCTAssertNotEqual(DuplicateAsNextClassTests.everyPage(in: made.course), before, second.summary)
     }
+
+    /// A class added at once has no plan to go back to, so its Try Again adds
+    /// it; with a plan, the plan is worked out again first.
+    func testTryAgainAddsAClassThatHadNoPlan() throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .addClass, course: made.course, sectionNumber: 1, title: "Add Class", item: .addClass
+        )
+        model.pendingCall = SectionVerbs.addNextClass(course: "ICS3U", section: 1)
+        model.stage = .working
+        let stopped: BackupStopped = BackupStopped(course: "ICS3U", notDone: .noPagesCreated, error: nil)
+        model.show(finished: AssistToolOutcome(
+            summary: stopped.asSentences, detail: stopped.asSentences, shouldContinue: false, backupStopped: stopped
+        ))
+        XCTAssertEqual(model.stoppedChange, StoppedChange(stopped))
+        XCTAssertEqual(model.stage, .choosing, "the choice is not behind the alert")
+        XCTAssertTrue(model.hasNoPlanToTryAgain)
+        model.planningCall = SectionVerbs.reDateClasses(course: "ICS3U", section: 1, planning: true)
+        XCTAssertFalse(model.hasNoPlanToTryAgain)
+    }
 }

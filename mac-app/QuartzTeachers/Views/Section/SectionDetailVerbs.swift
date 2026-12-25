@@ -489,13 +489,14 @@ extension SectionDetailView {
     /// Try Again on a rollover a held record stopped (#958): the same
     /// answers, planned again first. A plan the teacher has read is carried
     /// out; one that differs is shown, since the pages changed meanwhile.
-    /// A page that could not be saved is tried again the same way (#1068);
+    /// A page that could not be saved is tried again the same way (#1068),
+    /// and so is a backup that could not be, which is then made afresh;
     /// a class added at once was shown no plan, so it is simply added.
     func tryAgain(_ model: SectionVerbSheetModel) {
         let theSaveStopped: Bool = model.saveStopped != nil
         model.letGoOfTheStop()
-        if theSaveStopped && model.planningCall == nil {
-            goAhead(model, isTryingAgain: true)
+        if model.hasNoPlanToTryAgain {
+            goAhead(model, isTryingAgain: theSaveStopped)
             return
         }
         guard let verbs = workspace.sectionVerbs(), let planCall = model.planningCall else {

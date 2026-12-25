@@ -230,7 +230,8 @@ final class SectionVerbSheetModel: Identifiable {
     /// The last stop of either kind, for that alert.
     var stoppedChange: StoppedChange?
 
-    /// The plan twin of `pendingCall`, kept for Try Again.
+    /// The plan twin of `pendingCall`, kept for Try Again. None for a class
+    /// added at once.
     var planningCall: AssistToolCall?
 
     /// Whether the plan's checkbox is ticked (#622; a checkbox since #654):
