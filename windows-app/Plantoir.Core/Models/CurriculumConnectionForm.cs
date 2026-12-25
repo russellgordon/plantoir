@@ -34,6 +34,17 @@ public static class CurriculumConnectionForms
     /// <summary>The line that opens a connection folded into a box.</summary>
     public const string BoxTitle = "> [!INFO]- Curriculum connection";
 
+    /// <summary>What stands before the words of a connection's heading.</summary>
+    private const string HeadingOpening = "## ";
+
+    /// <summary>What stands before the words of a box Plantoir writes.</summary>
+    private const string BoxOpening = "> [!INFO]- ";
+
+    /// <summary>The words that name a connection, singular or with an s (<c>printablePages.curriculumConnection.headingWords</c>).</summary>
+    private const string Words = "curriculum connection";
+
+    private static readonly Regex HyphensAndUnderscores = new("[-_]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     /// <summary>The form <c>curriculum_connections</c> names: absent (""), or a value this app does not know, is listed in full.</summary>
     internal static CurriculumConnectionForm Named(string stored) =>
         stored == "folded" ? CurriculumConnectionForm.Folded : CurriculumConnectionForm.Listed;
@@ -99,14 +110,27 @@ public static class CurriculumConnectionForms
     /// <see cref="FoldingMarkedConnections"/>: a teacher's page usually has no
     /// markers, and nothing in it may be lost, so folding a page and listing
     /// it in full again gives back the same bytes. A page already in the form
-    /// comes back as it is.
+    /// comes back as it is. The teacher's own words in a heading or on a box
+    /// are kept, and his own words under a box are kept out of the connection
+    /// by an end mark (rulings 234.3 and 234.4).
     /// </summary>
     public static string AppliedToATeachersPage(this CurriculumConnectionForm form, string text)
     {
-        string opening = form == CurriculumConnectionForm.Folded ? Heading : BoxTitle;
-        if (!text.Contains(opening, StringComparison.Ordinal)) return text;
         var page = new PageLines(text);
         return form == CurriculumConnectionForm.Folded ? InABox(page) : InFull(page);
+    }
+
+    /// <summary>
+    /// The handout's own test of a heading's words, or a box's (the site's
+    /// <c>isCurriculumHeading</c>): any capitals, an s, hyphens or underscores
+    /// for spaces, a closing colon or full stop.
+    /// </summary>
+    internal static bool NamesAConnection(string words)
+    {
+        string spaced = HyphensAndUnderscores.Replace(words.ToLowerInvariant(), " ");
+        string plain = string.Join(' ', spaced.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        string title = plain.TrimEnd(':', '.').Trim();
+        return title == Words || title == Words + "s";
     }
 
     private static string InABox(PageLines page)
@@ -125,8 +149,9 @@ public static class CurriculumConnectionForms
             string carriageReturn = line.EndsWith('\r') ? "\r" : "";
             // Without a line between them, the box would join the quote above it.
             if (StandsUnderAQuote(result, result.Count)) result.Add(" " + carriageReturn);
-            result.Add(BoxTitle + line[Heading.Length..]);
+            result.Add(BoxOpening + line[HeadingOpening.Length..]);
             int end = page.EndOfSection(index);
+            int after = page.HoldsTheMark(index, end) ? end + 1 : end;
             index++;
             // Without a line under it, the site reads the first expectation as part of the title.
             if (index < end && !IsEmpty(page.Lines[index])) result.Add("> " + carriageReturn);
@@ -135,6 +160,7 @@ public static class CurriculumConnectionForms
                 string held = page.Lines[index];
                 result.Add((WithoutLineEnd(held).Length == 0 ? ">" : "> ") + held);
             }
+            index = after;
         }
         return string.Join("\n", result);
     }
@@ -146,7 +172,7 @@ public static class CurriculumConnectionForms
         while (index < page.Lines.Length)
         {
             string line = page.Lines[index];
-            if (!page.IsBox(index))
+            if (page.OpeningOfBox(index) is not { } opening)
             {
                 result.Add(line);
                 index++;
@@ -155,7 +181,7 @@ public static class CurriculumConnectionForms
             // The two lines folding puts in, each known by its one space.
             if (index > 0 && WithoutLineEnd(page.Lines[index - 1]) == " " && StandsUnderAQuote(page.Lines, index))
                 result.RemoveAt(result.Count - 1);
-            result.Add(Heading + line[BoxTitle.Length..]);
+            result.Add(HeadingOpening + line[opening.Length..]);
             int end = page.EndOfBox(index);
             index++;
             if (index < end && WithoutLineEnd(page.Lines[index]) == "> ") index++;
@@ -164,6 +190,7 @@ public static class CurriculumConnectionForms
                 string held = page.Lines[index];
                 result.Add(held.StartsWith("> ", StringComparison.Ordinal) ? held[2..] : held[1..]);
             }
+            if (page.NeedsTheMark(end)) result.Add(FolderScaffold.CurriculumBlockEnd + (line.EndsWith('\r') ? "\r" : ""));
         }
         return string.Join("\n", result);
     }
@@ -186,6 +213,12 @@ public static class CurriculumConnectionForms
         /// <summary>A heading of the connection's own level or a higher one: a smaller one ends nothing.</summary>
         private static readonly Regex HeadingThatEndsIt = new(@"^ {0,3}#{1,2}(?:[ \t\r]|\z)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+        /// <summary>What opens a box: a teacher's may be in any capitals, and may start open.</summary>
+        private static readonly Regex AnyBoxOpening =
+            new(@"^> \[!info\][-+]? ", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private readonly int[] _start;
+        private readonly List<(int Start, int End)> _comments;
         private readonly bool[] _isInCode;
         private readonly bool[] _isInCodeOrAComment;
 
@@ -194,6 +227,8 @@ public static class CurriculumConnectionForms
         internal PageLines(string text)
         {
             Lines = text.Split('\n');
+            _start = new int[Lines.Length];
+            _comments = MarkdownCode.CommentRanges(text);
             _isInCode = new bool[Lines.Length];
             _isInCodeOrAComment = new bool[Lines.Length];
             List<(int Start, int End)> code = MarkdownCode.CodeRanges(text);
@@ -201,21 +236,73 @@ public static class CurriculumConnectionForms
             int start = 0;
             for (int index = 0; index < Lines.Length; index++)
             {
+                _start[index] = start;
                 _isInCode[index] = MarkdownCode.IsIn(code, start);
                 _isInCodeOrAComment[index] = MarkdownCode.IsIn(codeAndComments, start);
                 start += Lines[index].Length + 1;
             }
         }
 
-        internal bool IsHeading(int index) => OpensWith(Heading, index);
+        internal bool IsHeading(int index) =>
+            Lines[index].StartsWith(HeadingOpening, StringComparison.Ordinal) && !_isInCodeOrAComment[index]
+            && NamesAConnection(Lines[index][HeadingOpening.Length..]);
 
-        internal bool IsBox(int index) => OpensWith(BoxTitle, index);
+        /// <summary>What stands before the words of the box whose title is this line; null when it is not a connection's box.</summary>
+        internal string? OpeningOfBox(int index)
+        {
+            Match opening = AnyBoxOpening.Match(Lines[index]);
+            return opening.Success && !_isInCodeOrAComment[index] && NamesAConnection(Lines[index][opening.Length..]) ? opening.Value : null;
+        }
 
-        /// <summary>The line is <paramref name="opening"/>, whatever spaces and carriage return end it.</summary>
-        private bool OpensWith(string opening, int index) =>
-            Lines[index].StartsWith(opening, StringComparison.Ordinal) && IsEmpty(Lines[index][opening.Length..]) && !_isInCodeOrAComment[index];
+        /// <summary>The line is <paramref name="marker"/>. A marker is itself a comment, so only code hides it.</summary>
+        private bool IsMarker(int index, string marker) => Lines[index].Trim() == marker && !_isInCode[index];
 
-        /// <summary>Just past the last line under the heading at <paramref name="index"/> that is not empty.</summary>
+        /// <summary>Whether the website shows anything of the line, code included: all but spaces and comments.</summary>
+        private bool IsShown(int index)
+        {
+            string line = Lines[index];
+            for (int place = 0; place < line.Length; place++)
+                if (!char.IsWhiteSpace(line[place]) && !MarkdownCode.IsIn(_comments, _start[index] + place)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Whether a connection that ends just before <paramref name="index"/>
+        /// needs its end marked (<c>rewrite.theMark</c>): an empty line, then
+        /// something the website shows, and no end marker that ends that.
+        /// </summary>
+        internal bool NeedsTheMark(int index)
+        {
+            if (index >= Lines.Length || !IsEmpty(Lines[index])) return false;
+            bool isShown = false;
+            for (; index < Lines.Length && !EndsAConnection(index); index++) isShown = isShown || IsShown(index);
+            return isShown && !(index < Lines.Length && IsMarker(index, FolderScaffold.CurriculumBlockEnd));
+        }
+
+        /// <summary>
+        /// Whether the line at <paramref name="end"/>, just past the connection
+        /// under <paramref name="heading"/>, is the mark listing in full puts
+        /// there: ended as the heading is, closing no start marker, and one it
+        /// would put there again.
+        /// </summary>
+        internal bool HoldsTheMark(int heading, int end) =>
+            end < Lines.Length
+            && Lines[end] == FolderScaffold.CurriculumBlockEnd + (Lines[heading].EndsWith('\r') ? "\r" : "")
+            && IsMarker(end, FolderScaffold.CurriculumBlockEnd)
+            && !IsUnderAnOpenStartMarker(heading)
+            && NeedsTheMark(end + 1);
+
+        private bool IsUnderAnOpenStartMarker(int index)
+        {
+            for (int above = index - 1; above >= 0; above--)
+            {
+                if (IsMarker(above, FolderScaffold.CurriculumBlockEnd)) return false;
+                if (IsMarker(above, FolderScaffold.CurriculumBlockStart)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Just past the last line under the heading at <paramref name="index"/> that is not empty. A smaller heading does not end it (ruling 234.5).</summary>
         internal int EndOfSection(int index)
         {
             int end = index + 1;
@@ -226,9 +313,8 @@ public static class CurriculumConnectionForms
 
         private bool EndsAConnection(int index)
         {
-            // A marker is itself a comment, so only code hides it.
             if (Lines[index].Trim() is FolderScaffold.CurriculumBlockStart or FolderScaffold.CurriculumBlockEnd) return !_isInCode[index];
-            return (HeadingThatEndsIt.IsMatch(Lines[index]) && !_isInCodeOrAComment[index]) || IsBox(index);
+            return (HeadingThatEndsIt.IsMatch(Lines[index]) && !_isInCodeOrAComment[index]) || OpeningOfBox(index) is not null;
         }
 
         /// <summary>Just past the last line of the box at <paramref name="index"/>.</summary>

@@ -229,9 +229,36 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     public void EveryRewriteCaseBothWaysAndTwiceOver()
     {
         var cases = Forms["rewrite"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 28, $"rewrite.cases has shrunk to {cases.Count} cases");
+        Assert.True(cases.Count >= 46, $"rewrite.cases has shrunk to {cases.Count} cases");
         foreach (JsonNode? one in cases)
             AssertBothWays(one!["name"]!.ToString(), one["listed"]!.ToString(), one["folded"]!.ToString());
+    }
+
+    /// <summary>
+    /// What names a connection is the handout's own test of the words: every
+    /// row of <c>printablePages.curriculumConnection</c>, headings and titles
+    /// of boxes, and each of <c>headingWords</c> as it is and with an s.
+    /// </summary>
+    [Fact]
+    public void TheWordsThatNameAConnectionAreTheHandouts()
+    {
+        JsonNode words = ContractLoader.LoadJson("shared-rules.json")["printablePages"]!["curriculumConnection"]!;
+        foreach (JsonNode? word in words["headingWords"]!.AsArray())
+        {
+            Assert.True(CurriculumConnectionForms.NamesAConnection(word!.ToString()), word.ToString());
+            Assert.True(CurriculumConnectionForms.NamesAConnection(word + "s"), word + "s");
+        }
+        int run = 0;
+        foreach (var (list, key) in new[] { ("headings", "heading"), ("callouts", "title") })
+        {
+            foreach (JsonNode? one in words[list]!.AsArray())
+            {
+                string text = one![key]!.ToString();
+                Assert.True(one["curriculum"]!.GetValue<bool>() == CurriculumConnectionForms.NamesAConnection(text), text);
+                run++;
+            }
+        }
+        Assert.True(run >= 13, $"only {run} rows were run");
     }
 
     /// <summary>Every page of <c>mapCases</c> as a teacher's own, but the one shown as code, which is an example and is left alone.</summary>
@@ -270,7 +297,7 @@ public sealed class CurriculumConnectionFormTests : IDisposable
     public void EveryOneWayCase()
     {
         var cases = Forms["rewrite"]!["oneWayCases"]!.AsArray();
-        Assert.True(cases.Count >= 4, $"rewrite.oneWayCases has shrunk to {cases.Count} cases");
+        Assert.True(cases.Count >= 10, $"rewrite.oneWayCases has shrunk to {cases.Count} cases");
         foreach (JsonNode? one in cases)
         {
             string name = one!["name"]!.ToString(), after = one["after"]!.ToString();
@@ -278,5 +305,24 @@ public sealed class CurriculumConnectionFormTests : IDisposable
             AssertRewritten(name, after, Page(chosen, one["text"]!.ToString()));
             AssertRewritten(name + ", twice", after, Page(chosen, after));
         }
+    }
+
+    /// <summary>
+    /// Where the end is marked and where it is not (<c>rewrite.theMark</c>),
+    /// as the rule written out in Python gives each: code is something the
+    /// website shows; words with no empty line above them are read as part of
+    /// the box; an end marker with nothing under it is the teacher's own; and
+    /// one that is there already ends his words too.
+    /// </summary>
+    [Fact]
+    public void TheEndIsMarkedOnlyWhereTheRuleSays()
+    {
+        const string box = "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", heading = "## Curriculum connection\n\n![[A1.1]]\n";
+        const string end = FolderScaffold.CurriculumBlockEnd + "\n", code = "\n```\nprint(1)\n```\n";
+        AssertBothWays("code under a box", heading + end + code, box + code);
+        AssertRewritten("words straight under a box", heading + "Words.\n", Page(CurriculumConnectionForm.Listed, box + "Words.\n"));
+        AssertRewritten("an end marker with nothing under it", box + end, Page(CurriculumConnectionForm.Folded, heading + end));
+        AssertRewritten("words with an end marker under them", heading + "\nWords.\n" + end,
+            Page(CurriculumConnectionForm.Listed, box + "\nWords.\n" + end));
     }
 }
