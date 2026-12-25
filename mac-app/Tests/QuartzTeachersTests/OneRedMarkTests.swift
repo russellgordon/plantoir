@@ -141,19 +141,18 @@ final class OneRedMarkTests: XCTestCase {
     }
 
     /// The tick and the cross are plain and of one weight, bold (ruling
-    /// 225.G3), and the tick keeps the green of finished. A place still
-    /// waiting keeps its thin circle.
+    /// 225.G3), and one colour, that of ordinary words: no green. A place
+    /// still waiting keeps its thin circle.
     func testTheTickAndTheCrossAreDrawnInOneWeight() throws {
         let worked: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("netlify", succeeded: true)
         let failed: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("netlify", succeeded: false)
         var waiting: MultiDestinationDeployRunner.Leg = OneRedMarkTests.leg("netlify", succeeded: false)
         waiting.isFinished = false
-        let green: AnyShapeStyle = AnyShapeStyle(StatusColour.finished.style)
         let ordinary: AnyShapeStyle = AnyShapeStyle(Color.primary)
         let quiet: AnyShapeStyle = AnyShapeStyle(Color.secondary)
 
         let tick: Data = try drawing(of: DeployDestinationChecklist(legs: [worked]))
-        XCTAssertEqual(tick, try drawing(of: OneRedMarkTests.row("checkmark", .bold, green)), "the tick")
+        XCTAssertEqual(tick, try drawing(of: OneRedMarkTests.row("checkmark", .bold, ordinary)), "the tick")
         let cross: Data = try drawing(of: DeployDestinationChecklist(legs: [failed]))
         XCTAssertEqual(cross, try drawing(of: OneRedMarkTests.row("xmark", .bold, ordinary)), "the cross")
         let circle: Data = try drawing(of: DeployDestinationChecklist(legs: [waiting]))
@@ -162,7 +161,7 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertNotEqual(cross, try drawing(of: OneRedMarkTests.row("xmark", .regular, ordinary)), "the drawing shows a weight")
     }
 
-    /// One row of the list of places, as the ruling draws it.
+    /// One row of the list of places, as it should be drawn.
     static func row(_ symbolName: String, _ weight: Font.Weight, _ colour: AnyShapeStyle) -> some View {
         return HStack(spacing: 4) {
             Image(systemName: symbolName)
