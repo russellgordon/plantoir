@@ -52,10 +52,18 @@ final class CourseRenamerTests: XCTestCase {
 
     // MARK: - A course that could not be renamed, by its own name
 
-    /// Ruling 222.13: every code of the contract's club table has its title,
-    /// letter for letter. MUST FAIL with a club told "course" (CODING), or a
-    /// course told "club" (MTEL-12, whose fourth character is no digit).
-    func testAClubThatCouldNotBeRenamedIsCalledAClub() throws {
+    /// Ruling 225.9: every code of the contract's club table, a course's or a
+    /// club's, is named in the contract's one title. MUST FAIL with either
+    /// told what it is ("Could not rename club") in place of its name.
+    func testACourseAndAClubThatCouldNotBeRenamedAreNamed() throws {
+        var says: String?
+        for row in try AlertLookTests.rows() {
+            if row.id == "couldNotRename" {
+                says = row.says
+            }
+        }
+        let title: String = try XCTUnwrap(says)
+        XCTAssertEqual(title, "{course} could not be renamed.")
         let table: [String: Any] = try WorkLeaseLivenessTests.contract(
             "course-management.json", ["courseCode", "clubDetection"]
         )
@@ -63,23 +71,20 @@ final class CourseRenamerTests: XCTestCase {
         XCTAssertGreaterThan(cases.count, 8)
         for row in cases {
             let code: String = try XCTUnwrap(row["code"] as? String)
-            let isAClub: Bool = try XCTUnwrap(row["expectClub"] as? Bool)
             XCTAssertEqual(
-                CourseRenamer.couldNotRenameTitle(forCode: code),
-                isAClub ? "Could not rename club" : "Could not rename course",
-                code
+                CourseRenamer.couldNotRenameTitle(course: code),
+                title.replacingOccurrences(of: "{course}", with: code)
             )
         }
     }
 
     /// The title is for what was being renamed, though another row is
-    /// selected by the time it is refused, and whatever word the club uses
-    /// for its meetings. MUST FAIL with the title read from the selection,
-    /// or chosen by the word.
+    /// selected by the time it is refused, and by the code it still has.
+    /// MUST FAIL with the title read from the selection, or with the code
+    /// that was typed.
     func testTheTitleIsForTheOneBeingRenamedNotTheOneSelected() async throws {
         let club: Course = try makeCourse(code: "CODING")
         let course: Course = try makeCourse(code: "ICS3U")
-        XCTAssertEqual(club.configuration.classNoun, .class, "this club calls its meetings classes")
         try FileManager.default.createDirectory(
             at: coursesURL.appendingPathComponent("TAKEN"), withIntermediateDirectories: true
         )
@@ -89,13 +94,13 @@ final class CourseRenamerTests: XCTestCase {
         // The rename itself fails.
         workspace.selection = SidebarSelection.course("ICS3U")
         await workspace.rename(club, to: "TAKEN")?.value
-        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename club")
+        XCTAssertEqual(workspace.renameProblem?.title, "CODING could not be renamed.")
         XCTAssertEqual(
             workspace.renameProblem?.message, "There is already something called TAKEN in this working folder."
         )
         workspace.selection = SidebarSelection.course("CODING")
         await workspace.rename(course, to: "TAKEN")?.value
-        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename course")
+        XCTAssertEqual(workspace.renameProblem?.title, "ICS3U could not be renamed.")
 
         // Refused before it starts: its unit word is being renamed, then it
         // is previewing.
@@ -105,7 +110,7 @@ final class CourseRenamerTests: XCTestCase {
             CourseActivity.beginUnitWordRename(folderPath: folderPath, courseCode: "CODING")
         )
         XCTAssertNil(workspace.rename(club, to: "ROBOTICS"))
-        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename club")
+        XCTAssertEqual(workspace.renameProblem?.title, "CODING could not be renamed.")
         CourseActivity.endUnitWordRename(claim)
 
         workspace.renameProblem = nil
@@ -113,7 +118,7 @@ final class CourseRenamerTests: XCTestCase {
         defer { PreviewLeases.reset() }
         _ = try PreviewLeases.lease(folderPath: folderPath, courseCode: "CODING", sectionNumber: 1)
         XCTAssertNil(workspace.rename(club, to: "ROBOTICS"))
-        XCTAssertEqual(workspace.renameProblem?.title, "Could not rename club")
+        XCTAssertEqual(workspace.renameProblem?.title, "CODING could not be renamed.")
         XCTAssertEqual(
             workspace.renameProblem?.message,
             "CODING is previewing or deploying right now. Stop that first, then rename."

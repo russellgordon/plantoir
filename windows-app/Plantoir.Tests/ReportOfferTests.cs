@@ -53,35 +53,31 @@ public sealed class ReportOfferTests : IDisposable
     public void TheTwoSharedTitlesAreTheContracts()
     {
         var says = new Dictionary<string, string>();
-        var saysForAClub = new Dictionary<string, string>();
         foreach (JsonNode? row in ContractLoader.LoadJson("shared-rules.json")["problemMessages"]!["messages"]!.AsArray())
         {
             says[row!["id"]!.ToString()] = row["says"]!.ToString();
-            if (row["saysForAClub"] is { } club) saysForAClub[row["id"]!.ToString()] = club.ToString();
         }
         Assert.Equal(says["nothingToReportYet"], ReportOffer.NothingToReportYetTitle);
         Assert.Equal(says["reportCouldNotBeSaved"], ReportOffer.CouldNotBeSavedTitle);
-        Assert.Equal(says["couldNotRename"], Plantoir.Core.Models.CourseRenamer.CouldNotRenameTitle);
-        Assert.Equal(new Dictionary<string, string> { ["couldNotRename"] = Plantoir.Core.Models.CourseRenamer.CouldNotRenameClubTitle }, saysForAClub);
+        Assert.Equal(says["couldNotRename"], Plantoir.Core.Models.CourseRenamer.CouldNotRenameTitle("{course}"));
         Assert.Contains("Title = ReportOffer.NothingToReportYetTitle,", File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs")));
-        Assert.Contains("ShowError(CourseRenamer.CouldNotRenameTitleFor(course.Code, CourseNameCatalogs.Shared), ex.Message, waitForTheSlot: true)", File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));
+        Assert.Contains("ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), ex.Message, waitForTheSlot: true)", File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));
     }
 
     /// <summary>
-    /// Ruling 222.13: every code of the contract's club table has its title,
-    /// letter for letter. MUST FAIL with a club told "course" (CODING), or a
-    /// course told "club" (MTEL-12, whose fourth character is no digit).
+    /// Ruling 225.9: every code of the contract's club table, a course's or a
+    /// club's, is named in the one title. MUST FAIL with either told what it
+    /// is ("Could not rename club") in place of its name.
     /// </summary>
     [Fact]
-    public void AClubThatCouldNotBeRenamedIsCalledAClub()
+    public void ACourseAndAClubThatCouldNotBeRenamedAreNamed()
     {
         JsonArray cases = ContractLoader.LoadJson("course-management.json")["courseCode"]!["clubDetection"]!["cases"]!.AsArray();
         Assert.True(cases.Count > 8);
         foreach (JsonNode? row in cases)
         {
-            Assert.Equal(
-                row!["expectClub"]!.GetValue<bool>() ? "Could not rename club" : "Could not rename course",
-                Plantoir.Core.Models.CourseRenamer.CouldNotRenameTitleFor(row["code"]!.ToString(), Plantoir.Core.Catalogs.CourseNameCatalog.Shared));
+            string code = row!["code"]!.ToString();
+            Assert.Equal(code + " could not be renamed.", Plantoir.Core.Models.CourseRenamer.CouldNotRenameTitle(code));
         }
     }
 
