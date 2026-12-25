@@ -170,6 +170,9 @@ extension SectionDetailView {
                 item: item
             )
             model.classRows = SectionVerbSheetModel.classRows(course: course, sectionNumber: sectionNumber)
+            if model.classRows.isEmpty && workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+                return
+            }
             model.chosenClass = model.classRows.first?.title ?? ""
             verbSheet = model
         case .addClass:
@@ -226,6 +229,10 @@ extension SectionDetailView {
     func askForDatesFirst(before item: SubjectMenuRules.Item) -> Bool {
         if !SectionVerbs.hasNoTimetable(forSection: sectionNumber, in: course) {
             return false
+        }
+        // No dates on file, in a folder that has just gone.
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { performVerb(item) }) {
+            return true
         }
         let noun: ClassNoun = course.configuration.classNoun
         let model: SectionVerbSheetModel = SectionVerbSheetModel(

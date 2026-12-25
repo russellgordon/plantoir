@@ -106,7 +106,7 @@
       },
       {
         "event": "working folder not reopened",
-        "carries": "the reason (gone, inTrash, driveNotConnected, unreadable, privacyDenied, outsideHome, coursesOutsideHome — reopeningTheLastWorkingFolder.wording's keys), which folder it was (the window's own, the last working folder, or — since #457, on the mac — 'a folder chosen from Open Recent', which cannot be opened for one of the first five reasons; one out of the builder's reach is refused as a chosen folder is) and the remembered path (redacted)",
+        "carries": "the reason (gone, inTrash, driveNotConnected, unreadable, privacyDenied, outsideHome, coursesOutsideHome — reopeningTheLastWorkingFolder.wording's keys), which folder it was (the window's own, the last working folder, or — since #457, on the mac — 'a folder chosen from Open Recent', which cannot be opened for one of the first five reasons; one out of the builder's reach is refused as a chosen folder is; or, since #1068, 'a command that needs it', gone or driveNotConnected only: aCommandWhileTheFolderIsAway) and the remembered path (redacted)",
         "why": "\"Plantoir forgot my folder\" is the report #311 exists to prevent; when it happens anyway, the reason and the path are what can no longer be looked for afterwards — the drive gets plugged back in, the Trash emptied, the permission granted."
       },
       {

@@ -694,7 +694,7 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             // and Reload.
             ("Views/Planning/PlanningTabView.swift", ".disabled(workspace.folderIsAway)", 4),
             ("Views/Planning/PlanningTabView.swift", ".disabled(browserAnswer.page == nil || workspace.folderIsAway)", 1),
-            ("Views/Planning/PlanningTabView.swift", "folderIsAway: workspace.folderIsAway)", 1),
+            ("Views/Planning/PlanningTabView.swift", "folderIsAway: workspace.folderIsAway,", 1),
             ("Views/Planning/PlanShareBar.swift", "return folderIsAway || planRunner.runner.isRunning", 1),
         ]
         for (file, text, times) in expected {

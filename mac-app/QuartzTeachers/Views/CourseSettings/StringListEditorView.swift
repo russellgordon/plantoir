@@ -371,7 +371,9 @@ struct StringListEditorView: View {
                 return
             }
             if let item = ListTableMetrics.name(ofRowWithID: rowIDs.first, in: rows) {
-                beginRename(of: item)
+                whenTheFolderIsThere {
+                    beginRename(of: item)
+                }
             }
         }
         .onDeleteCommand {
