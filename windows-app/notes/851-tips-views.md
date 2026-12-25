@@ -2,7 +2,7 @@
 
 Rulings 233.1 to 233.5, page eighteen questions 1 to 5, choice a. The logic: `851-tips-logic.md`.
 
-- `App.Tips`: one `TipsModel` for the run, made at launch after the first release is settled. Held under `--state-dir` or `--stage-scene`, unless `--ui-test-show-tips` (the Mac's name) is given.
+- `App.Tips`: one `TipsModel` for the run, made when the first window asks, after the launch has settled the first release. Held under `--state-dir` or `--stage-scene`, unless `--ui-test-show-tips` (the Mac's name) is given.
 - `Views/WindowTips.cs`, one a window: draws what `TipsModel.ShowingIn` answers as TeachingTips, and asks for a tip only in front with no dialog up. `Views/TipPlace.cs`: a control, whether it stands, whether it is ready. `MainWindow.Tips.cs`: every place.
 - A tip stays when its control is greyed or its tab chosen. It goes when the control leaves the screen: another page, a collapsed tab, a closed window; for Revise With, no section selected.
 - `Views/GeneralSettingsPane.cs`: first in Settings, the switch alone. Settings opened for the first time opens there, as on the Mac.

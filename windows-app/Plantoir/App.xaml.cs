@@ -17,8 +17,14 @@ public partial class App : Application
     public static AppSettings Settings { get; private set; } = null!;
     private static readonly List<MainWindow> _windows = new();
 
-    /// <summary>Tips (#851): one for the run, over <see cref="Settings"/>, made at launch before any window.</summary>
-    public static Plantoir.Core.Models.TipsModel Tips { get; private set; } = null!;
+    /// <summary>Tips (#851): one for the run, over <see cref="Settings"/>. The first window asks first, once the launch has settled the teacher's first release.</summary>
+    public static Plantoir.Core.Models.TipsModel Tips => s_tips.Value;
+
+    private static readonly Lazy<Plantoir.Core.Models.TipsModel> s_tips = new(() => new Plantoir.Core.Models.TipsModel(
+        () => Settings,
+        Plantoir.Core.Assist.AppUpdates.Spell((System.Reflection.Assembly.GetEntryAssembly() ?? typeof(App).Assembly).GetName().Version ?? new Version(0, 0)),
+        Plantoir.Core.Models.TipRules.IsHeld(AppDataRoot.IsRedirected, Environment.GetCommandLineArgs().Contains("--stage-scene"), Environment.GetCommandLineArgs()),
+        () => DateTime.UtcNow));
 
     /// <summary>
     /// The update engine (#337), or null in a development build (no feed at
@@ -254,13 +260,6 @@ public partial class App : Application
             Settings.NoteThisLaunch(running);
         }
         catch (Exception ex) { LogDiagnostic($"app updated: {ex.Message}"); }
-
-        // #851: after the launch above has settled the teacher's first release.
-        Tips = new Plantoir.Core.Models.TipsModel(
-            () => Settings,
-            Plantoir.Core.Assist.AppUpdates.Spell((System.Reflection.Assembly.GetEntryAssembly() ?? typeof(App).Assembly).GetName().Version ?? new Version(0, 0)),
-            Plantoir.Core.Models.TipRules.IsHeld(AppDataRoot.IsRedirected, Environment.GetCommandLineArgs().Contains("--stage-scene"), Environment.GetCommandLineArgs()),
-            () => DateTime.UtcNow);
 
         // The installer refused the update (#700): its marker in the state
         // folder says why and which version waited, whether or not it reopened
