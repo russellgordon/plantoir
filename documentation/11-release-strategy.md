@@ -16,7 +16,7 @@ An adversarial architecture review uncovered five potential failure points that 
 2. **Hardened Runtime**:
    Apple Developer ID notarization **strictly requires** Hardened Runtime (`--options runtime`). Releases submitted without it are automatically rejected by Apple's `notarytool`.
 3. **macOS ZIP vs. Stapled DMG**:
-   A `.zip` file cannot be stapled with an Apple notarization ticket. An unstapled `.app` requires an online Gatekeeper check on launch; if a school network blocks or slows Apple's OCSP servers, the app hangs or shows a security warning. A `.dmg` **can be stapled** (`xcrun stapler staple`), enabling instant offline Gatekeeper verification and providing a clean "Drag to Applications" install experience.
+   A `.zip` file cannot be stapled with an Apple notarization ticket. An unstapled `.app` requires an online Gatekeeper check on launch; if a school network blocks or slows Apple's OCSP servers, the app hangs or shows a security warning. A `.dmg` **can be stapled** (`xcrun stapler staple`), enabling instant offline Gatekeeper verification and providing a clean "Drag to Applications" install experience. The app inside it is stapled as well (#970): the image's ticket is not part of the app a teacher drags out, and one clean-guest open of 1.9.3, mounted with `hdiutil attach`, was refused.
 4. **APFS vs. Legacy HFS+ Disk Images**:
    HFS+ disk images decompose accented Unicode characters in filenames into Normalization Form D (NFD). When an app containing bundled resource files is dragged from an HFS+ image onto an APFS volume, `codesign` detects a modified resource signature and fails with `a sealed resource is missing or invalid`. Creating the DMG with an APFS filesystem (`hdiutil create -fs APFS ...`) and ensuring bundled resource filenames are clean ASCII completely eliminates this failure mode.
 5. **Windows ZIP vs. Inno Setup**:
@@ -59,11 +59,12 @@ The automated script executes the following sequence:
    - Signs each helper program in `Contents/Resources/helpers` the same way, limactl with its own entitlements (`release/limactl.entitlements`: virtualization, network client and server), then writes the helpers' `MANIFEST` again from the signed bytes (`mac-app/release/sign-helpers.sh`, #312).
    - Signs `Plantoir.app` with Developer ID + `--timestamp` + `--options runtime` + entitlements.
    - Refuses unless every updater item, every helper program and the app are on the app's own team with the hardened runtime, limactl carries the virtualization entitlement and the helpers' `MANIFEST` matches (`mac-app/release/check-signatures.sh`) — `codesign --verify --deep --strict` cannot see a helper left ad-hoc.
+   - Notarizes the signed app, sent inside a ZIP because the notary service takes no bare `.app`, and staples the ticket to the app (`mac-app/release/notarize-and-staple.sh`, #970). Before the DMG is made, and after the app's last signature: signing again would invalidate the ticket. [Apple's page](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) says to staple each item and then make the container from the stapled items.
 5. Creates APFS-formatted `dist/Plantoir-macOS.dmg` with `/Applications` symlink, then recompresses it with LZMA (`hdiutil convert -format ULMO`, #312: 410 MB at the rehearsal; zlib was ~466 MB on an earlier app) BEFORE signing it, because converting drops a signature.
 6. Signs `dist/Plantoir-macOS.dmg` with Developer ID.
-7. Submits DMG to Apple Notarization (`xcrun notarytool submit ... --wait`).
-8. Staples the notarization ticket (`xcrun stapler staple dist/Plantoir-macOS.dmg`).
-9. Verifies Gatekeeper acceptance (`spctl --assess`).
+7. Notarizes the DMG and staples its ticket, with the same script. It reads Apple's status rather than trusting `notarytool`'s exit code, and prints Apple's log on a refusal.
+8. Opens the finished DMG and refuses it unless the app inside has a valid ticket of its own (`mac-app/release/check-stapled-image.sh`, #970).
+9. Verifies Gatekeeper acceptance (`spctl --assess`); a refusal stops the release.
 
 ---
 
