@@ -20,7 +20,63 @@ final class ChangeLeftPartWayTests: XCTestCase {
         var isPressed: Bool = false
     }
 
+    /// One of the eight changes, as it is asked for.
+    private struct Asked {
+
+        // MARK: - Stored properties
+
+        let tool: String
+        let arguments: [String: Any]
+        let surface: AssistToolRunner.Surface
+        var startsPublished: Bool = false
+        let title: String
+
+        /// The rows but the last, which never changes.
+        let rows: [String]
+    }
+
     // MARK: - Stored properties
+
+    private static let makeRoom: Asked = Asked(
+        tool: "make_room_for_classes", arguments: ["unit": 1, "atDay": 2, "howMany": 1], surface: .menu,
+        title: "Room was only partly made for classes.", rows: ["Done: 1 page", "Still to do: 2 pages"]
+    )
+
+    private static let everyOtherChange: [Asked] = [
+        Asked(
+            tool: "publish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .menu,
+            title: "Only some of the pages you ticked were published.",
+            rows: ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]
+        ),
+        Asked(
+            tool: "unpublish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .menu,
+            startsPublished: true, title: "Only some of the pages you ticked were hidden.",
+            rows: ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]
+        ),
+        Asked(
+            tool: "publish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .local,
+            title: "Only some of the pages you named were published.",
+            rows: ["Published: Unit 1, Day 1", "Hidden: Unit 1, Day 2"]
+        ),
+        Asked(
+            tool: "unpublish_pages", arguments: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], surface: .local,
+            startsPublished: true, title: "Only some of the pages you named were hidden.",
+            rows: ["Hidden: Unit 1, Day 1", "Published: Unit 1, Day 2"]
+        ),
+        Asked(
+            tool: "add_next_class", arguments: ["duplicate": "Unit 1, Day 1"], surface: .local,
+            title: "The page was only partly duplicated.", rows: ["Done: 1 page", "Still to do: 2 pages"]
+        ),
+        makeRoom,
+        Asked(
+            tool: "re_date_classes", arguments: [:], surface: .menu,
+            title: "Only some of the classes were re-dated.", rows: ["Done: 1 page", "Still to do: 2 pages"]
+        ),
+        Asked(
+            tool: "add_next_class", arguments: ["unit": "2", "days": 3], surface: .local,
+            title: "The classes were only partly added.", rows: ["Done: 1 page", "Still to do: 2 pages"]
+        ),
+    ]
 
     private var roots: [URL] = []
     private var hosts: [SheetHost] = []
@@ -61,6 +117,15 @@ final class ChangeLeftPartWayTests: XCTestCase {
             "onlySomePublished": ChangeLeftPartWay.Wording.onlySomePublished("{what}"),
             "onlySomeHidden": ChangeLeftPartWay.Wording.onlySomeHidden("{what}"),
             "onlyPartlyReady": ChangeLeftPartWay.Wording.onlyPartlyReady(course: "{course}", section: "{section}"),
+            "onlySomeTickedPublished": ChangeLeftPartWay.Wording.onlySomeTickedPublished,
+            "onlySomeTickedHidden": ChangeLeftPartWay.Wording.onlySomeTickedHidden,
+            "onlySomeNamedPublished": ChangeLeftPartWay.Wording.onlySomeNamedPublished,
+            "onlySomeNamedHidden": ChangeLeftPartWay.Wording.onlySomeNamedHidden,
+            "onlyPartlyDuplicated": ChangeLeftPartWay.Wording.onlyPartlyDuplicated,
+            "roomOnlyPartlyMade": ChangeLeftPartWay.Wording.roomOnlyPartlyMade(nouns: "{nouns}"),
+            "onlySomeReDated": ChangeLeftPartWay.Wording.onlySomeReDated(nouns: "{nouns}"),
+            "onlyPartlyAdded": ChangeLeftPartWay.Wording.onlyPartlyAdded(noun: "{noun}"),
+            "severalOnlyPartlyAdded": ChangeLeftPartWay.Wording.severalOnlyPartlyAdded(nouns: "{nouns}"),
             "canPutBackOrFinish": ChangeLeftPartWay.Wording.canPutBackOrFinish,
             "published": ChangeLeftPartWay.Wording.published,
             "hidden": ChangeLeftPartWay.Wording.hidden,
@@ -92,7 +157,9 @@ final class ChangeLeftPartWayTests: XCTestCase {
         )
         let changes: [String: SaveThatStopped.Change] = [
             "published": .published(unit), "hidden": .hidden(unit), "madeReady": .madeReady(course: "ICS3U", section: 1),
+            "duplicated": .duplicated, "madeRoom": .madeRoom, "reDated": .reDated, "added": .added(count: 1),
         ]
+        XCTAssertEqual(rows.count, changes.count + 1, "a change in the contract's rows is not checked here")
         let standing: UndoLeftPartWay.Standing = UndoLeftPartWay.Standing(done: ["a/One.md"], stillToDo: ["a/Two.md"])
         for (key, change) in changes {
             var expected: [String] = []
@@ -107,12 +174,57 @@ final class ChangeLeftPartWayTests: XCTestCase {
         }
     }
 
-    /// The changes with no title drawn keep the sentence they had.
-    func testOnlyWhatIsDrawnIsSaid() {
+    /// Every change left part way has its own title (rulings 223.6 and
+    /// 223.8), in the course's own word: the contract's own cases.
+    func testEveryChangeHasItsOwnTitle() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(rules()["titleCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 16)
+        for testCase in cases {
+            let expected: String = try XCTUnwrap(testCase["expect"] as? String)
+            let noun: ClassNoun = (testCase["noun"] as? String) == "meeting" ? .meeting : .class
+            XCTAssertEqual(ChangeLeftPartWay.title(of: try change(of: testCase), noun: noun), expected)
+        }
+    }
+
+    /// One page by itself is not "some of" anything (ruling 223.7).
+    func testOnePageByItselfHasNoTitleHere() {
         let one: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: "Unit 3, Day 1", isSeveral: false)
-        let ticked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: "The pages you ticked", isSeveral: true)
-        for change in [SaveThatStopped.Change.published(one), .hidden(ticked), .duplicated, .madeRoom, .reDated, .added(count: 1)] {
-            XCTAssertNil(ChangeLeftPartWay.title(of: change))
+        XCTAssertNil(ChangeLeftPartWay.title(of: .published(one), noun: .class))
+        XCTAssertNil(ChangeLeftPartWay.title(of: .hidden(one), noun: .class))
+    }
+
+    /// A page with a new name is two files and one page: the contract's own
+    /// cases, laid out on the disk.
+    func testPagesAreCountedOnceEach() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(rules()["countCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let folder: URL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("left-part-way-count-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            roots.append(folder)
+            var changes: [UndoFileChange] = []
+            for file in try XCTUnwrap(testCase["files"] as? [[String: Any]]) {
+                let path: String = try XCTUnwrap(file["file"] as? String)
+                var before: Data?
+                if let text = file["before"] as? String {
+                    before = Data(text.utf8)
+                }
+                var after: Data?
+                if let text = file["after"] as? String {
+                    after = Data(text.utf8)
+                }
+                var change: UndoFileChange = UndoFileChange(relativePath: path, before: before, after: after)
+                change.newPlace = file["newName"] as? String
+                changes.append(change)
+                if let now = file["now"] as? String {
+                    try now.write(to: folder.appendingPathComponent(path), atomically: true, encoding: .utf8)
+                }
+            }
+            let standing: UndoLeftPartWay.Standing = UndoLeftPartWay.standing(of: changes, keptOriginals: [], root: folder)
+            XCTAssertEqual(standing.done.count, testCase["done"] as? Int, name)
+            XCTAssertEqual(standing.stillToDo.count, testCase["stillToDo"] as? Int, name)
         }
     }
 
@@ -120,21 +232,21 @@ final class ChangeLeftPartWayTests: XCTestCase {
     func testAsSentencesIsTheContracts() async throws {
         let block: [String: Any] = try XCTUnwrap(rules()["asSentences"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 2)
+        XCTAssertGreaterThanOrEqual(cases.count, 3)
         for testCase in cases {
             let isOutside: Bool = try XCTUnwrap(testCase["outside"] as? Bool)
+            UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
             let made: AssistFixture.Made = try aUnitHalfDone(surface: isOutside ? .mcp : .menu)
             _ = await publishTheUnit(made)
             let left: UndoLeftPartWay = try XCTUnwrap(
                 UndoLeftPartWay.newest(course: made.course.code, section: 1, inWorkingFolderAt: made.root)
             )
-            XCTAssertEqual(testCase["change"] as? String, "madeReady")
             let standing: UndoLeftPartWay.Standing = UndoLeftPartWay.Standing(
                 done: pages(try XCTUnwrap(testCase["done"] as? Int), named: "Done"),
                 stillToDo: pages(try XCTUnwrap(testCase["toDo"] as? Int), named: "To Do")
             )
             let said: ChangeLeftPartWay? = ChangeLeftPartWay(
-                .madeReady(course: "ICS3U", section: 1), left: left, standing: standing
+                try change(of: testCase), noun: .class, left: left, standing: standing
             )
             XCTAssertEqual(said?.asSentences, testCase["expect"] as? String)
         }
@@ -164,6 +276,110 @@ final class ChangeLeftPartWayTests: XCTestCase {
                 UndoLeftPartWay.holdsNothingElse(names, beside: [change], root: folder), testCase["expect"] as? Bool, kept
             )
         }
+    }
+
+    // MARK: - Tests: every other change, on a real course
+
+    /// The eight changes of rulings 223.6 and 223.8 stopped part of the way:
+    /// the title, the rows, and what each button leaves. Put Everything Back
+    /// leaves every page as it was, none new among them and none under
+    /// another name; Finish leaves the pages of a change that never stopped.
+    func testEveryOtherChangeIsPutBackOrFinished() async throws {
+        for asked in ChangeLeftPartWayTests.everyOtherChange {
+            for wish in [UndoSettleWish.everythingBack, .everythingMade] {
+                let name: String = "\(asked.title) \(wish)"
+                UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                let made: AssistFixture.Made = try aSectionToChange(surface: asked.surface, days: [1, 2, 3], published: asked.startsPublished)
+                let before: [String: Data] = try pages(of: made)
+                let left: ChangeLeftPartWay = try await stoppedPartWay(asked, on: made, swap: 1, putBack: 0)
+                XCTAssertEqual(left.title, asked.title, name)
+                XCTAssertEqual(rowsSaid(by: left), asked.rows, name)
+                XCTAssertNotEqual(try pages(of: made), before, "\(name): nothing was done")
+
+                let stillLeft: ChangeLeftPartWay?
+                var expected: [String: Data] = before
+                if wish == .everythingBack {
+                    stillLeft = await ChangesLeftPartWay.shared.putEverythingBack(left)
+                } else {
+                    stillLeft = await ChangesLeftPartWay.shared.finish(left)
+                    UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                    let whole: AssistFixture.Made = try aSectionToChange(surface: asked.surface, days: [1, 2, 3], published: asked.startsPublished)
+                    _ = await AssistFixture.run(asked.tool, with: asked.arguments, on: whole.runner)
+                    expected = try pages(of: whole)
+                    XCTAssertNotEqual(expected, before, "\(name): the change changes nothing")
+                }
+                XCTAssertNil(stillLeft, name)
+                let after: [String: Data] = try pages(of: made)
+                XCTAssertEqual(after.keys.sorted(), expected.keys.sorted(), name)
+                XCTAssertEqual(after, expected, name)
+                XCTAssertNil(banner(of: made), "\(name): the banner stays")
+                ChangesLeftPartWay.shared.forgetAll()
+            }
+        }
+    }
+
+    /// The numbers of a unit have a gap, so Make Room takes a file away: Day
+    /// 4 becomes Day 5. Stopped with the page under both names, it is one
+    /// page, still to do.
+    func testAPageUnderBothItsNamesIsCountedOnce() async throws {
+        let asked: Asked = ChangeLeftPartWayTests.makeRoom
+        for wish in [UndoSettleWish.everythingBack, .everythingMade] {
+            UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let made: AssistFixture.Made = try aSectionToChange(surface: asked.surface, days: [1, 2, 4], published: false)
+            let before: [String: Data] = try pages(of: made)
+            // Day 5 is written and Day 4 taken away; Day 4 is put back, and
+            // Day 5 cannot be.
+            let left: ChangeLeftPartWay = try await stoppedPartWay(asked, on: made, swap: 2, putBack: 0)
+            let names: [String] = try names(in: made)
+            XCTAssertTrue(names.contains("Unit 1, Day 4.md") && names.contains("Unit 1, Day 5.md"), "\(names)")
+            XCTAssertEqual(rowsSaid(by: left), ["Still to do: 3 pages"])
+            if wish == .everythingBack {
+                let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+                XCTAssertNil(stillLeft)
+                XCTAssertEqual(try pages(of: made), before)
+            } else {
+                let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.finish(left)
+                XCTAssertNil(stillLeft)
+                XCTAssertEqual(try self.names(in: made), ["Unit 1, Day 1.md", "Unit 1, Day 2.md", "Unit 1, Day 3.md", "Unit 1, Day 5.md"])
+            }
+            ChangesLeftPartWay.shared.forgetAll()
+        }
+    }
+
+    /// A club reads its own word, on the alert and the banner; the model
+    /// reads the class form.
+    func testAClubReadsItsOwnWord() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeClub(noun: .meeting)
+        roots.append(made.root)
+        StartOfYearLeftPartWayTests.Door(["fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true]).shut()
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+            return await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
+        }
+        XCTAssertTrue(outcome.summary.hasPrefix("Only some of the meetings were re-dated. Plantoir can"), outcome.summary)
+        XCTAssertTrue(outcome.detail.hasPrefix("Only some of the classes were re-dated. Plantoir can"), outcome.detail)
+        let left: ChangeLeftPartWay = try XCTUnwrap(banner(of: made))
+        XCTAssertEqual(left.title, "Only some of the meetings were re-dated.")
+        XCTAssertEqual(left.asItStandsNow().title, left.title)
+        XCTAssertEqual(left.notMade.title, "The meetings were not re-dated.")
+    }
+
+    /// The step cannot be found again: the title alone, and never that
+    /// nothing was changed or a hidden file's name.
+    func testAStepThatCannotBeFoundAgainSaysItsTitleAlone() async throws {
+        let asked: Asked = ChangeLeftPartWayTests.makeRoom
+        let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: false)
+        StartOfYearLeftPartWayTests.Door(["fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true]).shut()
+        // The list cannot be read once the step is to be looked for.
+        UndoKillPoints.putBackFailsAt = { (index: Int) -> Bool in
+            UndoKillPoints.readOfTheListFails = { () -> Bool in return true }
+            return index == 0
+        }
+        defer { UndoKillPoints.readOfTheListFails = nil }
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+            return await AssistFixture.run(asked.tool, with: asked.arguments, on: made.runner)
+        }
+        XCTAssertNil(outcome.leftPartWay)
+        XCTAssertEqual(outcome.summary, "Room was only partly made for classes.")
     }
 
     // MARK: - Tests: a whole unit, from the menu and from the assistant
@@ -547,6 +763,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertGreaterThan(putBack, notNow)
         let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
         XCTAssertTrue(words.contains("Only some of Unit 1 was published."), words)
+        XCTAssertTrue(words.contains("Published: Unit 1, Day 1\n\nHidden: Unit 1, Day 2 and Day 3\n\nLikely cause: "), words)
         XCTAssertNotNil(AlertIconShownTests.icon(in: alert), "no icon")
         // Finish pressed: the rest is published, and the sheet is let go.
         StartOfYearLeftPartWayTests.Door.open()
@@ -559,6 +776,78 @@ final class ChangeLeftPartWayTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// The change a contract case names.
+    private func change(of testCase: [String: Any]) throws -> SaveThatStopped.Change {
+        let what: String = testCase["what"] as? String ?? ""
+        let isAWholeUnit: Bool = testCase["isAWholeUnit"] as? Bool ?? false
+        let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
+            what: what, isSeveral: !isAWholeUnit, isAWholeUnit: isAWholeUnit
+        )
+        let changes: [String: SaveThatStopped.Change] = [
+            "published": .published(asked), "hidden": .hidden(asked), "madeReady": .madeReady(course: "ICS3U", section: 1),
+            "duplicated": .duplicated, "madeRoom": .madeRoom, "reDated": .reDated,
+            "added": .added(count: testCase["count"] as? Int ?? 1),
+        ]
+        return try XCTUnwrap(changes[try XCTUnwrap(testCase["change"] as? String)])
+    }
+
+    /// Unit 1's classes on days the section does not meet, and the days it does.
+    private func aSectionToChange(surface: AssistToolRunner.Surface, days: [Int], published: Bool) throws -> AssistFixture.Made {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: surface)
+        roots.append(made.root)
+        try SectionTimetableStore.applyRememberTimetable(try SectionTimetableStore.planRememberTimetable(
+            dates: ["2026-09-08", "2026-09-10", "2026-09-15", "2026-09-17", "2026-09-22", "2026-09-24", "2026-09-29", "2026-10-01"],
+            source: "timetable.xlsx, block H", forSection: 1, in: made.course
+        ))
+        for day in days {
+            try AssistFixture.write(
+                page: "Unit 1, Day \(day)", publish: published ? "true" : "false",
+                date: String(format: "2026-09-%02d", 11 + day), body: "Day \(day).", in: made.course
+            )
+        }
+        return made
+    }
+
+    /// Asks for the change with a door that stops at `swap` and cannot put
+    /// back `putBack`, and opens the door again.
+    private func stoppedPartWay(
+        _ asked: Asked, on made: AssistFixture.Made, swap: Int, putBack: Int
+    ) async throws -> ChangeLeftPartWay {
+        StartOfYearLeftPartWayTests.Door([
+            "fileInUseAtSwap": swap, "putBackFailsAt": putBack, "everythingStaysInUse": true,
+        ]).shut()
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+            return await AssistFixture.run(asked.tool, with: asked.arguments, on: made.runner)
+        }
+        StartOfYearLeftPartWayTests.Door.open()
+        XCTAssertTrue(outcome.summary.hasPrefix(asked.title), outcome.summary)
+        return try XCTUnwrap(asked.surface == .menu ? outcome.leftPartWay : banner(of: made), outcome.summary)
+    }
+
+    private func rowsSaid(by left: ChangeLeftPartWay) -> [String] {
+        var said: [String] = []
+        for row in left.rows where row.label != "Likely cause" {
+            said.append("\(row.label): \(row.value)")
+        }
+        return said
+    }
+
+    /// Every page of the course, by its place inside it.
+    private func pages(of made: AssistFixture.Made) throws -> [String: Data] {
+        let folder: String = made.course.directoryURL.standardizedFileURL.path
+        var pages: [String: Data] = [:]
+        for (path, data) in try StartOfYearLeftPartWayTests.everyFile(under: made.course.directoryURL) where path.contains("/section1/") {
+            pages[String(path.dropFirst(folder.count))] = data
+        }
+        return pages
+    }
+
+    private func names(in made: AssistFixture.Made) throws -> [String] {
+        return try FileManager.default.contentsOfDirectory(
+            atPath: ClassPages.folderURL(forSection: 1, in: made.course).path
+        ).sorted()
+    }
 
     private func pages(_ count: Int, named name: String) -> [String] {
         var paths: [String] = []

@@ -9,6 +9,38 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
 
     // MARK: - Types
 
+    /// One row under the title. Which pages is a list of their names until it
+    /// is said: `value` is the only place that puts them into words, for the
+    /// alert (`ChangeLeftPartWayMessage`) and for an assistant alike.
+    struct Row: Equatable, Sendable {
+
+        // MARK: - Types
+
+        enum Says: Equatable, Sendable {
+            case pages([String])
+            case count(Int)
+            case words(String)
+        }
+
+        // MARK: - Stored properties
+
+        let label: String
+        let says: Says
+
+        // MARK: - Computed properties
+
+        var value: String {
+            switch says {
+            case .pages(let names):
+                return ChangeLeftPartWay.list(of: names)
+            case .count(let number):
+                return StartOfYearWording.pages(number)
+            case .words(let words):
+                return words
+            }
+        }
+    }
+
     /// The words, retyped from the contract and pinned key by key
     /// (`ChangeLeftPartWayTests`).
     enum Wording {
@@ -18,6 +50,11 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         static let canPutBackOrFinish: String = "Plantoir can put everything back as it was, or finish the job."
         static let published: String = "Published"
         static let hidden: String = "Hidden"
+        static let onlySomeTickedPublished: String = "Only some of the pages you ticked were published."
+        static let onlySomeTickedHidden: String = "Only some of the pages you ticked were hidden."
+        static let onlySomeNamedPublished: String = "Only some of the pages you named were published."
+        static let onlySomeNamedHidden: String = "Only some of the pages you named were hidden."
+        static let onlyPartlyDuplicated: String = "The page was only partly duplicated."
         static let done: String = "Done"
         static let stillToDo: String = "Still to do"
         static let likelyCause: String = "Likely cause"
@@ -39,20 +76,39 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         static func onlyPartlyReady(course: String, section: String) -> String {
             return "\(course) Section \(section) is only partly ready for the start of the year."
         }
+
+        static func roomOnlyPartlyMade(nouns: String) -> String {
+            return "Room was only partly made for \(nouns)."
+        }
+
+        static func onlySomeReDated(nouns: String) -> String {
+            return "Only some of the \(nouns) were re-dated."
+        }
+
+        static func onlyPartlyAdded(noun: String) -> String {
+            return "The \(noun) was only partly added."
+        }
+
+        static func severalOnlyPartlyAdded(nouns: String) -> String {
+            return "The \(nouns) were only partly added."
+        }
     }
 
     // MARK: - Stored properties
 
-    let title: String
+    private(set) var title: String
 
     /// What is done and what is not, then the likely cause.
-    let rows: [FactsQuestionRow]
+    let rows: [Row]
 
     /// The step itself, which Put Everything Back and Finish settle.
     let left: UndoLeftPartWay
 
     /// What was asked for.
     private let change: SaveThatStopped.Change
+
+    /// The course's word for its class pages.
+    private let noun: ClassNoun
 
     /// The change stopped this section's preview first, and it is owed a
     /// start once the teacher has answered.
@@ -71,7 +127,7 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     /// What is true once `wasPutBackElsewhere`: the ordinary stop, whose Try
     /// Again makes the change from the start.
     var notMade: SaveThatStopped {
-        return SaveThatStopped(title: change.title(noun: .class), row: nil)
+        return SaveThatStopped(title: change.title(noun: noun), row: nil)
     }
 
     /// What the alert says under the title, a paragraph each.
@@ -96,15 +152,27 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         return said
     }
 
+    /// The same change for the model, which reads the class form (#267).
+    var inTheClassForm: ChangeLeftPartWay {
+        var said: ChangeLeftPartWay = self
+        said.title = ChangeLeftPartWay.title(of: change, noun: .class) ?? title
+        return said
+    }
+
     // MARK: - Initializer
 
-    /// Nil for a change that has no such title in the contract (`saidFor`).
-    init?(_ change: SaveThatStopped.Change, left: UndoLeftPartWay, standing: UndoLeftPartWay.Standing) {
-        guard let title = ChangeLeftPartWay.title(of: change) else {
+    /// Nil for one page published or hidden by itself, which has no such
+    /// title in the contract (`saidFor`).
+    init?(
+        _ change: SaveThatStopped.Change, noun: ClassNoun,
+        left: UndoLeftPartWay, standing: UndoLeftPartWay.Standing
+    ) {
+        guard let title = ChangeLeftPartWay.title(of: change, noun: noun) else {
             return nil
         }
         self.title = title
         self.change = change
+        self.noun = noun
         self.left = left
         self.rows = ChangeLeftPartWay.rows(of: change, standing: standing)
     }
@@ -123,7 +191,9 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
               ), left.keptOriginals == keptOriginals else {
             return nil
         }
-        return ChangeLeftPartWay(change, left: left, standing: left.standingAtTheStop)
+        return ChangeLeftPartWay(
+            change, noun: course.configuration.classNoun, left: left, standing: left.standingAtTheStop
+        )
     }
 
     /// Whether `error` says that some of the change was, or may have been,
@@ -140,23 +210,42 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
 
     /// The same change with its rows as the pages are now.
     func asItStandsNow() -> ChangeLeftPartWay {
-        return ChangeLeftPartWay(change, left: left, standing: left.standingNow()) ?? self
+        return ChangeLeftPartWay(change, noun: noun, left: left, standing: left.standingNow()) ?? self
     }
 
-    static func title(of change: SaveThatStopped.Change) -> String? {
+    static func title(of change: SaveThatStopped.Change, noun: ClassNoun) -> String? {
         switch change {
         case .published(let asked):
-            return asked.isAWholeUnit ? Wording.onlySomePublished(asked.what) : nil
+            if asked.isAWholeUnit {
+                return Wording.onlySomePublished(asked.what)
+            }
+            guard asked.isSeveral else {
+                return nil
+            }
+            return asked.isWhatWasTicked ? Wording.onlySomeTickedPublished : Wording.onlySomeNamedPublished
         case .hidden(let asked):
-            return asked.isAWholeUnit ? Wording.onlySomeHidden(asked.what) : nil
+            if asked.isAWholeUnit {
+                return Wording.onlySomeHidden(asked.what)
+            }
+            guard asked.isSeveral else {
+                return nil
+            }
+            return asked.isWhatWasTicked ? Wording.onlySomeTickedHidden : Wording.onlySomeNamedHidden
         case .madeReady(let course, let section):
             return Wording.onlyPartlyReady(course: course, section: String(section))
-        case .duplicated, .madeRoom, .reDated, .added:
-            return nil
+        case .duplicated:
+            return Wording.onlyPartlyDuplicated
+        case .madeRoom:
+            return Wording.roomOnlyPartlyMade(nouns: noun.plural)
+        case .reDated:
+            return Wording.onlySomeReDated(nouns: noun.plural)
+        case .added(let count):
+            return count > 1
+                ? Wording.severalOnlyPartlyAdded(nouns: noun.plural) : Wording.onlyPartlyAdded(noun: noun.singular)
         }
     }
 
-    static func rows(of change: SaveThatStopped.Change, standing: UndoLeftPartWay.Standing) -> [FactsQuestionRow] {
+    static func rows(of change: SaveThatStopped.Change, standing: UndoLeftPartWay.Standing) -> [Row] {
         let done: [String] = pageNames(standing.done)
         let stillToDo: [String] = pageNames(standing.stillToDo)
         var doneLabel: String = Wording.done
@@ -172,19 +261,14 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         case .madeReady, .duplicated, .madeRoom, .reDated, .added:
             areCounted = true
         }
-        var rows: [FactsQuestionRow] = []
+        var rows: [Row] = []
         if !done.isEmpty {
-            rows.append(FactsQuestionRow(
-                label: doneLabel, value: areCounted ? StartOfYearWording.pages(done.count) : list(of: done)
-            ))
+            rows.append(Row(label: doneLabel, says: areCounted ? .count(done.count) : .pages(done)))
         }
         if !stillToDo.isEmpty {
-            rows.append(FactsQuestionRow(
-                label: stillToDoLabel,
-                value: areCounted ? StartOfYearWording.pages(stillToDo.count) : list(of: stillToDo)
-            ))
+            rows.append(Row(label: stillToDoLabel, says: areCounted ? .count(stillToDo.count) : .pages(stillToDo)))
         }
-        rows.append(FactsQuestionRow(label: Wording.likelyCause, value: Wording.driveOrAnotherProgram))
+        rows.append(Row(label: Wording.likelyCause, says: .words(Wording.driveOrAnotherProgram)))
         return rows
     }
 

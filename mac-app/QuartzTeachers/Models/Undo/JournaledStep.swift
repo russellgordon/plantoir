@@ -541,6 +541,15 @@ nonisolated final class JournaledStep: Sendable {
         plan(nil, at: url, throughALink: false)
     }
 
+    /// `remove`, for a page this step writes at `newURL` under a new name.
+    func remove(_ url: URL, nowAt newURL: URL) {
+        plan(nil, at: url, throughALink: false)
+        let key: String = JournaledStep.key(of: url)
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.newPlaces[key] = newURL
+        }
+    }
+
     /// Plans the file at `from` to be MOVED to `to` (one rename that never
     /// replaces, made with the rest of the step), judged as a pair by its
     /// bytes now. False, planning nothing, when it cannot be read now. A
@@ -1624,6 +1633,10 @@ extension JournaledStep {
         /// door refuses rather than replaces one that is there.
         var mustBeNew: Set<String> = []
 
+        /// Where the page of a file the step removes is written under its new
+        /// name (`remove(_:nowAt:)`).
+        var newPlaces: [String: URL] = [:]
+
         /// Files kept true by a rule, re-derived after the step
         /// (`undoJournal.opKinds.recompute`).
         var recomputeURLs: [(url: URL, maintainer: String, section: Int?)] = []
@@ -2021,9 +2034,14 @@ extension JournaledStep {
                 case .absent:
                     result.append(UndoFileChange(relativePath: relative, before: nil, after: after))
                 case .file(let data):
-                    result.append(UndoFileChange(
+                    var change: UndoFileChange = UndoFileChange(
                         relativePath: relative, before: data, after: after, permissions: plannedPermissions[key]
-                    ))
+                    )
+                    // A name another page took since is that page's file now.
+                    if after == nil, let newURL = newPlaces[key] {
+                        change.newPlace = namedPath(of: newURL, under: root)
+                    }
+                    result.append(change)
                 case .notAFile, .unreadable:
                     return nil
                 }

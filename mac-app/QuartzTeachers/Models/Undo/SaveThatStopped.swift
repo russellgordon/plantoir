@@ -151,6 +151,14 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
         /// Whether `what` is a unit, every class of it (drawing 25b).
         var isAWholeUnit: Bool = false
+
+        // MARK: - Computed properties
+
+        /// Whether the pages are those ticked in a sheet, not those an
+        /// assistant named.
+        var isWhatWasTicked: Bool {
+            return what == Wording.pagesYouTicked
+        }
     }
 
     // MARK: - Stored properties

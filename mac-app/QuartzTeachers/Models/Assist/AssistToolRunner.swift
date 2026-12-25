@@ -2548,7 +2548,8 @@ final class AssistToolRunner {
     /// (#1068): what was not done, that nothing was changed, and the page in
     /// the way or why, which the menu's sheet shows with Try Again. The model reads
     /// the class form, the teacher the course's own word. A step left part
-    /// way keeps its own sentence (`saidWhenTheStepStopped`).
+    /// way says so (`ChangeLeftPartWay`); one page by itself keeps its own
+    /// sentence (`saidWhenTheStepStopped`).
     private func refusedWhenTheSaveStopped(
         _ error: Error, change: SaveThatStopped.Change, course: Course,
         nothing: String = "Nothing was changed", what: AssistWording.PartWayWhat, sectionNumber: Int
@@ -2557,9 +2558,15 @@ final class AssistToolRunner {
         if let left = ChangeLeftPartWay.from(error, change: change, course: course, section: sectionNumber) {
             writesWithNoNewUndoEntry += 1
             return AssistToolOutcome(
-                summary: left.asSentences, detail: left.asSentences, shouldContinue: false,
+                summary: left.asSentences, detail: left.inTheClassForm.asSentences, shouldContinue: false,
                 leftPartWay: saidOnTheBannerFromTheAssistant(left)
             )
+        }
+        if ChangeLeftPartWay.isSomeOfItMade(error), let title = ChangeLeftPartWay.title(of: change, noun: noun),
+           let forTheModel = ChangeLeftPartWay.title(of: change, noun: .class) {
+            // The step cannot be found again to be put right: what is true.
+            writesWithNoNewUndoEntry += 1
+            return AssistToolOutcome.refused(forTheModel, showingTheTeacher: title)
         }
         guard let stopped = SaveThatStopped.from(
                   error, change: change, noun: noun, course: course.displayCode, workingFolder: course.workingFolderURL

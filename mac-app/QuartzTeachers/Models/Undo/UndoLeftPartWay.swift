@@ -10,7 +10,8 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
 
     // MARK: - Types
 
-    /// The step's files, each inside the working folder, by where they stand.
+    /// The step's files, each inside the working folder, by where they stand:
+    /// a page with a new name once, by that name.
     struct Standing: Equatable, Sendable {
 
         // MARK: - Stored properties
@@ -205,26 +206,49 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
     /// A file that holds what the step wrote is done, judged as recovery
     /// judges it (`UndoCheck.state`): text edited elsewhere on the page since
     /// does not count. One that cannot be read just now, its drive gone, is
-    /// done when it is one of those that could not be put back.
-    private static func standing(of changes: [UndoFileChange], keptOriginals: [String], root: URL) -> Standing {
+    /// done when it is one of those that could not be put back. A page with a
+    /// new name is done when its old name is no longer there as well
+    /// (`rows.note`, `countCases`).
+    static func standing(of changes: [UndoFileChange], keptOriginals: [String], root: URL) -> Standing {
+        var written: Set<String> = []
+        for change in changes where change.after != nil {
+            written.insert(change.relativePath)
+        }
+        // The new names of the pages still standing under their old ones too.
+        var underBothNames: Set<String> = []
+        for change in changes {
+            if let newPlace = change.newPlace, !isDone(change, keptOriginals: keptOriginals, root: root) {
+                underBothNames.insert(newPlace)
+            }
+        }
         var standing: Standing = Standing()
         for change in changes {
-            let now: UndoItem = UndoItem.read(at: UndoPlacePath.url(root: root, relative: change.relativePath))
-            var isDone: Bool = true
-            if now.data == nil {
-                isDone = !hiddenNames(keptOriginals, of: change).isEmpty
-            } else {
-                for op in JournaledWrite.ops(for: change) where UndoCheck.state(of: op, in: now) != .after {
-                    isDone = false
-                }
+            if let newPlace = change.newPlace, written.contains(newPlace) {
+                continue
             }
-            if isDone {
+            if isDone(change, keptOriginals: keptOriginals, root: root), !underBothNames.contains(change.relativePath) {
                 standing.done.append(change.relativePath)
             } else {
                 standing.stillToDo.append(change.relativePath)
             }
         }
         return standing
+    }
+
+    private static func isDone(_ change: UndoFileChange, keptOriginals: [String], root: URL) -> Bool {
+        let file: URL = UndoPlacePath.url(root: root, relative: change.relativePath)
+        let now: UndoItem = UndoItem.read(at: file)
+        if now == .absent && change.after == nil && UndoItem.read(at: file.deletingLastPathComponent()) == .notAFile {
+            // Its folder is there and it is not: taken away, as the step was to.
+            return true
+        }
+        if now.data == nil {
+            return !hiddenNames(keptOriginals, of: change).isEmpty
+        }
+        for op in JournaledWrite.ops(for: change) where UndoCheck.state(of: op, in: now) != .after {
+            return false
+        }
+        return true
     }
 
     /// Whether every page's hidden neighbour is Plantoir's own: what the page
