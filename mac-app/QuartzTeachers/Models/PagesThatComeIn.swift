@@ -39,6 +39,13 @@ nonisolated struct PagesThatComeIn {
         )
     }
 
+    /// The form and the class folders a window knew, for a copied page when the
+    /// course's settings cannot be read.
+    init(form: CurriculumConnectionForm, classFolders: [String]) {
+        self.form = form
+        self.classFolders = classFolders
+    }
+
     // MARK: - Functions
 
     /// A copied page's text as the course has it. `place` is where the page

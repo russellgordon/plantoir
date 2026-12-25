@@ -584,6 +584,7 @@ final class PagesThatComeInTests: XCTestCase {
                 )
 
                 let restored: [String: Data] = try filesOfTheCourse()
+                XCTAssertEqual(restored[PagesThatComeInTests.labPage], Data(PagesThatComeInTests.folded.utf8), label)
                 let killedRoot: URL = killed.appendingPathComponent("root")
                 let killedList: URL = killed.appendingPathComponent("list")
                 try UndoRestoreFromBackupStepTests.makeEveryRestoreRecordsOwnerGone(
@@ -736,7 +737,8 @@ final class PagesThatComeInTests: XCTestCase {
         )
         return CopyCourseFacts(
             code: folderName, displayCode: folderName, displayName: folderName, directoryPath: folder.path,
-            sectionNumbers: [1], sharedFolderNames: [sharedFolder], isKeptForReference: false, classFolderNames: classFolders
+            sectionNumbers: [1], sharedFolderNames: [sharedFolder], isKeptForReference: false, classFolderNames: classFolders,
+            curriculumConnections: CurriculumConnectionForm(rawValue: form ?? "") ?? .listed
         )
     }
 
@@ -793,6 +795,27 @@ final class PagesThatComeInTests: XCTestCase {
             try assertTheCourse(is: before, name + ", undone")
             assertRedone(name)
             try assertTheCourse(is: after, name + ", redone")
+        }
+        XCTAssertGreaterThanOrEqual(run, 4)
+    }
+
+    /// The course's settings damaged after the sheet read them: the copy takes
+    /// the form the window knew, and a class page is still left as it was.
+    func testACopyTakesTheFormTheWindowKnewWhenTheSettingsCannotBeRead() async throws {
+        var run: Int = 0
+        for row in try cases() where row["door"] as? String == "copiedPage" {
+            run += 1
+            try await startAgain()
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            let copy: (request: CoursePageCopyRequest, place: String) = try prepareACopy(of: row)
+            try Data("{ \"course_code\": ".utf8).write(to: copy.request.destination.configFileURL)
+
+            let outcome: CoursePageCopyOutcome = await CoursePageCopier.copying(copy.request)
+
+            XCTAssertEqual(outcome.pagesCreated.count, 1, "\(name): \(outcome.skipped)")
+            let written: Data = try XCTUnwrap(try filesOfTheCourse()[copy.place], name)
+            let expected: Data = try XCTUnwrap(try pages("after", of: row)[copy.place])
+            XCTAssertTrue(written.suffix(expected.count) == expected, "\(name):\n\(String(decoding: written, as: UTF8.self))")
         }
         XCTAssertGreaterThanOrEqual(run, 4)
     }
