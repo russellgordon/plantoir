@@ -30,7 +30,13 @@ struct DrawnTip: Tip {
         return [Tips.Action(id: "itsButton", title: button.title)]
     }
 
-    // MARK: - Functions
+}
+
+/// TipKit made ready to draw.
+@MainActor
+enum TipDrawing {
+
+    // MARK: - Stored properties
 
     /// TipKit's own setting up, once, the first time a tip is drawn. Its
     /// store is a throwaway: a folder of this run's in the temporary folder.
@@ -88,7 +94,7 @@ struct OneTip: View {
     // MARK: - Initializer
 
     init(tip: PlantoirTip, model: TipsModel) {
-        _ = DrawnTip.isSetUp
+        _ = TipDrawing.isSetUp
         self.tip = tip
         self.model = model
         self.drawn = DrawnTip(id: "\(tip.rawValue)-\(model.showingNumber)", tip: tip)
