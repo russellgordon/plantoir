@@ -311,9 +311,9 @@ class TheReaders(unittest.TestCase):
         self.assertTrue(written["course_name"])
         self.assertTrue(any(f"[Default: {written['course_name']}]" in prompt for prompt in prompts), prompts)
 
-    def setup_run_over(self, key: str, value: str | None, code: str) -> tuple:
+    def setup_run_over(self, key: str, value: str | None, code: str, also: dict | None = None) -> tuple:
         """Runs setup with Return at every prompt over a saved file whose
-        `key` is `value` (None: absent); gives the file it writes, its
+        `key` is `value` (None: absent), and `also` beside it; gives the file it writes, its
         prompts and section 1's front page."""
         import setup_course
         temporary = Path(tempfile.mkdtemp(prefix="plantoir-empty-name-"))
@@ -328,6 +328,7 @@ class TheReaders(unittest.TestCase):
             "use_lcs_terminology": False, "include_curriculum_coverage": False,
             "include_curriculum_pages": False, "include_coverage_notes": False,
         }
+        saved.update(also or {})
         if value is not None:
             saved[key] = value
         config_path = course / "course_config.json"
@@ -354,6 +355,19 @@ class TheReaders(unittest.TestCase):
             toolchain_paths.COURSES_DIR, toolchain_paths.QUARTZ_DIR, builtins.input, setup_course.getch = kept
         front_page = course / "section1" / "index.md"
         return (json.loads(config_path.read_text(encoding="utf-8")), prompts, front_page.read_text(encoding="utf-8"))
+
+    def test_an_empty_short_label_stays_empty(self):
+        """Ruling 237.5 (#1185): setup never makes a label up."""
+        the_rule()
+        cases = contracts.section("shared-rules", "clubShortLabel")["leftEmpty"]["cases"]
+        self.assertEqual(len(cases), 8)
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                config = dict(case["config"])
+                code = config.pop("course_code")
+                label = config.pop("custom_short_name", None)
+                written, _, _ = self.setup_run_over("custom_short_name", label, code, also=config)
+                self.assertEqual(written["custom_short_name"], case["saved"])
 
     def test_setup_writes_the_saved_name_cleaned(self):
         import setup_course
@@ -464,27 +478,45 @@ class TheLabels(unittest.TestCase):
                     checked += 1
         self.assertEqual(checked, len(cases), "a case that checks nothing")
 
-    def test_a_club_whose_code_has_no_grade_shows_its_label_on_the_website(self):
-        """Ruling 233.6 (#1185): a club has the box whatever its code. What it
-        holds stands in place of the code on the website only when the code
-        has no grade in it. A club made with a code like ICS3U or FRC2026 has
-        the box too, and its website shows the code; no case here has a label
-        for one, and nothing is said of it here."""
-        import build_site
+    @staticmethod
+    def short_label_rule() -> dict:
         the_rule()
-        cases = contracts.section("shared-rules", "clubShortLabel")["shownWhen"]["cases"]
-        labels_seen = 0
+        return contracts.section("shared-rules", "clubShortLabel")
+
+    def test_the_website_shows_the_label_the_contract_says(self):
+        """Ruling 237.4 (#1185): a club's label shows whatever its code."""
+        import build_site
+        cases = self.short_label_rule()["onTheWebsite"]["cases"]
+        self.assertEqual(len(cases), 13)
         for case in cases:
+            with self.subTest(case=case["name"]):
+                config = case["config"]
+                self.assertEqual(build_site.resolve_header_label(config, config["course_code"]), case["expect"])
+
+    def test_the_box_is_where_the_website_shows_what_is_in_it(self):
+        """Rulings 233.6 and 237.6 (#1185): a label in the box shows on the
+        website, and a label with no box does not."""
+        import build_site
+        labels_seen = 0
+        for case in self.short_label_rule()["shownWhen"]["cases"]:
             config = case["config"]
             label = config.get("custom_short_name", "").strip()
-            if not case["expect"] or not label:
-                continue
-            if course_names.get_grade_label(config["course_code"]):
+            if not label:
                 continue
             with self.subTest(case=case["name"]):
-                self.assertEqual(build_site.resolve_header_label(config, config["course_code"]), label)
+                shown = build_site.resolve_header_label(config, config["course_code"])
+                self.assertEqual(shown == label, case["expect"])
                 labels_seen += 1
-        self.assertEqual(labels_seen, 2, "a club recorded, and one that is not")
+        self.assertEqual(labels_seen, 6)
+
+    def test_a_club_is_what_the_apps_say_it_is(self):
+        """The apps' own cases of what a club's code is, asked here too."""
+        the_rule()
+        cases = contracts.section("course-management", "courseCode")["clubDetection"]["cases"]
+        self.assertGreaterEqual(len(cases), 11)
+        for case in cases:
+            with self.subTest(code=case["code"]):
+                self.assertEqual(course_names.is_a_club({}, case["code"]), case["expectClub"])
 
     def test_the_page_title_line_stays_one_line(self):
         import build_site

@@ -25363,24 +25363,66 @@
       {"name": "a longer label from the file can be shortened", "had": "Robotics and Coding", "typed": "Robotics and Codin", "holds": "Robotics and Codin"}
     ],
     "shownWhen": {
-      "why": "Russell 2026-12-25, ruling 233.6 (#1185): “A club gets the short label box in Course Settings whatever its code (three-letter codes included)”, as drawn on page eighteen, question 6, choice a. The teacher says it is a club when making it, and that is better evidence than its code.",
-      "rule": "Course Settings shows the box when any one of these is true. (1) The course is recorded as a club: `class_page_scheme` is \"numbered\", which only “This is a club” writes; `class_noun` is not asked, because a club may call its pages classes. (2) Its code is a club's (course-management.json → courseCode.clubDetection), for a club made before that was recorded. (3) Its code is one clubDetection cannot judge, shorter than four characters and in no list of courses, and it has a label saved: a club made before that was recorded whose teacher must still be able to change the label or clear it. A label of only spaces, once cleaned, is no label. Any other course has no box.",
+      "why": "Russell 2026-12-25. Ruling 233.6 (#1185): “A club gets the short label box in Course Settings whatever its code (three-letter codes included)”: the teacher says it is a club when making it, and that is better evidence than its code. Ruling 237.6 (page twenty-three, 6a): “A course such as ESLAO gets the short label box only if it already has a label; the box's name drops ‘clubs’”: an earlier version filled that label in, its website shows it, and the teacher must be able to change or clear it.",
+      "isAClub": "A course is a club when it is recorded as one, `class_page_scheme` \"numbered\", which only “This is a club” writes (`class_noun` is not asked, because a club may call its pages classes); or when its code is a club's (course-management.json → courseCode.clubDetection), for a club made before that was recorded.",
+      "rule": "Course Settings shows the box for a club, and for any other course whose website shows a saved label (onTheWebsite). Any other course has no box. A label of only spaces, once cleaned, is no label.",
       "whileOpen": "The box stays while the form it was drawn in is open: clearing the label does not take the box away from under the teacher.",
-      "newCourseWindow": "The New Course window asks the same question of what is chosen there: the box shows while “This is a club” is on, whatever the code, and for a club's code however the switch is set. `custom_short_name` is written as typed (cleaned and trimmed) when the box shows, and empty when it does not.",
+      "newCourseWindow": "The New Course window shows the box for a club alone, by what is chosen there: while “This is a club” is on, whatever the code, and for a club's code however the switch is set. `custom_short_name` is written as typed (cleaned and trimmed) when the box shows, and empty when it does not.",
+      "called": "What Course Settings calls the box, on a club and on a course that is not one; `called` in a case says which. A club made before it was recorded, whose code is not a club's (CHS), cannot be told from a course like AP1 and has the course's name.",
+      "names": {
+        "club": "Short label beside emoji (clubs, ≤ 12 characters)",
+        "course": "Short label beside emoji (≤ 12 characters)"
+      },
       "cases": [
-        {"name": "a club with a three-letter code", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "meeting"}, "expect": true},
-        {"name": "a club with a three-letter code and a label", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "meeting", "custom_short_name": "Chess Club"}, "expect": true},
-        {"name": "a club that calls its pages classes", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "class"}, "expect": true},
-        {"name": "a club whose code is a course's", "config": {"course_code": "ICS3U", "class_page_scheme": "numbered", "class_noun": "meeting"}, "expect": true},
-        {"name": "a club made before it was recorded, by its code", "config": {"course_code": "CODING"}, "expect": true},
-        {"name": "a three-letter code with a label saved and nothing recorded", "config": {"course_code": "CHS", "custom_short_name": "Chess Club"}, "expect": true},
+        {"name": "a club with a three-letter code", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "meeting"}, "expect": true, "called": "club"},
+        {"name": "a club with a three-letter code and a label", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "meeting", "custom_short_name": "Chess Club"}, "expect": true, "called": "club"},
+        {"name": "a club that calls its pages classes", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "class_noun": "class"}, "expect": true, "called": "club"},
+        {"name": "a club whose code is a course's", "config": {"course_code": "ICS3U", "class_page_scheme": "numbered", "class_noun": "meeting"}, "expect": true, "called": "club"},
+        {"name": "a club made before it was recorded, by its code", "config": {"course_code": "CODING"}, "expect": true, "called": "club"},
+        {"name": "a three-letter code with a label saved and nothing recorded", "config": {"course_code": "CHS", "custom_short_name": "Chess Club"}, "expect": true, "called": "course"},
         {"name": "a course with a short code and no label", "config": {"course_code": "AP1"}, "expect": false},
+        {"name": "a course with a short code and a label saved", "config": {"course_code": "AP1", "custom_short_name": "Advanced"}, "expect": true, "called": "course"},
         {"name": "a short code whose saved label is only spaces", "config": {"course_code": "AP1", "custom_short_name": " \n "}, "expect": false},
         {"name": "an Ontario course", "config": {"course_code": "ICS3U"}, "expect": false},
-        {"name": "an Ontario course with a label saved", "config": {"course_code": "ICS3U", "custom_short_name": "Mine"}, "expect": false},
-        {"name": "a British Columbia course with a label saved", "config": {"course_code": "MTEL-12", "custom_short_name": "Mine"}, "expect": false},
-        {"name": "a listed course with no digit fourth and a label saved", "config": {"course_code": "ESLAO", "custom_short_name": "Mine"}, "expect": false},
+        {"name": "an Ontario course with a label saved, which its website never shows", "config": {"course_code": "ICS3U", "custom_short_name": "Mine"}, "expect": false},
+        {"name": "a British Columbia course with a label saved, which its website never shows", "config": {"course_code": "MTEL-12", "custom_short_name": "Mine"}, "expect": false},
+        {"name": "a listed course with no digit fourth and no label", "config": {"course_code": "ESLAO", "custom_short_name": ""}, "expect": false},
+        {"name": "a listed course with no digit fourth and a label saved", "config": {"course_code": "ESLAO", "custom_short_name": "English"}, "expect": true, "called": "course"},
         {"name": "a course recorded as named by unit and day", "config": {"course_code": "AP1", "class_page_scheme": "unit_day", "class_noun": "class"}, "expect": false}
+      ]
+    },
+    "onTheWebsite": {
+      "why": "Russell 2026-12-25, ruling 237.4 (page twenty-three, 4a): “A club with a course-shaped code: its short label shows.” The website used to read FRC2026 and ROBOT12 as having a grade and show the code, so the box did nothing.",
+      "rule": "The words beside the emoji are the saved label, cleaned and trimmed, for a club (shownWhen.isAClub) whatever its code, and for any other course whose code has no grade in it: neither a digit fourth nor 09, 10, 11 or 12 at its end. Otherwise, and whenever there is no label, they are the code in capitals. The build works it out on every run, so a website already published changes at its next Deploy. The small preview in Course Settings says the same.",
+      "cases": [
+        {"name": "a club with a digit fourth in its code", "config": {"course_code": "FRC2026", "class_page_scheme": "numbered", "custom_short_name": "Robotics"}, "expect": "Robotics"},
+        {"name": "a club made before it was recorded, whose code ends as a grade does", "config": {"course_code": "ROBOT12", "custom_short_name": "Robotics"}, "expect": "Robotics"},
+        {"name": "a club whose code is a listed course's", "config": {"course_code": "ICS3U", "class_page_scheme": "numbered", "custom_short_name": "Coders"}, "expect": "Coders"},
+        {"name": "the scheme as a hand may write it", "config": {"course_code": "FRC2026", "class_page_scheme": " Numbered ", "custom_short_name": "Robotics"}, "expect": "Robotics"},
+        {"name": "a club with a course's code and no label", "config": {"course_code": "FRC2026", "class_page_scheme": "numbered", "custom_short_name": ""}, "expect": "FRC2026"},
+        {"name": "a club whose label is only spaces", "config": {"course_code": "CHS", "class_page_scheme": "numbered", "custom_short_name": "  "}, "expect": "CHS"},
+        {"name": "a club with no label", "config": {"course_code": "chs", "class_page_scheme": "numbered"}, "expect": "CHS"},
+        {"name": "a club by its code", "config": {"course_code": "CODING", "custom_short_name": "Code Club"}, "expect": "Code Club"},
+        {"name": "a course with no digit fourth", "config": {"course_code": "ESLAO", "custom_short_name": "English"}, "expect": "English"},
+        {"name": "a course with a short code", "config": {"course_code": "AP1", "custom_short_name": "Advanced"}, "expect": "Advanced"},
+        {"name": "an ordinary Ontario course", "config": {"course_code": "ICS3U", "custom_short_name": "Mine"}, "expect": "ICS3U"},
+        {"name": "an ordinary British Columbia course", "config": {"course_code": "MTEL-12", "custom_short_name": "Media"}, "expect": "MTEL-12"},
+        {"name": "a course named by unit and day with a digit fourth", "config": {"course_code": "FRC2026", "class_page_scheme": "unit_day", "custom_short_name": "Robotics"}, "expect": "FRC2026"}
+      ]
+    },
+    "leftEmpty": {
+      "why": "Russell 2026-12-25, ruling 237.5 (page twenty-three, 5a): “An empty short label stays empty (Plantoir does not fill it from the first word).” Until then setup, which both apps answer with Return, saved the first word of the course's name, or the code when there was no name.",
+      "rule": "Setup never makes up a label. It offers the saved one, or the code when none is saved, and taking the code saves no label. A label an earlier version filled in is saved as if typed and cannot be told apart, so it stays until the teacher clears it.",
+      "casesHow": "Setup run over these saved settings with Return at every question; `saved` is the custom_short_name it writes. `custom_short_name` absent is a course made at the command line.",
+      "cases": [
+        {"name": "a club", "config": {"course_code": "CHS", "course_name": "Chess Club", "class_page_scheme": "numbered", "custom_short_name": ""}, "saved": ""},
+        {"name": "a club's code", "config": {"course_code": "CODING", "course_name": "Coding Club", "custom_short_name": ""}, "saved": ""},
+        {"name": "a course with a short code", "config": {"course_code": "AP1", "course_name": "Advanced Placement Biology", "custom_short_name": ""}, "saved": ""},
+        {"name": "a course with no digit fourth", "config": {"course_code": "ESLAO", "course_name": "English as a Second Language", "custom_short_name": ""}, "saved": ""},
+        {"name": "a course with no name", "config": {"course_code": "CHS", "course_name": "", "custom_short_name": ""}, "saved": ""},
+        {"name": "nothing saved about a label", "config": {"course_code": "CODING", "course_name": "Coding Club"}, "saved": ""},
+        {"name": "a label that was typed", "config": {"course_code": "CHS", "course_name": "Chess Club", "custom_short_name": "Chess Club"}, "saved": "Chess Club"},
+        {"name": "a club with a course's code", "config": {"course_code": "FRC2026", "course_name": "Robotics Club", "class_page_scheme": "numbered", "custom_short_name": "Robotics"}, "saved": "Robotics"}
       ]
     }
   },
