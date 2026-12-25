@@ -59,6 +59,17 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
         }
     }
 
+    /// Whether its place is in the sidebar, which a teacher can hide.
+    var isInTheSidebar: Bool {
+        switch self {
+        case .newToPlantoir, .findAnswersInHelp, .revisePagesWithAnAssistant:
+            return true
+        case .planYourUnits, .seeWhatYourCourseCovers, .printAPageAsAHandout, .seeTheWebsiteInYourFolder,
+             .tipsCanBeTurnedOff:
+            return false
+        }
+    }
+
     var title: String {
         switch self {
         case .newToPlantoir:

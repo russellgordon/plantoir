@@ -147,6 +147,11 @@ struct TipsAtTheFootOfTheSidebar: View {
             model.placeIsHere(helpPlace, for: .findAnswersInHelp, in: workspace, isReady: true)
             tellAboutTheSection()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSSplitView.didResizeSubviewsNotification)) { notification in
+            if let window = (notification.object as? NSSplitView)?.window, window === workspace?.window {
+                model.sidebarChanged(in: window)
+            }
+        }
         .onChange(of: sectionIsSelected) {
             tellAboutTheSection()
         }

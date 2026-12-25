@@ -97,7 +97,7 @@ struct OneTip: View {
         _ = TipDrawing.isSetUp
         self.tip = tip
         self.model = model
-        self.drawn = DrawnTip(id: "\(tip.rawValue)-\(model.showingNumber)", tip: tip)
+        self.drawn = DrawnTip(id: "\(tip.rawValue)-\(model.showingID.uuidString)", tip: tip)
     }
 
     // MARK: - Body

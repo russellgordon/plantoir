@@ -57,7 +57,7 @@ final class TipsModel {
 
     /// Which showing this is. TipKit never draws a tip again once it is
     /// closed, so each showing is a new tip to it.
-    private(set) var showingNumber: Int = 0
+    private(set) var showingID: UUID = UUID()
 
     /// The places on screen now, each by a number of its own.
     @ObservationIgnored private var places: [UUID: Place] = [:]
@@ -163,7 +163,7 @@ final class TipsModel {
             return
         }
         showing = due
-        showingNumber += 1
+        showingID = UUID()
         for tip in due {
             seen.append(tip.rawValue)
         }
@@ -272,6 +272,21 @@ final class TipsModel {
         }
     }
 
+    /// The sidebar of this window was hidden, shown or resized. Hidden, it is
+    /// still in the window's views, so no place says that it has gone.
+    func sidebarChanged(in window: NSWindow) {
+        if !SidebarVisibility.isHidden(in: window) {
+            askSoon()
+            return
+        }
+        guard let placeShowing, let place = places[placeShowing], place.tip.isInTheSidebar else {
+            return
+        }
+        if let itsWindow = place.workspace?.window, itsWindow === window {
+            closeAll()
+        }
+    }
+
     /// A click elsewhere, or the place gone: every tip there is closed.
     func closeAll() {
         for tip in showing {
@@ -314,9 +329,13 @@ final class TipsModel {
         }
         var placeOfTip: [PlantoirTip: UUID] = [:]
         for (number, place) in places {
-            if place.isReady, let itsWindow = place.workspace?.window, itsWindow === window {
-                placeOfTip[place.tip] = number
+            guard place.isReady, let itsWindow = place.workspace?.window, itsWindow === window else {
+                continue
             }
+            if place.tip.isInTheSidebar && SidebarVisibility.isHidden(in: window) {
+                continue
+            }
+            placeOfTip[place.tip] = number
         }
         if placeOfTip.isEmpty {
             return
