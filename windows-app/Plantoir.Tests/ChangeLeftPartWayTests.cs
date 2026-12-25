@@ -398,19 +398,18 @@ public sealed class ChangeLeftPartWayTests : IDisposable
         Assert.Matches(@"if \(_windowHasGone\)\s*\{\s*_left = null;\s*ChangesLeftPartWay\.Current\.NotNow\(left\);\s*return;", dialog);
     }
 
-    /// <summary>At Deploy, the hide of the classes unticked there is the table, before its sentences could be said, and nothing is deployed. Read from source.</summary>
+    /// <summary>At Deploy, the hide of the classes unticked there is the table, before its sentences could be said, and the deploy waits for it. Read from source.</summary>
     [Fact]
-    public void TheHideAtDeployIsTheTableAndNothingIsDeployed()
+    public void TheHideAtDeployIsTheTableAndTheDeployWaits()
     {
         string view = AppSource("Views/SectionDetailView.xaml.cs");
-        int asked = view.IndexOf("if (hid?.LeftPartWay is { } left)", StringComparison.Ordinal);
-        int said = view.IndexOf("Text = hid?.Summary ?? SectionVerbs.CouldNotBeDone", StringComparison.Ordinal);
+        int asked = view.IndexOf("left => _window.ShowTheHideLeftPartWay(_course, _sectionNumber, title, places, left));", StringComparison.Ordinal);
+        int said = view.IndexOf("Text = hid.Said,", StringComparison.Ordinal);
         Assert.True(asked >= 0 && said > asked, "the joined names are said at Deploy");
-        Assert.Matches(@"^[^}]*\}[^}]*ClassesDatedLater\.CancelledLine\([^}]*await _window\.ShowTheHideLeftPartWay\(_course, _sectionNumber, title, places, left\);\s*return LaterClassesAnswer\.Cancelled;",
-                       view[asked..said]);
+        Assert.Contains("if (hid.Cancelled) return LaterClassesAnswer.Cancelled;", view[asked..said]);
         string dialog = AppSource("Views/SectionVerbDialog.cs");
         Assert.Contains("DialogGate.ShowInTurnAsync(() => view._dialog,", dialog);
-        Assert.Contains("window.Content?.XamlRoot, () => !window.IsClosed);\n        view.LeaveItForNow();", dialog);
+        Assert.Contains("if (view._stage != Stage.Working) view.LeaveItForNow();", dialog);
     }
 
     /// <summary>

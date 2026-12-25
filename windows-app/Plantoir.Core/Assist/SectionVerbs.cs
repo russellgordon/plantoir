@@ -368,7 +368,8 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// page is written, and no server is needed.
     /// </summary>
     /// <param name="item">Where the item that moved the pages is in the menus.</param>
-    public async Task<FrontPageTry> TryTheFrontPageAgain(FrontPageStillShows behind, string item)
+    /// <param name="previewFollows">False at Deploy, which builds the site itself straight after, as for the hide it follows.</param>
+    public async Task<FrontPageTry> TryTheFrontPageAgain(FrontPageStillShows behind, string item, bool previewFollows = true)
     {
         await _oneAtATime.WaitAsync();
         Interlocked.Increment(ref _running);
@@ -379,7 +380,7 @@ public sealed class SectionVerbs : IAsyncDisposable
             var workspace = new AssistWorkspace(_folder, new NoLauncher()) { Surface = AssistSurface.Menu };
             FrontPageTry tried = await Task.Run(() => workspace.TryTheFrontPageAgain(behind));
             if (tried.StillBehind is null) ForgetTheRefusal(behind.CourseCode, behind.Section);
-            if (tried.Written && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
+            if (tried.Written && previewFollows && !await Task.Run(() => MustWait(behind))) await _runnerFor(behind.CourseCode, behind.Section, NoServer.Instance).BringThePreviewUpToDate();
             NoteRan(item, tried.Written ? "carried out" : "changed nothing", behind.CourseCode, behind.Section, "the front page only");
             return tried;
         }
@@ -436,9 +437,10 @@ public sealed class SectionVerbs : IAsyncDisposable
         if (_server is IHearsTheMenu hears) hears.TheFrontPageWasPutRight(courseCode, section);
     }
 
-    /// <summary>Whether what a message kept since a deploy says is still so (<see cref="AssistWorkspace.FrontPageIsStillBehind"/>). Only reads, off the caller's thread.</summary>
-    public static Task<bool?> TheFrontPageIsStillBehind(string folder, FrontPageStillShows behind) =>
-        Task.Run(() => new AssistWorkspace(folder, new NoLauncher()) { Surface = AssistSurface.Menu }.FrontPageIsStillBehind(behind));
+    /// <summary>How the front page followed the hide that Finish made whole at Deploy (<see cref="AssistWorkspace.FrontPageAfterAHideWasFinished"/>), off the caller's thread.</summary>
+    public static Task<FrontPageStillShows?> TheFrontPageAfterFinish(ChangeLeftPartWay finished) =>
+        Task.Run(() => new AssistWorkspace(finished.Folder, new NoLauncher()) { Surface = AssistSurface.Menu }
+            .FrontPageAfterAHideWasFinished(finished.CourseCode, finished.Section, finished.Left.PagesChanged));
 
     /// <summary>Writing the front page runs no launcher.</summary>
     private sealed class NoLauncher : ILauncherRunner

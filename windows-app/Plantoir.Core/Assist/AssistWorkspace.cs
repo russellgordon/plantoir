@@ -2244,7 +2244,8 @@ public sealed partial class AssistWorkspace
         // One page alone that another program saved at that moment, once the step is made (ruling 223.7).
         AnotherProgramChangedAPage? raced = null;
         string? frontPageShows = null;
-        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced };
+        long? stepMade = null;
+        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced, StepMade = stepMade };
         var declined = plan.CannotBeAddedTo.Select(p => p.DisplayTitle).ToList();
         // ONE step for the whole action, made once through the door (#899
         // W7a): every page planned first, nothing written until the step is
@@ -2308,6 +2309,7 @@ public sealed partial class AssistWorkspace
 
             bool makesAStep = step.ChangesAnything;
             MakeTheUndoStep(step, tryingAgain: true);
+            stepMade = step.MadeSeq;
             if (!makesAStep) step.SetAsideWhatIsRightAlready();
             // Said of pages that were moved, never of a call that moved none.
             (behind, frontPageShows) = TheFrontPageAfterTheStep(
@@ -6803,6 +6805,9 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
 
     /// <summary>One page published or hidden while another program saved it (ruling 223.7); null otherwise. Its caller says it.</summary>
     public AnotherProgramChangedAPage? AnotherProgramChangedAPage { get; init; }
+
+    /// <summary>The number of the step a publish or hide made on the Undo list, for Cancel at Deploy (ruling 227.2); null when it made none.</summary>
+    public long? StepMade { get; init; }
 }
 
 /// <summary>

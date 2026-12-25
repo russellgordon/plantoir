@@ -121,6 +121,8 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public const string WouldShowTemplate = "The section’s front page would show “{class}” instead of “{shown}”.";
     public const string DoneButton = "Done";
     public const string TryAgainButton = "Try Again";
+    /// <summary>At Deploy, which waits for it, in place of Done (<c>atDeploy.cancelButton</c>, ruling 227.2).</summary>
+    public const string CancelButton = "Cancel";
 
     public static string TitleFor(string shown) => TitleTemplate.Replace("{class}", shown, StringComparison.Ordinal);
 
@@ -180,6 +182,9 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
     public FactsQuestion AsQuestion => IsReadOnly
         ? new(Title, WhatWasDone + "\n\n" + SaveThatStopped.TheFrontPageIsReadOnlySteps, [], TryAgainButton, DoneButton)
         : new(Title, WhatWasDone, [LikelyCause], TryAgainButton, DoneButton);
+
+    /// <summary>The same before a deploy: Try Again, then Cancel, which Escape presses; never one that deploys anyway.</summary>
+    public FactsQuestion AsQuestionAtDeploy => AsQuestion with { Cancel = CancelButton };
 
     /// <summary>The same facts for an assistant, which has no Try Again.</summary>
     public string AsSentences => IsReadOnly

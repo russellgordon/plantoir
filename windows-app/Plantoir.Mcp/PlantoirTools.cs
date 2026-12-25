@@ -2659,9 +2659,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             string done = plan.Hiding ? AssistWording.PagesAreNowHidden(changing) : $"Published {changing} {word}.";
 
             var result = await workspace.Apply(plan, preview, Relay(progress), cancellation);
-            return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
+            return WithTheStepMade(result.StepMade, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
                 ? Answering(done, result.Message)
-                : Answering(result.Message)));
+                : Answering(result.Message))));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
         catch (AssistRefusal refusal) { return Refusing(refusal); }
@@ -2724,6 +2724,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
             ? Answering(result.Message, result.Message)
             : Answering(result.Message)));
+    }
+
+    /// <summary>The answer with the number of the step made (<see cref="AssistToolAnswer.StepMadeKey"/>), for the menu only.</summary>
+    private CallToolResult WithTheStepMade(long? seq, CallToolResult answer)
+    {
+        if (seq is { } made && workspace.SpeaksFromTheMenu) (answer.Meta ??= new JsonObject())[AssistToolAnswer.StepMadeKey] = made;
+        return answer;
     }
 
     // ---- A front page that could not follow (#1175) -----------------------

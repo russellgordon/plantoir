@@ -186,6 +186,16 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     public AnotherProgramChangedAPage? AnotherProgramChangedAPage { get; init; }
 
     /// <summary>
+    /// The <c>_meta</c> key for the number of the step a publish or a hide from
+    /// the menu made on the Undo list (#1068, ruling 227.2): Cancel at Deploy
+    /// takes back the hide it names, and never another change.
+    /// </summary>
+    public const string StepMadeKey = "plantoir.app/stepMade";
+
+    /// <summary>What <see cref="StepMadeKey"/> carried, or null.</summary>
+    public long? StepMade { get; init; }
+
+    /// <summary>
     /// The working folder was away when the call ended, so what it says of the
     /// course is not to be said (#1068, ruling 225.5). Set by <see cref="SectionVerbs"/>
     /// alone, for the menus' functions; never sent by a server.
@@ -243,6 +253,7 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             LeftPartWay = ChangeLeftPartWay.FromJson(meta?[LeftPartWayKey]),
             FrontPageStillShows = Assist.FrontPageStillShows.FromJson(meta?[FrontPageStillShowsKey]),
             AnotherProgramChangedAPage = Assist.AnotherProgramChangedAPage.FromJson(meta?[AnotherProgramChangedAPageKey]),
+            StepMade = meta?[StepMadeKey] is JsonValue made && made.TryGetValue(out long seq) ? seq : null,
         };
     }
 }

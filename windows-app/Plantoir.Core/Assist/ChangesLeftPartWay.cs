@@ -130,19 +130,21 @@ public sealed class ChangesLeftPartWay
     public Task<ChangeLeftPartWay?> PutEverythingBack(ChangeLeftPartWay change) => AButtonSettles(change, UndoSettleWish.EverythingBack);
 
     /// <summary>Null when the change is wholly made; otherwise as <see cref="PutEverythingBack"/>.</summary>
-    public Task<ChangeLeftPartWay?> Finish(ChangeLeftPartWay change) => AButtonSettles(change, UndoSettleWish.EverythingMade);
+    /// <param name="previewFollows">False at Deploy, which goes on to build the site itself: a preview built at the same moment would be in its way.</param>
+    public Task<ChangeLeftPartWay?> Finish(ChangeLeftPartWay change, bool previewFollows = true) =>
+        AButtonSettles(change, UndoSettleWish.EverythingMade, previewFollows);
 
-    private Task<ChangeLeftPartWay?> AButtonSettles(ChangeLeftPartWay change, UndoSettleWish wish)
+    private Task<ChangeLeftPartWay?> AButtonSettles(ChangeLeftPartWay change, UndoSettleWish wish, bool previewFollows = true)
     {
 #if DEBUG
         AButtonIsPressedForTests?.Invoke();
 #endif
-        return Settle(change, wish, silently: false);
+        return Settle(change, wish, silently: false, previewFollows);
     }
 
     /// <param name="silently">Plantoir's own try, which tells nobody: it leaves the change, and its banner, while another program's version
     /// of a page is still to be told of (<c>banner.note</c>, ruling 223.9).</param>
-    private async Task<ChangeLeftPartWay?> Settle(ChangeLeftPartWay asked, UndoSettleWish wish, bool silently)
+    private async Task<ChangeLeftPartWay?> Settle(ChangeLeftPartWay asked, UndoSettleWish wish, bool silently, bool previewFollows = true)
     {
         // As it waits now: a try of Plantoir's own may have added to what is still to be told.
         ChangeLeftPartWay change = AsItWaits(asked);
@@ -174,7 +176,7 @@ public sealed class ChangesLeftPartWay
             Changed?.Invoke();
         }
         if (!isSettled) return now;
-        if (ShowTheSectionAsItIsNow is { } show) await show(change).ConfigureAwait(false);
+        if (previewFollows && ShowTheSectionAsItIsNow is { } show) await show(change).ConfigureAwait(false);
         if (versions.Count > 0) return change.SettledWith(versions);
         // Finish, and not one page made: another program put it all back first.
         UndoStanding standing = await Task.Run(change.Left.StandingNow).ConfigureAwait(false);

@@ -10145,6 +10145,23 @@ teacher is shown what the hide said. The "asked about…" line is written once,
 at the end, not at each try, so a hide that left a class visible is recorded as
 cancelled.
 
+**The deploy waits until every unticked class is hidden and the front page has
+followed** (#1068, rulings 227.2 and 228.2). A hide left part way is the table
+with Finish, Put Everything Back and Not Now
+(`SectionVerbDialog.ShowTheHideLeftPartWay`, which answers `TheRestAtDeploy`):
+only a Finish that worked goes on. A front page that could not follow, after
+the hide or after Finish (`SectionVerbs.TheFrontPageAfterFinish`), is said
+BEFORE anything is deployed (`FrontPageStillShowsDialog`): Try Again changes the
+front page alone and goes on, and Cancel takes back the hide
+(`UndoTakenBack`: the step the hide made, named in the answer's `_meta`
+(`AssistToolAnswer.StepMadeKey`), is undone and dropped from the list, so
+neither Undo nor Redo offers it). `DeployThatWaits` is the one answer: the
+question's `finally` cancels whatever has not gone on, and so does the window
+closing, on its own thread and before `App.QuitTime`. A dialog's `ShowAsync` is
+never waited on alone (`MainWindow.UnlessItCloses`), since nothing promises
+that it ends with its window. No preview is built beside the deploy, by Finish
+or by Try Again.
+
 **The in-app assistant always gets a window here.** `AssistWindow.MainWindowForBuilds`
 opens a main window on the section's folder when none shows it, so
 `deployHasClassesDatedLaterAndNoWindow` is reachable only when no window CAN

@@ -383,6 +383,9 @@ internal sealed class UndoActionStep
     /// <summary>What became of another program's version of the step's one file; null when there was no race (<see cref="SettlesARace"/>).</summary>
     internal UndoRaceLanding? RaceLanding { get; private set; }
 
+    /// <summary>The step's number on its list once it is made, for Cancel at Deploy, which takes back that step and no other (#1068, ruling 227.2). Null until then, and for a change that made none.</summary>
+    internal long? MadeSeq { get; private set; }
+
     /// <summary>Whether anything is planned that differs from what its file held.</summary>
     internal bool ChangesAnything
     {
@@ -1063,6 +1066,7 @@ internal sealed class UndoActionStep
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
         UndoOutcome outcome = PerformThroughTheList(door => door.Perform(draft));
+        MadeSeq = outcome.Kind == UndoOutcomeKind.Applied ? outcome.Seq : null;
         RaceLanding = outcome.RaceLanding;
         Answer(outcome, keptBefore);
     }

@@ -417,6 +417,8 @@ public sealed partial class MainWindow : Window
             // own task — and the quit question was asked before Closed.
             try { (DetailHost.Content as SectionDetailView)?.LetGoAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the section view could not let go: {ex.Message}"); }
+            // A deploy waiting for an answer here is cancelled (#1068), before Plantoir quits with its last window.
+            AnswerTheDeployThatWaitsAsTheWindowCloses();
             // Every dialog still waiting its turn here goes with the window (#1022),
             // after a script's question was handed on above.
             try

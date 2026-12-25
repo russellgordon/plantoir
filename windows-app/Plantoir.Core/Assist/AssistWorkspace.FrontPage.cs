@@ -59,27 +59,20 @@ public sealed partial class AssistWorkspace
     private static string FrontPageKey(string courseCode, int section) => $"{courseCode} Section {section}";
 
     /// <summary>
-    /// Whether what <paramref name="behind"/> says is still so: the front page
-    /// shows that class, and not the one it should. Asked before a message kept
-    /// since a deploy is shown, for the hide may have been undone since. Null
-    /// when the page could not be read, which tells nothing either way. Reads
-    /// only, and never throws for a file.
+    /// How the front page followed a hide that was left part way at Deploy and
+    /// finished since (ruling 227.2): what to say when it is still behind, null
+    /// when it followed. It is tried once more, as after any hide, and no Undo
+    /// step is made.
     /// </summary>
-    public bool? FrontPageIsStillBehind(FrontPageStillShows behind)
+    /// <param name="hidden">The pages that hide was of.</param>
+    public FrontPageStillShows? FrontPageAfterAHideWasFinished(string courseCode, int sectionNumber, IReadOnlyCollection<string> hidden)
     {
         try
         {
-            var course = Course(behind.CourseCode);
-            int section = Section(course, behind.Section);
-            // Throws, or is null, when it cannot be read, which IndexChangeFor does not tell.
-            if (ReadTheFrontPage(SectionIndex.PathFor(course, section)) is null) return null;
-            return ClassShownInstead(IndexChangeFor(course, section, [], [])) is { } shown
-                   && string.Equals(shown, behind.StillShows, StringComparison.OrdinalIgnoreCase);
+            var course = Course(courseCode);
+            return TheFrontPageAfterTheStep(FrontPageStillShows.After.PublishedOrHid(hidden: true, hidden), course, Section(course, sectionNumber)).Behind;
         }
-        catch (Exception error) when (error is AssistRefusal or IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        catch (AssistRefusal) { return null; }   // the course has gone: there is no front page to speak of
     }
 
     private static string? ClassShownInstead(IndexChange? index) =>

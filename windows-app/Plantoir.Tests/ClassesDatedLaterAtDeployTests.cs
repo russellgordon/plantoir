@@ -482,8 +482,8 @@ public sealed class ClassesDatedLaterAtDeployTests : IDisposable
                                  "internal async Task<LaterClassesAnswer> AskAboutClassesDatedLaterAsync(string route)");
         int hide = body.IndexOf("await ClassesDatedLater.HideUntilAnswered(", StringComparison.Ordinal);
         Assert.True(hide > 0, "the question hides nothing");
-        int judged = body.IndexOf("ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: ClassesDatedLater.TheHideWasDone(hid),", StringComparison.Ordinal);
-        int failed = body.IndexOf("ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked, failed,", StringComparison.Ordinal);
+        int judged = body.IndexOf("ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid.WasDone,", StringComparison.Ordinal);
+        int failed = body.IndexOf("waits.Cancel();   // its line before the teacher reads why", StringComparison.Ordinal);
         int worked = body.IndexOf("ClassesDatedLater.AskedLine(", StringComparison.Ordinal);
         Assert.True(judged > hide && failed > judged && worked > failed,
             $"the line's order is wrong: hide {hide}, judged {judged}, failed {failed}, worked {worked}");
