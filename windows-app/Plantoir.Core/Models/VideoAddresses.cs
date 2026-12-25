@@ -41,7 +41,7 @@ public static class VideoAddresses
     /// <summary>Whether the page shows a video, outside its code and comments.</summary>
     public static bool AreOn(string text)
     {
-        if (!text.Contains("![", StringComparison.Ordinal)) return false;
+        if (!text.Contains("](", StringComparison.Ordinal)) return false;
         return MarkdownCode.MatchesOutside(Picture, text).Any(picture => HasAPlayer(picture.Groups["address"].Value));
     }
 
