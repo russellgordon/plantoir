@@ -220,7 +220,7 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (_renameUnitWordButton is null || _renameUnitWordWaits is null) return;
         string? waits = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.UnitWordRenameWaits(folder, _course.Code) : null;
-        _renameUnitWordButton.IsEnabled = waits is null;
+        _renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord;
         _renameUnitWordWaits.Text = waits ?? "";
         _renameUnitWordWaits.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(_renameUnitWordButton, waits);
@@ -814,6 +814,24 @@ public sealed partial class CourseSettingsView : UserControl
     // ---- Renaming the word for a unit (#158) -----------------------------------
 
     /// <summary>
+    /// Rename…, greyed until its dialogs are done: a second press while the
+    /// pages are still being read would wait its turn and open the dialog
+    /// again, about the word as it was (#1182).
+    /// </summary>
+    private async Task RenameTheUnitWord()
+    {
+        if (_renamingUnitWord) return;
+        _renamingUnitWord = true;
+        RefreshUnitWordButton();
+        try { await OpenRenameUnitWordDialog(); }
+        finally
+        {
+            _renamingUnitWord = false;
+            RefreshUnitWordButton();
+        }
+    }
+
+    /// <summary>
     /// The sheet: the wizard's own question, the explanation, the "prose is
     /// left alone" line, the plan (pages, sections, links — surveyed once,
     /// OFF the UI thread, when the sheet opens), and a live refusal. Rename
@@ -1368,6 +1386,8 @@ public sealed partial class CourseSettingsView : UserControl
 
     /// <summary>The Unit word's Rename… and the reason line beneath it while it waits (#899 Win-37, Round 23 number 4); null for a numbered course, whose Rename… never opens.</summary>
     private Button? _renameUnitWordButton;
+    /// <summary>From the press of Rename… until its dialogs are done; the interface thread's own.</summary>
+    private bool _renamingUnitWord;
     private TextBlock? _renameUnitWordWaits;
 
     private PublishingChoiceView? _publishingChoice;
@@ -1401,7 +1421,7 @@ public sealed partial class CourseSettingsView : UserControl
         var unitWord = new TextBlock { Text = Config.UnitWord, VerticalAlignment = VerticalAlignment.Center };
         var renameUnitWord = new Button { Content = UnitWordRenameWording.RenameButton, Margin = new Thickness(12, 0, 0, 0) };
         AutomationProperties.SetAutomationId(renameUnitWord, "renameUnitWordButton");
-        renameUnitWord.Click += (_, _) => _ = OpenRenameUnitWordDialog();
+        renameUnitWord.Click += (_, _) => _ = RenameTheUnitWord();
         var unitWordRow = new StackPanel { Orientation = Orientation.Horizontal };
         unitWordRow.Children.Add(unitWord);
         unitWordRow.Children.Add(renameUnitWord);
