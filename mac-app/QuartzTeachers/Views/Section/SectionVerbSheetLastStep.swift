@@ -104,6 +104,22 @@ extension SectionVerbSheetModel {
         }
         body = outcome.summary
         stage = .finished
+        // The change was made: its answer is behind the alert (#1175).
+        if let behind = outcome.frontPageStillShows {
+            stoppedChange = StoppedChange(behind)
+        }
+    }
+
+    /// Try Again on the front page alone: the wheel, then the change's own
+    /// answer again, with the alert over it while the front page is behind.
+    func tryTheFrontPageAgain(_ again: () async -> FrontPageStillShows?) async {
+        letGoOfTheStop()
+        stage = .working
+        let stillBehind: FrontPageStillShows? = await again()
+        stage = .finished
+        if let stillBehind {
+            stoppedChange = StoppedChange(stillBehind)
+        }
     }
 
     /// Put Everything Back or Finish, in the alert: the wheel while it works.

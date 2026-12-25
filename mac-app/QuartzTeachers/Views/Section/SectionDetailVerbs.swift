@@ -479,6 +479,10 @@ extension SectionDetailView {
     /// and so is a backup that could not be, which is then made afresh;
     /// a class added at once was shown no plan, so it is simply added.
     func tryAgain(_ model: SectionVerbSheetModel) {
+        if let behind = model.stoppedChange?.frontPage {
+            tryTheFrontPageAgain(behind, in: model)
+            return
+        }
         let theSaveStopped: Bool = model.saveStopped != nil
         model.letGoOfTheStop()
         if model.hasNoPlanToTryAgain {
@@ -497,6 +501,21 @@ extension SectionDetailView {
                 return
             }
             show(outcome, in: model)
+        }
+    }
+
+    /// Try Again when only the front page is behind (#1175): no page is
+    /// published or hidden again.
+    private func tryTheFrontPageAgain(_ behind: FrontPageStillShows, in model: SectionVerbSheetModel) {
+        guard let verbs = workspace.sectionVerbs(), let item = model.item else {
+            verbSheet = nil
+            return
+        }
+        Task { @MainActor in
+            await model.tryTheFrontPageAgain {
+                return await verbs.tryTheFrontPageAgain(behind, item: item)
+            }
+            refreshEditedMarker()
         }
     }
 

@@ -27,17 +27,24 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         static let frontPage: String = "Front page"
         static let diskIsFull: String = "This Mac’s disk is full. Make some room, then choose Try Again."
         static let diskIsFullAskAgain: String = "This Mac’s disk is full. Make some room, then ask again."
-        static let frontPageLocked: String =
-            "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, "
-            + "choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
-        static let frontPageReadOnly: String =
-            "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, "
-            + "choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again."
-        static let frontPageLockedAskAgain: String =
-            "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, "
-            + "choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+        static let frontPageLocked: String = "The section’s front page is locked. " + frontPageLockedSteps
+        static let frontPageReadOnly: String = "The section’s front page is read-only. " + frontPageReadOnlySteps
+        static let frontPageLockedAskAgain: String = "The section’s front page is locked. " + frontPageLockedStepsAskAgain
         static let frontPageReadOnlyAskAgain: String =
-            "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, "
+            "The section’s front page is read-only. " + frontPageReadOnlyStepsAskAgain
+
+        /// How to put the front page right, for `FrontPageStillShows` too.
+        static let frontPageLockedSteps: String =
+            "To unlock it, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+        static let frontPageReadOnlySteps: String =
+            "To change that, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again."
+        static let frontPageLockedStepsAskAgain: String =
+            "To unlock it, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+        static let frontPageReadOnlyStepsAskAgain: String =
+            "To change that, select “index” in the section’s folder in the Finder, "
             + "choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again."
         static let cancelButton: String = "Cancel"
         static let tryAgainButton: String = "Try Again"

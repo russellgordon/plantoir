@@ -5,7 +5,9 @@ import SwiftUI
 /// 219.1 and 221.1): the title, short paragraphs, the way out and Try Again.
 /// The words are the model's (`SaveThatStopped`, `BackupStopped`, `RollOverLastStep.Stop`).
 /// A change only some of which was made says that instead, with Not Now, Put
-/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b).
+/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b), and
+/// a front page that could not follow a change that was made says which class
+/// it still shows (`FrontPageStillShows`, ruling 222.3).
 ///
 /// Made at the moment of the stop: two stops with the same words are two
 /// alerts, told apart by `id`.
@@ -25,6 +27,11 @@ struct StoppedChange: Identifiable, Equatable {
 
     /// The change only some of which was made, which has a third button.
     var leftPartWay: ChangeLeftPartWay?
+
+    /// The front page that could not follow a change that WAS made: Done
+    /// leaves the change's answer to be read, and Try Again is the front
+    /// page's alone.
+    var frontPage: FrontPageStillShows?
 
     // MARK: - Initializer
 
@@ -60,6 +67,15 @@ struct StoppedChange: Identifiable, Equatable {
         leaveButton = ChangeLeftPartWay.Wording.notNowButton
         tryAgainButton = ChangeLeftPartWay.Wording.finishButton
         leftPartWay = change
+    }
+
+    /// The pages were published or hidden, and the front page is behind.
+    init(_ behind: FrontPageStillShows) {
+        title = behind.title
+        paragraphs = behind.paragraphsUnderTheTitle
+        leaveButton = FrontPageStillShows.Wording.doneButton
+        tryAgainButton = FrontPageStillShows.Wording.tryAgainButton
+        frontPage = behind
     }
 
     /// Roll Over, at the record or the page that stopped it.
@@ -146,7 +162,7 @@ struct StoppedChangeAlert: ViewModifier {
             }
             .alertLook(
                 .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,
-                .sectionNotRolledOver, .unitWordNotRenamed
+                .sectionNotRolledOver, .unitWordNotRenamed, .frontPageStillShows
             )
             .onChange(of: stopped, initial: true) {
                 if let stopped {

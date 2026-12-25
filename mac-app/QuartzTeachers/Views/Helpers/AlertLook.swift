@@ -70,6 +70,7 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case whatARepairDid
     case deployedFolderNotOpened
     case changeNotSaved
+    case frontPageStillShows
     case changeOnlyPartlyMade
     case backupStoppedAChange
     case anotherChangeIsStillBeingMade

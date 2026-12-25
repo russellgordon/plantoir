@@ -1,0 +1,130 @@
+import Foundation
+
+/// What a teacher reads when a change moved a section's pages and the front
+/// page could not follow (#1175, rulings 222.3 and 223.5): which class it
+/// still shows, why, and how to put it right. The pages stay as the change
+/// left them, so this never says that nothing was changed.
+/// In the contract as `class-planning.json` →
+/// `sectionIndexPointer.whenItCannotFollow`.
+nonisolated struct FrontPageStillShows: Equatable, Sendable {
+
+    // MARK: - Types
+
+    /// The words, retyped from the contract and pinned key by key
+    /// (`FrontPageStillShowsTests`).
+    enum Wording {
+
+        // MARK: - Stored properties
+
+        static let onePublishedLocked: String = "The page was published, but the front page is locked."
+        static let onePublishedReadOnly: String = "The page was published, but the front page is read-only."
+        static let onePublishedAnyOther: String = "The page was published, but the front page could not be changed."
+        static let severalPublishedLocked: String = "The pages were published, but the front page is locked."
+        static let severalPublishedReadOnly: String = "The pages were published, but the front page is read-only."
+        static let severalPublishedAnyOther: String = "The pages were published, but the front page could not be changed."
+        static let oneHiddenLocked: String = "The page was hidden, but the front page is locked."
+        static let oneHiddenReadOnly: String = "The page was hidden, but the front page is read-only."
+        static let oneHiddenAnyOther: String = "The page was hidden, but the front page could not be changed."
+        static let severalHiddenLocked: String = "The pages were hidden, but the front page is locked."
+        static let severalHiddenReadOnly: String = "The pages were hidden, but the front page is read-only."
+        static let severalHiddenAnyOther: String = "The pages were hidden, but the front page could not be changed."
+        static let itIsLocked: String = "It is locked."
+        static let itIsReadOnly: String = "It is read-only."
+        static let doneButton: String = "Done"
+        static let tryAgainButton: String = "Try Again"
+
+        // MARK: - Functions
+
+        static func title(class className: String) -> String {
+            return "The section’s front page still shows “\(className)”."
+        }
+    }
+
+    /// The change that moved the pages.
+    enum Change: Equatable, Sendable {
+        case published(isSeveral: Bool)
+        case hidden(isSeveral: Bool)
+    }
+
+    // MARK: - Stored properties
+
+    let change: Change
+
+    /// The class the front page's own line names.
+    let stillShows: String
+
+    /// Whether the page itself is locked or read-only.
+    let problem: UndoWriteProblem
+
+    /// The section, for Try Again.
+    let courseCode: String
+    let sectionNumber: Int
+
+    // MARK: - Computed properties
+
+    var title: String {
+        return Wording.title(class: stillShows)
+    }
+
+    /// What was done, and why the front page did not follow.
+    private var whatWasDone: String {
+        switch (change, problem) {
+        case (.published(let isSeveral), .locked):
+            return isSeveral ? Wording.severalPublishedLocked : Wording.onePublishedLocked
+        case (.published(let isSeveral), .readOnly):
+            return isSeveral ? Wording.severalPublishedReadOnly : Wording.onePublishedReadOnly
+        case (.published(let isSeveral), .notTold):
+            return isSeveral ? Wording.severalPublishedAnyOther : Wording.onePublishedAnyOther
+        case (.hidden(let isSeveral), .locked):
+            return isSeveral ? Wording.severalHiddenLocked : Wording.oneHiddenLocked
+        case (.hidden(let isSeveral), .readOnly):
+            return isSeveral ? Wording.severalHiddenReadOnly : Wording.oneHiddenReadOnly
+        case (.hidden(let isSeveral), .notTold):
+            return isSeveral ? Wording.severalHiddenAnyOther : Wording.oneHiddenAnyOther
+        }
+    }
+
+    private var likelyCause: String {
+        return "\(FrontPageWording.likelyCauseLabel): \(FrontPageWording.couldNotSaveCause)"
+    }
+
+    /// What the sheet's alert says under the title, a paragraph each.
+    var paragraphsUnderTheTitle: [String] {
+        switch problem {
+        case .locked:
+            return [whatWasDone, SaveThatStopped.Wording.frontPageLockedSteps]
+        case .readOnly:
+            return [whatWasDone, SaveThatStopped.Wording.frontPageReadOnlySteps]
+        case .notTold:
+            return [whatWasDone, likelyCause]
+        }
+    }
+
+    /// The same facts for an assistant, which has no Try Again.
+    var asSentences: String {
+        switch problem {
+        case .locked:
+            return title + " " + Wording.itIsLocked + " " + SaveThatStopped.Wording.frontPageLockedStepsAskAgain
+        case .readOnly:
+            return title + " " + Wording.itIsReadOnly + " " + SaveThatStopped.Wording.frontPageReadOnlyStepsAskAgain
+        case .notTold:
+            return title + " " + likelyCause + "."
+        }
+    }
+
+    // MARK: - Functions
+
+    /// What to say for how the front page followed, or nil when it did, or
+    /// when it shows the right class already and only its date is behind.
+    @MainActor
+    static func from(
+        _ following: SectionIndexPointer.Following, change: Change, course: Course, sectionNumber: Int
+    ) -> FrontPageStillShows? {
+        guard case .refused(let problem, let shown) = following, let shown, shown.isEmpty else {
+            return nil
+        }
+        return FrontPageStillShows(
+            change: change, stillShows: shown, problem: problem, courseCode: course.code, sectionNumber: sectionNumber
+        )
+    }
+}

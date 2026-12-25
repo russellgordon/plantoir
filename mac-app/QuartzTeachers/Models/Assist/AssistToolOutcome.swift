@@ -97,6 +97,10 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// sheet shows it with Put Everything Back and Finish.
     let leftPartWay: ChangeLeftPartWay?
 
+    /// The pages were published or hidden, and the front page could not
+    /// follow (#1175): the menu's sheet shows it with Try Again.
+    let frontPageStillShows: FrontPageStillShows?
+
     /// True when the section's window has already shown `summary` in its own
     /// alert, so the Section menu shows no sheet with the same words
     /// (#1033). The assistant's window says the summary either way.
@@ -117,6 +121,7 @@ struct AssistToolOutcome: Sendable, Equatable {
          saveStopped: SaveThatStopped? = nil,
          backupStopped: BackupStopped? = nil,
          leftPartWay: ChangeLeftPartWay? = nil,
+         frontPageStillShows: FrontPageStillShows? = nil,
          isShownInTheWindow: Bool = false) {
         self.summary = summary
         self.detail = detail
@@ -131,6 +136,7 @@ struct AssistToolOutcome: Sendable, Equatable {
         self.saveStopped = saveStopped
         self.backupStopped = backupStopped
         self.leftPartWay = leftPartWay
+        self.frontPageStillShows = frontPageStillShows
         self.isShownInTheWindow = isShownInTheWindow
     }
 

@@ -899,7 +899,7 @@ enum StartOfYearPlanner {
         // Repointed once every page is written, so a class that carried the
         // stray key is not still embedded (the review's H2, measured: the
         // first repoint ran before that pass).
-        if let repointed = SectionIndexPointer.repointIndex(forSection: plan.sectionNumber, in: course) {
+        if let repointed = SectionIndexPointer.repointIndex(forSection: plan.sectionNumber, in: course).savedFile {
             StartOfYearPlanner.merge(repointed, into: &files)
         }
         let change: AssistChange = AssistChange(

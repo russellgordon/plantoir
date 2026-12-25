@@ -303,6 +303,59 @@ final class StoppedChangeAlertTests: XCTestCase {
         XCTAssertEqual(presses.leaves, 1)
     }
 
+    /// The pages were published and the front page is locked (#1175): the
+    /// alert is over the publish's own answer; Return tries the front page
+    /// again; Escape is Done, which leaves the answer to be read.
+    func testAFrontPageLeftBehindIsSaidOverTheAnswer() async throws {
+        let model: SectionVerbSheetModel = try publishPagesAtItsPlan()
+        let behind: FrontPageStillShows = FrontPageStillShows(
+            change: .published(isSeveral: true), stillShows: "Unit 3, Day 1", problem: .locked,
+            courseCode: "ICS3U", sectionNumber: 1
+        )
+        let presses: Presses = Presses()
+        let shown: SheetHost = host(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+                presses.leaves += 1
+            },
+            tryAgain: {
+                presses.tries += 1
+                Task { @MainActor in
+                    await model.tryTheFrontPageAgain {
+                        return behind
+                    }
+                }
+            }
+        ))
+        model.stage = .working
+        model.show(finished: AssistToolOutcome(
+            summary: "Published 3 pages.", detail: "", shouldContinue: false, frontPageStillShows: behind
+        ))
+        let first: NSWindow = try await alert(over: shown, "the front page")
+        XCTAssertEqual(model.stage, .finished)
+        XCTAssertEqual(model.body, "Published 3 pages.")
+        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Done": "\u{1b}", "Try Again": "\r"])
+        let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
+        XCTAssertTrue(words.contains("The section’s front page still shows “Unit 3, Day 1”."), words)
+        XCTAssertTrue(words.contains(behind.paragraphsUnderTheTitle.joined(separator: "\n\n")), words)
+        XCTAssertFalse(words.contains("Nothing was changed."), words)
+        XCTAssertNotNil(AlertIconShownTests.icon(in: first), "no icon")
+
+        try pressReturn(in: first)
+        let triedAgain: Bool = await until(shown) { return presses.tries == 1 && model.stoppedChange != nil }
+        XCTAssertTrue(triedAgain, "Return did not try again")
+        let second: NSWindow = try await alert(over: shown, "the front page again")
+        try pressEscape(in: second)
+        let gone: Bool = await until(shown) { return model.stoppedChange == nil && shown.sheet?.attachedSheet == nil }
+        XCTAssertTrue(gone, "Done did not put the alert away")
+        XCTAssertNotNil(shown.sheet, "Done closed the answer")
+        XCTAssertEqual(presses.leaves, 0)
+        XCTAssertEqual(model.stage, .finished)
+        XCTAssertEqual(model.body, "Published 3 pages.")
+    }
+
     /// Another change still being made: its own sentence is the title, and
     /// nothing says that nothing was changed.
     func testAnotherChangeIsSaidByTheAlertToo() async throws {

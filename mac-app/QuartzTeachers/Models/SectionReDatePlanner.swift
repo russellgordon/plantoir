@@ -346,7 +346,7 @@ enum SectionReDatePlanner {
         // is no longer thrown from here.
         if outerStep == nil {
             try await step.makeTryingAgain()
-            if let repointed = SectionIndexPointer.repointIndex(forSection: sectionNumber, in: course) {
+            if let repointed = SectionIndexPointer.repointIndex(forSection: sectionNumber, in: course).savedFile {
                 saved.append(repointed)
             }
         }

@@ -1109,7 +1109,7 @@ struct SectionVerbSheet: View {
             // it opens the sheet at the size above.
             .presentationSizing(.fitted)
             .stoppedChangeAlert(
-                model.stoppedChange, leave: cancel, tryAgain: tryAgain,
+                model.stoppedChange, leave: leaveTheStop, tryAgain: tryAgain,
                 settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
                     Task { @MainActor in
                         if await model.settle(left, wish) {
@@ -1126,6 +1126,19 @@ struct SectionVerbSheet: View {
                 }
             }
         }
+    }
+
+    // MARK: - Functions
+
+    /// The alert's Cancel, Done or Not Now closes the sheet with it, except
+    /// Done on a front page left behind: the change was made, and its answer
+    /// is there to be read.
+    private func leaveTheStop() {
+        if model.stoppedChange?.frontPage != nil {
+            model.letGoOfTheStop()
+            return
+        }
+        cancel()
     }
 
     // MARK: - Parts

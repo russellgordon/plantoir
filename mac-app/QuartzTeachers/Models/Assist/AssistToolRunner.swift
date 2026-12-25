@@ -1282,7 +1282,7 @@ final class AssistToolRunner {
                 await keepWhatIsRightAlready(
                     planned.plan, forSection: planned.located.sectionNumber, in: planned.located.course
                 )
-                return AssistToolOutcome.wrote(already, detail: already)
+                return planWithNothingToDo(already, located: planned.located)
             }
             return AssistToolOutcome.planned(
                 "Worked out what publishing those pages would do.",
@@ -1326,7 +1326,7 @@ final class AssistToolRunner {
                 await keepWhatIsRightAlready(
                     planned.plan, forSection: planned.located.sectionNumber, in: planned.located.course
                 )
-                return AssistToolOutcome.wrote(already, detail: already)
+                return planWithNothingToDo(already, located: planned.located)
             }
             return AssistToolOutcome.planned(
                 "Worked out what unpublishing those pages would do.",
@@ -1450,7 +1450,7 @@ final class AssistToolRunner {
             if publishing {
                 already = AssistWording.unitAlreadyPublished(unitWord: unitWord, unit: unit)
             }
-            return AssistToolOutcome.wrote(already, detail: already)
+            return planWithNothingToDo(already, located: located)
         }
 
         var lines: [String] = []
@@ -1551,6 +1551,9 @@ final class AssistToolRunner {
 
         var touched: [AssistSavedFile] = []
         var changedAnything: Bool = false
+        // The pages written, by title, and how the front page followed.
+        var movedTitles: Set<String> = []
+        var frontPage: SectionIndexPointer.Following = .nothingToChange
         // Pages the writer declined, at plan time or at the write (#186). A
         // unit whose every page was declined is NOT "already hidden".
         var leftAlone: [String] = []
@@ -1601,8 +1604,9 @@ final class AssistToolRunner {
                 for title in planned.leftAlone where !leftAlone.contains(title) {
                     leftAlone.append(title)
                 }
+                movedTitles.formUnion(planned.movedTitles)
                 if !planned.saved.isEmpty {
-                    touched = AssistToolRunner.merging(touched, with: planned.saved)
+                    touched = AssistChangeHistory.merging(touched, with: planned.saved)
                     changedAnything = true
                 }
             } catch {
@@ -1641,10 +1645,9 @@ final class AssistToolRunner {
             }
             // The front page follows the newest visible class once, after
             // the whole unit, as it did after the unit's last class.
-            if let repointed = SectionIndexPointer.repointIndex(
-                forSection: located.sectionNumber, in: located.course
-            ) {
-                touched = AssistToolRunner.merging(touched, with: [repointed])
+            frontPage = SectionIndexPointer.repointIndex(forSection: located.sectionNumber, in: located.course)
+            if let repointed = frontPage.savedFile {
+                touched = AssistChangeHistory.merging(touched, with: [repointed])
             }
         }
 
@@ -1665,7 +1668,11 @@ final class AssistToolRunner {
             if publishing {
                 already = AssistWording.unitAlreadyPublished(unitWord: unitWord, unit: unit)
             }
-            return AssistToolOutcome.wrote(already, detail: already)
+            let isSeveral: Bool = pages.count != 1
+            return await everythingIsAsAsked(
+                already, change: publishing ? .published(isSeveral: isSeveral) : .hidden(isSeveral: isSeveral),
+                forSection: located.sectionNumber, in: located.course
+            )
         }
 
         history.record(AssistChange(
@@ -1686,7 +1693,14 @@ final class AssistToolRunner {
             for: located.course, sectionNumber: located.sectionNumber
         ))
 
-        return AssistToolOutcome.wrote(said, detail: detail)
+        let isSeveral: Bool = movedTitles.count != 1
+        return saying(
+            FrontPageStillShows.from(
+                frontPage, change: publishing ? .published(isSeveral: isSeveral) : .hidden(isSeveral: isSeveral),
+                course: located.course, sectionNumber: located.sectionNumber
+            ),
+            after: AssistToolOutcome.wrote(said, detail: detail)
+        )
     }
 
     /// The trail line for pages whose settings were left as they were
@@ -1702,30 +1716,6 @@ final class AssistToolRunner {
             course: course,
             section: section
         )
-    }
-
-    /// Fold a step's files into what earlier steps touched.
-    ///
-    /// A page written more than once keeps the EARLIEST before and the LATEST
-    /// after, so undoing the merged change puts it back the way it was before
-    /// the whole unit was touched — not the way it was one step ago.
-    private static func merging(
-        _ soFar: [AssistSavedFile], with newer: [AssistSavedFile]
-    ) -> [AssistSavedFile] {
-        var merged: [AssistSavedFile] = soFar
-        for file in newer {
-            var replaced: Bool = false
-            for index in merged.indices where merged[index].fileURL == file.fileURL {
-                merged[index] = AssistSavedFile(
-                    fileURL: file.fileURL, before: merged[index].before, after: file.after
-                )
-                replaced = true
-            }
-            if !replaced {
-                merged.append(file)
-            }
-        }
-        return merged
     }
 
     private func pagePlan(
@@ -2231,7 +2221,11 @@ final class AssistToolRunner {
             // a plan with a heading, a count, and a note that nothing was
             // changed because nothing needed to be.
             if let already = plan.nothingToDoSentence {
-                return AssistToolOutcome.wrote(already, detail: already)
+                let isSeveral: Bool = plan.namedPages.count != 1
+                return await everythingIsAsAsked(
+                    already, change: plan.publishes ? .published(isSeveral: isSeveral) : .hidden(isSeveral: isSeveral),
+                    forSection: sectionNumber, in: course
+                )
             }
             // Nothing could be written because every page that needed it was
             // declined: say THAT, not "nothing needed changing" (#186).
@@ -2270,14 +2264,18 @@ final class AssistToolRunner {
         // as ONE step (`JournaledStep`). Today's history below is unchanged.
         let change: AssistChange
         var leftAlone: [String] = []
+        let frontPage: SectionIndexPointer.Following
         do {
-            let applied: (change: AssistChange, leftAlone: [String]) = try await AssistPublishPlanner.apply(
+            let applied: (
+                change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following
+            ) = try await AssistPublishPlanner.apply(
                 plan, forSection: sectionNumber, in: course,
                 by: undoMaker(planningAlso == nil ? (plan.publishes ? "publishPages" : "hidePages") : "publishClassForADate"),
                 planningAlso: planningAlso
             )
             change = applied.change
             leftAlone = applied.leftAlone
+            frontPage = applied.frontPage
         } catch {
             // "Nothing was changed", as before #412 and true again since U3
             // of #899: the pages are ONE step through the door, written all
@@ -2354,13 +2352,102 @@ final class AssistToolRunner {
             detail += "\n\n" + AssistToolRunner.changedTheirFiles
         }
 
-        return AssistToolOutcome.wrote(
-            AssistToolRunner.whatWasDone(
-                plan, declinedNow: declinedNow, countingOnlyThePagesNamed: countingOnlyThePagesNamed,
-                summary: summary, fromTheMenu: surface == .menu
+        var pagesWritten: Int = 0
+        for pageChange in plan.changes where !declinedNow.contains(pageChange.page.displayTitle) {
+            pagesWritten += 1
+        }
+        let isSeveral: Bool = pagesWritten != 1
+        return saying(
+            FrontPageStillShows.from(
+                frontPage, change: plan.publishes ? .published(isSeveral: isSeveral) : .hidden(isSeveral: isSeveral),
+                course: course, sectionNumber: sectionNumber
             ),
-            detail: detail
+            after: AssistToolOutcome.wrote(
+                AssistToolRunner.whatWasDone(
+                    plan, declinedNow: declinedNow, countingOnlyThePagesNamed: countingOnlyThePagesNamed,
+                    summary: summary, fromTheMenu: surface == .menu
+                ),
+                detail: detail
+            )
         )
+    }
+
+    // MARK: - A front page that could not follow (#1175)
+
+    /// `outcome`, with the front page that could not follow the change: the
+    /// menu's sheet says it in an alert with Try Again; an assistant says it
+    /// under its answer, to the model and the teacher alike.
+    private func saying(_ behind: FrontPageStillShows?, after outcome: AssistToolOutcome) -> AssistToolOutcome {
+        guard let behind else {
+            return outcome
+        }
+        if surface == .menu {
+            return AssistToolOutcome(
+                summary: outcome.summary, detail: outcome.detail, shouldContinue: false, frontPageStillShows: behind
+            )
+        }
+        return AssistToolOutcome.wrote(
+            outcome.summary + "\n\n" + behind.asSentences, detail: outcome.detail + "\n\n" + behind.asSentences
+        )
+    }
+
+    /// A plan for pages that are all as asked. A plan changes nothing, so an
+    /// assistant's says the front page is behind and is agreed to like any
+    /// other; the write then changes the front page alone.
+    private func planWithNothingToDo(_ already: String, located: Located) -> AssistToolOutcome {
+        if surface != .menu,
+           let shown = SectionIndexPointer.classShownInstead(forSection: located.sectionNumber, in: located.course) {
+            let behind: String = FrontPageStillShows.Wording.title(class: shown)
+            return AssistToolOutcome.planned(behind, plan: behind)
+        }
+        return AssistToolOutcome.wrote(already, detail: already)
+    }
+
+    /// The answer when every page is as asked: `already`, unless the front
+    /// page is behind and still cannot be written.
+    private func everythingIsAsAsked(
+        _ already: String, change: FrontPageStillShows.Change, forSection sectionNumber: Int, in course: Course
+    ) async -> AssistToolOutcome {
+        let done: AssistToolOutcome = AssistToolOutcome.wrote(already, detail: already)
+        guard SectionIndexPointer.classShownInstead(forSection: sectionNumber, in: course) != nil else {
+            return done
+        }
+        let backedUp: Bool = await backUpOnceForThisConversation(course, forSection: sectionNumber)
+        if !backedUp {
+            return refusedWithoutABackup(course, notDone: .nothingChanged)
+        }
+        guard let behind = await changeTheFrontPageOnly(after: change, forSection: sectionNumber, in: course) else {
+            return done
+        }
+        if surface == .menu {
+            return saying(behind, after: done)
+        }
+        return AssistToolOutcome.wrote(behind.asSentences, detail: behind.asSentences)
+    }
+
+    /// Try Again on a front page that could not follow: nothing but the
+    /// front page is written, and no Undo step is made. Undo of the change
+    /// it follows puts it back, as its step says (`keepsTheFrontPageTrue`).
+    /// Nil once it is right.
+    func tryTheFrontPageAgain(_ behind: FrontPageStillShows) async -> FrontPageStillShows? {
+        guard let course = course(withCode: behind.courseCode) else {
+            return behind
+        }
+        return await changeTheFrontPageOnly(after: behind.change, forSection: behind.sectionNumber, in: course)
+    }
+
+    private func changeTheFrontPageOnly(
+        after change: FrontPageStillShows.Change, forSection sectionNumber: Int, in course: Course
+    ) async -> FrontPageStillShows? {
+        let frontPage: SectionIndexPointer.Following = SectionIndexPointer.repointIndex(
+            forSection: sectionNumber, in: course
+        )
+        if let written = frontPage.savedFile {
+            writesWithNoNewUndoEntry += 1
+            history.addToTheNewestChange(written, courseCode: course.code, sectionNumber: sectionNumber)
+            _ = await bringThePreviewUpToDate(for: course, sectionNumber: sectionNumber)
+        }
+        return FrontPageStillShows.from(frontPage, change: change, course: course, sectionNumber: sectionNumber)
     }
 
     /// A command that ends with "already published", or hidden, has said so
@@ -5943,7 +6030,7 @@ final class AssistToolRunner {
                 var files: [AssistSavedFile] = change.files
                 if let repointed = SectionIndexPointer.repointIndex(
                     forSection: asked.located.sectionNumber, in: asked.located.course
-                ) {
+                ).savedFile {
                     files.append(repointed)
                 }
                 for file in released {

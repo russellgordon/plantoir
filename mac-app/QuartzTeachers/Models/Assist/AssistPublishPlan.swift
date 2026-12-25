@@ -1633,6 +1633,9 @@ enum AssistPublishPlanner {
     /// Carry the plan out. Returns the change record so it can be undone, and
     /// the titles of any pages the writer DECLINED as it went (#186).
     ///
+    /// How the front page followed is the third part: the pages stay as
+    /// written when it could not (#1175).
+    ///
     /// The plan asked the same question before the card was shown, so the
     /// second list is almost always empty. It is returned all the same,
     /// because "almost always" is a page the teacher edited in Obsidian
@@ -1645,7 +1648,7 @@ enum AssistPublishPlanner {
         repointsTheFrontPage: Bool = true,
         by maker: UndoStepMaker? = nil,
         planningAlso: ((JournaledStep) -> Void)? = nil
-    ) async throws -> (change: AssistChange, leftAlone: [String]) {
+    ) async throws -> (change: AssistChange, leftAlone: [String], frontPage: SectionIndexPointer.Following) {
         // ONE step through the door (#899, U3): every page planned first,
         // then written together, all or none (`JournaledStep`).
         let step: JournaledStep = JournaledStep(
@@ -1684,14 +1687,17 @@ enum AssistPublishPlanner {
         // Not for the links checklist (#379, the director's ruling F1): a
         // class ticked there is published because a link leads to it, and
         // the front page keeps following the class it follows today.
-        if repointsTheFrontPage,
-           let repointed = SectionIndexPointer.repointIndex(forSection: sectionNumber, in: course) {
+        var frontPage: SectionIndexPointer.Following = .nothingToChange
+        if repointsTheFrontPage {
+            frontPage = SectionIndexPointer.repointIndex(forSection: sectionNumber, in: course)
+        }
+        if let repointed = frontPage.savedFile {
             saved.append(repointed)
         }
         let change: AssistChange = AssistPublishPlanner.change(
             for: plan, forSection: sectionNumber, saved: saved, movedTitles: planned.movedTitles
         )
-        return (change: change, leftAlone: planned.leftAlone)
+        return (change: change, leftAlone: planned.leftAlone, frontPage: frontPage)
     }
 
     /// What `planWrites` planned: the files as today's history keeps them,
