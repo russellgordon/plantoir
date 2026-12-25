@@ -422,8 +422,6 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertEqual(left.title, "Only some of Unit 1 was published.")
         XCTAssertEqual(left.paragraphsUnderTheTitle, [
             "Plantoir can put everything back as it was, or finish the job.",
-            "Published: Unit 1, Day 1",
-            "Hidden: Unit 1, Day 2 and Day 3",
             "Likely cause: The drive was disconnected, or another program changed a page",
         ])
         XCTAssertNil(banner(of: made), "the banner is shown before Not Now")
@@ -749,26 +747,19 @@ final class ChangeLeftPartWayTests: XCTestCase {
 
     // MARK: - Tests: the alert
 
-    /// The three buttons and their keys over Publish Pages…; Finish
-    /// finishes, and the sheet goes.
+    /// The three buttons and their keys over Make Room for Classes…, whose
+    /// pages are counted; Finish finishes, and the sheet goes.
     func testTheAlertHasItsThreeButtons() async throws {
-        let closed: Closed = Closed()
-        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
-        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let asked: Asked = ChangeLeftPartWayTests.makeRoom
+        let made: AssistFixture.Made = try aSectionToChange(surface: .menu, days: [1, 2, 3], published: false)
+        let left: ChangeLeftPartWay = try await stoppedPartWay(asked, on: made, swap: 1, putBack: 0)
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
-            kind: .publishPages, course: made.course, sectionNumber: 1,
-            title: AssistWording.menuPublishPagesTitle(course: "ICS3U", section: "1"), item: .publishPages
+            kind: .makeRoom, course: made.course, sectionNumber: 1, title: "Make Room", item: .makeRoom
         )
-        let host: SheetHost = SheetHost(SectionVerbSheet(
-            model: model,
-            pressDefault: {
-            },
-            cancel: {
-                closed.isPressed = true
-            }
-        ))
-        hosts.append(host)
-        model.show(finished: outcome)
+        let closed: Closed = Closed()
+        let host: SheetHost = sheet(of: model, closed: closed)
+        model.show(finished: outcome(of: left))
+        XCTAssertNil(ChangeLeftPartWayTests.pagesTable(in: host), "a counted change has a table")
         // Up, and past its opening: the default button gets its key last.
         let isUp: Bool = await until {
             guard let alert = host.sheet?.attachedSheet else {
@@ -792,20 +783,129 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertGreaterThan(finish, putBack)
         XCTAssertGreaterThan(putBack, notNow)
         let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
-        XCTAssertTrue(words.contains("Only some of Unit 1 was published."), words)
-        XCTAssertTrue(words.contains("Published: Unit 1, Day 1\n\nHidden: Unit 1, Day 2 and Day 3\n\nLikely cause: "), words)
+        XCTAssertTrue(words.contains(asked.title), words)
+        XCTAssertTrue(words.contains("Done: 1 page\n\nStill to do: 2 pages\n\nLikely cause: "), words)
         XCTAssertNotNil(AlertIconShownTests.icon(in: alert), "no icon")
-        // Finish pressed: the rest is published, and the sheet is let go.
-        StartOfYearLeftPartWayTests.Door.open()
+        // Finish pressed: the rest is made, and the sheet is let go.
         for button in StoppedChangeAlertTests.buttons(in: alert) where button.title == "Finish" {
             button.performClick(nil)
         }
         let isClosed: Bool = await until { return closed.isPressed }
         XCTAssertTrue(isClosed, "the sheet stays")
+        XCTAssertEqual(
+            try names(in: made), ["Unit 1, Day 1.md", "Unit 1, Day 2.md", "Unit 1, Day 3.md", "Unit 1, Day 4.md"]
+        )
+    }
+
+    // MARK: - Tests: the table of a publish or a hide (ruling 224.1)
+
+    /// A step of the same sheet, with no alert over it: a row for each page
+    /// under Page and Now. Return is Finish, and the sheet goes.
+    func testOnlySomeOfAUnitIsATableInTheSheet() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let closed: Closed = Closed()
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: closed)
+        model.show(finished: outcome)
+        await host.settle()
+        XCTAssertNil(host.sheet?.attachedSheet, "an alert over the sheet")
+        let table: NSTableView = try XCTUnwrap(ChangeLeftPartWayTests.pagesTable(in: host), "no table of pages")
+        XCTAssertEqual(table.numberOfRows, 3)
+        XCTAssertNil(banner(of: made), "the banner is shown before Not Now")
+
+        StartOfYearLeftPartWayTests.Door.open()
+        try press("\r", code: 36, in: host)
+        let isClosed: Bool = await until { return closed.isPressed }
+        XCTAssertTrue(isClosed, "Return did not finish")
         XCTAssertEqual(try publishedDays(made), [1, 2, 3])
+        host.presentation.isShown = false
+        await host.settle()
+        XCTAssertNil(banner(of: made), "the banner stands though the change is made")
+    }
+
+    /// Escape is Not Now: nothing changes, and the banner stands.
+    func testEscapeAtTheTableIsNotNow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let closed: Closed = Closed()
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: closed)
+        model.show(finished: outcome)
+        await host.settle()
+        try press("\u{1b}", code: 53, in: host)
+        XCTAssertTrue(closed.isPressed, "Escape did not leave")
+        XCTAssertNotNil(banner(of: made), "no banner after Not Now")
+        XCTAssertEqual(try publishedDays(made), [1])
+        host.presentation.isShown = false
+        await host.settle()
+        XCTAssertEqual(ChangesLeftPartWay.shared.waiting.count, 1)
+    }
+
+    /// The sheet goes with its window, no button pressed: Not Now.
+    func testTheSheetGoneWithoutAButtonIsNotNow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let model: SectionVerbSheetModel = publishPages(made)
+        let host: SheetHost = sheet(of: model, closed: Closed())
+        model.show(finished: outcome)
+        await host.settle()
+        XCTAssertNil(banner(of: made))
+        host.presentation.isShown = false
+        await host.settle()
+        XCTAssertNotNil(banner(of: made), "the sheet went, and nothing says it any more")
+        XCTAssertEqual(try publishedDays(made), [1])
     }
 
     // MARK: - Helpers
+
+    /// Publish Pages…, before anything is asked.
+    private func publishPages(_ made: AssistFixture.Made) -> SectionVerbSheetModel {
+        return SectionVerbSheetModel(
+            kind: .publishPages, course: made.course, sectionNumber: 1,
+            title: AssistWording.menuPublishPagesTitle(course: "ICS3U", section: "1"), item: .publishPages
+        )
+    }
+
+    private func sheet(of model: SectionVerbSheetModel, closed: Closed) -> SheetHost {
+        let host: SheetHost = SheetHost(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+                closed.isPressed = true
+            }
+        ))
+        hosts.append(host)
+        return host
+    }
+
+    private func outcome(of left: ChangeLeftPartWay) -> AssistToolOutcome {
+        return AssistToolOutcome(
+            summary: left.asSentences, detail: left.asSentences, shouldContinue: false, leftPartWay: left
+        )
+    }
+
+    /// The table whose columns are Page and Now, if the sheet shows one.
+    private static func pagesTable(in host: SheetHost) -> NSTableView? {
+        for table in host.tables() where PageTablesSheetTests.titles(of: table) == ["Page", "Now"] {
+            return table
+        }
+        return nil
+    }
+
+    /// One key, pressed and let go in the sheet.
+    private func press(_ characters: String, code: UInt16, in host: SheetHost) throws {
+        let sheet: NSWindow = try XCTUnwrap(host.sheet)
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            sheet.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: sheet.windowNumber, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code
+            )))
+        }
+        host.pump()
+    }
 
     /// The change a contract case names.
     private func change(of testCase: [String: Any]) throws -> SaveThatStopped.Change {
