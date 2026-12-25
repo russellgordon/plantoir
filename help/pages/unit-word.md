@@ -28,22 +28,12 @@ Class pages are named with the course's word for a unit, as in Unit 1, Day 1. If
 1. In the sidebar, select the course. Its settings show.
 2. In the first part of the form, the row {{control:unitWordField}} shows the word the course uses now. Press the {{control:unitWordRename}} button beside it. A {{sheet}} opens, with the present word in its title.
 3. Type the new word. The grey word in an empty field is only a prompt, and an empty field is refused. To go back to Unit, type Unit.
-4. Wait a moment while Plantoir looks over the pages. The {{sheet}} then says how many class pages would be renamed, in which sections, and how many links would be changed to match.
+4. Wait a moment while Plantoir looks over the pages. The {{sheet}} then shows how many class pages would be renamed, and in which sections. It also shows an example of a new name, how many links would be changed to match, and what is not changed. If no class page uses the old word, only the course's settings change.
 
 {{picture:unit-word-1}}
 alt: The {{sheet}} that renames the unit word, saying how many class pages and links would change, with the Rename button.
 
 5. Press {{control:unitWordRenameSheetRenameButton}}. Plantoir saves a backup of the whole course first, then renames the pages.
-
-{{mac}}
-The sheet explains what the rename does:
-
-{{say:shared-rules#specialNames.renameUnitWord.explanation}}
-{{/mac}}
-
-{{windows}}
-The dialog explains what the rename does. Every class page on this {{machine}} is renamed, in every section, and your pages' links are pointed at the new names. It happens straight away. To change it back, rename it again. The backup of the whole course, saved first, is a last resort.
-{{/windows}}
 
 When it has finished, Plantoir says what the word is now, and how many pages and links it changed.
 
@@ -52,9 +42,8 @@ When it has finished, Plantoir says what the word is now, and how many pages and
 - **Every numbered class page, in every section.** With the word Module, Unit 1, Day 1 becomes Module 1, Day 1, and so on.
 - **Links to those pages.** They follow the new names, including links that show other words.
 - **New class pages.** They are named with the new word from now on.
-- **Not the other pages.** A page such as Field Trip, and each section's front page, keep their names.
-- **Not your sentences.** The {{sheet}} says:
-  {{say:shared-rules#specialNames.renameUnitWord.proseIsLeftAlone}}
+- **Not the other pages.** A page such as Field Trip or Unit 2 Test, and each section's front page, keep their names.
+- **Not your sentences.** A sentence that mentions a unit by its number stays as you wrote it.
 
 ## What students see
 
