@@ -366,7 +366,7 @@ public sealed class ScheduledDeployTests : IDisposable
         // The failure this exists to prevent: a deploy that runs perfectly at
         // half six and ships a site without tomorrow's class.
         Assert.Equal(("Unit 2, Day 3", (bool?)false), Assert.Single(plan.ClassesNamed));
-        Assert.Contains("Unit 2, Day 3 — NOT published, so the deploy would ship without it.", plan.Describe());
+        Assert.Contains("Unit 2, Day 3 — hidden, so the deploy would ship without it.", plan.Describe());
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class ScheduledDeployTests : IDisposable
         var plan = Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow, new[] { "Unit 2, Day 3" });
 
         Assert.Equal(("Unit 2, Day 3", (bool?)true), Assert.Single(plan.ClassesNamed));
-        Assert.DoesNotContain("NOT published", plan.Describe());
+        Assert.DoesNotContain("ship without it", plan.Describe());
     }
 
     // ---- What an outside assistant passes as `classes` (#469) ---------------
@@ -396,8 +396,8 @@ public sealed class ScheduledDeployTests : IDisposable
 
         string planned = tools.PlanScheduledDeploy("ICS3U", 1, when, classes: "Unit 2, Day 3; Unit 2, Day 4").Detail();
 
-        Assert.Contains("Unit 2, Day 4 — NOT published, so the deploy would ship without it.", planned);
-        Assert.DoesNotContain("Unit 2, Day 3 — NOT", planned);
+        Assert.Contains("Unit 2, Day 4 — hidden, so the deploy would ship without it.", planned);
+        Assert.DoesNotContain("Unit 2, Day 3 — hidden", planned);
         Assert.Equal(new[] { "Unit 2, Day 3", "Unit 2, Day 4" },
                      PlantoirTools.ClassTitles("Unit 2, Day 3; Unit 2, Day 4"));
         // A line break separates too, the way the mac's runner reads it.
