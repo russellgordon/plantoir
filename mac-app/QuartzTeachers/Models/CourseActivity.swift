@@ -1048,6 +1048,33 @@ enum CourseActivity {
     /// (#351) — a backup, or the archive before a restore or a removal.
     static let availableOnceTheCopyIsSaved: String = "Available once the copy is saved"
 
+    /// The menu-length reasons while a preview is in the way, alone or with
+    /// a deploy (`courseSettings.whyGreyed.wording`).
+    static let availableOncePreviewCompleted: String = "Available once preview completed"
+    static let availableOncePreviewAndDeployCompleted: String = "Available once preview and deploy completed"
+
+    /// The line for a preview, a deploy, or both; nil for neither.
+    static func availableOnce(isPreviewing: Bool, isDeploying: Bool) -> String? {
+        if isPreviewing && isDeploying {
+            return availableOncePreviewAndDeployCompleted
+        }
+        if isPreviewing {
+            return availableOncePreviewCompleted
+        }
+        return isDeploying ? availableOnceDeployCompleted : nil
+    }
+
+    /// Whether this copy of Plantoir has a preview of any section of the
+    /// course open.
+    static func coursePreviewIsOpen(folderPath: String, courseCode: String) -> Bool {
+        for lease in PreviewLeases.active {
+            if lease.courseCode == courseCode && FolderIdentity.isSameFolder(lease.folderPath, folderPath) {
+                return true
+            }
+        }
+        return false
+    }
+
     static func busyDescription(folderPath: String, courseCode: String) -> String? {
         // A copy being zipped makes the course busy for EVERY reader (#351's
         // second review, SF1): the assistant's preview and deploy, the
@@ -1057,25 +1084,10 @@ enum CourseActivity {
         if courseIsBeingCopied(folderPath: folderPath, courseCode: courseCode) {
             return availableOnceTheCopyIsSaved
         }
-        var isPreviewing: Bool = false
-        for lease in PreviewLeases.active {
-            if lease.courseCode == courseCode && FolderIdentity.isSameFolder(lease.folderPath, folderPath) {
-                isPreviewing = true
-            }
-        }
-        let isPublishing: Bool = coursePublishIsRunning(
-            folderPath: folderPath, courseCode: courseCode
+        return availableOnce(
+            isPreviewing: coursePreviewIsOpen(folderPath: folderPath, courseCode: courseCode),
+            isDeploying: coursePublishIsRunning(folderPath: folderPath, courseCode: courseCode)
         )
-        if isPreviewing && isPublishing {
-            return "Available once preview and deploy completed"
-        }
-        if isPreviewing {
-            return "Available once preview completed"
-        }
-        if isPublishing {
-            return availableOnceDeployCompleted
-        }
-        return nil
     }
 
     // MARK: - A Claude, Codex or GitHub Copilot session holding the course (#458)
