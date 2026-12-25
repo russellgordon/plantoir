@@ -293,12 +293,17 @@ final class SectionVerbSheetModel: Identifiable {
     var takesBackTheHide: (() async -> Void)?
     var isTakingBackTheHide: Bool = false
 
+    /// The hide, or the look at the front page after it, is at work; and the
+    /// deploy was cancelled meanwhile, which is answered at its end.
+    var isAtWorkOnTheHide: Bool = false
+    var isCancelledWhileAtWork: Bool = false
+
     /// Finish has worked at Deploy, so closing what it said goes on with the
     /// deploy.
     var finishHasWorkedAtDeploy: Bool = false
 
-    /// The page another program saved during that hide, said once the deploy
-    /// goes on.
+    /// The page another program saved during that hide, said once the sheet
+    /// has gone, whether the deploy goes on or not.
     var anotherProgramAtDeploy: AnotherProgramChangedAPage?
 
     // MARK: - Computed properties

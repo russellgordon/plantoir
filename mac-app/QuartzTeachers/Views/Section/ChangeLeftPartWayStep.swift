@@ -106,6 +106,7 @@ struct ToldWhenItsSheetGoes<Stage: Equatable>: ViewModifier {
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
                 lookAt(notification)
+                lookWhetherItsWindowCloses(notification)
             }
             .onDisappear {
                 theSheetWentAway()
@@ -117,6 +118,15 @@ struct ToldWhenItsSheetGoes<Stage: Equatable>: ViewModifier {
     /// One sheet at a time hangs from a window, so its end is this one's.
     private func lookAt(_ notification: Notification) {
         if let window = notification.object as? NSWindow, window === windows.parent {
+            theSheetWentAway()
+        }
+    }
+
+    /// A sheet still at its first step has not learned its parent. Asked only
+    /// of a window that closes: a sheet waiting for another to end may name its
+    /// parent already.
+    private func lookWhetherItsWindowCloses(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === windows.sheet?.sheetParent {
             theSheetWentAway()
         }
     }
