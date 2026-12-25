@@ -4,7 +4,11 @@
 //
 // Nothing is fetched. The two files are the ones the website builder carries
 // (contracts/toolchain.json -> pins -> vega and vegaLite), run in a bare
-// script context: no require, no process, no fetch. The one door Vega itself
+// script context: no require, no process, no fetch. That stops an accident. It
+// is NOT a sandbox: setTimeout and the others handed in are Node's own objects,
+// and hostile code could reach Node through them. So only the pinned bytes run
+// here, and a teacher's text goes into a description as data values and plain
+// strings only, never as an expression, a field name or a `signal`. The one door Vega itself
 // has to the outside, its data loader, is replaced by one that refuses, and a
 // description that knocked on it is an error rather than a plot with its data
 // missing (Vega only warns, and draws the empty axes).

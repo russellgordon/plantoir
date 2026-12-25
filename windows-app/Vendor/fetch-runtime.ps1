@@ -977,6 +977,8 @@ if missing:
     Copy-Item (Join-Path $vegaLiteTmp "package\build\vega-lite.min.js") $vegaDir
     Copy-Item (Join-Path $vegaLiteTmp "package\LICENSE") (Join-Path $vegaDir "LICENSE-vega-lite")
     Assert-Sha256 (Join-Path $vegaDir "vega-lite.min.js") $VegaLiteJsSha256 257954
+    # The notices of the code inside the two files, which carry none themselves.
+    Copy-Item (Join-Path $RepoRoot "support\figures\NOTICES-vega.txt") $vegaDir
     & "$nodeDir\node.exe" (Join-Path $RepoRoot "support\figures\plot-engine-smoke.mjs") --engine $vegaDir --toolchain (Join-Path $RepoRoot "contracts\toolchain.json")
     if ($LASTEXITCODE -ne 0) { throw "Vega and Vega-Lite did not draw with the runtime's node (the line above says why)" }
     Write-Host "Vega $VegaVersion and Vega-Lite $VegaLiteVersion in place." -ForegroundColor Green

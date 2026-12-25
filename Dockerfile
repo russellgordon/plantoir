@@ -320,6 +320,8 @@ RUN curl -fsSL -o /tmp/vega.tgz https://registry.npmjs.org/vega/-/vega-6.4.4.tgz
  && cp /tmp/vega-lite/package/build/vega-lite.min.js /opt/vendor/vega/vega-lite.min.js \
  && cp /tmp/vega-lite/package/LICENSE /opt/vendor/vega/LICENSE-vega-lite \
  && rm -rf /tmp/vega /tmp/vega-lite /tmp/vega.tgz /tmp/vega-lite.tgz
+# The notices of the code inside the two files, which carry none themselves.
+COPY support/figures/NOTICES-vega.txt /opt/vendor/vega/NOTICES-vega.txt
 
 # Cloudflare's own deploy CLI, used by deploy.py for the Pages destination,
 # PINNED EXACTLY at the newest 4.x on 2026-10-31 (#699): the exact pin keeps

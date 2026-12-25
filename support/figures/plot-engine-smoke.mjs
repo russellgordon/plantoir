@@ -2,7 +2,7 @@
 // Is the engine that draws statistical plots here, is it the pinned one, and
 // does it draw (#1093)? Loads it as a build does and draws one small fixed
 // plot, two bars from finished numbers. Run with no network inside the image
-// by verify.sh, and at the end of Windows' fetch-runtime.ps1.
+// by verify.sh, and by Windows' fetch-runtime.ps1 once the two files are in place.
 //
 //   node plot-engine-smoke.mjs --engine <folder of the two files>
 //                              --toolchain <contracts/toolchain.json>

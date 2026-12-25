@@ -10,7 +10,7 @@ The LOADER, support/figures/plot-engine.mjs, through its smoke script
 plot-engine-smoke.mjs: stand-in engines, so that a changed byte, an outside
 address and a drawing that is not one are each refused. The real two files
 are run where the builder has them: inside the image with no network
-(verify.sh), at the end of Windows' fetch-runtime.ps1, and here when
+(verify.sh), by Windows' fetch-runtime.ps1 once they are in place, and here when
 PLANTOIR_VENDOR_DIR names a folder that holds them.
 
 Stdlib only, so Windows' PythonToolchainTests discovers and runs it too. The
@@ -137,7 +137,37 @@ class PinTests(unittest.TestCase):
             rows = [row for row in inside_the_builder.splitlines() if row.startswith("| " + title)]
             self.assertEqual(len(rows), 1, title)
             self.assertIn("| " + pins()[name]["value"] + " | BSD-3-Clause", rows[0])
-        self.assertIn("| **Inside vega.min.js**", inside_the_builder)
+
+    def test_everything_inside_the_two_files_is_recorded_with_its_notice(self):
+        """The list is read from a rebuilt bundle and its comments
+        (testdata/plot-engine/bundled.json says how). It names the versions it
+        was read for, so moving a pin turns this red until it is read again."""
+        bundled = json.loads((REPOSITORY / "scripts" / "testdata" / "plot-engine" / "bundled.json")
+                             .read_text(encoding="utf-8"))
+        for name, _, _, _, _ in ENGINES:
+            self.assertEqual(bundled[name], pins()[name]["value"], "read what is inside the new file")
+        rows = [row for row in text_of("THIRD_PARTY_LICENSES.md").splitlines()
+                if row.startswith("| **Inside vega.min.js and vega-lite.min.js**")]
+        self.assertEqual(len(rows), 1)
+        notices = text_of("support", "figures", "NOTICES-vega.txt")
+        for piece in bundled["packages"] + bundled["copied"]:
+            name = piece["name"]
+            if name == "vega" or name.startswith("vega-"):
+                self.assertEqual(piece["licence"], "BSD-3-Clause", name)
+                continue
+            with self.subTest(name):
+                whole_name = r"(?<![\w-])" + re.escape(name) + r"(?![\w-])"
+                self.assertRegex(rows[0], whole_name)
+                self.assertRegex(notices, whole_name)
+                self.assertIn(piece["licence"], rows[0])
+
+    def test_the_notices_travel_beside_the_engine_on_both_platforms(self):
+        self.assertIn("\nCOPY support/figures/NOTICES-vega.txt /opt/vendor/vega/NOTICES-vega.txt\n", text_of("Dockerfile"))
+        self.assertIn('Copy-Item (Join-Path $RepoRoot "support\\figures\\NOTICES-vega.txt") $vegaDir\n',
+                      text_of("windows-app", "Vendor", "fetch-runtime.ps1"))
+        notices = text_of("support", "figures", "NOTICES-vega.txt")
+        for holder in ("Robert Penner", "Ariya Hidayat", "Copyright (c) 2013, Jason Davies"):
+            self.assertIn(holder, notices)
 
     def test_no_class_website_is_given_the_engine(self):
         for engine in page_features.GATED_ASSETS:

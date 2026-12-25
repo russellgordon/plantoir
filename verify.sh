@@ -2715,14 +2715,15 @@ else
 fi
 # The engine that draws statistical plots (#1093), run as a build runs it: the
 # image's own Node, no network at all, the two files checked against their pins
-# as they load, one small fixed plot turned into SVG. And both licences.
+# as they load, one small fixed plot turned into SVG. And both licences, with the notices
+# of the code inside the two files.
 PLOT_ENGINE_SAID="$(docker run --rm --network none "$DEV_TEST_IMAGE" \
   node /opt/support/figures/plot-engine-smoke.mjs --engine /opt/vendor/vega --toolchain /opt/contracts/toolchain.json 2>&1)" || true
-PLOT_ENGINE_LICENCES="$(docker run --rm "$DEV_TEST_IMAGE" sh -c 'grep -l "Interactive Data Lab" /opt/vendor/vega/LICENSE-vega /opt/vendor/vega/LICENSE-vega-lite' 2>/dev/null | wc -l | tr -d ' ')"
-if [[ "$PLOT_ENGINE_SAID" == "OK: "* && "$PLOT_ENGINE_LICENCES" == "2" ]]; then
+PLOT_ENGINE_LICENCES="$(docker run --rm "$DEV_TEST_IMAGE" sh -c 'grep -l "Interactive Data Lab" /opt/vendor/vega/LICENSE-vega /opt/vendor/vega/LICENSE-vega-lite; cmp -s /opt/vendor/vega/NOTICES-vega.txt /opt/support/figures/NOTICES-vega.txt && echo notices' 2>/dev/null | wc -l | tr -d ' ')"
+if [[ "$PLOT_ENGINE_SAID" == "OK: "* && "$PLOT_ENGINE_LICENCES" == "3" ]]; then
   pass "The image carries Vega and Vega-Lite at /opt/vendor/vega, the pinned bytes, with their licences, and draws a plot with no network (#1093)"
 else
-  fail "The image's plot engine did not draw, or a licence is missing ($PLOT_ENGINE_LICENCES of 2) (#1093): $PLOT_ENGINE_SAID"
+  fail "The image's plot engine did not draw, or a licence or the notices are missing ($PLOT_ENGINE_LICENCES of 3) (#1093): $PLOT_ENGINE_SAID"
 fi
 # Runnable code's engine (#455) and the site's own KaTeX (#494), by their
 # pins: exactly the five Pyodide files, each matching, with the README that

@@ -431,19 +431,26 @@ show every diagram as its text and report nothing.
 
 Vega **6.4.4** and Vega-Lite **6.5.0** (both BSD-3-Clause), what draws a page's
 statistical plots **while the site is made**: `vega.min.js` (528,249 bytes),
-`vega-lite.min.js` (257,954 bytes), `LICENSE-vega` and `LICENSE-vega-lite`. Each
+`vega-lite.min.js` (257,954 bytes), `LICENSE-vega`, `LICENSE-vega-lite`, and
+`NOTICES-vega.txt`, the notices of the code inside the two files. Each engine file
 is fetched from the npm registry by exact version and checked against its
 tarball's SHA-256. The folder is **never copied into a site**, so it is not in
 `page_features.GATED_ASSETS`: a site is sent the finished SVG.
 
 `support/figures/plot-engine.mjs` loads the two files in a bare script context
-(no `require`, no `process`, no `fetch`). It hashes the bytes it is about to run
+(no `require`, no `process`, no `fetch`). That stops accidents; it is not a
+sandbox, so a teacher's text goes into a description only as data values and plain
+strings, never as an expression, a field name or a `signal`. The loader hashes the bytes it is about to run
 and refuses a file that is not the pinned one. Vega's own data loader is
 replaced by one that refuses every address, and a description that asked for
 one is an error: Vega alone only warns, and draws the empty axes.
 `plot-engine-smoke.mjs` beside it draws one small fixed plot and prints one
 line. verify.sh runs it inside the image with `--network none`, and Windows'
 `fetch-runtime.ps1` with the runtime's own node.
+
+**When a pin moves,** read again what is inside the new files:
+`scripts/testdata/plot-engine/bundled.json` says how, and `test_plot_engine.py`
+fails until it, `NOTICES-vega.txt` and `THIRD_PARTY_LICENSES.md` agree.
 
 **Rejected:** the npm packages (62 packages for Vega, 80 with Vega-Lite, 23 MB):
 the two minified files need nothing else. A canvas package, which Vega would
