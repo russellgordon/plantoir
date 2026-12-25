@@ -2934,7 +2934,7 @@ private struct OutsideSessionHolds: ViewModifier {
 /// and it keeps the rename's three answers side by side.
 ///
 /// Adding a modifier to `SidebarView.body`? Put it in a group like this one
-/// rather than in the chain, and build under both Xcodes before calling it done.
+/// rather than in the chain, and build before calling it done.
 private struct CourseRenameAlerts: ViewModifier {
 
     // MARK: - Stored properties
