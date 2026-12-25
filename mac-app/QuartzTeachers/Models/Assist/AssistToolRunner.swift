@@ -1329,7 +1329,7 @@ final class AssistToolRunner {
                 return AssistToolOutcome.wrote(already, detail: already)
             }
             return AssistToolOutcome.planned(
-                "Worked out what unpublishing those pages would do.",
+                "Worked out what hiding those pages would do.",
                 plan: planned.plan.describe(),
                 card: planned.plan.describe(
                     noun: planned.located.course.configuration.classNoun, fromTheMenu: surface == .menu
@@ -1471,7 +1471,7 @@ final class AssistToolRunner {
         }
 
         return AssistToolOutcome.planned(
-            "Worked out what \(publishing ? "publishing" : "unpublishing") \(unitWord) \(unit) would do.",
+            "Worked out what \(publishing ? "publishing" : "hiding") \(unitWord) \(unit) would do.",
             plan: lines.joined(separator: "\n")
         )
     }

@@ -2463,7 +2463,7 @@ public sealed partial class AssistWorkspace
             lines.Add(declinedSentence);
         }
 
-        string summary = $"Worked out what {(publishing ? "publishing" : "unpublishing")} {course.Configuration.UnitWord} {unit} would do.";
+        string summary = $"Worked out what {(publishing ? "publishing" : "hiding")} {course.Configuration.UnitWord} {unit} would do.";
         string planText = string.Join("\n", lines);
         return new WholeUnitPlanResult(
             HasPages: true,
