@@ -19,6 +19,15 @@ public sealed record ChangeLeftPartWay
     public const string OnlySomePublished = "Only some of {what} was published.";
     public const string OnlySomeHidden = "Only some of {what} was hidden.";
     public const string OnlyPartlyReady = "{course} Section {section} is only partly ready for the start of the year.";
+    public const string OnlySomeTickedPublished = "Only some of the pages you ticked were published.";
+    public const string OnlySomeTickedHidden = "Only some of the pages you ticked were hidden.";
+    public const string OnlySomeNamedPublished = "Only some of the pages you named were published.";
+    public const string OnlySomeNamedHidden = "Only some of the pages you named were hidden.";
+    public const string OnlyPartlyDuplicated = "The page was only partly duplicated.";
+    public const string RoomOnlyPartlyMade = "Room was only partly made for {nouns}.";
+    public const string OnlySomeReDated = "Only some of the {nouns} were re-dated.";
+    public const string OnlyPartlyAdded = "The {noun} was only partly added.";
+    public const string SeveralOnlyPartlyAdded = "The {nouns} were only partly added.";
     public const string CanPutBackOrFinish = "Plantoir can put everything back as it was, or finish the job.";
     public const string PublishedLabel = "Published";
     public const string HiddenLabel = "Hidden";
@@ -34,24 +43,64 @@ public sealed record ChangeLeftPartWay
     public static IReadOnlyDictionary<string, string> ByKey { get; } = new Dictionary<string, string>
     {
         ["onlySomePublished"] = OnlySomePublished, ["onlySomeHidden"] = OnlySomeHidden, ["onlyPartlyReady"] = OnlyPartlyReady,
+        ["onlySomeTickedPublished"] = OnlySomeTickedPublished, ["onlySomeTickedHidden"] = OnlySomeTickedHidden,
+        ["onlySomeNamedPublished"] = OnlySomeNamedPublished, ["onlySomeNamedHidden"] = OnlySomeNamedHidden,
+        ["onlyPartlyDuplicated"] = OnlyPartlyDuplicated, ["roomOnlyPartlyMade"] = RoomOnlyPartlyMade, ["onlySomeReDated"] = OnlySomeReDated,
+        ["onlyPartlyAdded"] = OnlyPartlyAdded, ["severalOnlyPartlyAdded"] = SeveralOnlyPartlyAdded,
         ["canPutBackOrFinish"] = CanPutBackOrFinish, ["published"] = PublishedLabel, ["hidden"] = HiddenLabel,
         ["done"] = DoneLabel, ["stillToDo"] = StillToDoLabel, ["likelyCause"] = LikelyCause,
         ["driveOrAnotherProgram"] = DriveOrAnotherProgram, ["notNowButton"] = NotNowButton,
         ["putEverythingBackButton"] = PutEverythingBackButton, ["finishButton"] = FinishButton,
     };
 
+    // ---- Types -----------------------------------------------------------------------
+
+    /// <summary>
+    /// One row under the title. Which pages is a list of their names until it
+    /// is said: <see cref="Value"/> is the only place that puts them into words,
+    /// for the dialog (<see cref="AsQuestion"/>) and for an assistant
+    /// (<see cref="AsSentences"/>) alike.
+    /// </summary>
+    public sealed record Row
+    {
+        public string Label { get; }
+
+        /// <summary>The pages the row names, by name; empty for a row that counts them, or says something else.</summary>
+        public IReadOnlyList<string> Pages { get; }
+
+        private readonly string? _words;
+
+        public string Value => _words ?? ListOf(Pages);
+
+        internal Row(string label, IReadOnlyList<string> pages)
+        {
+            Label = label;
+            Pages = pages;
+        }
+
+        internal Row(string label, string words)
+        {
+            Label = label;
+            Pages = [];
+            _words = words;
+        }
+    }
+
     // ---- Stored properties -----------------------------------------------------------
 
-    public string Title { get; }
+    public string Title { get; private init; }
 
     /// <summary>What is done and what is not, then the likely cause.</summary>
-    public IReadOnlyList<FactsQuestionRow> Rows { get; }
+    public IReadOnlyList<Row> Rows { get; }
 
     /// <summary>The step itself, which Put Everything Back and Finish settle.</summary>
     internal UndoLeftPartWay Left { get; }
 
     /// <summary>What was asked for.</summary>
     private SaveThatStopped.Change Change { get; }
+
+    /// <summary>The course's word for its class pages.</summary>
+    private ClassNoun Noun { get; }
 
     /// <summary>The change stopped this section's preview first, and it is owed a start once the teacher has answered.</summary>
     public bool PreviewWasStopped { get; init; }
@@ -68,7 +117,7 @@ public sealed record ChangeLeftPartWay
     public int Section => (int)(Left.Section ?? 0);
 
     /// <summary>What is true once <see cref="WasPutBackElsewhere"/>: the ordinary stop, whose Try Again makes the change from the start.</summary>
-    public SaveThatStopped NotMade => new(Change.TitleFor(ClassNoun.Class), null);
+    public SaveThatStopped NotMade => new(Change.TitleFor(Noun), null);
 
     /// <summary>
     /// The same facts for an assistant. An outside one is not told that
@@ -80,27 +129,39 @@ public sealed record ChangeLeftPartWay
         {
             string said = Title;
             if (!Left.IsOnAListOfItsOwn) said += " " + CanPutBackOrFinish;
-            foreach (FactsQuestionRow row in Rows) said += $" {row.Label}: {row.Value}.";
+            foreach (Row row in Rows) said += $" {row.Label}: {row.Value}.";
             return said;
         }
     }
 
+    /// <summary>The same change for the model, which reads the class form (#267).</summary>
+    public ChangeLeftPartWay InTheClassForm => this with { Title = TitleOf(Change, ClassNoun.Class) ?? Title };
+
     /// <summary>The same as the standard dialog: Finish first and the default, Not Now last and Escape's.</summary>
-    public FactsQuestion AsQuestion => new(Title, CanPutBackOrFinish, Rows, FinishButton, NotNowButton, PutEverythingBackButton);
+    public FactsQuestion AsQuestion
+    {
+        get
+        {
+            var facts = new List<FactsQuestionRow>();
+            foreach (Row row in Rows) facts.Add(new FactsQuestionRow(row.Label, row.Value));
+            return new FactsQuestion(Title, CanPutBackOrFinish, facts, FinishButton, NotNowButton, PutEverythingBackButton);
+        }
+    }
 
     // ---- Initializer -----------------------------------------------------------------
 
-    private ChangeLeftPartWay(string title, SaveThatStopped.Change change, UndoLeftPartWay left, UndoStanding standing)
+    private ChangeLeftPartWay(string title, SaveThatStopped.Change change, ClassNoun noun, UndoLeftPartWay left, UndoStanding standing)
     {
         Title = title;
         Change = change;
+        Noun = noun;
         Left = left;
         Rows = RowsOf(change, standing);
     }
 
-    /// <summary>Null for a change that has no such title in the contract (<c>saidFor</c>).</summary>
-    internal static ChangeLeftPartWay? Of(SaveThatStopped.Change change, UndoLeftPartWay left, UndoStanding standing) =>
-        TitleOf(change) is { } title ? new ChangeLeftPartWay(title, change, left, standing) : null;
+    /// <summary>Null for one page published or hidden by itself, which has no such title in the contract (<c>saidFor</c>).</summary>
+    internal static ChangeLeftPartWay? Of(SaveThatStopped.Change change, ClassNoun noun, UndoLeftPartWay left, UndoStanding standing) =>
+        TitleOf(change, noun) is { } title ? new ChangeLeftPartWay(title, change, noun, left, standing) : null;
 
     // ---- Functions -------------------------------------------------------------------
 
@@ -110,9 +171,9 @@ public sealed record ChangeLeftPartWay
     /// step is then left to the teacher: only its buttons and Plantoir's own
     /// tries settle it from now on.
     /// </summary>
-    internal static ChangeLeftPartWay? For(Exception error, SaveThatStopped.Change change)
+    internal static ChangeLeftPartWay? For(Exception error, SaveThatStopped.Change change, ClassNoun noun)
     {
-        if (error is not UndoStepLeftPartWayException { Left: { } left } || Of(change, left, left.StandingAtTheStop) is not { } said) return null;
+        if (error is not UndoStepLeftPartWayException { Left: { } left } || Of(change, noun, left, left.StandingAtTheStop) is not { } said) return null;
         left.IsToldToTheTeacher();
         return said;
     }
@@ -126,19 +187,31 @@ public sealed record ChangeLeftPartWay
 
     /// <summary>The same change with its rows as the pages are now. Reads the pages, so never on the window's thread.</summary>
     internal ChangeLeftPartWay AsItStandsNow() =>
-        new(Title, Change, Left, Left.StandingNow()) { PreviewWasStopped = PreviewWasStopped };
+        new(Title, Change, Noun, Left, Left.StandingNow()) { PreviewWasStopped = PreviewWasStopped };
 
-    internal static string? TitleOf(SaveThatStopped.Change change) => change switch
+    /// <summary>The title of the change (rulings 223.6 and 223.8), in the course's own word; null for one page by itself.</summary>
+    internal static string? TitleOf(SaveThatStopped.Change change, ClassNoun noun) => change switch
     {
         SaveThatStopped.Change.Published({ IsAWholeUnit: true } asked) => OnlySomePublished.Replace("{what}", asked.What, StringComparison.Ordinal),
         SaveThatStopped.Change.Hidden({ IsAWholeUnit: true } asked) => OnlySomeHidden.Replace("{what}", asked.What, StringComparison.Ordinal),
         SaveThatStopped.Change.MadeReady(var course, var section) => OnlyPartlyReady
             .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{course}", course, StringComparison.Ordinal),
+        SaveThatStopped.Change.Published({ IsSeveral: true } asked) => asked.IsWhatWasTicked ? OnlySomeTickedPublished : OnlySomeNamedPublished,
+        SaveThatStopped.Change.Hidden({ IsSeveral: true } asked) => asked.IsWhatWasTicked ? OnlySomeTickedHidden : OnlySomeNamedHidden,
+        SaveThatStopped.Change.Duplicated => OnlyPartlyDuplicated,
+        SaveThatStopped.Change.MadeRoom => InTheCoursesWord(RoomOnlyPartlyMade, noun),
+        SaveThatStopped.Change.ReDated => InTheCoursesWord(OnlySomeReDated, noun),
+        SaveThatStopped.Change.Added(> 1) => InTheCoursesWord(SeveralOnlyPartlyAdded, noun),
+        SaveThatStopped.Change.Added => InTheCoursesWord(OnlyPartlyAdded, noun),
         _ => null,
     };
 
-    internal static IReadOnlyList<FactsQuestionRow> RowsOf(SaveThatStopped.Change change, UndoStanding standing)
+    private static string InTheCoursesWord(string title, ClassNoun noun) => title
+        .Replace("{nouns}", noun == ClassNoun.Meeting ? "meetings" : "classes", StringComparison.Ordinal)
+        .Replace("{noun}", noun == ClassNoun.Meeting ? "meeting" : "class", StringComparison.Ordinal);
+
+    internal static IReadOnlyList<Row> RowsOf(SaveThatStopped.Change change, UndoStanding standing)
     {
         List<string> done = PageNames(standing.Done);
         List<string> stillToDo = PageNames(standing.StillToDo);
@@ -148,11 +221,12 @@ public sealed record ChangeLeftPartWay
             SaveThatStopped.Change.Hidden => (HiddenLabel, PublishedLabel, false),
             _ => (DoneLabel, StillToDoLabel, true),
         };
-        string Value(List<string> pages) => areCounted ? StartOfYearWording.PagesCounted(pages.Count) : ListOf(pages);
-        var rows = new List<FactsQuestionRow>();
-        if (done.Count > 0) rows.Add(new FactsQuestionRow(doneLabel, Value(done)));
-        if (stillToDo.Count > 0) rows.Add(new FactsQuestionRow(stillToDoLabel, Value(stillToDo)));
-        rows.Add(new FactsQuestionRow(LikelyCause, DriveOrAnotherProgram));
+        Row RowFor(string label, List<string> pages) =>
+            areCounted ? new Row(label, StartOfYearWording.PagesCounted(pages.Count)) : new Row(label, pages);
+        var rows = new List<Row>();
+        if (done.Count > 0) rows.Add(RowFor(doneLabel, done));
+        if (stillToDo.Count > 0) rows.Add(RowFor(stillToDoLabel, stillToDo));
+        rows.Add(new Row(LikelyCause, DriveOrAnotherProgram));
         return rows;
     }
 
@@ -193,15 +267,26 @@ public sealed record ChangeLeftPartWay
         {
             ["seq"] = Left.Seq, ["process"] = Left.Process, ["folder"] = Left.Folder, ["course"] = Left.Course, ["section"] = Left.Section,
             ["done"] = ListAsJson(Left.StandingAtTheStop.Done), ["stillToDo"] = ListAsJson(Left.StandingAtTheStop.StillToDo),
-            ["kept"] = ListAsJson(Left.KeptOriginals),
+            ["kept"] = ListAsJson(Left.KeptOriginals), ["newNames"] = NamesAsJson(Left.NewNames), ["isAMeeting"] = Noun == ClassNoun.Meeting,
         };
         switch (Change)
         {
-            case SaveThatStopped.Change.Published(var asked): sent["change"] = "published"; sent["what"] = asked.What; break;
-            case SaveThatStopped.Change.Hidden(var asked): sent["change"] = "hidden"; sent["what"] = asked.What; break;
+            case SaveThatStopped.Change.Published(var asked): sent["change"] = "published"; Send(asked); break;
+            case SaveThatStopped.Change.Hidden(var asked): sent["change"] = "hidden"; Send(asked); break;
             case SaveThatStopped.Change.MadeReady(var shown, _): sent["change"] = "madeReady"; sent["what"] = shown; break;
+            case SaveThatStopped.Change.Duplicated: sent["change"] = "duplicated"; break;
+            case SaveThatStopped.Change.MadeRoom: sent["change"] = "madeRoom"; break;
+            case SaveThatStopped.Change.ReDated: sent["change"] = "reDated"; break;
+            case SaveThatStopped.Change.Added(var count): sent["change"] = "added"; sent["count"] = count; break;
         }
         return sent;
+
+        void Send(SaveThatStopped.WhatWasAsked asked)
+        {
+            sent["what"] = asked.What;
+            sent["isAWholeUnit"] = asked.IsAWholeUnit;
+            sent["isSeveral"] = asked.IsSeveral;
+        }
     }
 
     /// <summary>Back out of a <c>_meta</c> value; null when missing or not this shape, and the text is then shown.</summary>
@@ -209,23 +294,50 @@ public sealed record ChangeLeftPartWay
     {
         if (node is not JsonObject sent || NumberOf(sent["seq"]) is not { } seq || NumberOf(sent["process"]) is not { } process
             || TextOf(sent["folder"]) is not { } folder || TextOf(sent["course"]) is not { } course
-            || NumberOf(sent["section"]) is not { } section || TextOf(sent["what"]) is not { } what) return null;
-        var asked = new SaveThatStopped.WhatWasAsked(what, false) { IsAWholeUnit = true };
+            || NumberOf(sent["section"]) is not { } section) return null;
+        string? what = TextOf(sent["what"]);
+        SaveThatStopped.WhatWasAsked? asked = what is null ? null
+            : new SaveThatStopped.WhatWasAsked(what, IsTrue(sent["isSeveral"])) { IsAWholeUnit = IsTrue(sent["isAWholeUnit"]) };
         SaveThatStopped.Change? change = TextOf(sent["change"]) switch
         {
-            "published" => new SaveThatStopped.Change.Published(asked),
-            "hidden" => new SaveThatStopped.Change.Hidden(asked),
-            "madeReady" => new SaveThatStopped.Change.MadeReady(what, (int)section),
+            "published" when asked is not null => new SaveThatStopped.Change.Published(asked),
+            "hidden" when asked is not null => new SaveThatStopped.Change.Hidden(asked),
+            "madeReady" when what is not null => new SaveThatStopped.Change.MadeReady(what, (int)section),
+            "duplicated" => new SaveThatStopped.Change.Duplicated(),
+            "madeRoom" => new SaveThatStopped.Change.MadeRoom(),
+            "reDated" => new SaveThatStopped.Change.ReDated(),
+            "added" when NumberOf(sent["count"]) is { } count => new SaveThatStopped.Change.Added((int)count),
             _ => null,
         };
         if (change is null) return null;
         var left = new UndoLeftPartWay(seq, process, folder, course, section)
         {
             KeptOriginals = ListOfText(sent["kept"]),
+            NewNames = NamesOf(sent["newNames"]),
             StandingAtTheStop = new UndoStanding(ListOfText(sent["done"]), ListOfText(sent["stillToDo"])),
         };
-        return Of(change, left, left.StandingAtTheStop);
+        return Of(change, IsTrue(sent["isAMeeting"]) ? ClassNoun.Meeting : ClassNoun.Class, left, left.StandingAtTheStop);
     }
+
+    private static JsonObject NamesAsJson(IReadOnlyDictionary<string, string> newNames)
+    {
+        var sent = new JsonObject();
+        foreach ((string oldPlace, string newPlace) in newNames) sent[oldPlace] = newPlace;
+        return sent;
+    }
+
+    private static IReadOnlyDictionary<string, string> NamesOf(JsonNode? node)
+    {
+        var newNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (node is not JsonObject sent) return newNames;
+        foreach ((string oldPlace, JsonNode? newPlace) in sent)
+        {
+            if (TextOf(newPlace) is { } place) newNames[oldPlace] = place;
+        }
+        return newNames;
+    }
+
+    private static bool IsTrue(JsonNode? node) => node is JsonValue value && value.TryGetValue(out bool isIt) && isIt;
 
     private static JsonArray ListAsJson(IReadOnlyList<string> texts) => new(texts.Select(text => (JsonNode?)text).ToArray());
 

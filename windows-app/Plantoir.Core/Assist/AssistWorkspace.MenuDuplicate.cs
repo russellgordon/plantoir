@@ -200,12 +200,14 @@ public sealed partial class AssistWorkspace
     /// "the copy of the class")</c>): a page that appeared at the new name
     /// since the plan, today's <see cref="AssistWording.MenuTheNextPageIsAlreadyThere"/>
     /// (the mac's <c>changedSince</c> and <c>fileWriteFileExists</c>); a stop
-    /// that left the page holding the copy, the part-way sentence naming
-    /// each kept file; anything else what was not done and the page in the way (#1068).
+    /// that left the page holding the copy, that it was only partly
+    /// duplicated (ruling 223.8); anything else what was not done and the page in the way (#1068).
     /// </summary>
     internal AssistRefusal RefusalForAMenuCopyThatStopped(Exception error, MenuDuplicateRequest request)
     {
-        if (error is UndoStepLeftPartWayException) return RefusalForAStepThatStopped(error, PartWayWhat.TheCopyOfTheClass, NounForCourse(request.CourseCode), request.Section);
+        var duplicated = new SaveThatStopped.Change.Duplicated();
+        var course = Course(request.CourseCode);
+        if (RefusalForAChangeLeftPartWay(error, duplicated, course.Configuration.ClassNoun) is { } leftPartWay) return leftPartWay;
         // A page there now that the plan did not see: changed since to the
         // door's check, or, appearing in the last instant, refused by the
         // rename itself, which no-overwrite answers as "in use".
@@ -213,7 +215,7 @@ public sealed partial class AssistWorkspace
             && (refused.Refusal.Kind == UndoRefusalKind.ChangedSince || File.Exists(request.NewPath)))
             return new AssistRefusal(AssistWording.MenuTheNextPageIsAlreadyThere(request.NewTitle));
         return error is UndoStepRefusedException or UndoStepAnotherChangeException
-            ? RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), PartWayWhat.TheCopyOfTheClass, Course(request.CourseCode), request.Section)
+            ? RefusalForAChangeThatStopped(error, duplicated, course)
             : new AssistRefusal(NothingWasCreated(error));
     }
 }

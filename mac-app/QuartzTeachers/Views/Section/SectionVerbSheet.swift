@@ -244,7 +244,8 @@ final class SectionVerbSheetModel: Identifiable {
     /// The sheet is no longer on its window.
     var sheetHasGone: Bool = false
 
-    /// The plan twin of `pendingCall`, kept for Try Again.
+    /// The plan twin of `pendingCall`, kept for Try Again. None for a class
+    /// added at once.
     var planningCall: AssistToolCall?
 
     /// Whether the plan's checkbox is ticked (#622; a checkbox since #654):

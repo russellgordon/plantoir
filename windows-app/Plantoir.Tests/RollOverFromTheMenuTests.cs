@@ -262,6 +262,44 @@ public sealed class RollOverFromTheMenuTests : IDisposable
         Assert.False(File.Exists(marker), done.Summary);
     }
 
+    /// <summary>
+    /// The same from an assistant, in Plantoir's window or outside it, by
+    /// either of its tools (#1068): nothing was changed, the dates and the
+    /// website's record as they were, and only words for it to say. MUST FAIL
+    /// with "no dates were changed" said of a rollover.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow, false)]
+    [InlineData(AssistSurface.Outside, false)]
+    [InlineData(AssistSurface.Outside, true)]
+    public async Task WithNoCopyAnAssistantRollsNothingOver(AssistSurface surface, bool byItsOwnTool)
+    {
+        string marker = Marker(".netlify_sites", "ics3u-s1-2025-gordon");
+        string page = File.ReadAllText(ClassPath("Unit 1, Day 2"));
+        File.WriteAllText(Path.Combine(_folder, "courses", "_backups"), "not a folder");
+        string timetable = Path.Combine(_folder, "timetable.csv");
+        File.WriteAllText(timetable, "F,\nSep-8,1,\nSep-10,2,\n");
+        var assistant = new AssistWorkspace(_folder, new FakeLauncher(), undo: new UndoHistory()) { Surface = surface };
+
+        string said;
+        if (byItsOwnTool)
+        {
+            said = await new PlantoirTools(assistant).RollOverSection("ICS3U", 1, timetable, "F", CancellationToken.None, startYear: 2026);
+        }
+        else
+        {
+            CallToolResult result = await Apply(assistant, "new");
+            Assert.Null(Read(result).BackupStopped);
+            Assert.Null(Read(result).RollOverStoppedAt);
+            said = Summary(result);
+        }
+
+        Assert.Equal("ICS3U could not be backed up, so nothing was changed.\n\n"
+                     + "Make sure your working folder is available and has free space, then try again.", said);
+        Assert.True(File.Exists(marker));
+        Assert.Equal(page, File.ReadAllText(ClassPath("Unit 1, Day 2")));
+    }
+
     // ---- Helpers ---------------------------------------------------------------------------
 
     private AssistWorkspace Menu() =>
