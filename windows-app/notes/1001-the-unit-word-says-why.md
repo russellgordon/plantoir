@@ -13,6 +13,7 @@
 - `OpenRenameUnitWordDialog`: one dialog at a time, so the Rename dialog closes for the message. Try Again renames from the message, which shows the Rename dialog's own "looking over" line while it runs. Cancel, or a failure that has only a line, shows the same Rename dialog again, so the word is still in it.
 - Both dialogs are shown through `DialogGate.ShowInTurnAsync`, so neither is refused because the one before is still closing.
 - For the clerk: a line met from Try Again must still be seen in the Rename dialog when it comes back (a late `TextChanged` would hide it).
+- For the clerk: press Space on Rename…, then Escape: the keyboard is back on Rename…. The same after a full disk, Cancel, Cancel.
 - Not touched: the refusals under the box, Rename for a folder, the dialog's three paragraphs.
 
 ## What the Mac owes (the full disk only; a page in use is Windows only)

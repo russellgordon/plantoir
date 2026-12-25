@@ -1421,6 +1421,8 @@ public sealed partial class CourseSettingsView : UserControl
         var unitWord = new TextBlock { Text = Config.UnitWord, VerticalAlignment = VerticalAlignment.Center };
         var renameUnitWord = new Button { Content = UnitWordRenameWording.RenameButton, Margin = new Thickness(12, 0, 0, 0) };
         AutomationProperties.SetAutomationId(renameUnitWord, "renameUnitWordButton");
+        // Greyed by its own press, it keeps the keyboard, which its dialogs then give back to it.
+        renameUnitWord.AllowFocusWhenDisabled = true;
         renameUnitWord.Click += (_, _) => _ = RenameTheUnitWord();
         var unitWordRow = new StackPanel { Orientation = Orientation.Horizontal };
         unitWordRow.Children.Add(unitWord);
