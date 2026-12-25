@@ -4,6 +4,7 @@ checked: 2.0.0
 covers:
 - contracts/shared-rules.json
 - contracts/assist-wording.json
+- contracts/course-management.json
 - mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift
 keywords:
 - How I Teach
@@ -71,9 +72,9 @@ To show students something like it, write a page with another name.
 ## If it does not work
 
 - **The page could not be made.** Plantoir says so and gives the reason.
-- **An assistant says the course could not be backed up, so the page was not changed.** Plantoir saves a copy of the course before an assistant's How I Teach page is saved. This time the copy could not be saved, so the page was not saved either. A page you already had is as it was, and a new one was not made. For a course named ICS3U, the answer is:
+- **An assistant says the course could not be backed up, so the page was not changed.** Plantoir saves a copy of the course before an assistant's How I Teach page is saved. This time the copy could not be saved, so the page was not saved either. A page you already had is as it was, and a new one was not made. For ICS3U, the answer is:
   {{say:course-management#backups.stoppedByTheBackup.wording.title ; CODE = ICS3U ; NOT_DONE = the page was not changed}}
-  Then it says what to do:
+  Then it usually says what to do:
   {{say:course-management#backups.stoppedByTheBackup.wording.anyOther}}
   Check both, then ask the assistant to save the page again.
 {{windows}}
