@@ -308,22 +308,41 @@ enum FolderScaffold {
 
     /// Setup's `strip_curriculum_blocks`: the marker lines always go, and
     /// what is between them goes too unless it is kept.
+    ///
+    /// A connection folded into a box (#1070) needs one thing more: a marker
+    /// line was also what kept the box apart from the words beside it. So
+    /// where the line kept before a marker is in a box and the next is not
+    /// empty, an empty line takes the marker's place; otherwise Markdown
+    /// would read those words as the box going on, or two boxes as one. A
+    /// code fence line ends a box by itself, so nothing is added before one.
+    /// `contracts/shared-rules.json` →
+    /// `curriculumRules.connectionForms.installCases`.
     nonisolated static func removingCurriculumMarkers(from text: String, keepingContent: Bool) -> String {
         var kept: [String] = []
         var insideBlock: Bool = false
+        var markerJustRemoved: Bool = false
         for line in text.components(separatedBy: "\n") {
             let trimmed: String = line.trimmingCharacters(in: .whitespaces)
             if trimmed == curriculumBlockStart {
                 insideBlock = true
+                markerJustRemoved = true
                 continue
             }
             if trimmed == curriculumBlockEnd {
                 insideBlock = false
+                markerJustRemoved = true
                 continue
             }
             if insideBlock && !keepingContent {
                 continue
             }
+            let endsABoxItself: Bool = trimmed.isEmpty || trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~")
+            if keepingContent && markerJustRemoved && !endsABoxItself {
+                if let lineBefore = kept.last, lineBefore.trimmingCharacters(in: .whitespaces).hasPrefix(">") {
+                    kept.append("")
+                }
+            }
+            markerJustRemoved = false
             kept.append(line)
         }
         return kept.joined(separator: "\n")

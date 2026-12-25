@@ -47,6 +47,51 @@ nonisolated enum CurriculumConnectionForm: String, CaseIterable {
     /// the same markers. A marked block that opens with anything else has one
     /// form only and stays as it is, and so does one with no end marker.
     static func foldingMarkedConnections(in text: String) -> String {
-        return text
+        let lines: [String] = text.components(separatedBy: "\n")
+        var result: [String] = []
+        var index: Int = 0
+        while index < lines.count {
+            let line: String = lines[index]
+            result.append(line)
+            index += 1
+            if trimmed(line) != FolderScaffold.curriculumBlockStart {
+                continue
+            }
+            var end: Int = index
+            while end < lines.count && trimmed(lines[end]) != FolderScaffold.curriculumBlockEnd {
+                end += 1
+            }
+            if end == lines.count || trimmed(lines[index]) != heading {
+                continue
+            }
+            var held: [String] = Array(lines[(index + 1)..<end])
+            while let first = held.first, trimmed(first).isEmpty {
+                held.removeFirst()
+            }
+            while let last = held.last, trimmed(last).isEmpty {
+                held.removeLast()
+            }
+            result.append(boxTitle)
+            result.append(">")
+            for heldLine in held {
+                result.append(trimmedAtEnd("> " + heldLine))
+            }
+            index = end
+        }
+        return result.joined(separator: "\n")
+    }
+
+    /// The line without the spaces around it.
+    private static func trimmed(_ line: String) -> String {
+        return line.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The line without the spaces at its end; those in front stay.
+    private static func trimmedAtEnd(_ line: String) -> String {
+        var result: String = line
+        while let last = result.last, last.isWhitespace {
+            result.removeLast()
+        }
+        return result
     }
 }

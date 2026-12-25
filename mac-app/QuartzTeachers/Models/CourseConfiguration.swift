@@ -1102,7 +1102,8 @@ class CourseConfiguration {
     /// not know, is listed in full. `contracts/shared-rules.json` →
     /// `curriculumRules.connectionForms.setting`.
     var curriculumConnections: CurriculumConnectionForm {
-        return .listed
+        let stored: String = stringValue(forKey: "curriculum_connections")
+        return CurriculumConnectionForm(rawValue: stored) ?? .listed
     }
 
     /// A stored value read as the build's Python reads one with `bool(...)`:
