@@ -195,6 +195,11 @@ public class SectionVerbsUiTests
         Assert.Contains($"{Code}/1 · Classes ▸ Add Class… — carried out, the next class in this unit", MenuBar.Trail(app));
     }
 
+    /// <summary>The open dialog has this title, looked for until it does: a dialog that closes as it is looked in is not this one.</summary>
+    private static void TheDialogIsTitled(DrivenApp app, string what, string title) =>
+        Assert.True(Retry.WhileNull(() => DrivenApp.Once(what, () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByName(title))),
+                                    TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(200)).Result is not null, $"{what}: no dialog is titled \"{title}\"");
+
     /// <summary>
     /// #1043, end to end: a file of the course held by another program stops
     /// the copy saved first. The sheet names the file under its own title, and
@@ -214,7 +219,7 @@ public class SectionVerbsUiTests
             Press(app, "PrimaryButton", "Add Class… (Add)");
             Assert.Equal(Plantoir.Core.Assist.BackupStopped.CloseThatFile, WaitFor(app, "sectionVerbBackupStoppedMessage", "what to do").Name);
             Assert.StartsWith("In use, Unit 2 Handout.docx", WaitFor(app, "sectionVerbBackupStoppedRow0", "the file").Name);
-            Assert.NotNull(MenuBar.Dialog(app, "the backup that stopped").FindFirstDescendant(cf => cf.ByName($"{Code} could not be backed up, so no pages were created.")));
+            TheDialogIsTitled(app, "the backup that stopped", $"{Code} could not be backed up, so no pages were created.");
             Assert.False(File.Exists(Page(app, "Unit 1, Day 3")), "a page was made with no copy saved");
             CaptureTheWindowIfAsked(app, "windows-backup-stopped.png");
         }
@@ -252,8 +257,7 @@ public class SectionVerbsUiTests
             Press(app, "PrimaryButton", "Add Class… (Add)");
             Assert.Equal(Plantoir.Core.Undo.RefusedForAnotherChange.WaitAMoment,
                          WaitFor(app, "sectionVerbSaveStoppedMessage", "what to do").Name);
-            Assert.NotNull(MenuBar.Dialog(app, "the change that stopped").FindFirstDescendant(
-                cf => cf.ByName("The class could not be added because another change is still being made.")));
+            TheDialogIsTitled(app, "the change that stopped", "The class could not be added because another change is still being made.");
             Assert.False(File.Exists(Page(app, "Unit 2, Day 1")), "a page was made while another change was being made");
             first = Assert.Single(Copies());
         }

@@ -634,9 +634,10 @@ public sealed class DrivenApp : IDisposable
 
     /// <summary>
     /// The one look, for a query of any kind: null when the tree did not
-    /// answer in time, however UI Automation words that, for the caller to ask
-    /// again. How long it was kept waiting is printed, so a window that really
-    /// stops answering is seen in the run's output and never passed over.
+    /// answer in time, however UI Automation words that, or when the window
+    /// looked in has just closed, for the caller to ask again. How long it
+    /// was kept waiting is printed, so a window that really stops answering is
+    /// seen in the run's output and never passed over.
     /// </summary>
     public static T? Once<T>(string lookedFor, Func<T?> look) where T : class
     {
@@ -646,6 +647,12 @@ public sealed class DrivenApp : IDisposable
                                           or System.ComponentModel.Win32Exception)
         {
             Console.WriteLine($"UI Automation did not answer in {asked.Elapsed.TotalSeconds:0.0} s, looking for {lookedFor}: {error.Message}");
+            return null;
+        }
+        // A window that closed while it was being looked in is not the one: FlaUI has an exception of its own for it.
+        catch (FlaUI.Core.Exceptions.ElementNotAvailableException)
+        {
+            Console.WriteLine($"What was looked in had gone, looking for {lookedFor}");
             return null;
         }
     }
