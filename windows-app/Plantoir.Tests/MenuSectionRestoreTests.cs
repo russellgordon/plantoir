@@ -502,6 +502,7 @@ public sealed class MenuSectionRestoreTests : IDisposable
         ".publish_state/section2.links-checklist-answered.json",
         ".publish_state/section2.later-classes-kept.json",
         ".publish_state/section2.front-page-not-today.json",
+        ".publish_state/section2.front-page-left-behind.json",
         ".publish_state/section2.links-checklist.json",
     };
 
