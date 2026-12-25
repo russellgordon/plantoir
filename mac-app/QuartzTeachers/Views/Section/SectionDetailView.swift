@@ -695,6 +695,9 @@ struct SectionDetailView: View {
                     dismiss: dismissScheduledPublishNotice
                 )
             }
+            // Only some of the last change was made (#1068): stays until it is
+            // put back or finished.
+            changeLeftPartWayNotice
             // The next scheduled deploy will take longer, because Plantoir
             // was updated (#836).
             longerScheduledDeployNotice

@@ -518,6 +518,12 @@ else
   fail "Help: the Windows app's Help folder: every page in Windows' words, PC for the computer, Windows' own pictures or none, and a release refused while a name has no Windows words (help/tests/test_windows_form.py, #886)"
   cat /tmp/verify_help_test_windows_form.log
 fi
+if PYTHONDONTWRITEBYTECODE=1 python3 help/tests/test_web_switch.py >/tmp/verify_help_test_web_switch.log 2>&1; then
+  pass "Help: the website's Mac and Windows switch: the web copy holds the PC pages in windows/, in Windows' words, each page links to the same page of the other set without a script, and what Windows' form owes stops the web copy going live (help/tests/test_web_switch.py, #840)"
+else
+  fail "Help: the website's Mac and Windows switch: the web copy holds the PC pages in windows/, in Windows' words, each page links to the same page of the other set without a script, and what Windows' form owes stops the web copy going live (help/tests/test_web_switch.py, #840)"
+  cat /tmp/verify_help_test_web_switch.log
+fi
 
 if (cd scripts && python3 "$(ran_by_name test_getting_ready_turn.py)") >/tmp/verify_getting_ready_turn_test.log 2>&1; then
   pass "Launchers: one at a time gets the website builder ready, and setup.sh --prepare-builder does only that (scripts/test_getting_ready_turn.py, bundle B)"
@@ -720,6 +726,15 @@ if (cd scripts && python3 "$(ran_by_name test_deploy_words.py)") >/tmp/verify_de
 else
   fail "no sentence a teacher reads says publish for a deploy (scripts/test_deploy_words.py, #443)"
   cat /tmp/verify_deploy_words_test.log
+fi
+
+# Every question a script asks is named for the app, and one the app has no
+# answer for stops the run (#1019, app-rules.json -> scriptQuestions).
+if (cd scripts && python3 "$(ran_by_name test_script_questions.py)") >/tmp/verify_script_questions_test.log 2>&1; then
+  pass "every question a script can ask carries its name (scripts/test_script_questions.py)"
+else
+  fail "every question a script can ask carries its name (scripts/test_script_questions.py)"
+  cat /tmp/verify_script_questions_test.log
 fi
 
 # RUNS deploy.sh, where the test above only reads it. That distinction is the

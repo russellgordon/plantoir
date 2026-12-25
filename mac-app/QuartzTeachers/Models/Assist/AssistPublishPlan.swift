@@ -202,6 +202,12 @@ struct AssistPublishPlan {
     /// title alone.
     var namesWithTheirFolder: [String: String] = [:]
 
+    /// Every page asked for, by name or by a link, that is as asked already:
+    /// `alreadyRight` before the curriculum pages nobody is told about
+    /// (#607) leave it. An earlier change left part way may no longer take
+    /// them back (#1068, `UndoLaterChange`).
+    var pagesFoundRight: [AssistSectionPage] = []
+
     // MARK: - Computed properties
 
     var changesNothing: Bool {
@@ -867,6 +873,7 @@ enum AssistPublishPlanner {
         // Only on the publish side, and only from the "already" list: a
         // hidden one is still a change and still goes up, or the class would
         // link to a page students cannot open.
+        let pagesFoundRight: [AssistSectionPage] = alreadyRight
         if publishes {
             alreadyRight = leavingOutLinkedCurriculumPages(alreadyRight, named: chosen, in: course)
         }
@@ -888,6 +895,7 @@ enum AssistPublishPlanner {
             dateMoves: dateMoves
         )
         made.ambiguousNames = ambiguousNames
+        made.pagesFoundRight = pagesFoundRight
         made.namesWithTheirFolder = namesWithTheirFolder(in: graph, course: course)
         return made
     }
@@ -964,7 +972,7 @@ enum AssistPublishPlanner {
             forSection: sectionNumber, into: &changes, alreadyRight: &alreadyRight,
             noRoomForAKey: &noRoomForAKey
         )
-        return AssistPublishPlan(
+        var made: AssistPublishPlan = AssistPublishPlan(
             courseCode: course.code,
             sectionNumber: sectionNumber,
             publishes: false,
@@ -977,6 +985,8 @@ enum AssistPublishPlanner {
             linkedClassesLeftAlone: [],
             dateMoves: []
         )
+        made.pagesFoundRight = alreadyRight
+        return made
     }
 
     /// What publishing EXACTLY these pages would do, carrying the date moves
@@ -1002,7 +1012,7 @@ enum AssistPublishPlanner {
             forSection: sectionNumber, into: &changes, alreadyRight: &alreadyRight,
             noRoomForAKey: &noRoomForAKey
         )
-        return AssistPublishPlan(
+        var made: AssistPublishPlan = AssistPublishPlan(
             courseCode: course.code,
             sectionNumber: sectionNumber,
             publishes: true,
@@ -1015,6 +1025,8 @@ enum AssistPublishPlanner {
             linkedClassesLeftAlone: [],
             dateMoves: dateMoves
         )
+        made.pagesFoundRight = alreadyRight
+        return made
     }
 
     /// The pages already visible, without the curriculum pages that are only
@@ -1744,6 +1756,21 @@ enum AssistPublishPlanner {
             titleByPath[path] = move.page.displayTitle
         }
 
+        for page in plan.pagesFoundRight {
+            let path: String = page.fileURL.path
+            // Right when the command was planned, and changed since: put back
+            // by Plantoir's own try, say, while a copy of the course was
+            // saved (#1068). It was asked for, so it is written too.
+            if let text = step.readText(page.fileURL),
+               !isAsAsked(text, published: plan.publishes, forSection: sectionNumber) {
+                editsByPath[path] = (page.fileURL, page.isSectionLocal)
+                publishByPath[path] = plan.publishes
+                titleByPath[path] = page.displayTitle
+            } else {
+                step.isRightAlready(page.fileURL)
+            }
+        }
+
         var paths: [String] = []
         for (path, _) in editsByPath {
             paths.append(path)
@@ -1814,6 +1841,15 @@ enum AssistPublishPlanner {
             }
         }
         return PlannedWrites(saved: saved, movedTitles: movedTitles, leftAlone: leftAlone)
+    }
+
+    /// Whether the page certainly reads as asked, as `appendChanges` judges.
+    private static func isAsAsked(_ text: String, published: Bool, forSection sectionNumber: Int) -> Bool {
+        let answer: PageVisibilityAnswer = PageVisibilityReader.answer(in: text, forSection: sectionNumber)
+        if published {
+            return answer != .hidden && answer != .cannotTell
+        }
+        return answer == .hidden
     }
 
     /// What to call the thing that moved, for a sentence read back to the

@@ -34,25 +34,25 @@ keywords:
 - undo
 description: Add Class makes the page for a section's next class. It can be the next class in the unit under way, the first class of a new unit, or a copy of an earlier class.
 ---
-{{menu:addClass}} makes the page for a section's next class. There are three ways to add it. It can be the next class in the unit under way, the first class of a new unit, or a copy of an earlier class. Each way gives a page dated with the section's next class day and left unpublished until you have written it.
+{{menu:addClass}} makes the page for a section's next class. There are three ways to add it. It can be the next class in the unit under way, the first class of a new unit, or a copy of an earlier class. Each way gives a page dated with the section's next class day and hidden until you publish it.
 
 ## Steps
 
 1. In the sidebar, select the section.
-2. Choose {{menu:addClass}} from the menu bar. A sheet opens and asks how the new class should be added.
+2. Choose {{menu:addClass}} from the menu bar. A {{sheet}} opens and asks how the new class should be added.
 
 {{picture:add-next-class-1}}
 alt: The Classes menu open, with Add Class marked.
 
 {{picture:add-next-class-3}}
-alt: The sheet that asks how the new class should be added, with its three ways and the Add button.
+alt: The {{sheet}} that asks how the new class should be added, with its three ways and the Add button.
 
 3. Choose a way:
    - {{control:addClassWayNextInThisUnit}} adds one class after the last one in the latest unit.
    - {{control:addClassWayInANewUnit}} starts the unit after the latest one.
    - {{control:addClassWayAsACopy}} makes the new class from one you choose. The steps for a copy are below.
-4. Press {{control:addClassAddButton}}. The sheet says Plantoir is saving a copy of the course first, and then that it is working.
-5. Read the answer on the sheet. It says the page was added, and normally gives the page's name and its date. Press {{control:ok}}.
+4. Press {{control:addClassAddButton}}. The {{sheet}} says Plantoir is saving a copy of the course first, and then that it is working.
+5. Read the answer on the {{sheet}}. It says the page was added, and normally gives the page's name and its date. Press {{control:ok}}.
 6. Press {{control:openInObsidian}} and write the page. It is in the section's All Classes folder. See [Write a class page in Obsidian](page:write-in-obsidian).
 
 {{picture:add-next-class-2}}
@@ -60,15 +60,15 @@ alt: Obsidian's file list with the new class page marked in the section's All Cl
 
 7. When the page is written, publish it with {{menu:publishPages}} or {{menu:publishClassForDate}}. Students see it after the section is next deployed.
 
-The same command is in the menu that opens when you right-click the section in the sidebar. It opens the same sheet.
+The same command is in the menu that opens when you right-click the section in the sidebar. It opens the same {{sheet}}.
 
 ## Add a class as a copy
 
 A copy is for a lesson you want to teach again, or one that makes a good start for the next. The copy becomes the section's next class. The class you copied stays where it is, and no other page is renamed or given a new date.
 
-1. On the sheet, choose {{control:addClassWayAsACopy}}. A list of the section's class pages shows, each with its date. Pages named another way, such as Field Trip, are in the list too.
+1. On the {{sheet}}, choose {{control:addClassWayAsACopy}}. A list of the section's class pages shows, each with its date. Pages named another way, such as Field Trip, are in the list too.
 2. Select the class to copy. Type in {{control:findAPage}} to shorten the list.
-3. Press {{control:continueButton}}. The sheet shows what it is about to do.
+3. Press {{control:continueButton}}. The {{sheet}} shows what it is about to do.
 4. Press {{control:addClassDuplicateButton}}.
 5. Read the answer. It names the class that was copied and the new page, gives the new page's date, and says the copy is hidden. Press {{control:ok}}.
 
@@ -81,18 +81,18 @@ The copy holds everything the first page held. Change what differs in Obsidian, 
 - **A copy takes the name the next class would have.** It does not keep the name of the class it was copied from.
 - **The date is the next class day on file** for the section, in all three ways.
 - **A page named another way is passed over.** A page such as Field Trip does not change the count.
-- **The first word follows your course.** Where units are called Module or Thread, the sheet and the new page use that word. See [Change what units are called](page:unit-word).
-- **A club's pages carry one number.** After Week 9 comes Week 10. A missing number earlier in the list is not filled in. A club has no units, so the way that starts a new unit is greyed, and the sheet speaks of meetings.
+- **The first word follows your course.** Where units are called Module or Thread, the {{sheet}} and the new page use that word. See [Change what units are called](page:unit-word).
+- **A club's pages carry one number.** After Week 9 comes Week 10. A missing number earlier in the list is not filled in. A club has no units, so the way that starts a new unit is greyed, and the {{sheet}} speaks of meetings.
 
 Each use of {{menu:addClass}} adds one page. The Classes menu has no command that adds several days at once.
 
 ## If the section has no class dates yet
 
-Plantoir cannot date the page without knowing the days the section meets. The class dates sheet opens first, and says:
+Plantoir cannot date the page without knowing the days the section meets. The class dates {{sheet}} opens first, and says:
 
 {{say:assist-wording#wording.datesForTheNextPage}}
 
-Give the dates there. When you press {{control:rememberTheseDates}}, the sheet that asks how to add the class opens by itself. [Give Plantoir your class dates](page:class-dates) has the steps.
+Give the dates there. When you press {{control:rememberTheseDates}}, the {{sheet}} that asks how to add the class opens by itself. [Give Plantoir your class dates](page:class-dates) has the steps.
 
 ## Take the new page away again
 
@@ -105,7 +105,7 @@ The copy of the course that Plantoir saved first is in its list of backups. See 
 ## If it does not work
 
 - **{{menu:addClass}} is greyed.** The course may be kept for reference. Or the section is busy. It is being deployed, a copy of the course is being saved, or another Section or Classes command is still running here.
-- **A way on the sheet is greyed.** A line under the ways says why. There are three reasons.
+- **A way on the {{sheet}} is greyed.** A line under the ways says why. There are three reasons.
   - The course has no units:
     {{say:assist-wording#wording.menuAddClassGreyedNoUnits}}
   - The section has no class page to copy:

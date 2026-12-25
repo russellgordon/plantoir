@@ -1,0 +1,11 @@
+/* The website's Mac and Windows switch (helpbook/webswitch.py, #840): two
+ * words in a page's top bar, the one being read marked, the other a link.
+ * Only the web copy carries this file; the apps' own Help does not. Colours
+ * are the tokens of tokens.css. */
+nav.platform-switch { display: flex; gap: 4px; font-size: 14px; }
+nav.platform-switch a,
+nav.platform-switch span { padding: 3px 10px; border: 1px solid var(--rule); border-radius: 6px; }
+nav.platform-switch span[aria-current] { border-color: var(--green); color: var(--green-deep); font-weight: bold; }
+@media print {
+  nav.platform-switch { display: none; }
+}

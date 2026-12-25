@@ -1,0 +1,123 @@
+[
+  {
+    "row": 1,
+    "file": "deploy.sh",
+    "find": " && ! -d \"courses/$COURSE_CODE\" ]]; then",
+    "replace": " ]]; then",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_a_course_whose_own_code_ends_in_a_zero_is_not_asked_about",
+      "test_that_course_is_not_refused_when_nobody_is_there"
+    ],
+    "breaks": "a course whose own code ends in a zero cannot deploy from the app"
+  },
+  {
+    "row": 2,
+    "file": "preview.sh",
+    "find": " && ! -d \"courses/$COURSE\" ]]; then",
+    "replace": " ]]; then",
+    "classes": [
+      "scripts/test_script_questions.py"
+    ],
+    "mustFail": [
+      "test_a_course_whose_own_code_ends_in_a_zero_is_not_asked_about",
+      "test_stop_for_that_course_stops_its_own_section"
+    ],
+    "breaks": "nor preview, nor stop its preview"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/CourseCodeSlip.swift",
+    "find": "pair == [first, second] || pair == [second, first]",
+    "replace": "pair == [first, second]",
+    "classes": [
+      "CourseCodeSlipTests"
+    ],
+    "mustFail": [
+      "testEveryCaseOfTheContract"
+    ],
+    "breaks": "slips are caught one way only"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/CourseCodeSlip.swift",
+    "find": "guard codesThatFit.count == 1 else {",
+    "replace": "guard !codesThatFit.isEmpty else {",
+    "classes": [
+      "CourseCodeSlipTests"
+    ],
+    "mustFail": [
+      "testEveryCaseOfTheContract"
+    ],
+    "breaks": "with two courses that fit, one is guessed"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/CourseCodeSlip.swift",
+    "find": "            if let meant, meant != realCharacter {\n                return nil\n            }\n",
+    "replace": "",
+    "classes": [
+      "CourseCodeSlipTests"
+    ],
+    "mustFail": [
+      "testEveryCaseOfTheContract"
+    ],
+    "breaks": "the sentence names one of two characters"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/CourseCodeSlip.swift",
+    "find": "realCodes.append(contentsOf: formerCodes)",
+    "replace": "_ = formerCodes",
+    "classes": [
+      "CourseCodeSlipTests"
+    ],
+    "mustFail": [
+      "testEveryCaseOfTheContract",
+      "testUseThisCodePutsItInTheBoxAndTheOfferGoes"
+    ],
+    "breaks": "the two codes of the accepted drawing are not offered"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift",
+    "find": "        changeCourseCode(to: slip.code)\n",
+    "replace": "",
+    "classes": [
+      "CourseCodeSlipTests"
+    ],
+    "mustFail": [
+      "testUseThisCodePutsItInTheBoxAndTheOfferGoes"
+    ],
+    "breaks": "Use ICS2O does nothing"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift",
+    "find": "if let slip = courseCodeSlip {",
+    "replace": "if let slip = courseCodeSlip, slip.code.isEmpty {",
+    "classes": [
+      "CourseCodeSlipTests"
+    ],
+    "mustFail": [
+      "testUseThisCodePutsItInTheBoxAndTheOfferGoes",
+      "testTypingOnTakesTheOfferAwayAndChangesNothing"
+    ],
+    "breaks": "the offer is never shown"
+  },
+  {
+    "row": 9,
+    "file": "scripts/machine_line.py",
+    "find": "facts), flush=True)",
+    "replace": "facts), end=\"\", flush=True)",
+    "classes": [
+      "NewCourseQuestionLinesTests"
+    ],
+    "mustFail": [
+      "testACourseOfTwoSectionsIsMadeWithEveryQuestionNamed"
+    ],
+    "breaks": "a question's line is joined to the question, and New Course waits for ever (this row takes four minutes)"
+  }
+]

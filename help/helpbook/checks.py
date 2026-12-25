@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Set, Tuple
 
 from .markdown import readable_inline, split_inline, walk_blocks
 from .render import FORMS, HelpSource, Page
-from .tokens import MACHINE_TOKEN
+from .tokens import blank_plain_tokens
 
 SCENE_FIELDS = ["page", "shows", "labels", "expectText", "awaiting_capture", "waiting_on", "setup", "windows", "raw"]
 REQUIRED_SCENE_FIELDS = ["page", "shows", "labels", "awaiting_capture", "setup"]
@@ -190,8 +190,9 @@ def readable_texts(
         texts.append((1, page.question))
     if page.is_stub:
         return texts
-    # A description takes one token, {{machine}}; it is blanked like any other.
-    texts.append((1, str(page.fields.get("description", "")).replace(MACHINE_TOKEN, "computer")))
+    # A description takes only the tokens with no argument ({{machine}},
+    # {{sheet}}, {{sheets}}); each is read as a word, like any other token.
+    texts.append((1, blank_plain_tokens(str(page.fields.get("description", "")))))
     if include_names:
         for keyword in page.keywords:
             texts.append((1, keyword))
@@ -283,6 +284,67 @@ def check_machine_word(source: HelpSource) -> None:
                 source.problems.fail(
                     file, line,
                     'says "Mac": write {{machine}}, or put what is true only on a Mac in a {{mac}} run (#898)',
+                )
+
+
+# MARK: a sheet on a Mac is a dialog on a PC
+
+BARE_SHEET = re.compile(r"\bsheets?\b", re.IGNORECASE)
+BARE_DIALOG = re.compile(r"\bdialogs?\b", re.IGNORECASE)
+
+
+def _prose_and_headings(source: HelpSource, page: Page, skip_runs: Tuple[str, ...]) -> List[Tuple[int, str]]:
+    """The page's running prose and its headings, without the runs named."""
+    texts: List[Tuple[int, str]] = readable_texts(
+        source, page, include_names=False, skip_runs=skip_runs, include_scenes=False
+    )
+    for block in walk_blocks(page.blocks, skip_runs):
+        if block["kind"] == "heading":
+            texts.append((block["line"], readable_inline(block["text"])))
+    return texts
+
+
+def check_sheet_word(source: HelpSource) -> None:
+    """A page's prose never says "sheet" or "dialog" for what opens over the
+    window (ruling 222.17): a PC's Help says dialog everywhere and a Mac's
+    says sheet, from one text. Write {{sheet}} (or {{sheets}}), which each
+    form fills with its own word. A {{mac}} run may say "sheet" and a
+    {{windows}} run "dialog", since only that reader sees it; the other word
+    in a run is refused. Read as check_machine_word reads: the description,
+    headings, paragraphs, list items, table cells and alt lines, with tokens
+    and code blanked, so a sentence or a label of the app's is never refused.
+    Not read: keywords, the outline's titles and questions, and scenes.json.
+    A sheet of another kind (a Google Sheet, a sheet of paper, a page named
+    A Looking Sheet) is a tone.json exemption: an exact phrase, scoped to
+    pages, with its reason."""
+    pages: List[Page] = list(source.pages)
+    if source.intro is not None:
+        pages.append(source.intro)
+    for page in pages:
+        if page.is_stub:
+            continue
+        file: str = source.page_file_label(page)
+        shared: List[Tuple[int, str]] = _prose_and_headings(source, page, ("mac", "windows"))
+        for line, text in _prose_and_headings(source, page, ("mac",)):
+            if BARE_SHEET.search(source.words._exempt(page.id, text)) is None:
+                continue
+            if (line, text) in shared:
+                source.problems.fail(
+                    file, line,
+                    'says "sheet": write {{sheet}}, which is a dialog on a PC, or exempt another kind of sheet '
+                    "in help/tone.json (ruling 222.17)",
+                )
+            else:
+                source.problems.fail(
+                    file, line,
+                    'says "sheet" in a {{windows}} run: a PC shows a dialog (ruling 222.17)',
+                )
+        for line, text in _prose_and_headings(source, page, ("windows",)):
+            if BARE_DIALOG.search(source.words._exempt(page.id, text)) is not None:
+                source.problems.fail(
+                    file, line,
+                    'says "dialog": write {{sheet}}, which is a sheet on a Mac, or put what is true only '
+                    "on a PC in a {{windows}} run (ruling 222.17)",
                 )
 
 
@@ -481,5 +543,6 @@ def run_structural_checks(source: HelpSource) -> None:
     check_withheld_file(source)
     check_words(source)
     check_machine_word(source)
+    check_sheet_word(source)
     check_platforms(source)
     check_contract_sentences(source)

@@ -138,7 +138,7 @@ Each change is saved as you make it. What you type in a field is saved when you 
 
 A change reaches students at each section's next deploy.
 
-Renaming a folder and renaming the unit word each happen when you press the button in their own sheet.
+Renaming a folder and renaming the unit word each happen when you press the button in their own {{sheet}}.
 
 ## If it does not work
 

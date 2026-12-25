@@ -115,10 +115,15 @@ public sealed class PlanShareLaterTries
         }
     }
 
-    /// <summary>The school years of a course a try has something to do for, newest first.</summary>
+    /// <summary>
+    /// The school years of a course a try has something to do for, newest
+    /// first. A reference course has none (<c>laterTries.referenceCourses</c>,
+    /// #1181): the launcher refuses one, so a try could never succeed.
+    /// </summary>
     public static IReadOnlyList<int> YearsDue(Course course, bool isTheOpening)
     {
         var due = new List<int>();
+        if (course.Configuration.KeptForReference) return due;
         foreach (var (year, before) in PlanShareBefore.All(course.DirectoryPath))
         {
             if (before.IsDue(isTheOpening)) due.Add(year);

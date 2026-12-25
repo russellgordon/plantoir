@@ -498,7 +498,7 @@ class DeployWordTests(unittest.TestCase):
         self.assertTrue(build.deploy_word_problems("x", "It is never published.", readable=False))
 
     def test_marking_a_page_is_allowed_and_code_is_not_read(self):
-        self.assertEqual(build.deploy_word_problems("x", "<li>Publish or hold back a class.</li>"), [])
+        self.assertEqual(build.deploy_word_problems("x", "<p>Publishing or hiding a page uses no credits.</p>"), [])
         self.assertEqual(build.deploy_word_problems("x", "<p>A line reading <code>publishForSection1: true</code>.</p>"), [])
         # The allowed sentence still counts when the page wraps it over two lines.
         self.assertEqual(build.deploy_word_problems("x", "<p>until you publish it\n  and deploy.</p>"), [])
@@ -513,6 +513,125 @@ class DeployWordTests(unittest.TestCase):
         for key, text in build.shot_texts(shot):
             found += build.deploy_word_problems(key, text, readable=False)
         self.assertEqual(len(found), 1)
+
+
+class HelpOnTheSiteTests(unittest.TestCase):
+    """#840: Plantoir Help is part of the site, at /help/, with the PC's
+    pages at /help/windows/ (help/README.md, "The website's Mac and Windows
+    switch")."""
+
+    class Finished:
+        def __init__(self, returncode: int, stdout: str = "", stderr: str = "") -> None:
+            self.returncode = returncode
+            self.stdout = stdout
+            self.stderr = stderr
+
+    NOT_READY = "Help: 3 pages written\nFAILED: the web copy is not ready to go live (2 refusals):\n  a is still a stub\n"
+
+    def test_each_kind_of_build_asks_help_for_its_own_form(self):
+        out = Path("/somewhere/site")
+        self.assertEqual(build.help_command(False, False, out)[4:], ["--web", str(out / "help")])
+        # A deploy asks for the release form, which refuses a stub, a
+        # placeholder picture and what Windows' form of a page still owes.
+        # So does --check, to say beforehand what a deploy would refuse.
+        self.assertEqual(build.help_command(False, True, out)[4:], ["--release-web", str(out / "help")])
+        self.assertEqual(build.help_command(True, False, out)[4:], ["--release-web", str(out / "help")])
+        self.assertEqual(build.help_command(False, True, out)[1:3], ["-I", "-B"])
+
+    def test_a_help_build_that_fails_is_a_problem_with_its_last_lines(self):
+        def refused(command, **_keywords):
+            return self.Finished(1, self.NOT_READY)
+        found = build.help_problems(False, True, Path("/nowhere"), run=refused)
+        self.assertEqual(len(found), 1)
+        self.assertIn("Help did not build for the site (--release-web)", found[0])
+        self.assertIn("a is still a stub", found[0])
+
+    def test_a_check_says_unfinished_help_as_a_note_with_the_count(self):
+        # The code review's M1: --deploy refuses unfinished Help after the
+        # release is public, so --check must say so before the tag.
+        asked: list = []
+
+        def refused(command, **_keywords):
+            asked.append(command)
+            return self.Finished(1, self.NOT_READY)
+        notes: list = []
+        self.assertEqual(build.help_problems(True, False, Path("/nowhere"), run=refused, notes=notes), [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Help is not finished: 2 things stop a deploy", notes[0])
+        # It was built in a scratch folder, never in the site's own.
+        self.assertEqual(asked[0][4], "--release-web")
+        self.assertFalse(asked[0][5].startswith("/nowhere"))
+        self.assertFalse(Path(asked[0][5]).exists())
+
+    def test_a_check_fails_when_help_itself_is_broken(self):
+        def broken(command, **_keywords):
+            return self.Finished(1, "FAILED: 1 failure\n  a.md:3 links to a page that is not there\n")
+        notes: list = []
+        found = build.help_problems(True, False, Path("/nowhere"), run=broken, notes=notes)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(notes, [])
+
+    def test_a_help_builder_that_crashes_shows_its_reason(self):
+        def crashed(command, **_keywords):
+            return self.Finished(1, "", "Traceback (most recent call last):\nSyntaxError: invalid syntax\n")
+        found = build.help_problems(False, False, Path("/nowhere"), run=crashed)
+        self.assertIn("SyntaxError: invalid syntax", found[0])
+
+    def test_an_address_the_apps_open_must_be_written(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            out = Path(scratch)
+            (out / "help").mkdir()
+            (out / "help" / "publish-and-deploy.html").write_text("x", encoding="utf-8")
+
+            def fine(command, **_keywords):
+                return self.Finished(0)
+            found = build.help_problems(False, False, out, run=fine)
+            self.assertEqual(found, ["/help/deploy-tokens.html is an address the apps open, and the Help build did not write it"])
+            # --check writes nothing, so it looks for no file.
+            self.assertEqual(build.help_problems(True, False, out, run=fine), [])
+
+    def test_the_addresses_the_apps_open_are_pages_of_help(self):
+        outline = json.loads((build.REPO / "help" / "outline.json").read_text(encoding="utf-8"))
+        ids = set()
+        for section in outline["sections"]:
+            for entry in section["pages"]:
+                ids.add(entry["id"])
+        for page_id in build.HELP_PAGES_THE_APPS_OPEN:
+            self.assertIn(page_id, ids)
+
+    def test_the_real_help_checks_out(self):
+        self.assertEqual(build.help_problems(True, False, notes=[]), [])
+
+    def test_a_preview_notices_a_change_to_help(self):
+        # --serve rebuilds when a source is newer than the last build, and
+        # /help/ is built from help/.
+        newest_page = 0.0
+        for page in (build.REPO / "help" / "pages").glob("*.md"):
+            newest_page = max(newest_page, page.stat().st_mtime)
+        self.assertGreaterEqual(build.newest_source_time(), newest_page)
+
+
+class ToneTests(unittest.TestCase):
+    """#840, ruled 2026-11-13: "the same mechanical check for marketing
+    tells" as Help's, from Help's own list (help/tone.json)."""
+
+    def test_a_marketing_tell_on_a_page_is_a_problem(self):
+        found = build.tone_problems("x.html", "<p>Plain.</p>\n<p>A powerful way to plan!</p>")
+        self.assertEqual(len(found), 2)
+        self.assertIn("x.html:2 says 'powerful'", found[0])
+
+    def test_a_typed_example_is_not_the_sites_voice(self):
+        self.assertEqual(build.tone_problems("x.html", "<pre>print(\"Best score!\")</pre><p>Plain.</p>"), [])
+
+    def test_every_page_and_caption_is_free_of_them(self):
+        for page in sorted((build.WEBSITE / "pages").glob("*.html")):
+            body = page.read_text(encoding="utf-8").split("---", 2)[2]
+            with self.subTest(page=page.name):
+                self.assertEqual(build.tone_problems(page.name, body), [])
+        manifest = json.loads((build.WEBSITE / "shots.json").read_text(encoding="utf-8"))
+        for shot in manifest["shots"]:
+            with self.subTest(shot=shot["id"]):
+                self.assertEqual(build.tone_problems(shot["id"], shot.get("caption", "")), [])
 
 
 class ReleaseReadinessTests(unittest.TestCase):
@@ -560,6 +679,20 @@ WINDOWS_PICTURE_OWED: dict = {
     # tall for the 1280 x 860 window under 40/56), the GeoGebra figure by
     # capture_windows.py --geogebra once the runtime carried the engine
     # (#687). site.json's geogebra flag is the release's, not this list's.
+    # The v2.0.0 rewrite (#840): ten new picture places, none taken yet on
+    # either platform (`awaiting_capture`). They are taken LAST, with the
+    # other pictures, at the release cut (#804, #797), and each leaves this
+    # list in the commit that marks it `windows: true`.
+    "hero-science": "v2.0.0 hero trio, taken at the release cut (#840)",
+    "hero-physics": "v2.0.0 hero trio, taken at the release cut (#840, #674)",
+    "hero-mathematics": "v2.0.0 hero trio, taken at the release cut (#840)",
+    "hero-english": "v2.0.0 hero trio, taken at the release cut (#840)",
+    "hero-computer-science": "v2.0.0 hero trio, taken at the release cut (#840)",
+    "coverage-tab": "the Coverage tab, taken at the release cut (#804)",
+    "planning-tab": "the Planning tab, taken at the release cut (#804)",
+    "phet-projectile": "science example, taken at the release cut (#840, from #485)",
+    "phet-gas-laws": "science example, taken at the release cut (#840, from #485)",
+    "phet-biology": "science example, taken at the release cut (#840, from #485)",
 }
 
 
@@ -621,7 +754,12 @@ class VisualizationsPageGeoGebraTests(unittest.TestCase):
         import re
         page = (build.WEBSITE / "pages" / "visualizations.html").read_text(encoding="utf-8")
         self.assertIn('<section id="geogebra">', page)
-        self.assertEqual(re.findall(r"\{\{shot:([a-z0-9-]+)\}\}", page), ["geogebra-sketch"])
+        # Since the v2.0.0 rewrite (#840) the page shows other pictures too
+        # (the guide by subject, the PhET section): the GeoGebra section
+        # itself still shows this one and no other.
+        section = page[page.index('<section id="geogebra">'):]
+        section = section[:section.index("</section>")]
+        self.assertEqual(re.findall(r"\{\{shot:([a-z0-9-]+)\}\}", section), ["geogebra-sketch"])
         self.assertIn("{{availability:geogebra}}", page)
         self.assertNotIn("next release", page)
         manifest = json.loads((build.WEBSITE / "shots.json").read_text(encoding="utf-8"))
@@ -884,6 +1022,16 @@ class AwaitingCaptureTests(unittest.TestCase):
         self.assertEqual(problems, [])
         notes = build.awaiting_capture_notes({"no-such-shot-anywhere": shot})
         self.assertEqual(len(notes), 1)
+        self.assertIn("capture.py --only no-such-shot-anywhere", notes[0])
+
+    def test_a_place_with_no_scene_written_names_no_capture_command(self):
+        # The v2.0.0 places (#840) are `capture.kind: owed`: capture.py has
+        # no scene for them, so the note must not name one.
+        shot = {"id": "no-such-shot-anywhere", "alt": "a", "caption": "c", "awaiting_capture": True,
+                "capture": {"kind": "owed"}}
+        notes = build.awaiting_capture_notes({"no-such-shot-anywhere": shot})
+        self.assertEqual(len(notes), 1)
+        self.assertNotIn("capture.py", notes[0])
 
     def test_a_missing_shot_without_the_flag_is_still_a_problem(self):
         problems: list = []

@@ -190,14 +190,14 @@ class RefusingRatherThanAsking(unittest.TestCase):
         published, live, and named by nobody.
         """
         said = self._refusal(
-            lambda: deploy.prompt("Enter Netlify site name", default="ics3u-s1-2026"))
+            lambda: deploy.prompt("Enter Netlify site name", default="ics3u-s1-2026", question="siteName"))
         self.assertIn("Enter Netlify site name", said,
                       "The refusal has to name the question it could not ask.")
         self.assertNotIn("ics3u-s1-2026", said,
                          "Naming the default invites somebody to think it was used.")
 
     def test_a_question_with_no_default_refuses_too(self):
-        said = self._refusal(lambda: deploy.prompt("Choose a different Netlify site name"))
+        said = self._refusal(lambda: deploy.prompt("Choose a different Netlify site name", question="siteNameConflict"))
         self.assertIn("Choose a different Netlify site name", said)
 
     def test_the_surname_question_refuses(self):
@@ -219,11 +219,11 @@ class RefusingRatherThanAsking(unittest.TestCase):
         The sentence a teacher most needs, because the alternative reading of a
         stopped publish is "it half happened".
         """
-        said = self._refusal(lambda: deploy.prompt("Enter Netlify site name", default="x"))
+        said = self._refusal(lambda: deploy.prompt("Enter Netlify site name", default="x", question="siteName"))
         self.assertIn("Nothing was deployed", said)
 
     def test_it_says_what_to_do_about_it(self):
-        said = self._refusal(lambda: deploy.prompt("Enter Netlify site name", default="x"))
+        said = self._refusal(lambda: deploy.prompt("Enter Netlify site name", default="x", question="siteName"))
         self.assertIn("Plantoir", said,
                       "A refusal that does not say where to answer the question leaves the "
                       "teacher with a publish that will fail again tomorrow night.")
@@ -247,7 +247,7 @@ class AskingNormallyWhenSomebodyIsThere(unittest.TestCase):
         sys.stdin = io.StringIO("")
         try:
             self.assertEqual("ics3u-s1-2026",
-                             deploy.prompt("Enter Netlify site name", default="ics3u-s1-2026"))
+                             deploy.prompt("Enter Netlify site name", default="ics3u-s1-2026", question="siteName"))
         finally:
             sys.stdin = before_stdin
             deploy.NON_INTERACTIVE = before
@@ -350,7 +350,7 @@ class TheFlagIsAccepted(unittest.TestCase):
         """
         sentence = "Add your Cloudflare Account ID in Plantoir ▸ Settings ▸ Deploying, then deploy again."
         sh = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
-        self.assertIn('assert_can_ask "Paste Cloudflare Account ID" "%s"' % sentence, sh)
+        self.assertIn('assert_can_ask cloudflareAccountID "Paste Cloudflare Account ID" "%s"' % sentence, sh)
 
         ps1 = (REPOSITORY_ROOT / "deploy.ps1").read_text(encoding="utf-8")
         templated = sentence.replace("▸", "{0}")

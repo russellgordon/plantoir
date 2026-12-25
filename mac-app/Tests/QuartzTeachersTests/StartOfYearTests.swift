@@ -264,7 +264,7 @@ final class StartOfYearTests: XCTestCase {
 
     func testTheWordingIsTheContractsWording() throws {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
-        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
+        let wording: [String: String] = try StartOfYearTests.wordingTheMacSays()
         let ours: [String: String] = [
             "menuItem": StartOfYearWording.menuItem,
             "sheetTitle": StartOfYearWording.sheetTitle(course: "{course}", section: "{section}"),
@@ -299,11 +299,6 @@ final class StartOfYearTests: XCTestCase {
             "changedSinceShown": StartOfYearWording.changedSinceShown,
             "deployUnderWay": StartOfYearWording.deployUnderWay(course: "{course}"),
             "backupFailed": StartOfYearWording.backupFailed(course: "{course}"),
-            "writeFailed": StartOfYearWording.writeFailed(backup: "{backup}"),
-            "stoppedPartWay": StartOfYearWording.stoppedPartWay(course: "{course}", section: "{section}"),
-            "restoreOffer": sayingWhen(StartOfYearWording.restoreOffer(course: "{course}", backup: sampleBackup)),
-            "leaveAsItIsButton": StartOfYearWording.leaveAsItIsButton,
-            "restoreCourseButton": StartOfYearWording.restoreCourseButton,
             "noFirstClass": StartOfYearWording.noFirstClass(course: "{course}", section: "{section}", noun: "{noun}"),
         ]
         var ourKeys: [String] = []
@@ -324,21 +319,33 @@ final class StartOfYearTests: XCTestCase {
     /// progress indicator").
     func testTheWheelSpeaksTheContractsWords() throws {
         let sheet: String = try AccessibilityNamesTests.source("Views/Section/StartOfYearSheet.swift")
-        let named: String = "case .reading, .working:\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
+        let named: String = "case .reading, .working, .settled:\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
         XCTAssertNotNil(sheet.range(of: named), "Both wheels speak StartOfYearWording.wheel")
     }
 
     /// Rulings 131, 132 and 211.F2: a page students cannot see is hidden,
-    /// never a draft. The sentence for a Go that stopped part way is left out:
-    /// it is replaced by drawings 26 and 26b, not built yet (#1068, B2c).
+    /// never a draft.
     func testNoSentenceSaysDraft() throws {
-        let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
-        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
-        let replacedByTheDrawings: [String] = ["stoppedPartWay"]
-        for (key, sentence) in wording where !replacedByTheDrawings.contains(key) {
+        for (key, sentence) in try StartOfYearTests.wordingTheMacSays() {
             XCTAssertFalse(sentence.lowercased().contains("draft"), "\(key) says “draft”: \(sentence)")
         }
         XCTAssertEqual(StartOfYearWording.goButton, "Hide These Pages")
+    }
+
+    /// The offer to restore the course, which drawing 26b replaced (#1068):
+    /// the contract keeps its words for Windows alone, and the Mac has none.
+    func testWhatOnlyWindowsStillSaysIsMarkedAndGone() throws {
+        let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
+        let marked: [String: Any] = try XCTUnwrap(rules["windowsUntilItsHalf"] as? [String: Any])
+        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
+        let source: String = try AccessibilityNamesTests.source("Models/StartOfYear/StartOfYearWording.swift")
+        for key in try XCTUnwrap(marked["wording"] as? [String]) {
+            XCTAssertNotNil(wording[key], "\(key) is marked and is not in the contract")
+            XCTAssertFalse(source.contains(key), "the Mac still has \(key)")
+        }
+        for key in try XCTUnwrap(marked["cases"] as? [String]) {
+            XCTAssertNotNil(rules[key], "\(key) is marked and is not in the contract")
+        }
     }
 
     /// Rule 1: no machinery words in anything this feature says.
@@ -350,6 +357,18 @@ final class StartOfYearTests: XCTestCase {
                 XCTAssertFalse(sentence.lowercased().contains(word), "\(key) says “\(word)”: \(sentence)")
             }
         }
+    }
+
+    /// The sentences of `startOfYear.wording` but those only Windows still
+    /// says (`startOfYear.windowsUntilItsHalf`).
+    static func wordingTheMacSays() throws -> [String: String] {
+        let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
+        var wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
+        let marked: [String: Any] = try XCTUnwrap(rules["windowsUntilItsHalf"] as? [String: Any])
+        for key in try XCTUnwrap(marked["wording"] as? [String]) {
+            wording[key] = nil
+        }
+        return wording
     }
 
     // MARK: - The plan code over MCP

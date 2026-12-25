@@ -452,6 +452,11 @@ struct NewCourseWizardView: View {
         )
     }
 
+    /// The code the teacher may have meant (#1019), offered under the box.
+    var courseCodeSlip: CourseCodeSlip? {
+        return CourseCodeSlip.found(in: courseCode, province: province)
+    }
+
     /// The made group the Group picker chose, as the shelf has it now, or
     /// nil for "Its school year" (and for a group removed since).
     var chosenReferenceGroup: ReferenceShelf.MadeGroup? {
@@ -1191,6 +1196,19 @@ struct NewCourseWizardView: View {
                             onCommitHighlight: commitCourseCodeHighlight
                         )
                     }
+                    if let slip = courseCodeSlip {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(slip.sentenceWithTheCodeInBold)
+                                .font(.caption)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("courseCodeDidYouMean")
+                            Spacer(minLength: 0)
+                            Button(slip.buttonTitle) {
+                                useTheCodeMeant(slip)
+                            }
+                            .accessibilityIdentifier("useTheCodeMeantButton")
+                        }
+                    }
                     if let problem = courseCodeProblem {
                         // Under the marked box (#1154) — a duplicate code is the usual reason a
                         // filled-in form still won't submit, so it must
@@ -1782,6 +1800,14 @@ struct NewCourseWizardView: View {
     /// the popup closes.
     func selectCourseCodeSuggestion(_ entry: CourseCatalogEntry) {
         changeCourseCode(to: entry.code)
+        courseCodeFieldIsFocused = false
+        highlightedCourseCode = nil
+    }
+
+    /// "Use ICS2O" pressed: the code goes in the box as one picked from the
+    /// popup does.
+    func useTheCodeMeant(_ slip: CourseCodeSlip) {
+        changeCourseCode(to: slip.code)
         courseCodeFieldIsFocused = false
         highlightedCourseCode = nil
     }

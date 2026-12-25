@@ -336,15 +336,18 @@ internal static class PlanMarkerChecks
     private static readonly string[] Shared =
         { "plans-2024.previous-2025-06-30_090000.json", "plans-2025.json", "plans-2026.json", "section1.json" };
 
+    /// <summary>Shares still to be put back, the live course's alone (#1181): in no copy.</summary>
+    private static readonly string[] Waiting = { "plans-2025.before-kept", "plans-2026.before" };
+
     public static string Marker(string name) => "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\", \"name\": \"" + name + "\"}";
 
     /// <summary>The files, by the place each has in a course.</summary>
-    public static IEnumerable<string> Places => Shared.Select(name => ".cloudflare_sites/" + name);
+    public static IEnumerable<string> Places => Shared.Concat(Waiting).Select(name => ".cloudflare_sites/" + name);
 
     public static void Share(string course)
     {
         string folder = Directory.CreateDirectory(Path.Combine(course, ".cloudflare_sites")).FullName;
-        foreach (string name in Shared) File.WriteAllText(Path.Combine(folder, name), Marker(name));
+        foreach (string name in Shared.Concat(Waiting)) File.WriteAllText(Path.Combine(folder, name), Marker(name));
     }
 
     public static string[] Names(string course) =>

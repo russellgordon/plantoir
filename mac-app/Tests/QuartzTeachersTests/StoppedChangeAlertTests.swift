@@ -424,9 +424,5 @@ final class StoppedChangeAlertTests: XCTestCase {
             return false
         }
         XCTAssertTrue(isReady, "Try Again did not make it ready: \(model.stage)")
-
-        model.restoreHeldBack = "ICS3U is being deployed. Try again when that has finished."
-        let other: NSWindow = try await alert(over: shown, "the restore's own alert")
-        XCTAssertTrue(StoppedChangeAlertTests.words(in: other).joined().contains("Could not restore"))
     }
 }

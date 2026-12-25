@@ -614,10 +614,7 @@ struct SidebarView: View {
                 StartOfYearSheet(model: StartOfYearSheetModel(
                     course: request.course,
                     sectionNumber: request.sectionNumber,
-                    workspaceURL: workspaceURL,
-                    restoreWholeCourse: { (item: BackupItem) async in
-                        await workspace.restoreBackup(item)
-                    }
+                    workspaceURL: workspaceURL
                 ))
             }
         }

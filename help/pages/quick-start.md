@@ -57,7 +57,7 @@ An assistant is optional, and nothing on this page uses one. If you want one lat
 {{picture:quick-start-1}}
 alt: Plantoir's window after an empty folder is chosen, with the Set Up This Folder button.
 
-3. Press {{control:workingFolderPickerSetUpThisFolder}}. When the folder is set up, the {{control:newCourseOrClub}} sheet opens by itself.
+3. Press {{control:workingFolderPickerSetUpThisFolder}}. When the folder is set up, the {{control:newCourseOrClub}} {{sheet}} opens by itself.
 
 {{mac}}
 The first time, if this Mac is connected to the internet, a line at the foot of the sidebar says:
@@ -68,24 +68,24 @@ Carry on filling in the sheet while it shows.
 {{/mac}}
 
 {{picture:quick-start-2}}
-alt: The New Course or Club sheet, open by itself once the folder is set up.
+alt: The New Course or Club {{sheet}}, open by itself once the folder is set up.
 
 ## Make a course
 
 1. If you teach in British Columbia, choose it in {{control:newCourseSheetProvince}} first. It starts at {{control:newCourseSheetProvinceOntario}}.
-2. In {{control:newCourseSheetCourseCode}}, type the code or the name of a subject you teach. The field suggests codes as you type. The rest of the sheet stays greyed until a code is in the field.
-3. If the sheet shows {{control:newCourseSheetPrePopulateWithExampleContent}}, leave it turned on. You get working pages written for that subject, so the first website has something in it.
+2. In {{control:newCourseSheetCourseCode}}, type the code or the name of a subject you teach. The field suggests codes as you type. The rest of the {{sheet}} stays greyed until a code is in the field.
+3. If the {{sheet}} shows {{control:newCourseSheetPrePopulateWithExampleContent}}, leave it turned on. You get working pages written for that subject, so the first website has something in it.
 
 {{picture:quick-start-3}}
-alt: The New Course or Club sheet with a code typed, and the switch that fills the new course with example content turned on.
+alt: The New Course or Club {{sheet}} with a code typed, and the switch that fills the new course with example content turned on.
 
-4. Go down the sheet to the {{control:newCourseSheetDeployingPart}} part. Open {{control:deployingPartDeployTo}} and choose {{control:deployToAFolderOnThisMac}}. A window for choosing a folder opens.
-5. Choose the empty folder you made for the finished website. Its location then shows in the sheet. To use a different folder, press {{control:deployingPartChooseFolderButton}}.
+4. Go down the {{sheet}} to the {{control:newCourseSheetDeployingPart}} part. Open {{control:deployingPartDeployTo}} and choose {{control:deployToAFolderOnThisMac}}. A window for choosing a folder opens.
+5. Choose the empty folder you made for the finished website. Its location then shows in the {{sheet}}. To use a different folder, press {{control:deployingPartChooseFolderButton}}.
 
 {{picture:quick-start-4}}
-alt: The Deploying part of the New Course or Club sheet, set to a folder on this {{machine}}, with the folder's location and the Choose… button.
+alt: The Deploying part of the New Course or Club {{sheet}}, set to a folder on this {{machine}}, with the folder's location and the Choose… button.
 
-6. Leave everything else as it is, and press {{control:newCourseSheetCreateCourse}}. The sheet shows its progress while the new pages are made.
+6. Leave everything else as it is, and press {{control:newCourseSheetCreateCourse}}. The {{sheet}} shows its progress while the new pages are made.
 
 {{mac}}
 The first time, this step can take a while. It waits until the work named at the foot of the sidebar has finished.
@@ -107,10 +107,10 @@ The first preview on a {{machine}} takes longer than later ones. [The first prev
 ## Deploy to the folder
 
 1. With Section 1 still selected, press {{control:deployButton}} in the toolbar.
-2. If a sheet titled {{control:laterClassesTitle}} opens, leave every class ticked and press {{control:deployTicked}}. Ready-made pages come with classes that are published and dated through the term. Plantoir asks before it sends the later ones. [Classes dated after the next class, at Deploy](page:later-classes) says what the ticks mean.
+2. If a {{sheet}} titled {{control:laterClassesTitle}} opens, leave every class ticked and press {{control:deployTicked}}. Ready-made pages come with classes that are published and dated through the term. Plantoir asks before it sends the later ones. [Classes dated after the next class, at Deploy](page:later-classes) says what the ticks mean.
 
 {{picture:quick-start-6}}
-alt: The sheet that asks about classes dated later, with every class ticked and the Deploy Ticked button.
+alt: The {{sheet}} that asks about classes dated later, with every class ticked and the Deploy Ticked button.
 
 3. Wait until the window says the deploy is done. The preview is stopped, and the window says that your website was deployed to a folder.
 
@@ -144,5 +144,5 @@ alt: A web browser showing the website from the folder.
 
 - **A note about syncing shows above {{control:workingFolderPickerSetUpThisFolder}}.** The folder you chose is kept in sync by a service such as iCloud Drive, Dropbox or OneDrive. Plantoir works there, and the note says what syncing can mean. Press {{control:workingFolderPickerSetUpThisFolder}} to go on, or choose another folder. See [A working folder in iCloud Drive or Dropbox](page:synced-folder).
 - **{{control:newCourseSheetCreateCourse}} is greyed.** The working folder is still being made ready. Rest the pointer on the button to read the reason, and wait a moment.
-- **Red text shows beside {{control:newCourseSheetCreateCourse}}.** Something in the sheet needs attention, and the text says what.
+- **Red text shows beside {{control:newCourseSheetCreateCourse}}.** Something in the {{sheet}} needs attention, and the text says what.
 - **{{control:deployedFolderOpenInBrowser}} is greyed in the toolbar.** Rest the pointer on it to read the reason. [Open a section's site in your browser](page:open-in-browser) lists the reasons.

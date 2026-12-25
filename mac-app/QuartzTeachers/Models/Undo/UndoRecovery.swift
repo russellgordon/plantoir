@@ -76,6 +76,7 @@ nonisolated enum UndoRecovery {
         writer.recoveredInThisHold = true
         var results: [UndoRecoveryResult] = []
         let now: Date = writer.journal.now()
+        UndoLaterChange.setAsideWhatLaterStepsWrote(writer, resolveRoot: resolveRoot)
         // A folder held by a zip (#899 u7-2), unzipped beside its place by an
         // Undo or a Redo killed before its rename: the unzip folder goes,
         // the place is never touched. Never one a live process
@@ -1112,6 +1113,7 @@ nonisolated enum UndoRecovery {
         writer: UndoJournalWriter,
         places: UndoExternalPlaces = UndoAppPlaces(),
         foldersPutBack: Int = 0,
+        wanting wish: UndoSettleWish = .whatItStoodAt,
         swapRefused: inout Bool,
         leftFor: inout UndoRefusal?
     ) -> UndoRecoveryResult? {
@@ -1191,6 +1193,7 @@ nonisolated enum UndoRecovery {
         var atEnd: Int = 0
         var inTheWay: [String] = []
         var endPaths: Set<String> = []
+        var startPaths: Set<String> = []
         // An `interrupted` line names files inside the working folder: an
         // external op's target is no path, so it is never named there.
         var externalTargets: Set<String> = []
@@ -1209,10 +1212,29 @@ nonisolated enum UndoRecovery {
                 inTheWay.append(file.path)
             } else if file.state == startState {
                 atStart += 1
+                startPaths.insert(file.path)
             } else {
                 atEnd += 1
                 endPaths.insert(file.path)
             }
+        }
+
+        // Finish (#1068): the files still to do get what the step was to
+        // write, and the step is then judged as one that went in whole. A
+        // file another program changed cannot be finished: left in flight.
+        if wish == .everythingMade {
+            guard inTheWay.isEmpty, phase == .begin else {
+                return nil
+            }
+            if let refusal = UndoRecovery.makeTheRest(
+                of: step, stillToDo: startPaths, label: label, root: root, journal: writer.journal, places: places
+            ) {
+                swapRefused = true
+                leftFor = refusal
+                return nil
+            }
+            atEnd += atStart
+            atStart = 0
         }
 
         var outcome: UndoRecoveryResult.Outcome
@@ -1226,7 +1248,7 @@ nonisolated enum UndoRecovery {
         if inTheWay.isEmpty && atEnd == 0 && foldersPutBack == 0 {
             outcome = .nothingTookEffect
             events.append(UndoEventLine(seq: step.seq, event: .failed, phase: phase, reason: "nothingTookEffect"))
-        } else if inTheWay.isEmpty && atStart == 0 {
+        } else if inTheWay.isEmpty && atStart == 0 && wish != .everythingBack {
             outcome = .completed
             let finishing: UndoEventKind
             switch phase {
@@ -1417,7 +1439,7 @@ nonisolated enum UndoRecovery {
             return nil
         }
         if !setAside.isEmpty {
-            events = closingWithFilesSetAside(events, phase: phase, setAside: setAside)
+            events = closingWithFilesSetAside(events, phase: phase, setAside: setAside, because: record.setAsideReason)
         }
         if !UndoRecovery.write(events, step: step, writer) {
             return nil
@@ -1459,14 +1481,52 @@ nonisolated enum UndoRecovery {
         return UndoRecoveryResult(seq: step.seq, phase: phase, outcome: outcome)
     }
 
+    /// Swaps in what `step` was to write to each file in `stillToDo`, from
+    /// what the list kept: nil when every one went in, else what stood in the
+    /// way, every file of this swap put back as far as it could be.
+    private static func makeTheRest(
+        of step: UndoStep,
+        stillToDo: Set<String>,
+        label: String,
+        root: URL,
+        journal: UndoJournal,
+        places: UndoExternalPlaces
+    ) -> UndoRefusal? {
+        var opsToMake: [UndoOp] = []
+        for op in step.ops {
+            if op.knownKind != .recompute && stillToDo.contains(op.placeName) {
+                opsToMake.append(op)
+            }
+        }
+        if opsToMake.isEmpty {
+            return nil
+        }
+        let plan: UndoPlan = UndoCheck.plan(
+            opsToMake, direction: .forward, root: root, journal: journal, places: places, ownSeq: step.seq
+        )
+        guard case .ready(let targets, _, _) = plan else {
+            return .cannotTellNow(path: opsToMake[0].placeName)
+        }
+        switch UndoSwap.swap(targets, label: label + "-recover", places: places, root: root) {
+        case .swapped:
+            return nil
+        case .refused(let refusal), .notPutBack(let refusal, _):
+            return refusal
+        case .stoppedByATest:
+            return .cannotTellNow(path: opsToMake[0].placeName)
+        }
+    }
+
     /// A step with files a restore set aside never goes back on the list,
     /// and never stays where it began: its other files settled (made,
     /// nothing taken effect, or put back), it is closed `interrupted`,
-    /// reason `setAsideByARestore`, naming the files set aside (partly
+    /// reason `setAsideByARestore` (or a later change's), naming the files set aside (partly
     /// applied or unknown, off the list), with no clearing, as a step
     /// wholly set aside is. Any other closing (changed by hand, could not
     /// put back) is kept as it is, its clearing with it.
-    static func closingWithFilesSetAside(_ events: [UndoEventLine], phase: UndoPhase, setAside: [String]) -> [UndoEventLine] {
+    static func closingWithFilesSetAside(
+        _ events: [UndoEventLine], phase: UndoPhase, setAside: [String], because: String
+    ) -> [UndoEventLine] {
         var result: [UndoEventLine] = []
         for event in events {
             let settles: Bool = event.event == UndoEventKind.applied.rawValue
@@ -1476,7 +1536,7 @@ nonisolated enum UndoRecovery {
                 || event.event == UndoEventKind.rolledBack.rawValue
             if settles {
                 result.append(UndoEventLine(
-                    seq: event.seq, event: .interrupted, phase: phase, reason: UndoRestoreSetAside.reason, paths: setAside
+                    seq: event.seq, event: .interrupted, phase: phase, reason: because, paths: setAside
                 ))
             } else {
                 result.append(event)
@@ -1516,6 +1576,19 @@ nonisolated enum UndoRecovery {
             return nil
         }
     }
+}
+
+/// Which way a settle takes a step that stopped part way.
+nonisolated enum UndoSettleWish: Equatable, Sendable {
+
+    /// Recovery's own rule: made when every file went in, else put back.
+    case whatItStoodAt
+
+    /// Put Everything Back (#1068): back, even when every file went in.
+    case everythingBack
+
+    /// Finish (#1068): the files still to do are made, and the step with them.
+    case everythingMade
 }
 
 /// What recovery did with one step.

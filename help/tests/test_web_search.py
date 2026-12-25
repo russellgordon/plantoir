@@ -17,7 +17,7 @@ import time  # noqa: E402
 import unittest  # noqa: E402
 import urllib.request  # noqa: E402
 
-from helpers import BUILD_HELP, HELP_DIR, Fixture, run_page_search, write_webp  # noqa: E402
+from helpers import BUILD_HELP, HELP_DIR, Fixture, fill_every_windows_word, run_page_search, write_webp  # noqa: E402
 
 NODE = shutil.which("node")
 
@@ -316,6 +316,14 @@ class WebTests(unittest.TestCase):
         self.fixture.replace("help/scenes.json", '"awaiting_capture": true', '"awaiting_capture": false')
         write_webp(self.fixture.help_dir / "pictures" / "first-steps-1-light.webp", 800, 600)
         write_webp(self.fixture.help_dir / "pictures" / "first-steps-1-dark.webp", 800, 600)
+        # The web copy holds the PC pages too (#840), so what Windows' form
+        # still owes stops it going live as well.
+        code, output = self.fixture.run("--release-web", str(self.web))
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("the PC pages: {{menu:new-course}} has no Windows path yet", output)
+        self.assertFalse(self.web.exists())
+        fill_every_windows_word(self.fixture)
+        self.fixture.page("second-look", "Words.\n")
         code, output = self.fixture.run("--release-web", str(self.web))
         self.assertEqual(code, 0, output)
         self.assertIn('width="400" height="300"', self.read("first-steps.html"))

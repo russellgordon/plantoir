@@ -134,6 +134,28 @@
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
    }
   },
+  "pageGroupOtherMeetings": {
+   "label": "Other meetings",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift"
+   },
+   "windows": {
+    "label": "Other meetings",
+    "say": "assist-wording#wording.menuPageGroupOtherClassesForAMeeting",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.ClubForms.cs"
+   }
+  },
+  "pageGroupAllMeetings": {
+   "label": "All meetings",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift"
+   },
+   "windows": {
+    "label": "All meetings",
+    "say": "assist-wording#wording.menuPageGroupAllClassesForAMeeting",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.ClubForms.cs"
+   }
+  },
   "findAPage": {
    "label": "Find a page",
    "mac": {
@@ -4207,24 +4229,31 @@
     "file": "windows-app/Plantoir.Core/Undo/UndoNewWebsiteAfterRollOver.cs"
    }
   },
-  "startOfYearRestoreCourse": {
-   "label": "Restore Course",
+  "changeLeftPartWayPutBack": {
+   "label": "Put Everything Back",
    "mac": {
-    "wording": "StartOfYearWording.restoreCourseButton"
+    "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.putEverythingBackButton"
    },
    "windows": {
-    "label": "Restore Course",
-    "file": "windows-app/Plantoir.Core/Assist/StartOfYear.cs"
+    "none": "Not on Windows yet: the Windows half of #1068 B2c names its file here."
    }
   },
-  "startOfYearLeaveAsItIs": {
-   "label": "Leave As It Is",
+  "changeLeftPartWayFinish": {
+   "label": "Finish",
    "mac": {
-    "wording": "StartOfYearWording.leaveAsItIsButton"
+    "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.finishButton"
    },
    "windows": {
-    "label": "Leave As It Is",
-    "file": "windows-app/Plantoir.Core/Assist/StartOfYear.cs"
+    "none": "Not on Windows yet: the Windows half of #1068 B2c names its file here."
+   }
+  },
+  "changeLeftPartWayNotNow": {
+   "label": "Not Now",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.notNowButton"
+   },
+   "windows": {
+    "none": "Not on Windows yet: the Windows half of #1068 B2c names its file here."
    }
   },
   "specialFoldersDone": {

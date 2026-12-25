@@ -46,7 +46,7 @@ On Cloudflare Pages, a section can get a second website in the same calendar yea
 
 ## The surname question
 
-The first time a new website is being named, a sheet titled {{control:teacherSurnameSheetTitle}} opens.
+The first time a new website is being named, a {{sheet}} titled {{control:teacherSurnameSheetTitle}} opens.
 
 1. Type your surname in the {{control:teacherSurnameSheetSurnameField}} field, using letters only.
 2. Press {{control:credentialSheetContinueButton}}. The deploy carries on.
@@ -55,19 +55,19 @@ Plantoir asks once for a working folder, and keeps the answer on this computer. 
 
 ## Netlify asks you to confirm the name
 
-At a section's first deploy to Netlify, a sheet titled {{control:websiteAddressSheetTitle}} opens.
+At a section's first deploy to Netlify, a {{sheet}} titled {{control:websiteAddressSheetTitle}} opens.
 
 1. Read the name in the {{control:websiteAddressSheetAddressField}} field. Plantoir has filled it in from the four parts above.
-2. Keep it, or type another. You may put your school's abbreviation in front. The sheet gives the rule:
+2. Keep it, or type another. You may put your school's abbreviation in front. The {{sheet}} gives the rule:
    {{say:app-rules#credentialRequests.requests[5].steps[2] ~ Use only lowercase letters, numbers}}
 3. Press {{control:credentialSheetContinueButton}}.
 
 {{picture:site-address-1}}
-alt: The Choose a Website Address sheet at a first deploy to Netlify, with the suggested name in the Website address field.
+alt: The Choose a Website Address {{sheet}} at a first deploy to Netlify, with the suggested name in the Website address field.
 
 ## If Netlify says the name is taken
 
-Names on Netlify are shared by everyone who uses it, anywhere in the world. If another site has the name, a sheet titled {{control:websiteAddressTakenSheetTitle}} opens, with a number already added to the end of the name, such as `-01`.
+Names on Netlify are shared by everyone who uses it, anywhere in the world. If another site has the name, a {{sheet}} titled {{control:websiteAddressTakenSheetTitle}} opens, with a number already added to the end of the name, such as `-01`.
 
 1. Keep the name with its number, or add your school's initials to make it different.
 2. Press {{control:credentialSheetContinueButton}}.
