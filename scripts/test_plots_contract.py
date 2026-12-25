@@ -225,9 +225,12 @@ class PlotContractTests(unittest.TestCase):
     def test_a_screen_reader_is_given_every_description(self):
         for case in rules("description", "cases"):
             with self.subTest(case=case["name"]):
-                worked = plots.work_out(case["body"], "Lesson.md", "/nowhere")
-                axes = plot_drawing.axes(worked) if plot_words.needs_the_axes(worked) else None
-                self.assertEqual(plot_words.description(worked, axes), case["says"])
+                self.met(case, lambda case=case: self.described(case))
+
+    def described(self, case):
+        worked = plots.work_out(case["body"], "Lesson.md", "/nowhere")
+        axes = plot_drawing.axes(worked) if plot_words.needs_the_axes(worked) else None
+        self.assertEqual(plot_words.description(worked, axes), case["says"])
 
     def test_nothing_of_the_data_line_is_on_paper(self):
         """The mark `dataOnPaper`, as the style says it. That a handout with an
@@ -439,6 +442,9 @@ class PlotContractTests(unittest.TestCase):
     def from_columns(self, case, folder):
         result = plots.work_out(case["body"], "Lesson.md", folder)
         self.assertEqual(result.get("problem"), case["problem"])
+        if "namesColumn" in case:
+            # The fact `column` of errors.saying, not the advice after the dash.
+            self.assertIn(f" {case['namesColumn']} ", plot_words.sentence(result, case["body"]))
         if case["problem"] is None:
             self.assertEqual(result["table"], case["table"])
             self.same(result["drawn"], case.get("drawn", {}))
