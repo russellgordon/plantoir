@@ -136,9 +136,7 @@ Under the sentence, Plantoir says what it can do:
 
 {{say:shared-rules#undo.savesOfSeveralPages.whenPuttingBackFails.wording.canPutBackOrFinish}}
 
-{{mac}}
 A table lists each page, and says beside it whether the page is published or hidden now.
-{{/mac}}
 
 The {{sheet}} also gives the likely cause:
 
