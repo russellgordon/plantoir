@@ -196,7 +196,7 @@ public sealed class PagesThatAreNotUtf8Tests : IDisposable
     {
         InAnOldEncoding(ClassPath("Unit 1, Day 2"));
 
-        MenuPages listed = Open().PagesToTick("ICS3U", 1, publishing: false);
+        AssistWorkspace.MenuPages listed = Open().PagesToTick("ICS3U", 1, publishing: false);
 
         Assert.DoesNotContain(listed.Offered, page => page.Title == "Unit 1, Day 2");
         Assert.Contains(listed.Offered, page => page.Title == "Unit 1, Day 1");
