@@ -299,13 +299,13 @@ public static class CourseRestorer
     /// </summary>
     /// <returns>The folders archives leave out that were in the section it replaced, and where they are kept.</returns>
     internal static async Task<LeftOutFoldersKept> RestoreOverTheSectionThere(ArchivedItem item, int section, Course course, string coursesDirectory,
-        UndoForThisProcess? undo, bool theArchiveOffThisThread)
+        UndoForThisProcess? undo, bool theArchiveOffThisThread, SectionSwapHooks? hooks = null)
     {
+        hooks ??= SectionSwapHooks.Real;
         string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
         string code = course.Code;
         string courseDir = Path.Combine(coursesDirectory, code);
         string archiveName = Path.GetFileName(item.FilePath);
-        SectionSwapHooks hooks = SectionSwapHooks.Real;
         using var holding = CourseActivity.BeginRestore(workingFolder, code);
         using var lease = Assist.WorkLease.Take(workingFolder, code, Assist.WorkLease.Building);
         RefuseIfAnyApplies(workingFolder, code, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, archiveName);
@@ -326,7 +326,7 @@ public static class CourseRestorer
             staging.Record = record;
             PutInTheCoursesForm(code, courseDir, Path.Combine(payload, folderName), section);
             UndoRestoreSectionStep step = UndoRestoreSectionStep.FromArchived(workingFolder, code, section, item.FilePath, undo);
-            try { record.JournalStep = step.Begin(courseDir, payload, Array.Empty<PlannedPage>(), scratch: staging.Folder); }
+            try { record.JournalStep = step.Begin(courseDir, payload, Array.Empty<PlannedPage>(), scratch: staging.Folder); hooks.Reached(SwapPoint.StepBegun); }
             catch (UndoStepAnotherChangeException another)
             {
                 ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
@@ -551,14 +551,28 @@ public static class CourseRestorer
                 ["inZip"] = itsNameInItsOwnZip,
             };
         }
+        // Once the step is asked for, only its own refusal says the list does not hold it. After any other error the
+        // zip stays: a step finished later is undone and made again from it, and the list deletes it with the step.
+        bool theListMayHoldTheStep = false;
         try { MakeTheStep(); }
         catch
         {
-            if (zipOfItsOwn is not null)
+            if (zipOfItsOwn is not null && !theListMayHoldTheStep)
             {
                 try { File.Delete(zipOfItsOwn); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             }
             throw;
+        }
+
+        void Make(UndoActionStep step)
+        {
+            theListMayHoldTheStep = true;
+            try { step.Make(); }
+            catch (Exception error) when (error is UndoStepRefusedException or UndoStepNotMadeException or UndoStepAnotherChangeException)
+            {
+                theListMayHoldTheStep = false;
+                throw;
+            }
         }
 
         void MakeTheStep()
@@ -572,7 +586,7 @@ public static class CourseRestorer
             CourseArchiver.DiscardBuilds(courses, landsAs);
             if (section is not null)
             {
-                step.Make();
+                Make(step);
                 return;
             }
             // A whole course comes back to its school year, and Archived's
@@ -582,7 +596,7 @@ public static class CourseRestorer
             {
                 shelfWillChange = ReferenceShelfStore.PlanArrival(step, shelf, landsAs, madeGroupId: null, courses,
                     restoredFromArchive: Path.GetFileName(item.FilePath));
-                step.Make();
+                Make(step);
             }
             if (shelfWillChange) ReferenceShelfStore.SayItChanged(courses);
             return;
@@ -600,7 +614,7 @@ public static class CourseRestorer
             planned = config.PlanWrite(course.ConfigFilePath, step);
             // The restored section's notes can be OLDER than a built site left standing outside the working folder.
             CourseArchiver.DiscardBuilds(Path.Combine(workingFolder, "courses"), item.CourseCode, number);
-            step.Make();
+            Make(step);
         }
         catch
         {

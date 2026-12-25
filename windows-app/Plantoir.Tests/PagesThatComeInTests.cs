@@ -172,6 +172,9 @@ public sealed class PagesThatComeInTests : IDisposable
             case "assistant":
                 CourseRestorer.RestoreSectionSayingWhatWasKept(Section, backup!, Courses, theList, hooks, asOneStep: true, undo: list);
                 break;
+            case "archivedSectionPutBackOverTheOneThere" when hooks is not null:
+                CourseRestorer.RestoreOverTheSectionThere(archive!, Section, TheCourse(), Courses, list, theArchiveOffThisThread: false, hooks).GetAwaiter().GetResult();
+                break;
             case "archivedSectionPutBack":
             case "archivedSectionPutBackOverTheOneThere":
                 CourseRestorer.Restore(archive!, Courses, [TheCourse()], list);
@@ -309,16 +312,23 @@ public sealed class PagesThatComeInTests : IDisposable
     }
 
     /// <summary>A restore that cannot make its step leaves no zip of what would have come in.</summary>
-    [Fact]
-    public void ARestoreThatIsRefusedLeavesNoZipHeld()
+    [Theory]
+    [InlineData("menu")]
+    [InlineData("assistant")]
+    [InlineData("archivedSectionPutBackOverTheOneThere")]
+    [InlineData("archivedSectionPutBack")]
+    public void ARestoreThatIsRefusedLeavesNoZipHeld(string door)
     {
         NewFolder("Refused");
-        BackupItem backup = ABackup("folded", ["All Classes"], new Dictionary<string, byte[]> { ["section2/Labs/Lab Stations.md"] = Bytes(Listed) });
-        WriteTheCourse("folded", ["All Classes"], withTheSection: true);
+        var pages = new Dictionary<string, byte[]> { ["section2/Labs/Lab Stations.md"] = Bytes(Listed) };
+        bool isArchived = door.StartsWith("archived", StringComparison.Ordinal);
+        BackupItem? backup = isArchived ? null : ABackup("folded", ["All Classes"], pages);
+        ArchivedItem? archive = isArchived ? AnArchive(["All Classes"], pages) : null;
+        WriteTheCourse("folded", ["All Classes"], withTheSection: door != "archivedSectionPutBack");
         SortedDictionary<string, string> before = Files(Course);
         Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
         File.WriteAllText(ListFolder, "a file where the list's folder goes");
-        Assert.ThrowsAny<Exception>(() => ComeInBy("menu", backup, null, List()));
+        Assert.Throws<UndoStepRefusedException>(() => ComeInBy(door, backup, archive, List()));
         Assert.Equal(before, Files(Course));
         Assert.Empty(HeldZips());
     }
@@ -327,17 +337,58 @@ public sealed class PagesThatComeInTests : IDisposable
     [Theory]
     [InlineData("menu")]
     [InlineData("assistant")]
+    [InlineData("archivedSectionPutBackOverTheOneThere")]
     public void AKillAtEveryMomentIsAllOrNone(string door)
     {
         NewFolder("Killed");
-        BackupItem backup = ABackup("folded", ["All Classes"], new Dictionary<string, byte[]>
+        var pages = new Dictionary<string, byte[]>
         {
             ["section2/Labs/Lab Stations.md"] = Bytes(Listed), ["section2/index.md"] = Bytes("Words.\n"), ["section2/A.md"] = Bytes(Listed),
             ["section2/B.md"] = Bytes("B.\n"), ["section2/C.md"] = Bytes("C.\n"), ["section2/D.md"] = Bytes("D.\n"), ["section2/E.md"] = Bytes("E.\n"),
-        });
+        };
+        bool isArchived = door == "archivedSectionPutBackOverTheOneThere";
+        BackupItem? backup = isArchived ? null : ABackup("folded", ["All Classes"], pages);
+        ArchivedItem? archive = isArchived ? AnArchive(["All Classes"], pages) : null;
         WriteTheCourse("folded", ["All Classes"], withTheSection: true);
         SectionRestoreStepKills.AKillAtEveryMomentIsAllOrNone(_root, _folder, ListFolder, plannedPages: 0,
-            hooks => ComeInBy(door, backup, null, List(), hooks), () => new Dictionary<string, string>(Files(Course)), HeldPlace);
+            hooks => ComeInBy(door, backup, archive, List(), hooks), () => new Dictionary<string, string>(Files(Course)), HeldPlace);
+    }
+
+    /// <summary>
+    /// The same of an archived section put back in its empty place. Stopped
+    /// with every part made, the step is finished later: its Undo and Redo then
+    /// need the zip it is held by, which the stopped restore must have left.
+    /// </summary>
+    [Theory]
+    [InlineData("afterBegin", false)]
+    [InlineData("beforeApplied", true)]
+    public void AnArchivedSectionStoppedMidStepIsAllOrNone(string point, bool isRestored)
+    {
+        NewFolder("Stopped");
+        ArchivedItem archive = AnArchive(["All Classes"], new Dictionary<string, byte[]> { ["section2/Labs/Lab Stations.md"] = Bytes(Listed) });
+        WriteTheCourse("folded", ["All Classes"], withTheSection: false);
+        SortedDictionary<string, string> before = Files(Course);
+        UndoForThisProcess list = List();
+        var stopping = new UndoDoor(list.Journal, list.Maintainers, seams: new UndoSeams { StopsHere = (at, _) => at == point }, trail: list.Trail);
+
+        Assert.Throws<UndoStepStoppedByATestException>(() => CourseRestorer.Restore(archive, Courses, [TheCourse()], list, stopping));
+        new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(list.Journal.Read().Folded.Highest);
+        list.Journal.WithLock(writer => list.Journal.Prune(writer));
+
+        Assert.Equal(!isRestored, File.Exists(archive.FilePath));
+        Assert.Equal(isRestored ? 2 : 0, HeldZips().Count);
+        if (!isRestored)
+        {
+            AssertSameCourse(before, "stopped at the begin");
+            return;
+        }
+        SortedDictionary<string, string> after = Files(Course);
+        Assert.Equal(Folded, File.ReadAllText(InFolder(Course, "section2/Labs/Lab Stations.md")));
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        AssertSameCourse(before, "undone");
+        Assert.True(File.Exists(archive.FilePath), "Undo did not put the archive back in Archived");
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        AssertSameCourse(after, "redone");
     }
 
     // ---- Tests: a copied page --------------------------------------------------------------
