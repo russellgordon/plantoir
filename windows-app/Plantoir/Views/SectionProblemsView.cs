@@ -66,7 +66,7 @@ internal sealed class SectionProblemsView : UserControl
     }
 
     // Column widths: the tick, Kind, Page, Problem (the rest), First found, Last found.
-    private const double TickWidth = 64, KindWidth = 150, PageWidth = 180, DateWidth = 150;
+    private const double TickWidth = 64, KindWidth = 170, PageWidth = 180, DateWidth = 150;
 
     private Course _course;
     private readonly int _sectionNumber;
