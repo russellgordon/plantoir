@@ -142,7 +142,7 @@ internal sealed class UndoSeams
     /// <summary>Told the two full paths of each rename the swap makes: an error number is that rename's answer and nothing is moved, null lets it go ahead (the mac's exclusiveRenameFails; a full disk, #595).</summary>
     internal Func<string, string, int?>? RenameAnswers { get; init; }
 
-    /// <summary>Called as the folder a move goes into is about to be made: a test throws there what a full disk would (#1068, ruling 222.1).</summary>
+    /// <summary>Called as the folder something is moved into is about to be made (a move, a finished folder taken in, a file back from the Recycle Bin): a test throws there what a full disk would (#1068, ruling 222.1).</summary>
     internal Action? AsTheFolderOfAMoveIsMade { get; init; }
 
     /// <summary>The POSIX-semantics rename answers "not supported" (87), as on a network share, so every swap takes the fallback (M5).</summary>
@@ -587,11 +587,15 @@ internal static class UndoSwap
             if (target.Change is UndoSwapChange.TakeInTree)
             {
                 // Nothing staged: the folder is already made. Its parent only (W-U4c-1).
-                try { MakeTheFolderOf(target.FullPath, foldersMade); }
+                try
+                {
+                    seams?.AsTheFolderOfAMoveIsMade?.Invoke();
+                    MakeTheFolderOf(target.FullPath, foldersMade);
+                }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
                     Tidy();
-                    return new UndoSwapResult.Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath));
+                    return new UndoSwapResult.Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { DiskIsFull = Models.RestoreSwap.SaysTheDiskIsFull(error) });
                 }
                 continue;
             }
@@ -892,10 +896,14 @@ internal static class UndoSwap
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 if (trashed.Backward)
                 {
-                    try { MakeTheFolderOf(target.FullPath, foldersMade); }
+                    try
+                    {
+                        seams?.AsTheFolderOfAMoveIsMade?.Invoke();
+                        MakeTheFolderOf(target.FullPath, foldersMade);
+                    }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
-                        return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
+                        return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { DiskIsFull = Models.RestoreSwap.SaysTheDiskIsFull(error) };
                     }
                 }
                 int renamed = RenameWithRetries(trashed.FromFull, target.FullPath, replace: false, seams);
