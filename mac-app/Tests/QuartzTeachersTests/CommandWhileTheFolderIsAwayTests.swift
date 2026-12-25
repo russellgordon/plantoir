@@ -267,6 +267,23 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
         XCTAssertGreaterThan(asked, 20)
     }
 
+    /// Back Up Now goes on, and fails with its own message; it does not make
+    /// the folder anew, which would look like a folder that is there.
+    func testBackUpNowDoesNotMakeTheFolderAnew() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        _ = try moveAway(made.root)
+        do {
+            _ = try await CourseArchiver.backUpCourse(
+                made.course, coursesDirectoryURL: made.root.appendingPathComponent("courses"), for: .teacherPressedBackUp
+            )
+            XCTFail("a copy of nothing was saved")
+        } catch {
+            XCTAssertTrue(CourseArchiver.isAPlainBackUpFailure(error), "\(error)")
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: made.root.path), "the folder was made anew")
+        XCTAssertEqual(FolderThatIsAway.look(atPath: made.root.path)?.reason, .gone)
+    }
+
     // MARK: - The section's functions
 
     /// A plan and a write asked of a folder that is not there answer that it
@@ -344,6 +361,30 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
         }
     }
 
+    /// The folder goes while Go's copy is being saved: said the same way, and
+    /// nothing is written where the folder was.
+    func testGetReadyWhenTheFolderGoesDuringTheCopy() async throws {
+        let year: [String: Any] = try XCTUnwrap((StartOfYearTests.rules("startOfYear")["cases"] as? [[String: Any]])?.first)
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp)
+        _ = try StartOfYearTests.layOut(try XCTUnwrap(year["pages"] as? [[String: Any]]), in: made.course)
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            backUp: { (_: Course, folder: URL, _: BackupOccasion) in
+                _ = try self.moveAway(made.root)
+                return folder.appendingPathComponent("a copy.zip")
+            },
+            scheduledDeploy: { (_: Course, _: Int, _: URL) in return nil }
+        )
+        model.load()
+        await model.goAhead()
+        saysTheFolderIsAway(model.stoppedChange, made.root, "during the copy")
+        guard case .folderAway(.some) = model.stage else {
+            XCTFail("the plan was lost: \(model.stage)")
+            return
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: made.root.path), "the folder was made anew")
+    }
+
     /// Publish in Pages Hidden from Students keeps the ticks, and Try Again
     /// publishes them.
     func testTheHiddenPagesKeepTheirTicks() async throws {
@@ -362,6 +403,7 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
         saysTheFolderIsAway(model.stoppedChange, made.root, "the checklist")
         XCTAssertEqual(model.stage, .choosing)
         XCTAssertEqual(model.ticked, ["Concepts/Glossary"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: made.root.path), "the folder was made anew")
         try putBack()
         await model.publish()
         XCTAssertNil(model.stoppedChange)

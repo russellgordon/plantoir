@@ -36,6 +36,7 @@ Read from the source, not run one by one.
 - Try Again keeps the command. It goes on once the message has left the window, since most commands refuse while a sheet is up, and once the greying has seen the drive.
 - A command that began with the folder there asks again before it says anything from an empty reading: the page lists, the class dates, a plan, a write that changed nothing, Get Ready and the hidden pages. The message is then over the open sheet, and Try Again keeps what was chosen.
 - Deploy: when the unticked classes could not be hidden because the folder went, an empty folder read as "none is still visible" and the deploy went ahead. It stops now.
+- A backup asked for in a folder that had gone made an empty folder where it was, so the next command found one there and spoke of the course again. It fails first now, with the same message (`CourseArchiver.backingUp`). Windows must be checked for the same.
 - One alert, `StoppedChangeAlert`, which every one of those sheets had; the window has it too. It has a third form, OK alone.
 - An assistant's own answers are not changed: only the menu's functions (`SectionVerbs`) carry it.
 
@@ -54,6 +55,7 @@ Read from the source, not run one by one.
 
 - A folder in the Trash says "It can’t be found."; there is no drawing for it. One that Plantoir is not allowed to read goes on as today.
 - The home folder itself on a drive.
+- Another empty folder of the same name put where the working folder was: it opens, so it is not away.
 - A dialog of another kind already open when the folder goes (New Course, Copy a Page, Schedule Deploy and the like) keeps its own failure at its last button.
 - The hidden pages' line can go by itself when the window comes to the front after the folder was moved.
 - The Planning tab's unit list, Back and Forward: with the owner already.

@@ -372,11 +372,23 @@ final class LinksChecklistSheetModel: Identifiable {
             copyOfTheStoppedPress = nil
         }
         stoppedChange = nil
+        // Before the copy, which would make the folder anew where it was.
+        if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
+            say(away)
+            return
+        }
         stage = .savingACopy
         let press: Task<Void, Never>? = publishWait.start { () async -> Void in
             await self.publishTheTicked()
         }
         await press?.value
+    }
+
+    /// The working folder is away (#1068, ruling 225.5): the list stays, with
+    /// its ticks, for Try Again.
+    private func say(_ away: FolderThatIsAway) {
+        stage = .choosing
+        stoppedChange = StoppedChange.theFolderIsAway(away)
     }
 
     /// Publish's work: the copy, then the pages, then the stage it came to.
@@ -399,8 +411,7 @@ final class LinksChecklistSheetModel: Identifiable {
             stage = .done(outcome)
         case .refused(let sentence):
             if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
-                stage = .choosing
-                stoppedChange = StoppedChange.theFolderIsAway(away)
+                say(away)
                 return
             }
             stage = .problem(sentence)

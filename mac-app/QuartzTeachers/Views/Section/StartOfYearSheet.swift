@@ -137,8 +137,7 @@ final class StartOfYearSheetModel {
         case .failure(let problem):
             if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
                 // A section with no pages, read from a folder that has gone.
-                stage = .folderAway(nil)
-                stoppedChange = StoppedChange.theFolderIsAway(away)
+                say(away, over: nil)
                 return
             }
             stage = .problem(problem.sentence)
@@ -174,6 +173,13 @@ final class StartOfYearSheetModel {
         }
     }
 
+    /// The working folder is away (#1068, ruling 225.5), over the plan if one
+    /// was read.
+    private func say(_ away: FolderThatIsAway, over plan: StartOfYearPlan?) {
+        stage = .folderAway(plan)
+        stoppedChange = StoppedChange.theFolderIsAway(away)
+    }
+
     private func carryOut(_ plan: StartOfYearPlan) async {
         stoppedChange = nil
         stage = .working
@@ -194,8 +200,7 @@ final class StartOfYearSheetModel {
             stage = .ready(fresh)
         case .refused(let sentence):
             if let away = FolderThatIsAway.look(atPath: workspaceURL.path) {
-                stage = .folderAway(plan)
-                stoppedChange = StoppedChange.theFolderIsAway(away)
+                say(away, over: plan)
                 return
             }
             stage = .problem(sentence)
@@ -409,7 +414,6 @@ struct StartOfYearSheet: View {
     var content: some View {
         switch model.stage {
         case .reading, .working, .settled, .folderAway(nil):
-            // With no plan yet, the alert over it says the folder is away.
             ProgressView()
                 .accessibilityLabel(Text(StartOfYearWording.wheel))
                 .frame(maxWidth: .infinity)
