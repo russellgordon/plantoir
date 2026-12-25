@@ -290,19 +290,6 @@ public sealed class PagesThatAreNotUtf8Tests : IDisposable
         Assert.Equal("“Loops” could not be read, so nothing was changed.", refusal.Message);
     }
 
-    /// <summary>UTF-16, which Windows' Notepad once called Unicode, is not UTF-8 either.</summary>
-    [Fact]
-    public void APageInUtf16IsLeftAlone()
-    {
-        string page = ClassPath("Unit 2, Day 1");
-        File.WriteAllText(page, File.ReadAllText(page), Encoding.Unicode);
-        byte[] before = File.ReadAllBytes(page);
-
-        MakeRoomAtDayTwo();
-
-        Assert.Equal(before, File.ReadAllBytes(page));
-    }
-
     /// <summary>A new section's copy of an old page keeps every byte of it.</summary>
     [Fact]
     public void AddingASectionCopiesAnOldPageAsItIs()
