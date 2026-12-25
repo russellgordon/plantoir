@@ -1933,6 +1933,9 @@ enum AssistToolRefusal: LocalizedError, Equatable {
     /// page by name (#209). Its own case so a test can pin it by name: it is
     /// never on the website, and "no page is called that" would be untrue.
     case howITeachIsNeverPublished(String)
+    /// Asked to point a class page at expectations: they go on the activities
+    /// it links to (#1070, ruling 145).
+    case connectionsGoOnActivities
 
     var errorDescription: String? {
         switch self {
@@ -2020,6 +2023,8 @@ enum AssistToolRefusal: LocalizedError, Equatable {
                  + "Name the one you mean."
         case .howITeachIsNeverPublished(let code):
             return AssistWording.howITeachIsNeverPublished(course: code)
+        case .connectionsGoOnActivities:
+            return AssistWording.curriculumConnectionsGoOnActivities
         case .keptForReference(let code):
             // The FROZEN sentence, not the deploy one: this refusal covers
             // every write, and "it is never deployed" answers a question

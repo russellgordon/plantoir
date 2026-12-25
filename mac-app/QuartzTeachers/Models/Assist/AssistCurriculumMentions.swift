@@ -42,8 +42,11 @@ struct AssistCurriculumMentionsPlan {
     /// Codes that match no expectation in this course.
     let unknown: [String]
 
-    /// Whether the page already has a curriculum block to add to.
+    /// Whether the page already has a Curriculum connection to add to.
     let hasBlockAlready: Bool
+
+    /// The form the course's connections have, for a page with none.
+    let courseForm: CurriculumConnectionForm
 
     /// Said of a page that has a connection to add to.
     static let theyJoinTheConnection: String = "They join the curriculum block already on the page."
@@ -143,25 +146,15 @@ struct AssistCurriculumMentionsPlan {
 
 /// Finding a course's curriculum expectations, and pointing a page at them.
 ///
-/// The transclusions go INSIDE the `%%curriculum-start%%` markers the payloads
-/// use, and the markers are the whole point: a course installed without
-/// curriculum has that block stripped at build time, so a transclusion outside
-/// them would leave a dangling reference on a teacher's live site rather than
-/// disappearing quietly.
+/// The transclusions join the Curriculum connection the page has, in its own
+/// form (#1070). A page with none gets one in the course's form, INSIDE the
+/// `%%curriculum-start%%` markers the payloads use, and the markers are the
+/// whole point: a course installed without curriculum has that block stripped
+/// at build time, so a transclusion outside them would leave a dangling
+/// reference on a teacher's live site rather than disappearing quietly.
 enum AssistCurriculumMentions {
 
-    // MARK: - The markers, and what goes between them
-
-    static let startMarker: String = "%%curriculum-start%%"
-    static let endMarker: String = "%%curriculum-end%%"
-
-    /// The heading every payload puts inside the block.
-    static let heading: String = "## Curriculum connection"
-
-    /// The heading that closes a class page. A curriculum note belongs with the
-    /// lesson rather than after the homework, so a new block goes in front of
-    /// it when there is one.
-    private static let thingsToDoHeading: String = "## Things to do"
+    // MARK: - What is said
 
     /// Said after adding, of a connection made with its markers.
     static let wrappedInTheMarkers: String =
@@ -335,7 +328,8 @@ enum AssistCurriculumMentions {
         pageText: String,
         expectations: [AssistCurriculumExpectation],
         courseCode: String,
-        sectionNumber: Int
+        sectionNumber: Int,
+        courseForm: CurriculumConnectionForm
     ) -> AssistCurriculumMentionsPlan {
         var known: [String: AssistCurriculumExpectation] = [:]
         for expectation in expectations {
@@ -374,7 +368,8 @@ enum AssistCurriculumMentions {
             adding: adding,
             alreadyThere: alreadyThere,
             unknown: unknown,
-            hasBlockAlready: pageText.range(of: startMarker, options: .caseInsensitive) != nil
+            hasBlockAlready: CurriculumConnectionPage(pageText).hasAConnection,
+            courseForm: courseForm
         )
     }
 
@@ -387,32 +382,11 @@ enum AssistCurriculumMentions {
         by maker: UndoStepMaker = UndoStepMaker.sheet("addCurriculumMentions")
     ) async throws -> AssistChange {
         let before: String = try String(contentsOf: plan.fileURL, encoding: .utf8)
-        let lineEnd: String = before.contains("\r\n") ? "\r\n" : "\n"
-
-        var transclusions: [String] = []
+        var codes: [String] = []
         for expectation in plan.adding {
-            transclusions.append("![[\(expectation.code)]]")
+            codes.append(expectation.code)
         }
-        // A blank line between them, which is the shape every payload uses.
-        let added: String = transclusions.joined(separator: lineEnd + lineEnd)
-
-        let after: String
-        if let end = before.range(of: endMarker, options: .caseInsensitive) {
-            // Inside the block that is already there, keeping what it holds.
-            let head: String = String(before[before.startIndex..<end.lowerBound])
-            let tail: String = String(before[end.lowerBound...])
-            after = trimmedAtEnd(head) + lineEnd + lineEnd + added + lineEnd + tail
-        } else {
-            let block: String = startMarker + lineEnd + heading + lineEnd + lineEnd
-                              + added + lineEnd + endMarker + lineEnd
-            if let thingsToDo = before.range(of: thingsToDoHeading, options: .caseInsensitive) {
-                let head: String = String(before[before.startIndex..<thingsToDo.lowerBound])
-                let tail: String = String(before[thingsToDo.lowerBound...])
-                after = head + block + lineEnd + tail
-            } else {
-                after = trimmedAtEnd(before) + lineEnd + lineEnd + block
-            }
-        }
+        let after: String = CurriculumConnectionPage(before).adding(codes, inACourseOf: plan.courseForm)
 
         // One step through the door (#899, U3).
         let step: JournaledStep = JournaledStep(
@@ -441,13 +415,5 @@ enum AssistCurriculumMentions {
             codes.append(expectation.code)
         }
         return codes.joined(separator: ", ")
-    }
-
-    private static func trimmedAtEnd(_ text: String) -> String {
-        var trimmed: String = text
-        while let last = trimmed.last, last.isWhitespace {
-            trimmed.removeLast()
-        }
-        return trimmed
     }
 }

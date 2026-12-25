@@ -7609,7 +7609,16 @@ final class AssistToolRunner {
         guard let page = graph.page(titled: title) else {
             return .failure(.noSuchPage(title, located.course.code, located.sectionNumber))
         }
-        guard let pageText = try? String(contentsOf: page.fileURL, encoding: .utf8) else {
+        // On its place inside the course, never the whole path: a working
+        // folder may itself be called All Classes.
+        if let place = UndoFolderPlaces.relativePath(of: page.fileURL, under: located.course.directoryURL),
+           ClassFolder.isClassPage(relativePath: place, classFolders: ClassFolder.names(for: located.course)) {
+            return .failure(.connectionsGoOnActivities)
+        }
+        let pageText: String
+        do {
+            pageText = try String(contentsOf: page.fileURL, encoding: .utf8)
+        } catch {
             return .failure(.unreadablePage(page.displayTitle))
         }
 
@@ -7622,7 +7631,8 @@ final class AssistToolRunner {
                 workspaceURL: workspace.workspaceURL
             ),
             courseCode: located.course.code,
-            sectionNumber: located.sectionNumber
+            sectionNumber: located.sectionNumber,
+            courseForm: located.course.configuration.curriculumConnections
         )
         return .success(PlannedMentions(located: located, plan: plan))
     }
@@ -7671,7 +7681,7 @@ final class AssistToolRunner {
 
             let change: AssistChange
             do {
-                change = try await AssistCurriculumMentions.apply(asked.plan, by: undoMaker("addCurriculumMentions"))
+                change = try await AssistCurriculumMentions.apply(again.plan, by: undoMaker("addCurriculumMentions"))
             } catch {
                 return AssistToolOutcome.refused(
                     saidWhenTheStepStopped(error, what: "the curriculum mentions", sectionNumber: asked.located.sectionNumber)
@@ -7684,7 +7694,12 @@ final class AssistToolRunner {
                 + "“\(asked.plan.pageTitle)”."
             var detail: String = asked.plan.describe() + "\n\nDone: \(summary.dropLast()) — "
                 + AssistCurriculumMentions.codeList(of: asked.plan.adding) + "."
-            detail += "\n\n" + AssistCurriculumMentions.wrappedInTheMarkers + " Look the page over in Plantoir."
+            detail += "\n\n"
+            if !again.plan.hasBlockAlready {
+                // Only of a connection made now: one that was there may have none.
+                detail += AssistCurriculumMentions.wrappedInTheMarkers + " "
+            }
+            detail += "Look the page over in Plantoir."
             detail += "\n\n" + AssistToolRunner.backedUpNote
             detail += "\n\nThis changed the teacher's files. It did not put anything in front of students — "
                     + "deploying does that, and only when they ask."

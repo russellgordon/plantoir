@@ -53,8 +53,31 @@ nonisolated struct CurriculumConnectionPage {
     /// or set to start open.
     private static let boxOpenings: [String] = ["> [!info]- ", "> [!info]+ ", "> [!info] "]
 
+    /// How the heading of a page's list of things to do begins, in small
+    /// letters: a new connection goes in front of it.
+    private static let thingsToDo: String = "## things to do"
+
     private static let startMarker: [UInt16] = Array(FolderScaffold.curriculumBlockStart.utf16)
     private static let endMarker: [UInt16] = Array(FolderScaffold.curriculumBlockEnd.utf16)
+
+    // MARK: - Computed properties
+
+    /// Whether the page has a connection already, in either form, with
+    /// markers or without, in Plantoir's words or the teacher's.
+    var hasAConnection: Bool {
+        return firstConnection() != nil
+    }
+
+    /// Whether any line ends as Windows ends one. The page's last line has no
+    /// line end of its own.
+    private var holdsWindowsLineEnds: Bool {
+        for line in lines.dropLast() {
+            if line.last == CurriculumConnectionPage.carriageReturn {
+                return true
+            }
+        }
+        return false
+    }
 
     // MARK: - Initializer
 
@@ -186,6 +209,87 @@ nonisolated struct CurriculumConnectionPage {
             }
         }
         return text(of: result)
+    }
+
+    // MARK: - Functions: what the assistant adds (`connectionForms.assistant`)
+
+    /// The page with these expectations at the end of its connection, in that
+    /// connection's own form. A page with none gets one in `form`, the
+    /// course's, between markers: `with_expectations` of
+    /// `scripts/test_folded_curriculum_connection.py`, step for step. The
+    /// caller leaves out what the page points at already, and class pages.
+    func adding(_ codes: [String], inACourseOf form: CurriculumConnectionForm) -> String {
+        if codes.isEmpty {
+            return text(of: lines)
+        }
+        guard let connection = firstConnection() else {
+            return withANewConnection(codes, in: form)
+        }
+        let lineEnd: [UInt16] = holdsWindowsLineEnds ? [CurriculumConnectionPage.carriageReturn] : []
+        var added: [[UInt16]] = []
+        for code in codes {
+            let embedded: [UInt16] = Array(CurriculumConnectionPage.embedded(code).utf16)
+            if connection.isABox {
+                added.append([CurriculumConnectionPage.greaterThan] + lineEnd)
+                added.append([CurriculumConnectionPage.greaterThan, CurriculumConnectionPage.space] + embedded + lineEnd)
+            } else {
+                added.append(lineEnd)
+                added.append(embedded + lineEnd)
+            }
+        }
+        var before: [[UInt16]] = Array(lines[0..<connection.end])
+        let after: [[UInt16]] = Array(lines[connection.end...])
+        if after.isEmpty {
+            // The page's last line has no line end, and the new last line gets none.
+            before[before.count - 1] += lineEnd
+            added[added.count - 1] = withoutCarriageReturn(added[added.count - 1])
+        }
+        return text(of: before + added + after)
+    }
+
+    /// The first connection on the page: just past its last line that is not
+    /// empty, and whether it is a box. Nil when there is none.
+    private func firstConnection() -> (end: Int, isABox: Bool)? {
+        for index in 0..<lines.count {
+            if isAHeadingOfAConnection(index) {
+                return (end: endOfWhatStandsUnderTheHeading(at: index), isABox: false)
+            }
+            if isTheTitleOfABox(index) {
+                return (end: endOfTheBox(at: index), isABox: true)
+            }
+        }
+        return nil
+    }
+
+    /// In front of the list of things to do, which closes a page, or at the
+    /// end of a page that has none.
+    private func withANewConnection(_ codes: [String], in form: CurriculumConnectionForm) -> String {
+        let lineEnd: String = holdsWindowsLineEnds ? "\r\n" : "\n"
+        var listed: String = FolderScaffold.curriculumBlockStart + "\n" + CurriculumConnectionForm.heading + "\n"
+        for code in codes {
+            listed += "\n" + CurriculumConnectionPage.embedded(code) + "\n"
+        }
+        listed += FolderScaffold.curriculumBlockEnd + "\n"
+        let made: String = form.rewriting(listed).replacingOccurrences(of: "\n", with: lineEnd)
+
+        for (index, line) in lines.enumerated() {
+            if String(decoding: line, as: UTF16.self).lowercased().hasPrefix(CurriculumConnectionPage.thingsToDo) {
+                var above: String = text(of: Array(lines[0..<index]))
+                if index > 0 {
+                    above += "\n"
+                }
+                return above + made + lineEnd + text(of: Array(lines[index...]))
+            }
+        }
+        var wholePage: String = text(of: lines)
+        while let last = wholePage.last, last.isWhitespace {
+            wholePage.removeLast()
+        }
+        return wholePage + lineEnd + lineEnd + made
+    }
+
+    private static func embedded(_ code: String) -> String {
+        return "![[\(code)]]"
     }
 
     // MARK: - Functions: where a connection begins and ends

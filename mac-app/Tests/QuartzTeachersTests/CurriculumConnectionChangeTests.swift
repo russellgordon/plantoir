@@ -1007,7 +1007,7 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             courseCode: course.code, sectionNumber: 1, pageTitle: "Loops",
             fileURL: course.directoryURL.appendingPathComponent("Concepts/Loops.md"), relativePath: "Concepts/Loops.md",
             adding: [AssistCurriculumExpectation(code: "A1.1", text: "Words.", relativePath: "Curriculum/A1.1.md")],
-            alreadyThere: [], unknown: [], hasBlockAlready: false
+            alreadyThere: [], unknown: [], hasBlockAlready: false, courseForm: .listed
         ))
         let offered: UndoMenuAnswer = try await undoAnswer()
         XCTAssertTrue(offered.isEnabled)
