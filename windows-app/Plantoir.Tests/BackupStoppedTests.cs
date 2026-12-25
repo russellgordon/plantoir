@@ -171,7 +171,7 @@ public sealed class BackupStoppedTests : IDisposable
     {
         { "publish", "nothingChanged" }, { "wholeUnit", "nothingChanged" }, { "reDate", "noDatesChanged" },
         { "syncDates", "noDatesChanged" }, { "curriculum", "pageNotChanged" }, { "makeRoom", "nothingMoved" },
-        { "duplicate", "nothingMoved" }, { "addClass", "noPagesCreated" }, { "menuCopy", "nothingCopied" },
+        { "duplicate", "nothingCopied" }, { "addClass", "noPagesCreated" }, { "menuCopy", "nothingCopied" },
     };
 
     /// <summary>Each of the nine says its own ending, the file and the program, changes nothing, and shows no path. MUST FAIL with the system's message.</summary>
@@ -248,9 +248,6 @@ public sealed class BackupStoppedTests : IDisposable
 
     // ---- Functions: the contract's places (rulings 222.2, 223.1, 223.2 and 224.G4) ---------
 
-    /// <summary>The one row of <c>places</c> that is the Mac's alone, until an assistant's Duplicate on a PC is ruled.</summary>
-    private const string TheMacsPlace = "duplicateAClassFromAnAssistant";
-
     /// <summary>A page students cannot see yet, for the change that publishes it.</summary>
     private const string HiddenPage = "Unit 1, Day 3";
 
@@ -269,6 +266,7 @@ public sealed class BackupStoppedTests : IDisposable
         "makeRoom" => FromTheMenuAndFromAnAssistant("makeRoom"),
         "addClass" => FromTheMenuAndFromAnAssistant("addClass"),
         "duplicateAClassFromTheMenu" => [("menuCopy", AssistSurface.Menu)],
+        "duplicateAClassFromAnAssistant" => [("duplicate", AssistSurface.LocalWindow), ("duplicate", AssistSurface.Outside)],
         "addCurriculumMentions" => [("curriculum", AssistSurface.LocalWindow), ("curriculum", AssistSurface.Outside)],
         "rollOverFromAnAssistant" => [("rollOver", AssistSurface.LocalWindow), ("rollOver", AssistSurface.Outside)],
         _ => throw new Xunit.Sdk.XunitException($"no such place here: {place}"),
@@ -280,8 +278,7 @@ public sealed class BackupStoppedTests : IDisposable
     /// <summary>
     /// Every one of the contract's <c>places</c> that applies to Windows, its
     /// copy refused by the store: the ruled title and sentence, and not one
-    /// file changed. The one row left out is named, so its mark cannot
-    /// outlive its reason. MUST FAIL with any place's old sentence back.
+    /// file changed. No row is left out: every place applies here (ruling 225.G1). MUST FAIL with any place's old sentence back.
     /// </summary>
     [Fact]
     public async Task EachPlaceSaysTheRuledMessage()
@@ -320,7 +317,7 @@ public sealed class BackupStoppedTests : IDisposable
                 Assert.Equal(before, SectionSwapFixture.Snapshot(CourseFolder));
             }
         }
-        Assert.Equal(TheMacsPlace, Assert.Single(notOnWindows));
+        Assert.Empty(notOnWindows);
     }
 
     /// <summary>The change, ready to be asked for once the store refuses, and what it then says; null when that is not the ruled message.</summary>

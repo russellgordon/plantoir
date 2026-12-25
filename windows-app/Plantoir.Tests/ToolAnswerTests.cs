@@ -252,6 +252,25 @@ public class ToolAnswerTests : IDisposable
         Assert.Contains("Then you asked me to undo that, and I have done so.", said);
     }
 
+    /// <summary>
+    /// One page hidden, then taken back: "you hid", the contract's own example
+    /// of the clause (ruling 225.G1). MUST FAIL with "unpublished" or "hidden".
+    /// </summary>
+    [Fact]
+    public async Task UndoingAHideSaysHid()
+    {
+        PublishedClass("Unit 1, Day 1", "2026-09-08");
+        var workspace = new AssistWorkspace(_folder, _launcher, undo: new UndoHistory());
+        var tools = new Plantoir.Mcp.PlantoirTools(workspace);
+
+        await tools.UnpublishPages("ICS3U", 1, pages: new[] { "Unit 1, Day 1" });
+
+        Assert.Equal("Earlier, you hid “Unit 1, Day 1” in ICS3U Section 1. Then you asked me to undo that, and I have done so.",
+                     tools.UndoLastChange().Summary());
+        Assert.Contains("\"hid Unit 4, Day 23\"",
+                        ContractLoader.LoadJson("assist-wording.json")["placeholders"]!["change"]!.ToString());
+    }
+
     [Fact]
     public void WithNothingToUndoTheAnswerIsTheContractsSentence()
     {
@@ -328,7 +347,7 @@ public class ToolAnswerTests : IDisposable
         var tools = new Plantoir.Mcp.PlantoirTools(workspace);
 
         var outcome = await tools.UnpublishPages("ICS3U", 1, pages: new[] { "Unit 1" });
-        Assert.Equal("Unit 1 was unpublished.", outcome.Summary());
+        Assert.Equal("Unit 1 was hidden.", outcome.Summary());
 
         string day1 = File.ReadAllText(Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes", "Unit 1, Day 1.md"));
         string day2 = File.ReadAllText(Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes", "Unit 1, Day 2.md"));
@@ -368,7 +387,7 @@ public class ToolAnswerTests : IDisposable
         await tools.UnpublishPages("ICS3U", 1, pages: new[] { "Unit 1" });
 
         var undone = tools.UndoLastChange();
-        Assert.Equal(AssistWording.Undid("unpublished Unit 1 in ICS3U Section 1"), undone.Summary());
+        Assert.Equal("Earlier, you hid Unit 1 in ICS3U Section 1. Then you asked me to undo that, and I have done so.", undone.Summary());
 
         string day1 = File.ReadAllText(Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes", "Unit 1, Day 1.md"));
         string day2 = File.ReadAllText(Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes", "Unit 1, Day 2.md"));
