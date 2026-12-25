@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Catalogs;
 using Newtonsoft.Json.Linq;
 using Plantoir.Core.Undo;
 
@@ -15,6 +16,17 @@ public static class CourseRenamer
 
     /// <summary>The title when a course could not be renamed, the mac's words too (ruling 220.16; <c>problemMessages</c>, <c>couldNotRename</c>).</summary>
     public const string CouldNotRenameTitle = "Could not rename course";
+
+    /// <summary>The same for a club (ruling 222.13; <c>couldNotRename</c>, <c>saysForAClub</c>).</summary>
+    public const string CouldNotRenameClubTitle = "Could not rename club";
+
+    /// <summary>
+    /// The title when the course with <paramref name="code"/> could not be
+    /// renamed. A club is known by its code (<c>courseCode.clubDetection</c>),
+    /// never by the word it uses for its meetings.
+    /// </summary>
+    public static string CouldNotRenameTitleFor(string code, CourseNameCatalog catalog) =>
+        ClubCodeRule.IsClub(code, catalog) ? CouldNotRenameClubTitle : CouldNotRenameTitle;
 
     /// <summary>The titles of the notice after a rename, the mac's words too (<c>problemMessages.afterRenamingACourse</c>).</summary>
     public const string ScheduledDeploysTurnedOffTitle = "Deploying on a schedule was turned off.";

@@ -3342,7 +3342,9 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (Exception ex)
         {
-            await ShowError(CourseRenamer.CouldNotRenameTitle, ex.Message);
+            // For the course asked about, not the row selected by now; in its
+            // turn, since the window stays live while the course renames.
+            await ShowError(CourseRenamer.CouldNotRenameTitleFor(course.Code, CourseNameCatalogs.Shared), ex.Message, waitForTheSlot: true);
         }
     }
 }
