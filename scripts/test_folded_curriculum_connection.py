@@ -82,6 +82,11 @@ BOX_OPENING = "> [!INFO]- "
 # A box of the teacher's may be in any capitals, and may start open.
 ANY_BOX_OPENING = re.compile(r"> \[!info\][-+]? ", re.IGNORECASE)
 
+# What begins something of its own under a box, with no empty line between: a
+# heading, a list, a rule, code, a quote. Anything else the box takes in.
+STARTS_ITS_OWN = re.compile(
+    r" {0,3}(#{1,6}([ \t]|$)|([-*+]|[0-9]{1,9}[.)])([ \t]|$)|([-*_])([ \t]*\5){2,}[ \t]*$|`{3,}[^`]*$|~~~|>)")
+
 
 def names_a_connection(words: str) -> bool:
     """The handout's own test of a heading's words (printRules.isCurriculumHeading)."""
@@ -167,6 +172,14 @@ class PageLines:
             index += 1
         return shown and not (index < len(self.lines) and self.is_marker(index, END))
 
+    def would_join_the_box(self, index: int) -> bool:
+        """`theLinePutIn`: passing over every line of one space, the line from
+        `index` is one that a box straight above it would take in."""
+        while index < len(self.lines) and without_line_end(self.lines[index]) == " ":
+            index += 1
+        return (index < len(self.lines) and self.shown[index]
+                and STARTS_ITS_OWN.match(without_line_end(self.lines[index])) is None)
+
     def is_between_markers(self, index: int) -> bool:
         """A start marker is open above this line."""
         for above in range(index - 1, -1, -1):
@@ -219,6 +232,8 @@ def in_a_box(text: str) -> str:
             held = page.lines[index]
             result.append((">" if without_line_end(held) == "" else "> ") + held)
             index += 1
+        if after > end and page.would_join_the_box(after):
+            result.append(" " + carriage_return)
         index = after
     return "\n".join(result)
 
@@ -249,6 +264,9 @@ def in_full(text: str) -> str:
             index += 1
         if page.needs_the_mark(end):
             result.append(END + carriage_return)
+            # The line of one space that folding put in the mark's place.
+            if without_line_end(page.lines[end]) == " " and page.would_join_the_box(end):
+                index += 1
     return "\n".join(result)
 
 
