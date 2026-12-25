@@ -29,6 +29,9 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     {
         /// <summary>Whether <see cref="What"/> is a unit, every class of it (drawing 25b).</summary>
         public bool IsAWholeUnit { get; init; }
+
+        /// <summary>Whether the pages were ticked in a sheet, rather than named to an assistant.</summary>
+        public bool IsWhatWasTicked => What == PagesYouTicked;
     }
 
     /// <summary>What was asked for, which decides the title.</summary>

@@ -179,8 +179,8 @@ public sealed class UndoAddClassesStepTests : IDisposable
     /// <summary>
     /// Review 1, MEDIUM 2: add_classes and add_next_class left part way (Day
     /// 1 made, Day 2 appeared meanwhile, and Day 1 cannot be taken away
-    /// again) answer the part-way sentence, the mac's "the classes you asked
-    /// for", never "That couldn’t be read".
+    /// again) answer that the classes were only partly added (#1068, ruling
+    /// 223.8), never "That couldn’t be read".
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -209,7 +209,7 @@ public sealed class UndoAddClassesStepTests : IDisposable
         }
         finally { holdingDayOne?.Dispose(); }
 
-        Assert.StartsWith(AssistWording.PublishStoppedPartWay("the classes you asked for", ""), said);
+        Assert.StartsWith("The classes were only partly added. ", said);
         Assert.DoesNotContain("couldn’t be read", said, StringComparison.Ordinal);
         Assert.DoesNotContain("Nothing was", said, StringComparison.Ordinal);
         // True to the disk: Day 1 was made, Day 2 is the other program's.

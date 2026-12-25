@@ -2,7 +2,7 @@ using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
 
-/// <summary>Where the files of a step left part way stand, each by its path inside the working folder.</summary>
+/// <summary>Where the files of a step left part way stand, each by its path inside the working folder: a page with a new name once, by that name.</summary>
 internal sealed record UndoStanding(IReadOnlyList<string> Done, IReadOnlyList<string> StillToDo);
 
 /// <summary>
@@ -29,6 +29,14 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
 
     /// <summary>The hidden names of what could not be put back.</summary>
     internal IReadOnlyList<string> KeptOriginals { get; init; } = [];
+
+    /// <summary>
+    /// Each page the step gives a new name to: its old place, which the step
+    /// takes away, with its new one, both inside the working folder. Said by
+    /// the planner (<see cref="UndoActionStep.Remove(string, string)"/>), since
+    /// the list has only a file made and a file taken away.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string> NewNames { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Where the files stood when the step stopped.</summary>
     internal UndoStanding StandingAtTheStop { get; init; } = new([], []);
@@ -73,7 +81,7 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
     /// <summary>Where the files stand now; as at the stop when the list cannot be read.</summary>
     internal UndoStanding StandingNow()
     {
-        try { return Door.StandingOf(Seq, Folder, KeptOriginals) ?? StandingAtTheStop; }
+        try { return Door.StandingOf(Seq, Folder, KeptOriginals, NewNames) ?? StandingAtTheStop; }
         catch (Exception error) when (error is UndoJournalException or UndoListUnreadableException or IOException or UnauthorizedAccessException)
         {
             return StandingAtTheStop;
@@ -162,9 +170,12 @@ internal sealed partial class UndoDoor
     /// Where the files of step <paramref name="seq"/> stand: done when a file
     /// holds what the step wrote, judged as recovery judges it. One that cannot
     /// be read just now, its drive gone, is done when what it held before is
-    /// among <paramref name="keptOriginals"/>. Null when the list has no such step.
+    /// among <paramref name="keptOriginals"/>. A page with a new name is one
+    /// page, the one under that name, and is done when its old name is no
+    /// longer there as well (<c>rows.note</c>, <c>countCases</c>). Null when the
+    /// list has no such step.
     /// </summary>
-    internal UndoStanding? StandingOf(long seq, string root, IReadOnlyList<string> keptOriginals)
+    internal UndoStanding? StandingOf(long seq, string root, IReadOnlyList<string> keptOriginals, IReadOnlyDictionary<string, string> newNames)
     {
         if (!_journal.Read().Folded.Steps.TryGetValue(seq, out UndoFoldedStep? record) || !record.Readable) return null;
         var keptBeside = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -172,13 +183,28 @@ internal sealed partial class UndoDoor
         {
             if (UndoSwap.PlaceOfStagedName(Path.GetFileName(kept)) is { } name) keptBeside.Add(Path.Combine(Path.GetDirectoryName(kept) ?? "", name));
         }
-        var done = new List<string>();
-        var stillToDo = new List<string>();
+        var files = new List<(string Path, bool IsDone)>();
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // The new names of the pages still standing under their old ones too.
+        var underBothNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach ((string path, UndoOpState state) in UndoRecovery.FileStates(record.Step, root, blob: _journal.Blob))
         {
-            bool isDone = state == UndoOpState.After
-                          || state is UndoOpState.CannotTell or UndoOpState.InUse or UndoOpState.NotReadable && keptBeside.Contains(FullPath(root, path));
-            (isDone ? done : stillToDo).Add(path);
+            string full = FullPath(root, path);
+            // With its folder gone, its drive say, a page is neither made nor taken away: it cannot be read.
+            bool cannotBeReadNow = state is UndoOpState.CannotTell or UndoOpState.InUse or UndoOpState.NotReadable
+                                   || (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && !Directory.Exists(Path.GetDirectoryName(full)));
+            bool isDone = cannotBeReadNow ? keptBeside.Contains(full) : state == UndoOpState.After;
+            files.Add((path, isDone));
+            paths.Add(path);
+            if (!isDone && newNames.TryGetValue(path, out string? newPlace)) underBothNames.Add(newPlace);
+        }
+        var done = new List<string>();
+        var stillToDo = new List<string>();
+        foreach ((string path, bool isDone) in files)
+        {
+            // Counted by its new name.
+            if (newNames.TryGetValue(path, out string? newPlace) && paths.Contains(newPlace)) continue;
+            (isDone && !underBothNames.Contains(path) ? done : stillToDo).Add(path);
         }
         return new UndoStanding(done, stillToDo);
     }

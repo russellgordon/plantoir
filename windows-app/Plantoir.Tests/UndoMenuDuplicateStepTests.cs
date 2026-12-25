@@ -138,15 +138,15 @@ public sealed class UndoMenuDuplicateStepTests : IDisposable
     }
 
     /// <summary>
-    /// A step left part way says the part-way sentence with the mac's words
-    /// for this action ("the copy of the class", its saidWhenTheStepStopped),
-    /// naming the kept file, with the menu's way back; never "Nothing was
-    /// created", "Nothing was changed" or "couldn’t be read". The door cannot
-    /// leave this one-new-page step part way (nothing of it is put back), so
-    /// the sentence is pinned on the answer the action gives such a stop.
+    /// A step left part way says that the page was only partly duplicated
+    /// (#1068, ruling 223.8), the title alone when the step cannot be found
+    /// again; never "Nothing was created", "Nothing was changed", "couldn’t be
+    /// read" or the hidden file's name. The door cannot leave this
+    /// one-new-page step part way (nothing of it is put back), so it is
+    /// pinned on the answer the action gives such a stop.
     /// </summary>
     [Fact]
-    public void APartWayStopSaysThePartWaySentence()
+    public void APartWayStopSaysThePageWasOnlyPartlyDuplicated()
     {
         WindowsActionsOnTheMacFixture.Lay(Folder, Recorded);
         var workspace = Workspace();
@@ -158,11 +158,8 @@ public sealed class UndoMenuDuplicateStepTests : IDisposable
 
         AssistRefusal said = workspace.RefusalForAMenuCopyThatStopped(stopped, request);
 
-        Assert.StartsWith(AssistWording.PublishStoppedPartWay("the copy of the class", ""), said.Message);
-        Assert.Contains(kept, said.Message, StringComparison.Ordinal);
-        Assert.EndsWith(AssistWording.RestoreFromBackupPutsItBack, said.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Nothing was", said.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("couldn’t be read", said.Message, StringComparison.Ordinal);
+        Assert.Equal("The page was only partly duplicated.", said.Message);
+        Assert.Equal(said.Message, said.ForTheTeacher);
     }
     /// <summary>
     /// W7b2-3 review 1, L1: whether a page was at the new name is read ONCE,
