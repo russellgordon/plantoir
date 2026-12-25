@@ -3447,6 +3447,7 @@ restore_hit_fixture() {
         "$HIT_COURSE/Figures Fixture.md" "$HIT_COURSE/Figures Hidden.md" \
         "$HIT_COURSE/Figures Math Heading.md" "$HIT_COURSE/Figures Exports Heading.md" \
         "$HIT_COURSE/Plots Fixture.md" "$HIT_COURSE/Plots Hidden.md" "$HIT_COURSE/Printable Plot.md" \
+        "$HIT_COURSE/Printable Open Plot.md" "$HIT_COURSE/Plain Open Plot.md" \
         "$HIT_COURSE/Investigations/GeoGebra Fixture.md" "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
         "$HIT_COURSE/Investigations/GeoGebra Missing.md" "$HIT_COURSE/Investigations/GeoGebra Hidden.md" \
         "$HIT_COURSE/Discussions/GeoGebra Second.md" "$HIT_COURSE/Discussions/GeoGebra Same Fence.md" \
@@ -4459,84 +4460,13 @@ printf -- '---\ntitle: Figures Exports Heading\n---\nA graph under a heading nam
   > "$HIT_COURSE/Figures Exports Heading.md"
 
 # ---- #1093: statistical plots, planted for the same build ----
-# One plot of each kind that is settled, in the order plots_draw.mjs expects
-# them (one group of the box plots has a name too long for one line), then a
-# block with a mistake in it, which stays as typed; and a plot on a page students
-# cannot see. A plot that is to be printed stands in the Printable Fixture and
-# in the Plain Long Page above. Removed by restore_hit_fixture.
-cat > "$HIT_COURSE/Plots Fixture.md" <<'PLOTSFIXTURE'
----
-title: Plots Fixture
----
-Statistical plots planted by verify.sh (plantoir-plots-sentinel-7f3a).
-
-```plot
-type: histogram
-title: Getting to school
-xLabel: Minutes
-yLabel: Students
-interval: 10
----
-12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
-```
-
-```plot
-type: boxplot
-title: Ways to school
-xLabel: Minutes
----
-Bus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
-Walking with a younger brother or sister: 4, 6, 7, 9, 10, 12, 12, 15, 18
-```
-
-```plot
-type: scatter
-title: Study and marks
-xLabel: Hours of study
-yLabel: Mark
----
-1, 52
-2, 58
-3, 59
-5, 68
-7, 70
-9, 83
-```
-
-```plot
-type: residuals
-title: What the line missed
-xLabel: Hours of study
-yLabel: Residual
----
-1, 52
-2, 58
-3, 59
-5, 68
-7, 70
-9, 83
-```
-
-```plot
-type: dotplot
-title: Friday’s quiz
-xLabel: Quiz mark out of 10
----
-5, 6, 6, 7, 7, 10
-```
-
-Before the plot with a mistake (plantoir-before-mistake).
-
-```plot
-type: histogram
-title: A plot with a mistake
-interval: 10
----
-12, fifteen, 17
-```
-
-After it (plantoir-after-mistake).
-PLOTSFIXTURE
+# The rendered check's own page of plots: every kind, with the three looks a
+# group's bars have, in the order browser-checks/lib/plots_on_the_page.mjs expects
+# them, then a block with a mistake in it, in whose place students see one
+# sentence. And a plot on a page students cannot see. The plots that are to be
+# printed stand in the Printable Fixture and in the Plain Long Page above, and
+# below. Removed by restore_hit_fixture.
+sed 's/^title: Plots$/title: Plots Fixture/' "browser-checks/fixtures/rendered/Plots.md" > "$HIT_COURSE/Plots Fixture.md"
 # The handout's own: a printable page that opens with a plot, which print_handout.mjs
 # moves down to the end of a sheet.
 {
@@ -4545,6 +4475,18 @@ PLOTSFIXTURE
     printf '\nLine %s after the plot.\n' "$number"
   done
 } > "$HIT_COURSE/Printable Plot.md"
+# And a plot of 60 points, printed with its Data line OPEN, 61 rows and longer
+# than a sheet: in a handout, and by ⌘P on a page that is not printable. Its
+# numbers end as no number on an axis does.
+{
+  printf -- '---\ntitle: Printable Open Plot\nprintable: true\n---\n```plot\ntype: scatter\ntitle: plantoir-plot-title\nxLabel: plantoir-plot-foot\nyLabel: Mark\n---\n'
+  for number in $(seq 1 60); do
+    printf '%s.37, %s.53\n' "$number" $(( 40 + (number * 7) % 50 ))
+  done
+  printf '```\n\nAfter the plot of 60 points (plantoir-after-open-plot).\n'
+} > "$HIT_COURSE/Printable Open Plot.md"
+sed -e '/^printable: true$/d' -e 's/^title: Printable Open Plot$/title: Plain Open Plot/' \
+    "$HIT_COURSE/Printable Open Plot.md" > "$HIT_COURSE/Plain Open Plot.md"
 printf -- '---\ntitle: Plots Hidden\npublish: false\n---\nA hidden plot (plantoir-plots-hidden-7f3a).\n\n```plot\ntype: dotplot\ntitle: plantoir-plots-hidden-7f3a\n---\n1, 2, 2, 3\n```\n' \
   > "$HIT_COURSE/Plots Hidden.md"
 

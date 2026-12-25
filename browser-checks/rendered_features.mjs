@@ -63,6 +63,7 @@ import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
+import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -831,6 +832,57 @@ ROW_CHECKS.statplot = async ({ page }) => {
   }, 5000, wanted.rows)
   if (!rows) return { fail: `the plot's Data line did not open to its ${wanted.rows} rows when it was pressed` }
   return { ok: `the plot is ${seen.width} by ${seen.height} px, its ${seen.bars} bars at least ${seen.faintest} to 1 against the page, and its Data line opened to ${rows} rows` }
+}
+
+// A phone's screen, for the plots.
+const PHONE = { width: 375, height: 812 }
+
+ROW_CHECKS["statplot kinds"] = async ({ page, record }) => {
+  const laptop = page.viewportSize()
+  // Loaded again at the new size: a page made narrow while it is open keeps the
+  // wide page's folder list open over it.
+  const at = async (screen) => {
+    await untilTheIndexHasArrived(page, record)
+    await page.setViewportSize(screen)
+    await page.reload({ waitUntil: "load" })
+  }
+  const problems = []
+  for (const [look, screen] of [["a laptop", laptop], ["a phone", PHONE]]) {
+    if (screen !== laptop) await at(screen)
+    const seen = await page.evaluate(MEASURE)
+    for (const problem of judgePlots(seen, { wide: screen.width })) problems.push(`${look}: ${problem}`)
+    seen.plots.forEach((plot, index) => {
+      if (plot.open === true) problems.push(`${look}: the Data line of plot ${index + 1} is open before any press`)
+    })
+  }
+  await at(laptop)
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `${PLOTS.length} plots, of every kind and look, whole and readable on a laptop and on a phone` }
+}
+
+ROW_CHECKS["statplot paper"] = async ({ page }) => {
+  // Opened by a press each, so what is judged is a line a reader left open.
+  const lines = page.locator("figure.pl-statplot details.pl-statplot-data > summary")
+  const count = await lines.count()
+  for (let index = 0; index < count; index += 1) await lines.nth(index).click({ timeout: 15000 })
+  let seen
+  try {
+    await page.emulateMedia({ media: "print" })
+    seen = await page.evaluate(MEASURE)
+  } finally {
+    await page.emulateMedia({ media: null })
+  }
+  const problems = judgePlots(seen, { paper: true })
+  const open = seen.plots.filter((plot) => plot.open).length
+  if (open === 0 || open !== count) problems.push(`${open} of ${count} Data lines were open, so the row would prove nothing`)
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `with ${open} Data lines open, ${seen.plots.length} plots are their pictures alone on paper, with no colour` }
+}
+
+ROW_CHECKS["statplot mistake"] = async ({ page }) => {
+  const problems = judgeMistake(await page.evaluate(THE_MISTAKE))
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: "students see its one sentence alone, and nothing typed in it is on the page or in search" }
 }
 
 // Runs block `index` of the page's runnable code and waits for `wanted` in its
