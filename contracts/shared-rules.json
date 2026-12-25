@@ -57867,7 +57867,7 @@
         ]
       },
       "whenPuttingBackFails": {
-        "note": "#1068, page four, drawings 25b, 25c and 26b (accepted by ruling 132; the vocabulary is ruling 131's, published and hidden; the full stop is ruling 211.F4). A step left part way: a page could not be saved, and a page already changed could not be put back. Before anything is said the app puts everything back by itself, trying for retry.forSeconds; when that works, the stop is the ordinary one above (nothingChanged). It does so only when nothing another program wrote is beside a page (mayPutBackSilently): then, what the teacher reads is this. On a Mac it is the system's own alert over the sheet (rulings 219.1 and 221.1): the title, wording.canPutBackOrFinish, then the rows, each a line “{label}: {value}”, and three buttons, notNowButton (Escape), putEverythingBackButton, finishButton (Return). On Windows the dialog itself, the same words and buttons. A row with no page is left out.",
+        "note": "#1068, page four, drawings 25b, 25c and 26b (accepted by ruling 132; the vocabulary is ruling 131's, published and hidden; the full stop is ruling 211.F4). A step left part way: a page could not be saved, and a page already changed could not be put back. Before anything is said the app puts everything back by itself, trying for retry.forSeconds; when that works, the stop is the ordinary one above (nothingChanged). It does so only when nothing another program wrote is beside a page (mayPutBackSilently): then, what the teacher reads is this. On a Mac it is the system's own alert over the sheet (rulings 219.1 and 221.1): the title, wording.canPutBackOrFinish, then the rows, each a line “{label}: {value}”, and three buttons, notNowButton (Escape), putEverythingBackButton, finishButton (Return). On Windows the dialog itself, the same words and buttons. A row with no page is left out. For published and hidden the pages are a table instead, a step of the sheet itself on both platforms (table, ruling 224.1).",
         "wording": {
           "onlySomePublished": "Only some of {what} was published.",
           "onlySomeHidden": "Only some of {what} was hidden.",
@@ -57884,6 +57884,8 @@
           "canPutBackOrFinish": "Plantoir can put everything back as it was, or finish the job.",
           "published": "Published",
           "hidden": "Hidden",
+          "pageColumn": "Page",
+          "nowColumn": "Now",
           "done": "Done",
           "stillToDo": "Still to do",
           "likelyCause": "Likely cause",
@@ -57921,7 +57923,7 @@
           { "change": "added", "count": 3, "noun": "meeting", "expect": "The meetings were only partly added." }
         ],
         "rows": {
-          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden a row names its pages, in the order the Finder sorts them, as pageListCases; for every other change it counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted.",
+          "note": "Which page is done is read from the disk: it holds what the step wrote. One that cannot be read just now is done when what it held before is still kept beside it, and to do otherwise. For published and hidden the teacher reads a table with a row for each page (table), and an assistant, which has no table, a row that names its pages, in the order the Finder sorts them, as pageListCases; for every other change a row counts them (\"1 page\", \"41 pages\"), each page once (countCases): a page given a new name is two files and one page, the one under its new name, and it is done when that file holds what the step wrote and the old name is gone or belongs to another page. A page that links to one renamed, or that a class uses, is a page of the change when the step changes it. A page the step makes is to do until it is there. The front page is wording.frontPage's, and a file that is not a page is not counted.",
           "published": [
             "published",
             "hidden",
@@ -57956,6 +57958,40 @@
             "done",
             "stillToDo",
             "likelyCause"
+          ]
+        },
+        "table": {
+          "note": "Ruling 224.1, page ten, question 1. When only some of the pages of a publish or a hide were changed, a whole unit or the pages ticked, the teacher reads, in this order: the title, wording.canPutBackOrFinish, a table of two columns, pageColumn and nowColumn, one page to a row by its whole name, the likely cause as a row under the table, and the three buttons. It is a step of the same sheet or dialog, never a second one over it. nowColumn is what the page is now, wording.published or wording.hidden: for a hide the finished pages read Hidden. The rows are in the order the Finder sorts the names over the whole table, not the finished ones first; of two pages of one name, each a row of its own, the finished one is first. On a Mac it shows up to mostRowsShown.mac rows, then scrolls; on Windows mostRowsShown.windows rows and part of the next, then scrolls, and the headings stay in view. When a button did not work, the same step again with the rows as they are now. The sheet gone without a button pressed, its window closed say, is notNow. At Deploy, the classes the teacher unticked are hidden first (classesDatedLater): that hide left part way is this table too, in the question's own sheet, and the deploy is cancelled. Never for a change that is counted.",
+          "columns": ["pageColumn", "nowColumn"],
+          "mostRowsShown": {"mac": 16, "windows": 8, "why": "The drawing says 20 on a Mac. With 20 the sheet is 697 points tall and its buttons are off the screen of a 13-inch MacBook Air set to Larger Text, which leaves about 654; no sheet of the app is to pass 620. With 16 it is 601."},
+          "howToRun": "`done` and `toDo` are the pages, by name, the step has done and has still to do. `expect` is the rows, top first: the page, and what it is now.",
+          "cases": [
+            {
+              "name": "a unit of thirteen pages, the first nine published",
+              "change": "published",
+              "done": ["Unit 3, Day 1", "Unit 3, Day 2", "Unit 3, Day 3", "Unit 3, Day 4", "Unit 3, Day 5", "Unit 3, Day 6", "Unit 3, Day 7", "Unit 3, Day 8", "Unit 3, Day 9"],
+              "toDo": ["Unit 3, Day 10", "Unit 3, Day 11", "Unit 3, Day 12", "Unit 3, Day 13"],
+              "expect": [
+                ["Unit 3, Day 1", "Published"], ["Unit 3, Day 2", "Published"], ["Unit 3, Day 3", "Published"],
+                ["Unit 3, Day 4", "Published"], ["Unit 3, Day 5", "Published"], ["Unit 3, Day 6", "Published"],
+                ["Unit 3, Day 7", "Published"], ["Unit 3, Day 8", "Published"], ["Unit 3, Day 9", "Published"],
+                ["Unit 3, Day 10", "Hidden"], ["Unit 3, Day 11", "Hidden"], ["Unit 3, Day 12", "Hidden"], ["Unit 3, Day 13", "Hidden"]
+              ]
+            },
+            {
+              "name": "a hide, and the finished pages are not the first by name",
+              "change": "hidden",
+              "done": ["Unit 3, Day 10", "Ohm's Law"],
+              "toDo": ["Unit 3, Day 2"],
+              "expect": [["Ohm's Law", "Hidden"], ["Unit 3, Day 2", "Published"], ["Unit 3, Day 10", "Hidden"]]
+            },
+            {
+              "name": "two pages of one name, in two folders",
+              "change": "published",
+              "done": ["Circuits"],
+              "toDo": ["Circuits", "Batteries"],
+              "expect": [["Batteries", "Hidden"], ["Circuits", "Published"], ["Circuits", "Hidden"]]
+            }
           ]
         },
         "countCasesHow": "Each file of the step: its name, what it held before (null: it was not there), what the step writes (null: it is taken away), what it holds now, and for one taken away because its page has a new name, newName. The expected counts are of pages.",
@@ -58016,7 +58052,7 @@
         "buttons": {
           "putEverythingBack": "Every page the step changed gets back exactly what it held before the command, from what the Undo list kept, and the step is off the list. Never the backup.",
           "finish": "The pages still to do get what the step was to write, and the step is made: one step on Edit > Undo, as if it had never stopped.",
-          "notNow": "Changes nothing. The banner stays on the section.",
+          "notNow": "Changes nothing. The banner stays on the section. It is also what the table's sheet does when it goes without a button pressed.",
           "whenItCannot": "The same message again, its rows as they are now.",
           "anotherProgramsVersion": "What another program had written into a page at the moment of the stop is given the visible name of undo.rule.aRaceOnOneFile, “{page} (kept by Undo)”, beside its page, by either button."
         },
