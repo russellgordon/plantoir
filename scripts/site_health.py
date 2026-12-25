@@ -266,34 +266,13 @@ def figure_reason_words(problem: dict, reasons: dict, without_detail: dict, seco
     return filled(text, {"name": problem.get("name") or "", "said": said, "seconds": seconds})
 
 
-def plot_reason_words(problem: dict, seconds):
-    """
-    Why one statistical plot was not drawn (#1093), or None while
-    plotFences.errors.reasons, the one place its sentences are, has none for
-    this reason. A list of sentences (errors.saying) is not said yet.
-    """
-    for entry in contracts.section(CONTRACT_FILE, "plotFences", "errors", "reasons"):
-        if entry["reason"] == problem.get("reason") and isinstance(entry["words"], str):
-            fill = {"seconds": seconds}
-            for name in ("name", "value", "fileRow", "said"):
-                fill[name] = "" if problem.get(name) is None else problem[name]
-            return filled(entry["words"], fill)
-    return None
-
-
-def a_plot_can_be_reported(problem: dict) -> bool:
-    """Whether the contract has both the word for a plot and this reason's
-    sentence."""
-    kinds = _checks_by_name()["figuresCouldNotBeDrawn"]["kinds"]
-    return bool(kinds.get(problem["engine"])) and plot_reason_words(problem, 0) is not None
-
-
 def figures_finding(facts: dict, course: str, section, table: dict, most: int = MOST_PAGES_NAMED) -> Finding:
     """
     ONE finding for every diagram or graph this build could not draw (#485
     E1), never one per figure. Each is named through figureLine (its line in
     the teacher's file), figureLineInBlock (only its line within the fence)
-    or figureLineNoLine, and the reason through figureFences.words.reasons;
+    or figureLineNoLine, and the reason through figureFences.words.reasons (a
+    plot's comes finished, #1093);
     every value is filled in one pass.
     """
     entry = table["figuresCouldNotBeDrawn"]
@@ -304,7 +283,8 @@ def figures_finding(facts: dict, course: str, section, table: dict, most: int = 
     named = []
     for problem in problems[:most]:
         if problem.get("engine") == "statplot":
-            reason = plot_reason_words(problem, seconds)
+            # Finished where the plot was read (plot_words.py).
+            reason = problem["sentence"]
         else:
             reason = figure_reason_words(problem, reasons, without_detail, seconds)
         fill = {
@@ -674,8 +654,9 @@ def findings(facts: dict, course: str, section) -> list:
                                statplot (reasons: plotFences.errors),
                                "block": n, "line": n or None, "blockLine": n
                                or None, "reason": figureFences.words.reasons
-                               key, "name", "said"}], each a diagram or graph
-                               that could not be drawn (#485 E1)
+                               key, "name", "said", and a plot's finished
+                               "sentence"}], each a diagram, graph or plot
+                               that could not be drawn (#485 E1, #1093)
     * `swift_problems`       — [{"page": place, "block": n, "line": n or None,
                                "reason": codeRunnerBlocks.swift.reasons key,
                                "said": the compiler's first error}], each a

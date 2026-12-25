@@ -63,7 +63,6 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
                 {"from": 2.5, "to": 5, "count": 1},
                 {"from": 5, "to": 7.5, "count": 1}], "polygon": None},
             "table": {"header": ["Mark"], "rows": [["1, 2.5, 6"]]},
-            "leftOut": [],
         })
 
     def test_a_frequency_polygon(self):
@@ -87,7 +86,6 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
                 {"name": None, "q1": 1, "median": 1.5, "q3": 2, "fences": [-0.5, 3.5], "whiskers": [1, 2],
                  "outliers": []}]},
             "table": {"header": [None, None], "rows": [["Bus", "0, 2, 4, 6, 8, 20"], [None, "1, 2"]]},
-            "leftOut": [],
         })
 
     def test_box_plots_with_no_outliers(self):
@@ -98,12 +96,10 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
         body = "type: scatter\nxLabel: Hours\nyLabel: Mark\n---\n0, 1\n2, 2"
         result = typed(body)
         self.assertEqual(result["drawn"], {"points": [[0, 1], [2, 2]], "line": None})
-        self.assertEqual(result["leftOut"], [])
         result = typed(body.replace("\n---", "\nline: best fit\n---"))
         # Past each end by a twentieth of the 2 between the points.
         self.assertEqual(result["drawn"], {"points": [[0, 1], [2, 2]], "line": {
             "slope": 0.5, "intercept": 1, "from": [-0.1, 0.95], "to": [2.1, 2.05]}})
-        self.assertEqual(result["leftOut"], [])
 
     def test_a_residual_plot(self):
         # y = x + 4/3 by hand: the means are 1 and 7/3, and the slope is 2/2.
@@ -114,7 +110,6 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
             self.assertAlmostEqual(point[0], expected[0])
             self.assertAlmostEqual(point[1], expected[1])
         self.assertEqual(result["table"]["header"], ["Hours", None])
-        self.assertEqual(result["leftOut"], [])
 
     def test_residuals_of_points_on_a_line_are_exactly_0(self):
         result = typed("type: residuals\n---\n0.1, 0.3\n0.2, 0.6\n0.3, 0.9")
@@ -129,7 +124,6 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
         result = typed("type: stemleaf\n---\n9, 12, 31, 12")
         self.assertEqual(result["drawn"], {"stems": [[0, [9]], [1, [2, 2]], [2, []], [3, [1]]],
                                            "key": "0 | 9 means 9"})
-        self.assertEqual(result["leftOut"], [])
 
     def test_the_key_says_the_number_the_leaf_means(self):
         """In the decimal places the plot uses, exactly, however long; and the
@@ -149,7 +143,6 @@ class TheShapeHandedToTheDrawingStep(PlotsTestCase):
             "data": None,
             "drawn": {"mean": 32, "standardDeviation": 10.2, "shade": [24, 38]},
             "table": None,
-            "leftOut": [],
         })
 
     def test_a_bar_chart(self):

@@ -7,7 +7,8 @@ the pages students see.
 the picture, and the figure helper draws it. This module, called by
 `figures.prepare`, goes through the pages students can see, keeps ONE GUARD
 round each plot, and hands the site's transformer (plantoirFigures.ts) what to
-place: the drawing, the title, and the table the Data line opens to.
+place: the drawing, what a screen reader says of it, the title, and the table
+the Data line opens to.
 
 **One guard.** Whatever goes wrong while one plot is read, worked out or drawn
 - a mistake in the block, a kind or a setting the owner has not settled, an
@@ -17,16 +18,18 @@ plot is listed with its reason and its line. A mistake keeps its own reason
 (plotFences.errors.reasons); everything else is `drawingStopped`, or
 `engineMissing` or `tookTooLong` when the engine said so.
 
-**No sentence is here.** They are read from plotFences.errors, which has none
-until the owner has seen them (`awaits`). Until then a plot's problem is given
-by its reason's name on the build's own line, and is not handed to the
-Problems tab (figures.health_finding_facts).
+**No sentence is here.** plot_words.py takes them from the contract, and each
+problem leaves here with its finished `sentence`, which the build's own line
+and the Problems tab both say. It is None for the one reason the owner has not
+given a sentence for (`awaits`): the build's line then has the reason's name,
+and the Problems tab is told nothing (figures.health_finding_facts).
 """
 
 import unicodedata
 
 import figures
 import plot_drawing
+import plot_words
 import plots
 
 ENGINE = plot_drawing.ENGINE
@@ -63,8 +66,8 @@ def _on_page(text: str) -> list:
 
 def work_out(plot: dict, content_root, off_the_website=()) -> None:
     """
-    Gives `plot` its `job` for the engine and the `title` and `table` the page
-    shows, or its `problem`. Never raises: this is the guard. `content_root` is
+    Gives `plot` its `job` for the engine and the `title`, `description` and
+    `table` the page shows, or its `problem`. Never raises: this is the guard. `content_root` is
     the build's copy of the course, where a `private` folder still is, so a
     survey kept there is found; `off_the_website` is plots.find_file's.
     """
@@ -75,23 +78,26 @@ def work_out(plot: dict, content_root, off_the_website=()) -> None:
             raise plot["fault"]
         worked = plots.work_out(plot["body"], plot["path"], content_root, off_the_website)
         if worked["state"] == "mistake":
-            plot["problem"] = dict(worked["problem"])
+            plot["problem"] = dict(worked["problem"], sentence=plot_words.sentence(worked, plot["body"]))
         elif worked["state"] == "waits":
-            plot["problem"] = {"reason": "drawingStopped", "waitsFor": worked["awaits"]}
+            plot["problem"] = _not_drawn("drawingStopped", waitsFor=worked["awaits"])
         else:
-            for waiting in plot_drawing.UNFINISHED:
-                if waiting in worked["leftOut"]:
-                    plot["problem"] = {"reason": "drawingStopped", "waitsFor": waiting}
-                    return
+            axes = plot_drawing.axes(worked) if plot_words.needs_the_axes(worked) else None
+            plot["description"] = plot_words.description(worked, axes)
             plot["job"] = plot_drawing.job(worked, 0)
             plot["title"] = worked["title"]
             plot["table"] = worked["table"]
-            # Only in a table of box plots does the first cell of a row name it.
-            plot["rowsAreNamed"] = (worked["type"] == "boxplot" and worked["table"] is not None
-                                    and len(worked["table"]["header"]) == 2)
+            # In a table of box plots or bars the first cell of a row names it.
+            plot["rowsAreNamed"] = (worked["type"] in ("boxplot", "bar") and worked["table"] is not None
+                                    and len(worked["table"]["header"]) > 1)
     except Exception as error:
         plot["job"] = None
-        plot["problem"] = {"reason": "drawingStopped", "said": figures.one_line(error)}
+        plot["problem"] = _not_drawn("drawingStopped", said=figures.one_line(error))
+
+
+def _not_drawn(reason: str, **more) -> dict:
+    """The problem of a plot with nothing wrong in its block."""
+    return dict(more, reason=reason, sentence=plot_words.engine_sentence(reason))
 
 
 def is_a_drawing(answer) -> bool:
@@ -112,7 +118,7 @@ def problem_of(answer: dict) -> dict:
     reason = answer["reason"]
     if reason not in ("engineMissing", "tookTooLong"):
         reason = "drawingStopped"
-    return {"reason": reason, "said": answer.get("said")}
+    return _not_drawn(reason, said=answer.get("said"))
 
 
 def hand_over(found: list, answers: dict):
@@ -131,15 +137,13 @@ def hand_over(found: list, answers: dict):
             answer = answers[(ENGINE, key)]
             if answer["ok"]:
                 svgs[key] = answer["svg"]
-                entry = {"ok": True, "svg": f"{key}.svg", "title": plot["title"], "table": plot["table"],
+                entry = {"ok": True, "svg": f"{key}.svg", "title": plot["title"],
+                         "description": plot["description"], "table": plot["table"],
                          "rowsAreNamed": plot["rowsAreNamed"]}
             else:
                 plot["problem"] = problem_of(answer)
         if plot["problem"] is not None:
             problems.append((plot, plot["problem"]))
         by_page.setdefault(unicodedata.normalize("NFC", plot["path"]), {})[plot["key"]] = entry
-    students = plots.rules("errors", "whatStudentsSee")
-    words = {"data": plots.rules("dataLine", "word"),
-             # Not until the sentence can stand alone, as ruled.
-             "failed": None if "owed" in students else students["words"]}
+    words = {"data": plots.rules("dataLine", "word"), "failed": plots.rules("errors", "whatStudentsSee", "words")}
     return {"plots": by_page, "plotWords": words}, svgs, problems

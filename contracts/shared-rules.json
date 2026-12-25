@@ -35805,8 +35805,7 @@
           "interval": "that line of the block, as typed"
         },
         "source": "page twenty-two",
-        "writersPart": "`twin`: a sentence the page gives for one setting, said of another in the same pattern.",
-        "owed": "messages"
+        "writersPart": "`twin`: a sentence the page gives for one setting, said of another in the same pattern."
       },
       "kindNames": {
         "histogram": "histogram",
@@ -35847,7 +35846,7 @@
         {"reason": "drawingStopped", "when": "the drawing step failed on this plot.", "words": [{"message": 33, "words": "Plantoir couldn’t draw this plot - choose Report a Problem… from the Help menu", "given": {}, "says": "Plantoir couldn’t draw this plot - choose Report a Problem… from the Help menu"}], "fromTheEngine": true, "source": "page twenty-two"}
       ],
       "guard": "One round each plot (scripts/plot_pages.py): a mistake keeps its reason; a kind, a setting or a part of the picture that waits, and any fault nobody foresaw, is `drawingStopped`, as is an engine that ended without a word (which is not kept: figureFences.cache.notCached). The build carries on, and the page's other plots, diagrams and graphs are drawn.",
-      "untilThereAreWords": "Until the piece that says them is built (`saying`), a mistake puts nothing on the Problems tab and its `plantoir: error:` line ends with the reason's name. No release ships before that: RELEASING.md, step 1c.",
+      "untilThereAreWords": "A mistake whose sentence still `awaits` the owner puts nothing on the Problems tab, and its `plantoir: error:` line ends with the reason's name. No release ships before every one has its sentence: RELEASING.md, step 1c.",
       "whatStudentsSee": {
         "words": "This plot couldn’t be drawn.",
         "message": 34,
@@ -36090,7 +36089,7 @@
       "rule": "The picture itself is hidden from a screen reader, and the figure's caption is read in its place, as for a diagram. It is the teacher's `alt` line when there is one, as typed. Without one it gives the kind, the labels, how many values, and the lowest and the highest, and NEVER the median, the quartiles, the outliers, the heights of bars or the equation of the line. Vega-Lite's own spoken descriptions give them, so they are switched off. The Data line is ordinary page text and is read as such.",
       "shape": "The kind, then a colon and the title when there is one, then a full stop; then each of `parts` whose label or numbers there are, each with a full stop. Numbers as typed.",
       "source": "page twenty-two",
-      "writersPart": "What is left out when a label is not given: that part.",
+      "writersPart": "What is left out when a label is not given: that part. A box with no name: its part without the name.",
       "kinds": {
         "histogram": "Histogram",
         "polygon": "Frequency polygon",
@@ -36105,7 +36104,7 @@
       },
       "parts": {
         "histogram, polygon, dotplot, stemleaf": ["{xLabel}", "{count} values, from {lowest} to {highest}"],
-        "boxplot": ["{xLabel}", "{name}: {count} values, from {lowest} to {highest}"],
+        "boxplot": ["{xLabel}", "{name}: {count} values, from {lowest} to {highest}", "{count} values, from {lowest} to {highest}"],
         "scatter": ["{xLabel}, from {lowest} to {highest}", "{yLabel}, from {lowest} to {highest}", "{count} points, with a line of best fit", "{count} points"],
         "residuals": ["{xLabel}, from {lowest} to {highest}", "{yLabel}", "{count} points"],
         "normal": ["{xLabel}", "Shaded from {from} to {to}", "Shaded below {number}", "Shaded above {number}"],
@@ -36114,12 +36113,15 @@
       },
       "whenHidden": {
         "rule": "With `data: hide`, only what is written along the two axes: each label, from the first number on its axis to the last.",
-        "source": "page twenty-two"
+        "parts": {"withNumbers": "{label}, from {first} to {last}", "withNoNumbers": "{label}"},
+        "source": "page twenty-two",
+        "writersPart": "A label beside no numbers is said alone."
       },
       "cases": [
         {"name": "histogram", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Histogram: Getting to school. Minutes. 11 values, from 12 to 52."},
         {"name": "frequency polygon", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: yes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Frequency polygon: Getting to school. Minutes. 11 values, from 12 to 52."},
         {"name": "box plots", "source": "page twenty-two", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\n---\nBus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\nWalking: 4, 6, 7, 9, 10, 12, 12, 15, 18", "says": "Box plots: Getting to school. Minutes. Bus: 11 values, from 12 to 52. Walking: 9 values, from 4 to 18."},
+        {"name": "one box with no name", "source": "writer", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Box plots: Getting to school. Minutes. 11 values, from 12 to 52."},
         {"name": "dot plot", "source": "page twenty-two", "body": "type: dotplot\ntitle: Friday’s quiz\nxLabel: Quiz mark out of 10\n---\n5, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9, 9, 10", "says": "Dot plot: Friday’s quiz. Quiz mark out of 10. 13 values, from 5 to 10."},
         {"name": "stem-and-leaf plot", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Stem-and-leaf plot: Getting to school. 11 values, from 12 to 52."},
         {"name": "scatter plot", "source": "page twenty-two", "body": "type: scatter\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "says": "Scatter plot: Study and marks. Hours of study, from 1 to 9. Mark, from 52 to 83. 6 points, with a line of best fit."},
@@ -36129,8 +36131,7 @@
         {"name": "probability histogram", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16", "says": "Probability histogram. Heads in 4 tosses, from 0 to 4. Probability."},
         {"name": "the numbers hidden", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\ndata: hide\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Histogram: Getting to school. Minutes, from 10 to 60. Students, from 0 to 6."},
         {"name": "the teacher's own", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\nalt: Most trips take 10 to 30 minutes. One takes 52.\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Most trips take 10 to 30 minutes. One takes 52."}
-      ],
-      "owed": "descriptionWords"
+      ]
     },
     "look": {
       "rule": "Lines and lettering take the page's own colours, light and dark, through the site's colour names, so a plot changes with the page and is drawn once. No colour in the drawing may be a fixed black or white: Vega-Lite draws a box plot's lines black unless each part is given a colour. On paper the whole plot is black on white and never split (figureFences.darkMode and printablePages.figures, which key on the figure's wrapper). Drawn about 400 wide and made smaller, never wider than the page.",
@@ -36164,9 +36165,7 @@
       {"id": "noFileLine", "line": "A plot names a column and not its file: what does the Problems row say? No page gave a sentence."}
     ],
     "ruledNotBuilt": [
-      {"id": "messages", "ruled": "236.5", "line": "The Problems row says each reason in its own words, with the line; a row of a file has the line of the block that names the column."},
       {"id": "failedPlotWords", "ruled": "236.5", "line": "Students see the sentence alone."},
-      {"id": "descriptionWords", "ruled": "236.4", "line": "What a screen reader says with no alt: line."},
       {"id": "barData", "ruled": "236.1, items 2, 3 and 10", "line": "Bus: 11; a probability as a fraction or a decimal; a bar chart from a file counts words."},
       {"id": "fileColumns", "ruled": "236.1, item 9", "line": "xColumn:, yColumn: and groupColumn:; and message 25, a spreadsheet that is not CSV."},
       {"id": "emptyCell", "ruled": "236.3", "line": "An empty cell: that student is left out."},

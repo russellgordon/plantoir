@@ -688,8 +688,8 @@ def pages_students_see(content_root, is_hidden, place_of, source_of, skip=None, 
 
 def reason_sentence(problem: dict, said: dict) -> str:
     if problem.get("engine") == PLOT_JOB:
-        # A plot's reason by its name until it has a sentence (#1093).
-        return site_health.plot_reason_words(problem, JOB_SECONDS) or problem["reason"]
+        # By its reason's name while the owner has given no sentence (#1093).
+        return problem["sentence"] or problem["reason"]
     # With nothing said, a reason never reads "()" (#718 review M1): the
     # one function the folder problem uses too.
     return site_health.figure_reason_words(problem, said["reasons"], said.get("reasonsWithoutDetail"),
@@ -915,8 +915,9 @@ def _located(figure: dict, problem: dict) -> dict:
         "said": problem.get("said"),
     }
     if figure["engine"] == PLOT_JOB:
-        # What was typed, its row in a CSV file, and the line of
-        # plotFences.owed the plot waits for.
+        # Its finished words (plot_words.py), what was typed, its row in a CSV
+        # file, and the line of plotFences.ruledNotBuilt the plot waits for.
+        located["sentence"] = problem["sentence"]
         located["value"] = problem.get("value")
         located["fileRow"] = problem.get("fileRow")
         located["waitsFor"] = problem.get("waitsFor")
@@ -925,10 +926,10 @@ def _located(figure: dict, problem: dict) -> dict:
 
 def health_finding_facts(outcome: dict) -> list:
     """The `figure_problems` fact for site_health: one entry per figure. A
-    plot's is left out until the contract has the words for it (#1093), so no
+    plot's is left out while the owner has given no sentence for it (#1093), so no
     row on the Problems tab ever says something nobody wrote."""
     facts = []
     for problem in outcome.get("problems") or []:
-        if problem["engine"] != PLOT_JOB or site_health.a_plot_can_be_reported(problem):
+        if problem["engine"] != PLOT_JOB or problem["sentence"] is not None:
             facts.append(problem)
     return facts

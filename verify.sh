@@ -2633,6 +2633,8 @@ check_baked scripts/plots.py              /opt/scripts/plots.py
 check_baked scripts/plot_drawing.py       /opt/scripts/plot_drawing.py
 # And the pass over the pages.
 check_baked scripts/plot_pages.py         /opt/scripts/plot_pages.py
+# And what is said of a plot.
+check_baked scripts/plot_words.py         /opt/scripts/plot_words.py
 # PhET simulations (#674): the pass, and the folder every download is kept in.
 check_baked scripts/phet.py               /opt/scripts/phet.py
 check_baked scripts/kept_downloads.py     /opt/scripts/kept_downloads.py

@@ -21,14 +21,13 @@ its quartiles are not the ones Plantoir's courses teach (ruling 232.7).
 `work_out` answers one of three dictionaries, all plain data:
 
     {"state": "plot", "type", "title", "xLabel", "yLabel", "file", "settings",
-     "data", "drawn", "table", "leftOut"}
+     "data", "drawn", "table"}
     {"state": "mistake", "type", "problem", "settings"}
     {"state": "waits", "awaits", "body"}
 
 **plot**: `drawn` depends on the kind (each `_draw_...` function below shows
 its own), `table` is what the Data line opens to, or None when it is hidden,
-and `file` is where the CSV file was found, or None for typed data. `leftOut`
-is always empty.
+and `file` is where the CSV file was found, or None for typed data.
 
 `settings`, of a plot and of a mistake, are the lines above the dashes: the
 names as the contract spells them, the values as typed. `data` is what the
@@ -922,9 +921,6 @@ def work_out(body: str, page_path: str, content_root, off_the_website=()) -> dic
         "data": data,
         "drawn": _plain(_DRAW[kind](settings, data)),
         "table": _table(kind, settings, data),
-        # Nothing is, now. It goes when plot_drawing.py and plot_pages.py no
-        # longer ask.
-        "leftOut": [],
     }
 
 

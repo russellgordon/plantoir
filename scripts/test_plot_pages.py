@@ -4,10 +4,10 @@ Statistical plots in a course page (#1093, piece D): the build's half.
 
 One guard round each plot: whatever goes wrong while a plot is read, worked
 out or drawn, the build carries on, the other figures are drawn, and the plot
-is listed with its reason and its line. The words come from ONE place,
-plotFences.errors, which holds no sentence yet: until it does, students see
-the block as typed, no sentence is said, and the build's output gives the
-reason's name.
+is listed with its reason, its line and its sentence. The words come from ONE
+place, the contract, through plot_words.py: each mistake is taken here from a
+typed block, or a file, to its row on the Problems tab and to the build's own
+line, and each description to the page.
 
 **Stdlib only, and no Node**: the engine is test_figures.py's stand-in. What
 Quartz makes of it is scripts/test_plots_on_the_site.py.
@@ -24,6 +24,8 @@ import contracts
 import figures
 import page_features
 import plot_drawing
+import plot_pages
+import plot_words
 import plots
 import section_problems
 import site_health
@@ -73,13 +75,16 @@ class PlotPagesTests(unittest.TestCase):
         self.assertTrue(entry["ok"])
         self.assertTrue((self.space.output / "quartz" / figures.WORKSPACE / entry["svg"]).is_file())
         self.assertEqual(entry["title"], "Getting to school")
+        self.assertEqual(entry["description"], "Histogram: Getting to school. Minutes. 11 values, from 12 to 52.")
         self.assertEqual(entry["table"], {"header": ["Minutes"], "rows": [[BUS]]})
-        self.assertEqual(self.space.manifest()["plotWords"], {"data": "Data", "failed": None})
+        self.assertEqual(self.space.manifest()["plotWords"], {"data": "Data", "failed": "This plot couldn’t be drawn."})
 
     def test_data_hide_hands_over_no_table_and_none_of_the_numbers(self):
         self.prepare([page(fence(HISTOGRAM.replace("---", "data: hide\n---")))])
         entry, = self.entries()
         self.assertIsNone(entry["table"])
+        self.assertEqual(entry["description"],
+                         "Histogram: Getting to school. Minutes, from 10 to 60. Students, from 0 to 6.")
         self.assertNotIn(BUS, json.dumps(self.space.manifest()))
 
     def test_the_second_build_draws_nothing(self):
@@ -138,7 +143,8 @@ class PlotPagesTests(unittest.TestCase):
         self.assertEqual(problem["line"], 6 + (problem["blockLine"] or 0))
         line = problem["line"]
         said = [one for one in self.space.said if one.startswith("plantoir: error:")]
-        self.assertEqual(said, [f"plantoir: error: Unit 1/Lesson.md: plot block 1, line {line}: {problem['reason']}"])
+        self.assertEqual(said, [f"plantoir: error: Unit 1/Lesson.md: plot block 1, line {line}: {problem['sentence']}"])
+        self.assertTrue(problem["sentence"])
         return problem
 
     def test_a_mistake_is_listed_with_its_reason_and_line(self):
@@ -213,19 +219,17 @@ class PlotPagesTests(unittest.TestCase):
         problem = self.failure("type: dotplot\nfile: Survey.csv\ncolumn: Minutes")
         self.assertEqual((problem["reason"], problem["fileRow"], problem["value"]), ("notANumber", 3, "two"))
 
-    def test_what_the_owner_has_not_settled_is_drawing_stopped(self):
-        for body, waits_for in (
-            ("type: normal", "normalSettings"),
-            ("type: bar\n---\nBus: 3", "barData"),
-            ("type: histogram\n---\n1, 2", "noInterval"),
-            (DOTS.replace("---", "alt: Marks\n---"), "altSetting"),
-            ("type: stemleaf\n---\n12, 15", "stemleafKey"),
-            ("type: scatter\nline: best fit\n---\n1, 2\n2, 3", "bestFitEnds"),
-        ):
-            with self.subTest(waits_for=waits_for):
-                self.space.said.clear()
-                problem = self.failure(body)
-                self.assertEqual((problem["reason"], problem["waitsFor"]), ("drawingStopped", waits_for))
+    def test_a_block_that_waits_for_a_piece_is_drawing_stopped(self):
+        real = plots.work_out
+
+        def waits(body, *rest):
+            if "Getting to school" in body:
+                return {"state": "waits", "awaits": "aRuling", "body": body}
+            return real(body, *rest)
+
+        with mock.patch.object(plots, "work_out", waits):
+            problem = self.failure(HISTOGRAM)
+        self.assertEqual((problem["reason"], problem["waitsFor"]), ("drawingStopped", "aRuling"))
 
     def test_a_fault_nobody_foresaw_while_one_plot_is_read_costs_that_plot_only(self):
         for module, name in ((plots, "work_out"), (plot_drawing, "job")):
@@ -279,21 +283,185 @@ class PlotPagesTests(unittest.TestCase):
 
     # ---- What is said, and when
 
-    def test_no_sentence_is_said_until_there_is_one(self):
-        outcome = self.prepare([page(fence("type: dotplot"))])
-        self.assertEqual(len(outcome["problems"]), 1)
-        self.assertEqual(figures.health_finding_facts(outcome), [])
+    def rows(self, outcome: dict) -> list:
+        """What the Problems tab lists, one for each plot or figure."""
+        table = {}
+        for check in contracts.section("shared-rules", "siteHealth", "checks"):
+            table[check["name"]] = check
+        return section_problems._list_rows("figuresCouldNotBeDrawn", figures.health_finding_facts(outcome),
+                                           "MDM4U", 1, table)
 
-    def test_a_diagram_beside_it_is_still_reported(self):
-        outcome = self.prepare([page(fence("type: dotplot") + "\n" + fence("FAIL", "tikz"))])
-        facts = figures.health_finding_facts(outcome)
-        self.assertEqual([one["engine"] for one in facts], ["tikz"])
+    def said_of(self, body: str) -> str:
+        """The end of the Problems row for `body`, seen to be the end of the
+        build's line too, with "line n: " before it."""
+        self.space.said.clear()
+        text = "Before.\n\n" + fence(body)
+        outcome = self.prepare([page(text, source="---\ntitle: T\n---\n" + text)])
+        row, = self.rows(outcome)
+        beginning = "“Unit 1/Lesson”, plot 1, "
+        self.assertTrue(row["item"].startswith(beginning), row["item"])
+        end = row["item"][len(beginning):]
+        self.assertIn("plantoir: error: Unit 1/Lesson.md: plot block 1, " + end, self.space.said)
+        self.assertEqual(row["sentence"], "A diagram, graph or plot on “Unit 1/Lesson” in MDM4U Section 1 could not be drawn.")
+        return end
+
+    def test_each_mistake_is_said_on_its_line_in_the_words_of_the_page(self):
+        """From the block typed to the whole row. The fence opens on line 6."""
+        normal = "type: normal\nmean: 32\nstandard deviation: 10.2"
+        for body, expected in (
+            ("title: Quiz\n---\n1", "line 6: there is no type: line - add one, such as type: histogram"),
+            ("type: pie\n---\n1", "line 7: “pie” isn’t a kind of plot - use histogram, boxplot, scatter, residuals, "
+                                  "dotplot, stemleaf, normal, bar or probability"),
+            ("type: dotplot\nFriday’s quiz\n---\n1", "line 8: this line has no colon - write a setting as "
+                                                     "title: Friday’s quiz, and put data under a line of three dashes"),
+            ("type: boxplot\noutlier: no\n---\n1", "line 8: “outlier:” isn’t a plot setting - check the spelling, "
+                                                  "or take this line out"),
+            ("type: dotplot\ntitle: A\ntitle: B\n---\n1", "line 9: title: is there twice - keep one of them"),
+            ("type: dotplot\ninterval: 2\n---\n1", "line 8: interval: isn’t for a dot plot - take this line out, "
+                                                  "or change the type: line"),
+            ("type: normal\nstandard deviation: 10.2", "line 6: there is no mean: line - add one, such as mean: 32"),
+            ("type: normal\nmean: 32", "line 6: there is no standard deviation: line - add one, such as "
+                                      "standard deviation: 10.2"),
+            (HISTOGRAM.replace("interval: 10", "interval: 0"),
+             "line 11: interval: needs a number above 0 - type one, such as 10, in place of “0”"),
+            (normal.replace("32", "32 cm"),
+             "line 8: mean: needs a number and nothing else - type one, such as 32, in place of “32 cm”"),
+            (normal + "\nshade: 24", "line 10: shade: doesn’t say which part to shade - type 24 to 38, below 24 or "
+                                    "above 38, in place of “24”"),
+            ("type: scatter\nline: yes\n---\n1, 2\n2, 3",
+             "line 8: line: can only be best fit - type that in place of “yes”, or take this line out"),
+            ("type: bar\nstacked: maybe\n---\nBus: 1",
+             "line 8: stacked: can only be yes or no - type one of them in place of “maybe”"),
+            ("type: dotplot\ndata: none\n---\n1",
+             "line 8: data: can only be hide - type that in place of “none”, or take this line out"),
+            ("type: dotplot", "line 6: there is no data - add it under a line of three dashes"),
+            ("type: boxplot\n---\nBus: 12, fifteen", "line 9: “fifteen” isn’t a number - write it in digits, with no unit"),
+            ("type: boxplot\n---\nBus: 12, , 15",
+             "line 9: there is no number between two commas - add the number, or take out a comma"),
+            ("type: scatter\n---\n1, 2\n2",
+             "line 10: a point needs two numbers - type them with a comma between, such as 2, 58"),
+            ("type: bar\n---\nBus",
+             "line 9: a bar needs a name and a number - type them with a colon between, such as Bus: 11"),
+            ("type: bar\n---\nGrade 9: 11, 9, 5", "line 9: Grade 9 has 3 numbers, and a bar has one - name the bars on "
+                                                 "a line above the dashes, such as bars: Bus, Walk, Car"),
+            ("type: bar\nbars: Bus, Walk, Car\n---\nGrade 9: 11, 9",
+             "line 10: Grade 9 has 2 numbers for 3 bars - give one for each: Bus, Walk, Car"),
+            (normal + "\n---\n12, 15", "line 11: a normal curve has no data - take out the numbers under the dashes"),
+            ("type: residuals\n---\n1, 2\n1, 3", "line 6: every point has the same first number, so there is no line of "
+                                                "best fit - check the first numbers"),
+            ("type: stemleaf\n---\n-3, 12",
+             "line 9: a stem-and-leaf plot can’t show a number below 0 - use a histogram or a dot plot"),
+            ("type: histogram\ninterval: 5\n---\n12, 15, 15171820, 22", "line 6: interval: 5 makes 3,034,363 bars - "
+             "check the numbers for a missing comma, or type a larger interval"),
+            ("type: stemleaf\n---\n12, 15171820", "line 6: these numbers make 1,517,182 rows - check for a missing "
+                                                "comma, or use a histogram"),
+        ):
+            with self.subTest(expected=expected):
+                self.assertEqual(self.said_of(body), expected)
+
+    def test_each_mistake_in_a_file_names_the_file_as_typed(self):
+        beside = self.content / "Unit 1"
+        # Braces are a teacher's to use: they are never filled in.
+        name = "{column} {value}.csv"
+        (beside / name).write_text("Student,Minutes\n1,12\n2,{file}\n", encoding="utf-8")
+        (beside / "Empty.csv").write_text("Student,Minutes\n", encoding="utf-8")
+        (beside / "Open.csv").write_text("Minutes,How\n12,\"Bus\n15,Walk\n", encoding="utf-8")
+        body = "type: histogram\nfile: {}\ncolumn: Minutes"
+        for typed, expected in (
+            (body.replace("{}", "Not There.csv"), "Not There.csv isn’t beside the page, in the course folder or in Media "
+                                                  "- check the name, or put the file beside the page"),
+            ("type: dotplot\nfile: Empty.csv", "there is no column: line - add one with a word from the top row of the "
+                                               "file, such as column: Minutes"),
+            (body.replace("{}", name).replace("Minutes", "Time"),
+             name + " has no column named Time - use a word from the top row of the file"),
+            (body.replace("{}", "Empty.csv"),
+             "Empty.csv has nothing under Minutes - add the numbers, or name another column"),
+            (body.replace("{}", name),
+             "row 3 of " + name + " has “{file}” under Minutes - type a number, or leave the cell empty"),
+            (body.replace("{}", "Empty.csv") + "\n---\n12",
+             "this plot has a file: line and typed data - keep one of them"),
+            (body.replace("{}", "Open.csv"),
+             "row 2 of Open.csv has a quotation mark out of place - open the file and take it out"),
+        ):
+            with self.subTest(expected=expected):
+                self.assertEqual(self.said_of(typed).split(": ", 1)[1], expected)
+
+    def test_a_mistake_in_a_file_names_the_column_on_its_line(self):
+        """Of points, the `line` says which of the two columns it is."""
+        body = "type: scatter\nfile: Study Survey.csv\nxColumn: Hours\nyColumn: Mark"
+        settings = {"type": "scatter", "file": "Study Survey.csv", "xColumn": "Hours", "yColumn": "Mark"}
+        for line, column in ((3, "Hours"), (4, "Mark")):
+            problem = {"reason": "notANumber", "line": line, "fileRow": 3, "value": "absent"}
+            worked = {"state": "mistake", "type": "scatter", "problem": problem, "settings": settings}
+            self.assertEqual(plot_words.sentence(worked, body), f"row 3 of Study Survey.csv has “absent” under {column} "
+                                                                "- type a number, or leave the cell empty")
+
+    def test_a_mistake_with_no_sentence_yet_is_not_on_the_problems_tab(self):
+        """A column and no file: the owner has not given its sentence."""
+        outcome = self.prepare([page(fence("type: dotplot\ncolumn: Minutes") + "\n" + fence("FAIL", "tikz"))])
+        self.assertEqual([one["engine"] for one in outcome["problems"]], ["tikz", "statplot"])
+        self.assertEqual([one["engine"] for one in figures.health_finding_facts(outcome)], ["tikz"])
+        self.assertIn("plantoir: error: Unit 1/Lesson.md: plot block 1, line 2 of the block: settingMissing",
+                      self.space.said)
+
+    def test_a_plot_the_engine_does_not_draw_has_its_sentence(self):
+        for word, expected in (
+            ("STOPPED", "Plantoir couldn’t draw this plot - choose Report a Problem… from the Help menu"),
+            ("SLEEP", "it took longer than 20 seconds to draw - preview or deploy again"),
+        ):
+            outcome = self.prepare([page(fence(HISTOGRAM.replace("Getting to school", word)))], job_seconds=1)
+            self.assertEqual(self.rows(outcome)[0]["item"], "“Unit 1/Lesson”, plot 1: " + expected)
+        self.space.command = ["/not/there"]
+        outcome = self.prepare([page(fence(HISTOGRAM))])
+        self.assertEqual(self.rows(outcome)[0]["item"], "“Unit 1/Lesson”, plot 1: this copy of Plantoir can’t draw plots "
+                                                        "- choose Report a Problem… from the Help menu")
+
+    # ---- What a screen reader says
+
+    def test_a_changed_description_reaches_the_page_with_no_new_drawing(self):
+        for alt in ("Most trips are short.", "One trip takes 52 {title}."):
+            self.prepare([page(fence(HISTOGRAM.replace("---", f"alt: {alt}\n---")))])
+            self.assertEqual(self.entries()[0]["description"], alt)
+        self.assertEqual(self.space.started(), 1)
+
+    def test_a_description_says_the_numbers_as_typed(self):
+        for body, expected in (
+            ("type: dotplot\n---\n3, 1.50, −2.0, 3.0", "Dot plot. 4 values, from −2.0 to 3."),
+            ("type: dotplot\ntitle: {xLabel}\nxLabel: {count}\n---\n1, 2", "Dot plot: {xLabel}. {count}. 2 values, from 1 to 2."),
+            ("type: scatter\nxLabel: Hours\n---\n1, 52\n2, 58", "Scatter plot. Hours, from 1 to 2. 2 points."),
+            ("type: normal\nmean: 0\nstandard deviation: 1\nshade: 1.50 to −1", "Normal curve. Shaded from −1 to 1.50."),
+            ("type: normal\nmean: 0\nstandard deviation: 1\nshade: Below 1", "Normal curve. Shaded below 1."),
+            ("type: normal\nmean: 0\nstandard deviation: 1\nshade: above 1", "Normal curve. Shaded above 1."),
+        ):
+            with self.subTest(expected=expected):
+                self.assertEqual(plot_words.description(plots.work_out(body, "Lesson.md", "/nowhere"), None), expected)
+
+    def test_with_the_numbers_hidden_only_the_axes_are_said(self):
+        for body, expected in (
+            ("type: dotplot\nxLabel: Mark\nyLabel: Students\ndata: Hide\n---\n5, 6, 10", "Dot plot. Mark, from 4 to 10. Students."),
+            ("type: normal\nxLabel: Height\nmean: 32\nstandard deviation: 10.2\nshade: 24 to 38\ndata: hide",
+             "Normal curve. Height, from 12 to 52."),
+            ("type: histogram\nxLabel: Mass\ninterval: 0.00001\ndata: hide\n---\n0.00001, 0.00002",
+             "Histogram. Mass, from 0.00001 to 0.00003."),
+        ):
+            with self.subTest(expected=expected):
+                worked = plots.work_out(body, "Lesson.md", "/nowhere")
+                self.assertEqual(plot_words.description(worked, plot_drawing.axes(worked)), expected)
+
+    def test_a_bar_charts_rows_are_named_and_a_list_of_numbers_is_not(self):
+        with mock.patch.object(plot_drawing, "job", lambda worked, number: {"key": "k"}):
+            for body, named in (("type: bar\n---\nBus: 3", True), ("type: boxplot\n---\nBus: 3", True),
+                                ("type: boxplot\n---\n3", False), ("type: scatter\n---\n1, 2", False)):
+                plot = {"body": body, "path": "Lesson.md"}
+                plot_pages.work_out(plot, self.content)
+                self.assertIsNone(plot["problem"])
+                self.assertEqual(plot["rowsAreNamed"], named, body)
 
     def test_the_words_are_read_from_one_table_and_said_as_soon_as_it_has_them(self):
         contract = json.loads((contracts.contracts_dir() / "shared-rules.json").read_text(encoding="utf-8"))
         errors = contract["plotFences"]["errors"]
         for reason in errors["reasons"]:
-            reason["words"] = "WORDS FOR " + reason["reason"] + " {value}"
+            reason["words"] = [{"words": "WORDS FOR " + reason["reason"] + " {value}"}]
         errors["whatStudentsSee"] = {"words": "WORDS FOR STUDENTS"}
         for check in contract["siteHealth"]["checks"]:
             if check["name"] == "figuresCouldNotBeDrawn":

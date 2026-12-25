@@ -28,6 +28,7 @@ from pathlib import Path
 
 import contracts
 import plot_drawing
+import plot_words
 import plots
 import toolchain_paths
 
@@ -101,28 +102,6 @@ def places(value, path=""):
             if isinstance(item, dict):
                 name = item.get("name") or item.get("type") or item.get("reason") or item.get("id") or index
             yield from places(item, f"{path}.{name}")
-
-
-class TheRules:
-    """What is ruled and not built, read as plainly as it is written. When a
-    piece builds a rule, its test moves to the code and this reading goes."""
-
-    @staticmethod
-    def sentence(reason, facts):
-        """What the Problems row says (errors.saying)."""
-        for one in reason["words"]:
-            fits = True
-            for name, wanted in one.get("if", {}).items():
-                if wanted is True:
-                    fits = fits and name in facts
-                else:
-                    fits = fits and facts.get(name) in (wanted if isinstance(wanted, list) else [wanted])
-            if fits:
-                shown = dict(facts)
-                if reason["reason"] == "tooManyParts":
-                    shown["value"] = f"{int(facts['value']):,}"
-                return one["words"] and one["words"].format(**shown)
-        return None
 
 
 class PlotContractTests(unittest.TestCase):
@@ -223,17 +202,16 @@ class PlotContractTests(unittest.TestCase):
                     continue
                 with self.subTest(message=one["message"], says=one["says"]):
                     numbers.add(one["message"])
-                    self.assertEqual(TheRules.sentence(reason, one["given"]), one["says"])
+                    self.assertEqual(plot_words.words_for(reason["reason"], one["given"]), one["says"])
                     self.assertEqual(one["says"].count(" - "), 1, "what is wrong, a dash, what to do")
         self.assertEqual(numbers, set(range(1, 34)) | {37, 38, 39})
 
     def test_every_setting_has_a_sentence_for_a_wrong_value(self):
-        reasons = {reason["reason"]: reason for reason in rules("errors", "reasons")}
         for item in rules("settings"):
             if item["value"] not in ("text", "names with commas between them"):
-                self.assertIsNotNone(TheRules.sentence(reasons["badValue"], {"name": item["name"], "value": "x"}), item["name"])
+                self.assertIsNotNone(plot_words.words_for("badValue", {"name": item["name"], "value": "x"}), item["name"])
         for name in ("type", "column", "xColumn", "yColumn", "mean", "standard deviation"):
-            self.assertIn(f"no {name}: line", TheRules.sentence(reasons["settingMissing"], {"name": name}))
+            self.assertIn(f"no {name}: line", plot_words.words_for("settingMissing", {"name": name}))
         self.assertEqual(set(rules("errors", "kindNames")), {kind["type"] for kind in rules("kinds")})
 
     def test_a_description_never_gives_what_may_be_the_question(self):
@@ -241,24 +219,15 @@ class PlotContractTests(unittest.TestCase):
             for word in ("median", "quartile", "outlier", "deviation", "slope"):
                 self.assertNotIn(word, case["says"].lower(), case["name"])
 
-    def test_the_problems_row_says_every_message(self):
-        """The mark `messages`: plot_words.py gives every sentence, or it stays."""
-        def check():
-            import plot_words
-            for reason in rules("errors", "reasons"):
-                for one in reason["words"]:
-                    if "awaits" not in one:
-                        self.assertEqual(plot_words.words_for(reason["reason"], one["given"]), one["says"])
-        self.met(dict(rules("errors", "saying"), name="errors.saying"), check)
+    def test_a_mistake_with_no_sentence_yet_has_none(self):
+        self.assertIsNone(plot_words.words_for("settingMissing", {"name": "file"}))
 
     def test_a_screen_reader_is_given_every_description(self):
-        """The mark `descriptionWords`: every case, or it stays."""
-        def check():
-            import plot_words
-            for case in rules("description", "cases"):
+        for case in rules("description", "cases"):
+            with self.subTest(case=case["name"]):
                 worked = plots.work_out(case["body"], "Lesson.md", "/nowhere")
-                self.assertEqual(plot_words.description(worked, plot_drawing.axes(worked)), case["says"], case["name"])
-        self.met(dict(rules("description"), name="description"), check)
+                axes = plot_drawing.axes(worked) if plot_words.needs_the_axes(worked) else None
+                self.assertEqual(plot_words.description(worked, axes), case["says"])
 
     def test_nothing_of_the_data_line_is_on_paper(self):
         """The mark `dataOnPaper`, as the style says it. That a handout with an

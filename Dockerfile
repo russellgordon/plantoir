@@ -405,6 +405,8 @@ COPY scripts/plot_drawing.py /opt/scripts/plot_drawing.py
 # And the pass over the pages, with its one guard round each plot, called by
 # figures.py.
 COPY scripts/plot_pages.py /opt/scripts/plot_pages.py
+# And what is said of a plot: why one was not drawn, and its description.
+COPY scripts/plot_words.py /opt/scripts/plot_words.py
 # PhET simulations (#674), and the folder every file a page downloads the
 # first time it uses it is kept in (keptDownloads).
 COPY scripts/kept_downloads.py /opt/scripts/kept_downloads.py

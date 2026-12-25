@@ -38,10 +38,6 @@ import plots
 
 ENGINE = "statplot"
 
-# Nothing here reads this. plot_pages.py does, until piece P3a of #1093 takes its
-# loop out; the two go together. plots.py leaves nothing out once P1a is in.
-UNFINISHED = ("bestFitEnds", "stemleafKey")
-
 # The sizes drawn on page seventeen: about 400 wide, made smaller by the page.
 WIDTH = 400
 NARROWEST = 240
