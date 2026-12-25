@@ -304,12 +304,9 @@ nonisolated struct CurriculumConnectionPage {
     // MARK: - Functions: the mark at a connection's end (`rewrite.theMark`)
 
     /// Whether the teacher's own words follow a connection that ends at
-    /// `place`: an empty line, then something the website shows, with no end
-    /// marker where that ends.
+    /// `place`: something the website shows, straight under it or lower down,
+    /// with no end marker where that ends.
     private func needsTheMark(from place: Int) -> Bool {
-        if place >= lines.count || !isEmpty(lines[place]) {
-            return false
-        }
         var index: Int = place
         var showsSomething: Bool = false
         while index < lines.count && !endsAConnection(index) {
@@ -325,9 +322,14 @@ nonisolated struct CurriculumConnectionPage {
     }
 
     /// Whether the line at `place` is the mark listing in full writes there,
-    /// and would write again: no other end marker is ever taken out.
+    /// and would write again: no other end marker is ever taken out. With a
+    /// quote straight under it the mark stays, or the quote would join the box.
     private func holdsTheMark(at place: Int, ofTheHeadingAt headingIndex: Int) -> Bool {
         if place >= lines.count {
+            return false
+        }
+        let below: Int = place + 1
+        if below < lines.count && lines[below].first == CurriculumConnectionPage.greaterThan {
             return false
         }
         var mark: [UInt16] = CurriculumConnectionPage.endMarker

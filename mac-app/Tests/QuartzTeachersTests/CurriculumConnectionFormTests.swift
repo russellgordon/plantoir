@@ -187,7 +187,7 @@ final class CurriculumConnectionFormTests: XCTestCase {
     /// Every `rewrite.cases` row: a page of a teacher's own, in both forms.
     func testEveryRewriteCaseTurnsBothWaysToTheByte() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try rewrite()["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 47, "rewrite.cases has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 55, "rewrite.cases has shrunk")
         for testCase in cases {
             assertTurnsBothWays(
                 listed: try XCTUnwrap(testCase["listed"] as? String),
@@ -224,10 +224,10 @@ final class CurriculumConnectionFormTests: XCTestCase {
 
     /// Where the end is marked and where it is not (`rewrite.theMark`), as
     /// the rule written out in Python gives each: code is something the
-    /// website shows; words with no empty line above them are read as part of
-    /// the box; an end marker with nothing under it is the teacher's own; and
-    /// one that is there already ends the teacher's words too. Windows pins
-    /// the same four.
+    /// website shows; words straight under a box are the teacher's own, marked
+    /// with no empty line above them too; an end marker with nothing under it
+    /// is the teacher's own; and one that is there already ends the teacher's
+    /// words too. Windows pins the same four.
     func testTheEndIsMarkedOnlyWhereTheRuleSays() {
         let box: String = "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"
         let heading: String = "## Curriculum connection\n\n![[A1.1]]\n"
@@ -236,7 +236,7 @@ final class CurriculumConnectionFormTests: XCTestCase {
         let listed: CurriculumConnectionForm = .listed
         let folded: CurriculumConnectionForm = .folded
         assertTurnsBothWays(listed: heading + end + code, folded: box + code, "code under a box")
-        assertSame(listed.rewriting(box + "Words.\n"), heading + "Words.\n", "words straight under a box")
+        assertTurnsBothWays(listed: heading + end + "Words.\n", folded: box + "Words.\n", "words straight under a box")
         assertSame(folded.rewriting(heading + end), box + end, "an end marker with nothing under it")
         assertSame(
             listed.rewriting(box + "\nWords.\n" + end), heading + "\nWords.\n" + end, "words with an end marker under them"
