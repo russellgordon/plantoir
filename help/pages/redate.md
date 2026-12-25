@@ -59,9 +59,7 @@ In the table, {{control:whyColumn}} is empty for a class that takes a day of its
 
 If the section's front page no longer shows the newest class students can see, Plantoir points it there again.
 
-{{mac}}
-If the front page could not be changed and still shows another class, an alert says so. See the part on the front page under If it does not work, below.
-{{/mac}}
+If the front page could not be changed and still shows another class, Plantoir says so. See the part on the front page under If it does not work, below.
 
 ## To add a class, not move the dates
 
@@ -102,5 +100,18 @@ The copy saved before the change is in Plantoir's list of backups. See [Back up 
   When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is re-dated again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the alert comes back.
   {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is. The {{sheet}} stays open, with its answer to read.
 {{/mac}}
+
+{{windows}}
+- **The dialog says which class the section's front page still shows.** The classes were re-dated, and they stay re-dated. Only the front page could not be changed. The dialog's title names the class the front page shows.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
+  Under the title is the reason. When the front page is read-only, the dialog says how to change that.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.reDated.readOnly ; nouns = classes}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.readOnly.windows}}
+  For any other reason, the dialog says this, and then gives the likely cause.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.reDated.anyOther ; nouns = classes}}
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
+  When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is re-dated again, and {{menu:editUndo}} still takes the whole change back as one. If the front page still cannot be changed, the dialog says so again.
+  {{control:frontPageStillShowsDone}} leaves the front page as it is, and the dialog shows its answer to read.
+{{/windows}}
 
 - **{{menu:reDateClasses}} is greyed.** The course is kept for reference, or the section is busy with a deploy, a backup or another command from the Section or Classes menu.
