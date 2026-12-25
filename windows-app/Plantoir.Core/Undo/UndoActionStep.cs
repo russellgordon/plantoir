@@ -42,6 +42,9 @@ internal class UndoStepRefusedException(UndoRefusal refusal, string message) : I
 
     /// <summary>The list could not take the step because the disk is full: it keeps what the pages held, and every file of a folder a step takes in (#595, #1068; the mac's <c>theListHadNoRoom</c>).</summary>
     internal bool TheListHadNoRoom { get; init; }
+
+    /// <summary>The disk was full, at the Undo list or at a file of the step. Told by the system's error, never by its words (ruling 222.1).</summary>
+    internal bool IsForAFullDisk => TheListHadNoRoom || Refusal.DiskIsFull;
 }
 
 /// <summary>
@@ -1297,7 +1300,7 @@ internal sealed class UndoActionStep
     }
 
     /// <summary>
-    /// Said for want of permission, here and by <c>AssistWorkspace.ReasonItStopped</c>:
+    /// Said for want of permission, of a file that is not a page of the teacher's, here and by <c>AssistWorkspace.ReasonItStopped</c>:
     /// <c>shared-rules.json</c> → <c>undo.savesOfSeveralPages.aFileWithNoPermission</c> (ruling 221.12).
     /// </summary>
     internal const string NoPermissionToChangeAFile = "Plantoir doesn’t have permission to change one of this course’s files.";

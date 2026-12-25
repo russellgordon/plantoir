@@ -144,12 +144,16 @@ public static class CoursePageCopy
     /// <summary>A page's reason when the copy was refused because another change is still being made: said as <c>refusedForAnotherChange.copyPage</c>, the wait once at the end (#899 Win-36, Round 23 number 1).</summary>
     public const string RefusedForAnotherChangeReason = "refusedForAnotherChange";
 
+    /// <summary>A page's reason when a full disk stopped the copy, which stops the whole of it (<c>whenTheDiskIsFull</c>, ruling 222.1).</summary>
+    public const string TheDiskIsFullReason = "thePageCouldNotBeWrittenTheDiskIsFull";
+
     /// <summary>
     /// The skips in the order the result says them (#949 E7, the mac's order
     /// since 30de77381; Round 23 number 1): the pages refused for another
     /// change first, then null where <c>waitAMoment</c> is said, once, straight
     /// after them, then every other skip in its own order. No null when no
-    /// page was refused.
+    /// page was refused. The pages a full disk stopped come last, and only the
+    /// last of them keeps that reason, so the disk is said once.
     /// </summary>
     public static List<Skip?> SkipsInTheOrderSaid(IReadOnlyList<Skip> skipped)
     {
@@ -157,8 +161,17 @@ public static class CoursePageCopy
         foreach (Skip skip in skipped)
             if (skip.Reason == RefusedForAnotherChangeReason) said.Add(skip);
         if (said.Count > 0) said.Add(null);
+        var stoppedByTheDisk = new List<Skip>();
         foreach (Skip skip in skipped)
-            if (skip.Reason != RefusedForAnotherChangeReason) said.Add(skip);
+        {
+            if (skip.Reason == TheDiskIsFullReason) stoppedByTheDisk.Add(skip);
+            else if (skip.Reason != RefusedForAnotherChangeReason) said.Add(skip);
+        }
+        for (int index = 0; index < stoppedByTheDisk.Count; index++)
+        {
+            bool isTheLast = index == stoppedByTheDisk.Count - 1;
+            said.Add(isTheLast ? stoppedByTheDisk[index] : stoppedByTheDisk[index] with { Reason = "thePageCouldNotBeWritten" });
+        }
         return said;
     }
 
@@ -547,6 +560,17 @@ public static class CoursePageCopy
         /// <summary>Set when nothing was written because the act was refused (a contract wording key).</summary>
         public string? Refusal { get; set; }
         public string? BackupName { get; set; }
+
+        /// <summary>The disk was full, so nothing was copied (ruling 222.1).</summary>
+        public bool WasStoppedByAFullDisk
+        {
+            get
+            {
+                foreach (Skip skip in Skipped)
+                    if (skip.Reason == TheDiskIsFullReason) return true;
+                return false;
+            }
+        }
     }
 
     /// <summary>
@@ -712,6 +736,7 @@ public static class CoursePageCopy
             Path.GetFileName(Path.TrimEndingDirectorySeparator(courseDirectory)),
             section: null, holds: "course", undo: undo, door: door);
         bool somethingThereWhenPlanned = false;
+        bool theDiskIsFull = false;
         try
         {
             foreach (var (_, target, bytes, _) in pagesToWrite)
@@ -759,6 +784,8 @@ public static class CoursePageCopy
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             somethingThereWhenPlanned = true;
+            // Told by the system's error, never by its words: every other cause keeps today's line.
+            theDiskIsFull = error is Plantoir.Core.Undo.UndoStepRefusedException { IsForAFullDisk: true };
         }
         if (somethingThereWhenPlanned)
         {
@@ -767,10 +794,12 @@ public static class CoursePageCopy
             foreach (var (page, target, _, _) in pagesToWrite)
             {
                 bool somethingHere = File.Exists(target) || Directory.Exists(target);
-                outcome.Skipped.Add(new Skip(page.Name, somethingHere ? "aPageOfThatNameIsAlreadyHere" : "thePageCouldNotBeWritten"));
+                outcome.Skipped.Add(new Skip(page.Name, somethingHere ? "aPageOfThatNameIsAlreadyHere"
+                    : theDiskIsFull ? TheDiskIsFullReason : "thePageCouldNotBeWritten"));
             }
+            // After a full disk there is no page to show a picture that was not copied.
             foreach (var (file, _) in picturesToWrite)
-                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
+                if (!theDiskIsFull) outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
             ActivityTrail.Note(ActivityTrail.Event.PagesCopiedFromAnotherCourse, TrailLine(request, outcome));
             return outcome;
         }

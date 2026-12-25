@@ -3590,7 +3590,8 @@ public sealed partial class AssistWorkspace
     /// mac's <c>saidWhenTheRolloverStopped</c>): as any action's
     /// (<see cref="RefusalForAStepThatStopped"/>), after the bring-in is put
     /// back; when it could not wholly be, that the section was not rolled over
-    /// and what stopped it (ruling 217.6). When everything is back and what stopped it was the old
+    /// and what stopped it (ruling 217.6). When everything is back, a full disk
+    /// or a read-only page of the teacher's is said with what to do; when what stopped it was the old
     /// website's record of published pages, that sentence whole, with no
     /// file's name (#958). <paramref name="pages"/> are those it would have
     /// given a new date, none where no date changes.
@@ -3612,6 +3613,9 @@ public sealed partial class AssistWorkspace
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.DidNotHappen(courseCode, section, moved.Message));
         RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages, _folder);
+        // Before the record of published pages: a full disk is said wherever it filled (rulings 222.1 and 222.15).
+        if (SaveThatStopped.WhatToDoAndAskAgain(said, _folder) is { } whatToDo)
+            return new AssistRefusal(RolloverStillMovedWording.DidNotHappen(courseCode, section, whatToDo)) { RollOverStoppedAt = stoppedAt };
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
         AssistRefusal refusal = refusalForTheStep(said);
@@ -4906,6 +4910,9 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            // A full disk, or the page and what to do (rulings 222.1 and 222.15).
+            if (SaveThatStopped.WhatToDoAndAskAgain(error, _folder) is { } whatToDo)
+                throw new AssistRefusal($"{SaveThatStopped.NothingChanged} {whatToDo}");
             throw RefusalForAStepThatStopped(error, "the curriculum mentions", section);
         }
         recording.Done();

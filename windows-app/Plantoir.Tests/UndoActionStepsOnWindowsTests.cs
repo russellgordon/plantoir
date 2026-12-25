@@ -1440,7 +1440,8 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
     /// <summary>
     /// Curriculum mentions on a page that cannot be written (read-only): the
     /// step is refused before anything changes, said as "Nothing was
-    /// changed", no step on the list, the page as it was.
+    /// changed.", the page and what to do (<c>anAssistantsOtherChanges</c>,
+    /// ruling 222.15), no step on the list, the page as it was.
     /// </summary>
     [Fact]
     public void CurriculumMentionsOnAPageThatCannotBeWrittenChangeNothing()
@@ -1459,13 +1460,44 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             };
             string answered = WindowsActionsOnTheMacFixture.Run("addCurriculumMentions", workspace);
 
-            // Measured (review 1, LOW 4): a read-only page is said as a permission.
-            Assert.Equal("Nothing was changed: " + ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!["aFileWithNoPermission"]!["sentences"]!["windows"], answered);
+            var rule = ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!;
+            Assert.Equal(rule["anAssistantsOtherChanges"]!["openings"]!["addCurriculumMentions"] + " "
+                + rule["aPageLockedOrReadOnly"]!["asAnAssistant"]!["aPage"]!["readOnly"]!["windows"]!.ToString().Replace("{page}", "Loops"), answered);
             Assert.Equal(before, File.ReadAllBytes(page));
             // The door's refused step is begun and closed "failed": never applied, never offered.
             Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
         }
         finally { File.SetAttributes(page, FileAttributes.Normal); }
+    }
+
+    /// <summary>
+    /// Curriculum mentions stopped by a full disk, at the page or at the Undo
+    /// list: the opening, that the disk is full and to ask again (rulings 222.1
+    /// and 222.15). MUST FAIL with "Nothing was changed: …" back.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CurriculumMentionsOnAFullDiskSaySo(bool atTheList)
+    {
+        JsonElement recorded = WindowsActionsOnTheMacFixture.Recorded("addCurriculumMentions");
+        WindowsActionsOnTheMacFixture.Lay(Folder, recorded);
+        string page = UndoDoor.FullPath(Folder, recorded.GetProperty("files")[0].GetProperty("path").GetString()!);
+        byte[] before = File.ReadAllBytes(page);
+        var workspace = new AssistWorkspace(Folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Outside,
+            UndoList = new UndoForThisProcess(ListFolder, null),
+            UndoSeams = atTheList
+                ? new UndoSeams { AsTheBeginIsWritten = () => throw new IOException("what Windows says", unchecked((int)0x80070070)) }
+                : new UndoSeams { StagingWriteFailsAt = index => index == 0 },
+        };
+
+        string answered = WindowsActionsOnTheMacFixture.Run("addCurriculumMentions", workspace);
+
+        var rule = ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!;
+        Assert.Equal(rule["anAssistantsOtherChanges"]!["openings"]!["addCurriculumMentions"] + " " + rule["aFullDisk"]!["asAnAssistant"]!["windows"], answered);
+        Assert.Equal(before, File.ReadAllBytes(page));
     }
 
     /// <summary>

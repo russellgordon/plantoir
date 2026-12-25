@@ -559,18 +559,24 @@ internal static class UndoSwap
             {
                 string stagedFolder = BesidePath(target.FullPath, label, "new");
                 bool made;
+                bool treeFoundTheDiskFull;
                 try
                 {
                     MakeTheFolderOf(target.FullPath, foldersMade);
                     UndoLinks.RemoveFolder(stagedFolder);
-                    made = UndoTreeReading.Make(tree.Listing, tree.Contents, stagedFolder, failTheWrite: seams?.StagingWriteFailsAt?.Invoke(index) == true);
+                    made = UndoTreeReading.Make(tree.Listing, tree.Contents, stagedFolder, out treeFoundTheDiskFull,
+                                                failTheWrite: seams?.StagingWriteFailsAt?.Invoke(index) == true);
                 }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { made = false; }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    made = false;
+                    treeFoundTheDiskFull = Models.RestoreSwap.SaysTheDiskIsFull(error);
+                }
                 if (!made)
                 {
                     UndoLinks.RemoveFolder(stagedFolder);
                     Tidy();
-                    return new UndoSwapResult.Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath));
+                    return new UndoSwapResult.Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { DiskIsFull = treeFoundTheDiskFull });
                 }
                 stagedFolders[index] = stagedFolder;
                 continue;
@@ -761,7 +767,7 @@ internal static class UndoSwap
                 try { MakeTheFolderOf(target.FullPath, foldersMade); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
-                    return new UndoRefusal(UndoRefusalKind.CouldNotWrite, move.FromRelative);
+                    return new UndoRefusal(UndoRefusalKind.CouldNotWrite, move.FromRelative) { DiskIsFull = Models.RestoreSwap.SaysTheDiskIsFull(error) };
                 }
                 // MoveFileEx WITHOUT MOVEFILE_REPLACE_EXISTING: never over
                 // anything that appeared at the destination since. A rename

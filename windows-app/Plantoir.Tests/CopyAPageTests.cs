@@ -186,7 +186,7 @@ public class CopyAPageTests : IDisposable
     /// 1): since #899 Win-15 the page is written only by the Undo door, which
     /// stages it beside its place and puts it in whole or not at all, so a
     /// full disk at the staging write leaves nothing, and the page is said
-    /// as not written.
+    /// as not written for that reason (ruling 222.1).
     /// </summary>
     [Fact]
     public void AWriteThatFailsPartWayLeavesNoPageBehind()
@@ -202,7 +202,7 @@ public class CopyAPageTests : IDisposable
         Assert.False(File.Exists(Path.Combine(destination.DirectoryPath, "Concepts", "Recursion.md")));
         Assert.Empty(outcome.PagesCreated);
         Assert.Empty(outcome.MustBeRemoved);
-        Assert.Contains(outcome.Skipped, s => s.Reason == "thePageCouldNotBeWritten");
+        Assert.Contains(outcome.Skipped, s => s.Reason == CoursePageCopy.TheDiskIsFullReason);
     }
 
     [Fact]

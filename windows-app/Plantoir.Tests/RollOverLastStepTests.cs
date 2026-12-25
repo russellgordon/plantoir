@@ -80,13 +80,13 @@ public sealed class RollOverLastStepTests : IDisposable
 
     private static string Sentence(string key) => ContractLoader.LoadJson("assist-wording.json")["wording"]![key]!.ToString();
 
-    private AssistToolAnswer RollOver(string website, bool planning, AssistSurface surface = AssistSurface.Menu)
+    private AssistToolAnswer RollOver(string website, bool planning, AssistSurface surface = AssistSurface.Menu, UndoSeams? seams = null)
     {
         var tools = new PlantoirTools(new AssistWorkspace(Folder, new FakeLauncher(), undo: new UndoHistory())
         {
             Surface = surface,
             UndoList = new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock),
-            UndoDoorOfATest = _scribe.Door(),
+            UndoDoorOfATest = _scribe.Door(seams),
             MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0),
         });
         CallToolResult result = (planning
@@ -329,7 +329,7 @@ public sealed class RollOverLastStepTests : IDisposable
         using (Holding(contractCase["held"]!.ToString())) said = RollOver("new", planning: false);
 
         Assert.NotNull(said.RollOverStoppedAt);
-        Assert.Equal(contractCase["record"]!.ToString(), RollOverLastStep.Spelled(said.RollOverStoppedAt!.At));
+        Assert.Equal(contractCase["record"]!.ToString(), RollOverLastStep.Spelled(said.RollOverStoppedAt!.At!.Value));
         Assert.Equal(contractCase["held"]!.ToString() == "aClassPage" ? "Unit 1, Day 2" : null, said.RollOverStoppedAt!.Page);
         Assert.StartsWith("Nothing was changed", said.Summary);
         Assert.Equal(before, Everything());
@@ -386,6 +386,149 @@ public sealed class RollOverLastStepTests : IDisposable
         Assert.False(File.Exists(Netlify), done.Summary);
     }
 
+    // ---- Functions: a full disk, and an assistant (rulings 222.1 and 222.15) ----------------
+
+    /// <summary>The disk full, for real as far as the step can tell, at a page, at one of Plantoir's own records or at the Undo list, while <paramref name="isFull"/> says so.</summary>
+    private static UndoSeams AFullDisk(string stoppedBy, Func<bool> isFull) => stoppedBy switch
+    {
+        "page" => new UndoSeams { StagingWriteFailsAt = index => isFull() && index == 0 },
+        "aRecord" => new UndoSeams { RenameAnswers = (from, _) => isFull() && from.Contains(".published-pages", StringComparison.Ordinal) ? 112 : null },
+        "theList" => new UndoSeams { AsTheBeginIsWritten = () => { if (isFull()) throw new IOException("what Windows says", unchecked((int)0x80070070)); } },
+        _ => throw new ArgumentException(stoppedBy),
+    };
+
+    public static TheoryData<string, bool> WhereTheDiskFills()
+    {
+        var rows = new TheoryData<string, bool>();
+        foreach (JsonNode? each in Sheet["whenItCannotFinish"]!["aFullDisk"]!["cases"]!.AsArray())
+        {
+            string stoppedBy = each!["stoppedBy"]!.ToString();
+            rows.Add(stoppedBy, false);
+            // With the dates right no page is written.
+            if (stoppedBy != "page") rows.Add(stoppedBy, true);
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// Every case of <c>aFullDisk</c>: one paragraph, that the disk is full and
+    /// what to do, naming no record and no page, nothing changed, and Try Again
+    /// goes in once there is room. MUST FAIL with the record named, or the
+    /// teacher told to wait.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(WhereTheDiskFills))]
+    public void AFullDiskSaysSoWhereverItFilled(string stoppedBy, bool datesAlreadyRight)
+    {
+        Assert.Equal("undo.savesOfSeveralPages.aFullDisk.sentences", Sheet["whenItCannotFinish"]!["aFullDisk"]!["says"]!.ToString());
+        Lay(Netlify, LastYear);
+        if (datesAlreadyRight) PutTheDatesRight();
+        AssistToolAnswer read = RollOver("new", planning: true);
+        var before = Everything();
+        bool isFull = true;
+        UndoSeams seams = AFullDisk(stoppedBy, () => isFull);
+
+        AssistToolAnswer said = RollOver("new", planning: false, seams: seams);
+
+        Assert.Equal(RollOverLastStep.Stop.AFullDisk, said.RollOverStoppedAt);
+        Assert.Equal(SavesOfSeveralPages["aFullDisk"]!["sentences"]!["windows"]!.ToString(),
+                     Assert.Single(RollOverLastStep.Paragraphs(said.RollOverStoppedAt!, ClassNoun.Class)));
+        Assert.Equal(before, Everything());
+
+        isFull = false;
+        Assert.True(RollOverLastStep.IsThePlanThatWasRead(read, RollOver("new", planning: true)));
+        AssistToolAnswer done = RollOver("new", planning: false, seams: seams);
+        Assert.Null(done.RollOverStoppedAt);
+        Assert.False(File.Exists(Netlify) || File.Exists(Fragment), done.Summary);
+    }
+
+    /// <summary>What a full disk stopped crosses to the window as itself, with no record.</summary>
+    [Fact]
+    public void AFullDiskCrossesToTheWindow()
+    {
+        JsonObject sent = RollOverLastStep.ToJson(RollOverLastStep.Stop.AFullDisk);
+        Assert.Null(sent["record"]);
+        Assert.Equal(RollOverLastStep.Stop.AFullDisk, RollOverLastStep.StopFromJson(JsonNode.Parse(sent.ToJsonString())));
+        Assert.Null(RollOverLastStep.StopFromJson(JsonNode.Parse("""{"cause": "readOnly"}""")));
+    }
+
+    /// <summary>
+    /// The disk full at the copy of the course made first keeps the message
+    /// for that (ruling 223.1), from the menu and from an assistant. MUST FAIL
+    /// with every full disk given this sheet.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.Menu)]
+    [InlineData(AssistSurface.LocalWindow)]
+    public void AFullDiskAtTheCopyKeepsTheCopysMessage(AssistSurface surface)
+    {
+        Lay(Netlify, LastYear);
+        var before = Everything();
+        AssistToolAnswer said;
+        CourseArchiver.StoreForTesting.Value = _ => throw new IOException("what Windows says", unchecked((int)0x80070070));
+        try { said = RollOver("new", planning: false, surface); }
+        finally { CourseArchiver.StoreForTesting.Value = null; }
+        Assert.Null(said.RollOverStoppedAt);
+        Assert.Contains("ICS3U could not be backed up, so nothing was changed.", said.Summary);
+        Assert.Equal(before, Everything());
+    }
+
+    private static JsonNode SavesOfSeveralPages => ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!;
+
+    /// <summary>
+    /// From an assistant: the opening, then what to do, and "ask again", for a
+    /// read-only page and for a full disk wherever it filled
+    /// (<c>anAssistantsOtherChanges</c>). MUST FAIL with "choose Try Again",
+    /// or with today's "Nothing was changed: …".
+    /// </summary>
+    [Theory]
+    [InlineData("aPage", false)]
+    [InlineData("page", false)]
+    [InlineData("aRecord", false)]
+    [InlineData("aRecord", true)]
+    [InlineData("theList", false)]
+    [InlineData("theList", true)]
+    public void AnAssistantSaysWhatToDoAndToAskAgain(string stoppedBy, bool datesAlreadyRight)
+    {
+        Lay(Netlify, LastYear);
+        if (datesAlreadyRight) PutTheDatesRight();
+        var before = Everything();
+        bool isFull = stoppedBy != "aPage";
+        AssistToolAnswer said;
+        if (!isFull) File.SetAttributes(Day2, File.GetAttributes(Day2) | FileAttributes.ReadOnly);
+        try { said = RollOver("new", planning: false, AssistSurface.LocalWindow, isFull ? AFullDisk(stoppedBy, () => true) : null); }
+        finally { File.SetAttributes(Day2, File.GetAttributes(Day2) & ~FileAttributes.ReadOnly); }
+
+        string opening = SavesOfSeveralPages["anAssistantsOtherChanges"]!["openings"]!["rollOver"]!.ToString()
+            .Replace("{course}", "ICS3U").Replace("{section}", "1");
+        string whatToDo = isFull
+            ? SavesOfSeveralPages["aFullDisk"]!["asAnAssistant"]!["windows"]!.ToString()
+            : SavesOfSeveralPages["aPageLockedOrReadOnly"]!["asAnAssistant"]!["aPage"]!["readOnly"]!["windows"]!.ToString().Replace("{page}", "Unit 1, Day 2");
+        Assert.Contains($"{opening} {whatToDo}", said.Summary);
+        Assert.Null(said.RollOverStoppedAt);
+        Assert.Equal(before, Everything());
+    }
+
+    /// <summary>
+    /// A read-only record of Plantoir's own is no page of the teacher's: an
+    /// assistant keeps the general sentence. MUST FAIL with the record named.
+    /// </summary>
+    [Fact]
+    public void ARecordThatIsReadOnlyIsNeverNamedAsAPage()
+    {
+        // Its own record, and a page of the built website, which is in a hidden folder.
+        foreach (string own in new[] { "courses/ICS3U/.netlify_sites/section1.json", "courses/ICS3U/.merged_output/section1/index.md" })
+        {
+            string full = _scribe.FullPath("A", own);
+            Lay(full, "Plantoir's own.");
+            var refused = new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, own), "general");
+            File.SetAttributes(full, FileAttributes.ReadOnly);
+            try { Assert.Null(SaveThatStopped.WhatToDoAndAskAgain(refused, Folder)); }
+            finally { File.SetAttributes(full, FileAttributes.Normal); }
+        }
+        Assert.Null(SaveThatStopped.WhatToDoAndAskAgain(new IOException("full", unchecked((int)0x80070070)), Folder));
+    }
+
     /// <summary>
     /// A page another program holds keeps the words about another program,
     /// even when it is read-only too. MUST FAIL with the attribute alone
@@ -434,7 +577,7 @@ public sealed class RollOverLastStepTests : IDisposable
         var before = Everything();
         AssistToolAnswer said;
         using (RollOverRecordsTests.HeldOpen(held, FileShare.None)) said = RollOver("new", planning: false);
-        Assert.Equal(expected, said.RollOverStoppedAt is { } stop ? RollOverLastStep.Spelled(stop.At) : null);
+        Assert.Equal(expected, said.RollOverStoppedAt is { At: { } record } ? RollOverLastStep.Spelled(record) : null);
         // The record of published pages keeps its own words; under the others the text is the ruled message (223.1).
         if (expected == "publishedPages") Assert.Null(said.BackupStopped);
         else Assert.StartsWith("ICS3U could not be backed up, so nothing was changed.", said.Summary);
@@ -602,7 +745,11 @@ public sealed class RollOverLastStepTests : IDisposable
         Assert.Null(RollOverLastStep.StopFromJson(JsonNode.Parse("""{"record": "aPage"}""")));
     }
 
-    /// <summary>Only this section's records, and never a step left part way, a full disk, or a record not put back.</summary>
+    /// <summary>
+    /// Only this section's records, and never a step left part way or a record
+    /// not put back. A full disk names no record: it is said as itself, and
+    /// only when it stopped the step.
+    /// </summary>
     [Fact]
     public void WhichFailuresNameARecord()
     {
@@ -610,16 +757,17 @@ public sealed class RollOverLastStepTests : IDisposable
         var pages = new[] { new PlannedDate("Variables", concept, "created", null, new DateOnly(2026, 9, 8), 0) };
         RollOverLastStep.Stop? WhatStopped(Exception error) => RollOverLastStep.WhatStopped(error, 1, pages, Folder);
         RollOverLastStep.Record? Of(Exception error) => WhatStopped(error)?.At;
-        // A page a class brings is named too; one the rollover leaves alone, and a full disk, are not.
+        // A page a class brings is named too; one the rollover leaves alone is not, and nothing is for a full disk.
         var variables = new RollOverLastStep.Stop(RollOverLastStep.Record.APage, "Variables");
         Assert.Equal(variables, WhatStopped(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.FileIsInUse, concept), "in use")));
         Assert.Equal(variables, WhatStopped(new FileHeldOpenException(@"C:\Plantoir\courses\ICS3U\Concepts\Variables.md", new IOException("in use"))));
         Assert.Null(Of(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.FileIsInUse, "courses/ICS3U/Concepts/Loops.md"), "in use")));
-        Assert.Null(Of(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, concept) { DiskIsFull = true }, "full")));
+        Assert.Equal(RollOverLastStep.Stop.AFullDisk, WhatStopped(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, concept) { DiskIsFull = true }, "full")));
+        Assert.Null(WhatStopped(new IOException("full", unchecked((int)0x80070070))));   // at the copy of the course, never the step
         const string site = "courses/ICS3U/.netlify_sites/section1.json";
         var refusal = new UndoRefusal(UndoRefusalKind.FileIsInUse, site);
         Assert.Equal(RollOverLastStep.Record.TheOldWebsite, Of(new UndoStepRefusedException(refusal, "in use")));
-        Assert.Null(Of(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, site) { DiskIsFull = true }, "full")));
+        Assert.Equal(RollOverLastStep.Stop.AFullDisk, WhatStopped(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, site) { DiskIsFull = true }, "full")));
         Assert.Null(Of(new UndoStepLeftPartWayException(refusal, [], "part way")));
         Assert.Null(Of(new AssistWorkspace.RolloverStoppedAfterARecordMovedException("moved", new IOException("in use"))));
         Assert.Null(Of(new IOException("in use")));
