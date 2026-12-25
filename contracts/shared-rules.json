@@ -15610,6 +15610,42 @@
         "pageUnreadableWhy": "Every planned page is read into memory BEFORE anything moves, and one that cannot be read refuses everything. Skipping it — the insertion planner's habit — would write unit_word: Module while that page still said Unit, recognised by nothing: the exact silent failure unit_word exists to prevent.",
         "recordNotWritten": "Nothing was renamed, because the working folder could not be written to. Check that it is available, then try again.",
         "recordNotWrittenWhy": "The note under courses/.internal/renames/ is written after the backup and before the first page moves, and a failure to write it is a refusal with its own sentence — a rename with no note cannot be recognised if it stops, and 'renamed 0 of 3 and could not rename Unit 1, Day 1' would blame a page nothing had touched. On the Mac no record is written since M0 (#899 u7-19, Round 25 number 2): the list's recovery settles a stopped rename, and that a rename is running is its CourseActivity claim (#899 u7-19b); a record an older version left is still read. Both apps say this sentence when the step is refused because a place could not be written to: the Mac in an alert whose title is its first sentence, with Cancel and Try Again, Windows in its dialog. The computer's own report goes in the activity record on both platforms (ruling 211.25E). Windows writes it until W0.",
+        "aFullDisk": {
+          "note": "Ruling 224.3 (Russell, 2026-12-24). When the word could not be changed because the disk is full, a message of its own says so, in place of recordNotWritten, which stays for every other cause. It is said wherever the disk filled (cases): at the backup made first, at the Undo list, at a page, and on Windows at the rename's own record. Told by the system's error (referenceCourses.importing.whenTheDiskFills has the codes), never by its words, and carried as data in the rename's problem. The title is the platform's own, then the sentence. Try Again renames with the word typed. On Windows the message takes the place of the red line in the Rename dialog, and Cancel goes back to that dialog with the word still there. The computer's own report goes in the activity record, as for recordNotWritten; a backup that could not be saved has a line of its own there already.",
+          "title": {
+            "mac": "Nothing was renamed, because this Mac’s disk is full.",
+            "windows": "Nothing was renamed, because your PC’s disk is full."
+          },
+          "sentence": "Make some room, then choose Try Again.",
+          "buttons": {
+            "mac": ["Cancel", "Try Again"],
+            "windows": ["Try Again", "Cancel"]
+          },
+          "cases": [
+            {"stoppedAt": "theBackup", "diskIsFull": true, "says": "aFullDisk"},
+            {"stoppedAt": "theUndoList", "diskIsFull": true, "says": "aFullDisk"},
+            {"stoppedAt": "aPage", "diskIsFull": true, "says": "aFullDisk"},
+            {"stoppedAt": "theRecord", "onlyOn": "windows", "diskIsFull": true, "says": "aFullDisk"},
+            {"stoppedAt": "theUndoList", "diskIsFull": false, "says": "recordNotWritten"},
+            {"stoppedAt": "aPage", "diskIsFull": false, "says": "recordNotWritten"},
+            {"stoppedAt": "theRecord", "onlyOn": "windows", "diskIsFull": false, "says": "recordNotWritten"}
+          ]
+        },
+        "aPageInUse": {
+          "note": "Windows only: macOS does not refuse a change because another program has a file open. Ruling 224.G5 (Russell, 2026-12-24). A page another program holds is asked again for a moment first, as the backup is (course-management.json, backups.stoppedByTheBackup). Then a message of its own takes the place of the red line in the Rename dialog: the title, with the page named without .md and by the name it still has, never the new one; the sentence; and one row, the program, left out unless Windows names exactly one that is not Plantoir. sentence and row are keys of course-management.json, backups.stoppedByTheBackup.wording. It is said wherever the page was met: as the pages are read, at the backup, or as they are renamed. Try Again renames with the word typed; Cancel goes back to the Rename dialog with the word still there. pageUnreadable stays for a page that cannot be read for another reason. A held file that is not a page keeps the line it had, until the owner answers (the cases whose title is null).",
+          "appliesOn": ["windows"],
+          "title": "Nothing was renamed, because “{page}” is in use.",
+          "sentence": "closeThatFile",
+          "row": "inUseBy",
+          "buttons": ["Try Again", "Cancel"],
+          "cases": [
+            {"file": "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md", "program": "Microsoft OneDrive", "title": "Nothing was renamed, because “Unit 1, Day 3” is in use.", "row": {"label": "In use by", "value": "Microsoft OneDrive"}},
+            {"file": "courses/ICS3U/section1/All Classes/Unit 1, Day 3.md", "program": null, "title": "Nothing was renamed, because “Unit 1, Day 3” is in use.", "row": null},
+            {"file": "courses/ICS3U/Concepts/Loops.md", "why": "a page whose links would change", "program": null, "title": "Nothing was renamed, because “Loops” is in use.", "row": null},
+            {"file": "courses/ICS3U/course_config.json", "why": "not a page", "program": "Microsoft OneDrive", "title": null, "row": null},
+            {"file": "courses/ICS3U/.obsidian/Notes.md", "why": "in a folder the teacher does not see", "program": null, "title": null, "row": null}
+          ]
+        },
         "busy": "{code} is previewing or deploying right now. Stop that first, then rename.",
         "busyWhy": "The same sentence shape restoring a backup uses, for the same reason: a build copies the course's pages, and copying half of a rename builds a site with two numbering schemes. Checked against the preview and deploy leases before anything is touched.",
         "digitAndComma": "Not here: the two refusals for a word containing a digit or a comma are the wizard's own, ClassPageTerm.problem(with:), and the sheet reuses them."
