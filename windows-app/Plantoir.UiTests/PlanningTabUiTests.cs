@@ -447,14 +447,15 @@ public class PlanningTabUiTests
             app.BringToFront();
             app.SelectCourse(Code);
             WaitToShow(app, "courseSettingsForm");
-            EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+            // Through its own pattern: the pointer on it opens it, and a click may then close it again (OtherAssistantsSettingsUiTests).
+            MenuBar.Open(app, "Course", "courseReviseWith")["courseReviseWith"].Patterns.ExpandCollapse.Pattern.Expand();
             var revise = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithClaude")), Patience).Result;
             Assert.NotNull(revise);
             DrivenApp.PressMenuItem(revise!);
             var plans = UnitPlans.Read(Path.Combine(app.WorkspacePath, "courses", Code)).Plans;
             Assert.EndsWith(UnitPlans.GreetingSentence(plans), FixWithButtonsUiTests.Arrived(output)[^1]);
             app.BringToFront();
-            EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+            MenuBar.Open(app, "Course", "courseReviseWith")["courseReviseWith"].Patterns.ExpandCollapse.Pattern.Expand();
             var withCopilot = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithCopilot")), Patience).Result;
             Assert.NotNull(withCopilot);
             DrivenApp.PressMenuItem(withCopilot!);
