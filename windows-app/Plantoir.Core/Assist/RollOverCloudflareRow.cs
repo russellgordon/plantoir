@@ -26,6 +26,11 @@ public sealed class RollOverCloudflareRow
     private readonly bool _deploysToCloudflare;
     private readonly Task<int?> _websites;
 
+    // ---- Computed properties -------------------------------------------------------
+
+    /// <summary>Whether the answer is in, or none will come: <see cref="RowFor"/> then has the row at once, and before that it is late.</summary>
+    public bool HasItsAnswer => _websites.IsCompleted;
+
     // ---- Initializer ---------------------------------------------------------------
 
     /// <summary>Asks at once, off the caller's thread: reading the token can wait on Windows. A course that does not deploy to Cloudflare asks nothing.</summary>

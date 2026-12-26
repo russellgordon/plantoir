@@ -116,6 +116,15 @@ public static class PlanTableLayout
         return Math.Min(offered, Rows(room) + ExtraRows(windowHeight));
     }
 
+    /// <summary>
+    /// The re-date table's height once <paramref name="added"/> epx have come
+    /// under it (#723): shorter by as much, so the dialog keeps its size and
+    /// its buttons their place, but never under <see cref="FewestRows"/>, nor
+    /// taller than it was.
+    /// </summary>
+    public static double HeightOverALateRow(double height, double added) =>
+        Math.Min(height, Math.Max(FewestRows * RowPitch + 2 * PageTableLayout.TableBorder, height - Math.Max(0, added)));
+
     /// <summary>What a dialog keeps for its title, its padding and its buttons: a stage taller than the rest scrolls as a whole.</summary>
     public const double TitleAndButtons = 170;
 

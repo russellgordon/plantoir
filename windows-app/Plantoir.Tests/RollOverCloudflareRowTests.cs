@@ -90,6 +90,21 @@ public sealed class RollOverCloudflareRowTests
         Assert.NotNull(await new RollOverCloudflareRow(ACourse("netlify", "cloudflare_pages"), count).RowFor("new"));
     }
 
+    /// <summary>
+    /// A late row takes its height from the table, so the buttons stay where
+    /// they are; the table keeps its fewest rows, and one shorter than that
+    /// keeps its height. MUST FAIL with the table left as tall as it was.
+    /// </summary>
+    [Fact]
+    public void ALateRowTakesItsHeightFromTheTable()
+    {
+        double fewest = PlanTableLayout.FewestRows * PlanTableLayout.RowPitch + 2 * PageTableLayout.TableBorder;
+        Assert.Equal(300 - 46, PlanTableLayout.HeightOverALateRow(300, 46));
+        Assert.Equal(fewest, PlanTableLayout.HeightOverALateRow(fewest + 10, 46));
+        Assert.Equal(34, PlanTableLayout.HeightOverALateRow(34, 46));
+        Assert.Equal(300, PlanTableLayout.HeightOverALateRow(300, 0));
+    }
+
     // ---- The asking --------------------------------------------------------------------
 
     /// <summary>
@@ -105,11 +120,13 @@ public sealed class RollOverCloudflareRowTests
         Task<RollOverLastStep.Row?> first = asking.RowFor("new");
         Task<RollOverLastStep.Row?> again = asking.RowFor("new");
         Assert.False(first.IsCompleted);
+        Assert.False(asking.HasItsAnswer);
         count.Answer.SetResult(96);
         Assert.NotNull(await first);
         Assert.Equal(await first, await again);
         Assert.Equal(1, count.Asked);
         // Known already: the step shows with it, not a moment later.
+        Assert.True(asking.HasItsAnswer);
         Assert.True(asking.RowFor("new").IsCompleted);
     }
 

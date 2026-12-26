@@ -1191,16 +1191,24 @@ internal sealed class SectionVerbDialog
         SetContent(scroller, Fit);
         ShowThePlansButtons();
         // Under this step's rows at once when the answer is in, else when it comes.
-        if (others is not null && _cloudflare is { } cloudflare) _ = ShowCloudflaresRow(cloudflare, others, scroller, Fit);
+        if (others is not null && _cloudflare is { } cloudflare) _ = ShowCloudflaresRow(cloudflare, others, list, scroller, Fit);
     }
 
     /// <summary>Cloudflare's row (#723), last of all, if there is one and the step it was asked for still shows.</summary>
-    private async Task ShowCloudflaresRow(RollOverCloudflareRow cloudflare, Grid others, ScrollViewer step, Action fit)
+    /// <remarks>A row that comes late takes its height from the table, so that the buttons stay under the teacher's pointer.</remarks>
+    private async Task ShowCloudflaresRow(RollOverCloudflareRow cloudflare, Grid others, ListView? table, ScrollViewer step, Action fit)
     {
+        bool isLate = !cloudflare.HasItsAnswer;
         if (await cloudflare.RowFor(RollOverSent()) is not { } row) return;
         if (_cloudflare is null || _windowHasGone || !_host.Children.Contains(step)) return;
+        double before = others.DesiredSize.Height;
         AddALabelledRow(others, row, "sectionVerbPlanCloudflare");
-        fit();
+        if (isLate && table is not null)
+        {
+            others.Measure(new Windows.Foundation.Size(_planWidth - 2 * DialogPadding, double.PositiveInfinity));
+            table.Height = PlanTableLayout.HeightOverALateRow(table.Height, others.DesiredSize.Height - before);
+        }
+        else fit();
     }
 
     /// <summary>The re-date table's list, its header and what sizes its columns to the dialog.</summary>
