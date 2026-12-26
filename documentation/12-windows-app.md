@@ -11000,6 +11000,13 @@ on 2026-10-15) the way the mac's `SheetTitleScanTests` censuses sheets, so a
 new dialog arrives having been looked at; it also refuses a `TitleTemplate` or
 an element as a title, and checks the four call the helper.
 
+WinUI's dialog draws at most two lines of its title and cuts the rest off with
+no sign of it (`MaxLines="2"` on the presenter in its own template). A question
+with facts lifts that once it is laid out (`FactsQuestionDialog.ShowTheWholeTitle`),
+since the one about a reference course's name that is taken needs three or more
+(#826). The name a test reads is whole either way: only where the words are
+drawn shows a cut (`ReferenceNameTakenUiTests`).
+
 ### Open in Obsidian locks a reference course again first (item 4)
 
 2A made Open in Obsidian one route (`SidebarPane.OpenInObsidian`, above). The
