@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
 using Plantoir.Core.Models.SetUp;
 
 namespace Plantoir.Tests;
