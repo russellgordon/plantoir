@@ -15880,7 +15880,10 @@ two-folder UI test, red: "taken down when destination 1 finished").
 `Render` drew leg 1's ending ("Done", or "Something went wrong" since no leg
 had yet been marked finished) beside a Cancel that still stopped the
 deploy; it now draws the working state by
-`MultiDestinationDeployRunner.ShownTaskShowsAsWorking`. *A throw in the
+`MultiDestinationDeployRunner.ShownTaskShowsAsWorking`. The same rule holds
+the ending back, for one destination too, until the run has ended: its Undo
+step reads every file it wrote (about 70 seconds for 1,200 pages in a VM),
+Deploy is greyed until then, and "Done" says it can be pressed (#1148). *A throw in the
 ending.* `RunAsync`'s `finally` stamped, cleared the marks and set
 `IsRunning` false in sequence, so a throw from the stamp or from a listener
 skipped the rest and left the run going for good; each step now runs in a
