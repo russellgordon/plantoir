@@ -155,7 +155,8 @@ public class QuestionDialogScanTests
         {
             string text = File.ReadAllText(file);
             if (Relative(file) == "Views/FactsQuestionDialog.cs") continue;
-            Assert.False(Regex.IsMatch(text, @"FactsQuestionRow|\.DrawnLabel\b|\.Spoken\b"), Relative(file) + " draws a question's facts itself");
+            // A tip has a Spoken of its own (WindowTips.cs, "tip.Spoken"): that is a tip's name for Narrator, not a row of a question.
+            Assert.False(Regex.IsMatch(text, @"FactsQuestionRow|\.DrawnLabel\b|(?<!\btip)\.Spoken\b"), Relative(file) + " draws a question's facts itself");
             int count = Regex.Matches(text, @"FactsQuestionDialog\.Make\(").Count;
             if (count > 0) found[Relative(file)] = count;
         }
