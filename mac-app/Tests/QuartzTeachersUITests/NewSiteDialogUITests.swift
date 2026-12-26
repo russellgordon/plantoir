@@ -314,6 +314,13 @@ struct StubDeploy {
         let script: String = """
         #!/bin/bash
         # Written by NewSiteDialogUITests. $1 is the course, $2 the section.
+        # The app also asks which tokens are saved, as the folder opens and
+        # around a deploy (#1129). The real launcher answers that before
+        # anything of a deploy, and asks nobody a question.
+        if [ "$1" = "--token" ]; then
+            echo '{"saved":true,"answer":"notChecked","endsOn":null,"problem":null,"unreachable":[],"unchecked":[]}'
+            exit 0
+        fi
         echo $$ > \(shellQuoted(pidFileURL.path))
         state=\(shellQuoted(stateURL.path))
         section="$2"

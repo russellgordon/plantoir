@@ -294,6 +294,55 @@ final class PlanSharePutBackTests: XCTestCase {
         XCTAssertFalse(CourseActivity.courseIsBusy(folderPath: folder.path, courseCode: "SNC2D"))
     }
 
+    /// The share's end is noticed again while everything is put back: the
+    /// putting back goes on, and the course stays held for it.
+    func testAnEndNoticedAgainLeavesThePuttingBackAlone() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(
+            putBack: #"read -r _; echo '{"phase": "putBack", "cancelled": true}' > "$before"; exit 0"#
+        ))
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        try await startAShare(planRunner, course: course)
+        planRunner.cancel()
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        XCTAssertEqual(planRunner.stopping, .puttingBack)
+
+        planRunner.finished()
+        XCTAssertEqual(planRunner.stopping, .puttingBack, "the putting back was settled before it ended")
+        XCTAssertTrue(planRunner.cancelIsGrey)
+        XCTAssertTrue(CourseActivity.courseIsBusy(folderPath: folder.path, courseCode: "SNC2D"), "the course was let go")
+
+        planRunner.runner.send(line: "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        XCTAssertEqual(planRunner.stopping, .no)
+        XCTAssertFalse(planRunner.isShowingSheet)
+        XCTAssertEqual(asked().count, 2)
+    }
+
+    /// An end is settled once: noticed again after the teacher answered the
+    /// question a Change Password ends with, it does not ask it again.
+    func testAnEndNoticedTwiceIsSettledOnce() async throws {
+        let course: Course = try course(launcher: """
+            echo "PLANTOIR_PLAN_PASSWORD_SAVED: SNC2D 2026 waiting"
+            exit 0
+            """)
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        planRunner.start(
+            course: course, folder: folder, choice: .changePassword, includeAnswerKeys: false, year: 2026,
+            cloudflareAccountID: ""
+        )
+        XCTAssertTrue(planRunner.runner.isRunning, planRunner.runner.launchProblem ?? "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        XCTAssertTrue(planRunner.isAskingAboutNewPassword)
+
+        // The teacher answers Later, and the same end is noticed again.
+        planRunner.isAskingAboutNewPassword = false
+        planRunner.finished()
+        XCTAssertFalse(planRunner.isAskingAboutNewPassword, "the question already answered was asked again")
+    }
+
     /// Cloudflare cannot be reached: the sheet stays, says so, and its Try
     /// Again puts things back.
     func testASheetThatCouldNotPutThingsBackSaysSoAndTriesAgain() async throws {
