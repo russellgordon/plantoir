@@ -5,3 +5,5 @@ The controls never left the tab. Once the browser puts the plan's page in the ac
 - **Mend:** the window tests' search (`DrivenApp.FirstPastWebViews`) goes on after a web view, for `Find`, `FindOrNull` and `AssertAbsent`. The app is not changed.
 - **Not taken:** a group round the web view (measured: no help), and the bar before the plan in the tree (measured: found for 150 seconds, but it would be read before the plan).
 - **Tests:** `PastWebViewsRuleTests`; `PlanningTabUiTests.TheSharingControlsAreFoundOnceThePlansPageIsInTheTree`.
+- **The size tests** (`InTheSmallestWindow…`, `AtTheLargestText…`) measure each control once Tab has brought it into sight. Measured at 225% text: the Tab key scrolls the bar to the control it reaches; UI Automation's own Focus does not, and what is scrolled out of sight has no box.
+- **Open in Browser's test** deletes its page only once the first press is over; a page gone earlier greys the button, as it should.
