@@ -380,6 +380,10 @@ public class PlanningTabUiTests
         Assert.True(Retry.WhileFalse(() => File.Exists(opened), Patience).Result, "nothing was handed to a browser");
         Assert.EndsWith(" | " + new Uri(page).AbsoluteUri, Assert.Single(File.ReadAllLines(opened)));
 
+        // The press is over before the page goes: the app's own thread answers this once the press has judged
+        // the button again. A page gone while it was still at it greys the button at once, and rightly.
+        Assert.True(Enabled(app, "planningOpenInBrowser"));
+
         // The page gone since the button was drawn: said, nothing opened, and then greyed with the reason.
         File.Delete(page);
         app.ClickMiddleOf(app.Find("planningOpenInBrowser", "Open in Browser"));
@@ -547,7 +551,7 @@ public class PlanningTabUiTests
         IntPtr handle = app.Window.Properties.NativeWindowHandle.Value;
         WindowMinimumUiTests.ShowWindow(handle, 3 /* SW_MAXIMIZE */);
         WindowMinimumUiTests.Settle(app.Window);
-        var wide = controls.ToDictionary(id => id, id => app.Find(id, id).BoundingRectangle);
+        var wide = controls.ToDictionary(id => id, id => InSight(id, app.Find(area, area).BoundingRectangle));
         WindowMinimumUiTests.ShowWindow(handle, 9 /* SW_RESTORE */);
         WindowMinimumUiTests.Settle(app.Window);
         app.Window.Patterns.Transform.Pattern.Resize(400, 400);
@@ -568,23 +572,34 @@ public class PlanningTabUiTests
             Assert.True(plan.Top >= list.Bottom - 1 && plan.Bottom <= room.Top + 1 && plan.Height >= 40, $"the plan {plan} is not between {list} and {room}");
         }
 
-        var small = controls.ToDictionary(id => id, id => app.Find(id, id).BoundingRectangle);
+        // One at a time: what is scrolled out of sight has no box to measure.
         foreach (string id in controls)
         {
-            Assert.True(small[id].Left >= room.Left && small[id].Right <= room.Right + 1, $"{id} {small[id]} runs out of {room}");
-            Assert.True(small[id].Width >= wide[id].Width - 2 || small[id].Height > wide[id].Height + 4, $"{id} was cut from {wide[id]} to {small[id]}");
+            var small = InSight(id, room);
+            Assert.True(small.Left >= room.Left && small.Right <= room.Right + 1, $"{id} {small} runs out of {room}");
+            Assert.True(small.Width >= wide[id].Width - 2 || small.Height > wide[id].Height + 4, $"{id} was cut from {wide[id]} to {small}");
             foreach (string other in controls)
-                Assert.False(id != other && System.Drawing.Rectangle.Intersect(small[id], small[other]) is { Width: > 1, Height: > 1 },
-                             $"{id} {small[id]} is over {other} {small[other]}");
+            {
+                var beside = app.Find(other, other).BoundingRectangle;
+                Assert.False(id != other && System.Drawing.Rectangle.Intersect(small, beside) is { Width: > 1, Height: > 1 },
+                             $"{id} {small} is over {other} {beside}");
+            }
         }
         foreach (var words in app.Find(area, area).FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)))
             Assert.True(words.BoundingRectangle.IsEmpty || words.BoundingRectangle.Right <= room.Right + 1, $"\"{words.Name}\" {words.BoundingRectangle} runs out of {room}");
-        foreach (string id in controls)
+
+        // The keyboard on a control, which brings it into sight; its box once it is there.
+        System.Drawing.Rectangle InSight(string id, System.Drawing.Rectangle inside)
         {
             app.Find(id, id).Focus();
-            Assert.True(Retry.WhileFalse(() => app.Find(id, id) is { IsOffscreen: false } found
-                                               && found.BoundingRectangle.Top >= room.Top - 1 && found.BoundingRectangle.Bottom <= room.Bottom + 1, Patience).Result,
-                        $"{id} does not come into sight when the keyboard is on it");
+            var box = System.Drawing.Rectangle.Empty;
+            Assert.True(Retry.WhileFalse(() =>
+            {
+                var found = app.Find(id, id);
+                box = found.BoundingRectangle;
+                return !found.IsOffscreen && !box.IsEmpty && box.Top >= inside.Top - 1 && box.Bottom <= inside.Bottom + 1;
+            }, Patience).Result, $"{id} {box} does not come into sight in {inside} when the keyboard is on it");
+            return box;
         }
     }
 
