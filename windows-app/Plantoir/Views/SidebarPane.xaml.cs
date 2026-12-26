@@ -1416,7 +1416,11 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        if (ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))) return;
+        if (ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course)))
+        {
+            NoteAnAssistantWasOpened();
+            return;
+        }
 
         _ = ShowError(OutsideDoorWording.ClaudeDidNotOpenTitle, OutsideDoorWording.ClaudeCouldNotStart(course.Code));
     }
@@ -1426,7 +1430,11 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        if (CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))) return;
+        if (CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course)))
+        {
+            NoteAnAssistantWasOpened();
+            return;
+        }
 
         _ = ShowError(OutsideDoorWording.CodexDidNotOpenTitle, OutsideDoorWording.CodexCouldNotStart(course.Code));
     }
@@ -1790,6 +1798,16 @@ public sealed partial class SidebarPane : UserControl
         if (RefusedWhileRevised(folder, course)) return;
 
         new AssistWindow(folder, course, number, _window).Activate();
+        NoteAnAssistantWasOpened();
+    }
+
+    /// <summary>An assistant was opened from Revise With, whichever it is and wherever the menu: its tip's feature was used (#851).</summary>
+    private static void NoteAnAssistantWasOpened() => App.Tips.Used("revisePagesWithAnAssistant");
+
+    /// <summary>Where the sidebar's tip points (#851): the button that adds a course, at its foot.</summary>
+    internal IEnumerable<TipPlace> TipPlaces()
+    {
+        yield return TipPlace.At("newToPlantoir", AddCourseButton, placement: TeachingTipPlacementMode.Top);
     }
 
     /// <summary>
@@ -3099,6 +3117,7 @@ public sealed partial class SidebarPane : UserControl
         if (_newReferenceCourseItem is not null) _newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;
         ToolTipService.SetToolTip(AddCourseButton, refusal ?? "Add a course or club");
         AutomationProperties.SetHelpText(AddCourseButton, refusal ?? "");   // read aloud, unlike a tooltip
+        _window.LookAtTheTipsSoon();
     }
 
     public async Task OpenNewCourseWizard(string? autoCreateCode = null, string? autoSections = null, bool forReference = false)

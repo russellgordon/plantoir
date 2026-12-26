@@ -384,6 +384,9 @@ COPY scripts/markdown_code.py /opt/scripts/markdown_code.py
 # One home for "does the built site show this page?" — read by build_site.py
 # and setup_course.py, and pinned by contracts/file-formats.json.
 COPY scripts/page_visibility.py /opt/scripts/page_visibility.py
+# Which pages are still as Plantoir wrote them (#1194): setup_course.py notes
+# each page it writes, as contracts/file-formats.json -> pagesAsTheyCame says.
+COPY scripts/pages_as_they_came.py /opt/scripts/pages_as_they_came.py
 # Pages that print (#454): which pages opt in, a teacher's own PDF, the gate
 # that puts the print engine only into sites that use it, and the corners of a
 # printed page. Both imported by build_site.py by bare name.

@@ -719,7 +719,13 @@ public static class SpecialFolderRenamer
         // Each page judged by the bytes its rewrite came from, never read
         // again: a page edited or removed after this read is a change the
         // door refuses, and the rename is planned again (review 1 M1).
-        foreach (var (place, read, rewritten) in planned) step.WriteBytes(place, rewritten, plannedFrom: read);
+        var asTheyCame = new PagesAsTheyCameInAStep(courseDirectory);
+        foreach (var (place, read, rewritten) in planned)
+        {
+            step.WriteBytes(place, rewritten, plannedFrom: read);
+            asTheyCame.Changed(read, rewritten);
+        }
+        asTheyCame.PlanInto(step);
         return planned.Count;
     }
 

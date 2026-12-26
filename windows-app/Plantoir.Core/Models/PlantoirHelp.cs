@@ -26,6 +26,15 @@ public static class PlantoirHelp
     /// <summary>Its trail line, the mac's (<c>PlantoirHelpPage.open</c>).</summary>
     public static string TrailLineFor(string id) => $"opened Plantoir Help at the page {id}";
 
+    /// <summary>The page a new teacher's tip opens: opening it is using that tip's feature.</summary>
+    public const string QuickStartPageId = "quick-start";
+
+    /// <summary><see cref="PageFor"/>, as text.</summary>
+    public static string PageAddress(string pageId) => PageFor(pageId).AbsoluteUri;
+
+    /// <summary><see cref="TrailLineFor"/>.</summary>
+    public static string PageTrailLine(string pageId) => TrailLineFor(pageId);
+
     /// <summary>The trail line (<c>activityTrail.mustRecord</c> → "opened Plantoir Help").</summary>
     public const string TrailLine = "Help ▸ Plantoir Help — opened the support page in the browser";
 }

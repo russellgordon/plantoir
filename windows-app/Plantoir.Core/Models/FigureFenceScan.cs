@@ -31,7 +31,14 @@ namespace Plantoir.Core.Models;
 public static class FigureFenceScan
 {
     /// <summary>One fenced block: the info string's first word as written, the 1-based line of its opening fence, and whether it opened after a second container.</summary>
-    public sealed record Block(string Lang, int Line, bool Nested);
+    public sealed record Block(string Lang, int Line, bool Nested)
+    {
+        /// <summary>The whole info string, as written after the fence's characters.</summary>
+        public string Info { get; init; } = "";
+
+        /// <summary>The block's lines, comments and its own quote markers taken off.</summary>
+        public IReadOnlyList<string> Lines { get; init; } = [];
+    }
 
     private readonly record struct FenceRun(char Character, int Length, int RestStart);
 
@@ -57,7 +64,7 @@ public static class FigureFenceScan
     {
         var (text, origin) = WithoutComments(original);
         var found = new List<Block>();
-        (char Character, int Length, int Depth)? open = null;
+        (char Character, int Length, int Depth, List<string> Lines)? open = null;
 
         int lineStart = 0, length = text.Length;
         while (lineStart <= length)
@@ -77,6 +84,7 @@ public static class FigureFenceScan
                     && run.Character == fence.Character && run.Length >= fence.Length
                     && IsBlank(text, run.RestStart, end))
                     open = null;
+                else fence.Lines.Add(text[contentStart..end]);
             }
             else
             {
@@ -99,8 +107,12 @@ public static class FigureFenceScan
                 if (run is { } opener && !(opener.Character == '`' && HoldsABacktick(text, opener.RestStart, end)))
                 {
                     int place = origin is null ? lineStart : origin[lineStart];
-                    found.Add(new Block(FirstWord(text, opener.RestStart, end), LineNumber(original, place), nested));
-                    open = (opener.Character, opener.Length, depth + quotesAfterMarker);
+                    var lines = new List<string>();
+                    found.Add(new Block(FirstWord(text, opener.RestStart, end), LineNumber(original, place), nested)
+                    {
+                        Info = text[opener.RestStart..end], Lines = lines,
+                    });
+                    open = (opener.Character, opener.Length, depth + quotesAfterMarker, lines);
                 }
             }
 

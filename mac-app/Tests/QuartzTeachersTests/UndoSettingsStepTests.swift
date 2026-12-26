@@ -116,7 +116,10 @@ final class UndoSettingsStepTests: XCTestCase {
         settings.asksBeforeStoppingAShare = true
         try assertTheNewestStep(changes: AppSettings.asksBeforeStoppingAShareKey, from: .bool(false), to: .bool(true))
 
-        XCTAssertEqual(try steps().count, 7)
+        settings.tipsAreOn = false
+        try assertTheNewestStep(changes: AppSettings.tipsAreOnKey, from: nil, to: .bool(false))
+
+        XCTAssertEqual(try steps().count, 8)
         XCTAssertEqual(store.string(forKey: AppSettings.previewOpensAtKey), PreviewOpensAt.lastViewed.rawValue)
         XCTAssertEqual(store.object(forKey: AppSettings.assistantAsksBeforeChangingKey) as? Bool, false)
         XCTAssertEqual(store.object(forKey: AppSettings.asksBeforeStoppingADeployKey) as? Bool, false)
@@ -389,7 +392,7 @@ final class UndoSettingsStepTests: XCTestCase {
         XCTAssertEqual(try steps().count, 2)
     }
 
-    /// The contract's table of Settings steps names exactly the seven keys
+    /// The contract's table of Settings steps names exactly the keys
     /// `AppSettings` puts through a step, and none of the keys left off.
     func testTheContractTableHoldsTheSevenKeys() throws {
         let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
@@ -404,8 +407,8 @@ final class UndoSettingsStepTests: XCTestCase {
             XCTAssertNil(row["menuName"], "\(key): no action name (Russell: \"No, just Undo.\")")
         }
         XCTAssertEqual(keys, Set(AppSettings.keysThatAreSteps))
-        XCTAssertEqual(AppSettings.keysThatAreSteps.count, 8)
-        for offList in [AppSettings.plansAcceptedKey, AppSettings.toldAboutTheSettingKey, AppSettings.cloudflareTokenEndsOnKey] {
+        XCTAssertEqual(AppSettings.keysThatAreSteps.count, 9)
+        for offList in [AppSettings.plansAcceptedKey, AppSettings.toldAboutTheSettingKey, AppSettings.cloudflareTokenEndsOnKey, TipsModel.seenKey, TipsModel.usedKey] {
             XCTAssertFalse(keys.contains(offList), "\(offList) is never on the list")
         }
     }

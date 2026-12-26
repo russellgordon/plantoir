@@ -97,7 +97,9 @@ extension SectionDetailView {
                 sectionFolder: sectionFolder, courseCode: courseCode, sectionNumber: number,
                 workingFolderPath: folder, from: from
             )
-            if !opened {
+            if opened {
+                TipsModel.shared.noteUse(ofTheFeatureOf: .seeTheWebsiteInYourFolder)
+            } else {
                 deployedFolderCouldNotOpen = true
             }
             refreshTheDeployedFolder()
@@ -117,7 +119,9 @@ extension SectionDetailView {
                 sectionFolder: sectionFolder, courseCode: courseCode, sectionNumber: number,
                 workingFolderPath: folder, from: .result
             )
-            if !opened {
+            if opened {
+                TipsModel.shared.noteUse(ofTheFeatureOf: .seeTheWebsiteInYourFolder)
+            } else {
                 deployedFolderCouldNotOpen = true
             }
             refreshTheDeployedFolder()

@@ -178,6 +178,8 @@ public sealed partial class MainWindow
         help.Add(new MenuFlyoutSeparator());
         Add(help, "Report a Problem…", "helpReportAProblem", null, null, () => ReportProblem_Click(this, new RoutedEventArgs()));
         help.Add(new MenuFlyoutSeparator());
+        Add(help, "Show Tips Again", "helpShowTipsAgain", null, null, ShowTipsAgain);
+        help.Add(new MenuFlyoutSeparator());
         Add(help, "About Plantoir", "helpAbout", null, null, () => About_Click(this, new RoutedEventArgs()));
 
         // Alt and a title's letter pressed TOGETHER open the menu with no letters
@@ -796,6 +798,7 @@ public sealed partial class MainWindow
         MoveKey(_sectionObsidianKey, (MenuFlyoutItem)_ruled[Item.SectionOpenInObsidian], onSection);
 
         _openRecentMenu.IsEnabled = enabled.Contains(Item.OpenRecent);
+        LookAtTheTipsSoon();
     }
 
     /// <summary>What the selected course (or the selected section's course) calls its class pages; Class with nothing selected.</summary>
@@ -942,8 +945,9 @@ public sealed partial class MainWindow
     /// <summary>The support page, in the browser (#491; the mac's item and address).</summary>
     private void OpenPlantoirHelp()
     {
-        if (ExternalLinks.Open(new Uri(PlantoirHelp.SupportPage)))
-            ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.TrailLine);
+        if (!ExternalLinks.Open(new Uri(PlantoirHelp.SupportPage))) return;
+        ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.TrailLine);
+        App.Tips.Used("findAnswersInHelp");
     }
 
     // ---- Help ▸ Publishing and Deploying ----------------------------------

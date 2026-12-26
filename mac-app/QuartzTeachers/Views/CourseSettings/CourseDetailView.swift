@@ -81,6 +81,9 @@ struct CourseDetailView: View {
                 return selectedTab
             },
             set: { (chosen: CourseDetailTab) in
+                if chosen == .planning {
+                    TipsModel.shared.noteUse(ofTheFeatureOf: .planYourUnits)
+                }
                 CourseDetailTabs.choose(chosen, current: &selectedTab, undoManager: undoManager)
             }
         )
@@ -99,7 +102,8 @@ struct CourseDetailView: View {
                     selection: tabBinding,
                     // Named by the window's own title (#993, D16).
                     name: course.displayCode,
-                    identifier: "courseTabs"
+                    identifier: "courseTabs",
+                    tabWithATip: (tab: .planning, tip: .planYourUnits)
                 )
             }
             CourseDetailContent(course: course, session: settingsSession, showsPlanning: showsPlanning) {

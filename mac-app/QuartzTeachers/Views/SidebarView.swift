@@ -423,6 +423,8 @@ struct SidebarView: View {
                 gettingReadyLine
             }
 
+            TipsAtTheFootOfTheSidebar()
+
             Divider()
 
             bottomBar
@@ -850,6 +852,7 @@ struct SidebarView: View {
             .disabled(workspace.folderIsGettingReady || workspace.folderIsAway)
             .help(workspace.folderReadinessReason ?? "Add a course or club")
             .accessibilityIdentifier("addCourseButton")
+            .tipPlace(.newToPlantoir, isReady: !workspace.folderIsGettingReady, edge: .top)
 
             Button {
                 // Through the menu item's own rule and closure (#457, the
@@ -1737,6 +1740,7 @@ struct SidebarView: View {
             ),
             unitPlans: UnitPlans.toMention(for: course)
         ) {
+            TipsModel.shared.noteUse(ofTheFeatureOf: .revisePagesWithAnAssistant)
             return
         }
         claudeProblem = ClaudeCodeLauncher.couldNotStartSentence(courseCode: course.code)
@@ -1782,6 +1786,7 @@ struct SidebarView: View {
             ),
             unitPlans: UnitPlans.toMention(for: course)
         ) {
+            TipsModel.shared.noteUse(ofTheFeatureOf: .revisePagesWithAnAssistant)
             return
         }
         codexProblem = CodexLauncher.couldNotStartSentence(courseCode: course.code)
@@ -1824,6 +1829,7 @@ struct SidebarView: View {
             ),
             unitPlans: UnitPlans.toMention(for: course)
         ) {
+            TipsModel.shared.noteUse(ofTheFeatureOf: .revisePagesWithAnAssistant)
             return
         }
         copilotProblem = CopilotLauncher.couldNotStartSentence(courseCode: course.code)
@@ -2207,6 +2213,7 @@ struct SidebarView: View {
             reviseRefusal = refusal
             return
         }
+        TipsModel.shared.noteUse(ofTheFeatureOf: .revisePagesWithAnAssistant)
         openWindow(value: AssistWindowRequest(
             courseCode: course.code,
             sectionNumber: sectionNumber,

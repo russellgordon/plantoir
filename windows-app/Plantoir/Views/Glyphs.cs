@@ -32,6 +32,7 @@ public static class Glyphs
     public const string CheckMark = "\uE73E";   // Done
     public const string Cancel = "\uE711";   // cancelled
     public const string Search = "\uE721";
+    public const string Settings = "\uE713";   // Settings ▸ General
 
     /// <summary>
     /// The ⓘ that REPLACES the minus on a row that cannot be removed.

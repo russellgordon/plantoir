@@ -749,7 +749,8 @@ struct SectionDetailView: View {
                     // Named by the window's own title (#993, D16), without
                     // " — Edited".
                     name: tabBarName,
-                    identifier: "sectionTabs"
+                    identifier: "sectionTabs",
+                    tabWithATip: (tab: .coverage, tip: .seeWhatYourCourseCovers)
                 )
             }
             // Only the chosen tab's content is in the window (#793, the plan
@@ -895,6 +896,7 @@ struct SectionDetailView: View {
                     .disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)
                     .help("Edit this section's pages in Obsidian")
                     .accessibilityIdentifier("openInObsidianButton")
+                    .tipPlace(.printAPageAsAHandout, isReady: FolderActions.obsidianIsInstalled)
 
                     // One stable item that changes face, not two swapped
                     // items — swapping rebuilds the toolbar (same glitch).
@@ -998,6 +1000,8 @@ struct SectionDetailView: View {
                         }
                     }
                     .accessibilityIdentifier("openInBrowserButton")
+                    // Not while the button would open a preview (#851).
+                    .tipPlace(.seeTheWebsiteInYourFolder, isHere: previewURL == nil && deployedFolderIsReady)
 
                 }
             }

@@ -231,6 +231,7 @@ public static class MenuAccessKeys
             new Line("helpPlantoirHelp", "Plantoir Help"),
             new Line("helpPublishingAndDeploying", AssistWording.PublishingAndDeployingTitle),
             new Line("helpReportAProblem", "Report a Problem…"),
+            new Line("helpShowTipsAgain", "Show Tips Again"),
             new Line("helpAbout", "About Plantoir"),
         }),
     };

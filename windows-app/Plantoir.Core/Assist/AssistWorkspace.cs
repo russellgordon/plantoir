@@ -5603,6 +5603,7 @@ public sealed partial class AssistWorkspace
             step.Write(path, ClassSkeleton(added, plan.Naming.IsNumbered ? null : plan.Unit, plan.Added.Count, tail));
             created.Add(path);
         }
+        KeepPagesAsTheyCame(step, course, renamed);
 
         int unfinishedPages = notFinished.Distinct(StringComparer.OrdinalIgnoreCase).Count();
         if (unfinishedPages > 0)
@@ -5613,6 +5614,34 @@ public sealed partial class AssistWorkspace
                 course.Code, section);
 
         return new RoomPlanned(created, renamed.Count, moved, linksUpdated, undated, notFinished);
+    }
+
+    /// <summary>
+    /// A page as it came whose links the step changes is still as it came
+    /// (#1194): each page's text before, under the name it had then, with its
+    /// text after.
+    /// </summary>
+    private static void KeepPagesAsTheyCame(UndoActionStep step, Course course, IReadOnlyList<Rename> renamed)
+    {
+        var oldPlaces = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rename in renamed) oldPlaces[Path.GetFullPath(rename.ToPath)] = Path.GetFullPath(rename.FromPath);
+        var before = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var after = new List<(string Place, string Text)>();
+        foreach (var (path, _, textAfter, bytesBefore) in step.ChangedFiles)
+        {
+            string place = Path.GetFullPath(path);
+            if (bytesBefore is not null) before[place] = bytesBefore;
+            if (textAfter is not null) after.Add((place, textAfter));
+        }
+        var asTheyCame = new PagesAsTheyCameInAStep(course.DirectoryPath);
+        foreach (var (place, text) in after)
+        {
+            bool isRenamed = oldPlaces.TryGetValue(place, out string? oldPlace);
+            // A new class where a renamed one stood: another page, not that one changed.
+            if (!isRenamed && oldPlaces.ContainsValue(place)) continue;
+            if (before.TryGetValue(isRenamed ? oldPlace! : place, out byte[]? was)) asTheyCame.Changed(was, SectionAdder.BytesOf(text));
+        }
+        asTheyCame.PlanInto(step);
     }
 
     /// <summary>A page's text as the step will leave it, or null when it cannot be read (the mac's <c>JournaledStep.readText</c>).</summary>

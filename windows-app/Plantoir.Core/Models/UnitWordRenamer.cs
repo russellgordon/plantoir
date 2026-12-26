@@ -382,6 +382,13 @@ public static class UnitWordRenamer
     private static int PlanPages(UnitWordRenamePlan plan, IReadOnlyList<byte[]> read, UnitWordRenameCourseFacts facts, UndoActionStep step)
     {
         int links = 0;
+        var asTheyCame = new PagesAsTheyCameInAStep(facts.DirectoryPath);
+        void Write(string path, string updated, byte[] was)
+        {
+            byte[] bytes = SectionAdder.BytesOf(updated);
+            step.WriteBytes(path, bytes, plannedFrom: was);
+            asTheyCame.Changed(was, bytes);
+        }
         var moving = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int index = 0; index < plan.Renames.Count; index++)
         {
@@ -397,7 +404,7 @@ public static class UnitWordRenamer
                 updated = relinked;
             }
             step.MoveAFile(rename.FromPath, rename.ToPath);
-            if (updated != text) step.WriteBytes(rename.ToPath, SectionAdder.BytesOf(updated), plannedFrom: read[index]);
+            if (updated != text) Write(rename.ToPath, updated, read[index]);
         }
         if (plan.LinkMap.Count == 0) return links;
         foreach (string pagePath in PagePaths.MarkdownPages(facts.DirectoryPath))
@@ -411,9 +418,10 @@ public static class UnitWordRenamer
             if (here == 0) continue;
             string updated = WikiLinks.Rewriting(text, plan.LinkMap);
             if (updated == text) continue;
-            step.WriteBytes(pagePath, SectionAdder.BytesOf(updated), plannedFrom: bytes);
+            Write(pagePath, updated, bytes);
             links += here;
         }
+        asTheyCame.PlanInto(step);
         return links;
     }
 

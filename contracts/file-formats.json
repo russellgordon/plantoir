@@ -2332,6 +2332,464 @@
     },
     "readers": "only scripts/site_files.py (read_record). A file that is missing or cannot be read is a first build."
   },
+  "pagesAsTheyCame": {
+    "note": "#1194, piece S. Which pages of a course are still as Plantoir wrote them, so that a page Plantoir itself put there does not count as the teacher having used what is on it (shared-rules.json -> tips.subjectTips.usedInPages.asItCame). Each time Plantoir writes a page it adds a digest of it to the course's record; a page is as it came while its digest is in the record. Written by scripts/pages_as_they_came.py for setup; run by scripts/test_pages_as_they_came.py. The reasons and what was rejected: documentation/04-course-setup.md, 'Which pages are still as they came (#1194)'.",
+    "path": "courses/<CODE>/.internal/pages-as-they-came.json",
+    "whyThere": "Inside the course's own folder, beside timetable/ and planning/: a course that is renamed, backed up, archived, restored or kept for reference takes it along with its pages, and nothing has to carry it. Roll Over changes a section where it is and moves aside only files it names, none of them this one. Not in .publish_state, which is about each section's website and which Roll Over clears; not in course_config.json, which the teacher's settings are saved in; not in the app's own preferences, which another computer on the same folder does not have. Hidden, so it never marks a section '— Edited' and is never published.",
+    "keys": {
+      "digests": "every digest, lower-case hexadecimal, sorted, each once. A SET and not a list of pages: a page that is renamed or moved is still known, and the file names nothing. The only key; a reader passes over any other."
+    },
+    "spelling": "UTF-8 with no byte-order mark, line feeds, two spaces of indent, one digest to a line, a line feed at the end: addingCases, byte for byte. Written to a hidden file beside it and renamed over it, except in a step on the Undo list, which writes it as the step writes any file.",
+    "digest": [
+      "Take the page's bytes. Drop one byte-order mark (EF BB BF) at the very start. If the rest is not UTF-8 the page has no digest and is never as it came.",
+      "Make every CR LF a line feed, then every CR left a line feed. No other character ends a line, and nothing is normalized.",
+      "Find the settings: the block PageVisibilityReader.fenceIndices finds, on both platforms. With no block the whole page is text.",
+      "Start with nothing. For each setting of settingsThatCount, in that order, that is ON (read as pageOptIns.readingCases reads it), add its name, ': true' and a line feed. A setting that is off, absent or cannot be read adds nothing.",
+      "Add a line feed. Then add the text below the settings with every line feed at its two ends taken off, and nothing else.",
+      "The digest is the SHA-256 of that as UTF-8, in lower-case hexadecimal."
+    ],
+    "settingsThatCount": [
+      "printable",
+      "codeRunner"
+    ],
+    "aSettingAddedLater": "goes at the end of settingsThatCount. Because one that is off adds nothing, the digest of every page without it stays what it was.",
+    "onlyAdded": "A digest is never taken out. So a page put back to what it was, by Undo, a backup or by hand, is as it came again, and a section restored from a backup is known by the record the course has now.",
+    "whoWritesIt": "Setup (every page setup_course.py writes: a ready-made course, a skeleton, the curriculum pages, the folders' and sections' own pages, a club's first page, the example course). Each app, when it writes a page of its own for a new section, and when it changes the TEXT of a page that is as it came at that moment: it adds the new digest in the same step on the Undo list, so that undoing the step, or the making of the course after it, finds every file as that step left it. A page that is not as it came when Plantoir changes it is left out. A page's settings are changed freely: only the two that count matter, and turning one on is use. The build never writes this record. What a build changes on a teacher's page (by itself, or handed to the app to write) is its settings, a date or a quoted title, with one exception: the note it puts in the text of a folder's own index.md when the teacher takes that folder out of the course, and takes out again when the folder comes back. While the note is there that page is not as it came, and no digest is added for it: no index.md Plantoir ships holds anything a tip is about.",
+    "noRecord": "A course made before this version has none, and none is worked out for it, by a build, a second run of setup or an app: Plantoir cannot tell afterwards which pages are as they came. Only a page Plantoir writes in it from now on is added, as in any course. The pages it already had count as any page does, so a tip may stay away; nothing else follows. A record that is there and cannot be opened is left as it is and holds nothing for now; one that is not JSON of this shape holds nothing and is started again by the next digest added.",
+    "neverSaid": "A record that cannot be written stops nothing and is not said to the teacher: all it costs is a tip that stays away.",
+    "digestCases": [
+      {
+        "name": "a page with settings",
+        "page": "---\ntitle: Mitosis\npublish: false\ncreated: 2026-09-08T09:00:00.000-0400\n---\n# Mitosis\n\nCells divide.\n",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13"
+      },
+      {
+        "name": "the same page, published, with another date and title",
+        "page": "---\ntitle: Cells\npublish: true\ncreated: 2026-10-01T09:00:00.000-0400\ntags:\n  - unit-1\n---\n# Mitosis\n\nCells divide.\n",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13",
+        "sameAs": "a page with settings"
+      },
+      {
+        "name": "the same text with no settings at all",
+        "page": "# Mitosis\n\nCells divide.\n",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13",
+        "sameAs": "a page with settings"
+      },
+      {
+        "name": "Windows' line ends",
+        "page": "---\r\ntitle: Mitosis\r\n---\r\n# Mitosis\r\n\r\nCells divide.\r\n",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13",
+        "sameAs": "a page with settings"
+      },
+      {
+        "name": "carriage returns alone",
+        "page": "---\rtitle: Mitosis\r---\r# Mitosis\r\rCells divide.\r",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13",
+        "sameAs": "a page with settings"
+      },
+      {
+        "name": "line ends of both kinds on one page",
+        "page": "---\r\ntitle: Mitosis\n---\n# Mitosis\r\n\nCells divide.\r\n",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13",
+        "sameAs": "a page with settings"
+      },
+      {
+        "name": "no line end after the last line",
+        "page": "---\ntitle: Mitosis\n---\n# Mitosis\n\nCells divide.",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13",
+        "sameAs": "a page with settings",
+        "why": "The apps' own pages for a new section end without one and setup's end with one."
+      },
+      {
+        "name": "empty lines under the settings and at the end",
+        "page": "---\ntitle: Mitosis\n---\n\n\n# Mitosis\n\nCells divide.\n\n\n",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13",
+        "sameAs": "a page with settings"
+      },
+      {
+        "name": "a byte-order mark",
+        "pageBytes": "efbbbf2d2d2d0a7469746c653a204d69746f7369730a2d2d2d0a23204d69746f7369730a0a43656c6c73206469766964652e0a",
+        "hashed": "\n# Mitosis\n\nCells divide.",
+        "digest": "ef17a4e8dc0d81ea9a2c5fb5144f3d003408358a61c1f4d60e401c04faa9ff13",
+        "sameAs": "a page with settings",
+        "why": "One, at the very start, is dropped before anything else is looked at. C#: compare bytes or ordinally; a culture's StartsWith finds the mark in every string."
+      },
+      {
+        "name": "an empty line more in the middle",
+        "page": "---\ntitle: Mitosis\n---\n# Mitosis\n\n\nCells divide.\n",
+        "hashed": "\n# Mitosis\n\n\nCells divide.",
+        "digest": "e268dd69202c7e60049f35bbca258cb3be70b0f677920e5333d3f733002fc356",
+        "notTheSameAs": "a page with settings"
+      },
+      {
+        "name": "a space at the end of a line",
+        "page": "# Mitosis\n\nCells divide. \n",
+        "hashed": "\n# Mitosis\n\nCells divide. ",
+        "digest": "0e55f4c5ac3070c4b3932e1e6fc553625712d29c3423a86898e8f8b7bca8bd7a",
+        "notTheSameAs": "a page with settings",
+        "why": "Only line feeds are taken off the ends, never a space or a tab."
+      },
+      {
+        "name": "an accented letter written as one character",
+        "page": "Théorème\n",
+        "hashed": "\nThéorème",
+        "digest": "94a585b57b41de2093f32657bc286fe8623f0b4fd40bb48778170f49556d0e2d"
+      },
+      {
+        "name": "the same letters, each accent a character of its own",
+        "pageBytes": "546865cc816f7265cc806d650a",
+        "hashed": "\nThe\u0301ore\u0300me",
+        "digest": "5f501bd29f796b71d615dfe9e4f85269b285591188bc86daab63779813df85cc",
+        "notTheSameAs": "an accented letter written as one character",
+        "why": "Nothing is normalized: the bytes are hashed as they are. Swift: two such strings are ==, so compare digests and never the text."
+      },
+      {
+        "name": "letters outside the first plane, and Chinese",
+        "page": "𝑥 😀 细胞\n",
+        "hashed": "\n𝑥 😀 细胞",
+        "digest": "c36097f3a2533bc16f0f30aabd420311639afa0dc1d414dbe8ae95ed4abd85eb"
+      },
+      {
+        "name": "a line separator, a next line and a form feed are text",
+        "page": "a\u2028b\u0085c\fd\n",
+        "hashed": "\na\u2028b\u0085c\fd",
+        "digest": "fd78caf9bb900d9e95d76a4d06b4445e97934d2fc0282399a65bf79094d4670e",
+        "why": "Only a carriage return and a line feed end a line."
+      },
+      {
+        "name": "the same characters under settings",
+        "page": "---\ntitle: a\n---\na\u2028b\u0085c\fd\n",
+        "hashed": "\na\u2028b\u0085c\fd",
+        "digest": "fd78caf9bb900d9e95d76a4d06b4445e97934d2fc0282399a65bf79094d4670e",
+        "sameAs": "a line separator, a next line and a form feed are text"
+      },
+      {
+        "name": "a page that is not UTF-8",
+        "pageBytes": "5468e96f72e86d650a",
+        "digest": null,
+        "why": "It has no digest, so it is never as it came."
+      },
+      {
+        "name": "an empty page",
+        "page": "",
+        "hashed": "\n",
+        "digest": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      {
+        "name": "settings and no text",
+        "page": "---\ntitle: Week 1\n---\n",
+        "hashed": "\n",
+        "digest": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "sameAs": "an empty page"
+      },
+      {
+        "name": "settings and no text, ending at the closing dashes",
+        "page": "---\ntitle: Week 1\n---",
+        "hashed": "\n",
+        "digest": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "sameAs": "an empty page"
+      },
+      {
+        "name": "settings that never close",
+        "page": "---\ntitle: Mitosis\n\nCells divide.\n",
+        "hashed": "\n---\ntitle: Mitosis\n\nCells divide.",
+        "digest": "a126b7887e3e4ee3729b5bd18acc8a96e0dcc9efa5c2b2a744c0cf6e0f929d69",
+        "why": "No closing dashes, no settings: the whole page is text."
+      },
+      {
+        "name": "four dashes, an empty line before them, and the first ones indented",
+        "page": "\n  ----\nprintable: true\n-----  \nText.\n",
+        "hashed": "printable: true\n\nText.",
+        "digest": "eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d",
+        "why": "The block is the one both apps find now (PageVisibilityReader.fenceIndices)."
+      },
+      {
+        "name": "indented dashes do not close the settings",
+        "page": "---\ntitle: a\n  ---\nprintable: true\n---\nText.\n",
+        "hashed": "printable: true\n\nText.",
+        "digest": "eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d"
+      },
+      {
+        "name": "a rule drawn in the text",
+        "page": "---\ntitle: a\n---\nOne.\n\n---\n\nTwo.\n",
+        "hashed": "\nOne.\n\n---\n\nTwo.",
+        "digest": "6c397c61ac01f63250e29bf4e9c923ad6f9f5c4fe27e04db8873e0777fd885a4",
+        "why": "The first closing dashes end the settings; any others are text."
+      },
+      {
+        "name": "text and no setting that counts",
+        "page": "---\ntitle: a\n---\nText.\n",
+        "hashed": "\nText.",
+        "digest": "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c"
+      },
+      {
+        "name": "marked printable",
+        "page": "---\ntitle: a\nprintable: true\n---\nText.\n",
+        "hashed": "printable: true\n\nText.",
+        "digest": "eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d",
+        "notTheSameAs": "text and no setting that counts"
+      },
+      {
+        "name": "marked printable, spelled another way",
+        "page": "---\n\"printable\" : Yes # for Friday\n---\nText.\n",
+        "hashed": "printable: true\n\nText.",
+        "digest": "eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d",
+        "sameAs": "marked printable",
+        "why": "Read as pageOptIns.readingCases reads it, then hashed one way."
+      },
+      {
+        "name": "marked not printable",
+        "page": "---\nprintable: false\n---\nText.\n",
+        "hashed": "\nText.",
+        "digest": "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c",
+        "sameAs": "text and no setting that counts",
+        "why": "A setting that is not on adds nothing."
+      },
+      {
+        "name": "printable in quotes",
+        "page": "---\nprintable: \"true\"\n---\nText.\n",
+        "hashed": "\nText.",
+        "digest": "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c",
+        "sameAs": "text and no setting that counts"
+      },
+      {
+        "name": "printable twice: the last wins",
+        "page": "---\nprintable: true\nprintable: false\n---\nText.\n",
+        "hashed": "\nText.",
+        "digest": "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c",
+        "sameAs": "text and no setting that counts"
+      },
+      {
+        "name": "printable, its value running on to the next line",
+        "page": "---\nprintable: true\n  and more\n---\nText.\n",
+        "hashed": "\nText.",
+        "digest": "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c",
+        "sameAs": "text and no setting that counts",
+        "why": "YAML joins the two lines into other words, so it is not on."
+      },
+      {
+        "name": "printable inside another setting",
+        "page": "---\ncssclasses:\n  printable: true\n---\nText.\n",
+        "hashed": "\nText.",
+        "digest": "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c",
+        "sameAs": "text and no setting that counts"
+      },
+      {
+        "name": "marked to run its programs",
+        "page": "---\ncodeRunner: true\n---\nText.\n",
+        "hashed": "codeRunner: true\n\nText.",
+        "digest": "97ae4f8710e3f2e40352665306151b72d6300ceb02542e9f8674081994c1361f",
+        "notTheSameAs": "marked printable"
+      },
+      {
+        "name": "both, in the other order on the page",
+        "page": "---\ncodeRunner: true\nprintable: true\n---\nText.\n",
+        "hashed": "printable: true\ncodeRunner: true\n\nText.",
+        "digest": "c46de5b946d275e78d06bf6658a49c93f36a3c6f9bcce1913c0eee2bb5993ff8",
+        "why": "Hashed in the order of settingsThatCount."
+      },
+      {
+        "name": "the words of the setting in the text",
+        "page": "printable: true\n\nText.\n",
+        "hashed": "\nprintable: true\n\nText.",
+        "digest": "f7eff4f45857215a1239f56cfd6d2b08cd5e9a4d395501217a97153c8ef9bc7b",
+        "notTheSameAs": "marked printable"
+      }
+    ],
+    "readingCases": [
+      {
+        "name": "no record: a course made before the record was kept",
+        "file": null,
+        "expect": [],
+        "why": "No page of it is known to be as it came. Its pages count as any page does, and nothing is worked out for it: see noRecord."
+      },
+      {
+        "name": "two digests",
+        "file": "{\n  \"digests\": [\n    \"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\",\n    \"eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d\"\n  ]\n}\n",
+        "expect": [
+          "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c",
+          "eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d"
+        ]
+      },
+      {
+        "name": "written on one line, in another order, one twice",
+        "file": "{\"digests\": [\"eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d\", \"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\", \"eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d\"]}",
+        "expect": [
+          "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c",
+          "eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d"
+        ]
+      },
+      {
+        "name": "something else beside the digests",
+        "file": "{\"digests\": [\"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\"], \"more\": 1}",
+        "expect": [
+          "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c"
+        ]
+      },
+      {
+        "name": "entries that are not digests are passed over",
+        "file": "{\"digests\": [\"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\", \"0D3780091B39FF727E61A9237E81694E8144156ACC211633D8617B68FE4DB93G\", \"eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98\", 7, null, \"eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d\"]}",
+        "expect": [
+          "0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c",
+          "eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d"
+        ]
+      },
+      {
+        "name": "cut off part way",
+        "file": "{\n  \"digests\": [\n    \"0d3780091b39ff727e",
+        "expect": []
+      },
+      {
+        "name": "an empty file",
+        "file": "",
+        "expect": []
+      },
+      {
+        "name": "a list, not an object",
+        "file": "[\"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\"]",
+        "expect": []
+      },
+      {
+        "name": "digests that are not a list",
+        "file": "{\"digests\": \"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\"}",
+        "expect": []
+      }
+    ],
+    "addingCases": [
+      {
+        "name": "the first page",
+        "file": null,
+        "pages": [
+          "---\ntitle: a\n---\nText.\n"
+        ],
+        "expectFile": "{\n  \"digests\": [\n    \"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\"\n  ]\n}\n"
+      },
+      {
+        "name": "two pages, one of them twice: sorted, each once",
+        "file": null,
+        "pages": [
+          "---\nprintable: true\n---\nText.\n",
+          "---\ntitle: a\n---\nText.\n",
+          "---\nprintable: true\n---\nText.\n"
+        ],
+        "expectFile": "{\n  \"digests\": [\n    \"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\",\n    \"eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d\"\n  ]\n}\n"
+      },
+      {
+        "name": "what was there is kept",
+        "file": "{\n  \"digests\": [\n    \"eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d\"\n  ]\n}\n",
+        "pages": [
+          "---\ntitle: a\n---\nText.\n"
+        ],
+        "expectFile": "{\n  \"digests\": [\n    \"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\",\n    \"eced0fff9afdf08862ce58da6024449b4da7b72dcfc80514f59d82d5a41ab98d\"\n  ]\n}\n"
+      },
+      {
+        "name": "known already: the file is not written at all",
+        "file": "{\"digests\": [\"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\"]}",
+        "pages": [
+          "---\ntitle: a\n---\nText.\n"
+        ],
+        "expectFile": "{\"digests\": [\"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\"]}"
+      },
+      {
+        "name": "nothing written, no record made",
+        "file": null,
+        "pages": [],
+        "expectFile": null
+      },
+      {
+        "name": "a record that cannot be made sense of is started again",
+        "file": "{",
+        "pages": [
+          "---\ntitle: a\n---\nText.\n"
+        ],
+        "expectFile": "{\n  \"digests\": [\n    \"0d3780091b39ff727e61a9237e81694e8144156acc211633d8617b68fe4db93c\"\n  ]\n}\n"
+      }
+    ],
+    "asItCameCases": [
+      {
+        "name": "untouched",
+        "written": [
+          "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n"
+        ],
+        "page": "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n",
+        "expect": true
+      },
+      {
+        "name": "published and given a date",
+        "written": [
+          "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n"
+        ],
+        "page": "---\ntitle: Water\npublish: true\ncreated: 2026-10-01T09:00:00.000-0400\n---\nWater is $\\ce{H2O}$.\n",
+        "expect": true
+      },
+      {
+        "name": "a word changed",
+        "written": [
+          "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n"
+        ],
+        "page": "---\ntitle: Water\npublish: false\n---\nThis is $\\ce{H2O}$.\n",
+        "expect": false
+      },
+      {
+        "name": "marked as printable",
+        "written": [
+          "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n"
+        ],
+        "page": "---\ntitle: Water\nprintable: true\n---\nWater is $\\ce{H2O}$.\n",
+        "expect": false
+      },
+      {
+        "name": "came printable, and no longer is",
+        "written": [
+          "---\nprintable: true\n---\nText.\n"
+        ],
+        "page": "---\ntitle: a\n---\nText.\n",
+        "expect": false
+      },
+      {
+        "name": "changed, then put back",
+        "written": [
+          "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n"
+        ],
+        "page": "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n",
+        "expect": true,
+        "why": "Undo, a backup or the teacher's own hand: it is what Plantoir wrote again."
+      },
+      {
+        "name": "its text changed later by Plantoir, and the new digest added",
+        "written": [
+          "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n",
+          "---\ntitle: Water\npublish: false\n---\nUnit 1: water is $\\ce{H2O}$.\n"
+        ],
+        "page": "---\ntitle: Water\npublish: false\n---\nUnit 1: water is $\\ce{H2O}$.\n",
+        "expect": true
+      },
+      {
+        "name": "the same change undone: the first digest is there still",
+        "written": [
+          "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n",
+          "---\ntitle: Water\npublish: false\n---\nUnit 1: water is $\\ce{H2O}$.\n"
+        ],
+        "page": "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n",
+        "expect": true
+      },
+      {
+        "name": "in a course with no record",
+        "written": [],
+        "page": "---\ntitle: Water\npublish: false\n---\nWater is $\\ce{H2O}$.\n",
+        "expect": false
+      }
+    ],
+    "howToRunACase": "digestCases: `page` (or `pageBytes`, hexadecimal) in, `digest` out, null for none; `hashed` is the exact text hashed; `sameAs` and `notTheSameAs` name another case. readingCases: `file` is the record's text (null: no file), `expect` its digests, sorted. addingCases: with `file` there, add the digests of `pages` in one go; `expectFile` is the file afterwards, null for no file. asItCameCases: a record of the digests of `written`, then whether `page` is as it came."
+  },
   "folderRenameRecord": {
     "path": "courses/.internal/renames/<CODE>.json, where <CODE> is the course's folder name",
     "note": "Written by a Rename folder BEFORE it moves a folder and removed once the rename is whole, so its presence means a rename got part way and stopped: the sheet then offers its 'to' as the name to finish with, and the clash check lets the finish through only when this record and the disk agree (shared-rules.json → renameFolder). A JSON object, written pretty-printed. Readers: on the Mac, 'from', 'to' and 'scope' must be strings or the file is not a record; a released Windows build's reader (SpecialFolderRenamer.InterruptedRenameTarget and LooksLikeAnInterruptedRename) takes each with ToString(), so a number or true there is read as its text and the file is still a record, which then agrees with the disk only if a rename of a folder so named is under way (no writer writes one; W8 reads it as the Mac does); every other key is read only in the shape given here and is otherwise taken as not said, so a key a reader does not know, or one in another shape, never makes the whole record unreadable. A released Windows build writes 'from', 'to' and 'scope' only (Plantoir.Core SpecialFolderRenamer.RecordRenameStarting, Newtonsoft indented, whose line ends are CRLF on Windows, then a LF) and reads only those three, ignoring the rest; Windows from W8b piece 18a writes every key, as the Mac does; the Mac writes every key it has, the two arrays only when not empty (#899 U4b2-5, U4b2-6). On the Mac no record is written since M0 (#899 u7-19, Round 25 number 2): the list's recovery settles a stopped rename, and that a rename is running is its CourseActivity claim (#899 u7-19b); a record an older version left is still read. Windows writes it until W0.",

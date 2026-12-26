@@ -2607,6 +2607,7 @@ check_baked scripts/custom_domains.py     /opt/scripts/custom_domains.py
 # stands for the directory — the Dockerfile copies it wholesale.
 check_baked contracts/class-planning.json /opt/contracts/class-planning.json
 check_baked scripts/page_visibility.py    /opt/scripts/page_visibility.py
+check_baked scripts/pages_as_they_came.py /opt/scripts/pages_as_they_came.py
 check_baked scripts/markdown_code.py      /opt/scripts/markdown_code.py
 check_baked scripts/how_i_teach.py        /opt/scripts/how_i_teach.py
 check_baked scripts/setup_course.py       /opt/scripts/setup_course.py
