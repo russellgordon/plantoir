@@ -63571,8 +63571,6 @@
       { "id": "quitWhileAPasswordIsChanging", "says": "shared-rules.json quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words", "couldBeLost": "a new password that may not be saved yet", "critical": false, "ruled": "221.5" },
       { "id": "deleteTheNewWebsiteToo", "says": "shared-rules.json undo.wording.undoRollOverNewWebsiteTitle", "couldBeLost": "the new website and the links students have saved to it; Undo cannot bring it back", "critical": true },
       { "id": "newWebsiteWasNotDeleted", "says": "shared-rules.json undo.wording.undoRollOverNewWebsiteNotDeletedTitle", "couldBeLost": null, "critical": false },
-      { "id": "deleteAnOldWebsite", "says": "shared-rules.json fullCloudflareAccount.confirmation.title", "couldBeLost": "the old website and the links students have saved to it; Undo cannot bring it back", "critical": false, "ruled": "244.1" },
-      { "id": "oldWebsiteWasNotDeleted", "says": "shared-rules.json fullCloudflareAccount.whenItFails", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianBeforeUndoOrRedo", "says": "shared-rules.json undo.wording.undoObsidianHoldTitle", "couldBeLost": null, "critical": false },
       { "id": "undoOrRedoCouldNotGoAhead", "says": "shared-rules.json undo.wording.editUndoCouldNotBeChanged", "couldBeLost": null, "critical": false },
       { "id": "updateWaitsForWork", "says": "shared-rules.json appUpdates.wording.heldTitle", "couldBeLost": null, "critical": false },
@@ -63645,7 +63643,9 @@
       { "id": "courseSettingsNotSaved", "says": "shared-rules.json courseSettingsWording.couldNotBeSavedTitle", "couldBeLost": null, "critical": false },
       { "id": "stopADeployOrShare", "says": "shared-rules.json stopQuestions.questions", "couldBeLost": null, "critical": false },
       { "id": "taskNeedsAnAnswer", "says": "Input required", "couldBeLost": null, "critical": false },
-      { "id": "replaceStoppedByAFullDisk", "says": "shared-rules.json referenceCourses.importing.wording.diskIsFullTitle", "couldBeLost": null, "critical": false }
+      { "id": "replaceStoppedByAFullDisk", "says": "shared-rules.json referenceCourses.importing.wording.diskIsFullTitle", "couldBeLost": null, "critical": false },
+      { "id": "deleteAnOldWebsite", "says": "shared-rules.json fullCloudflareAccount.confirmation.title", "couldBeLost": "the old website and the links students have saved to it; Undo cannot bring it back", "critical": false, "ruled": "244.1" },
+      { "id": "oldWebsiteWasNotDeleted", "says": "shared-rules.json fullCloudflareAccount.whenItFails", "couldBeLost": null, "critical": false }
     ]
   },
   "stopQuestions": {
