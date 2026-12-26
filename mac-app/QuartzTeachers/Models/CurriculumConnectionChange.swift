@@ -90,6 +90,11 @@ enum CurriculumConnectionChange {
                     leftPartWay = error
                 } else {
                     guard mayPassByItself(error), thereIsTime else {
+                        if let leftPartWay, error is ChangeOutsideUndoProblem {
+                            // A try of this very change is what cannot be put
+                            // back: the course is half changed by it.
+                            throw leftPartWay
+                        }
                         throw error
                     }
                     if !(error is ChangeOutsideUndoProblem) {

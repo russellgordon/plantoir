@@ -12,9 +12,14 @@ final class CurriculumConnectionChoice {
 
     let course: Course
 
-    /// The change that could not be made, for `stoppedChangeAlert`: Try Again
-    /// calls `tryAgain`, Cancel calls `leave`. Nil when there is none.
+    /// The change that could not be made, or only some of which was, for
+    /// `stoppedChangeAlert`: Try Again calls `tryAgain`, Cancel and Not Now
+    /// `leave`, Finish and Put Everything Back `settle`. Nil when there is none.
     private(set) var stopped: StoppedChange?
+
+    /// A button has worked, and another program's versions of two or more
+    /// pages were kept: said in a table (`versionsKeptSheet`, ruling 224.G1).
+    var versionsKept: AnotherProgramChangedAPage?
 
     /// The form being made now, or nil when none is.
     private(set) var formBeingMade: CurriculumConnectionForm?
@@ -74,6 +79,14 @@ final class CurriculumConnectionChoice {
         return isHeldByAnotherProgram ? CourseActivity.availableOnceAnotherProgramHasFinished : nil
     }
 
+    /// This course's change left part way after Not Now, for the line at the
+    /// top of its page (ruling 240.1); nil when there is none.
+    var leftPartWay: ChangeLeftPartWay? {
+        return ChangesLeftPartWay.shared.change(
+            folderPath: course.workingFolderPath, courseCode: course.code, sectionNumber: nil
+        )
+    }
+
     /// Whether a preview of any section is open or being made, here or in
     /// another program.
     private var isPreviewed: Bool {
@@ -117,7 +130,7 @@ final class CurriculumConnectionChoice {
     /// Whether a change is being made, or one that stopped is still to be
     /// answered: the course read again meanwhile does not end either.
     var isStillNeeded: Bool {
-        return formBeingMade != nil || stopped != nil
+        return formBeingMade != nil || stopped != nil || versionsKept != nil
     }
 
     // MARK: - Initializer
@@ -137,9 +150,9 @@ final class CurriculumConnectionChoice {
 
     /// A press on a button: the whole course changed at once, or nothing.
     /// Nothing is said when it has worked. What stopped it is in
-    /// `stopped`, a page that cannot be read included. Only a change left
-    /// part way is thrown: it has no title yet (`connectionForms.owed`,
-    /// aChangeLeftPartWay).
+    /// `stopped`, a page that cannot be read included, and so is a change
+    /// left part way (`courseChange.leftPartWay`). Thrown only when such a
+    /// change can no longer be found, to finish or put back from here.
     func choose(_ form: CurriculumConnectionForm) async throws {
         if formBeingMade != nil || form == course.configuration.curriculumConnections {
             return
@@ -153,15 +166,31 @@ final class CurriculumConnectionChoice {
         // Before the change takes its claim: a setting's write waits for the
         // claim, so waiting for one afterwards would never end.
         await whenSettingsAreWritten()
+        // One left part way before this press is put back first, or it stands.
+        let leftBefore: ChangeLeftPartWay? = leftPartWay
         do {
             let pagesWritten: Int = try await CurriculumConnectionChange.make(form, in: course)
             ActivityTrail.note(.settingsSaved, CurriculumConnectionChange.trailLine(
                 courseCode: course.code, form: form, pagesWritten: pagesWritten
             ))
+            if let leftBefore {
+                await ChangesLeftPartWay.shared.tryNow(leftBefore)
+            }
         } catch {
             ActivityTrail.note(.settingsCouldNotBeSaved, CurriculumConnectionChange.stoppedTrailLine(
                 courseCode: course.code, form: form, error: error
             ))
+            if let left = ChangeLeftPartWay.from(
+                error, change: .curriculumConnections(form), course: course, section: nil
+            ) {
+                stopped = StoppedChange(left)
+                return
+            }
+            if let leftBefore, error is ChangeOutsideUndoProblem {
+                // It still cannot be put back: its own message again.
+                stopped = StoppedChange(leftBefore.asItStandsNow())
+                return
+            }
             guard let said = SaveThatStopped.from(
                 error, change: .curriculumConnections(form), course: course.displayCode,
                 workingFolder: course.workingFolderURL
@@ -179,8 +208,44 @@ final class CurriculumConnectionChoice {
         }
     }
 
-    /// Cancel: the message closes, and the course is as it was.
+    /// Cancel: the message closes, and the course is as it was. Not Now: it
+    /// closes, and the line stands (`leftPartWay`).
     func leave() {
         stopped = nil
+    }
+
+    /// Finish or Put Everything Back in the message: it closes when that has
+    /// worked, and otherwise says what there is to say now.
+    func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async {
+        say(await settled(left, wish))
+    }
+
+    /// The same two on the line, which stays when they have not worked: as on
+    /// a section, only another program's version of a page is told.
+    func settleFromTheLine(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async {
+        if let toSay = await settled(left, wish), toSay.anotherProgramsVersion != nil {
+            say(toSay)
+        }
+    }
+
+    /// What a button's answer leaves to say: nothing, an alert, or a table of
+    /// the versions another program saved.
+    func say(_ toSay: ChangeLeftPartWay?) {
+        stopped = nil
+        guard let toSay else {
+            return
+        }
+        if let kept = toSay.anotherProgramsVersion, kept.isSaidInATable {
+            versionsKept = kept
+        } else {
+            stopped = StoppedChange(toSay)
+        }
+    }
+
+    private func settled(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async -> ChangeLeftPartWay? {
+        if wish == .everythingMade {
+            return await ChangesLeftPartWay.shared.finish(left)
+        }
+        return await ChangesLeftPartWay.shared.putEverythingBack(left)
     }
 }

@@ -106,8 +106,8 @@ struct CurriculumConnectionsView: View {
     // MARK: - Functions
 
     /// A press on a button. What stopped the change is said by the course's
-    /// page (`CourseDetailContent`); a stop whose words are owed is on the
-    /// trail alone, and the button goes back.
+    /// page (`CourseDetailContent`); one left part way that can no longer be
+    /// found is on the trail alone, and the button goes back.
     func choose(_ form: CurriculumConnectionForm) {
         Task {
             try? await choice.choose(form)
