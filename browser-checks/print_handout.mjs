@@ -451,7 +451,6 @@ async function connect(chunk) {
   }
 
   const sayAndFinish = (report, problems) => {
-    clearTimeout(timer)
     const good = problems.length === 0
     finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
   }

@@ -415,10 +415,12 @@ def embeds_refused(site: Path) -> str:
 
 def own_host_off_its_pin(site: Path) -> str:
     # A host the list names, asked for a path it is not pinned to (597b review
-    # finding 2): Google's font files' host for something else.
+    # finding 2): Google's stylesheets' host for its older address, /css and
+    # not /css2. An address that ANSWERS: one that is not there (404) is a
+    # console error too, and turns the clean-page row red.
     add_script(site, "Quiz", "off-pin.js",
-               "fetch('https://fonts.gstatic.com/other/file.js', { mode: 'no-cors' }).catch(() => {})\n")
-    return "fonts.gstatic.com asked for another file from the Quiz page"
+               "fetch('https://fonts.googleapis.com/css?family=IBM+Plex+Mono', { mode: 'no-cors' }).catch(() => {})\n")
+    return "fonts.googleapis.com asked for its older address from the Quiz page"
 
 
 def embeds_unknown_video(site: Path) -> str:
