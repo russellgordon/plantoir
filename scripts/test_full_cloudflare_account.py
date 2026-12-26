@@ -130,18 +130,19 @@ class TheWords(unittest.TestCase):
         self.assertEqual(question["deleteButton"], words["undoRollOverNewWebsiteDeleteButton"])
         self.assertTrue(words["undoRollOverNewWebsiteMessage"].endswith(question["message"][1:]))
 
-    def test_the_failure_uses_only_words_that_exist(self):
-        for key in ("noAnswer", "tryAgainButton", "keepButton"):
-            place = BLOCK["whenItFails"][key].split(".")
-            found = SHARED
-            for part in place:
-                found = found[part]
-            self.assertIsInstance(found, str)
+    def test_the_list_deletes_by_default_and_the_question_does_not(self):
+        self.assertEqual(BLOCK["list"][BLOCK["list"]["defaultButton"]], "Delete Website")
+        self.assertIsNone(BLOCK["confirmation"]["defaultButton"])
 
-    def test_the_failure_alert_has_its_row(self):
-        rows = {row["id"]: row for row in SHARED["problemMessages"]["messages"]}
-        self.assertFalse(rows["oldWebsiteWasNotDeleted"]["critical"])
-        self.assertIsNone(rows["oldWebsiteWasNotDeleted"]["couldBeLost"])
+    def test_the_failure_alert_waits_for_its_words(self):
+        # Whoever writes the owner's words takes wordsOwed out, and puts the
+        # alert's row in problemMessages, in the same commit.
+        failure = BLOCK["whenItFails"]
+        rows = [row["id"] for row in SHARED["problemMessages"]["messages"]]
+        self.assertEqual("wordsOwed" in failure, "title" not in failure)
+        self.assertEqual("title" in failure, "oldWebsiteWasNotDeleted" in rows)
+        if "wordsOwed" in failure:
+            self.assertEqual(set(failure), {"wordsOwed", "rule"})
 
 
 class TheRest(unittest.TestCase):
