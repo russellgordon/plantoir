@@ -588,10 +588,17 @@ public class PlanningTabUiTests
         foreach (var words in app.Find(area, area).FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)))
             Assert.True(words.BoundingRectangle.IsEmpty || words.BoundingRectangle.Right <= room.Right + 1, $"\"{words.Name}\" {words.BoundingRectangle} runs out of {room}");
 
-        // The keyboard on a control, which brings it into sight; its box once it is there and has stopped moving.
+        // Given the keyboard as assistive technology gives it, then left and come back to with the Tab key.
+        // Its box, once it is in sight and has stopped moving.
         System.Drawing.Rectangle InSight(string id, System.Drawing.Rectangle inside)
         {
+            bool HasTheKeyboard() => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault;
             app.Find(id, id).Focus();
+            Assert.True(Retry.WhileFalse(HasTheKeyboard, Patience).Result, $"{id} never took the keyboard");
+            Keyboard.Type(VirtualKeyShort.TAB);
+            Assert.True(Retry.WhileFalse(() => !HasTheKeyboard(), Patience).Result, $"Tab never left {id}");
+            Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
+            Assert.True(Retry.WhileFalse(HasTheKeyboard, Patience).Result, $"Shift+Tab never came back to {id}");
             var box = System.Drawing.Rectangle.Empty;
             Assert.True(Retry.WhileFalse(() =>
             {
@@ -599,7 +606,7 @@ public class PlanningTabUiTests
                 var before = box;
                 box = found.BoundingRectangle;
                 return box == before && !found.IsOffscreen && !box.IsEmpty && box.Top >= inside.Top - 1 && box.Bottom <= inside.Bottom + 1;
-            }, Patience).Result, $"{id} {box} does not come into sight in {inside} when the keyboard is on it");
+            }, Patience).Result, $"{id} {box} does not come into sight in {inside} when Tab reaches it");
             return box;
         }
     }
