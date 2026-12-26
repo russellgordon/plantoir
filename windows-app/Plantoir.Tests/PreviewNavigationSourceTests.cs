@@ -54,7 +54,17 @@ public class PreviewNavigationSourceTests
         Assert.Contains("core.HistoryChanged += OnPreviewHistoryChanged;", Body(code, "private void WatchTheTeachersNavigations("));
         Assert.Single(Regex.Matches(code, @"HistoryChanged \+="));
         Assert.Contains("RefreshChrome();", Body(code, "private void OnPreviewHistoryChanged("));
-        Assert.Contains("core.HistoryChanged -= OnPreviewHistoryChanged;", Body(code, "private void OnUnloaded("));
+        Assert.Contains("core.HistoryChanged -= OnPreviewHistoryChanged;", Body(code, "private void StopWatchingTheHistory("));
+        Assert.Contains("StopWatchingTheHistory();", Body(code, "private void OnUnloaded("));
+    }
+
+    /// <summary>#1206: a browser made after the first died is watched too, and the one before it let go.</summary>
+    [Fact]
+    public void EachBrowserThePaneMakesIsWatched()
+    {
+        string watch = Body(WithoutComments(Source), "private void WatchTheTeachersNavigations(");
+        Assert.Contains("core == _watchedBrowser) return;", watch);
+        Assert.Matches(@"StopWatchingTheHistory\(\);\s*_watchedBrowser = core;", watch);
     }
 
     [Fact]
