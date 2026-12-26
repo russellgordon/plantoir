@@ -64,6 +64,10 @@ public sealed partial class TaskProgressView : UserControl
         // button beside the folder button, in the contract's words.
         FolderResultRenderNote.Text = DeployedFolderWording.RenderNote;
         FolderResultBrowserButton.Content = DeployedFolderWording.ResultButton;
+        // #723: the buttons of the message that Cloudflare has no room.
+        Titled(OpenCloudflareButton, FullCloudflareAccountWording.OpenCloudflareButton);
+        Titled(DeleteAnOldWebsiteButton, FullCloudflareAccountWording.DeleteAnOldWebsiteButton);
+        Titled(FullAccountDoneButton, FullCloudflareAccountWording.DoneButton);
         // Re-renders once a second while a task runs, so the "still working…"
         // timer keeps moving even when the script itself is momentarily quiet.
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -107,6 +111,7 @@ public sealed partial class TaskProgressView : UserControl
                 _stopAsking?.ChooseCancel();
                 try { stopQuestion.Hide(); } catch { }
             }
+            _oldWebsiteDialog?.Close();
             QuestionAskers.LeftUnanswered -= AskIfStillWaiting;
             foreach (var (runner, handler) in _hooked) runner.PropertyChanged -= handler;
             _hooked.Clear();
@@ -218,6 +223,7 @@ public sealed partial class TaskProgressView : UserControl
         if (!ReferenceEquals(_runner, runner)) _renderedTranscriptVersion = -1;
         _runner = runner;
         _multiRunner = multiRunner is { Legs.Count: > 1 } ? multiRunner : null;
+        _deployRun = multiRunner;
         _title = title;
         OnCancel = onCancel;
         TakeDownTheStopQuestionIfTheTaskEnded();
@@ -249,6 +255,7 @@ public sealed partial class TaskProgressView : UserControl
     {
         _runner = null;
         _multiRunner = null;
+        _deployRun = null;
         OnCancel = null;
         _stopQuestion = null;
         EnsureTicking(_questionRefused is not null);
@@ -270,6 +277,7 @@ public sealed partial class TaskProgressView : UserControl
         AwaitingNotice.Visibility = Visibility.Collapsed;
         LaunchProblemText.Visibility = Visibility.Collapsed;
         ConsoleInputRow.Visibility = Visibility.Collapsed;
+        ShowTheFullAccount(null);
     }
 
     private void RunnerChanged(ScriptRunner runner, System.ComponentModel.PropertyChangedEventArgs e)
@@ -360,6 +368,7 @@ public sealed partial class TaskProgressView : UserControl
         else if (_runner.LastExitCode is { } exitCode)
         {
             Bar.IsIndeterminate = false;
+            Bar.Visibility = Visibility.Visible;
             Bar.Value = _runner.WasCancelled || _runner.WasStoppedByUser ? Bar.Value : 100;
             MilestoneText.Visibility = Visibility.Collapsed;
 
@@ -418,6 +427,8 @@ public sealed partial class TaskProgressView : UserControl
         {
             DestinationLinks.Visibility = Visibility.Collapsed;
         }
+
+        ShowTheFullAccount(FullCloudflareAccountMessage.Paragraphs(_runner, _deployRun));
 
         if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) EnsureTicking(false);
 
@@ -982,6 +993,101 @@ public sealed partial class TaskProgressView : UserControl
             _stopAsking = null;
         }
     }
+
+    // ---- Cloudflare has no room for another website (#723) ------------------
+
+    /// <summary>The section's whole deploy, with one destination or several; null for anything else the panel shows.</summary>
+    private MultiDestinationDeployRunner? _deployRun;
+
+    /// <summary>The run whose message is up, so that the old websites are read once as it appears.</summary>
+    private (ScriptRunner Runner, DateTime? StartedAt)? _fullAccountShownFor;
+
+    /// <summary>The list or the question, while the teacher is deleting an old website.</summary>
+    private DeleteAnOldWebsiteDialog? _oldWebsiteDialog;
+
+    /// <summary>The working folder whose old websites are offered, set by the section's view.</summary>
+    internal Func<string?>? WorkingFolder { get; set; }
+
+    /// <summary>What the message's Done does, set by the section's view: takes this ending off the screen.</summary>
+    internal Action? OnDoneWithTheFullAccount { get; set; }
+
+    /// <summary>A button whose words wrap where there is no room for them on one line.</summary>
+    private static void Titled(Button button, string words)
+    {
+        button.Content = new TextBlock { Text = words, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+        AutomationProperties.SetName(button, words);
+    }
+
+    /// <summary>
+    /// Puts the message's title in place of the heading and its outcome mark,
+    /// with <paramref name="paragraphs"/> in the ordinary colour and the three
+    /// buttons; null draws none of it.
+    /// </summary>
+    private void ShowTheFullAccount(string? paragraphs)
+    {
+        bool shows = paragraphs is not null;
+        FullAccountButtons.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        PhaseText.Visibility = shows ? Visibility.Collapsed : Visibility.Visible;
+        OutcomeDetail.Opacity = shows ? 1 : 0.8;
+        if (!shows || _runner is not { } runner)
+        {
+            _fullAccountShownFor = null;
+            return;
+        }
+        TitleText.Text = FullCloudflareAccountWording.MessageTitle;
+        OutcomeIcon.Visibility = Visibility.Collapsed;
+        OutcomeMark.Visibility = Visibility.Collapsed;
+        Bar.Visibility = Visibility.Collapsed;
+        OutcomeDetail.Text = paragraphs;
+        OutcomeDetail.Visibility = Visibility.Visible;
+        var shownFor = (runner, runner.StartedAt);
+        if (_fullAccountShownFor == shownFor) return;
+        _fullAccountShownFor = shownFor;
+        _ = OfferTheOldWebsitesAsync();
+    }
+
+    /// <summary>
+    /// Delete an Old Website… is greyed when there is none (the contract's
+    /// <c>deleteAnOldWebsiteIsGreyedWhen</c>), until that is known, and while
+    /// one is being deleted.
+    /// </summary>
+    private async Task OfferTheOldWebsitesAsync()
+    {
+        DeleteAnOldWebsiteButton.IsEnabled = false;
+        var asked = _fullAccountShownFor;
+        if (asked is null || WorkingFolder?.Invoke() is not { } folder) return;
+        bool any = await Task.Run(() => OldWebsites.In(folder).Count > 0);
+        // Another run's message, or none, by now: that one reads its own.
+        if (_fullAccountShownFor != asked) return;
+        DeleteAnOldWebsiteButton.IsEnabled = any && _oldWebsiteDialog is null;
+    }
+
+    private void OpenCloudflare_Click(object sender, RoutedEventArgs e) =>
+        Plantoir.Services.ExternalLinks.Open(new Uri(FullCloudflareAccountWording.OpenCloudflareAddress));
+
+    private async void DeleteAnOldWebsite_Click(object sender, RoutedEventArgs e)
+    {
+        if (_oldWebsiteDialog is not null || WorkingFolder?.Invoke() is not { } folder) return;
+        var askedFrom = _fullAccountShownFor;
+        var dialog = new DeleteAnOldWebsiteDialog(() => XamlRoot, () => !_leaving && XamlRoot is not null && _fullAccountShownFor == askedFrom);
+        _oldWebsiteDialog = dialog;
+        DeleteAnOldWebsiteButton.IsEnabled = false;
+        try
+        {
+            await dialog.RunAsync(folder);
+        }
+        catch (Exception problem)
+        {
+            App.LogDiagnostic($"Delete an Old Website ended: {problem.Message}");
+        }
+        finally
+        {
+            _oldWebsiteDialog = null;
+            await OfferTheOldWebsitesAsync();
+        }
+    }
+
+    private void FullAccountDone_Click(object sender, RoutedEventArgs e) => OnDoneWithTheFullAccount?.Invoke();
 
     private void FolderResult_Click(object sender, RoutedEventArgs e)
     {

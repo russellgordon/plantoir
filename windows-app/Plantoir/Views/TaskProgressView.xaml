@@ -19,7 +19,8 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="15" />
+                <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="taskTitle" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                     <FontIcon x:Name="OutcomeIcon" FontSize="14" Visibility="Collapsed" />
                     <!-- The red mark of an outcome that went wrong (ruling 222.8),
@@ -127,6 +128,27 @@
                 <Button Grid.Column="1" x:Name="TaskCancelButton" Content="Cancel"
                         Click="TaskCancel_Click" AutomationProperties.AutomationId="taskCancelButton" />
             </Grid>
+            <!-- #723: under the message that Cloudflare has no room for another
+                 website, across the panel's whole width. The words are set in
+                 code from FullCloudflareAccountWording. -->
+            <Border x:Name="FullAccountButtons" Visibility="Collapsed" Margin="-12,4,-12,-12" Padding="12"
+                    Background="{ThemeResource ControlAltFillColorTertiaryBrush}">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="OpenCloudflareButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            Click="OpenCloudflare_Click" AutomationProperties.AutomationId="openCloudflareButton" />
+                    <Button x:Name="DeleteAnOldWebsiteButton" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            IsEnabled="False"
+                            Click="DeleteAnOldWebsite_Click" AutomationProperties.AutomationId="deleteAnOldWebsiteButton" />
+                    <Button x:Name="FullAccountDoneButton" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Click="FullAccountDone_Click" AutomationProperties.AutomationId="fullAccountDoneButton" />
+                </Grid>
+            </Border>
         </StackPanel>
 
         <Border Grid.Row="1" Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />

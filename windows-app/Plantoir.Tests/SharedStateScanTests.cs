@@ -30,6 +30,7 @@ public class SharedStateScanTests
         ["Plantoir/Services/SessionEnding.cs"] = (2, "the interface thread's own: Windows' own message to the window"),
         ["Plantoir/ViewModels/WorkspaceViewModel.cs"] = (4, "the interface thread's own"),
         ["Plantoir/Views/CopyAPageDialog.cs"] = (1, "a test's hook, null in the app"),
+        ["Plantoir/Views/DeleteAnOldWebsiteDialog.cs"] = (1, "a UI test's hook, null in the app; a Debug build only"),
         ["Plantoir/Views/FolderActions.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/FolderIcons.cs"] = (1, "the interface thread's own"),
         ["Plantoir/Views/LicenceAgreementWindow.cs"] = (2, "the interface thread's own"),

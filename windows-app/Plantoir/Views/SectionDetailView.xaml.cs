@@ -49,7 +49,7 @@ public sealed partial class SectionDetailView : UserControl
     /// already shown (#706's M1: a finished deploy is shown only until one view
     /// has displayed how it ended).
     /// </summary>
-    private int? _endingHiddenHere;
+    private int? _endingHiddenHere;   // also the one the teacher pressed Done on (#723)
     private PreviewLeases.Lease? _lease;
 
     /// <summary>
@@ -384,6 +384,14 @@ public sealed partial class SectionDetailView : UserControl
         Unloaded += OnUnloaded;
         // #889: Open in Browser beside the folder button under a finished folder deploy.
         Progress.OpenDeployedFolder = () => OpenDeployedFolder(DeployedFolderFrom.Result);
+        // #723: the message that Cloudflare has no room. Done hides this
+        // ending here, as one some view had already shown, never the next.
+        Progress.WorkingFolder = () => _window.Workspace.WorkspacePath;
+        Progress.OnDoneWithTheFullAccount = () =>
+        {
+            _endingHiddenHere = _deployRun.Endings;
+            RefreshChrome();
+        };
         RefreshChrome();
         _ = RefreshPublishedMarker();
     }

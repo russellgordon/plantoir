@@ -138,6 +138,7 @@ public class QuestionDialogScanTests
     {
         ["MainWindow.xaml.cs"] = 1,                // the quit question with two or more kinds of work under way (#992, ruling 207)
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant
+        ["Views/DeleteAnOldWebsiteDialog.cs"] = 1, // #723: an old website, deleted for good
         ["Views/DeployTokenRows.cs"] = 2,          // #1129: a new token and the class websites; Remove Token
         ["Views/PlanShareBarView.cs"] = 1,         // #824: Stop Sharing, whose address is gone for good
         ["Views/SidebarPane.Reference.cs"] = 1,    // a reference course's name is taken: Keep Both, Stop or Replace (#1002), for all three doors
