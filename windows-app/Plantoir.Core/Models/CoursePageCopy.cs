@@ -707,7 +707,7 @@ public static class CoursePageCopy
             byte[] sourceBytes;
             try { sourceBytes = File.ReadAllBytes(page.SourcePath); }
             catch { outcome.Skipped.Add(new Skip(page.Name, "thePageCouldNotBeRead")); continue; }
-            string source = SectionAdder.TextOf(sourceBytes);
+            string source = HeldFiles.TextOf(sourceBytes);
             source = PagesThatComeIn.CopiedPage(source, page.DestinationRelative, settings);
 
             var renamed = page.Media.Where(m => !string.Equals(m.NameAsWritten, m.DestinationName, StringComparison.Ordinal)
