@@ -411,15 +411,24 @@ nonisolated enum RollOverFromTheMenu {
         }
         var records: [RollOverAddressWord.Kept] = []
         for place in places {
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent(place)),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let name = object["name"] as? String,
-                  !name.isEmpty else {
+            guard let record = cloudflareRecord(at: folder.appendingPathComponent(place)) else {
                 continue
             }
-            records.append(RollOverAddressWord.Kept(name: name, word: object["word"] as? String ?? ""))
+            records.append(RollOverAddressWord.Kept(name: record.name, word: record.word))
         }
         return records
+    }
+
+    /// What one Cloudflare record says, its word and its subdomain empty
+    /// when it has none; nil when it cannot be read or names no website.
+    static func cloudflareRecord(at fileURL: URL) -> (name: String, word: String, subdomain: String)? {
+        guard let data = try? Data(contentsOf: fileURL),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let name = object["name"] as? String,
+              !name.isEmpty else {
+            return nil
+        }
+        return (name, object["word"] as? String ?? "", object["subdomain"] as? String ?? "")
     }
 
     /// The sheet's choice as it opens: the website rule, no answer, and the

@@ -1929,7 +1929,8 @@ struct SectionDetailView: View {
                             openFolderInBrowser: { sectionFolder in
                                 openTheFolderADeployNamed(sectionFolder)
                             },
-                            taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber)
+                            taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber),
+                            fullCloudflareAccount: fullCloudflareAccountPanel
                         )
                     }
                 }
@@ -1966,6 +1967,18 @@ struct SectionDetailView: View {
                 .progressViewStyle(.linear)
         }
         .padding(12)
+    }
+
+    /// What the deploy panel needs when Cloudflare has no room for another
+    /// website (#723).
+    var fullCloudflareAccountPanel: FullCloudflareAccountPanel? {
+        guard let workingFolder = workspace.workspaceURL else {
+            return nil
+        }
+        return FullCloudflareAccountPanel(deployRun: deployRunner, workingFolder: workingFolder, done: {
+            // This ending, by its number, so the next deploy is shown.
+            deployEndingHiddenHere = deployRun.endings
+        })
     }
 
     /// What the deploy panel is called. Names the destination currently
@@ -2140,6 +2153,23 @@ struct SectionDetailView: View {
     /// rule without building this view.
     static func progressPanelTakesTheCancelKeys(previewIsShowing: Bool) -> Bool {
         return !previewIsShowing
+    }
+
+    /// Whether the Website tab gives its place to the console: while
+    /// something runs, and while there is an ending to show. A preview's
+    /// older output does not keep a deploy's ending up once its Done is
+    /// pressed (#723).
+    static func consoleIsShown(
+        isBusy: Bool, previewHasOutput: Bool, showsDeployProgress: Bool,
+        deployRun: SectionDeployRun, hidingEnding: Int?
+    ) -> Bool {
+        if isBusy || deployRun.isShown(hidingEnding: hidingEnding) {
+            return true
+        }
+        if showsDeployProgress && deployRun.isHidden(hidingEnding) {
+            return false
+        }
+        return previewHasOutput
     }
 
     /// Whichever task is running now, or — once both have finished — the

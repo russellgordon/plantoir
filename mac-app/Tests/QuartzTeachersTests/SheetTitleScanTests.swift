@@ -57,6 +57,9 @@ final class SheetTitleScanTests: XCTestCase {
         ("PicturesMissingSheet", "Backups/PicturesMissingSheet.swift", false),
         // #1068: another program's versions of several pages, from the banner.
         ("VersionsKeptSheet", "Section/VersionsKeptSheet.swift", false),
+        // #723: the websites left behind at Roll Over, from the message that
+        // Cloudflare has no room.
+        ("DeleteAnOldWebsiteSheet", "Section/DeleteAnOldWebsiteSheet.swift", false),
         // #1008: waiting for Obsidian to close, before a course opens in it.
         ("ObsidianWaitingSheet", "ObsidianWaitingSheet.swift", false),
     ]
@@ -68,13 +71,13 @@ final class SheetTitleScanTests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Twenty-six sheets (#1068's versions kept, #870's folder that could not be opened, #1008's wait for Obsidian, #785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
+    /// Twenty-seven sheets (#723's old websites, #1068's versions kept, #870's folder that could not be opened, #1008's wait for Obsidian, #785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
     /// New Group and Rename Group sheet, and #834's facts sheet), each titled through `SheetTitle`
     /// (the facts sheet apart, `questionSheet`), in
     /// the shape it is listed with — and no title in those files at `.title2`
     /// or larger.
     func testEverySheetIsTitledByTheOneShape() throws {
-        XCTAssertEqual(SheetTitleScanTests.sheets.count, 26)
+        XCTAssertEqual(SheetTitleScanTests.sheets.count, 27)
         var problems: [String] = []
         for sheet in SheetTitleScanTests.sheets {
             let source: String = try SheetTitleScanTests.source(of: sheet.file)

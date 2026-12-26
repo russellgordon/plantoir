@@ -1289,6 +1289,10 @@ nonisolated enum ActivityTrail {
         /// because it changes things a teacher sees weeks later: the address
         /// can change, and a custom domain went with the deleted project.
         case cloudflareProjectMadeAgain = "cloudflare project made again"
+        /// A teacher deleted a website a class left behind at Roll Over, or
+        /// Cloudflare did not delete it (#723): its address and which, and
+        /// why not. Never the account, the token or Cloudflare's own words.
+        case oldWebsiteDeleted = "old website deleted"
         /// A course's unit plans shared to Cloudflare Pages (#709), read from
         /// `share_plan.py`'s marker by `PlanShareReport`: the course, the
         /// school year, how many units, with a password or open, answer keys
