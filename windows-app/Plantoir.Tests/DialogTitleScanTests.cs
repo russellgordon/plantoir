@@ -104,7 +104,8 @@ public class DialogTitleScanTests
     /// <summary>
     /// WinUI cuts a dialog's title off after two lines, and a question can need
     /// more (#826): every question with facts lifts that limit once it is laid
-    /// out. That the words are then drawn is <c>ReferenceNameTakenUiTests</c>'.
+    /// out. This reads our own source alone: that WinUI's template still has the
+    /// part, and the words are drawn, is <c>ReferenceNameTakenUiTests</c>'.
     /// </summary>
     [Fact]
     public void AQuestionsTitleIsNotCutOffAfterTwoLines()

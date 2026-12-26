@@ -84,9 +84,11 @@ public class ReferenceNameTakenUiTests
     }
 
     /// <summary>
-    /// The title's last word is drawn, above the sentence under it. Its name
-    /// proves nothing: a title cut off after two lines still has every word in
-    /// its name (#826).
+    /// The title is drawn on more than two lines, above the sentence under it.
+    /// Its name proves nothing: a title cut off after two lines still has every
+    /// word in its name (#826). Measured against that sentence, which is one
+    /// line of 14 to the title's 20: two lines of title are under three times
+    /// its height, and three are over four.
     /// </summary>
     private static void TheWholeTitleIsDrawn(DrivenApp app, string title)
     {
@@ -96,11 +98,9 @@ public class ReferenceNameTakenUiTests
             if (app.OpenDialog() is not { } dialog || TextNamed(app, dialog, title) is not { } words) return false;
             var box = words.BoundingRectangle;
             var sentence = app.Find("replaceReferenceCourseMessage", "the sentence under the title").BoundingRectangle;
-            var lastWord = words.Patterns.Text.Pattern.DocumentRange.FindText("in?", false, false)?.GetBoundingRectangles() ?? [];
-            seen = $"the title is at {box}, its last word at {string.Join(", ", lastWord)}, the sentence under it at {sentence}";
+            seen = $"the title is at {box}, the sentence under it at {sentence}";
             // Every title here needs three lines or more at the dialog's one width.
-            return lastWord.Length == 1 && lastWord[0].Width > 0 && lastWord[0].Bottom <= box.Bottom + 1
-                   && box.Height > 2.5 * lastWord[0].Height && box.Bottom <= sentence.Top
+            return sentence.Height > 0 && box.Height > 3.5 * sentence.Height && box.Bottom <= sentence.Top
                    && box.Top >= app.Window.BoundingRectangle.Top;
         }
         Assert.True(Becomes(IsDrawn), "the title is cut off: " + seen);
@@ -277,6 +277,8 @@ public class ReferenceNameTakenUiTests
         Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "Keep Both, Stop or Replace was never asked");
         TheWholeTitleIsDrawn(app, ReferenceReplaceWording.Title(LongCode, SchoolYear.Label(Year)));
         AutomationElement stop = app.Find("CloseButton", "Stop");
+        var lastFact = app.Find("replaceReferenceCourseRow3", "what Keep Both adds").BoundingRectangle;
+        Assert.True(lastFact.Height > 0 && lastFact.Bottom <= stop.BoundingRectangle.Top, $"the last fact ({lastFact}) is cut off");
         Assert.True(!stop.IsOffscreen && stop.BoundingRectangle.Bottom <= app.Window.BoundingRectangle.Bottom, $"Stop ({stop.BoundingRectangle}) is cut off");
         stop.AsButton().Invoke();
         Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(200)) is null), "the question did not close");
