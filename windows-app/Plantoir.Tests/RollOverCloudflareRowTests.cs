@@ -150,6 +150,7 @@ public sealed class RollOverCloudflareRowTests
     public async Task ACourseThatDoesNotDeployToCloudflareAsksNothing()
     {
         var count = new ACount();
+        count.Answer.SetResult(96);   // an asking that should not be is counted, not waited for
         Assert.Null(await new RollOverCloudflareRow(ACourse("netlify"), count).RowFor("new"));
         Assert.Equal(0, count.Asked);
     }
