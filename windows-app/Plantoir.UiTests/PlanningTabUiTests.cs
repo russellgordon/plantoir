@@ -76,6 +76,21 @@ public class PlanningTabUiTests
     internal static void WaitToShow(DrivenApp app, string id) =>
         Assert.True(Retry.WhileFalse(() => Showing(app, id), Patience).Result, $"{id} never showed");
 
+    /// <summary>
+    /// A real click on a control once it is on screen itself (#1203): one tab
+    /// can show a moment before the tab beside it. A click that would miss is
+    /// never made, so there is nothing to undo before trying again.
+    /// </summary>
+    private static void ClickOnceShown(DrivenApp app, string id, string describedAs)
+    {
+        string missed = "";
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            try { app.ClickMiddleOf(app.Find(id, describedAs)); return true; }
+            catch (ClickWouldMissException miss) { missed = miss.Message; return false; }
+        }, Patience).Result, missed);
+    }
+
     /// <summary>The ids of the element with the keyboard and of everything around it.</summary>
     private static List<string> FocusedAndAbove(DrivenApp app)
     {
@@ -138,7 +153,7 @@ public class PlanningTabUiTests
         Assert.True(reachedTheList, "Tab never reached the list");
 
         // Back on Settings: all as it was, and one Undo takes back what the switch wrote.
-        app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        ClickOnceShown(app, "courseTabSettings", "the Settings tab");
         WaitToShow(app, "courseSettingsForm");
         Assert.False(Showing(app, "planningUnitPopup"));
         Assert.Equal("typed", app.Find("footerEditor", "the footer box").AsTextBox().Text);
@@ -154,7 +169,7 @@ public class PlanningTabUiTests
         WaitToShow(app, "courseTabPlanning");
 
         // The arrow keys on the bar choose, and the keyboard stays on it.
-        app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        ClickOnceShown(app, "courseTabSettings", "the Settings tab");
         Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app).Contains("courseTabSettings"), Patience).Result, "the tabs never took the keyboard");
         Keyboard.Type(VirtualKeyShort.RIGHT);
         WaitToShow(app, "planningUnitPopup");
@@ -180,9 +195,9 @@ public class PlanningTabUiTests
         Assert.True(Retry.WhileFalse(() => Listed(app) == "Unit 2: Forces", Patience).Result, $"the list says \"{Listed(app)}\"");
 
         // Settings and back: the same unit.
-        app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        ClickOnceShown(app, "courseTabSettings", "the Settings tab");
         WaitToShow(app, "courseSettingsForm");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, "planningUnitPopup");
         Assert.Equal("Unit 2: Forces", Listed(app));
 
@@ -194,7 +209,7 @@ public class PlanningTabUiTests
         app.BringToFront();
         Assert.True(Retry.WhileFalse(() =>
         {
-            app.ClickMiddleOf(app.Find("planningUnitPopup", "the list"));
+            ClickOnceShown(app, "planningUnitPopup", "the list");
             bool there = InTheOpenList(app).Contains("Unit 3: Light");
             Keyboard.Type(VirtualKeyShort.ESCAPE);
             Wait.UntilInputIsProcessed();
@@ -229,7 +244,7 @@ public class PlanningTabUiTests
         });
         app.SelectCourse(Code);
         WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, "planningWebView");
         WaitForPage(app, "planning/index.html");
         Assert.Equal(PlanningTabWording.AllPlans, Listed(app));
@@ -240,31 +255,31 @@ public class PlanningTabUiTests
         Assert.True(Enabled(app, "planningReload"));
 
         // A link to a unit: the list names it. A link out of the folder: the page stays.
-        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        ClickOnceShown(app, "planningWebView", "the plan");
         WaitForPage(app, "unit-1-cells/index.html");
         Assert.True(Retry.WhileFalse(() => Listed(app) == "Unit 1: Cells", Patience).Result, $"the list says \"{Listed(app)}\"");
-        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        ClickOnceShown(app, "planningWebView", "the plan");
         Thread.Sleep(2000);
         Assert.EndsWith("unit-1-cells/index.html", OnScreen(app));
 
-        app.ClickMiddleOf(app.Find("planningBack", "Back"));
+        ClickOnceShown(app, "planningBack", "Back");
         WaitForPage(app, "planning/index.html");
         Assert.True(Retry.WhileFalse(() => Listed(app) == PlanningTabWording.AllPlans, Patience).Result, "the list did not follow Back");
         Assert.True(Retry.WhileFalse(() => Enabled(app, "planningForward"), Patience).Result, "Forward stayed grey after Back");
-        app.ClickMiddleOf(app.Find("planningForward", "Forward"));
+        ClickOnceShown(app, "planningForward", "Forward");
         WaitForPage(app, "unit-1-cells/index.html");
 
         // Settings and back: the same page, and its history.
-        app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        ClickOnceShown(app, "courseTabSettings", "the Settings tab");
         WaitToShow(app, "courseSettingsForm");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, "planningWebView");
         Assert.EndsWith("unit-1-cells/index.html", OnScreen(app));
         Assert.True(Enabled(app, "planningBack"), "the history was lost on Settings");
 
         // The unit gone from the disk: Reload lands where the tab starts, and the list says so.
         Directory.Delete(Path.Combine(UnitPlans.PlanningFolder(Path.Combine(app.WorkspacePath, "courses", Code)), "unit-1-cells"), recursive: true);
-        app.ClickMiddleOf(app.Find("planningReload", "Reload"));
+        ClickOnceShown(app, "planningReload", "Reload");
         WaitForPage(app, "planning/index.html");
         Assert.Equal(PlanningTabWording.AllPlans, Listed(app));
 
@@ -281,7 +296,7 @@ public class PlanningTabUiTests
         using var app = new DrivenApp(WriteTheCourses);
         app.SelectCourse(WithNone);
         WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, "planningEmptyTitle");
         Assert.Equal(PlanningTabWording.EmptyTitle, app.Find("planningEmptyTitle", "the empty tab's title").Name);
         Assert.Equal(PlanningTabWording.EmptyDescription, app.Find("planningEmptyDescription", "the empty tab's sentence").Name);
@@ -308,9 +323,9 @@ public class PlanningTabUiTests
         Assert.True(Retry.WhileFalse(() => Settings(app)?.ToJsonString() is { } now && now != before && now.Contains("class_number"), Patience).Result,
                     "the switch never reached the file");
 
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitForPage(app, "planning/index.html");
-        app.ClickMiddleOf(app.Find("planningUnitPopup", "the list"));
+        ClickOnceShown(app, "planningUnitPopup", "the list");
         InTheOpenList(app);
         DrivenApp.PressMenuItem(app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("planningUnit-unit:unit-2-forces"))!);
         WaitForPage(app, "unit-2-forces/index.html");
@@ -366,16 +381,16 @@ public class PlanningTabUiTests
         string page = Path.Combine(UnitPlans.PlanningFolder(Path.Combine(app.WorkspacePath, "courses", Code)), "unit-1-cells", "correlation.html");
         app.SelectCourse(Code);
         WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitForPage(app, "planning/index.html");
         var button = app.Find("planningOpenInBrowser", "Open in Browser");
         Assert.Equal(PlanningTabWording.OpenInBrowser, button.Name);
         Assert.Equal(PlanningTabWording.OpenInBrowserHelp, button.HelpText);
         Assert.True(button.IsEnabled);
 
-        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        ClickOnceShown(app, "planningWebView", "the plan");
         WaitForPage(app, "unit-1-cells/correlation.html");
-        app.ClickMiddleOf(app.Find("planningOpenInBrowser", "Open in Browser"));
+        ClickOnceShown(app, "planningOpenInBrowser", "Open in Browser");
         string opened = Path.Combine(app.StateDirectory, WindowsDefaultBrowser.OpenedFileName);
         Assert.True(Retry.WhileFalse(() => File.Exists(opened), Patience).Result, "nothing was handed to a browser");
         Assert.EndsWith(" | " + new Uri(page).AbsoluteUri, Assert.Single(File.ReadAllLines(opened)));
@@ -386,7 +401,7 @@ public class PlanningTabUiTests
 
         // The page gone since the button was drawn: said, nothing opened, and then greyed with the reason.
         File.Delete(page);
-        app.ClickMiddleOf(app.Find("planningOpenInBrowser", "Open in Browser"));
+        ClickOnceShown(app, "planningOpenInBrowser", "Open in Browser");
         var alert = Retry.WhileNull(() => app.OpenDialog(), Patience).Result;
         Assert.NotNull(alert);
         Assert.Equal(PlanningTabWording.OpenInBrowserCouldNotOpenTitle, alert!.Name);
@@ -427,7 +442,7 @@ public class PlanningTabUiTests
             string course = Path.Combine(app.WorkspacePath, "courses", WithNone);
             app.SelectCourse(WithNone);
             WaitToShow(app, "courseTabPlanning");
-            app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+            ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
             WaitToShow(app, "planAUnitWithClaude");
             var claude = app.Find("planAUnitWithClaude", "Plan a Unit with Claude");
             var codex = app.Find("planAUnitWithCodex", "Plan a Unit with Codex");
@@ -439,11 +454,11 @@ public class PlanningTabUiTests
             app.ClickMiddleOf(claude);
             Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
             app.BringToFront();
-            app.ClickMiddleOf(app.Find("planAUnitWithCodex", "Plan a Unit with Codex"));
+            ClickOnceShown(app, "planAUnitWithCodex", "Plan a Unit with Codex");
             Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
             app.BringToFront();
             Assert.Equal(PlanAUnit.CopilotButtonTitle, app.Find("planAUnitWithCopilot", "Plan a Unit with GitHub Copilot").Name);
-            app.ClickMiddleOf(app.Find("planAUnitWithCopilot", "Plan a Unit with GitHub Copilot"));
+            ClickOnceShown(app, "planAUnitWithCopilot", "Plan a Unit with GitHub Copilot");
             Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
             // What is planned there, the assistant makes: Plantoir makes no planning folder.
             Assert.False(Directory.Exists(UnitPlans.PlanningFolder(course)), "the door made a planning folder");
@@ -537,7 +552,7 @@ public class PlanningTabUiTests
     {
         app.SelectCourse(code);
         WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, shows);
     }
 
