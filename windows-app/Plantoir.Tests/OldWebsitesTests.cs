@@ -133,6 +133,22 @@ public sealed class OldWebsitesTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A class of ANOTHER course deploys to the website: it is never offered,
+    /// though that course has no settings to be read by.
+    /// </summary>
+    [Fact]
+    public void AWebsiteAnotherCourseDeploysToIsNotOffered()
+    {
+        LayRecord(WorkingFolder, "AAA1O", OldRecord, OldName, null);
+        Assert.Equal(OldName, Assert.Single(OldWebsites.In(WorkingFolder)).Name);
+
+        string own = RecordPath(WorkingFolder, "ZZZ1O", OwnRecord);
+        Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+        File.WriteAllText(own, new JsonObject { ["name"] = OldName }.ToJsonString());
+        Assert.Empty(OldWebsites.In(WorkingFolder));
+    }
+
     [Fact]
     public void AWorkingFolderWithNoRecordsHasNoOldWebsites() =>
         Assert.Empty(OldWebsites.In(Path.Combine(_root, "nothing here")));
