@@ -34,7 +34,8 @@ public class SidebarDeleteKeyUiTests
         PressDelete(app);
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-ICS3U", TimeSpan.Zero) is null,
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    $"Delete left ICS3U there; on screen: {app.OpenDialog()?.Name ?? "no question"}");
+                    $"Delete left ICS3U there; on screen: {app.OpenDialog()?.Name ?? "no question"}; its folder is {(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", "ICS3U")) ? "still there" : "gone")}; "
+                    + $"the keyboard is in {app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault ?? "nothing"}");
         Assert.True(app.OpenDialog() is null, "Delete on a course row asked a question");
 
         // A section of the course kept for reference: Remove Section is
@@ -174,6 +175,12 @@ public class SidebarDeleteKeyUiTests
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.RIGHT);
         Assert.True(RowIsThere(true), "the Right arrow did not open the group");
+        // Opened, the group gives the keyboard to the selected course's row; then it is the heading's again.
+        bool HasTheKeyboard(Func<AutomationElement> element) => Retry.WhileFalse(() => element().Properties.HasKeyboardFocus.ValueOrDefault,
+                                                                                TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result;
+        Assert.True(HasTheKeyboard(() => app.Find("sidebar-ICS3U", "the course's row")), "the selected course's row did not take the keyboard");
+        Group().Focus();
+        Assert.True(HasTheKeyboard(Group), "the heading did not take the keyboard");
         Keyboard.Type(VirtualKeyShort.LEFT);
         StaysFolded("the Left arrow");
     }
