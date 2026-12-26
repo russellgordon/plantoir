@@ -480,7 +480,31 @@ public sealed partial class SidebarPane : UserControl
         // Not greyed for a dialog: the dialog's own overlay already covers it,
         // and a − left grey after the dialog closed would wait for the next
         // refresh. The click asks the rule again, dialog included.
-        RemoveButton.IsEnabled = SidebarDeleteKey.MinusButtonIsEnabled(situation with { SheetIsUp = false }, rowIsInTheList: RowInTheList(Workspace.Selection) is not null);
+        bool isEnabled = SidebarDeleteKey.MinusButtonIsEnabled(situation with { SheetIsUp = false }, rowIsInTheList: RowInTheList(Workspace.Selection) is not null);
+        // A press of − greys it: what it removed was the selected row. Greyed with the
+        // keyboard still in it, WinUI hands the keyboard to the next control, the Filter
+        // box, and Edit ▸ Undo is then that box's own, greyed, and no longer brings
+        // back what was removed (#827). The list keeps the keyboard, as in File Explorer.
+        if (!isEnabled && RemoveButton.FocusState != FocusState.Unfocused) GiveTheListTheKeyboard();
+        RemoveButton.IsEnabled = isEnabled;
+    }
+
+    /// <summary>The keyboard to the list itself, which gives it to the row that last had it.</summary>
+    private void GiveTheListTheKeyboard()
+    {
+        if (TheListIn(Tree) is { } list) list.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>The list a TreeView draws its rows in, a part of its template; null before it is drawn.</summary>
+    private static ListViewBase? TheListIn(DependencyObject parent)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, index);
+            if (child is ListViewBase list) return list;
+            if (TheListIn(child) is { } deeper) return deeper;
+        }
+        return null;
     }
 
     /// <summary>
