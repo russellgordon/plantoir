@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
@@ -48,25 +50,63 @@ public class SidebarDeleteKeyUiTests
         Assert.NotNull(app.FindOrNull("sidebar-ICS3U-2025", TimeSpan.FromSeconds(2)));
     }
 
+    /// <summary>ICS3U and its reference copy, and a second course being taught.</summary>
+    private static void WriteTwoLiveCourses(string coursesDir)
+    {
+        ReferenceCourseUiTests.WriteCourses(coursesDir);
+        string first = Path.Combine(coursesDir, "ICS3U"), second = Path.Combine(coursesDir, OtherCourse);
+        Directory.CreateDirectory(Path.Combine(second, "section1"));
+        Directory.CreateDirectory(Path.Combine(second, "Concepts"));
+        File.Copy(Path.Combine(first, "section1", "index.md"), Path.Combine(second, "section1", "index.md"));
+        var config = JsonNode.Parse(File.ReadAllText(Path.Combine(first, "course_config.json")))!.AsObject();
+        config["course_code"] = OtherCourse;
+        config["course_name"] = "Mathematics";
+        File.WriteAllText(Path.Combine(second, "course_config.json"), config.ToJsonString(), new UTF8Encoding(false));
+    }
+
+    private const string OtherCourse = "MPM2D";
+
     /// <summary>
-    /// #770: Delete pressed while the disk is still being asked about the folder
-    /// (Reload Courses has just asked), and the highlight moved on at once: the course
-    /// Delete was pressed on goes, and no other. True however soon the disk answers.
+    /// #770: Delete pressed on one course, and another selected before the disk
+    /// has answered about the folder: the course Delete was pressed on goes, and
+    /// no other. The answer is held until the other course is the window's.
     /// </summary>
     [UiFact]
     public void DeleteActsOnTheCourseItWasPressedOnThoughAnotherRowIsSelectedAtOnce()
     {
-        using var app = new DrivenApp(ReferenceCourseUiTests.WriteCourses);
-        string courses = Path.Combine(app.WorkspacePath, "courses");
-        app.SelectCourse("ICS3U");
-        CopyAPageEscapeUiTests.Front(app);
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_R);
-        Keyboard.Type(VirtualKeyShort.DELETE);
-        Keyboard.Type(VirtualKeyShort.DOWN);
-        Assert.True(Retry.WhileFalse(() => !Directory.Exists(Path.Combine(courses, "ICS3U")),
-                                     TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result,
-                    "the course Delete was pressed on is still there");
-        Assert.True(Directory.Exists(Path.Combine(courses, "ICS3U-2025")), "a course Delete was not pressed on went");
+        string release = Path.Combine(Path.GetTempPath(), $"plantoir-disk-answers-{Guid.NewGuid():N}");
+        try
+        {
+            using var app = new DrivenApp(WriteTwoLiveCourses, extraArguments: ["--folder-check-holds-for-tests", release]);
+            string pressedOn = Path.Combine(app.WorkspacePath, "courses", "ICS3U"), other = Path.Combine(app.WorkspacePath, "courses", OtherCourse);
+            string arrived = Path.Combine(app.StateDirectory, "accelerators-arrived.txt");
+            bool TheWindowIsOn(string course) => Retry.WhileFalse(() => MainWindowTitleUiTests.TitleBar(app) == course,
+                                                                  TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200)).Result;
+
+            app.SelectCourse("ICS3U");
+            Assert.True(TheWindowIsOn("ICS3U"), "ICS3U was never the window's course");
+            PressDelete(app);
+            Assert.True(Retry.WhileFalse(() => DeleteArrived(arrived), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                        "Delete never reached the sidebar");
+            app.ClickMiddleOf(app.Find("sidebar-" + OtherCourse, "the other course's row"));
+            Assert.True(TheWindowIsOn(OtherCourse), "the other course was never the window's");
+            Assert.True(Directory.Exists(pressedOn) && Directory.Exists(other), "a course went before the disk had answered");
+
+            File.WriteAllText(release, "");
+            Assert.True(Retry.WhileFalse(() => !Directory.Exists(pressedOn) || !Directory.Exists(other),
+                                         TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result, "no course went once the disk had answered");
+            Assert.True(Directory.Exists(other), "the course selected when the disk answered went, not the one Delete was pressed on");
+            Assert.False(Directory.Exists(pressedOn), "the course Delete was pressed on is still there");
+        }
+        finally { File.Delete(release); }
+    }
+
+    /// <summary>Read while Plantoir may be writing it.</summary>
+    private static bool DeleteArrived(string record)
+    {
+        if (!File.Exists(record)) return false;
+        using var stream = new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        return new StreamReader(stream).ReadToEnd().Contains("Delete passed", StringComparison.Ordinal);
     }
 
     /// <summary>

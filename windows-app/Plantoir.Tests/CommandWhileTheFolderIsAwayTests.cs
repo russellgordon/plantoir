@@ -493,13 +493,64 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     /// <summary>Acts made by one line of code say what they act on, or the second would be taken for the first again.</summary>
     [Theory]
     [InlineData("Views/SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync(row), chosen: (this, row.Id))")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "FixWithAsync(assistant), chosen: (this, assistant))")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "FixWithAsync(press), chosen: (this, press))")]
     [InlineData("Views/SectionDetailView.Coverage.cs", "OpenTheCodeNow(link), chosen: (this, link))")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "OpenRenameFolderDialog(name, FolderScope.Shared), chosen: (this, name, FolderScope.Shared))")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "OpenRenameFolderDialog(name, FolderScope.PerSection), chosen: (this, name, FolderScope.PerSection))")]
     [InlineData("Views/SidebarPane.Menus.cs", "chosen: (selection, detail ?? action.Method));")]
     [InlineData("Views/SidebarPane.ReferenceGroups.cs", "Selecting(row, act, (course.Code, group))()")]
     public void EachActSaysWhatItActsOn(string file, string says) => Assert.Contains(says, App(file.Split('/')));
+
+    /// <summary>A problem unticked, and another ticked, before the disk answers: the list handed over is the one of the press.</summary>
+    [Fact]
+    public async Task FixWithHandsOverTheProblemsTickedAtThePress()
+    {
+        static SectionProblemRow Problem(string id) => new() { Id = id, Kind = "figuresCouldNotBeDrawn", Page = $"Unit 1/{id}" };
+        SectionProblemsRecord Built(params SectionProblemRow[] rows) => new()
+        {
+            Course = Code, Section = 1, BuildId = "1", BuiltAt = DateTimeOffset.Parse("2026-11-01T10:00:00Z"),
+            Rows = rows, PagesShown = [], SiteSaidComplete = true,
+        };
+        var shown = Built(Problem("a"), Problem("b"), Problem("c"));
+        var ticked = new HashSet<string> { "a", "b" };
+        var answer = new TaskCompletionSource<bool>();
+        var handed = new List<FixWithAssistant.Handover>();
+        var commands = new CommandsWaitingForTheFolder(() => answer.Task, () => false, problem => throw problem);
+        Task Press() => commands.ChooseAsync(FixWithAssistant.PressOf(FixWithAssistant.Assistant.Claude, shown, ticked.Contains),
+                                             press => handed.Add(FixWithAssistant.HandoverOf(shown, [], press)));
+        Task first = Press(), twice = Press();
+        ticked.Remove("a");
+        ticked.Add("c");
+        shown = Built(Problem("a"), Problem("c"));   // built again meanwhile: b is no longer a problem
+        answer.SetResult(true);
+        await Task.WhenAll(first, twice);
+        FixWithAssistant.Handover only = Assert.Single(handed);   // pressed twice for the same problems
+        Assert.Equal("a", Assert.Single(only.Rows).Id);
+        Assert.Equal(1, only.Unticked);
+    }
+
+    /// <summary>
+    /// What a press reads from its page, a tick or the unit chosen, it reads
+    /// BEFORE the disk is asked, and acts on that.
+    /// </summary>
+    [Theory]
+    [InlineData("Views/SectionProblemsView.cs", "button.Click += (_, _) => fix(FixWithAssistant.PressOf(assistant, _shownRecord, IsTicked));")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "_problemsView.HandoverOf(press) is not { HasRows: true } handover")]
+    [InlineData("Views/PlanShareBarView.cs", "var ticks = new Ticks(_protects, _includesAnswerKeys); if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) press(ticks);")]
+    [InlineData("Views/PlanShareBarView.cs", "ticks => Choose(ticks.Protects ? PlanShareChoice.ShareProtected : PlanShareChoice.ShareOpen, ticks)")]
+    [InlineData("Views/PlanShareBarView.cs", "share.Start(Work(ThisYear), choice, ticks.IncludesAnswerKeys)")]
+    [InlineData("Views/PlanningTabView.cs", "string? onScreen = AddressOnScreen(), chosen = ChosenAddress; if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) await OpenInTheBrowser(onScreen, chosen);")]
+    [InlineData("Views/PlanningTabView.cs", "PlanInTheBrowser.Press(onScreen, chosen, _guard,")]
+    public void WhatThePageShowsIsReadAtThePress(string file, string says) =>
+        Assert.Contains(says, Regex.Replace(App(file.Split('/')), @"\s+", " "));
+
+    /// <summary>The window test's hold on the disk's answer is in no teacher's copy.</summary>
+    [Fact]
+    public void TheHoldOnTheDisksAnswerExistsOnlyInADebugBuild()
+    {
+        RenameFolderHeldForTestsTests.OnlyInsideDebug(App("App.xaml.cs"), "--folder-check-holds" + "-for-tests", "App.xaml.cs");
+        RenameFolderHeldForTestsTests.OnlyInsideDebug(App("MainWindow.TheFolderIsAway.cs"), "TheDisksAnswerHoldsForTestsUntil", "MainWindow.TheFolderIsAway.cs");
+    }
 
     // ---- What only a window can press, read from the source --------------------------------
 
@@ -519,7 +570,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [InlineData("Views/SectionDetailView.Coverage.cs", "if (!await _window.TheFolderIsThereAsync() || _isTornDown || !IsLoaded) return;")]
     [InlineData("Views/CourseSettingsView.xaml.cs", "if (!await _window.TheFolderIsThereAsync()) return;")]
     [InlineData("Views/PlanningTabView.cs", "if (pressed && !await MainWindow.TheFolderIsThereAsync(XamlRoot)) return;")]
-    [InlineData("Views/PlanShareBarView.cs", "if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) press();")]
+    [InlineData("Views/PlanShareBarView.cs", "if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) press(ticks);")]
     [InlineData("Views/ReferenceSummaryView.cs", "window.WhenTheFolderIsThere(() => _ = window.SidebarPane.SetSchoolYear(course));")]
     [InlineData("Views/WorkspacePickerView.xaml.cs", "if (!await _window.TheFolderIsThereAsync() || _isSettingUp) return;")]
     public void EachWayInAsksForTheFolder(string file, string asks) => Assert.Contains(asks, App(file.Split('/')));

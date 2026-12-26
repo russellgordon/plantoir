@@ -18,7 +18,7 @@ public class MainWindowTitleUiTests
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr window, StringBuilder text, int count);
 
-    private static string TitleBar(DrivenApp app)
+    internal static string TitleBar(DrivenApp app)
     {
         var text = new StringBuilder(512);
         GetWindowText(app.Window.Properties.NativeWindowHandle.Value, text, text.Capacity);

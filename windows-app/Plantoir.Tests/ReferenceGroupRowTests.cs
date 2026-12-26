@@ -135,7 +135,14 @@ public sealed class ReferenceGroupRowTests
         Assert.Contains("_window.ApplyMenuEnablement();", heading);
         Assert.DoesNotContain("Workspace.Selection =", handler[..handler.IndexOf("_followingTheTree = true;", StringComparison.Ordinal)]);
         Assert.Contains("internal bool AHeadingIsHighlighted => Tree.SelectedItem is SidebarRow { Selection: null };", menus);
-        Assert.Contains("SituationFor(Sidebar.AHeadingIsHighlighted ? null : Workspace.Selection);", Source("MainWindow.Menus.cs"));
+        SidebarSelection open = new SidebarSelection.CourseItem("ICS3U");
+        Assert.Null(ChosenCommand.RowToActOn(open, aHeadingIsHighlighted: true));
+        Assert.Equal(open, ChosenCommand.RowToActOn(open, aHeadingIsHighlighted: false));
+        // The window asks it, for what is greyed and for what is run alike.
+        string window = Source("MainWindow.Menus.cs");
+        Assert.Contains("RowToActOn => ChosenCommand.RowToActOn(Workspace.Selection, Sidebar.AHeadingIsHighlighted);", window);
+        Assert.Contains("CurrentSituation() => SituationFor(RowToActOn);", window);
+        Assert.Contains("Invoke(item, run, keyName, RowToActOn);", window);
         string clicked = Between(Source("Views", "SidebarPane.xaml.cs"), "private void Tree_ItemInvoked(", "// ---- Context menus");
         Assert.Contains("is TreeViewItem { FocusState: FocusState.Pointer })", clicked);
         Assert.Contains("HighlightTheSelection(evenFromAHeading: true)", clicked);

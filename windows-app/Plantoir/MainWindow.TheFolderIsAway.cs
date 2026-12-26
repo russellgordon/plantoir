@@ -25,8 +25,21 @@ public sealed partial class MainWindow
 
     /// <summary>Whether the folder is there now, having said so when it is not. Asked again by a command whose reading found nothing, before it says so.</summary>
     internal Task<WhereTheFolderIs> AskForTheFolderAsync() =>
-        (_folderDoor ??= new WorkingFolderDoor(() => IsClosed ? null : Workspace.WorkspacePath, FolderThatIsAway.LookAsync,
+        (_folderDoor ??= new WorkingFolderDoor(() => IsClosed ? null : Workspace.WorkspacePath, LookAtTheFolderAsync,
                                                SayTheFolderIsAway, LetTheGreyingSeeTheDrive)).AskAsync();
+
+#if DEBUG
+    /// <summary>The UI test's: every asking of the disk is answered only once this file exists (#770). Set as the app starts.</summary>
+    public static string? TheDisksAnswerHoldsForTestsUntil { get; set; }
+
+    private static async Task<FolderThatIsAway?> LookAtTheFolderAsync(string folder)
+    {
+        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(TheDisksAnswerHoldsForTestsUntil));
+        return await FolderThatIsAway.LookAsync(folder);
+    }
+#else
+    private static Task<FolderThatIsAway?> LookAtTheFolderAsync(string folder) => FolderThatIsAway.LookAsync(folder);
+#endif
 
     /// <summary>True when the command may begin.</summary>
     internal async Task<bool> TheFolderIsThereAsync() => await AskForTheFolderAsync() != WhereTheFolderIs.Away;

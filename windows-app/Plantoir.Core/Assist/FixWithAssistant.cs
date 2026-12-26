@@ -43,6 +43,18 @@ public static class FixWithAssistant
         public bool HasRows => Rows.Count > 0;
     }
 
+    /// <summary>
+    /// A press of one of the buttons: which, and the rows ticked as it was
+    /// pressed (#770). The disk may take seconds to answer, and the teacher may
+    /// have changed a tick by then. Two are equal when both are the same.
+    /// </summary>
+    public sealed record Press(Assistant Assistant, IReadOnlyList<string> Ticked)
+    {
+        public bool Equals(Press? other) => other is not null && Assistant == other.Assistant && Ticked.SequenceEqual(other.Ticked);
+
+        public override int GetHashCode() => HashCode.Combine(Assistant, Ticked.Count);
+    }
+
     /// <summary>The message, and how many of the handed rows it names.</summary>
     public sealed record Greeting(string Text, int RowsNamed, int RowsNotNamed);
 
@@ -175,6 +187,19 @@ public static class FixWithAssistant
     public static Handover HandoverOf(SectionProblemsRecord record, IReadOnlyList<SectionProblemsRecord> others,
                                       Func<string, bool> isTicked) =>
         HandoverOf(record.Rows, isTicked, row => SectionProblemsRules.State(row, record, others));
+
+    /// <summary><paramref name="assistant"/>'s button pressed now: the ticks are read here, once.</summary>
+    public static Press PressOf(Assistant assistant, SectionProblemsRecord? record, Func<string, bool> isTicked)
+    {
+        var ticked = new List<string>();
+        foreach (var row in record?.Rows ?? [])
+            if (isTicked(row.Id)) ticked.Add(row.Id);
+        return new Press(assistant, ticked);
+    }
+
+    /// <summary>What <paramref name="press"/> hands over: the rows ticked at the press that are still the section's problems.</summary>
+    public static Handover HandoverOf(SectionProblemsRecord record, IReadOnlyList<SectionProblemsRecord> others, Press press) =>
+        HandoverOf(record, others, id => press.Ticked.Contains(id));
 
     /// <summary>
     /// <c>fixWith.buttonCases</c>: every button shows on a course not kept

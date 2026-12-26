@@ -629,7 +629,7 @@ public sealed partial class MainWindow
     internal SubjectMenuRules.Situation CurrentSituation() => SituationFor(RowToActOn);
 
     /// <summary>The row a command chosen now acts on. A heading is no row to act on; the open page stays.</summary>
-    internal SidebarSelection? RowToActOn => Sidebar.AHeadingIsHighlighted ? null : Workspace.Selection;
+    internal SidebarSelection? RowToActOn => ChosenCommand.RowToActOn(Workspace.Selection, Sidebar.AHeadingIsHighlighted);
 
     /// <summary>
     /// The situation for <paramref name="selection"/> — the selected row, or a

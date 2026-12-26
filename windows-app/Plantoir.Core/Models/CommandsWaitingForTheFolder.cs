@@ -13,6 +13,9 @@ public sealed record ChosenCommand(SubjectMenuRules.Item Item, SidebarSelection?
     public static ChosenCommand Of(SubjectMenuRules.Item item, SidebarSelection? selected, object? detail = null) =>
         new(item, ActsOnNoRow(item) ? null : selected, detail);
 
+    /// <summary>The row a command chosen now acts on: the one whose page is <paramref name="open"/>, or none while a heading is highlighted.</summary>
+    public static SidebarSelection? RowToActOn(SidebarSelection? open, bool aHeadingIsHighlighted) => aHeadingIsHighlighted ? null : open;
+
     private static bool ActsOnNoRow(SubjectMenuRules.Item item) => item is SubjectMenuRules.Item.NewCourse
         or SubjectMenuRules.Item.ImportCoursesForReference or SubjectMenuRules.Item.ReloadCourses
         or SubjectMenuRules.Item.OpenWorkingFolder;
