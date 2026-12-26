@@ -1235,7 +1235,11 @@ public sealed class DeployOffersTryAgainTests : IDisposable
     {
         string dialog = AppSource("Views", "HideStoppedAtDeployDialog.cs");
         Assert.Contains("window.AsksToTryAgain(showsTheSection, () => Make(stopped));", dialog);
-        Assert.Contains("window.AsksToTryAgain(showsTheSection, () => Make(behind));", AppSource("Views", "FrontPageStillShowsDialog.cs"));
+        // The front page's message goes the same way; its line on the trail is written at its turn, just before it is made.
+        string frontPage = AppSource("Views", "FrontPageStillShowsDialog.cs").Replace("\r\n", "\n");
+        string asksInTurn = frontPage[frontPage.IndexOf("    internal static Task<bool> AskInTurn(", StringComparison.Ordinal)..];
+        Assert.Contains("FrontPageStillShows behind) =>\n        window.AsksToTryAgain(showsTheSection, () =>\n        {\n", asksInTurn);
+        Assert.Contains("            return Make(behind);\n        });\n", asksInTurn);
         string window = AppSource("MainWindow.Verbs.cs");
         Assert.Contains("await UnlessItCloses(DialogGate.ShowInTurnAsync(() =>", window);
         Assert.Contains("}, Root, () => !IsClosed), null);", window);
