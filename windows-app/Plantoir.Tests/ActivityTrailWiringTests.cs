@@ -61,6 +61,28 @@ public class ActivityTrailWiringTests
             .ToList();
 
     /// <summary>
+    /// Every line Undo hands its trail has an arm in <c>UndoTrail.ToTheActivityTrail</c>,
+    /// which throws for any other. The line saying a reference course was locked
+    /// again had none (#1127): an Undo that brought one back had moved the files
+    /// when it threw, so the window showed nothing and Undo seemed to do nothing (#827).
+    /// </summary>
+    [Fact]
+    public void EveryLineUndoWritesHasItsArmInTheTrailsSink()
+    {
+        string code = Code(ProductFiles());
+        string sink = code[code.IndexOf("void ToTheActivityTrail(UndoTrailLine line)", StringComparison.Ordinal)..];
+        sink = sink[..sink.IndexOf("throw new ArgumentException", StringComparison.Ordinal)];
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Match line in Regex.Matches(code, @"new UndoTrailLine\(\s*ActivityTrail\.Event\.(\w+)")) written.Add(line.Groups[1].Value);
+        Assert.Contains("UndidOrRedidAChange", written);   // the scan sees the writers at all
+        foreach (string name in written)
+        {
+            Assert.True(sink.Contains($"=> ActivityTrail.Event.{name},", StringComparison.Ordinal),
+                        $"Undo writes {name}, and UndoTrail.ToTheActivityTrail throws for it: the change is made and the window is not told");
+        }
+    }
+
+    /// <summary>
     /// Product source with every comment and string literal taken out, so a
     /// name mentioned in a comment, a doc line or a string is not mistaken for
     /// a call (bundle 1 review: <c>_ = "ActivityTrail.Event.X";</c> kept the

@@ -11048,7 +11048,9 @@ on what the teacher sees highlighted. Measured too: Delete reaches
 bar's enablement — every trigger `ApplyMenuEnablement` hears — and not greyed
 for a dialog, whose overlay covers it anyway): greyed on a backup, an archive
 and a section of a course kept for reference. A group the teacher made is
-removed too (ruling 213.9).
+removed too (ruling 213.9). When it greys with the keyboard in it, the list
+gets the keyboard first: WinUI would give it to the Filter box, whose own
+empty undo then stood in Edit ▸ Undo in place of the removal's (#827).
 
 **Both act only on a row that is in the list** (ruling 213.10, #1164): one the
 Filter box shows, under headings that are all open (`RowInTheList`, over
