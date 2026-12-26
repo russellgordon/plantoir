@@ -1549,8 +1549,8 @@ so the rule beats Quartz's only by being more specific. No stock rule sets
 adds one has to be checked against this.
 
 **What it leaves unchanged.** Nothing styles the link: its colour (`--dark`
-at .75), the current page's (`--tertiary` at 1) and hover (`--tertiary`) stay
-Quartz's own rules, and because the dot is on the ROW it does not follow
+at .75) stays Quartz's own rule, the current page's and hover are section V's
+(#1195), and because the dot is on the ROW it does not follow
 them. Every page's HTML is unchanged by construction — the change is a
 stylesheet and no `.tsx` render changed, and Quartz links `index.css` by a
 fixed name — and `postscript.js` gains nothing (no script). The sidebar is
@@ -1630,8 +1630,9 @@ check holds every row's dot level with its own title's first line.
   edge, and the dot is left of line one and level with it; on EVERY page row
 (the too-wide first word included) the dot's middle is inside the title's
 first line and left of it; the current page's
-  link is `--tertiary` at 1, a hovered link (CDP mouse move, read until two
-  reads agree, since Quartz eases colour over .2 s) is `--tertiary`, and the
+  link is `--pl-current-page` at 1 on its band, a hovered link (CDP mouse move,
+  read until two reads agree, since Quartz eases colour over .2 s) is
+  `--pl-pointed-at` at 1, each at least 4.5:1 (section V), and the
   dot is the same on the current, hovered and a plain row; contrast as above.
   All again in dark mode (emulated, reloaded, `saved-theme` asserted), on the
   folder's own folder page (`Discussions/index.html`), and under emulated
@@ -5932,6 +5933,57 @@ links and folder names are words, and 24 looks would still miss it. Editing
 the scheme's own colours would be lost. The same arithmetic written again in
 Swift and in C#: three copies of a search whose answer turns on rounding, to
 be kept alike by hand.
+
+**The page you are on, and the link pointed at** (ruling 239.2). Quartz gives
+both `--tertiary`, which was under 4.5 to 1 in 30 of the 86 looks, 1.46 at
+worst. The link pointed at, by the mouse or the keyboard, is now
+`--pl-pointed-at`: `tertiary`, moved as above until it reads on `light` (30
+looks change). Quartz draws a page's name in the sidebar at .75 and a heading
+in the page's contents at .35; pointed at, both are drawn at full strength, or
+the colour would not reach 4.5. The page you are on has a band behind its name,
+as wide as the list, `--pl-current-page-band` (a tenth of `dark` over `light`,
+1.19 to 1.29 to 1 from the page), and its name is `--pl-current-page`:
+`tertiary` moved until it reads on the BAND (36 looks change). The band is
+there because a mended name is about as dark as its neighbours; it shows the
+place by shape. `tertiary` itself is left alone: a plot's third bar, the
+keyboard's outlines and the marker over selected words wear it.
+
+**The small grey words** (ruling 239.3). The date line under a page's title,
+the notices and the line of credit under a GeoGebra sketch or a PhET
+simulation, the sentence shown where a figure could not be drawn, and the
+Print menu's notes wore `--gray`, 1.72 to 3.39 to 1. They wear
+`--pl-grey-words`: `gray` moved until it reads on `light`, 4.50 to 4.56, so
+still quieter than the page's own words (`--darkgray`, never under 6.06). All
+86 looks change. Lines, and the small pictures on the copy and enlarge
+buttons, keep `--gray`. On paper a figure's words have a grey made for white.
+
+**Words that were faded.** Quartz fades some words by opacity, and no colour
+makes up for that: the date in a list of pages (.6, as low as 2.59 to 1), a
+heading of the page's contents that is not in view (.35, 1.96) and the footer
+(.7, its links 2.65). All are at full strength in a real colour:
+`--pl-grey-words`, and for the footer's links `--pl-footer-link`, which is
+`secondary` as faint as .7 made it, moved only where that does not read (53
+looks). Pictures in the footer stay at .7. The heading in view is `--dark`
+at full strength, not Quartz's .75: the others are stronger than they were, and
+at .75 it was only 1.21 to 1 from them in Vintage Sepia. It is now at least 2
+to 1 from them in every look, which the test holds.
+
+**Tags** sit on a tinted pill, `highlight` over what is under it, and are
+measured there: `--pl-tag` (27 looks change), `--pl-tag-pointed-at` (36), and
+in the search window `--pl-tag-matched` and `--pl-tag-in-results`, measured on
+`lightgray`, which is behind the result in hand and is the harder of the two.
+
+`scheme_colours.word_colours` makes the colours, and
+`build_site.append_word_colour_styles` writes them, with the rules that wear
+them, into `base.scss` on EVERY build in place of the last build's. They are
+made from the section's scheme, or from `quartz-standard` (Quartz's own
+colours) when none is chosen. Neither app shows these colours, so
+`contracts/scheme-colours.json` does not carry them.
+
+**Rejected.** The name mended with no band (2b): in 26 of the 30 looks it is
+then under 1.6 to 1 against the other names. The small words in the colour of
+the words around them (3b): nothing would then show that a date matters less.
+Mending `gray` itself: every table's lines would darken.
 
 ## E. Summary: what is *not* customized
 
