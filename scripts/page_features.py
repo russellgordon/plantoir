@@ -89,7 +89,7 @@ PICTURE_ENLARGER_WORDS_FILE = "plantoir_picture_enlarger.json"
 # Which engine each opt-in key pulls into a site. The engine's folder under
 # VENDOR_DIR, and under the site's quartz/static, has the same name. Every
 # runnable language's engine rides the `codeRunner` key.
-GATED_ASSETS = {"pagedjs": "printable", "function-plot": "functionplot", "geogebra": "geogebra"}
+GATED_ASSETS = {"pagedjs": "printable", "function-plot": "functionplot", "mermaid": "mermaid", "geogebra": "geogebra"}
 for _row in RUNNER_LANGUAGES.values():
     GATED_ASSETS[_row["engine"]] = "codeRunner"
 
@@ -108,6 +108,13 @@ ENGINE_WORDS = {
                    "what draws graphs, so students will see each graph's text instead.",
         "carried": "📈 This site carries what draws the graphs on {pages} {noun}.",
         "failed": "⚠️ Could not set up the graphs: {error}",
+    },
+    # No "carried" line: a site with diagrams has always drawn them, so there
+    # is nothing new to say (#566).
+    "mermaid": {
+        "missing": "⚠️ {pages} page(s) have a diagram, but this copy of Plantoir is missing "
+                   "what draws diagrams, so students will see each diagram's text instead.",
+        "failed": "⚠️ Could not set up the diagrams: {error}",
     },
     "geogebra": {
         "missing": "⚠️ {pages} page(s) have a GeoGebra sketch, but this copy of Plantoir is missing "
@@ -325,11 +332,35 @@ def install_gated_assets(output_dir, counts: dict, vendor_dir=None, printer=prin
             outcome[engine]["copied"] = _sync_folder(sources, target)
             outcome[engine]["installed"] = True
             noun = "page" if pages == 1 else "pages"
-            printer(said["carried"].format(pages=pages, noun=noun))
+            if "carried" in said:
+                printer(said["carried"].format(pages=pages, noun=noun))
         except OSError as error:
             printer(ENGINE_WORDS[engine]["failed"].format(error=error))
     return outcome
 
+
+# A teacher's own HTML that the site's loader draws as it draws a fence: a
+# <code> element with the class `mermaid`.
+_MERMAID_HTML = re.compile(r"<code\b[^>]*\bmermaid\b", re.IGNORECASE)
+
+
+def has_a_mermaid_diagram(text: str) -> bool:
+    """
+    Whether the site would try to draw a Mermaid diagram on a page holding
+    `text` (#566; contracts/shared-rules.json -> mermaidDiagrams): a fence the
+    site opens whose language is exactly `mermaid`, wherever it sits, or a
+    <code class="mermaid"> of the teacher's own. A doubtful page counts, since
+    a site that carries the engine for nothing loses a file nobody fetches,
+    and one that lacks it shows a diagram's text.
+    """
+    if "mermaid" not in text.lower():
+        return False
+    if _MERMAID_HTML.search(text):
+        return True
+    for block in markdown_code.fenced_blocks_the_site_shows(text):
+        if block["lang"] == "mermaid":
+            return True
+    return False
 
 
 # ---- Runnable code (#455): contracts/shared-rules.json -> codeRunnerBlocks ----

@@ -1884,6 +1884,168 @@
     }
   },
   "curriculumRules": {
+    "connectionForms": {
+      "rule": "#1070 (v2.0.0, rulings of 2026-12-09 and 88, 92, 93): the two ways a page's Curriculum connection is written, and both are read for good. LISTED IN FULL is the heading `## Curriculum connection` with each expectation transcluded under it. FOLDED INTO A BOX is the callout titled exactly `> [!INFO]- Curriculum connection`, a `>` line, then each expectation on a `> ` line with a `>` line between. The markers %%curriculum-start%% and %%curriculum-end%%, where a page has them (the example content), stay OUTSIDE the box on lines of their own: a marker is one only when it is the whole line. The two forms give the SAME coverage map (mapCases: the expectations counted for a taught, published page holding either text), install the same way (installCases: what setup_course.strip_curriculum_blocks leaves with the curriculum pages and without them; an empty line takes a marker's place when the line kept before it is in a box and the next is neither empty nor a code fence), and neither is printed on a page that prints as a worksheet, in its handout or under Command-P (printablePages.curriculumConnection). On any other page nothing is taken off (#498), so Command-P there prints a connection listed in full, and only the title line of a folded one, as it does for every folded callout. Class pages carry neither.",
+      "readBy": "scripts/test_folded_curriculum_connection.py runs every case against the build and the installer, and converts whole example courses. An app that writes or rewrites a connection writes these exact texts: each mapCases row is one page in both forms. An app with its own copy of strip_curriculum_blocks (FolderScaffold on both platforms) runs installCases against it.",
+      "listedInFull": "## Curriculum connection\n\n![[A1.4]]\n\n![[B3.1]]\n",
+      "foldedIntoABox": "> [!INFO]- Curriculum connection\n>\n> ![[A1.4]]\n>\n> ![[B3.1]]\n",
+      "mapCases": [
+        {"name": "two expectations", "listedInFull": "## Curriculum connection\n\n![[A1.1]]\n\n![[B1.1]]\n", "foldedIntoABox": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n", "counted": ["A1.1", "B1.1"]},
+        {"name": "with the example content's markers, which stay outside the box", "listedInFull": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n", "foldedIntoABox": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "counted": ["A1.1"]},
+        {"name": "a plain link inside the markers counts too", "listedInFull": "%%curriculum-start%%\n## Curriculum connection\n\n[[A1.2]]\n%%curriculum-end%%\n", "foldedIntoABox": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> [[A1.2]]\n%%curriculum-end%%\n", "counted": ["A1.2"]},
+        {"name": "the templates' note to the teacher is a comment and counts nothing", "listedInFull": "%%curriculum-start%%\n## Curriculum connection\n\n%%\nChoose with judgement. ![[B1.1]] is only an example.\n%%\n\n![[A1.1]]\n%%curriculum-end%%\n", "foldedIntoABox": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> %%\n> Choose with judgement. ![[B1.1]] is only an example.\n> %%\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "counted": ["A1.1"]},
+        {"name": "an expectation named twice counts once", "listedInFull": "## Curriculum connection\n\n![[A1.1]]\n\n![[A1.1]]\n", "foldedIntoABox": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[A1.1]]\n", "counted": ["A1.1"]},
+        {"name": "an example of the block shown as code counts nothing", "listedInFull": "```markdown\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n```\n\n![[B1.1]]\n", "foldedIntoABox": "```markdown\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n```\n\n![[B1.1]]\n", "counted": ["B1.1"]}
+      ],
+      "installCases": [
+        {"name": "listed in full", "text": "Words.\n\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n", "withCurriculum": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "withoutCurriculum": "Words.\n\n"},
+        {"name": "folded into a box", "text": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n%%curriculum-end%%\n", "withCurriculum": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n", "withoutCurriculum": "Words.\n\n"},
+        {"name": "words straight after the box stay out of it", "text": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\nMore words.\n", "withCurriculum": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\nMore words.\n", "withoutCurriculum": "Words.\n\nMore words.\n", "why": "Without the empty line Markdown reads the words as the box going on, so they would fold away and never print."},
+        {"name": "another box straight before it stays another box", "text": "> [!tip] Remember\n> Units.\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "withCurriculum": "> [!tip] Remember\n> Units.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "withoutCurriculum": "> [!tip] Remember\n> Units.\n", "why": "Without the empty line the two would be one box, under the first one's title, and the connection would print."},
+        {"name": "an example of the block in a code fence gains no line", "text": "```markdown\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n```\n", "withCurriculum": "```markdown\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n```\n", "withoutCurriculum": "```markdown\n```\n"}
+      ],
+      "setting": {
+        "key": "curriculum_connections",
+        "values": ["listed", "folded"],
+        "where": "course_config.json, one value for the whole course. Listed in file-formats.json -> courseConfigKeys. Both apps read it (CourseConfiguration.curriculumConnections; CourseConfiguration.CurriculumConnections).",
+        "absentMeans": "listed",
+        "newCourse": "folded",
+        "rule": "Ruling 138: a NEW course starts folded, an existing one stays as it is. setup_course.py decides, before it writes a page: a value already saved is kept; otherwise a course with no Markdown page of its own yet is new and `folded` is recorded, settings written first by an app's new-course window included; otherwise nothing is recorded, which is `listed`. The Example Course is copied as it is and records nothing.",
+        "why": "The settings file cannot say whether a course is new: both apps write it before setup runs."
+      },
+      "turnCasesHow": "The ready-made and starting pages are kept listed in full, and setup_course.fold_curriculum_connections turns each marked connection as a folded course is installed, before the markers are taken off. This is not the Course Settings rewrite of a teacher's own pages, which have no markers.",
+      "turnCases": [
+        {"name": "a connection between its markers", "text": "Words.\n\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.4]]\n\n![[B3.1]]\n%%curriculum-end%%\n", "folded": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.4]]\n>\n> ![[B3.1]]\n%%curriculum-end%%\n"},
+        {"name": "the templates' note to the teacher goes inside the box", "text": "%%curriculum-start%%\n## Curriculum connection\n\n%%\nChoose with judgement.\n%%\n\n![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> %%\n> Choose with judgement.\n> %%\n>\n> ![[A1.1]]\n%%curriculum-end%%\n"},
+        {"name": "no empty line under the heading", "text": "%%curriculum-start%%\n## Curriculum connection\n![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n"},
+        {"name": "another marked block stays as written", "text": "%%curriculum-start%%\n## In the Ministry's words\n\n![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n## In the Ministry's words\n\n![[A1.1]]\n%%curriculum-end%%\n", "why": "Only the Curriculum connection has two forms."},
+        {"name": "the example in the Curriculum page is shown in the form the course uses", "text": "```markdown\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n```\n", "folded": "```markdown\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n```\n"},
+        {"name": "a start marker with no end is left alone", "text": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n", "folded": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n"},
+        {"name": "already in a box", "text": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n"}
+      ],
+      "rewrite": {
+        "rule": "#1070, ruling 231.2: the Course Settings choice rewrites the teacher's own pages, which usually have no markers. FOLDING: a line that is `## Curriculum connection` (spaces and a carriage return may end it), outside code and outside a %% comment (readingALink.whatIsCode, whatIsAComment), becomes `> [!INFO]- Curriculum connection`, whatever ended the line kept. Everything under it goes INSIDE the box, the teacher's own words among or after the expectations included, up to the next heading, a curriculum marker's line, another connection's box, or the end of the page. A heading here is one of the connection's own level or higher; whether a SMALLER one ends it too is owed (aSmallerHeading). The empty lines at the end of it stay where they are, outside. An empty line becomes `>`, any other line is written after `> `, spaces at its end kept. LISTING IN FULL takes the same off: the title becomes the heading, and each line of the box, the lines after the title that begin with `>`, loses `> `, or `>` alone. Nothing moves, so folding and then listing in full gives back the SAME BYTES, line ends and a byte-order mark included. Rewriting a page already in the form changes nothing, and a page the rewrite leaves the same is not written.",
+        "theLinePutIn": "A box needs an empty line in two places a heading does not: under its title (or the site reads the first expectation as part of the title) and between it and a quote or a box above it (or the two are one box). Where the page has none, folding puts one in and marks it with ONE SPACE, so that listing in full can take it out again: `> ` under the title, a line of one space above it. The teacher may have a line of one space there already, so above the title folding puts its own in whenever the line above, passing over every line of exactly one space, begins with `>` as folding has written it; listing in full takes one out when the same is true of the page it reads. Under the title it takes out a line that is exactly `> `.",
+        "classPages": "A connection already on a class page is left exactly as it is, in both directions (issue ruling 5): each app's own test, ClassFolder.isClassPage and ClassFolderRule.IsClassPage, a page under a class folder that is not that folder's index.md.",
+        "readBy": "scripts/test_folded_curriculum_connection.py, against the same rule written out there and the build's own functions: the coverage map counts each pair the same, a marked connection is folded as setup_course.fold_curriculum_connections folds it (but for the one space), and every page Plantoir ships comes back byte for byte. Each app runs cases both ways (listed to folded, folded to listed, and each twice over), oneWayCases, and mapCases but for the one shown as code.",
+        "cases": [
+          {"name": "two expectations and no markers, as a teacher writes it", "listed": "Words.\n\n## Curriculum connection\n\n![[A1.4]]\n\n![[B3.1]]\n", "folded": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.4]]\n>\n> ![[B3.1]]\n"},
+          {"name": "the teacher's own words after the expectations go inside", "listed": "## Curriculum connection\n\n![[D2.2]]\n\n![[A1.2]]\n\nWe return to both of these on the trip to the creek in May.\n\n## Hand in\n\n- [ ] Data table with all materials classified\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[D2.2]]\n>\n> ![[A1.2]]\n>\n> We return to both of these on the trip to the creek in May.\n\n## Hand in\n\n- [ ] Data table with all materials classified\n", "why": "Ruling 231.2, the page he saw."},
+          {"name": "the teacher's own words between two expectations keep their place", "listed": "## Curriculum connection\n\n![[D2.2]]\n\nWe start with this one in class.\n\n![[A1.2]]\n\n## Hand in\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[D2.2]]\n>\n> We start with this one in class.\n>\n> ![[A1.2]]\n\n## Hand in\n", "why": "Ruling 231.2."},
+          {"name": "a higher heading ends it", "listed": "## Curriculum connection\n\n![[A1.1]]\n\n# Homework\n\nWords.\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n# Homework\n\nWords.\n"},
+          {"name": "a heading shown inside code does not end it", "listed": "## Curriculum connection\n\n![[A1.1]]\n\n```markdown\n## Practice\n```\n\nWords.\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ```markdown\n> ## Practice\n> ```\n>\n> Words.\n"},
+          {"name": "no empty line under the heading", "listed": "## Curriculum connection\n![[A1.1]]\n", "folded": "> [!INFO]- Curriculum connection\n> \n> ![[A1.1]]\n", "why": "The line put in is `> `, with a space, and goes when the page is listed in full."},
+          {"name": "two empty lines under the heading", "listed": "## Curriculum connection\n\n\n![[A1.1]]\n", "folded": "> [!INFO]- Curriculum connection\n>\n>\n> ![[A1.1]]\n"},
+          {"name": "a box straight above it stays another box", "listed": "> [!tip] Remember\n> Units.\n## Curriculum connection\n\n![[A1.1]]\n", "folded": "> [!tip] Remember\n> Units.\n \n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "why": "The line put in is one space."},
+          {"name": "a line of one space already between a quote and the heading", "listed": "> Said in class.\n \n## Curriculum connection\n\n![[A1.1]]\n", "folded": "> Said in class.\n \n \n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "why": "Folding puts its own in too, so the teacher's stays."},
+          {"name": "two connections with no empty line between them", "listed": "## Curriculum connection\n\n![[A1.1]]\n## Curriculum connection\n\n![[B1.1]]\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n \n> [!INFO]- Curriculum connection\n>\n> ![[B1.1]]\n"},
+          {"name": "two connections with a line of one space between them", "listed": "## Curriculum connection\n\n![[A1.1]]\n \n## Curriculum connection\n\n![[B1.1]]\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n \n \n> [!INFO]- Curriculum connection\n>\n> ![[B1.1]]\n"},
+          {"name": "the next heading straight after it", "listed": "## Curriculum connection\n\n![[A1.1]]\n## Practice\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n## Practice\n"},
+          {"name": "spaces at the end of a line, and a line of spaces", "listed": "## Curriculum connection  \n\n![[A1.1]]  \n  \nWords.\n", "folded": "> [!INFO]- Curriculum connection  \n>\n> ![[A1.1]]  \n>   \n> Words.\n", "why": "Two spaces at a line's end are a line break in Markdown."},
+          {"name": "a quote and a list among the words", "listed": "## Curriculum connection\n\n![[A1.1]]\n\n> Said in class.\n\n- One\n    - Two\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> > Said in class.\n>\n> - One\n>     - Two\n"},
+          {"name": "Windows line ends", "listed": "Words.\r\n\r\n## Curriculum connection\r\n\r\n![[A1.1]]\r\n\r\n## Practice\r\n", "folded": "Words.\r\n\r\n> [!INFO]- Curriculum connection\r\n>\r\n> ![[A1.1]]\r\n\r\n## Practice\r\n"},
+          {"name": "Windows line ends and no empty line under the heading", "listed": "## Curriculum connection\r\n![[A1.1]]\r\n", "folded": "> [!INFO]- Curriculum connection\r\n> \r\n> ![[A1.1]]\r\n"},
+          {"name": "no line end at the end of the page", "listed": "## Curriculum connection\n\n![[A1.1]]", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]"},
+          {"name": "empty lines at the end of the page stay outside", "listed": "## Curriculum connection\n\n![[A1.1]]\n\n\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n\n"},
+          {"name": "a byte-order mark at the start of the page", "listed": "\ufeff---\ntitle: Loops\n---\n\n## Curriculum connection\n\n![[A1.1]]\n", "folded": "\ufeff---\ntitle: Loops\n---\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "why": "Kept: a reader that drops it (Foundation and .NET both do) must put it back."},
+          {"name": "between its markers, which stay outside the box", "listed": "Words.\n\n%%curriculum-start%%\n## Curriculum connection\n\n![[A1.4]]\n\n![[B3.1]]\n%%curriculum-end%%\n", "folded": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.4]]\n>\n> ![[B3.1]]\n%%curriculum-end%%\n"},
+          {"name": "the teacher's words between the markers go inside, and words after the end marker stay out", "listed": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n\nMine.\n%%curriculum-end%%\n\nWords.\n", "folded": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> Mine.\n%%curriculum-end%%\n\nWords.\n", "why": "The end marker says where the connection ends, and stays outside the box."},
+          {"name": "an empty line before the end marker stays", "listed": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%curriculum-end%%\n"},
+          {"name": "a note to the teacher after the expectations, with no markers", "listed": "## Curriculum connection\n\n![[A3.2]]\n\n%%\nTriangulation: what to watch for.\n\n## Not a heading of the page\n%%\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A3.2]]\n>\n> %%\n> Triangulation: what to watch for.\n>\n> ## Not a heading of the page\n> %%\n", "why": "The ready-made task pages of a course installed listed in full read this way. A comment is never on the website in either form."},
+          {"name": "two connections on one page", "listed": "## Curriculum connection\n\n![[A1.1]]\n\n## Practice\n\n## Curriculum connection\n\n![[B1.1]]\n", "folded": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n## Practice\n\n> [!INFO]- Curriculum connection\n>\n> ![[B1.1]]\n"},
+          {"name": "nothing under the heading yet", "listed": "## Curriculum connection\n\n## Practice\n", "folded": "> [!INFO]- Curriculum connection\n\n## Practice\n"},
+          {"name": "a page with no connection", "listed": "Words.\n\n## Practice\n\n![[A1.1]]\n", "folded": "Words.\n\n## Practice\n\n![[A1.1]]\n", "why": "An expectation shown elsewhere on the page stays where it is, and still counts. The page is not written."},
+          {"name": "the heading shown as code is an example", "listed": "```markdown\n## Curriculum connection\n\n![[A1.1]]\n```\n", "folded": "```markdown\n## Curriculum connection\n\n![[A1.1]]\n```\n"},
+          {"name": "another marked block", "listed": "%%curriculum-start%%\n## In the Ministry's words\n\n![[A1.1]]\n%%curriculum-end%%\n", "folded": "%%curriculum-start%%\n## In the Ministry's words\n\n![[A1.1]]\n%%curriculum-end%%\n", "why": "Only the Curriculum connection has two forms."}
+        ],
+        "oneWayCases": [
+          {"name": "a page with both forms, folded", "chosen": "folded", "text": "## Curriculum connection\n\n![[A1.1]]\n\n## Practice\n\n> [!INFO]- Curriculum connection\n>\n> ![[B1.1]]\n", "after": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n## Practice\n\n> [!INFO]- Curriculum connection\n>\n> ![[B1.1]]\n"},
+          {"name": "a page with both forms, listed in full", "chosen": "listed", "text": "## Curriculum connection\n\n![[A1.1]]\n\n## Practice\n\n> [!INFO]- Curriculum connection\n>\n> ![[B1.1]]\n", "after": "## Curriculum connection\n\n![[A1.1]]\n\n## Practice\n\n## Curriculum connection\n\n![[B1.1]]\n"},
+          {"name": "a box typed with no space after its marks", "chosen": "listed", "text": "> [!INFO]- Curriculum connection\n>\n>![[A1.1]]\n", "after": "## Curriculum connection\n\n![[A1.1]]\n"},
+          {"name": "the box shown as code is an example", "chosen": "listed", "text": "```markdown\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n```\n", "after": "```markdown\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n```\n"}
+        ]
+      },
+      "courseSettings": {
+        "rule": "Course Settings, Content Structure, on both platforms (rulings 92, 93 and 94). Two radio buttons, the course's form chosen (setting; absent is listed). Choosing the other changes the course at once (courseChange): no question, no band, no suggestion, no line about Undo. While the course is busy (a preview or a deploy, or another change still being made) the buttons are greyed.",
+        "label": "Curriculum connections",
+        "buttons": {"listed": "Listed in full", "folded": "Folded into a box"},
+        "preview": "Ruling 92: “The teacher should also see a visual preview of the difference using curriculum objectives from the course (or a fixed set of objectives as a fallback for the preview).” It stands beside or beneath the buttons, and shows both forms with the course's own expectations, in curriculumRules.coverageMapOrder's order, worded as curriculumRules.expectationWording gives them. The fixed set is owed.",
+        "information": "Each page's curriculum connection lists the expectations it addresses. Plantoir builds the course's curriculum map from these, so the section stays on every page. This setting changes only how it looks.",
+        "informationIs": "Ruling 94, word for word: what the ⓘ beside the label shows when it is pressed."
+      },
+      "courseChange": {
+        "rule": "#1070, rulings 93, 107 and 231: choosing the other button changes the course at once. Every page of the course is read first (the pages a folder's rename reads: every .md of the course but those in hidden folders and in what Plantoir builds), then every page the rewrite changes is written, with curriculum_connections, as ONE change: all of it, or none. Class pages are left (rewrite.classPages). A page that is not UTF-8 is left out, as when a folder is renamed (SpecialFolderRenamer on both platforms): the rest of the course changes and nothing is said. A page that cannot be read at all is not left out: it stops the change, and nothing is changed. While it runs the course is held, so no other change to it begins; and it does not begin while one is under way. A change cut short (Plantoir quit, the computer off) is settled all or none by undo.rule.recovery, at the next launch or when the working folder is next opened, with that rule's one exception: a page changed by hand in between is left as it is and the rest are put back. Nothing is asked first, and nothing is said when it has worked.",
+        "cases": [
+          {"name": "folding: the pages with a connection and the setting, together", "chosen": "folded", "setting": null, "classFolders": ["All Classes"], "pages": {"Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Concepts/_DUPLICATE ME.md": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n", "Concepts/Loops.md": "Words.\n"}, "written": {"Tasks/Testing Conductivity.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "Concepts/_DUPLICATE ME.md": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n"}, "settingAfter": "folded", "buttonAfter": "folded", "why": "A course that says nothing is listed in full. The page to duplicate is a page like any other; a page with no connection is not written."},
+          {"name": "listing in full: the same pages back", "chosen": "listed", "setting": "folded", "classFolders": ["All Classes"], "pages": {"Tasks/Testing Conductivity.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "Concepts/Loops.md": "Words.\n"}, "written": {"Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "settingAfter": "listed", "buttonAfter": "listed", "why": "`listed` is recorded, not left out."},
+          {"name": "a page already in the chosen form is not written", "chosen": "folded", "setting": "listed", "classFolders": ["All Classes"], "pages": {"Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Tasks/Already Folded.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"}, "written": {"Tasks/Testing Conductivity.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"}, "settingAfter": "folded", "buttonAfter": "folded"},
+          {"name": "no page has a connection: the setting alone", "chosen": "folded", "setting": null, "classFolders": ["All Classes"], "pages": {"Concepts/Loops.md": "Words.\n"}, "written": {}, "settingAfter": "folded", "buttonAfter": "folded"},
+          {"name": "a class page is left as it is, its folder's index is not one", "chosen": "folded", "setting": null, "classFolders": ["All Classes"], "pages": {"section1/All Classes/Unit 1, Day 1.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "section1/All Classes/index.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "written": {"section1/All Classes/index.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"}, "settingAfter": "folded", "buttonAfter": "folded"},
+          {"name": "a class page is left when listing in full too", "chosen": "listed", "setting": "folded", "classFolders": ["All Classes"], "pages": {"section1/All Classes/Unit 1, Day 1.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"}, "written": {"Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "settingAfter": "listed", "buttonAfter": "listed"},
+          {"name": "a page that is not UTF-8 is left out", "chosen": "folded", "setting": null, "classFolders": ["All Classes"], "pages": {"Tasks/Old Page.md": "Café.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "notUTF8": ["Tasks/Old Page.md"], "written": {"Tasks/Testing Conductivity.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"}, "settingAfter": "folded", "buttonAfter": "folded", "why": "Each character of a page named in notUTF8 is the byte of that number, as siteFiles.cases' fileBytes writes it."},
+          {"name": "a page locked in the Finder: nothing is changed", "chosen": "folded", "setting": null, "classFolders": ["All Classes"], "pages": {"Concepts/Loops.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "stoppedBy": {"path": "Tasks/Testing Conductivity.md", "because": "locked", "platform": "mac"}, "written": {}, "settingAfter": null, "buttonAfter": "listed", "why": "Ruling 107: no page is rewritten, the setting is not written, and the button goes back."},
+          {"name": "a page that is read-only: nothing is changed", "chosen": "listed", "setting": "folded", "classFolders": ["All Classes"], "pages": {"Concepts/Loops.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"}, "stoppedBy": {"path": "Tasks/Testing Conductivity.md", "because": "readOnly", "platform": "both"}, "written": {}, "settingAfter": "folded", "buttonAfter": "folded"},
+          {"name": "a page another program holds so that it cannot even be read: nothing is changed", "chosen": "folded", "setting": "listed", "classFolders": ["All Classes"], "pages": {"Concepts/Loops.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "stoppedBy": {"path": "Tasks/Testing Conductivity.md", "because": "inUse", "at": "read", "platform": "windows"}, "written": {}, "settingAfter": "listed", "buttonAfter": "listed", "why": "The same message as when it cannot be saved: message.cases, a page another program is holding."},
+          {"name": "a page another program is holding: nothing is changed", "chosen": "folded", "setting": "listed", "classFolders": ["All Classes"], "pages": {"Concepts/Loops.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "stoppedBy": {"path": "Tasks/Testing Conductivity.md", "because": "inUse", "platform": "windows"}, "written": {}, "settingAfter": "listed", "buttonAfter": "listed", "why": "On a Mac a page open in another program can still be changed."}
+        ],
+        "message": {
+          "rule": "Rulings 107 and 231.1: when the change could not be made, the message of undo.savesOfSeveralPages, as built (its look, its few seconds of trying again by itself first, how the cause is told, the front page's own sentences), over the course's settings. The title is in the words of the button chosen, with no course code; under it wording.nothingChanged, then the cause and cure, or the row of the page and the program holding it. The button has gone back to the form the course still has. A page another program holds gives the row In use whether it was the reading or the saving that failed, though savesOfSeveralPages.note leaves out a page that cannot be read; what is said of a page that cannot be read for any other reason is owed (aPageThatCannotBeRead). Cancel closes the message; Try Again makes the whole change again from the start, every page read again. When another change to the course began first, after the buttons were drawn, undo.wording.refusedForAnotherChange.saveCourseSettings and its waitAMoment stand in place of all of it, as for any course setting.",
+          "titles": {"folded": "The curriculum connections were not folded into a box.", "listed": "The curriculum connections were not listed in full."},
+          "buttons": ["Cancel", "Try Again"],
+          "casesHow": "What is read under the title, in order: a sentence, or a row as [label, value] (one line on a Mac, a row of the dialog on Windows).",
+          "cases": [
+            {"name": "a locked page, folding", "platform": "mac", "chosen": "folded", "because": "locked", "page": "Testing Conductivity", "title": "The curriculum connections were not folded into a box.", "under": ["Nothing was changed.", "“Testing Conductivity” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."]},
+            {"name": "a locked page, listing in full", "platform": "mac", "chosen": "listed", "because": "locked", "page": "Testing Conductivity", "title": "The curriculum connections were not listed in full.", "under": ["Nothing was changed.", "“Testing Conductivity” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."]},
+            {"name": "a read-only page on a Mac", "platform": "mac", "chosen": "folded", "because": "readOnly", "page": "Testing Conductivity", "title": "The curriculum connections were not folded into a box.", "under": ["Nothing was changed.", "“Testing Conductivity” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again."]},
+            {"name": "a read-only page on a PC", "platform": "windows", "chosen": "folded", "because": "readOnly", "page": "Testing Conductivity", "title": "The curriculum connections were not folded into a box.", "under": ["Nothing was changed.", "“Testing Conductivity” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again."]},
+            {"name": "a page another program is holding", "platform": "windows", "chosen": "folded", "because": "inUse", "page": "Testing Conductivity", "program": "Microsoft Word", "title": "The curriculum connections were not folded into a box.", "under": ["Nothing was changed.", ["In use", "Testing Conductivity, by Microsoft Word"]]},
+            {"name": "the same, listing in full", "platform": "windows", "chosen": "listed", "because": "inUse", "page": "Testing Conductivity", "program": "Microsoft Word", "title": "The curriculum connections were not listed in full.", "under": ["Nothing was changed.", ["In use", "Testing Conductivity, by Microsoft Word"]]},
+            {"name": "a page that could not be saved, the reason not told", "platform": "mac", "chosen": "folded", "because": "notTold", "page": "Testing Conductivity", "title": "The curriculum connections were not folded into a box.", "under": ["Nothing was changed.", ["Could not be saved", "Testing Conductivity"]]},
+            {"name": "a full disk on a Mac", "platform": "mac", "chosen": "folded", "because": "diskIsFull", "title": "The curriculum connections were not folded into a box.", "under": ["Nothing was changed.", "This Mac’s disk is full. Make some room, then choose Try Again."]},
+            {"name": "a full disk on a PC", "platform": "windows", "chosen": "listed", "because": "diskIsFull", "title": "The curriculum connections were not listed in full.", "under": ["Nothing was changed.", "Your PC’s disk is full. Make some room, then choose Try Again."]}
+          ]
+        },
+        "undo": {
+          "rule": "Rulings 88 and 93: the change is OUTSIDE Undo. It adds nothing to the working folder's Undo list, takes nothing off it, clears nothing and drops no Redo; no control or sentence says so, because the other button takes it back. What Edit > Undo shows afterwards is the built rule and nothing new: the newest step is judged by the CONTENT of what it changed, whoever changed it since (undo.rule.contentNotTimes, undo.menuAnswerCases). A step that wrote a whole page (opKinds.writeFile, Add Curriculum Connections among them) is greyed, still named, while the page is not as it left it, and holds the steps under it; when the other button gives the page back byte for byte it can be undone again. A step that changed a line of a page's settings (opKinds.editLine: publishing, hiding, re-dating) or another member of course_config.json (opKinds.editJSON) can still be undone.",
+          "menuAnswerCases": ["nothing on the list: Undo is greyed and plain", "a page changed outside Plantoir since: greyed, its title naming the step (round 4)", "the step in the front window's course: enabled, named for the action", "a step undone whose page was changed since: Redo greyed, its title naming the step"]
+        }
+      },
+      "assistant": {
+        "rule": "What add_curriculum_mentions writes, and plan_curriculum_mentions plans, on both platforms. A page that has a connection, with markers or without, keeps its OWN form, whatever the course's: each expectation is added after the last line of the connection that is not empty (rewrite.rule says where one ends), an empty line before each, and in a box both begin with `>`. A page with none gets one in the COURSE's form (setting), between markers: in front of the first heading that begins `## Things to do`, in any capitals, with an empty line after it, or at the end of the page when there is none, as both apps place it today. Every line added ends as the page's own lines do (a page that holds a carriage return and line feed gets those). An expectation the page already points at is not added again. A class page (rewrite.classPages) is never written to: asked to plan or to add there, both tools answer onAClassPage and nothing else happens, no backup, no step, no write (ruling 145).",
+        "onAClassPage": "Curriculum connections go on the activities a class page links to, not on the class page itself, so nothing was added.",
+        "onAClassPageIs": "Ruling 145, word for word. The Mac's piece puts it in AssistWording, from which assist-wording.json is generated; it is held here until then.",
+        "classPageCases": [
+          {"path": "section1/All Classes/Unit 1, Day 1.md", "classFolders": ["All Classes"], "refused": true},
+          {"path": "section1/all classes/Unit 1/Unit 1, Day 1.md", "classFolders": ["All Classes"], "refused": true},
+          {"path": "section1/All Classes/index.md", "classFolders": ["All Classes"], "refused": false},
+          {"path": "Tasks/Testing Conductivity.md", "classFolders": ["All Classes"], "refused": false}
+        ],
+        "cases": [
+          {"name": "a box between its markers", "codes": ["B1.1"], "setting": "folded", "text": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n", "after": "%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n%%curriculum-end%%\n"},
+          {"name": "a box with no markers, and words after it", "codes": ["B1.1"], "setting": "folded", "text": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n## Practice\n", "after": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n\n## Practice\n"},
+          {"name": "listed in full with no markers: no second connection", "codes": ["B1.1"], "setting": "listed", "text": "## Curriculum connection\n\n![[A1.1]]\n\n## Practice\n", "after": "## Curriculum connection\n\n![[A1.1]]\n\n![[B1.1]]\n\n## Practice\n", "why": "Both apps looked only for the marker, and wrote a second connection."},
+          {"name": "two expectations at once, listed in full", "codes": ["B1.1", "B1.2"], "setting": "listed", "text": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n%%curriculum-end%%\n", "after": "%%curriculum-start%%\n## Curriculum connection\n\n![[A1.1]]\n\n![[B1.1]]\n\n![[B1.2]]\n%%curriculum-end%%\n", "why": "An empty line between them. Windows joined them with one line end."},
+          {"name": "a page listed in full in a folded course keeps its form", "codes": ["B1.1"], "setting": "folded", "text": "## Curriculum connection\n\n![[A1.1]]\n", "after": "## Curriculum connection\n\n![[A1.1]]\n\n![[B1.1]]\n"},
+          {"name": "a box in a course listed in full keeps its form", "codes": ["B1.1"], "setting": "listed", "text": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n", "after": "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n"},
+          {"name": "no connection yet, in a folded course", "codes": ["A1.1", "B1.1"], "setting": "folded", "text": "A loop repeats work.\n", "after": "A loop repeats work.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[B1.1]]\n%%curriculum-end%%\n", "why": "In a course listed in full: undo-action-steps.json, addCurriculumMentions, which does not change."},
+          {"name": "no connection yet, on a page with things to do", "codes": ["A1.1"], "setting": "folded", "text": "Words.\n\n## Things to do before our next class\n\n- [ ] Read.\n", "after": "Words.\n\n%%curriculum-start%%\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n%%curriculum-end%%\n\n## Things to do before our next class\n\n- [ ] Read.\n"},
+          {"name": "a box on a page with Windows line ends", "codes": ["B1.1"], "setting": "folded", "text": "> [!INFO]- Curriculum connection\r\n>\r\n> ![[A1.1]]\r\n\r\n## Practice\r\n", "after": "> [!INFO]- Curriculum connection\r\n>\r\n> ![[A1.1]]\r\n>\r\n> ![[B1.1]]\r\n\r\n## Practice\r\n"},
+          {"name": "no connection yet, on a page with Windows line ends", "codes": ["A1.1"], "setting": "listed", "text": "Words.\r\n", "after": "Words.\r\n\r\n%%curriculum-start%%\r\n## Curriculum connection\r\n\r\n![[A1.1]]\r\n%%curriculum-end%%\r\n"},
+          {"name": "a page whose last line, with no line end, is the connection's", "codes": ["B1.1"], "setting": "folded", "text": "Words.\r\n> [!INFO]- Curriculum connection\r\n>\r\n> ![[A1.1]]", "after": "Words.\r\n> [!INFO]- Curriculum connection\r\n>\r\n> ![[A1.1]]\r\n>\r\n> ![[B1.1]]"}
+        ]
+      },
+      "owed": [
+        {"id": "aPageCopiedFromAnotherCourse", "status": "owed", "forTheOwner": "A page copied from a course whose curriculum connections are in the other form: does the copy take the form of the course it is copied into?"},
+        {"id": "oneSectionRestoredFromABackup", "status": "owed", "forTheOwner": "One section restored from a backup made when the course was in the other form: do its pages take the form the course has now, or come back as they were?"},
+        {"id": "anArchivedSectionPutBack", "status": "owed", "forTheOwner": "An archived section put back after the course changed form: do its pages take the form the course has now, or come back as they were?"},
+        {"id": "theFixedSetForThePictures", "status": "owed", "forTheOwner": "A course with no expectations of its own: which expectations, in which words, do the two pictures in Course Settings show?"},
+        {"id": "wordsAfterABox", "status": "owed", "forTheOwner": "Your own words stand under a box with no heading between, and you choose Listed in full: they would then stand under the Curriculum connection heading, off the handout, and go into the box if you fold again. Is that right?"},
+        {"id": "theHeadingInOtherWords", "status": "owed", "forTheOwner": "A connection headed another way, “Curriculum Connections” say, or a box you have retitled or left open: is it left as it is when you change the form?"},
+        {"id": "aSmallerHeading", "status": "owed", "forTheOwner": "A smaller heading of your own stands under a curriculum connection: does it go into the box with what is under it, or does the box end there?"},
+        {"id": "aPageThatCannotBeRead", "status": "owed", "forTheOwner": "A page that cannot be opened at all stops the change, though no other program is holding it: what does the message say of it?"},
+        {"id": "aChangeLeftPartWay", "status": "owed", "forTheOwner": "The change stopped part way and Plantoir could not put every page back: what does the title of that message say?"}
+      ]
+    },
     "expectationWording": {
       "cases": [
         {
@@ -2235,6 +2397,12 @@
           "why": "Measured on the #569 review: the new rule and the old one agree on all 13,998 file and folder names under support/, so no existing link moves."
         }
       ]
+    },
+    "coverageMapNotes": {
+      "rule": "#1070, ruling 233.7: the sentence that says where a connection is, under What counts on the map's page, is one sentence for EVERY course, whichever form its connections take. The rest of the explanation stays as it is, and it is on the page only when the course's settings ask for it (include_coverage_notes).",
+      "whatCounts": "A page addresses an expectation when it **transcludes** it — when the expectation's own wording appears in the page's *Curriculum connection*. That is the deliberate form.",
+      "writtenBy": "scripts/build_site.py, COVERAGE_NOTES, wrapped over lines there as any Markdown paragraph. Neither app writes it.",
+      "owed": "Not built yet: the build still says `appears on the page, under a *Curriculum connection* heading`. The shared piece that changes it adds the test, in scripts/test_coverage_maps.py."
     },
     "coverageMapOrder": {
       "rule": "How a coverage map lays out its codes. Each code sits in a column: a letter-first code under its letter, UPPER-CASED (b2.3 is column B); a skill under its number (1.A is column 1); a learning objective under its prefix (CRD-1.A is column CRD). Columns: letters alphabetically, then skill numbers in number order, then learning-objective prefixes alphabetically. Within a column: by number, then by the part after the dot (A2.1 before A10.1; CRD-2.A before CRD-10.A). Only letter-first codes have an overall expectation (B2 for b2.3), and so chips.",
@@ -8393,13 +8561,13 @@
       },
       {
         "name": "figuresCouldNotBeDrawn",
-        "sentence": "A diagram or graph on “{page}” in {course} Section {section} could not be drawn.",
-        "sentenceForSeveral": "{count} diagrams and graphs in {course} Section {section} could not be drawn.",
+        "sentence": "A diagram, graph or plot on “{page}” in {course} Section {section} could not be drawn.",
+        "sentenceForSeveral": "{count} diagrams, graphs and plots in {course} Section {section} could not be drawn.",
         "detail": "Students see a short note where it should be until it is fixed in your notes: {figures}.",
         "figureLine": "“{page}”, {kind} {block}, line {line}: {reason}",
         "figureLineInBlock": "“{page}”, {kind} {block}, line {blockLine} of the {kind}: {reason}",
         "figureLineNoLine": "“{page}”, {kind} {block}: {reason}",
-        "kinds": { "tikz": "diagram", "functionplot": "graph" },
+        "kinds": { "tikz": "diagram", "functionplot": "graph", "statplot": "plot" },
         "andMore": "and {count} more",
         "fixable": false,
         "fill": "{page} is the page's place in the course folder without .md; {kind} is kinds[engine]; {block} counts that engine's fences on the page from 1; {line} is the line in the teacher's own file, and when it cannot be found {blockLine} is the line within the fence (figureLineInBlock), or neither is known (figureLineNoLine); {reason} is figureFences.words.reasons[reason] filled with the figure's {name}, {said} and {seconds}. `sentence` when ONE figure could not be drawn and `sentenceForSeveral` otherwise ({count} figures). `detail` names at most ten figures, joined with \"; \" (a reason can hold a comma), then `andMore` with the number left over. Every value is filled in ONE pass. ONE finding per section build (#246).",
@@ -33732,7 +33900,7 @@
       ]
     },
     "curriculumConnection": {
-      "rule": "#498 (v1.6.0, Russell 2026-10-09): a page's Curriculum connection is NEVER printed - not in the handout in any of the three modes, and not under ⌘P on a printable page. It says which expectations the page addresses (the skeleton templates' `## Curriculum connection` block, transcluding `![[A1.1]]`), which is for the teacher and the coverage map, not for a student's worksheet. The section is a heading whose text, in any capitals, with hyphens or underscores read as spaces and a closing colon or full stop allowed, is one of headingWords, singular or plural - and everything after it up to the next heading of the same or a higher level, the section as the page's table of contents draws it; a deeper heading inside it goes with it. The page's footnotes (Quartz's `section[data-footnotes]`, written as `the footnotes` in the cases) end it as a top-level heading would: Quartz puts them after the LAST section, so they follow a Curriculum connection at the end of a page, and they print (review finding, measured: the first version left them off the PDF). A heading that merely CONTAINS the words is the teacher's own and prints. The build emits no wrapper (the `%%curriculum-start%%` markers are comments and never reach the page), so the page's print code marks the section's elements when a printable page loads; a page that has not opted in is not touched. `sections` cases are runs of sibling blocks, a heading written as Markdown and anything else as a word, with the blocks that remain on paper. Run by support/quartz/components/scripts/printRules.ts (isCurriculumHeading, leftOffPaper) in scripts/check_print_rules_against_the_site.py; the built page is checked in verify.sh 6h, in the handout and under ⌘P.",
+      "rule": "#498 (v1.6.0, Russell 2026-10-09): a page's Curriculum connection is NEVER printed - not in the handout in any of the three modes, and not under ⌘P on a printable page. It says which expectations the page addresses (the skeleton templates' `## Curriculum connection` block, transcluding `![[A1.1]]`), which is for the teacher and the coverage map, not for a student's worksheet. The section is a heading whose text, in any capitals, with hyphens or underscores read as spaces and a closing colon or full stop allowed, is one of headingWords, singular or plural - and everything after it up to the next heading of the same or a higher level, the section as the page's table of contents draws it; a deeper heading inside it goes with it. The page's footnotes (Quartz's `section[data-footnotes]`, written as `the footnotes` in the cases) end it as a top-level heading would: Quartz puts them after the LAST section, so they follow a Curriculum connection at the end of a page, and they print (review finding, measured: the first version left them off the PDF). A heading that merely CONTAINS the words is the teacher's own and prints. The build emits no wrapper (the `%%curriculum-start%%` markers are comments and never reach the page), so the page's print code marks the section's elements when a printable page loads; a page that has not opted in is not touched. `sections` cases are runs of sibling blocks, a heading written as Markdown and anything else as a word, with the blocks that remain on paper. Since #1070 the connection may instead be FOLDED INTO A BOX (curriculumRules.connectionForms): a callout whose TITLE passes the same test as the heading, whatever its kind and whether it is folded or open, and it is left off exactly as the section is. The box ends where the callout ends, so what follows it prints with no new heading needed. `callouts` cases are callout titles; in `sections` a callout is written as its first Markdown line. Run by support/quartz/components/scripts/printRules.ts (isCurriculumHeading, leftOffPaper) in scripts/check_print_rules_against_the_site.py; the built page is checked in verify.sh 6h, in the handout and under ⌘P.",
       "headingWords": ["curriculum connection"],
       "headings": [
         { "heading": "Curriculum connection", "curriculum": true, "why": "The skeleton templates' own heading." },
@@ -33744,6 +33912,13 @@
         { "heading": "Curriculum", "curriculum": false },
         { "heading": "Practice", "curriculum": false }
       ],
+      "callouts": [
+        { "title": "Curriculum connection", "curriculum": true, "why": "The folded form's own title (#1070)." },
+        { "title": "CURRICULUM CONNECTIONS:", "curriculum": true },
+        { "title": "Answers", "curriculum": false },
+        { "title": "Info", "curriculum": false, "why": "The site's own title for an [!INFO] callout with none: a teacher's box, and it prints." },
+        { "title": "Making a curriculum connection", "curriculum": false }
+      ],
       "sections": [
         { "name": "at the end, as the templates put it", "blocks": ["## Second Main Topic", "paragraph", "## Curriculum connection", "paragraph", "the transcluded expectation"], "printed": ["## Second Main Topic", "paragraph"] },
         { "name": "in the middle: the next heading of the same level prints", "blocks": ["## Question 2", "paragraph", "## Curriculum connection", "the transcluded expectation", "### Where it leads", "paragraph", "## Practice", "list"], "printed": ["## Question 2", "paragraph", "## Practice", "list"] },
@@ -33751,7 +33926,12 @@
         { "name": "a deeper Curriculum connection inside one goes with it", "blocks": ["## Curriculum connection", "### Curriculum connection", "paragraph", "## Practice"], "printed": ["## Practice"] },
         { "name": "two on one page", "blocks": ["# Curriculum connection", "paragraph", "# Lesson", "paragraph", "## Curriculum Connections:", "paragraph"], "printed": ["# Lesson", "paragraph"] },
         { "name": "footnotes after it still print", "blocks": ["## Practice", "list", "## Curriculum connection", "the transcluded expectation", "the footnotes"], "printed": ["## Practice", "list", "the footnotes"] },
-        { "name": "none", "blocks": ["## Making a curriculum connection", "paragraph"], "printed": ["## Making a curriculum connection", "paragraph"] }
+        { "name": "none", "blocks": ["## Making a curriculum connection", "paragraph"], "printed": ["## Making a curriculum connection", "paragraph"] },
+        { "name": "folded into a box, at the end", "blocks": ["## Second Main Topic", "paragraph", "> [!INFO]- Curriculum connection", "the footnotes"], "printed": ["## Second Main Topic", "paragraph", "the footnotes"] },
+        { "name": "folded into a box, in the middle: what follows the box prints", "blocks": ["## Question 2", "paragraph", "> [!INFO]- Curriculum connection", "paragraph", "## Practice", "list"], "printed": ["## Question 2", "paragraph", "paragraph", "## Practice", "list"] },
+        { "name": "a box the teacher left open", "blocks": ["paragraph", "> [!info] Curriculum Connections:"], "printed": ["paragraph"] },
+        { "name": "another box beside it prints", "blocks": ["> [!INFO]- Before you start", "> [!INFO]- Curriculum connection"], "printed": ["> [!INFO]- Before you start"] },
+        { "name": "both forms on one page", "blocks": ["## Curriculum connection", "the transcluded expectation", "## Practice", "list", "> [!INFO]- Curriculum connection"], "printed": ["## Practice", "list"] }
       ]
     },
     "modes": {
@@ -34511,6 +34691,159 @@
       "why": "Measured (#454 plan review S1, Claude Code 2.1.295 and Codex 0.155.1, each started at the working folder as both apps start them): Codex never found a skill under courses/<CODE>/.agents/skills, and found the same skill at the root at once; Claude Code found a per-course skill only after it had read a file in that course - after the first worksheet was written. With the root files in place, all four runs (each launcher, from the root and from a course) found and followed the guidance (documentation/09-mac-app.md). REJECTED: a copy in every course (invisible to Codex, late for Claude Code); an AGENTS.md or CLAUDE.md in the course (a note in Obsidian's tree, needing publishing exclusions in four places like How I Teach); overwriting a teacher's own root file (the first implementation left it alone; Russell ruled for a managed section, appended only after a yes)."
     }
   },
+  "mermaidDiagrams": {
+    "rule": "#566. A class site draws its Mermaid diagrams with its OWN copy of Mermaid (static/mermaid/mermaid.min.js, the version pinned in toolchain.json -> pins -> mermaid) and asks no other website for it. The build puts the file into a site only while a page students can see has a diagram, and takes it out when none does: the gate function-plot rides (figureFences.siteCarriesEngine).",
+    "whatIsADiagram": "A fence the site's parser opens whose info string's first word is exactly `mermaid` (readingALink's fence rule, wherever it sits: a callout, a list, a quote), or an HTML <code> element whose tag names the class `mermaid`. A fence shown inside a longer fence is an example of one and is not a diagram. A doubtful page counts: a site carrying the engine for nothing holds one file nobody fetches, and a site without it shows a diagram's text.",
+    "where": "scripts/page_features.py (has_a_mermaid_diagram, GATED_ASSETS) and scripts/build_site.py (patch_mermaid_local, _count_mermaid_pages). Both platforms run those same files, so neither app holds a copy of the rule.",
+    "siteCarriesEngine": {
+      "cases": [
+        {
+          "name": "no diagrams",
+          "pages": [
+            {
+              "text": "Just words about mermaid stories.\n",
+              "visible": true
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a diagram students can see",
+          "pages": [
+            {
+              "text": "# Plan\n\n```mermaid\ngraph LR\n  A --> B\n```\n",
+              "visible": true
+            }
+          ],
+          "carries": true
+        },
+        {
+          "name": "a diagram only on a hidden page",
+          "pages": [
+            {
+              "text": "```mermaid\ngraph LR\n  A --> B\n```\n",
+              "visible": false
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "one page of two",
+          "pages": [
+            {
+              "text": "Words.\n",
+              "visible": true
+            },
+            {
+              "text": "~~~mermaid\npie\n  \"A\" : 1\n~~~\n",
+              "visible": true
+            }
+          ],
+          "carries": true
+        },
+        {
+          "name": "a diagram in a callout",
+          "pages": [
+            {
+              "text": "> [!note]\n> ```mermaid\n> graph LR\n>   A --> B\n> ```\n",
+              "visible": true
+            }
+          ],
+          "carries": true
+        },
+        {
+          "name": "a diagram in a list item",
+          "pages": [
+            {
+              "text": "- first\n\n  ```mermaid\n  graph LR\n    A --> B\n  ```\n",
+              "visible": true
+            }
+          ],
+          "carries": true
+        },
+        {
+          "name": "a diagram after two list markers",
+          "pages": [
+            {
+              "text": "- - ```mermaid\n    graph LR\n    ```\n",
+              "visible": true
+            }
+          ],
+          "carries": true
+        },
+        {
+          "name": "words after the language",
+          "pages": [
+            {
+              "text": "```mermaid title\ngraph LR\n```\n",
+              "visible": true
+            }
+          ],
+          "carries": true
+        },
+        {
+          "name": "line endings from Windows",
+          "pages": [
+            {
+              "text": "```mermaid\r\ngraph LR\r\n```\r\n",
+              "visible": true
+            }
+          ],
+          "carries": true
+        },
+        {
+          "name": "an example of a diagram inside a longer fence",
+          "pages": [
+            {
+              "text": "````markdown\n```mermaid\ngraph LR\n```\n````\n",
+              "visible": true
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "another language that begins the same way",
+          "pages": [
+            {
+              "text": "```mermaidjs\ngraph LR\n```\n",
+              "visible": true
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "the language in capitals is code, not a diagram",
+          "pages": [
+            {
+              "text": "```Mermaid\ngraph LR\n```\n",
+              "visible": true
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a diagram in a comment",
+          "pages": [
+            {
+              "text": "%%\n```mermaid\ngraph LR\n```\n%%\n",
+              "visible": true
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a teacher's own HTML",
+          "pages": [
+            {
+              "text": "<pre><code class=\"mermaid\">graph LR</code></pre>\n",
+              "visible": true
+            }
+          ],
+          "carries": true
+        }
+      ]
+    }
+  },
   "figureFences": {
     "rule": "#485 E1. A ```tikz fence (a LaTeX TikZ picture, written as the Obsidian TikZJax plugin reads it) is DRAWN when the site is built, by the same TeX engine that plugin carries (node-tikzjax 1.0.5: its tex.wasm, core.dump and all 212 TeX files are byte-identical to obsidian-tikzjax 0.5.2's, measured by SHA-256), and placed in the page as an SVG: students download no engine. A ```functionplot fence (a graph of y = f(x), in obsidian-functionplot 1.2.1's syntax) is CHECKED when the site is built, with the evaluator the site draws it with (function-plot 1.25.4), and drawn in the student's browser from function-plot served by the site itself - never from another address. Both are emitted as printablePages.figures says (`<figure class=\"pl-figure pl-tikz\">` / `pl-functionplot`) with a figcaption holding the description a screen reader reads. A figure that cannot be drawn shows words.site.diagramCouldNotBeDrawn or graphCouldNotBeDrawn to students and is reported to the teacher (siteHealth.checks -> figuresCouldNotBeDrawn, one finding per section build) and to an assistant (a `plantoir: error:` line per figure, issue #485 section 7.5). Only pages students can see count; the fence IS the opt-in, so there is no page setting and no course switch.",
     "fences": {
@@ -35110,7 +35443,10 @@
         "support/figures/package-lock.json",
         "support/figures/plantoir-figures.mjs",
         "support/quartz/plugins/transformers/figureRules.js",
-        "function-plot/function-plot.js (the vendored copy)"
+        "function-plot/function-plot.js (the vendored copy)",
+        "support/figures/plot-engine.mjs",
+        "vega/vega.min.js (the vendored copy)",
+        "vega/vega-lite.min.js (the vendored copy)"
       ],
       "pruneDays": 90,
       "notCached": [
@@ -35602,6 +35938,581 @@
       "Obsidian hides .ggb files unless Settings -> Files and links -> Detect all file extensions is on.",
       "The open sketch's box keeps the sketch's own shape and hides what spills out of it (geogebra.scss: height auto, overflow hidden - documentation/06 Q3), so the keyboard GeoGebra may open INSIDE its applet on a touchscreen, for a fence with `algebra: true`, could be cut off at the box's bottom edge. Unmeasured: no touchscreen was tried (an iPad and Edge on a touch laptop are to be checked later); on a desktop browser no keyboard opens."
     ]
+  },
+  "plotFences": {
+    "rule": "#1093 (v2.0.0). A ```plot fence on a page students can see is a statistical plot: the teacher types what kind of plot it is and the data, in the short form below, and Plantoir does the counting and the arithmetic. Vega-Lite draws the picture WHILE THE SITE IS MADE and it is placed in the page as an SVG, so students download nothing, no browser is needed, and no other website is asked, when the site is made or when it is read. A plot with a mistake in it is not drawn at all: Plantoir never draws a plot that leaves out or guesses at something the teacher typed. No Vega-Lite of the teacher's own, no Python and no R (ruling 232.3). Only pages students can see count; the fence is the opt-in, so there is no page setting, no course setting and no new window, button or setting in either app.",
+    "ruled": "Ruling 232.3 to 232.8 (2026-12-25, page seventeen, questions 3 to 8, choice a of each), and ruling 236 (2026-12-25, page twenty-two: 1a with item 1 the other way, 2a, 3a, 4a, 5a, and its note on paper, which stood); and ruling 238.3 and 238.4 (2026-12-25, page twenty-four, 3a and 4a); and ruling 239.1 and 239.5 to 239.8 (2026-12-25, page twenty-five, 1a, 5b, 6a, 7a and 8a).",
+    "sources": {
+      "page": "drawn on page seventeen, or in the words of its questions, and ruled",
+      "facts": "in the page's facts file",
+      "recommendation": "in the recommendation of 2026-12-25 and not drawn on the page",
+      "existing": "a rule Plantoir already has for its other blocks",
+      "WCAG": "from the Web Content Accessibility Guidelines 2.2, in the `section` named",
+      "writer": "decided by the contract's writer, not by the owner and not on the page; where the owner should settle it, it is on his list too (`awaits`)",
+      "page twenty-two": "drawn on page twenty-two, or in its words, and ruled (236)",
+      "director": "settled by the director: it changes no picture and nothing a teacher reads",
+      "page twenty-four": "drawn on page twenty-four, or in its words, and ruled (238)",
+      "page twenty-five": "drawn on page twenty-five, or in its words, and ruled (239)"
+    },
+    "howToReadAwaits": "Anything with `awaits` waits for the owner's word on that line of `owed`: it is NOT built, and has no words, until he has answered. `source` says who decided a rule, and `writersPart` names what the writer added to a rule that comes from the page. A test holds every place that waits, by name.",
+    "howToReadOwed": "A place or a case with `owed` is RULED and not built yet; the name is a line of `ruledNotBuilt`. The piece that builds it takes the mark off that place in the same change, and the line of `ruledNotBuilt` with the last mark. scripts/test_plots_contract.py runs every marked case and expects it NOT to be met, so a mark cannot outlive the work; and no release ships while one is left (RELEASING.md, step 1c).",
+    "tenPlots": [
+      {"name": "Histogram", "type": "histogram", "source": "page"},
+      {"name": "Box plots", "type": "boxplot", "source": "page"},
+      {"name": "Scatter plot", "type": "scatter", "source": "page"},
+      {"name": "Residual plot", "type": "residuals", "source": "page"},
+      {"name": "Dot plot", "type": "dotplot", "source": "page"},
+      {"name": "Normal curve", "type": "normal", "source": "page"},
+      {"name": "Bar chart", "type": "bar", "source": "page"},
+      {"name": "Stem-and-leaf plot", "type": "stemleaf", "source": "page"},
+      {"name": "Probability histogram", "type": "probability", "source": "page"},
+      {"name": "Frequency polygon", "type": "histogram", "source": "page", "note": "histogram, with `polygon: yes`."}
+    ],
+    "fences": {
+      "source": "existing",
+      "rule": "The info string's FIRST WORD, exactly `plot`. Found as figureFences.fences finds its own: markdown_code.fenced_blocks_the_site_shows, backticks or tildes, at any quote depth, in a list item, %% comments removed, a fence opened after a second container on a list marker's line left out. `block` counts the page's plots from 1; `line` is the opening fence's line. In Obsidian the block is plain text, and no add-on is offered for it.",
+      "cases": [
+        {"name": "a plot", "page": "Intro.\n\n```plot\ntype: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\n```\n", "found": [{"block": 1, "line": 3}]},
+        {"name": "in capitals is not a plot", "page": "```Plot\ntype: dotplot\n---\n1, 2\n```\n", "found": []},
+        {"name": "functionplot is another block", "page": "```functionplot\ny = x\n```\n", "found": []},
+        {"name": "tildes, and a space before the word", "page": "~~~ plot\ntype: dotplot\n---\n1, 2\n~~~\n", "found": [{"block": 1, "line": 1}]},
+        {"name": "inside a folded callout", "page": "> [!example]- A plot\n> ```plot\n> type: dotplot\n> ---\n> 1, 2\n> ```\n", "found": [{"block": 1, "line": 2}]},
+        {"name": "in a list item, then one more", "page": "- ```plot\n  type: dotplot\n  ---\n  1, 2\n  ```\n\n```plot\ntype: dotplot\n---\n3\n```\n", "found": [{"block": 1, "line": 1}, {"block": 2, "line": 7}]},
+        {"name": "an example of a plot inside a longer fence", "page": "````\n```plot\ntype: dotplot\n```\n````\n", "found": []}
+      ]
+    },
+    "block": {
+      "rule": "The lines are read one at a time, each trimmed, and empty lines are skipped. The first line that is exactly three dashes ends the settings; everything after it is data. A setting is `name: value`: the name is what comes before the FIRST colon, spelt as in `settings`, except that capitals do not matter (onlyOneMeaning); the value is the rest. A setting with nothing after its colon counts as not given. The settings may come in any order. A block with no dashes has only settings, which is right for a plot from a file and for a normal curve.",
+      "source": "page",
+      "writersPart": "Trimming, empty lines, any order, the first colon, an empty setting."
+    },
+    "onlyOneMeaning": {
+      "rule": "Where there is only one thing the teacher can have meant, the plot is drawn and nothing is said: `xlabel:` is `xLabel:`, and `shade: 38 to 24` is 24 to 38. A misspelt word is never guessed at. `settings` in what plots.py answers has the name as the contract spells it, and the value as typed.",
+      "source": "page twenty-two",
+      "writersPart": "The same for the capitals of a word from a fixed list: a kind, yes, no, hide, best fit."
+    },
+    "numbers": {
+      "rule": "A number is digits, with a decimal point or not, and a minus sign or not (the hyphen or the true minus sign). Nothing else is: no thousands commas, no units, no per cent sign, no fraction except as a probability, and nothing longer than `longest` characters. All arithmetic is exact (fractions, not binary decimals), so 0.3 with an interval of 0.1 falls in the bar that starts at 0.3.",
+      "longest": 50,
+      "probability": {
+        "rule": "A probability is a number, or a fraction: two whole numbers with a slash between them, such as 4/16, with spaces round the slash or not.",
+        "source": "page twenty-two"
+      },
+      "source": "writer"
+    },
+    "kinds": [
+      {"type": "histogram", "data": "numbers", "source": "page", "rule": "One bar for each interval (histogram). The bars touch. The side axis starts at 0."},
+      {"type": "boxplot", "data": "groups", "source": "page", "rule": "One box for each line of data, the first at the top, on one shared axis (boxPlot)."},
+      {"type": "scatter", "data": "pairs", "source": "page", "rule": "One point for each line of data: across, then up. The axes need not start at 0. The line of best fit only when `line: best fit` asks for it (bestFit)."},
+      {"type": "residuals", "data": "pairs", "source": "page", "rule": "The same data as the scatter plot. One point for each line of data: across, then how far the point is above the line of best fit, with a line at 0 (bestFit)."},
+      {"type": "dotplot", "data": "numbers", "source": "page", "rule": "One dot for each number, equal numbers stacked (dotPlot). No side axis."},
+      {"type": "stemleaf", "data": "numbers", "source": "page", "rule": "stemAndLeaf."},
+      {"type": "normal", "data": "none", "needs": ["mean", "standard deviation"], "source": "page twenty-two", "rule": "A bell curve around the mean, about three standard deviations to each side, shaded between two values. It has no data and no side axis."},
+      {"type": "bar", "data": "heights", "source": "page twenty-two", "rule": "One bar for each name, in the order typed, with space between the bars. The side axis starts at 0. With `bars`, each line of data is a group with a number for each bar, and the groups stand side by side; with `stacked: yes` too, each group is one bar that reaches 100 (twoGroups). From a file, the words in the column are counted: a bar for each different word, in the order they first come; with `groupColumn` too, a group for each word in that column (twoGroups).", "writersPart": "The order of the bars from a file."},
+      {"type": "probability", "data": "chances", "source": "page twenty-two", "rule": "One bar for each value, as high as its probability. The bars touch: each is as wide as the smallest distance between two values, 1 for a single value, with its value in the middle. The side axis starts at 0. Typed only, never from a file.", "writersPart": "How wide a bar is."}
+    ],
+    "dataShapes": {
+      "numbers": "One or more lines of numbers with commas between them, all one list. A comma at the end of a line is allowed.",
+      "groups": "Each line is one group: a name, a colon, then its numbers. The name is what comes before the LAST colon, so a name may hold one. A line with no name is a group with no name.",
+      "pairs": "Each line is one point: two numbers with a comma between them.",
+      "heights": "Each line is one bar: a name, a colon and its height. The name is what comes before the LAST colon. With `bars`, each line is one group: a name, a colon, and a number for each bar with commas between.",
+      "chances": "Each line is one value: a number, a colon and its probability (numbers.probability).",
+      "none": "No data."
+    },
+    "settings": [
+      {"name": "type", "for": "all", "value": "text", "default": null, "source": "page", "rule": "Which plot: one of kinds. The one setting every plot must have."},
+      {"name": "title", "for": "all", "value": "text", "default": null, "source": "page", "rule": "Above the plot. None when not given."},
+      {"name": "xLabel", "for": "all", "value": "text", "default": null, "source": "page", "rule": "Under the bottom axis. None when not given."},
+      {"name": "yLabel", "for": "all", "value": "text", "default": null, "source": "page", "rule": "Beside the side axis. None when not given, on a residual plot too."},
+      {"name": "interval", "for": ["histogram"], "value": "number above 0", "default": null, "source": "page", "rule": "How wide each bar is. Not given, Plantoir picks a round width (histogram.noInterval)."},
+      {"name": "polygon", "for": ["histogram"], "value": ["yes", "no"], "default": "no", "source": "page twenty-two", "rule": "`yes` draws a frequency polygon in place of the bars (histogram.polygon)."},
+      {"name": "line", "for": ["scatter"], "value": ["best fit"], "default": null, "source": "page", "rule": "Draws the line of best fit. No line when not given."},
+      {"name": "outliers", "for": ["boxplot"], "value": ["yes", "no"], "default": "yes", "source": "page", "rule": "`no` runs the lines of the box plot out to the lowest and highest values."},
+      {"name": "data", "for": "all", "value": ["hide"], "default": null, "source": "page", "rule": "Leaves the Data line out (dataLine)."},
+      {"name": "file", "for": ["histogram", "dotplot", "stemleaf", "boxplot", "scatter", "residuals", "bar"], "value": "text", "default": null, "source": "page", "rule": "A CSV file to read from, in place of typed data (file)."},
+      {"name": "column", "for": ["histogram", "dotplot", "stemleaf", "boxplot", "bar"], "value": "text", "default": null, "source": "page", "rule": "Which column of the file: the word at the top of it. For a bar chart it is a column of words, which are counted."},
+      {"name": "xColumn", "for": ["scatter", "residuals"], "value": "text", "default": null, "source": "page twenty-two", "rule": "Which column of the file goes across."},
+      {"name": "yColumn", "for": ["scatter", "residuals"], "value": "text", "default": null, "source": "page twenty-two", "rule": "Which column of the file goes up."},
+      {"name": "groupColumn", "for": ["boxplot", "bar"], "value": "text", "default": null, "source": "page twenty-two", "rule": "Which column of the file names the boxes: one box for each different word, in the order they first come, the first at the top. Without it a file gives one box. On a bar chart it names the groups, as the first word of a line of typed data does (twoGroups)."},
+      {"name": "unit", "for": ["stemleaf"], "value": "text", "default": null, "source": "page twenty-two", "rule": "The word at the end of the key (stemAndLeaf.key)."},
+      {"name": "bars", "for": ["bar"], "value": "names with commas between them", "default": null, "source": "page twenty-two", "rule": "Names the bars when there are two groups or more (twoGroups)."},
+      {"name": "stacked", "for": ["bar"], "value": ["yes", "no"], "default": "no", "source": "page twenty-two", "rule": "`yes` stacks each group into one bar that reaches 100 (twoGroups)."},
+      {"name": "alt", "for": "all", "value": "text", "default": null, "source": "page twenty-two", "rule": "The teacher's own description, for a screen reader, in place of Plantoir's (description)."},
+      {"name": "mean", "for": ["normal"], "value": "number", "default": null, "source": "page twenty-two", "rule": "The middle of the curve."},
+      {"name": "standard deviation", "for": ["normal"], "value": "number above 0", "default": null, "source": "page twenty-two", "rule": "The standard deviation."},
+      {"name": "shade", "for": ["normal"], "value": "number to number, below number, or above number", "default": null, "source": "page twenty-two", "rule": "The part to shade: `24 to 38`, `below 24` or `above 38`. Nothing is shaded when not given."}
+    ],
+    "blockCases": [
+      {"name": "the page's histogram", "source": "page", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "histogram", "settings": {"type": "histogram", "title": "Getting to school", "xLabel": "Minutes", "yLabel": "Students", "interval": "10"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
+      {"name": "the page's two box plots", "source": "page", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\n---\nBus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\nWalking: 4, 6, 7, 9, 10, 12, 12, 15, 18", "type": "boxplot", "settings": {"type": "boxplot", "title": "Getting to school", "xLabel": "Minutes"}, "data": {"groups": [{"name": "Bus", "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, {"name": "Walking", "numbers": ["4", "6", "7", "9", "10", "12", "12", "15", "18"]}]}, "problem": null},
+      {"name": "the page's box plots with no outliers", "source": "page", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\noutliers: no\n---\nBus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\nWalking: 4, 6, 7, 9, 10, 12, 12, 15, 18", "type": "boxplot", "settings": {"type": "boxplot", "title": "Getting to school", "xLabel": "Minutes", "outliers": "no"}, "data": {"groups": [{"name": "Bus", "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, {"name": "Walking", "numbers": ["4", "6", "7", "9", "10", "12", "12", "15", "18"]}]}, "problem": null},
+      {"name": "the page's dot plot", "source": "page", "body": "type: dotplot\ntitle: Friday’s quiz\nxLabel: Quiz mark out of 10\n---\n5, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9, 9, 10", "type": "dotplot", "settings": {"type": "dotplot", "title": "Friday’s quiz", "xLabel": "Quiz mark out of 10"}, "data": {"numbers": ["5", "6", "6", "7", "7", "7", "7", "8", "8", "8", "9", "9", "10"]}, "problem": null},
+      {"name": "the page's scatter plot", "source": "page", "body": "type: scatter\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "type": "scatter", "settings": {"type": "scatter", "title": "Study and marks", "xLabel": "Hours of study", "yLabel": "Mark", "line": "best fit"}, "data": {"pairs": [["1", "52"], ["2", "58"], ["3", "59"], ["5", "68"], ["7", "70"], ["9", "83"]]}, "problem": null},
+      {"name": "the page's residual plot", "source": "page", "body": "type: residuals\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Residual\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "type": "residuals", "settings": {"type": "residuals", "title": "Study and marks", "xLabel": "Hours of study", "yLabel": "Residual"}, "data": {"pairs": [["1", "52"], ["2", "58"], ["3", "59"], ["5", "68"], ["7", "70"], ["9", "83"]]}, "problem": null},
+      {"name": "the page's stem-and-leaf plot", "source": "page", "body": "type: stemleaf\ntitle: Getting to school\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "stemleaf", "settings": {"type": "stemleaf", "title": "Getting to school"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
+      {"name": "the page's histogram with its numbers hidden", "source": "page", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\ndata: hide\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "histogram", "settings": {"type": "histogram", "title": "Getting to school", "xLabel": "Minutes", "yLabel": "Students", "interval": "10", "data": "hide"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
+      {"name": "the page's histogram from a file", "source": "page", "body": "type: histogram\nfile: Commute Survey.csv\ncolumn: Minutes\nxLabel: Minutes\ninterval: 10", "type": "histogram", "settings": {"type": "histogram", "file": "Commute Survey.csv", "column": "Minutes", "xLabel": "Minutes", "interval": "10"}, "data": null, "problem": null},
+      {"name": "the page's normal curve", "source": "page twenty-two", "body": "type: normal\nxLabel: Height of a seedling (cm)\nmean: 32\nstandard deviation: 10.2\nshade: 24 to 38", "type": "normal", "settings": {"type": "normal", "xLabel": "Height of a seedling (cm)", "mean": "32", "standard deviation": "10.2", "shade": "24 to 38"}, "data": null, "problem": null},
+      {"name": "one box with no name", "source": "page", "body": "type: boxplot\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "boxplot", "settings": {"type": "boxplot"}, "data": {"groups": [{"name": null, "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}]}, "problem": null},
+      {"name": "a long list over two lines, spaces and an empty line", "source": "writer", "body": "  type:dotplot \n\n---\n\n1,2 ,  3,\n4.50, −5", "type": "dotplot", "settings": {"type": "dotplot"}, "data": {"numbers": ["1", "2", "3", "4.50", "−5"]}, "problem": null},
+      {"name": "a colon in a title and in a group's name", "source": "writer", "body": "type: boxplot\ntitle: Trips: one week\n---\nThe 9:00 bus: 1, 2", "type": "boxplot", "settings": {"type": "boxplot", "title": "Trips: one week"}, "data": {"groups": [{"name": "The 9:00 bus", "numbers": ["1", "2"]}]}, "problem": null},
+      {"name": "a setting left empty is not given", "source": "writer", "body": "type: histogram\ninterval:\n---\n1", "type": "histogram", "settings": {"type": "histogram"}, "data": {"numbers": ["1"]}, "problem": null},
+      {"name": "no type", "source": "writer", "body": "title: Trips\n---\n1, 2", "problem": {"reason": "settingMissing", "line": null, "name": "type"}},
+      {"name": "a kind there is not", "source": "writer", "body": "title: Trips\ntype: pie\n---\n1, 2", "problem": {"reason": "unknownKind", "line": 2, "value": "pie"}},
+      {"name": "a setting there is not", "source": "writer", "body": "type: boxplot\noutlier: no\n---\n1, 2", "problem": {"reason": "unknownSetting", "line": 2, "name": "outlier"}},
+      {"name": "a setting's capitals differ", "source": "page twenty-two", "body": "type: dotplot\nxlabel: Mark\n---\n1, 2", "type": "dotplot", "settings": {"type": "dotplot", "xLabel": "Mark"}, "data": {"numbers": ["1", "2"]}, "problem": null},
+      {"name": "the capitals of words from a list differ", "source": "page twenty-two", "body": "type: Histogram\ninterval: 10\npolygon: Yes\n---\n12, 15", "type": "histogram", "settings": {"type": "Histogram", "interval": "10", "polygon": "Yes"}, "data": {"numbers": ["12", "15"]}, "problem": null},
+      {"name": "one setting twice, in other capitals", "source": "page twenty-two", "body": "type: dotplot\nxlabel: Mark\nxLabel: Quiz mark\n---\n1, 2", "problem": {"reason": "settingTwice", "line": 3, "name": "xLabel"}},
+      {"name": "a setting given twice", "source": "writer", "body": "type: dotplot\ntitle: A\ntitle: B\n---\n1", "problem": {"reason": "settingTwice", "line": 3, "name": "title"}},
+      {"name": "a setting of another kind", "source": "writer", "body": "type: dotplot\ninterval: 5\n---\n1", "problem": {"reason": "settingNotForThisKind", "line": 2, "name": "interval"}},
+      {"name": "the dashes forgotten", "source": "writer", "body": "type: dotplot\n5, 6, 6", "problem": {"reason": "notASetting", "line": 2}},
+      {"name": "an interval of zero", "source": "writer", "body": "type: histogram\ninterval: 0\n---\n1", "problem": {"reason": "badValue", "line": 2, "name": "interval", "value": "0"}},
+      {"name": "a line that is not best fit", "source": "writer", "body": "type: scatter\nline: yes\n---\n1, 2", "problem": {"reason": "badValue", "line": 2, "name": "line", "value": "yes"}},
+      {"name": "data that is not hide", "source": "writer", "body": "type: dotplot\ndata: no\n---\n1", "problem": {"reason": "badValue", "line": 2, "name": "data", "value": "no"}},
+      {"name": "no data", "source": "writer", "body": "type: dotplot\n---\n", "problem": {"reason": "noData", "line": null}},
+      {"name": "a word among the numbers", "source": "writer", "body": "type: histogram\n---\n12, fifteen, 15", "problem": {"reason": "notANumber", "line": 3, "value": "fifteen"}},
+      {"name": "a word in quotation marks among the numbers", "source": "writer", "body": "type: histogram\n---\n12, \"fifteen\", 15", "problem": {"reason": "notANumber", "line": 3, "value": "\"fifteen\""}},
+      {"name": "a gap between two commas", "source": "writer", "body": "type: histogram\n---\n12, , 15", "problem": {"reason": "notANumber", "line": 3, "value": ""}},
+      {"name": "the second line of data has the mistake", "source": "writer", "body": "type: boxplot\n---\nBus: 1, 2\nWalking: 3, 4 min", "problem": {"reason": "notANumber", "line": 4, "value": "4 min"}},
+      {"name": "a point with one number", "source": "writer", "body": "type: scatter\n---\n1, 52\n2", "problem": {"reason": "notAPair", "line": 4}},
+      {"name": "two mistakes: the first is said", "source": "writer", "body": "type: scatter\nline: yes\n---\n1, x", "problem": {"reason": "badValue", "line": 2, "name": "line", "value": "yes"}},
+      {"name": "typed data and a file", "source": "writer", "body": "type: dotplot\nfile: a.csv\ncolumn: Mark\n---\n1, 2", "problem": {"reason": "dataAndFile", "line": 5}},
+      {"name": "a file and no column", "source": "writer", "body": "type: dotplot\nfile: a.csv", "problem": {"reason": "settingMissing", "line": 2, "name": "column"}},
+      {"name": "a number too long to be one", "source": "writer", "body": "type: dotplot\n---\n1, 111111111111111111111111111111111111111111111111111", "problem": {"reason": "notANumber", "line": 3, "value": "111111111111111111111111111111111111111111111111111"}},
+      {"name": "a column and no file", "source": "writer", "body": "type: dotplot\ncolumn: Mark", "problem": {"reason": "settingMissing", "line": 2, "name": "file"}},
+      {"name": "a column, typed data and no file", "source": "writer", "body": "type: dotplot\ncolumn: Mark\n---\n1, 2", "problem": {"reason": "settingMissing", "line": 2, "name": "file"}},
+      {"name": "a normal curve with no mean", "source": "writer", "body": "type: normal\nstandard deviation: 2", "problem": {"reason": "settingMissing", "line": null, "name": "mean"}},
+      {"name": "a normal curve shaded backwards", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: 38 to 24", "type": "normal", "settings": {"type": "normal", "mean": "32", "standard deviation": "10.2", "shade": "38 to 24"}, "data": null, "problem": null},
+      {"name": "a normal curve with data", "source": "writer", "body": "type: normal\nmean: 5\nstandard deviation: 2\n---\n1, 2", "problem": {"reason": "dataNotUsed", "line": 5}},
+      {"name": "shaded below a number", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: below 24", "type": "normal", "settings": {"type": "normal", "mean": "32", "standard deviation": "10.2", "shade": "below 24"}, "data": null, "problem": null},
+      {"name": "the page's curve with one tail", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: above 38", "type": "normal", "settings": {"type": "normal", "mean": "32", "standard deviation": "10.2", "shade": "above 38"}, "data": null, "problem": null},
+      {"name": "a shaded part that says no part", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: 24", "problem": {"reason": "badValue", "line": 4, "name": "shade", "value": "24"}},
+      {"name": "a mean with its unit", "source": "page twenty-two", "body": "type: normal\nmean: 32 cm\nstandard deviation: 10.2", "problem": {"reason": "badValue", "line": 2, "name": "mean", "value": "32 cm"}},
+      {"name": "a normal curve with no standard deviation", "source": "page twenty-two", "body": "type: normal\nmean: 32", "problem": {"reason": "settingMissing", "line": null, "name": "standard deviation"}},
+      {"name": "the page's bar chart", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nBus: 11\nWalk: 9\nCar: 5\nBike: 3", "type": "bar", "settings": {"type": "bar", "title": "Getting to school", "yLabel": "Students"}, "data": {"heights": [{"name": "Bus", "numbers": ["11"]}, {"name": "Walk", "numbers": ["9"]}, {"name": "Car", "numbers": ["5"]}, {"name": "Bike", "numbers": ["3"]}]}, "problem": null},
+      {"name": "the page's two groups side by side", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "type": "bar", "settings": {"type": "bar", "title": "Getting to school", "yLabel": "Students", "bars": "Bus, Walk, Car"}, "data": {"heights": [{"name": "Grade 9", "numbers": ["11", "9", "5"]}, {"name": "Grade 12", "numbers": ["6", "4", "10"]}]}, "problem": null},
+      {"name": "the page's two groups stacked", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Percent\nbars: Bus, Walk, Car\nstacked: yes\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "type": "bar", "settings": {"type": "bar", "title": "Getting to school", "yLabel": "Percent", "bars": "Bus, Walk, Car", "stacked": "yes"}, "data": {"heights": [{"name": "Grade 9", "numbers": ["11", "9", "5"]}, {"name": "Grade 12", "numbers": ["6", "4", "10"]}]}, "problem": null},
+      {"name": "a bar with no number", "source": "page twenty-two", "body": "type: bar\n---\nBus: 11\nWalk", "problem": {"reason": "notABar", "line": 4}},
+      {"name": "a word for a height", "source": "page twenty-two", "body": "type: bar\n---\nBus: eleven", "problem": {"reason": "notANumber", "line": 3, "value": "eleven"}},
+      {"name": "several numbers and no names for the bars", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "problem": {"reason": "barsNotNamed", "line": 5, "name": "Grade 9", "value": "3"}},
+      {"name": "a group with a number missing", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car\n---\nGrade 9: 11, 9\nGrade 12: 6, 4, 10", "problem": {"reason": "barsDoNotMatch", "line": 6, "name": "Grade 9", "value": "2"}},
+      {"name": "seven bars in each group", "source": "page twenty-five", "body": "type: bar\nbars: Bus, Walk, Car, Bike, Train, Skateboard, Other\n---\nGrade 9: 11, 9, 5, 3, 6, 4, 1\nGrade 12: 6, 4, 10, 2, 5, 7, 2", "problem": {"reason": "tooManyBars", "line": 2, "name": "bars", "value": "7"}},
+      {"name": "stacked that is not yes or no", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car\nstacked: none\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "problem": {"reason": "badValue", "line": 5, "name": "stacked", "value": "none"}},
+      {"name": "the page's probability histogram, in fractions", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16", "type": "probability", "settings": {"type": "probability", "xLabel": "Heads in 4 tosses", "yLabel": "Probability"}, "data": {"chances": [["0", "1/16"], ["1", "4/16"], ["2", "6/16"], ["3", "4/16"], ["4", "1/16"]]}, "problem": null},
+      {"name": "the same in decimals", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 0.0625\n1: 0.25\n2: 0.375\n3: 0.25\n4: 0.0625", "type": "probability", "settings": {"type": "probability", "xLabel": "Heads in 4 tosses", "yLabel": "Probability"}, "data": {"chances": [["0", "0.0625"], ["1", "0.25"], ["2", "0.375"], ["3", "0.25"], ["4", "0.0625"]]}, "problem": null},
+      {"name": "fractions with spaces round the slash", "source": "writer", "body": "type: probability\n---\n0: 1 / 4\n1: 2/ 4\n2: 1 /4", "type": "probability", "settings": {"type": "probability"}, "data": {"chances": [["0", "1 / 4"], ["1", "2/ 4"], ["2", "1 /4"]]}, "problem": null},
+      {"name": "a fraction where there is no probability", "source": "page twenty-two", "body": "type: bar\n---\nBus: 1/2", "problem": {"reason": "notANumber", "line": 3, "value": "1/2"}},
+      {"name": "the page's frequency polygon", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: yes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "histogram", "settings": {"type": "histogram", "title": "Getting to school", "xLabel": "Minutes", "yLabel": "Students", "interval": "10", "polygon": "yes"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
+      {"name": "a polygon that is not yes or no", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: none\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "problem": {"reason": "badValue", "line": 6, "name": "polygon", "value": "none"}},
+      {"name": "the page's stem-and-leaf plot with its unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\nunit: minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "stemleaf", "settings": {"type": "stemleaf", "title": "Getting to school", "unit": "minutes"}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
+      {"name": "the page's own description", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\nalt: Most trips take 10 to 30 minutes. One takes 52.\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "type": "histogram", "settings": {"type": "histogram", "title": "Getting to school", "xLabel": "Minutes", "yLabel": "Students", "interval": "10", "alt": "Most trips take 10 to 30 minutes. One takes 52."}, "data": {"numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"]}, "problem": null},
+      {"name": "the page's scatter plot from a file", "source": "page twenty-two", "body": "type: scatter\nfile: Study Survey.csv\nxColumn: Hours\nyColumn: Mark\nxLabel: Hours of study\nyLabel: Mark", "type": "scatter", "settings": {"type": "scatter", "file": "Study Survey.csv", "xColumn": "Hours", "yColumn": "Mark", "xLabel": "Hours of study", "yLabel": "Mark"}, "data": null, "problem": null},
+      {"name": "a scatter plot with one of its columns", "source": "page twenty-two", "body": "type: scatter\nfile: Study Survey.csv\nxColumn: Hours", "problem": {"reason": "settingMissing", "line": 2, "name": "yColumn"}}
+    ],
+    "errors": {
+      "rule": "The page promises: “Plantoir says which line to fix.” One mistake is said for each plot: the first by line, one that has no line of its own after all that have, and in the order of `reasons` when two fall together. `line` counts from the first line inside the block; the build turns it into the line of the teacher's own file, as it does for a diagram (figures._located). `fileRow` is the row of the CSV file, its header being row 1; the line said with it is the line of the block that names the column. The plot is not drawn, students see a short sentence in its place and nothing else (whatStudentsSee), and the teacher is told on the Problems tab as for a diagram or a graph (siteHealth.checks -> figuresCouldNotBeDrawn). An assistant reads the same on a `plantoir: error:` line. It never stops a build.",
+      "source": "page",
+      "writersPart": "Which mistakes there are, that only the first is said, and in which order.",
+      "saying": {
+        "rule": "What is wrong, a dash, what to do, in the words of the tables of page twenty-two (messages 1 to 36), page twenty-four (37 to 39) and page twenty-five (40 to 42). `words` of a reason is a list: the first whose `if` holds is said. `if` compares the facts below: true means there is one, a list means any of them. `given` and `says` are the test: the page's own sample, letter for letter.",
+        "facts": {
+          "name, value, fileRow": "the problem's own; the `value` of tooManyParts is written with commas, 3,034,363",
+          "kind": "kindNames, from the plot's type",
+          "file, bars": "those lines of the block, as typed",
+          "column": "the line that names the column with the mistake: column, xColumn, yColumn or groupColumn",
+          "holds": "words, when the column with the mistake is one of words: the column of a bar chart, or a groupColumn", "barCount": "how many names `bars` has",
+          "seconds": "figureFences.timing.perDiagramSeconds",
+          "interval": "that line of the block, as typed"
+        },
+        "source": "page twenty-two",
+        "writersPart": "`twin`: a sentence the page gives for one setting, said of another in the same pattern."
+      },
+      "kindNames": {
+        "histogram": "histogram",
+        "boxplot": "box plot",
+        "scatter": "scatter plot",
+        "residuals": "residual plot",
+        "dotplot": "dot plot",
+        "stemleaf": "stem-and-leaf plot",
+        "normal": "normal curve",
+        "bar": "bar chart",
+        "probability": "probability histogram"
+      },
+      "reasons": [
+        {"reason": "settingMissing", "when": "`name` must be there and is not: `type` for every plot; `mean` and `standard deviation` for a normal curve; with `file`, `column`, or `xColumn` and `yColumn` for points (the line is the file's); `file` with any of the column lines (the line is the column's).", "words": [{"message": 1, "if": {"name": "type"}, "words": "there is no type: line - add one, such as type: histogram", "given": {"name": "type"}, "says": "there is no type: line - add one, such as type: histogram"}, {"message": 7, "if": {"name": "mean"}, "words": "there is no mean: line - add one, such as mean: 32", "given": {"name": "mean"}, "says": "there is no mean: line - add one, such as mean: 32"}, {"message": 7, "twin": true, "if": {"name": "standard deviation"}, "words": "there is no standard deviation: line - add one, such as standard deviation: 10.2", "given": {"name": "standard deviation"}, "says": "there is no standard deviation: line - add one, such as standard deviation: 10.2"}, {"message": 26, "if": {"name": "column"}, "words": "there is no column: line - add one with a word from the top row of the file, such as column: Minutes", "given": {"name": "column"}, "says": "there is no column: line - add one with a word from the top row of the file, such as column: Minutes"}, {"message": 26, "twin": true, "if": {"name": "xColumn"}, "words": "there is no xColumn: line - add one with a word from the top row of the file, such as xColumn: Hours", "given": {"name": "xColumn"}, "says": "there is no xColumn: line - add one with a word from the top row of the file, such as xColumn: Hours"}, {"message": 26, "twin": true, "if": {"name": "yColumn"}, "words": "there is no yColumn: line - add one with a word from the top row of the file, such as yColumn: Mark", "given": {"name": "yColumn"}, "says": "there is no yColumn: line - add one with a word from the top row of the file, such as yColumn: Mark"}, {"if": {"name": "file"}, "message": 40, "words": "there is no file: line - add one, such as file: Commute Survey.csv", "source": "page twenty-five", "given": {"name": "file"}, "says": "there is no file: line - add one, such as file: Commute Survey.csv"}], "source": "page twenty-two"},
+        {"reason": "unknownKind", "when": "`value` is not a kind of plot.", "words": [{"message": 2, "words": "“{value}” isn’t a kind of plot - use histogram, boxplot, scatter, residuals, dotplot, stemleaf, normal, bar or probability", "given": {"value": "pie"}, "says": "“pie” isn’t a kind of plot - use histogram, boxplot, scatter, residuals, dotplot, stemleaf, normal, bar or probability"}], "source": "page twenty-two"},
+        {"reason": "notASetting", "when": "a line above the dashes with no colon.", "words": [{"message": 3, "words": "this line has no colon - write a setting as title: Friday’s quiz, and put data under a line of three dashes", "given": {}, "says": "this line has no colon - write a setting as title: Friday’s quiz, and put data under a line of three dashes"}], "source": "page twenty-two"},
+        {"reason": "unknownSetting", "when": "`name` is not a setting. Not left out quietly, as a graph's is: `outlier: no` would then draw the outliers the teacher meant to leave out.", "words": [{"message": 4, "words": "“{name}:” isn’t a plot setting - check the spelling, or take this line out", "given": {"name": "outlier"}, "says": "“outlier:” isn’t a plot setting - check the spelling, or take this line out"}], "source": "page twenty-two"},
+        {"reason": "settingTwice", "when": "`name` is there twice.", "words": [{"message": 5, "words": "{name}: is there twice - keep one of them", "given": {"name": "title"}, "says": "title: is there twice - keep one of them"}], "source": "page twenty-two"},
+        {"reason": "settingNotForThisKind", "when": "`name` is a setting of another kind of plot.", "words": [{"message": 6, "words": "{name}: isn’t for a {kind} - take this line out, or change the type: line", "given": {"name": "interval", "kind": "dot plot"}, "says": "interval: isn’t for a dot plot - take this line out, or change the type: line"}], "source": "page twenty-two"},
+        {"reason": "badValue", "when": "`value` is not one that `name` takes.", "words": [{"message": 8, "if": {"name": "interval"}, "words": "interval: needs a number above 0 - type one, such as 10, in place of “{value}”", "given": {"name": "interval", "value": "0"}, "says": "interval: needs a number above 0 - type one, such as 10, in place of “0”"}, {"message": 9, "if": {"name": "mean"}, "words": "mean: needs a number and nothing else - type one, such as 32, in place of “{value}”", "given": {"name": "mean", "value": "32 cm"}, "says": "mean: needs a number and nothing else - type one, such as 32, in place of “32 cm”"}, {"message": 8, "twin": true, "if": {"name": "standard deviation"}, "words": "standard deviation: needs a number above 0 - type one, such as 10.2, in place of “{value}”", "given": {"name": "standard deviation", "value": "0"}, "says": "standard deviation: needs a number above 0 - type one, such as 10.2, in place of “0”"}, {"message": 10, "if": {"name": "shade"}, "words": "shade: doesn’t say which part to shade - type 24 to 38, below 24 or above 38, in place of “{value}”", "given": {"name": "shade", "value": "24"}, "says": "shade: doesn’t say which part to shade - type 24 to 38, below 24 or above 38, in place of “24”"}, {"message": 11, "if": {"name": "line"}, "words": "line: can only be best fit - type that in place of “{value}”, or take this line out", "given": {"name": "line", "value": "yes"}, "says": "line: can only be best fit - type that in place of “yes”, or take this line out"}, {"message": 12, "if": {"name": ["outliers", "polygon", "stacked"]}, "words": "{name}: can only be yes or no - type one of them in place of “{value}”", "given": {"name": "outliers", "value": "none"}, "says": "outliers: can only be yes or no - type one of them in place of “none”"}, {"message": 13, "if": {"name": "data"}, "words": "data: can only be hide - type that in place of “{value}”, or take this line out", "given": {"name": "data", "value": "none"}, "says": "data: can only be hide - type that in place of “none”, or take this line out"}], "source": "page twenty-two"},
+        {"reason": "noData", "when": "nothing after the dashes, no dashes, or a column with nothing in it.", "words": [{"message": 28, "if": {"file": true, "holds": "words"}, "words": "{file} has nothing under {column} - add the words, or name another column", "source": "page twenty-five", "given": {"file": "Commute Survey.csv", "column": "How", "holds": "words"}, "says": "Commute Survey.csv has nothing under How - add the words, or name another column"}, {"message": 28, "if": {"file": true}, "words": "{file} has nothing under {column} - add the numbers, or name another column", "given": {"file": "Commute Survey.csv", "column": "Minutes"}, "says": "Commute Survey.csv has nothing under Minutes - add the numbers, or name another column"}, {"message": 14, "words": "there is no data - add it under a line of three dashes", "given": {}, "says": "there is no data - add it under a line of three dashes"}], "source": "page twenty-two"},
+        {"reason": "dataAndFile", "when": "both typed data and `file`; the line is the first line of data.", "words": [{"message": 30, "words": "this plot has a file: line and typed data - keep one of them", "given": {"file": "Commute Survey.csv"}, "says": "this plot has a file: line and typed data - keep one of them"}], "source": "page twenty-two"},
+        {"reason": "dataNotUsed", "when": "data under a kind that takes none.", "words": [{"message": 21, "words": "a normal curve has no data - take out the numbers under the dashes", "given": {}, "says": "a normal curve has no data - take out the numbers under the dashes"}], "source": "page twenty-two"},
+        {"reason": "notANumber", "when": "`value` is among the numbers typed and is not one; or a cell on `fileRow` of the file is not one, and then there is no `value`: a cell of a class file can hold a student's name, and the sentence goes to the Problems tab, the saved tasks, a problem report and an assistant, so no cell ever leaves plots.py in a problem (ruling 239.1).", "words": [{"message": 29, "if": {"fileRow": true}, "words": "row {fileRow} of {file} has something that isn’t a number under {column} - type a number, or leave the cell empty", "source": "page twenty-five", "given": {"fileRow": 3, "file": "Commute Survey.csv", "column": "Minutes"}, "says": "row 3 of Commute Survey.csv has something that isn’t a number under Minutes - type a number, or leave the cell empty"}, {"message": 16, "if": {"value": ""}, "words": "there is no number between two commas - add the number, or take out a comma", "given": {"value": ""}, "says": "there is no number between two commas - add the number, or take out a comma"}, {"message": 15, "words": "“{value}” isn’t a number - write it in digits, with no unit", "given": {"value": "fifteen"}, "says": "“fifteen” isn’t a number - write it in digits, with no unit"}], "source": "page twenty-two"},
+        {"reason": "notAPair", "when": "a point that is not two numbers.", "words": [{"message": 17, "words": "a point needs two numbers - type them with a comma between, such as 2, 58", "given": {}, "says": "a point needs two numbers - type them with a comma between, such as 2, 58"}], "source": "page twenty-two"},
+        {"reason": "notABar", "when": "a line of a bar chart or a probability histogram with no name, or with no number.", "words": [{"message": 18, "words": "a bar needs a name and a number - type them with a colon between, such as Bus: 11", "given": {}, "says": "a bar needs a name and a number - type them with a colon between, such as Bus: 11"}], "source": "page twenty-two"},
+        {"reason": "stackedNeedsGroups", "when": "a bar chart from a file with `stacked: yes` and no `groupColumn`: every bar would be 100.", "words": [{"message": 42, "words": "stacked: needs two groups - add a groupColumn: line, such as groupColumn: Grade, or take this line out", "given": {}, "says": "stacked: needs two groups - add a groupColumn: line, such as groupColumn: Grade, or take this line out"}], "source": "page twenty-five", "writersPart": "The message's number."},
+        {"reason": "barsNotNamed", "when": "a bar (`name`) with several numbers (`value` is how many) and no `bars`.", "words": [{"message": 19, "words": "{name} has {value} numbers, and a bar has one - name the bars on a line above the dashes, such as bars: Bus, Walk, Car", "given": {"name": "Grade 9", "value": "3"}, "says": "Grade 9 has 3 numbers, and a bar has one - name the bars on a line above the dashes, such as bars: Bus, Walk, Car"}], "source": "page twenty-two"},
+        {"reason": "barsDoNotMatch", "when": "with `bars`, a group (`name`) whose count of numbers (`value`) is not the count of bars.", "words": [{"message": 20, "words": "{name} has {value} numbers for {barCount} bars - give one for each: {bars}", "given": {"name": "Grade 9", "value": "2", "barCount": 3, "bars": "Bus, Walk, Car"}, "says": "Grade 9 has 2 numbers for 3 bars - give one for each: Bus, Walk, Car"}], "source": "page twenty-two"},
+        {"reason": "tooManyBars", "when": "more bars in each group than `twoGroups.mostBars.most`; `value` is how many. Typed, `name` is `bars` and the line is that line; from a file the line is the column's.", "words": [{"message": 41, "if": {"name": "bars"}, "words": "bars: has {value} names, and each group can have 6 - put some of them together under one name, such as Other", "given": {"name": "bars", "value": "7"}, "says": "bars: has 7 names, and each group can have 6 - put some of them together under one name, such as Other"}, {"message": 41, "twin": true, "if": {"file": true}, "words": "{column} has {value} different answers, and each group can have 6 - put some of them together under one name, such as Other", "given": {"file": "Commute Survey.csv", "column": "How", "value": "7"}, "says": "How has 7 different answers, and each group can have 6 - put some of them together under one name, such as Other"}], "source": "page twenty-five", "writersPart": "The message's number."},
+        {"reason": "sameAcross", "when": "a line of best fit is needed and every point has the same first number, so there is none.", "words": [{"message": 22, "words": "every point has the same first number, so there is no line of best fit - check the first numbers", "given": {}, "says": "every point has the same first number, so there is no line of best fit - check the first numbers"}], "source": "page twenty-two"},
+        {"reason": "negativeInStemAndLeaf", "when": "a number below 0 in a stem-and-leaf plot.", "words": [{"message": 23, "words": "a stem-and-leaf plot can’t show a number below 0 - use a histogram or a dot plot", "given": {}, "says": "a stem-and-leaf plot can’t show a number below 0 - use a histogram or a dot plot"}], "source": "page twenty-two"},
+        {"reason": "tooManyParts", "when": "a histogram would have more bars, or a stem-and-leaf plot more rows, than `limits.most`; `value` is how many.", "words": [{"message": 37, "if": {"kind": "histogram"}, "words": "interval: {interval} makes {value} bars - check the numbers for a missing comma, or type a larger interval", "given": {"kind": "histogram", "interval": "5", "value": "3034363"}, "says": "interval: 5 makes 3,034,363 bars - check the numbers for a missing comma, or type a larger interval"}, {"message": 38, "if": {"kind": "stem-and-leaf plot"}, "words": "these numbers make {value} rows - check for a missing comma, or use a histogram", "given": {"kind": "stem-and-leaf plot", "value": "1517182"}, "says": "these numbers make 1,517,182 rows - check for a missing comma, or use a histogram"}], "source": "page twenty-four"},
+        {"reason": "fileNotFound", "when": "`file` was not found.", "words": [{"message": 24, "words": "{file} isn’t beside the page, in the course folder or in Media - check the name, or put the file beside the page", "given": {"file": "Commute Survey.csv"}, "says": "Commute Survey.csv isn’t beside the page, in the course folder or in Media - check the name, or put the file beside the page"}], "source": "page twenty-two"},
+        {"reason": "notCsvFile", "when": "the file is a spreadsheet and not text: its first bytes are those of a zip file (.xlsx and .numbers) or of an old Excel file, whatever its name. `value` is the file.", "words": [{"message": 25, "words": "{file} isn’t a CSV file - save the spreadsheet as CSV, and name that file here", "given": {"file": "Commute Survey.xlsx"}, "says": "Commute Survey.xlsx isn’t a CSV file - save the spreadsheet as CSV, and name that file here"}], "source": "page twenty-two"},
+        {"reason": "columnNotFound", "when": "the file has no column with `value` at the top.", "words": [{"message": 27, "words": "{file} has no column named {value} - use a word from the top row of the file", "given": {"file": "Commute Survey.csv", "value": "Time"}, "says": "Commute Survey.csv has no column named Time - use a word from the top row of the file"}], "source": "page twenty-two"},
+        {"reason": "quotationMarkInFile", "when": "a cell of the file opens with a quotation mark that is never closed, or has more after the closing one. `fileRow` is the row the cell is in. Without this the rows after it would be left out and nothing said.", "words": [{"message": 39, "words": "row {fileRow} of {file} has a quotation mark out of place - open the file and take it out", "given": {"fileRow": 7, "file": "Commute Survey.csv"}, "says": "row 7 of Commute Survey.csv has a quotation mark out of place - open the file and take it out"}], "source": "page twenty-four"},
+        {"reason": "engineMissing", "when": "this copy of Plantoir is missing what draws plots.", "words": [{"message": 31, "words": "this copy of Plantoir can’t draw plots - choose Report a Problem… from the Help menu", "given": {}, "says": "this copy of Plantoir can’t draw plots - choose Report a Problem… from the Help menu"}], "fromTheEngine": true, "source": "page twenty-two"},
+        {"reason": "tookTooLong", "when": "figureFences.timing's clock ran out.", "words": [{"message": 32, "words": "it took longer than {seconds} seconds to draw - preview or deploy again", "given": {"seconds": 20}, "says": "it took longer than 20 seconds to draw - preview or deploy again"}], "fromTheEngine": true, "source": "page twenty-two"},
+        {"reason": "drawingStopped", "when": "the drawing step failed on this plot.", "words": [{"message": 33, "words": "Plantoir couldn’t draw this plot - choose Report a Problem… from the Help menu", "given": {}, "says": "Plantoir couldn’t draw this plot - choose Report a Problem… from the Help menu"}], "fromTheEngine": true, "source": "page twenty-two"}
+      ],
+      "guard": "One round each plot (scripts/plot_pages.py): a mistake keeps its reason; a kind, a setting or a part of the picture that waits, and any fault nobody foresaw, is `drawingStopped`, as is an engine that ended without a word (which is not kept: figureFences.cache.notCached). The build carries on, and the page's other plots, diagrams and graphs are drawn.",
+      "untilThereAreWords": "A mistake whose sentence still `awaits` the owner puts nothing on the Problems tab, and its `plantoir: error:` line ends with the reason's name. No release ships before every one has its sentence: RELEASING.md, step 1c.",
+      "whatStudentsSee": {
+        "words": "This plot couldn’t be drawn.",
+        "message": 34,
+        "source": "page twenty-two",
+        "where": "In a <figure class=\"pl-figure pl-statplot pl-figure-failed\">: the sentence ALONE, as for a diagram, and never the block, because its lines hold the numbers. Nothing the teacher typed in it is anywhere on the site, search included."
+      }
+    },
+    "limits": {
+      "rule": "A histogram has a bar for each interval from the lowest number to the highest, and a stem-and-leaf plot a row for each stem. They are COUNTED BEFORE any is made: more than `most` is the mistake `tooManyParts`, and nothing is worked out. One wrong column or one lost comma otherwise asks for millions, and holds the build up for minutes or ends it. Nothing else a plot is made of grows with how far apart its numbers are.",
+      "source": "writer",
+      "most": 2000,
+      "mostWhy": "The writer's number. A histogram is drawn 400 wide, so past 400 bars none can be told from the next, and 2,000 are worked out in an instant; a class's data asks for a few dozen.",
+      "cases": [
+        {"name": "the wrong column of a survey", "source": "writer", "body": "type: histogram\ninterval: 10\n---\n100200301, 350400502, 612700803, 998100904", "problem": {"reason": "tooManyParts", "line": null, "value": "89790061"}},
+        {"name": "two commas lost", "source": "writer", "body": "type: histogram\ninterval: 5\n---\n12, 15, 15171820, 22", "problem": {"reason": "tooManyParts", "line": null, "value": "3034363"}},
+        {"name": "decimals that ask for a stem each", "source": "writer", "body": "type: stemleaf\n---\n1.5, 2.000001", "problem": {"reason": "tooManyParts", "line": null, "value": "50001"}},
+        {"name": "a hundred years, a bar for each", "source": "writer", "body": "type: histogram\ninterval: 1\n---\n1925, 1987, 2024", "problem": null},
+        {"name": "two commas lost, in stems", "source": "page twenty-four", "body": "type: stemleaf\n---\n12, 15, 15171820, 22", "problem": {"reason": "tooManyParts", "line": null, "value": "1517182"}}
+      ]
+    },
+    "histogram": {
+      "rule": "The edges of the bars are whole multiples of the interval. A number on an edge goes in the bar that STARTS there: 20 is in the bar from 20 to 30. The first bar is the one that holds the lowest number, the last the one that holds the highest, and an empty one between them keeps its place with no height. The axis is numbered at the edges.",
+      "source": "page",
+      "cases": [
+        {"name": "the page's example", "source": "page", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": 10, "expect": {"interval": 10, "start": 10, "counts": [5, 4, 1, 0, 1]}},
+        {"name": "the same with an interval of 5", "source": "recommendation", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": 5, "expect": {"interval": 5, "start": 10, "counts": [1, 4, 2, 2, 1, 0, 0, 0, 1]}},
+        {"name": "a number on an edge, in tenths", "source": "writer", "numbers": [0.1, 0.2, 0.3], "interval": 0.1, "expect": {"interval": 0.1, "start": 0.1, "counts": [1, 1, 1]}, "why": "In binary decimals 0.3 / 0.1 is a little less than 3."},
+        {"name": "numbers below 0", "source": "writer", "numbers": [-15, -10, -1, 0, 4], "interval": 10, "expect": {"interval": 10, "start": -20, "counts": [1, 2, 2]}}
+      ],
+      "noInterval": {
+        "rule": "With no `interval`: the smallest of 1, 2 or 5 times a power of ten that needs at most ten bars, and 1 when all the numbers are equal.",
+        "source": "page twenty-two",
+        "cases": [
+          {"name": "the page's numbers", "source": "writer", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": null, "expect": {"interval": 5, "start": 10, "counts": [1, 4, 2, 2, 1, 0, 0, 0, 1]}},
+          {"name": "one bar too many at 1", "source": "writer", "numbers": [0, 10], "interval": null, "expect": {"interval": 2, "start": 0, "counts": [1, 0, 0, 0, 0, 1]}},
+          {"name": "decimals", "source": "writer", "numbers": [0.1, 0.25, 0.4], "interval": null, "expect": {"interval": 0.05, "start": 0.1, "counts": [1, 0, 0, 1, 0, 0, 1]}},
+          {"name": "all equal", "source": "writer", "numbers": [7, 7, 7], "interval": null, "expect": {"interval": 1, "start": 7, "counts": [3]}}
+        ],
+        "writersPart": "1, 2 or 5 times a power of ten, and 1 when all are equal."
+      },
+      "polygon": {
+        "rule": "A frequency polygon joins the middle of the top of each bar, with a dot at each, and comes down to 0 in the middle of the empty interval at each end. It is drawn without the bars.",
+        "source": "page twenty-two",
+        "cases": [
+          {"name": "the page's example", "source": "page", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "interval": 10, "points": [[5, 0], [15, 5], [25, 4], [35, 1], [45, 0], [55, 1], [65, 0]]}
+        ]
+      }
+    },
+    "boxPlot": {
+      "rule": "Plantoir's own arithmetic, never Vega-Lite's, whose fixed rule gives 16 and 26.5 on the page's example. Put the numbers in order. The median is the middle one, or halfway between the middle two. The lower half is the numbers before the middle and the upper half those after it; with an odd count THE MEDIAN IS LEFT OUT OF BOTH HALVES. Q1 is the median of the lower half and Q3 of the upper. A single number is its own median, Q1 and Q3. A number is an outlier when it is MORE than one and a half box widths (Q3 minus Q1) outside the box; one exactly on that limit is not. Each outlier is a point of its own, and the lines stop at the lowest and highest numbers that are not outliers. With `outliers: no` there are no such points and the lines run to the lowest and highest numbers.",
+      "source": "page",
+      "writersPart": "A single number.",
+      "whereTaught": "support/example_content/MDM4U/shared/Concepts/One-Variable Statistics.md works out the page's own 11 numbers as 15 and 28 with a limit of 47.5. The Grade 9 page Box Plots and Quartiles runs the lines to the least and greatest values, so a plot on it whose data has an outlier needs `outliers: no`.",
+      "cases": [
+        {"name": "the page's Bus", "source": "page", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "expect": {"q1": 15, "median": 20, "q3": 28, "fences": [-4.5, 47.5], "whiskers": [12, 31], "outliers": [52]}},
+        {"name": "the page's Walking", "source": "page", "numbers": [4, 6, 7, 9, 10, 12, 12, 15, 18], "expect": {"q1": 6.5, "median": 10, "q3": 13.5, "fences": [-4, 24], "whiskers": [4, 18], "outliers": []}},
+        {"name": "the page's Bus with outliers: no", "source": "page", "numbers": [12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52], "outliers": "no", "expect": {"q1": 15, "median": 20, "q3": 28, "fences": [-4.5, 47.5], "whiskers": [12, 52], "outliers": []}},
+        {"name": "an even count", "source": "writer", "numbers": [1, 2, 3, 4], "expect": {"q1": 1.5, "median": 2.5, "q3": 3.5, "fences": [-1.5, 6.5], "whiskers": [1, 4], "outliers": []}},
+        {"name": "an even count whose halves are odd", "source": "writer", "numbers": [1, 2, 3, 4, 5, 9], "expect": {"q1": 2, "median": 3.5, "q3": 5, "fences": [-2.5, 9.5], "whiskers": [1, 9], "outliers": []}},
+        {"name": "an odd count", "source": "writer", "numbers": [1, 2, 3, 4, 5], "expect": {"q1": 1.5, "median": 3, "q3": 4.5, "fences": [-3, 9], "whiskers": [1, 5], "outliers": []}},
+        {"name": "three numbers", "source": "writer", "numbers": [2, 5, 11], "expect": {"q1": 2, "median": 5, "q3": 11, "fences": [-11.5, 24.5], "whiskers": [2, 11], "outliers": []}},
+        {"name": "two numbers", "source": "writer", "numbers": [3, 8], "expect": {"q1": 3, "median": 5.5, "q3": 8, "fences": [-4.5, 15.5], "whiskers": [3, 8], "outliers": []}},
+        {"name": "one number", "source": "writer", "numbers": [7], "expect": {"q1": 7, "median": 7, "q3": 7, "fences": [7, 7], "whiskers": [7, 7], "outliers": []}},
+        {"name": "ties across the median", "source": "writer", "numbers": [4, 5, 5, 5, 5, 5, 8], "expect": {"q1": 5, "median": 5, "q3": 5, "fences": [5, 5], "whiskers": [5, 5], "outliers": [4, 8]}, "why": "The middle 5 is left out by its PLACE: the other 5s stay in the halves."},
+        {"name": "all equal", "source": "writer", "numbers": [6, 6, 6, 6], "expect": {"q1": 6, "median": 6, "q3": 6, "fences": [6, 6], "whiskers": [6, 6], "outliers": []}},
+        {"name": "past the limit", "source": "writer", "numbers": [0, 2, 4, 6, 8, 20], "expect": {"q1": 2, "median": 5, "q3": 8, "fences": [-7, 17], "whiskers": [0, 8], "outliers": [20]}, "why": "Q1 2, Q3 8, so the limit is 17 and 20 is past it."},
+        {"name": "exactly on the limit is not an outlier", "source": "page", "numbers": [0, 2, 4, 6, 8, 17], "expect": {"q1": 2, "median": 5, "q3": 8, "fences": [-7, 17], "whiskers": [0, 17], "outliers": []}, "why": "The same box: 17 is the limit itself, and the line reaches it."},
+        {"name": "an outlier at each end, not in order as typed", "source": "writer", "numbers": [50, 11, 10, 12, -30, 13, 12], "expect": {"q1": 10, "median": 12, "q3": 13, "fences": [5.5, 17.5], "whiskers": [10, 13], "outliers": [-30, 50]}},
+        {"name": "decimals", "source": "writer", "numbers": [1.1, 1.2, 1.4, 1.7], "expect": {"q1": 1.15, "median": 1.3, "q3": 1.55, "fences": [0.55, 2.15], "whiskers": [1.1, 1.7], "outliers": []}}
+      ]
+    },
+    "bestFit": {
+      "rule": "The line that makes the sum of the squares of the up-and-down distances least. Its equation is never written on the page: it may be the question. A residual is the second number less the height of the line there. `line: best fit` and `residuals` need two different first numbers.",
+      "source": "page",
+      "writersPart": "What happens when every first number is the same.",
+      "ends": {
+        "rule": "The line runs past the first and last points by a twentieth of the distance between the lowest first number and the highest: 0.6 to 9.4 for points from 1 to 9. The axes hold its two ends.",
+        "source": "page twenty-two",
+        "writersPart": "A twentieth. The page says “a little past”."
+      },
+      "cases": [
+        {"name": "the page's example, y = 3.52x + 49.18", "source": "page", "points": [[1, 52], [2, 58], [3, 59], [5, 68], [7, 70], [9, 83]], "expect": {"slope": 3.5157894736842104, "intercept": 49.17894736842105, "residuals": [-0.6947368421052632, 1.7894736842105263, -0.7263157894736842, 1.2421052631578948, -3.789473684210526, 2.1789473684210527]}, "problem": null},
+        {"name": "points on a line", "source": "writer", "points": [[0, 1], [1, 3], [2, 5]], "expect": {"slope": 2.0, "intercept": 1.0, "residuals": [0.0, 0.0, 0.0]}, "problem": null},
+        {"name": "two points with the same first number", "source": "writer", "points": [[1, 2], [1, 4], [3, 5]], "expect": {"slope": 1.0, "intercept": 2.0, "residuals": [-1.0, 1.0, 0.0]}, "problem": null},
+        {"name": "every first number the same", "source": "writer", "points": [[2, 1], [2, 3]], "problem": {"reason": "sameAcross"}}
+      ]
+    },
+    "dotPlot": {
+      "source": "page",
+      "rule": "A stack for each different number, as high as its count, at its own place on the axis, so a missing number leaves a gap.",
+      "cases": [
+        {"name": "the page's example", "source": "page", "numbers": [5, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9, 9, 10], "expect": {"stacks": [[5, 1], [6, 2], [7, 4], [8, 3], [9, 2], [10, 1]]}},
+        {"name": "a gap", "source": "writer", "numbers": [1, 4, 4], "expect": {"stacks": [[1, 1], [4, 2]]}}
+      ]
+    },
+    "stemAndLeaf": {
+      "rule": "The leaf is the last digit and the stem is all that comes before it. When any number has decimals, every number is taken to the same count of places first, so 2 beside 1.5 is 2.0. The leaves are in order, equal ones repeated. Every stem from the first to the last has a row, an empty one too.",
+      "source": "page",
+      "writersPart": "Decimals, and that a number below 0 is a mistake.",
+      "cases": [
+        {"name": "the page's example", "source": "page", "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"], "stems": [[1, [2, 5, 5, 7, 8]], [2, [0, 2, 5, 8]], [3, [1]], [4, []], [5, [2]]], "problem": null},
+        {"name": "decimals", "source": "writer", "numbers": ["1.5", "2", "1.2"], "stems": [[1, [2, 5]], [2, [0]]], "problem": null},
+        {"name": "one digit", "source": "writer", "numbers": ["3", "11"], "stems": [[0, [3]], [1, [1]]], "problem": null},
+        {"name": "below 0", "source": "writer", "numbers": ["4", "-3"], "stems": null, "problem": {"reason": "negativeInStemAndLeaf", "value": "-3"}}
+      ],
+      "key": {
+        "rule": "A key stands under the plot, for the first leaf there is: its stem, its leaf and the number they mean, and `unit` when there is one.",
+        "words": "{stem} | {leaf} means {number} {unit}",
+        "wordsWithNoUnit": "{stem} | {leaf} means {number}",
+        "source": "page twenty-two",
+        "drawn": "1 | 2 means 12 minutes",
+        "cases": [
+          {"name": "the page's example", "source": "page", "numbers": ["12", "15", "15", "17", "18", "20", "22", "25", "28", "31", "52"], "key": [1, 2, "12"]},
+          {"name": "decimals", "source": "writer", "numbers": ["1.5", "2", "1.2"], "key": [1, 2, "1.2"]},
+          {"name": "one digit", "source": "writer", "numbers": ["3", "11"], "key": [0, 3, "3"]}
+        ]
+      }
+    },
+    "twoGroups": {
+      "rule": "`bars` names the bars and each line of data is a group. SIDE BY SIDE: a cluster for each group, in the order typed, with a bar for each name, touching. STACKED (`stacked: yes`): one bar for each group, its parts in the order of `bars` from the bottom, each a percent of the group's own total, so every bar reaches 100; the teacher types the counts. A key above the plot names the bars. They differ by PATTERN as well as colour, so they can be told apart in print. Under each cluster or bar stands its group's name.",
+      "source": "page twenty-two",
+      "mostBars": {"rule": "At most this many bars in each group, because there are this many looks, in this order: solid, slanted lines, pale, lines that slant the other way, level lines, crossed lines. No two may be alike in black on white. One more is refused (tooManyBars), typed or from a file. A bar chart with one set of bars has no such limit.", "most": 6, "source": "page twenty-five"},
+      "fromAFile": {"rule": "With `file`, `groupColumn` names the groups: a group for each different word in that column, and in every group a bar for each different word in `column`, as high as the times the two stand in one row. The groups in the order they first come; the bars in the order the first group has them, then any the next group adds, so Bus, Walk, Car as the page has them. A word nobody in a group gave has a height of 0 there. `stacked: yes` with a file and no `groupColumn` is refused (stackedNeedsGroups).", "source": "page twenty-five", "writersPart": "The order."}
+    },
+    "workedOut": {
+      "rule": "What plots.py hands to the drawing step for the parts ruled on page twenty-two: each key of `drawn` as given here, beside whatever else the plot has. `shade` is [from, to], null at an end that runs on; `heights` are what is drawn, so percents when stacked.",
+      "source": "writer",
+      "cases": [
+        {"name": "a normal curve", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: 24 to 38", "drawn": {"mean": 32, "standardDeviation": 10.2, "shade": [24, 38]}},
+        {"name": "shaded backwards", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: 38 to 24", "drawn": {"shade": [24, 38]}},
+        {"name": "shaded below", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: below 24", "drawn": {"shade": [null, 24]}},
+        {"name": "shaded above", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2\nshade: above 38", "drawn": {"shade": [38, null]}},
+        {"name": "nothing shaded", "source": "page twenty-two", "body": "type: normal\nmean: 32\nstandard deviation: 10.2", "drawn": {"shade": null}},
+        {"name": "a bar chart", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nBus: 11\nWalk: 9\nCar: 5\nBike: 3", "drawn": {"names": null, "stacked": false, "groups": [{"name": "Bus", "heights": [11]}, {"name": "Walk", "heights": [9]}, {"name": "Car", "heights": [5]}, {"name": "Bike", "heights": [3]}]}},
+        {"name": "side by side", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "drawn": {"names": ["Bus", "Walk", "Car"], "stacked": false, "groups": [{"name": "Grade 9", "heights": [11, 9, 5]}, {"name": "Grade 12", "heights": [6, 4, 10]}]}},
+        {"name": "stacked to 100", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Percent\nbars: Bus, Walk, Car\nstacked: yes\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "drawn": {"names": ["Bus", "Walk", "Car"], "stacked": true, "groups": [{"name": "Grade 9", "heights": [44, 36, 20]}, {"name": "Grade 12", "heights": [30, 20, 50]}]}},
+        {"name": "probabilities as fractions", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16", "drawn": {"bars": [{"value": 0, "from": -0.5, "to": 0.5, "height": 0.0625}, {"value": 1, "from": 0.5, "to": 1.5, "height": 0.25}, {"value": 2, "from": 1.5, "to": 2.5, "height": 0.375}, {"value": 3, "from": 2.5, "to": 3.5, "height": 0.25}, {"value": 4, "from": 3.5, "to": 4.5, "height": 0.0625}]}},
+        {"name": "probabilities as decimals", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 0.0625\n1: 0.25\n2: 0.375\n3: 0.25\n4: 0.0625", "drawn": {"bars": [{"value": 0, "from": -0.5, "to": 0.5, "height": 0.0625}, {"value": 1, "from": 0.5, "to": 1.5, "height": 0.25}, {"value": 2, "from": 1.5, "to": 2.5, "height": 0.375}, {"value": 3, "from": 2.5, "to": 3.5, "height": 0.25}, {"value": 4, "from": 3.5, "to": 4.5, "height": 0.0625}]}},
+        {"name": "a histogram with no interval", "source": "page twenty-two", "body": "type: histogram\nxLabel: Minutes\nyLabel: Students\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"interval": 5}},
+        {"name": "a frequency polygon", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: yes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"polygon": [[5, 0], [15, 5], [25, 4], [35, 1], [45, 0], [55, 1], [65, 0]]}},
+        {"name": "the ends of the line of best fit", "source": "writer", "body": "type: scatter\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "drawn": {"line": {"slope": 3.5157894736842104, "intercept": 49.17894736842105, "from": [0.6, 51.28842105263158], "to": [9.4, 82.22736842105263]}}},
+        {"name": "the key with its unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\nunit: minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"key": "1 | 2 means 12 minutes"}},
+        {"name": "the key with no unit", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school (minutes)\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "drawn": {"key": "1 | 2 means 12"}}
+      ]
+    },
+    "file": {
+      "rule": "`file` names a CSV file saved beside the page, and each other line says what its column is for by the word at the top of it: `column`, `xColumn` and `yColumn`, `groupColumn`. The FIRST ROW holds the names of the columns. Only those columns are used and shown.",
+      "source": "page",
+      "reading": {
+        "rule": "Commas between the cells, and quotation marks round a cell that holds one. The word is compared with the names trimmed and exactly; the first that matches is used. A row with nothing in it at all is skipped. A file is read whatever its encoding (olderText).",
+        "source": "writer"
+      },
+      "olderText": {
+        "rule": "UTF-8 with or without the mark Excel puts first; UTF-16 when the file begins with its mark; anything else is read as Windows-1252, the older way Windows saves accents, a byte it has no letter for becoming the replacement mark. Nothing is said, and no encoding stops a plot.",
+        "source": "director"
+      },
+      "emptyCell": {
+        "rule": "An empty cell in a column the plot uses: that row is left out, the plot is drawn from the others, the Data line shows what was used, and nothing is said. Of points, a row with either number missing is left out. A word in a column of numbers is another matter: it stops the plot (notANumber).",
+        "source": "page twenty-two"
+      },
+      "where": {
+        "rule": "Beside the page first, as the page says. Then from the top of the course folder, then by its name alone in Media; and an exact spelling before one that differs only in capitals. This is how geogebraFences.files looks for a sketch, with ONE difference: a file in a folder that never reaches the website (`private`, `templates`) IS found, because the file itself does not go there and a teacher may keep a survey there on purpose. So is one in a folder, or at the top of the course, that the teacher left off the website in Course Settings (`excluded_items`): the build has no copy of it, so it is read from the course folder itself, after the build's copy at each of the first two places and before Media.",
+        "source": "writer"
+      },
+      "onTheWebsite": "The file itself does not go on the website unless a page links to it (siteFiles decides, as for any file). A `file:` line is not a link.",
+      "keptAndDrawnAgain": "A plot from a file is kept by its fence AND the file's bytes, so a changed file is drawn again at the next preview or deploy. The site looks a plot up by PAGE and then by fence (as geogebraFences.manifest), because the same block on two pages can name two different files beside them.",
+      "fileColumns": {
+        "rule": "Points take `xColumn` and `yColumn`; boxes side by side take `column` and `groupColumn`; a bar chart's `column` is a column of words, and it counts them; its `groupColumn` names the groups.",
+        "source": "page twenty-two"
+      },
+      "cases": [
+        {"name": "the page's file", "source": "page", "text": "Student,Minutes,How\n1,12,Bus\n2,15,Bus\n3,15,Bus\n", "column": "Minutes", "numbers": ["12", "15", "15"], "problem": null},
+        {"name": "Windows line endings, spaces, an empty last row", "source": "writer", "text": "Student, Minutes \r\n1, 12 \r\n2,15.5\r\n,\r\n", "column": "Minutes", "numbers": ["12", "15.5"], "problem": null},
+        {"name": "a comma inside quotation marks", "source": "writer", "text": "Name,Minutes\n\"Bus, then walk\",12\n", "column": "Minutes", "numbers": ["12"], "problem": null},
+        {"name": "UTF-8 with Excel's mark first", "source": "writer", "base64": "77u/RHVyw6llLEhvdwoxMixCdXMK", "column": "Durée", "numbers": ["12"], "problem": null},
+        {"name": "Windows-1252", "source": "writer", "base64": "RHVy6WUsSG93CjEyLEJ1cwo=", "column": "Durée", "numbers": ["12"], "problem": null},
+        {"name": "UTF-16 with its mark first", "source": "director", "base64": "//5EAHUAcgDpAGUALABIAG8AdwAKADEAMgAsAEIAdQBzAAoA", "column": "Durée", "numbers": ["12"], "problem": null},
+        {"name": "no such column", "source": "writer", "text": "Student,Minutes\n1,12\n", "column": "Time", "numbers": null, "problem": {"reason": "columnNotFound", "value": "Time"}},
+        {"name": "an empty file", "source": "writer", "text": "", "column": "Minutes", "numbers": null, "problem": {"reason": "columnNotFound", "value": "Minutes"}},
+        {"name": "a word in the column", "source": "writer", "text": "Student,Minutes\n1,12\n2,absent\n", "column": "Minutes", "numbers": null, "problem": {"reason": "notANumber", "fileRow": 3}},
+        {"name": "a cell left empty in a row that holds others", "source": "page twenty-two", "text": "Student,Minutes\n1,12\n2,15\n3,\n4,15\n", "column": "Minutes", "numbers": ["12", "15", "15"], "problem": null},
+        {"name": "a quotation mark never closed", "source": "writer", "text": "Minutes,How\n12,\"Bus\n15,Walk\n18,Car\n", "column": "Minutes", "numbers": null, "problem": {"reason": "quotationMarkInFile", "fileRow": 2}},
+        {"name": "names and no numbers", "source": "writer", "text": "Student,Minutes\n", "column": "Minutes", "numbers": null, "problem": {"reason": "noData"}}
+      ],
+      "columnCases": [
+        {"name": "the page's scatter plot", "source": "page twenty-two", "body": "type: scatter\nfile: Study Survey.csv\nxColumn: Hours\nyColumn: Mark\nxLabel: Hours of study\nyLabel: Mark", "text": "Student,Hours,Mark\n1,1,52\n2,2,58\n3,3,59\n", "table": {"header": ["Hours of study", "Mark"], "rows": [["1", "52"], ["2", "58"], ["3", "59"]]}, "problem": null},
+        {"name": "a student with either number missing", "source": "page twenty-two", "body": "type: scatter\nfile: Study Survey.csv\nxColumn: Hours\nyColumn: Mark\nxLabel: Hours of study\nyLabel: Mark", "text": "Student,Hours,Mark\n1,1,52\n2,,58\n3,3,\n4,5,68\n", "table": {"header": ["Hours of study", "Mark"], "rows": [["1", "52"], ["5", "68"]]}, "problem": null},
+        {"name": "the page's box plots", "source": "page twenty-two", "body": "type: boxplot\nfile: Commute Survey.csv\ncolumn: Minutes\ngroupColumn: How\nxLabel: Minutes", "text": "Student,Minutes,How\n1,12,Bus\n2,4,Walking\n3,15,Bus\n4,15,Bus\n", "table": {"header": [null, "Minutes"], "rows": [["Bus", "12, 15, 15"], ["Walking", "4"]]}, "problem": null},
+        {"name": "the page's bar chart, which counts the words", "source": "page twenty-two", "body": "type: bar\nfile: Commute Survey.csv\ncolumn: How\nyLabel: Students", "text": "Student,Minutes,How\n1,12,Bus\n2,4,Walking\n3,15,Bus\n4,15,Bus\n", "table": {"header": [null], "rows": [["Bus, Walking, Bus, Bus"]]}, "drawn": {"names": null, "stacked": false, "groups": [{"name": "Bus", "heights": [3]}, {"name": "Walking", "heights": [1]}]}, "problem": null},
+        {"name": "a student who did not say how", "source": "page twenty-two", "body": "type: bar\nfile: Commute Survey.csv\ncolumn: How\nyLabel: Students", "text": "Student,Minutes,How\n1,12,Bus\n2,15,\n3,4,Walking\n", "table": {"header": [null], "rows": [["Bus, Walking"]]}, "drawn": {"groups": [{"name": "Bus", "heights": [1]}, {"name": "Walking", "heights": [1]}]}, "problem": null},
+        {"name": "two groups from a file, side by side", "source": "page twenty-five", "body": "type: bar\ntitle: Getting to school\nyLabel: Percent\nfile: Commute Survey.csv\ncolumn: How\ngroupColumn: Grade", "text": "Student,Grade,How\n1,Grade 9,Bus\n2,Grade 12,Car\n3,Grade 9,Walk\n4,Grade 12,Bus\n", "table": {"header": [null, null], "rows": [["Grade 9", "Bus, Walk"], ["Grade 12", "Car, Bus"]]}, "drawn": {"names": ["Bus", "Walk", "Car"], "stacked": false, "groups": [{"name": "Grade 9", "heights": [1, 1, 0]}, {"name": "Grade 12", "heights": [1, 0, 1]}]}, "problem": null},
+        {"name": "two groups from a file, stacked", "source": "page twenty-five", "body": "type: bar\ntitle: Getting to school\nyLabel: Percent\nfile: Commute Survey.csv\ncolumn: How\ngroupColumn: Grade\nstacked: yes", "text": "Student,Grade,How\n1,Grade 9,Bus\n2,Grade 12,Car\n3,Grade 9,Walk\n4,Grade 12,Bus\n", "table": {"header": [null, null], "rows": [["Grade 9", "Bus, Walk"], ["Grade 12", "Car, Bus"]]}, "drawn": {"names": ["Bus", "Walk", "Car"], "stacked": true, "groups": [{"name": "Grade 9", "heights": [50, 50, 0]}, {"name": "Grade 12", "heights": [50, 0, 50]}]}, "problem": null},
+        {"name": "seven different answers, in two groups", "source": "page twenty-five", "body": "type: bar\nfile: Commute Survey.csv\ncolumn: How\ngroupColumn: Grade", "text": "Grade,How\n9,Bus\n9,Walk\n9,Car\n9,Bike\n12,Train\n12,Skateboard\n12,Taxi\n12,Bus\n", "problem": {"reason": "tooManyBars", "line": 3, "value": "7"}, "namesColumn": "How"},
+        {"name": "stacked, and no column for the groups", "source": "page twenty-five", "body": "type: bar\ntitle: Getting to school\nyLabel: Percent\nfile: Commute Survey.csv\ncolumn: How\nstacked: yes", "text": "Student,Grade,How\n1,Grade 9,Bus\n2,Grade 12,Car\n3,Grade 9,Walk\n4,Grade 12,Bus\n", "problem": {"reason": "stackedNeedsGroups", "line": 6}},
+        {"name": "a word in a column of points", "source": "page twenty-two", "body": "type: scatter\nfile: Study Survey.csv\nxColumn: Hours\nyColumn: Mark\nxLabel: Hours of study\nyLabel: Mark", "text": "Student,Hours,Mark\n1,1,52\n2,2,absent\n", "problem": {"reason": "notANumber", "line": 4, "fileRow": 3}},
+        {"name": "a word in the column: the line is the column's", "source": "page twenty-two", "body": "type: histogram\nfile: Commute Survey.csv\ncolumn: Minutes", "text": "Student,Minutes\n1,12\n2,absent\n", "problem": {"reason": "notANumber", "line": 3, "fileRow": 3}},
+        {"name": "the column of groups is empty: the line and the column are its own", "source": "director", "body": "type: boxplot\nfile: Commute Survey.csv\ncolumn: Minutes\ngroupColumn: How", "text": "Student,Minutes,How\n1,12,\n2,4,\n", "problem": {"reason": "noData", "line": 4}, "namesColumn": "How"},
+        {"name": "a spreadsheet that was not saved as CSV", "source": "page twenty-two", "body": "type: histogram\nfile: Commute Survey.xlsx\ncolumn: Minutes", "base64": "UEsDBBQABgAIAAAAIQA=", "problem": {"reason": "notCsvFile", "line": 2, "value": "Commute Survey.xlsx"}}
+      ],
+      "whereCases": [
+        {"name": "beside the page", "files": ["Unit 1/Commute Survey.csv", "Media/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "Commute Survey.csv", "found": "Unit 1/Commute Survey.csv", "problem": null},
+        {"name": "from the top of the course folder", "files": ["Data/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "Data/Commute Survey.csv", "found": "Data/Commute Survey.csv", "problem": null},
+        {"name": "in Media by its name alone", "files": ["Media/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "Commute Survey.csv", "found": "Media/Commute Survey.csv", "problem": null},
+        {"name": "capitals that differ", "files": ["Unit 1/commute survey.CSV"], "page": "Unit 1/Lesson.md", "value": "Commute Survey.csv", "found": "Unit 1/commute survey.CSV", "problem": null},
+        {"name": "in the private folder, which never reaches the website", "files": ["private/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "private/Commute Survey.csv", "found": "private/Commute Survey.csv", "problem": null},
+        {"name": "not there", "files": ["Unit 2/Commute Survey.csv"], "page": "Unit 1/Lesson.md", "value": "Commute Survey.csv", "found": null, "problem": {"reason": "fileNotFound", "value": "Commute Survey.csv"}}
+      ]
+    },
+    "dataLine": {
+      "rule": "Under every plot that has data, one line that opens and closes: the word `word`, closed when the page opens. It opens to a table of the numbers AS TYPED (or as in the file's column), in that order: never the median, the quartiles, the counts or the equation of the line, because those may be the question. `data: hide` in the block leaves the line out; that is the only setting for it, and it is in the block, not in Course Settings. `cases` gives the table: `header` is the labels the teacher gave and null where there is none (a table with no label at all has no header row), and a list of numbers is one cell. A residual plot is the exception: its second column holds the numbers typed, which are NOT residuals, so the plot's yLabel must never stand over it; nothing does (residualHeading). From a file it shows what was used: a bar chart's words as they stand in the column, not their counts, on a line for each group when there are groups. A normal curve has no data and so no Data line.",
+      "source": "page",
+      "writersPart": "Every table but the histogram's and the residual plot's, the two the pages drew.",
+      "word": "Data",
+      "openAtFirst": false,
+      "onPaper": {
+        "rule": "On paper only the plot prints: not the word, and not the numbers, whether the line was open or closed on the screen. The same for ⌘P (Ctrl+P) and for every way a handout prints. So an open line can never be why a page is refused (printablePages.completeness).",
+        "source": "page twenty-two",
+        "writersPart": "The open line. The page speaks of the closed one: “only the plot prints, without the word Data and without the numbers.”",
+        "cases": [
+          {"name": "closed", "open": false, "wordPrints": false, "numbersPrint": false, "pageIsPrinted": true},
+          {"name": "open, 60 points", "open": true, "wordPrints": false, "numbersPrint": false, "pageIsPrinted": true}
+        ]
+      },
+      "residualHeading": {
+        "rule": "No heading: the column holds the numbers typed.",
+        "words": null,
+        "source": "page twenty-two"
+      },
+      "cases": [
+        {"name": "the page's histogram", "source": "page", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "table": {"header": ["Minutes"], "rows": [["12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52"]]}},
+        {"name": "hidden", "source": "page", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\ndata: hide\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "table": null},
+        {"name": "two groups", "source": "writer", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\n---\nBus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\nWalking: 4, 6, 7, 9, 10, 12, 12, 15, 18", "table": {"header": [null, "Minutes"], "rows": [["Bus", "12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52"], ["Walking", "4, 6, 7, 9, 10, 12, 12, 15, 18"]]}},
+        {"name": "points", "source": "writer", "body": "type: scatter\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "table": {"header": ["Hours of study", "Mark"], "rows": [["1", "52"], ["2", "58"], ["3", "59"], ["5", "68"], ["7", "70"], ["9", "83"]]}},
+        {"name": "a residual plot: the points typed, and never “Residual” over them", "source": "page twenty-two", "body": "type: residuals\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Residual\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "table": {"header": ["Hours of study", null], "rows": [["1", "52"], ["2", "58"], ["3", "59"], ["5", "68"], ["7", "70"], ["9", "83"]]}},
+        {"name": "no labels, not in order, as typed", "source": "writer", "body": "type: dotplot\n---\n3, 1.50, 2", "table": {"header": [null], "rows": [["3, 1.50, 2"]]}},
+        {"name": "a bar chart", "source": "writer", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nBus: 11\nWalk: 9", "table": {"header": [null, "Students"], "rows": [["Bus", "11"], ["Walk", "9"]]}},
+        {"name": "two groups of bars, stacked: the counts typed, never the percents", "source": "writer", "body": "type: bar\ntitle: Getting to school\nyLabel: Percent\nbars: Bus, Walk, Car\nstacked: yes\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "table": {"header": [null, "Bus", "Walk", "Car"], "rows": [["Grade 9", "11", "9", "5"], ["Grade 12", "6", "4", "10"]]}},
+        {"name": "probabilities as typed", "source": "writer", "body": "type: probability\nxLabel: Heads\nyLabel: Probability\n---\n0: 1/2\n1: 0.5", "table": {"header": ["Heads", "Probability"], "rows": [["0", "1/2"], ["1", "0.5"]]}}
+      ]
+    },
+    "description": {
+      "rule": "The picture itself is hidden from a screen reader, and the figure's caption is read in its place, as for a diagram. It is the teacher's `alt` line when there is one, as typed. Without one it gives the kind, the labels, how many values, and the lowest and the highest, and NEVER the median, the quartiles, the outliers, the heights of bars or the equation of the line. Vega-Lite's own spoken descriptions give them, so they are switched off. The Data line is ordinary page text and is read as such.",
+      "shape": "The kind, then a colon and the title when there is one; then each of `parts` whose label or numbers there are; each with a full stop, unless it already ends in a full stop, a question mark or an exclamation mark. Numbers as typed.",
+      "source": "page twenty-two",
+      "writersPart": "What is left out when a label is not given: that part. A box with no name: its part without the name.",
+      "kinds": {
+        "histogram": "Histogram",
+        "polygon": "Frequency polygon",
+        "boxplot": "Box plots",
+        "scatter": "Scatter plot",
+        "residuals": "Residual plot",
+        "dotplot": "Dot plot",
+        "stemleaf": "Stem-and-leaf plot",
+        "normal": "Normal curve",
+        "bar": "Bar chart",
+        "probability": "Probability histogram"
+      },
+      "parts": {
+        "histogram, polygon, dotplot, stemleaf": ["{xLabel}", "{count} values, from {lowest} to {highest}"],
+        "boxplot": ["{xLabel}", "{name}: {count} values, from {lowest} to {highest}", "{count} values, from {lowest} to {highest}"],
+        "scatter": ["{xLabel}, from {lowest} to {highest}", "{yLabel}, from {lowest} to {highest}", "{count} points, with a line of best fit", "{count} points"],
+        "residuals": ["{xLabel}, from {lowest} to {highest}", "{yLabel}", "{count} points"],
+        "normal": ["{xLabel}", "Shaded from {from} to {to}", "Shaded below {number}", "Shaded above {number}"],
+        "bar": ["{yLabel}", "{count} bars: {names}", "{count} groups: {names}", "{count} bars in each: {bars}", "{count} parts in each: {bars}"],
+        "probability": ["{xLabel}, from {lowest} to {highest}", "{yLabel}"]
+      },
+      "whenThereIsOne": {
+        "rule": "With a count of 1, the first words are the second: “1 value, 15” and “1 bar”.",
+        "words": [["{count} values, from {lowest} to {highest}", "{count} value, {lowest}"], ["{count} bars", "{count} bar"], ["{count} parts", "{count} part"], ["{count} groups", "{count} group"], ["{count} boxes", "{count} box"], ["{count} points", "{count} point"]],
+        "source": "page twenty-five",
+        "writersPart": "A part, a group, a box and a point."
+      },
+      "whenHidden": {
+        "rule": "With `data: hide`, only what is written along the two axes: each label, from the first number on its axis to the last, and the names written along an axis: the bars, the groups of bars or the boxes. The key above a plot is not on an axis.",
+        "parts": {"withNumbers": "{label}, from {first} to {last}", "withNoNumbers": "{label}", "bars": "{count} bars: {names}", "groups": "{count} groups: {names}", "boxes": "{count} boxes: {names}"},
+        "source": "page twenty-two",
+        "writersPart": "A label beside no numbers is said alone."
+      },
+      "cases": [
+        {"name": "histogram", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Histogram: Getting to school. Minutes. 11 values, from 12 to 52."},
+        {"name": "frequency polygon", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\npolygon: yes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Frequency polygon: Getting to school. Minutes. 11 values, from 12 to 52."},
+        {"name": "box plots", "source": "page twenty-two", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\n---\nBus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\nWalking: 4, 6, 7, 9, 10, 12, 12, 15, 18", "says": "Box plots: Getting to school. Minutes. Bus: 11 values, from 12 to 52. Walking: 9 values, from 4 to 18."},
+        {"name": "one box with no name", "source": "writer", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Box plots: Getting to school. Minutes. 11 values, from 12 to 52."},
+        {"name": "dot plot", "source": "page twenty-two", "body": "type: dotplot\ntitle: Friday’s quiz\nxLabel: Quiz mark out of 10\n---\n5, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9, 9, 10", "says": "Dot plot: Friday’s quiz. Quiz mark out of 10. 13 values, from 5 to 10."},
+        {"name": "stem-and-leaf plot", "source": "page twenty-two", "body": "type: stemleaf\ntitle: Getting to school\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Stem-and-leaf plot: Getting to school. 11 values, from 12 to 52."},
+        {"name": "scatter plot", "source": "page twenty-two", "body": "type: scatter\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Mark\nline: best fit\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "says": "Scatter plot: Study and marks. Hours of study, from 1 to 9. Mark, from 52 to 83. 6 points, with a line of best fit."},
+        {"name": "residual plot", "source": "page twenty-two", "body": "type: residuals\ntitle: Study and marks\nxLabel: Hours of study\nyLabel: Residual\n---\n1, 52\n2, 58\n3, 59\n5, 68\n7, 70\n9, 83", "says": "Residual plot: Study and marks. Hours of study, from 1 to 9. Residual. 6 points."},
+        {"name": "normal curve", "source": "page twenty-two", "body": "type: normal\nxLabel: Height of a seedling (cm)\nmean: 32\nstandard deviation: 10.2\nshade: 24 to 38", "says": "Normal curve. Height of a seedling (cm). Shaded from 24 to 38."},
+        {"name": "bar chart", "source": "page twenty-two", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nBus: 11\nWalk: 9\nCar: 5\nBike: 3", "says": "Bar chart: Getting to school. Students. 4 bars: Bus, Walk, Car, Bike."},
+        {"name": "probability histogram", "source": "page twenty-two", "body": "type: probability\nxLabel: Heads in 4 tosses\nyLabel: Probability\n---\n0: 1/16\n1: 4/16\n2: 6/16\n3: 4/16\n4: 1/16", "says": "Probability histogram. Heads in 4 tosses, from 0 to 4. Probability."},
+        {"name": "the numbers hidden", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\ndata: hide\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Histogram: Getting to school. Minutes, from 10 to 60. Students, from 0 to 6."},
+        {"name": "two groups side by side", "source": "page twenty-five", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "says": "Bar chart: Getting to school. Students. 2 groups: Grade 9, Grade 12. 3 bars in each: Bus, Walk, Car."},
+        {"name": "two groups stacked", "source": "page twenty-five", "body": "type: bar\ntitle: Getting to school\nyLabel: Percent\nbars: Bus, Walk, Car\nstacked: yes\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "says": "Bar chart: Getting to school. Percent. 2 bars: Grade 9, Grade 12. 3 parts in each: Bus, Walk, Car."},
+        {"name": "a bar chart, the numbers hidden", "source": "page twenty-five", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\ndata: hide\n---\nBus: 11\nWalk: 9\nCar: 5", "says": "Bar chart: Getting to school. Students, from 0 to 12. 3 bars: Bus, Walk, Car."},
+        {"name": "two groups, the numbers hidden: only what is along the axis, so not the key", "source": "page twenty-five", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\nbars: Bus, Walk, Car\ndata: hide\n---\nGrade 9: 11, 9, 5\nGrade 12: 6, 4, 10", "says": "Bar chart: Getting to school. Students, from 0 to 12. 2 groups: Grade 9, Grade 12."},
+        {"name": "box plots, the numbers hidden", "source": "page twenty-five", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\ndata: hide\n---\nBus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\nWalking: 4, 6, 7, 9, 10, 12, 12, 15, 18", "says": "Box plots: Getting to school. Minutes, from 0 to 60. 2 boxes: Bus, Walking."},
+        {"name": "a box with one student in it", "source": "page twenty-five", "body": "type: boxplot\ntitle: Getting to school\nxLabel: Minutes\n---\nWalk: 15\nBus: 12, 20", "says": "Box plots: Getting to school. Minutes. Walk: 1 value, 15. Bus: 2 values, from 12 to 20."},
+        {"name": "one bar", "source": "page twenty-five", "body": "type: bar\ntitle: Getting to school\nyLabel: Students\n---\nBus: 11", "says": "Bar chart: Getting to school. Students. 1 bar: Bus."},
+        {"name": "a title that is a question", "source": "director", "body": "type: dotplot\ntitle: How long is the trip?\nxLabel: Minutes\n---\n12, 15, 15, 17, 18", "says": "Dot plot: How long is the trip? Minutes. 5 values, from 12 to 18."},
+        {"name": "a label that ends in a full stop", "source": "director", "body": "type: dotplot\ntitle: Getting to school\nxLabel: Time in min.\n---\n12, 15, 15, 17, 18", "says": "Dot plot: Getting to school. Time in min. 5 values, from 12 to 18."},
+        {"name": "the teacher's own", "source": "page twenty-two", "body": "type: histogram\ntitle: Getting to school\nxLabel: Minutes\nyLabel: Students\ninterval: 10\nalt: Most trips take 10 to 30 minutes. One takes 52.\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52", "says": "Most trips take 10 to 30 minutes. One takes 52."}
+      ]
+    },
+    "look": {
+      "namesUnderTheBars": {
+        "rule": "The names under a bar chart stand level, on more lines between words when they are long. When one word of one name is wider than the place under its bar, measured tightly, ALL the names are set on end, like the label at the side, each ending under the middle of its own bar. No name is ever broken inside a word.",
+        "source": "page twenty-five",
+        "cases": [
+          {"name": "the five school days", "body": "type: bar\n---\nMonday: 14\nTuesday: 9\nWednesday: 12\nThursday: 8\nFriday: 17", "onEnd": true},
+          {"name": "twelve months", "body": "type: bar\n---\nJanuary: 2\nFebruary: 1\nMarch: 3\nApril: 2\nMay: 4\nJune: 2\nJuly: 3\nAugust: 1\nSeptember: 5\nOctober: 2\nNovember: 1\nDecember: 2", "onEnd": true},
+          {"name": "names that fit, measured tightly", "body": "type: bar\n---\nTuesday: 9\nSaturday: 12\nThursday: 8\nFriday: 17\nSunday: 2", "onEnd": false},
+          {"name": "four ways to school", "body": "type: bar\n---\nBus: 11\nWalk: 9\nCar: 5\nBike: 3", "onEnd": false},
+          {"name": "several words that fit on more lines", "body": "type: bar\n---\nGrade 9 in the morning: 11\nGrade 9 after lunch: 9\nGrade 12 all day long: 5", "onEnd": false}
+        ]
+      },
+      "rule": "Lines and lettering take the page's own colours, light and dark, through the site's colour names, so a plot changes with the page and is drawn once. No colour in the drawing may be a fixed black or white: Vega-Lite draws a box plot's lines black unless each part is given a colour. On paper the whole plot is black on white and never split (figureFences.darkMode and printablePages.figures, which key on the figure's wrapper). Drawn about 400 wide and made smaller, never wider than the page.",
+      "source": "facts",
+      "lettering": {
+        "rule": "The numbers on the axes, the labels, the names and the key are `size`, in a plot drawn 400 wide: 11.1 on a phone 375 wide. The title keeps its own larger size.",
+        "size": 13,
+        "source": "page twenty-four",
+        "writersPart": "The title."
+      },
+      "contrast": {
+        "rule": "How far a plot stands out from the page behind it, as a contrast ratio to 1, on a light page and on a dark one. `lettering` is every letter and number: WCAG 2.2, 1.4.3 Contrast (Minimum), “a contrast ratio of at least 4.5:1”. `drawing` is every bar, box, median, whisker, point and dot, by its fill or its outline: WCAG 2.2, 1.4.11 Non-text Contrast, “at least 3:1 against adjacent color(s)”, for “parts of graphics required to understand the content”. Measured in a browser (browser-checks/plots_draw.mjs, and the statplot row of rendered_features.mjs). The grid and the axis lines are measured there and not judged.",
+        "source": "WCAG",
+        "section": "1.4.3 and 1.4.11",
+        "lettering": 4.5,
+        "drawing": 3
+      }
+    },
+    "placing": {
+      "rule": "`<figure class=\"pl-figure pl-statplot\">` holding the SVG, then the Data line, then the caption. NOT `pl-plot`: that class is the box a ```functionplot graph is drawn in (figures.scss, figures.inline.ts), whose styles and script would take hold of it. The engine's name in the cache and the manifest is `statplot` for the same reason; the teacher's word is `plot`. Everything figureFences says about callouts, lists, quizzes, several on a page, the cache and its clock holds for a plot. When the build could not prepare plots at all, the block stays plain text. The Data line is a <details>, its word the <summary>; in its table a label the teacher gave is a <th scope=\"col\">, a group's name a <th scope=\"row\">, and the plot's title its <caption>, hidden on screen. The figure's caption is its `description`, always. The site is handed the plots by page and then by block, because the same block on two pages can name two CSV files. Search reads the caption, as for a diagram, and never the lettering, the Data line or the block.",
+      "source": "existing"
+    },
+    "drawing": {
+      "rule": "Python (scripts/plots.py) reads the block, does ALL the arithmetic and writes a Vega-Lite description of finished numbers: bars with their edges and heights, boxes with their five numbers, a line with its two ends. Vega-Lite's own counting, box plot and regression are not used. The figure helper (support/figures/plantoir-figures.mjs) turns it into an SVG in Node with the two minified files alone, no browser and no canvas package. Its loader refuses every address, so nothing can be fetched. The two files are carried by Plantoir and pinned; none of them ever goes into a site.",
+      "source": "writer",
+      "engine": {"vega": "6.4.4", "vega-lite": "6.5.0"},
+      "engineWhy": "The versions the page's plots were drawn with. Their pins go in toolchain.json -> pins with the change to the Dockerfile and Windows' fetch-runtime.ps1, which the toolchain tests read together. Vega-Lite 6.5.0 asks for Vega 6.4 or later and Node 22 or later. BSD-3-Clause.",
+      "measured": "2026-12-25, Node 22.6, a bare script context holding only the two files (528,249 and 257,954 bytes): a histogram and two box plots drawn from finished numbers, with no fixed black in them; a description naming an outside address was handed to our loader, which refused it, and nothing was fetched."
+    },
+    "owed": [],
+    "ruledNotBuilt": []
   },
   "keptDownloads": {
     "rule": "#674 (v2.0.0), for every kind of file a class site carries that is too large or not Plantoir's to put in the website builder, downloaded on the teacher's computer the first time a page students can see uses one, and KEPT (Russell's rulings of 2026-11-13 on #674, and on #679 for the sounds a tune names). One rule for every kind (scripts/kept_downloads.py), so #679's sounds use the same folder, the same record, the same checks and the same stop, adding only a kind of its own here. A build that needs a file it has not kept and cannot download STOPS before the site is made (stop), and says so in a sentence the apps lift (app-rules.json -> failureExplanations): a site that says it built and is missing what a page promises is the fault this prevents.",
@@ -37416,7 +38327,7 @@
         "fonts.googleapis.com",
         "fonts.gstatic.com"
       ],
-      "allowedRule": "They send Cross-Origin-Resource-Policy: cross-origin (curl, 2026-10-17) and load under require-corp (measured in both browsers): Quartz's own Google Fonts stylesheet and faces, and cdnjs (Mermaid, twemoji).",
+      "allowedRule": "They send Cross-Origin-Resource-Policy: cross-origin (curl, 2026-10-17) and load under require-corp (measured in both browsers): Quartz's own Google Fonts stylesheet and faces, and cdnjs, for a picture or a script a teacher's page names there (twemoji). No page of Plantoir's own asks cdnjs for anything since #566; the host stays so that such a page keeps running live.",
       "markers": {
         "begin": "# Plantoir: lets runnable code ask for input while it runs. Rewritten on every publish; edit the lines outside this block, not these.",
         "end": "# Plantoir: end of the runnable-code block."
@@ -44877,7 +45788,7 @@
       {"kind": "pageSettingsUnreadable", "label": "Page settings", "scope": "page", "from": "build", "facts": "unreadable_pages", "identity": ["page"], "page": "page", "item": "pages"},
       {"kind": "linksIntoHiddenPages", "label": "Link to a hidden page", "scope": "page", "from": "build", "facts": "links_into_hidden_pages", "identity": ["from", "to"], "page": "from", "item": "links"},
       {"kind": "printPdfNotFound", "label": "Handout", "scope": "page", "from": "build", "facts": "print_pdf_problems", "identity": ["page", "file"], "page": "page", "item": "pages"},
-      {"kind": "figuresCouldNotBeDrawn", "label": "Diagram or graph", "scope": "page", "from": "build", "facts": "figure_problems", "identity": ["page", "engine", "key"], "page": "page", "item": "figures"},
+      {"kind": "figuresCouldNotBeDrawn", "label": "Diagram, graph or plot", "scope": "page", "from": "build", "facts": "figure_problems", "identity": ["page", "engine", "key"], "page": "page", "item": "figures"},
       {"kind": "swiftCouldNotBePrepared", "label": "Swift program", "scope": "page", "from": "build", "facts": "swift_problems", "identity": ["page", "key"], "page": "page", "item": "blocks"},
       {"kind": "quizzesNotReady", "label": "Self-check question", "scope": "page", "from": "build", "facts": "quiz_problems", "identity": ["page", "n"], "page": "page", "item": "quizzes"},
       {"kind": "runnableCodeShownAsPlainCode", "label": "Runnable code", "scope": "page", "from": "site", "facts": "site_disagreements", "identity": ["page", "language", "key"], "page": "page", "item": "blocks"},

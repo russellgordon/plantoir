@@ -67,14 +67,10 @@ def remove_files(paths: list[Path]) -> int:
     return removed
 
 
-def mermaid_policy(site: Path) -> str:
-    headers = site / "_headers"
-    text = headers.read_text(encoding="utf-8")
-    changed = re.sub(r"(Content-Security-Policy: script-src 'self'[^\n]*?) https://cdnjs\.cloudflare\.com", r"\1", text)
-    if changed == text:
-        raise SystemExit("sabotage: the site's _headers names no cdnjs in its policy line")
-    headers.write_text(changed, encoding="utf-8")
-    return "cdnjs taken out of the policy line"
+def mermaid_engine(site: Path) -> str:
+    if remove_files([site / "static" / "mermaid"]) == 0:
+        raise SystemExit("sabotage: the site carries no static/mermaid/")
+    return "static/mermaid/ removed"
 
 
 def katex_faces(site: Path) -> str:
@@ -418,12 +414,11 @@ def embeds_refused(site: Path) -> str:
 
 
 def own_host_off_its_pin(site: Path) -> str:
-    # A host the list names, asked from a page and for a path it is not
-    # pinned to (597b review finding 2): cdnjs for another library, from the
-    # Quiz page.
+    # A host the list names, asked for a path it is not pinned to (597b review
+    # finding 2): Google's font files' host for something else.
     add_script(site, "Quiz", "off-pin.js",
-               "fetch('https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js', { mode: 'no-cors' }).catch(() => {})\n")
-    return "cdnjs asked for another library from the Quiz page"
+               "fetch('https://fonts.gstatic.com/other/file.js', { mode: 'no-cors' }).catch(() => {})\n")
+    return "fonts.gstatic.com asked for another file from the Quiz page"
 
 
 def embeds_unknown_video(site: Path) -> str:
@@ -500,6 +495,90 @@ def graph_invisible(site: Path) -> str:
     return "the graph's curves stroked with nothing"
 
 
+def statplot_colours(site: Path) -> str:
+    add_style(site, "Graphs", ".pl-figure.pl-statplot { --secondary: var(--light) !important; }")
+    return "the plot's bars painted in the page's own background"
+
+
+def statplot_data_line(site: Path) -> str:
+    add_script(site, "Graphs", "statplot-data-line.js",
+               "document.addEventListener('click', (event) => { if (event.target.closest('.pl-statplot-data')) event.preventDefault() }, true)\n")
+    return "a press on the plot's Data line does nothing"
+
+
+def statplot_curve(site: Path) -> str:
+    add_style(site, "Plots", ".pl-statplot .curve_marks path { stroke: none !important; }")
+    return "the normal curve stroked with nothing"
+
+
+def statplot_slanted_lines(site: Path) -> str:
+    add_style(site, "Plots", ".pl-statplot .barsLines_marks { display: none !important; }")
+    return "the slanted lines taken off the second bar of each group"
+
+
+def statplot_level_lines(site: Path) -> str:
+    add_style(site, "Plots", ".pl-statplot .barsLevelLines_marks { display: none !important; }")
+    return "the level lines taken off the fifth bar of each group"
+
+
+def statplot_names_level(site: Path) -> str:
+    add_style(site, "Plots", ".pl-statplot .names_marks text { rotate: 90deg; }")
+    return "the names under the bars turned a quarter round"
+
+
+def statplot_pale_bars(site: Path) -> str:
+    add_style(site, "Plots", ".pl-statplot :is(.barsPale_marks, .keyPale_marks) path { fill: var(--secondary) !important; }")
+    return "the pale bar of each group filled as the solid one is"
+
+
+def statplot_data_on_paper(site: Path) -> str:
+    add_style(site, "Plots", "@media print { .pl-figure.pl-statplot > .pl-statplot-data { display: block !important; } }")
+    return "the Data line shown on paper"
+
+
+def statplot_caption_on_paper(site: Path) -> str:
+    add_style(site, "Plots", "@media print { .pl-figure.pl-statplot > .pl-sr-only { display: block !important; } }")
+    return "a plot's description shown on paper"
+
+
+def statplot_colour_on_paper(site: Path) -> str:
+    add_style(site, "Plots", "@media print { .pl-figure.pl-statplot { --secondary: #284b63 !important; } }")
+    return "a plot printed in a colour"
+
+
+# What is typed in the Plots page's one block with a mistake (fixtures/rendered/Plots.md).
+MISTAKE = "12, plantoirfifteen, 17"
+
+
+def in_the_failed_plot(site: Path, pattern: str, replacement: str) -> None:
+    path = page_file(site, "Plots")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(pattern, replacement, text, flags=re.DOTALL)
+    if count != 1:
+        raise SystemExit(f"sabotage: {count} plots that could not be drawn on the Plots page, not 1")
+    path.write_text(changed, encoding="utf-8")
+
+
+def statplot_mistake_typed(site: Path) -> str:
+    in_the_failed_plot(site, r'(<figure class="[^"]*pl-figure-failed"[^>]*>.*?)(</figure>)',
+                       rf"\1<pre><code>{MISTAKE}</code></pre>\2")
+    return "the block with a mistake shown as typed under its sentence"
+
+
+def statplot_mistake_silent(site: Path) -> str:
+    in_the_failed_plot(site, r'<figure class="[^"]*pl-figure-failed"[^>]*>.*?</figure>', "")
+    return "the sentence in place of the block with a mistake taken out"
+
+
+def statplot_mistake_in_search(site: Path) -> str:
+    path = site / "static" / "contentIndex.json"
+    text = path.read_text(encoding="utf-8")
+    if text.count("plantoir-after-mistake") == 0:
+        raise SystemExit("sabotage: the Plots page is not in the search file")
+    path.write_text(text.replace("plantoir-after-mistake", f"{MISTAKE} plantoir-after-mistake"), encoding="utf-8")
+    return "the block with a mistake put in the search file"
+
+
 def phet_tracking(site: Path) -> str:
     # The card's data-phet holds the frame's address as JSON in an
     # attribute (&quot; for its quotes); the fixed settings are taken out of
@@ -547,7 +626,7 @@ def cold_visit(site: Path) -> str:
 
 
 DOERS = {
-    "mermaid policy": mermaid_policy,
+    "mermaid engine": mermaid_engine,
     "katex faces": katex_faces,
     "tikz size": tikz_size,
     "graph engine": graph_engine,
@@ -587,6 +666,19 @@ DOERS = {
     "tikz empty": tikz_empty,
     "handout answers open": handout_answers_open,
     "graph invisible": graph_invisible,
+    "statplot colours": statplot_colours,
+    "statplot data line": statplot_data_line,
+    "statplot curve": statplot_curve,
+    "statplot slanted lines": statplot_slanted_lines,
+    "statplot level lines": statplot_level_lines,
+    "statplot names level": statplot_names_level,
+    "statplot pale bars": statplot_pale_bars,
+    "statplot data on paper": statplot_data_on_paper,
+    "statplot caption on paper": statplot_caption_on_paper,
+    "statplot colour on paper": statplot_colour_on_paper,
+    "statplot mistake typed": statplot_mistake_typed,
+    "statplot mistake in search": statplot_mistake_in_search,
+    "statplot mistake silent": statplot_mistake_silent,
     "phet tracking": phet_tracking,
     "phet isolation": phet_isolation,
     "phet cropped": phet_cropped,

@@ -227,6 +227,30 @@ HOURS_TOLERANCE = 6
 MINIMUM_REVIEW_CLASSES = 3
 
 
+CONNECTION_RULE = (
+    "a Curriculum connection opens with the line `## Curriculum connection` "
+    "straight after its start marker, or a new course cannot fold it into a box")
+_CONNECTION_LINE = re.compile(r"^[ >]*(?:#{1,6}|\[![^\]]+\][+-]?) +curriculum[ -]connections?\b.*$",
+                              re.IGNORECASE | re.MULTILINE)
+
+
+def connection_the_install_cannot_fold(text: str) -> bool:
+    """
+    Whether a shipped page holds a Curriculum connection in any shape but the
+    one the installer turns (#1070). Shipped pages are kept listed in full and
+    setup_course.fold_curriculum_connections folds them for a new course, so
+    another heading, words before it, or no markers would leave that page
+    unlike the rest of the course; one already in a box would never be listed.
+    """
+    lines = text.split("\n")
+    for match in _CONNECTION_LINE.finditer(text):
+        index = text.count("\n", 0, match.start())
+        if match.group(0) != "## Curriculum connection" or index == 0 \
+                or lines[index - 1].strip() != "%%curriculum-start%%":
+            return True
+    return False
+
+
 def curriculum_links_outside_folder(text, curriculum_root, curriculum_folder, link_pattern):
     """
     Every link or embed on a curriculum page whose target is not a page in
@@ -517,6 +541,9 @@ def lint(course_code: str) -> int:
                     f"{rel}: class pages carry no curriculum connection — "
                     f"move those codes to the pages its agenda links to"
                 )
+
+        if connection_the_install_cannot_fold(text):
+            problems.append(f"{rel}: {CONNECTION_RULE}")
 
         if text.count("%%curriculum-start%%") != text.count("%%curriculum-end%%"):
             problems.append(f"{rel}: unbalanced curriculum markers")

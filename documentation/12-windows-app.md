@@ -11319,6 +11319,8 @@ phase that mirrors the Dockerfile's `/opt/vendor` into `runtime\vendor`:
 | `pagedjs\` | Paged.js 0.4.3's `paged.min.js` + `LICENSE.md` (#454) | the tarball's SHA-256, then the file's (`fileSha256`) and its 502,617 bytes |
 | `pagedjs\fonts\` | Latin Modern's six OTFs + `LICENSE-Latin-Modern.txt` (#499) | the `.deb`'s SHA-256, then each font against `latinModern.files` |
 | `function-plot\` | function-plot 1.25.4's `function-plot.js` + `LICENSE` | the tarball's SHA-256, then the file's and its 202,953 bytes |
+| `mermaid\` | Mermaid 11.4.0's `mermaid.min.js` + `LICENSE` (#566, 2026-12-25; a runtime without it stops the app's build until `fetch-runtime.ps1` is run again) | the tarball's SHA-256, then the file's and its 2,571,838 bytes |
+| `vega\` | Vega 6.4.4's `vega.min.js`, Vega-Lite 6.5.0's `vega-lite.min.js`, `LICENSE-vega`, `LICENSE-vega-lite` and `NOTICES-vega.txt` (#1093, 2026-12-25; run at build time only, never in a site; a runtime without them stops the app's build until `fetch-runtime.ps1` is run again) | each tarball's SHA-256, then each file's and its bytes (528,249 and 257,954), then one small plot drawn with the runtime's own node |
 | `pyodide\` | Pyodide 314.0.7's five runtime files + `README.txt` naming MPL-2.0 (#455, #568) | the tarball's SHA-256 and its 6,757,104 bytes, then each file against `pyodide.files` — "Runnable code (#455)" below |
 | `tikz-engine\` | node-tikzjax 1.0.5 from `support\figures\package-lock.json` (`npm ci --omit=dev`) | `npm ls node-tikzjax@1.0.5`, then the three `tex\*.gz` against `nodeTikzjax.files` |
 
@@ -13283,6 +13285,21 @@ need quoting (`'Tis the Season`). A teacher on Windows can never meet the
 colon case for a folder; a course NAME with a colon is the case that matters
 here, and it is a title, not a path.
 
+**A connection that is kept is in the course's own form (#1070).**
+`CourseConfiguration.CurriculumConnections` reads `curriculum_connections`
+(absent, or a value this app does not know, is listed in full). Course
+Settings' write asks it of the settings that same step writes
+(`CourseConfiguration.MakeOneChange`), and
+`CurriculumConnectionForms.AppliedToAShippedPage` folds each marked connection
+into a box before `RemovingCurriculumMarkers` takes the markers off, in setup's
+order. It is for text Plantoir ships, which has markers to say where a
+connection ends; a teacher's own page has none, so this is not the Course
+Settings rewrite. `RemovingCurriculumMarkers` puts an empty line where a marker
+was all that kept a box apart from the words beside it. Tests:
+`CurriculumConnectionFormTests` (`mapCases`, `turnCases`, `installCases`, the
+setting, and both kinds of folder through the real write) and
+`FolderScaffoldContractTests.EveryFolderAddedLaterInAFoldedCourseCase`.
+
 **Testing.** `FolderScaffoldContractTests` (all 7 `foldersAddedLater.cases`
 as bytes, the 15 `titleQuoting.cases`, the 6 `frontPages` cases twice each
 through the real `SectionAdder.AddSection`, every skeleton template against
@@ -13431,7 +13448,8 @@ and once in the search index. The build's `quartz.config.ts` says
 It printed **`OK: 2 of 2 diagrams drawn, 0 requests blocked by the policy,
 under the policy _headers carries`** (3.8 s).
 
-The site does not carry its own Mermaid. The only Mermaid address in the
+(Since #566, 2026-12-25, the site carries its own Mermaid; what follows is how
+it was.) The site did not carry its own Mermaid. The only Mermaid address in the
 built files is Quartz v4.5.0's
 `https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs`,
 and the policy's `script-src` now names `https://cdnjs.cloudflare.com`. That

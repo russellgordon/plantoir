@@ -1698,6 +1698,7 @@ struct CourseSettingsView: View {
             scope: scope,
             sectionNumbers: sectionNumbers,
             curriculumPageNames: FolderScaffold.curriculumPageNames(for: course),
+            connections: course.configuration.curriculumConnections,
             created: created,
             template: FolderScaffold.bundledTemplate()
         )

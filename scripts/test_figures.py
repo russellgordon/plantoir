@@ -114,6 +114,10 @@ STAND_IN = textwrap.dedent('''
             send({"id": message["id"], "ok": False, "reason": "drawingStopped", "texLine": None,
                   "name": None, "said": "something was not ready"})
             continue
+        if message["engine"] == "statplot":
+            send({"id": message["id"], "ok": True,
+                  "svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>'})
+            continue
         if message["engine"] == "tikz":
             if "FAIL" in body:
                 send({"id": message["id"], "ok": False, "reason": "undefinedCommand",
@@ -696,7 +700,7 @@ class WordsTests(unittest.TestCase):
         facts = {"media_target_exists": True, "section_index_exists": True, "figure_problems": problems}
         found = [item for item in site_health.findings(facts, "MPM2D", 1) if item.name == "figuresCouldNotBeDrawn"]
         self.assertEqual(len(found), 1)
-        self.assertEqual(found[0].sentence, "2 diagrams and graphs in MPM2D Section 1 could not be drawn.")
+        self.assertEqual(found[0].sentence, "2 diagrams, graphs and plots in MPM2D Section 1 could not be drawn.")
         self.assertIn("“Units/Similar Triangles”, diagram 2, line 14: \\foo isn't a command LaTeX knows here",
                       found[0].detail)
         self.assertIn("“Logs”, graph 1, line 3 of the graph: it took longer than 20 seconds", found[0].detail)
@@ -707,7 +711,7 @@ class WordsTests(unittest.TestCase):
                  "figure_problems": [{"page": "{course} notes", "engine": "tikz", "block": 1, "line": 5,
                                       "reason": "missingDocument"}]}
         found = [item for item in site_health.findings(facts, "MPM2D", 1) if item.name == "figuresCouldNotBeDrawn"]
-        self.assertEqual(found[0].sentence, "A diagram or graph on “{course} notes” in MPM2D Section 1 could not be drawn.")
+        self.assertEqual(found[0].sentence, "A diagram, graph or plot on “{course} notes” in MPM2D Section 1 could not be drawn.")
 
     def test_more_than_ten_are_counted_not_listed(self):
         problems = [{"page": f"P{index}", "engine": "tikz", "block": 1, "line": 1, "reason": "missingDocument"}

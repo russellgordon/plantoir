@@ -376,7 +376,8 @@ public sealed class CourseConfiguration
         if (ReadBytes(path).Outcome == HeldFiles.ReadOutcome.NotThere)
             throw new FileNotFoundException("the course's settings file is not there any more");
 
-        List<int> sections = new CourseConfiguration((JObject)asked.DeepClone(), []).SectionNumbers;
+        var askedSettings = new CourseConfiguration((JObject)asked.DeepClone(), []);
+        List<int> sections = askedSettings.SectionNumbers;
         var toMake = new List<SettingsAutosave.FolderToMake>();
         bool wasAdded = false;   // one already on disk too: the step is Add folder's all the same
         foreach (SettingsAutosave.FolderToMake folder in change.Folders)
@@ -393,7 +394,7 @@ public sealed class CourseConfiguration
         foreach (SettingsAutosave.FolderToMake folder in toMake)
         {
             made.Add((folder, SpecialFolderRenamer.PlanFolders(folder.Name, folder.Scope, course.DirectoryPath, sections,
-                                                               folder.Template, folder.CurriculumPageNames, folder.Created, step)));
+                                                               folder.Template, folder.CurriculumPageNames, askedSettings.CurriculumConnections, folder.Created, step)));
         }
         PlannedSave planned = PlanWrite(path, step, asked, lastSaved);
         var written = SettingsThatDiffer(planned.Before, planned.Values);
@@ -2102,6 +2103,16 @@ public sealed class CourseConfiguration
         if (map.TryGetValue("default", out var fallback)) return PythonTruth(fallback);
         return true;
     }
+
+    /// <summary>
+    /// Which form this course's Curriculum connections take (#1070), so what
+    /// Plantoir writes into the course is in the same form as its pages. Setup
+    /// records it for a new course; absent, or a value this app does not know,
+    /// is listed in full (<c>shared-rules.json</c> →
+    /// <c>curriculumRules.connectionForms.setting</c>).
+    /// </summary>
+    public CurriculumConnectionForm CurriculumConnections =>
+        CurriculumConnectionForms.Named(StringValue("curriculum_connections"));
 
     /// <summary>
     /// Course Settings' switch (#595; <c>myProgress.settings.switch</c>): one

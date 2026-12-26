@@ -817,7 +817,8 @@ internal static class NamedGapLedger
         // ---- specialNames.platformWording.keys
 
         // ---- file-formats.json → courseConfigKeys: none held open. The four
-        // print_* keys landed with #496's batch 5B (Course Settings → Printing).
+        // print_* keys landed with #496's batch 5B (Course Settings → Printing),
+        // and curriculum_connections with #1070's first Windows part.
 
         // ---- toolchain.json → pins: none held open. pagedjs, functionPlot
         // and nodeTikzjax (and latinModern, newly watched) landed in

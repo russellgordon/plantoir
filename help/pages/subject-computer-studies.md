@@ -72,7 +72,7 @@ alt: The page Read the Diff on the class website, with a block of plain text who
 - **What a page can hold.** Each of the three has a page named What This Site Can Do, in its Style folder. It shows what a page can hold, with examples of its own.
 
 {{assistant}}
-- **Curriculum expectations and a map of them.** Each of the three has a Curriculum folder with a page for every expectation. Its lesson pages show the expectations they address, under the heading Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
+- **Curriculum expectations and a map of them.** Each of the three has a Curriculum folder with a page for every expectation. Its lesson pages show the expectations they address, in a part named Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
 {{/assistant}}
 
 ## Folders made for the subject

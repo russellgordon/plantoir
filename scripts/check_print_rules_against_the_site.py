@@ -69,9 +69,15 @@ for (const c of curriculum.headings) {
   const got = rules.isCurriculumHeading(c.heading, curriculum.headingWords)
   if (got !== c.curriculum) failures.push(`curriculumConnection.headings ${JSON.stringify(c.heading)}: ${got} != ${c.curriculum}`)
 }
+for (const c of curriculum.callouts) {
+  const got = rules.leftOffPaper([{ heading: null, level: 0, callout: c.title }], curriculum.headingWords)[0]
+  if (got !== c.curriculum) failures.push(`curriculumConnection.callouts ${JSON.stringify(c.title)}: ${got} != ${c.curriculum}`)
+}
 for (const c of curriculum.sections) {
   const blocks = c.blocks.map((text) => {
     if (text === "the footnotes") return { heading: null, level: 1 }
+    const callout = /^> \[![^\]]+\][+-]? (.*)$/.exec(text)
+    if (callout) return { heading: null, level: 0, callout: callout[1] }
     const heading = /^(#{1,6}) (.*)$/.exec(text)
     return heading ? { heading: heading[2], level: heading[1].length } : { heading: null, level: 0 }
   })
@@ -142,7 +148,7 @@ for (const c of pages.printRequest.cases) {
 }
 const count = pages.answerCallouts.cases.length + pages.labels.cases.length +
   pages.titleCleaning.cases.length + pages.pageLabels.cases.length +
-  curriculum.headings.length + curriculum.sections.length +
+  curriculum.headings.length + curriculum.callouts.length + curriculum.sections.length +
   items.numbering.length + items.partLetters.length + items.columns.length +
   1 + pages.paper.cases.length + pages.footer.cases.length + pages.paperLook.cases.length +
   pages.completeness.cases.length + pages.paperLook.formulas.cases.length + pages.paperLook.tables.cases.length +

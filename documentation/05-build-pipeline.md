@@ -792,7 +792,11 @@ Dockerfile over `/opt/quartz` with a `verify.sh` check against the image, and
   (`_curriculum_blocks_outside_code`) — a fenced example of a curriculum block
   on a page that teaches how to write one used to count as coverage — and a
   marker shown inside a fence neither opens nor closes a block, so a fenced
-  example cannot swallow the real block after it. A match that starts in code
+  example cannot swallow the real block after it. A connection folded into a
+  box (#1070, `curriculumRules.connectionForms`) needed no change to these
+  readers: a `> ` before an embed is not code, and the markers stay outside the
+  box; `scripts/test_folded_curriculum_connection.py` holds whole courses'
+  maps to that. A match that starts in code
   is not simply dropped: the search starts again where that code ENDS, or an
   example `` `[[` `` would swallow the real link after it. Measured over
   `support/` with Quartz's own parser: 1,896 of 39,570 links sit in code, 0 in
@@ -3221,7 +3225,8 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    `<course's builds folder>/.figure-cache/<engine id>/<engine>-<key>.json`
    — shared by sections, outside the teacher's folder, kept when the website
    builder is remade. The **engine id** is SHA-256 over the lockfile, the
-   helper, `figureRules.js` and function-plot.js, so a changed engine empties
+   helper, `figureRules.js`, function-plot.js, and what draws statistical
+   plots (`plot-engine.mjs` and Vega's two files, #1093), so a changed engine empties
    the cache by itself (review S3: a hand-bumped version string missed svgo
    moving under the lockfile). Entries unused for 90 days are pruned;
    `--full-rebuild` clears this engine's. Writes go to a temporary file and
@@ -3247,7 +3252,33 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    failure). `\def\x{\x}\x` loops for ever and says nothing, measured;
    that is the case the clock exists for. A helper that ENDS rather than
    runs out of time is told apart since #718 — see "A diagram that crashes
-   the engine" below.
+   the engine" below. A third job, `statplot` (#1093), is a Vega-Lite
+   description written by `scripts/plot_drawing.py` from the finished numbers
+   of `scripts/plots.py`: the engine works out nothing, and a teacher's words
+   are only ever values of its rows. It is answered with the SVG, or with
+   `engineMissing` (Vega's files are missing or not the pinned ones) or
+   `drawingStopped`. A plot's key is the SHA-256 of the whole description, so
+   a CSV file whose numbers changed is drawn again. `scripts/plot_pages.py`
+   goes through the pages for `prepare`, with ONE guard round each plot: a
+   mistake, something that is not built, or any fault at all costs
+   that plot alone, and the build carries on. A guard cannot stop a sum, so
+   the bars and stems a plot asks for are counted before any is made, and more
+   than `plotFences.limits.most` is the mistake `tooManyParts`. A CSV file in
+   something the teacher left off the website (`excluded_items`) is read from
+   the course folder, since the build has no copy. In place of a plot that
+   is not drawn stands `errors.whatStudentsSee`, alone, and nothing typed in the
+   block is on the site or in its search: its lines hold the numbers. (A graph
+   keeps its lines under its sentence; a plot does not, ruling 236.5.) On paper a
+   plot is its picture alone, its Data line open or closed. What is said of a plot
+   has one home, `scripts/plot_words.py`, which holds no sentence: it takes the
+   contract's (`plotFences.errors` and `description`). The finished sentence
+   rides on the problem to the `plantoir: error:` line and the Problems tab
+   alike, so the two cannot differ. A mistake in a cell of a CSV file names its
+   row and column and never the cell, which may be a student's name: the cell
+   does not leave `plots.py` (ruling 239.1). The description goes to the site in the
+   manifest. A mistake with no sentence yet (`untilThereAreWords`) is said by
+   its reason's name on the line and kept off the tab; no release ships before
+   every one has its own (RELEASING.md, step 1c).
 6. **What is answered.** TikZ: the SVG, or the reason from TeX's console —
    the first `! ` line, and `l.N`, which is the tidied fence's line N − 1
    (node-tikzjax puts a one-line preamble in front; measured), mapped back

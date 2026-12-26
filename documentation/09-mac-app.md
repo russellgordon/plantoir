@@ -4435,6 +4435,19 @@ in one step), so a "Curriculum" folder added to a course with none finds no
 curriculum page either way: none and an empty folder are treated alike, and
 its own template's connection is taken out.
 
+A connection that is kept is written in the course's own form (#1070):
+`CourseConfiguration.curriculumConnections` reads `curriculum_connections`
+(absent, or a value this app does not know, is listed in full), and
+`CurriculumConnectionForm.applied(toShippedPage:)` folds each marked
+connection into a box before `removingCurriculumMarkers` takes the markers
+off, in setup's order. It is for text Plantoir ships, which has markers to say
+where a connection ends; a teacher's own page has none, so this is not the
+Course Settings rewrite. `removingCurriculumMarkers` puts an empty line where
+a marker was all that kept a box apart from the words beside it. Tests:
+`CurriculumConnectionFormTests` (`mapCases`, `turnCases`, `installCases` and
+the setting), `testEveryFolderAddedLaterInAFoldedCourseCase` and
+`FolderScaffoldTests.testThePageToDuplicateIsInTheCoursesForm`.
+
 What was MEASURED before choosing this: there is no shared writer — the
 course creator is `setup_course.py` inside the builder, and each app makes a
 folder added later on its own (mac `createFoldersOnDisk`, Windows
