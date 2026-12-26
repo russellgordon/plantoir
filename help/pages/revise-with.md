@@ -32,15 +32,14 @@ keywords:
 - trust folder
 - sign in
 - Add a section to
+windowsNeedsNoRun: The one Mac run left names the Mac's terminal programs; the step before it already says that a terminal window opens.
 description: Open Claude, Codex or GitHub Copilot on a course from the Revise With menu, and what the course cannot do while that session is open.
 ---
 Revise With opens an outside assistant on a course: Claude, Codex or GitHub Copilot. The assistant starts in a terminal window, already told which course you are working on. You type to it there. Plantoir needs no assistant, and everything in the rest of Help is done without one.
 
 You sign in to the assistant yourself, with your own account, and you can install it yourself. [About the assistants (optional)](page:assistants) says what an outside assistant is.
 
-{{mac}}
 Plantoir can also set the assistant up for you: choose {{menu:reviseWithSetUpAnAssistant}}, and see [Set up an assistant's command-line tool](page:set-up-assistant).
-{{/mac}}
 
 ## Open the assistant on a course
 

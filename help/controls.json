@@ -4658,7 +4658,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.paneTitle"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Other Assistants",
+    "say": "app-rules#outsideAgents.setUp.wording.paneTitle",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsSetUp": {
@@ -4667,7 +4669,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.setUpButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Set Up\u2026",
+    "say": "app-rules#outsideAgents.setUp.wording.setUpButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsDownloadAndSetUp": {
@@ -4676,7 +4680,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.confirmButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Download and Set Up",
+    "say": "app-rules#outsideAgents.setUp.wording.confirmButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsCancel": {
@@ -4685,7 +4691,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.cancelButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Cancel",
+    "say": "app-rules#outsideAgents.setUp.wording.cancelButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsStop": {
@@ -4694,7 +4702,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.stopButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Stop",
+    "say": "app-rules#outsideAgents.setUp.wording.stopButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsTryAgain": {
@@ -4703,7 +4713,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.tryAgainButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Try Again",
+    "say": "app-rules#outsideAgents.setUp.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsShowMeHow": {
@@ -4712,7 +4724,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.showMeHowButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Show Me How",
+    "say": "app-rules#outsideAgents.setUp.wording.showMeHowButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsSignIn": {
@@ -4721,7 +4735,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.signInButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Sign In\u2026",
+    "say": "app-rules#outsideAgents.setUp.wording.signInButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsSignInAgain": {
@@ -4730,7 +4746,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.signInAgainButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Sign In Again\u2026",
+    "say": "app-rules#outsideAgents.setUp.wording.signInAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsCheckAgain": {
@@ -4739,7 +4757,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.checkAgainButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Check Again",
+    "say": "app-rules#outsideAgents.setUp.wording.checkAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsRemove": {
@@ -4748,7 +4768,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.removeButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Remove\u2026",
+    "say": "app-rules#outsideAgents.setUp.wording.removeButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsRemoveConfirm": {
@@ -4757,7 +4779,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.removeConfirmButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Remove",
+    "say": "app-rules#outsideAgents.setUp.wording.removeConfirmButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "rollOverNewAddress": {
