@@ -45,10 +45,18 @@ public class OtherAssistantsSettingsUiTests : IDisposable
                     $"the row says \"{last}\", not \"{wanted}\"");
     }
 
-    /// <summary>A real press, once the button can be pressed.</summary>
+    /// <summary>A real press, once the button can be pressed and stands still: a pane slides in as it opens.</summary>
     private static void Press(DrivenApp app, AutomationElement settings, string id)
     {
         Assert.True(Retry.WhileFalse(() => Wait(settings, id).IsEnabled, Patience).Result, $"{id} stayed grey");
+        System.Drawing.Rectangle last = default;
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            System.Drawing.Rectangle now = Wait(settings, id).BoundingRectangle;
+            bool isStill = now == last;
+            last = now;
+            return isStill;
+        }, Patience, TimeSpan.FromMilliseconds(150)).Result, $"{id} never stood still");
         app.ClickMiddleOf(Wait(settings, id), settings);
     }
 
