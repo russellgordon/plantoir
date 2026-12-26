@@ -7187,7 +7187,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
        "Marker Fixture Page With A Title Long Enough To Wrap Onto A Second Line" >/tmp/verify_sidebar_page_marker.log 2>&1; then
     pass "the sidebar's page dot: every page row in an open folder and a folder inside it has its dot, no folder row and no page at the top level does, a wrapped title's second line starts under its first letter, every dot is level with its title's first line (a too-wide first word included), the current page's name reads on its band and a hovered link on the page, each at least 4.5:1 (#1195), on a dark page the footer's words and the dates in a list of pages are as strong as Quartz draws them (#1195), in light and dark, on a folder page, and every dot at least 3:1 under forced colours - $(head -1 /tmp/verify_sidebar_page_marker.log | sed 's/^OK: //') against the sidebar; and as the sidebar drew, neither the page nor a closed folder's list scrolled by itself (#515, #611, browser-checks/sidebar_page_marker.mjs)"
   else
-    fail "the sidebar's page dot is missing from a page row, on a folder row, too faint, or the wrapped title does not hang, or the page or a closed folder's list scrolled by itself as the sidebar drew (browser-checks/sidebar_page_marker.mjs, #515, #611)"
+    fail "the sidebar's page dot is missing from a page row, on a folder row, too faint, or the wrapped title does not hang, or the page or a closed folder's list scrolled by itself as the sidebar drew, or the footer's words or the dates in a list of pages are too faint on a dark page (browser-checks/sidebar_page_marker.mjs, #515, #611, #1195)"
     cat /tmp/verify_sidebar_page_marker.log
   fi
   # #653: a ```text wrap block as a reader sees it.
