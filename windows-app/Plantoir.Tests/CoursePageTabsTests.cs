@@ -147,7 +147,7 @@ public class CoursePageTabsTests
     public void WhatTakesTheKeyboardComesIntoSight()
     {
         Assert.Contains("        rows.GotFocus += (_, focus) => BringIntoSight(focus.OriginalSource as Control);\n", Planning);
-        Assert.Contains("        if (control is null or WebView2 || control.FocusState == FocusState.Pointer) return;\n"
+        Assert.Contains("        if (control is null || control.FocusState == FocusState.Pointer) return;\n"
                         + "        control.StartBringIntoView();\n", Planning);
     }
 

@@ -189,7 +189,7 @@ public sealed class PlanningTabView : UserControl
     /// </summary>
     private static void BringIntoSight(Control? control)
     {
-        if (control is null or WebView2 || control.FocusState == FocusState.Pointer) return;
+        if (control is null || control.FocusState == FocusState.Pointer) return;
         control.StartBringIntoView();
     }
 
