@@ -478,6 +478,15 @@ async function connect(chunk) {
       }
       return last
     }
+    // The date line wears the grey for words: a rule as strong as Quartz's own,
+    // so it holds only while it comes later in index.css (#1195).
+    const date = await evaluate(`(() => {
+      const m = window.__plMarker
+      const line = document.querySelector(".content-meta")
+      return line ? { colour: getComputedStyle(line).color, wanted: m.resolve("var(--pl-grey-words)") } : null
+    })()`)
+    if (current && !date) problems.push(`${mode}: the page has no date line to read`)
+    else if (date && date.colour !== date.wanted) problems.push(`${mode}: the date line is ${date.colour}, not --pl-grey-words ${date.wanted}`)
     const activeStyle = current ? await settled(active.index) : null
     if (current && (activeStyle.colour !== activeStyle.here || activeStyle.opacity !== "1")) problems.push(`${mode}: the current page's link is ${activeStyle.colour} at ${activeStyle.opacity}, not --pl-current-page ${activeStyle.here} at 1`)
     if (current && activeStyle.band !== activeStyle.bandWanted) problems.push(`${mode}: the band behind the current page is ${activeStyle.band}, not ${activeStyle.bandWanted}`)

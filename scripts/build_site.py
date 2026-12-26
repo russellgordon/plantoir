@@ -7284,6 +7284,42 @@ a:focus-visible {
 .content-meta {
   color: var(--pl-grey-words);
 }
+/* Words Quartz fades by opacity, which no colour can make up for: the date in
+   a list of pages, a heading of the page's contents that is not in view, and
+   the footer. A real colour, at full strength. */
+li.section-li > .section > .meta,
+.toc .toc-content ul > li > a:not(.in-view),
+footer {
+  opacity: 1;
+  color: var(--pl-grey-words);
+}
+footer p,
+footer ul,
+footer ol,
+footer li {
+  color: var(--pl-grey-words);
+}
+footer a {
+  color: var(--pl-footer-link);
+}
+/* A picture there is as it was. */
+footer img {
+  opacity: 0.7;
+}
+/* Tags, on their tinted pill. */
+a.internal.tag-link {
+  color: var(--pl-tag);
+}
+a.internal.tag-link:hover,
+a.internal.tag-link:focus-visible {
+  color: var(--pl-tag-pointed-at) !important;
+}
+.search .result-card .match-tag {
+  color: var(--pl-tag-matched) !important;
+}
+.search .result-card .tags p:not(.match-tag) {
+  color: var(--pl-tag-in-results) !important;
+}
 /* The page you are on, in the list at the side. */
 .explorer .explorer-content ul li > a.active,
 .explorer .explorer-content ul li > a.active:hover,

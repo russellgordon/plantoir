@@ -18,7 +18,8 @@ documentation/06-quartz-customizations.md, section V.
 `word_colours` makes the colours a scheme has no name for, the same way: the
 page you are on, in the list at the side, against the band behind it, and the
 link pointed at against the page (ruling 239.2), and the grey of small words
-against the page (ruling 239.3).
+against the page (ruling 239.3). Words that were faded by opacity, and tags on
+their tinted pill, have theirs here too.
 """
 
 import colorsys
@@ -34,6 +35,8 @@ LIGHTNESS_STEP = 0.002
 # The band behind the page you are on: this much of the words' colour (`dark`)
 # over the page (`light`), as the owner was shown it (ruling 239.2).
 BAND_SHARE = 0.10
+# Quartz draws the footer at this opacity.
+FOOTER_SHARE = 0.7
 
 LOOKS = ("lightMode", "darkMode")
 
@@ -114,6 +117,37 @@ def _readable_on(colour, ground):
     return moved_until_readable(colour, ground)
 
 
+def _drawn_over(colour: str, share: float, ground: str) -> str:
+    """What is seen where `share` (0 to 1) of `colour` lies over `ground`."""
+    mixed = []
+    for value, ground_value in zip(_channels(colour), _channels(ground)):
+        mixed.append(round(value * share + ground_value * (1 - share)))
+    red, green, blue = mixed
+    return f"#{red:02x}{green:02x}{blue:02x}"
+
+
+def _pill_colour(look: dict, under: str):
+    """What a tag sits on: `highlight`, an rgba(), over the look's `under`
+    colour; that colour itself where `highlight` is in another form."""
+    ground = look.get(under)
+    tint = re.fullmatch(r"rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)",
+                        str(look.get("highlight")))
+    if tint is None or not _is_measurable(ground):
+        return ground
+    red, green, blue = int(tint.group(1)), int(tint.group(2)), int(tint.group(3))
+    return _drawn_over(f"#{red:02x}{green:02x}{blue:02x}", float(tint.group(4)), ground)
+
+
+def _footer_link(look: dict):
+    """The footer's links as faint as Quartz draws them, but as a colour and
+    not by opacity, and moved where that does not read."""
+    page = look.get("light")
+    link = look.get("secondary")
+    if not _is_measurable(page) or not _is_measurable(link):
+        return link
+    return _readable_on(_drawn_over(link, FOOTER_SHARE, page), page)
+
+
 def band_colour(look: dict):
     """The band behind the page you are on; the page's own colour where it
     cannot be worked out."""
@@ -121,11 +155,7 @@ def band_colour(look: dict):
     words = look.get("dark")
     if not _is_measurable(page) or not _is_measurable(words):
         return page
-    mixed = []
-    for page_value, words_value in zip(_channels(page), _channels(words)):
-        mixed.append(round(words_value * BAND_SHARE + page_value * (1 - BAND_SHARE)))
-    red, green, blue = mixed
-    return f"#{red:02x}{green:02x}{blue:02x}"
+    return _drawn_over(words, BAND_SHARE, page)
 
 
 def word_colours(look: dict) -> dict:
@@ -134,11 +164,19 @@ def word_colours(look: dict) -> dict:
     they are: a plot's third bar wears the one, tables' lines the other."""
     page = look.get("light")
     band = band_colour(look)
+    pill = _pill_colour(look, "light")
+    # The search window's result in hand, always the first, is on `lightgray`.
+    pill_in_results = _pill_colour(look, "lightgray")
     return {
         "pointed-at": _readable_on(look.get("tertiary"), page),
         "current-page": _readable_on(look.get("tertiary"), band),
         "current-page-band": band,
         "grey-words": _readable_on(look.get("gray"), page),
+        "footer-link": _footer_link(look),
+        "tag": _readable_on(look.get("secondary"), pill),
+        "tag-pointed-at": _readable_on(look.get("tertiary"), pill),
+        "tag-in-results": _readable_on(look.get("secondary"), pill_in_results),
+        "tag-matched": _readable_on(look.get("tertiary"), pill_in_results),
     }
 
 

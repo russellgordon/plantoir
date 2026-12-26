@@ -302,6 +302,98 @@ class TheSmallGreyWords(unittest.TestCase):
         self.assertGreaterEqual(ratio(re.search(r"--pl-grey-words: (#[0-9a-f]{6});", paper).group(1), "#ffffff"), LEAST)
 
 
+def over(colour, share, ground):
+    """`share` of `colour` drawn over `ground`: what is seen."""
+    seen = []
+    for top, under in zip(channels(colour), channels(ground)):
+        seen.append(round(top * share + under * (1 - share)))
+    return "#%02x%02x%02x" % tuple(seen)
+
+
+def pill(scheme, under):
+    """What a tag sits on: the scheme's `highlight`, an rgba(), over `under`."""
+    red, green, blue, share = re.findall(r"[\d.]+", scheme["highlight"])
+    return over("#%02x%02x%02x" % (int(red), int(green), int(blue)), float(share), scheme[under])
+
+
+class WordsThatWereFaded(unittest.TestCase):
+    """Dates in lists of pages, the page's contents and the footer were drawn
+    faded, by opacity: under 4.5 however good the colour (#1195)."""
+
+    def test_the_footers_link_in_every_look(self):
+        changed = 0
+        for scheme_id, listed, mode, _, used in looks():
+            scheme, made = site_colours(scheme_id, mode)
+            name = f"{scheme_id} {mode}"
+            strength = ratio(made["--pl-footer-link"], scheme["light"])
+            self.assertGreaterEqual(strength, LEAST, name)
+            # As faint as Quartz drew it where that reads; no stronger than it
+            # needs to be where it did not.
+            faded = over(used["secondary"], 0.7, scheme["light"])
+            if ratio(faded, scheme["light"]) >= LEAST:
+                self.assertEqual(made["--pl-footer-link"], faded, name)
+            else:
+                changed += listed
+                self.assertLess(strength, NOT_FAR_PAST, name)
+        self.assertEqual(changed, 53)
+
+    def test_they_wear_the_small_grey_and_nothing_fades_them(self):
+        # The grey itself is walked, look by look, in TheSmallGreyWords.
+        sheet = a_stylesheet()
+        solid = "opacity: 1; color: var(--pl-grey-words);"
+        self.assertEqual(rule_of(sheet, "li.section-li > .section > .meta"), [solid])
+        self.assertEqual(rule_of(sheet, ".toc .toc-content ul > li > a:not(.in-view)"), [solid])
+        self.assertEqual(rule_of(sheet, "footer"), [solid])
+        for words in ("footer p", "footer ul", "footer ol", "footer li"):
+            self.assertEqual(rule_of(sheet, words), ["color: var(--pl-grey-words);"])
+        self.assertEqual(rule_of(sheet, "footer a"), ["color: var(--pl-footer-link);"])
+        # A picture in the footer looks as it did.
+        self.assertEqual(rule_of(sheet, "footer img"), ["opacity: 0.7;"])
+
+
+class TagsOnTheirPill(unittest.TestCase):
+    """A tag sits on a tinted pill, so its words are measured there (#1195)."""
+
+    ROLES = (("--pl-tag", "secondary", "light"), ("--pl-tag-pointed-at", "tertiary", "light"),
+             # The search window's first result is always on `lightgray`.
+             ("--pl-tag-matched", "tertiary", "lightgray"),
+             ("--pl-tag-in-results", "secondary", "lightgray"))
+
+    def test_in_every_look_a_tag_reads_on_its_pill(self):
+        too_faint = []
+        changed = {}
+        for scheme_id, listed, mode, _, _ in looks():
+            scheme, made = site_colours(scheme_id, mode)
+            for role, source, under in self.ROLES:
+                ground = pill(scheme, under)
+                strength = ratio(made[role], ground)
+                if strength < LEAST:
+                    too_faint.append(f"{scheme_id} {mode} {role} {strength:.2f}")
+                if ratio(scheme[source], ground) >= LEAST:
+                    self.assertEqual(made[role], scheme[source], f"{scheme_id} {mode} {role}")
+                else:
+                    self.assertLess(strength, NOT_FAR_PAST, f"{scheme_id} {mode} {role}")
+                    changed[role] = changed.get(role, 0) + listed
+            # The other results are on the page's own colour.
+            for role in ("--pl-tag-matched", "--pl-tag-in-results"):
+                if ratio(made[role], pill(scheme, "light")) < LEAST:
+                    too_faint.append(f"{scheme_id} {mode} {role} on the page")
+        self.assertEqual(too_faint, [])
+        self.assertEqual(changed, {"--pl-tag": 27, "--pl-tag-pointed-at": 36,
+                                   "--pl-tag-matched": 46, "--pl-tag-in-results": 50})
+
+    def test_the_rules_wear_them(self):
+        sheet = a_stylesheet()
+        self.assertEqual(rule_of(sheet, "a.internal.tag-link"), ["color: var(--pl-tag);"])
+        for state in (":hover", ":focus-visible"):
+            self.assertEqual(rule_of(sheet, "a.internal.tag-link" + state),
+                             ["color: var(--pl-tag-pointed-at) !important;"])
+        self.assertEqual(rule_of(sheet, ".search .result-card .match-tag"),
+                         ["color: var(--pl-tag-matched) !important;"])
+        self.assertEqual(rule_of(sheet, ".search .result-card .tags p:not(.match-tag)"),
+                         ["color: var(--pl-tag-in-results) !important;"])
+
+
 class TheSitesStylesheet(unittest.TestCase):
 
     def test_a_second_build_in_another_scheme_replaces_it_and_keeps_the_rest(self):

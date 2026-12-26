@@ -5927,6 +5927,20 @@ still quieter than the page's own words (`--darkgray`, never under 6.06). All
 86 looks change. Lines, and the small pictures on the copy and enlarge
 buttons, keep `--gray`. On paper a figure's words have a grey made for white.
 
+**Words that were faded.** Quartz fades some words by opacity, and no colour
+makes up for that: the date in a list of pages (.6, as low as 2.59 to 1), a
+heading of the page's contents that is not in view (.35, 1.96) and the footer
+(.7, its links 2.65). All are at full strength in a real colour:
+`--pl-grey-words`, and for the footer's links `--pl-footer-link`, which is
+`secondary` as faint as .7 made it, moved only where that does not read (53
+looks). Pictures in the footer stay at .7. The heading in view keeps Quartz's
+.75 of `--dark` (5.45 at least), so it still stands out from the others.
+
+**Tags** sit on a tinted pill, `highlight` over what is under it, and are
+measured there: `--pl-tag` (27 looks change), `--pl-tag-pointed-at` (36), and
+in the search window `--pl-tag-matched` and `--pl-tag-in-results`, measured on
+`lightgray`, which is behind the result in hand and is the harder of the two.
+
 `scheme_colours.word_colours` makes the colours, and
 `build_site.append_word_colour_styles` writes them, with the rules that wear
 them, into `base.scss` on EVERY build in place of the last build's. They are
