@@ -70,7 +70,12 @@ public class SidebarDeleteKeyUiTests
         Assert.NotNull(app.FindOrNull("courseSettingsForm", TimeSpan.FromSeconds(2)));   // the page is still open
 
         // Delete, with the keyboard in the list, does nothing to the hidden course.
-        app.Find("coursesSidebar", "the sidebar's list").Focus();
+        // Through the one course row left in it: WinUI gives the list itself its own
+        // part name, so "coursesSidebar" is never in the automation tree (DrivenApp).
+        var rowInTheList = app.Find("sidebar-ICS3U-2025", "the course row the filter leaves");
+        rowInTheList.Focus();
+        Assert.True(Retry.WhileFalse(() => rowInTheList.Properties.HasKeyboardFocus.ValueOrDefault,
+                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "the list never had the keyboard");
         PressDelete(app);
 
         filter.Patterns.Value.Pattern.SetValue("");
