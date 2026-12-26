@@ -271,6 +271,22 @@ public sealed class RollOverLastStepTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Cloudflare's row (#723) is never in the plan, so a count that comes, or
+    /// changes, before Try Again does not make it another plan
+    /// (<c>rollOverRow.neverInThePlan</c>). MUST FAIL with the row in the plan's.
+    /// </summary>
+    [Fact]
+    public void ThePlanNeverHoldsCloudflaresRow()
+    {
+        string settings = Path.Combine(Course, "course_config.json");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("\"netlify\"", "\"cloudflare_pages\""));
+        AssistToolAnswer read = RollOver("new", planning: true);
+        Assert.NotEmpty(read.OtherChanges);
+        Assert.DoesNotContain(read.OtherChanges, row => row.Label == RollOverLastStep.CloudflareLabel);
+        Assert.True(RollOverLastStep.IsThePlanThatWasRead(read, RollOver("new", planning: true)));
+    }
+
     /// <summary>Where no page would move: that sentence alone, no table, then the rows.</summary>
     [Fact]
     public void WhereNoPageWouldMoveThereAreOnlyRows()

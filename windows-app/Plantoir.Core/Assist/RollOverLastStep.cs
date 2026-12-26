@@ -103,6 +103,24 @@ public static class RollOverLastStep
         _ => RollOverWords.SameAddressValue(noun),
     };
 
+    // ---- Cloudflare's row (#723) ----------------------------------------------------
+
+    /// <summary>The fewest websites the account has when its row is shown (<c>rollOverRow.leastWebsites</c>).</summary>
+    public const int LeastWebsites = 90;
+
+    public const string CloudflareLabel = "Cloudflare";
+
+    /// <summary>
+    /// The row under <see cref="Rows"/> for an account with little room, or
+    /// null: only for a rollover that makes a new website on Cloudflare, and
+    /// only when Cloudflare said how many there are. Never one of the plan's
+    /// rows, so Try Again does not compare it.
+    /// </summary>
+    public static Row? CloudflareRow(int? websites, bool startsANewWebsite, bool deploysToCloudflare) =>
+        startsANewWebsite && deploysToCloudflare && websites is { } known && known >= LeastWebsites
+            ? new Row(CloudflareLabel, $"Your account has {known} websites. It may not have room for another. You can delete an old one on Cloudflare")
+            : null;
+
     /// <summary>The rows as they travel in <c>_meta</c> (<see cref="AssistToolAnswer.OtherChangesKey"/>).</summary>
     public static JsonArray ToJson(IReadOnlyList<Row> rows)
     {
