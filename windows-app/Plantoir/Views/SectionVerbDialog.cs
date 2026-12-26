@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -769,8 +770,8 @@ internal sealed class SectionVerbDialog
         return grid;
     }
 
-    /// <summary>One more row under those <paramref name="grid"/> has.</summary>
-    private static void AddALabelledRow(Grid grid, RollOverLastStep.Row row, string id)
+    /// <summary>One more row under those <paramref name="grid"/> has; its value, which Narrator reads with the label.</summary>
+    private static TextBlock AddALabelledRow(Grid grid, RollOverLastStep.Row row, string id)
     {
         int index = grid.RowDefinitions.Count;
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -789,6 +790,7 @@ internal sealed class SectionVerbDialog
         Grid.SetRow(value, index);
         Grid.SetColumn(value, 1);
         grid.Children.Add(value);
+        return value;
     }
 
     /// <summary>A radio button with a grey line under its words; Narrator reads the line after them.</summary>
@@ -1202,13 +1204,17 @@ internal sealed class SectionVerbDialog
         if (await cloudflare.RowFor(RollOverSent()) is not { } row) return;
         if (_cloudflare is null || _windowHasGone || !_host.Children.Contains(step)) return;
         double before = others.DesiredSize.Height;
-        AddALabelledRow(others, row, "sectionVerbPlanCloudflare");
+        TextBlock value = AddALabelledRow(others, row, "sectionVerbPlanCloudflare");
         if (isLate && table is not null)
         {
             others.Measure(new Windows.Foundation.Size(_planWidth - 2 * DialogPadding, double.PositiveInfinity));
             table.Height = PlanTableLayout.HeightOverALateRow(table.Height, others.DesiredSize.Height - before);
         }
         else fit();
+        // Not there when the step was read out: Narrator is told, in the row's own words.
+        if (isLate)
+            FrameworkElementAutomationPeer.CreatePeerForElement(value)?.RaiseNotificationEvent(
+                AutomationNotificationKind.Other, AutomationNotificationProcessing.All, AutomationProperties.GetName(value), "sectionVerbPlanCloudflare");
     }
 
     /// <summary>The re-date table's list, its header and what sizes its columns to the dialog.</summary>

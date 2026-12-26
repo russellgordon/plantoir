@@ -105,6 +105,21 @@ public sealed class RollOverCloudflareRowTests
         Assert.Equal(300, PlanTableLayout.HeightOverALateRow(300, 0));
     }
 
+    /// <summary>Narrator is told of a late row, in the row's own words, and of no other. MUST FAIL with nothing raised.</summary>
+    [Fact]
+    public void NarratorIsToldOfALateRow()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionVerbDialog.cs"));
+        int start = source.IndexOf("private async Task ShowCloudflaresRow(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the dialog's method was not found");
+        string method = source[start..source.IndexOf("/// <summary>", start, StringComparison.Ordinal)];
+        int ifLate = method.LastIndexOf("if (isLate)", StringComparison.Ordinal);
+        Assert.True(ifLate >= 0, "a late row is not told apart");
+        Assert.Contains("RaiseNotificationEvent(", method[ifLate..]);
+        Assert.Contains("AutomationProperties.GetName(value)", method[ifLate..]);
+        Assert.DoesNotContain("RaiseNotificationEvent(", method[..ifLate]);
+    }
+
     // ---- The asking --------------------------------------------------------------------
 
     /// <summary>
