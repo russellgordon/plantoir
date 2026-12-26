@@ -9987,7 +9987,14 @@ no network. What differs from the mac, all under `onWindows` in the contract:
   program that is running. The record cannot name it, so the recipe does
   (`programs[].updatesLeave`), and Remove takes it with the program.
 
-**Not measured:** no maker's set-up has been run on a PC. The hidden run itself
+**Measured, 2026-12-26** (a Windows 11 arm64 virtual machine, an ordinary
+account): GitHub Copilot set up by this engine in 14 s, answering `--version`
+(1.0.129). In a second run 1.0.128 was put in its place and told to update, which
+left `copilot.exe.old-10940-1798265914153` (206 MB). Remove took everything. The home folder's listing was then as
+before but for Plantoir's own `set-up\record.json`. No sign-in was made.
+
+**Not measured:** Anthropic's and OpenAI's set-ups have not been run on a PC
+by this engine. The hidden run itself
 is tested with PowerShell lines of the tests' own (`HiddenSetUpRunTests`);
 reading and writing the account's real search path has no test.
 
