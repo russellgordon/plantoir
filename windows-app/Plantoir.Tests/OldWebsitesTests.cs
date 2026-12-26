@@ -53,14 +53,6 @@ public sealed class OldWebsitesTests : IDisposable
 
     private static string Said(JsonNode node, string key) => node[key]!.GetValue<string>();
 
-    /// <summary>The words a contract key such as <c>undo.wording.x</c> names.</summary>
-    private static string At(string path)
-    {
-        JsonNode node = Rules;
-        foreach (string key in path.Split('.')) node = node[key]!;
-        return node.GetValue<string>();
-    }
-
     private static string RecordPath(string workingFolder, string course, string record) =>
         Path.Combine(workingFolder, "courses", course, ".cloudflare_sites", record);
 
@@ -160,7 +152,7 @@ public sealed class OldWebsitesTests : IDisposable
     [Fact]
     public void EveryWordIsTheContracts()
     {
-        JsonNode message = Full["message"]!, list = Full["list"]!, columns = Full["list"]!["columns"]!, question = Full["confirmation"]!, fails = Full["whenItFails"]!;
+        JsonNode message = Full["message"]!, list = Full["list"]!, columns = Full["list"]!["columns"]!, question = Full["confirmation"]!;
         Assert.Equal(Said(message, "title"), FullCloudflareAccountWording.MessageTitle);
         Assert.Equal(Said(message, "openCloudflareButton"), FullCloudflareAccountWording.OpenCloudflareButton);
         Assert.Equal(Said(message, "openCloudflareAddress"), FullCloudflareAccountWording.OpenCloudflareAddress);
@@ -183,10 +175,6 @@ public sealed class OldWebsitesTests : IDisposable
         Assert.Equal(Said(question, "cancelButton"), FullCloudflareAccountWording.CancelButton);
         Assert.Equal(Said(question, "deleteButton"), FullCloudflareAccountWording.DeleteButton);
         Assert.Null(question["defaultButton"]);
-
-        Assert.Equal(Said(fails, "title"), FullCloudflareAccountWording.NotDeletedTitle);
-        Assert.Equal(At(Said(fails, "tryAgainButton")), FullCloudflareAccountWording.TryAgainButton);
-        Assert.Equal(At(Said(fails, "keepButton")), FullCloudflareAccountWording.KeepButton);
     }
 
     [Fact]
@@ -204,9 +192,10 @@ public sealed class OldWebsitesTests : IDisposable
     // MARK: - Deleting
 
     [Theory]
-    [InlineData(HttpStatusCode.OK)]
-    [InlineData(HttpStatusCode.NotFound)]
-    public async Task ADeletedWebsiteTakesItsRecordsWithItAndNoOther(HttpStatusCode answered)
+    [InlineData(HttpStatusCode.OK, "{\"success\":true,\"errors\":[],\"result\":null}")]
+    [InlineData(HttpStatusCode.NoContent, "")]
+    [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"errors\":[{\"code\":8000007,\"message\":\"Project not found.\"}]}")]
+    public async Task ADeletedWebsiteTakesItsRecordsWithItAndNoOther(HttpStatusCode answered, string body)
     {
         OldWebsite website = LayAClassWithTwoOldWebsites();
         Assert.Equal(OldName, website.Name);
@@ -214,7 +203,7 @@ public sealed class OldWebsitesTests : IDisposable
         _http.Answer = (request, cancel) =>
         {
             wereThereWhenAsked = IsThere(OldRecord) && IsThere(OldRecordAgain);
-            return StandInHttpHost.Gives(answered)(request, cancel);
+            return StandInHttpHost.Gives(answered, body)(request, cancel);
         };
 
         Assert.Null(await OldWebsites.DeleteAsync(website, WorkingFolder, Host()));
@@ -240,7 +229,7 @@ public sealed class OldWebsitesTests : IDisposable
         Assert.Equal(why, notDeleted!.Why);
         Assert.Empty(_http.Seen());
         AssertEveryRecordIsThere();
-        AssertTheHousesOwnWords(website, notDeleted);
+        Assert.Empty(notDeleted.CloudflareSaid);
         Assert.EndsWith(" · " + ContractsLine(website, $"not deleted ({why})"), TrailLine());
     }
 
@@ -251,21 +240,25 @@ public sealed class OldWebsitesTests : IDisposable
         _http.Answer = (request, cancel) => throw new HttpRequestException("no route for " + Token);
         OldWebsiteNotDeleted? notDeleted = await OldWebsites.DeleteAsync(website, WorkingFolder, Host());
         AssertEveryRecordIsThere();
-        AssertTheHousesOwnWords(website, notDeleted!);
+        Assert.Empty(notDeleted!.CloudflareSaid);
         Assert.EndsWith(" · " + ContractsLine(website, "not deleted (did not answer)"), TrailLine());
     }
 
-    [Fact]
-    public async Task ARefusalCarriesCloudflaresOwnWordsAndRemovesNothing()
+    /// <summary>Cloudflare can report a failure inside a 200: not a delete.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, 400)]
+    [InlineData(HttpStatusCode.OK, 200)]
+    public async Task ARefusalCarriesCloudflaresOwnWordsAndRemovesNothing(HttpStatusCode answered, int status)
     {
         OldWebsite website = LayAClassWithTwoOldWebsites();
-        _http.Answer = StandInHttpHost.Gives(HttpStatusCode.BadRequest,
+        _http.Answer = StandInHttpHost.Gives(answered,
             "{\"success\":false,\"errors\":[{\"code\":1,\"message\":\"First reason.\"},{\"code\":2},{\"code\":3,\"message\":\"Second reason.\"}],\"result\":null}");
         OldWebsiteNotDeleted? notDeleted = await OldWebsites.DeleteAsync(website, WorkingFolder, Host());
         AssertEveryRecordIsThere();
-        Assert.Equal("First reason.\nSecond reason.", OldWebsites.NotDeletedMessage(website, notDeleted!));
+        Assert.Equal(new[] { "First reason.", "Second reason." }, notDeleted!.CloudflareSaid.ToArray());
+        Assert.Contains(website, OldWebsites.In(WorkingFolder));
         string line = TrailLine();
-        Assert.EndsWith(" · " + ContractsLine(website, "not deleted (the host answered 400)"), line);
+        Assert.EndsWith(" · " + ContractsLine(website, $"not deleted (the host answered {status})"), line);
         foreach (string kept in new[] { "reason", Token, Account }) Assert.DoesNotContain(kept, line);
     }
 
@@ -273,15 +266,15 @@ public sealed class OldWebsitesTests : IDisposable
     [InlineData("")]
     [InlineData("<html>Bad gateway</html>")]
     [InlineData("{\"errors\":[]}")]
-    public async Task ARefusalWithNoWordsSaysTheHousesOwn(string body)
+    public async Task ARefusalWithNoWordsBringsNone(string body)
     {
         OldWebsite website = LayAClassWithTwoOldWebsites();
         _http.Answer = StandInHttpHost.Gives(HttpStatusCode.BadGateway, body);
-        AssertTheHousesOwnWords(website, (await OldWebsites.DeleteAsync(website, WorkingFolder, Host()))!);
+        Assert.Empty((await OldWebsites.DeleteAsync(website, WorkingFolder, Host()))!.CloudflareSaid);
         AssertEveryRecordIsThere();
     }
 
-    /// <summary>Try Again is a second press: asked again, and a line of its own.</summary>
+    /// <summary>Chosen again after it was not deleted: asked again, and a line of its own.</summary>
     [Fact]
     public async Task EachPressIsAskedAndWrittenOnce()
     {
@@ -292,15 +285,6 @@ public sealed class OldWebsitesTests : IDisposable
         Assert.Null(await OldWebsites.DeleteAsync(website, WorkingFolder, Host()));
         Assert.Equal(2, _http.Seen().Count);
         Assert.Equal(2, File.ReadAllLines(TrailFile).Length);
-    }
-
-    private static void AssertTheHousesOwnWords(OldWebsite website, OldWebsiteNotDeleted notDeleted)
-    {
-        Assert.Empty(notDeleted.CloudflareSaid);
-        string expected = At(Said(Full["whenItFails"]!, "noAnswer"))
-            .Replace("{host}", At("undo.wording.undoRollOverNewWebsiteNotDeletedHost.cloudflare_pages"))
-            .Replace("{section}", website.Section.ToString());
-        Assert.Equal(expected, OldWebsites.NotDeletedMessage(website, notDeleted));
     }
 
     // MARK: - Undo of the Roll Over afterwards

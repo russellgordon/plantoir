@@ -288,13 +288,13 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
         (await DeletedAsync(destination, site).ConfigureAwait(false)).Why;
 
     /// <summary>The one DELETE of a whole website: why it was not deleted, null when it was, and the host's answer when there was one.</summary>
-    private async Task<(string? Why, string? Body)> DeletedAsync(string destination, string site)
+    private async Task<(string? Why, (HttpStatusCode Status, string Body)? Answer)> DeletedAsync(string destination, string site)
     {
         string? token = TokenFor(destination);
         if (token is null) return (WhyNotDeleted(hasToken: false, hasAddress: false, status: null), null);
         if (LiveAddress(destination, site) is not { } address) return (WhyNotDeleted(hasToken: true, hasAddress: false, status: null), null);
         (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Delete, address, token).ConfigureAwait(false);
-        return (WhyNotDeleted(hasToken: true, hasAddress: true, status: answer is { } given ? (int)given.Status : null), answer?.Body);
+        return (WhyNotDeleted(hasToken: true, hasAddress: true, status: answer is { } given ? (int)given.Status : null), answer);
     }
 
     /// <summary>

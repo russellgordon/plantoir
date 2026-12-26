@@ -44,16 +44,6 @@ public static class FullCloudflareAccountWording
     public const string QuestionAddressLabel = "Address";
     public const string QuestionMessage = "Links students have saved to it will stop working, and Undo can't bring it back.";
 
-    // MARK: - A website that was not deleted (whenItFails)
-
-    public const string NotDeletedTitle = "Something went wrong.";
-
-    /// <summary><c>undo.wording.undoRollOverNewWebsiteTryAgainButton</c>.</summary>
-    public const string TryAgainButton = UndoNewWebsiteAfterRollOver.TryAgainButton;
-
-    /// <summary><c>undo.wording.undoRollOverNewWebsiteKeepButton</c>.</summary>
-    public const string KeepButton = UndoNewWebsiteAfterRollOver.KeepButton;
-
     // MARK: - Functions
 
     /// <summary><paramref name="words"/> with the course and the section in their places.</summary>
@@ -81,7 +71,7 @@ public sealed record OldWebsite(string Course, int Section, string Name, string 
 
 /// <summary>A website Cloudflare did not delete.</summary>
 /// <param name="Why">For the activity trail: "no token", "no account", "did not answer" or "the host answered {status}".</param>
-/// <param name="CloudflareSaid">Cloudflare's own reasons, for the teacher only, never the trail; empty when it gave none.</param>
+/// <param name="CloudflareSaid">Cloudflare's own reasons, never for the trail; empty when it gave none. Shown nowhere until the alert's words are ruled (<c>whenItFails.wordsOwed</c>).</param>
 public sealed record OldWebsiteNotDeleted(string Why, IReadOnlyList<string> CloudflareSaid);
 
 /// <summary>What deletes a website from the account; the tests answer for it.</summary>
@@ -97,7 +87,7 @@ public interface IOldWebsiteHost
 /// <summary>
 /// The websites a teacher's classes left behind at Roll Over, and deleting one
 /// (#723, ruling 244.1; <c>fullCloudflareAccount.list</c>,
-/// <c>whenDeleted</c>, <c>whenItFails</c>). A website is offered only when a
+/// <c>whenDeleted</c>, <c>whenItFails.rule</c>). A website is offered only when a
 /// class left it behind and no class deploys to it now, read from the records
 /// on this PC, never from Cloudflare. Its records are removed only after
 /// Cloudflare says it is gone.
@@ -239,7 +229,7 @@ public static class OldWebsites
     /// Deletes the website, for good, then the kept records that name it, and
     /// writes one line on the trail either way; null when it is gone. All of
     /// it away from the caller's thread. Call it once for each Delete Website
-    /// or Try Again a teacher presses, and never without the question.
+    /// a teacher presses in the question, and never without the question.
     /// </summary>
     public static Task<OldWebsiteNotDeleted?> DeleteAsync(OldWebsite website, string workspacePath, IOldWebsiteHost host) =>
         Task.Run(async () =>
@@ -274,13 +264,4 @@ public static class OldWebsites
         return "the old website " + website.Address + " was " + ending
                + " on Cloudflare, asked for from the message that the account has no room";
     }
-
-    /// <summary>
-    /// The failure alert's text: Cloudflare's own words, each on its own line;
-    /// when it gave none, the ones for a website that was not deleted.
-    /// </summary>
-    public static string NotDeletedMessage(OldWebsite website, OldWebsiteNotDeleted notDeleted) =>
-        notDeleted.CloudflareSaid.Count > 0
-            ? string.Join("\n", notDeleted.CloudflareSaid)
-            : UndoNewWebsiteAfterRollOver.NotDeletedMessage(UndoWebsiteHostOverHttps.CloudflareDestination, website.Section);
 }
