@@ -1980,6 +1980,12 @@ public sealed partial class SidebarPane : UserControl
             await ShowError(BackupProblemTitle.Removing(course.Code), renaming);
             return;
         }
+        // Nor beside a whole-course change outside Undo (#1070).
+        if (CourseArchiver.RemovalWaits(askedIn, course.Code, sectionNumber) is { } changing)
+        {
+            await ShowError(BackupProblemTitle.Removing(course.Code), changing);
+            return;
+        }
 
         var removal = CourseRemoval.Of(course, sectionNumber);
         string coursesDirectory = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
@@ -2251,6 +2257,7 @@ public sealed partial class SidebarPane : UserControl
                 // failure is said in, by its own sentence, before anything is asked.
                 CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay
                     or CourseRestorer.WholeCourseRefusal.UnitWordRenameUnderWay
+                    or CourseRestorer.WholeCourseRefusal.AnotherChangeUnderWay
                     or CourseRestorer.WholeCourseRefusal.AnEarlierRestoreDidNotFinish
                     or CourseRestorer.WholeCourseRefusal.CourseIsBeingBuiltElsewhere =>
                     (BackupProblemTitle.Restoring(item.CourseCode),

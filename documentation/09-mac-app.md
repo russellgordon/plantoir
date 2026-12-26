@@ -22139,6 +22139,91 @@ from a step number outside the folder: the store's holds,
 `computer-id` is the list's. What follows says "the list"; read it as the
 folder's list.
 
+**One change outside Undo has a list of its own (#1070, piece K, ruling
+231).** Changing a course's Curriculum connections rewrites pages all over
+the course and is not on Edit > Undo, but a crash midway must not leave the
+course in two forms. `ChangeOutsideUndo.make` carries such a change: every
+file of it is written or none is. It uses the one door (`JournaledStep`,
+with `UndoStepMaker.outsideUndo`) on a list at
+`undo/outside-undo/<folder id>/<change id>/`, one folder for each change
+(`OutsideUndoLists`), which goes whole when the change ends. What a process
+that is gone left part way is settled at launch, when the folder is opened,
+and before that course's next such change; a live process's is left to it.
+The claim (`CourseActivity.beginChangeOutsideUndo`) is taken first, then
+everything that could be at work on the course is asked, then the first page
+is read, so two that meet always see each other. While it runs the course is
+greyed as for an Undo, with no line of its own, and other programs read a
+`build` lease. An earlier change that still cannot be put back has an answer
+of its own (`ChangeOutsideUndoProblem.couldNotBePutBack`, with the page or
+folder in the way): nothing is still being made, and waiting would not help.
+Rejected: the folder's own list (it would cut Redo and need a
+step no menu may show); the outside assistant's throwaway list in the
+temporary folder (nothing finds it after a crash); one list per folder for
+all such changes (the first to end would take a second's way back with it).
+Deleting `.lock` is safe only because no later change uses that folder:
+`UndoJournal.isMadeOnce` never makes it again, and a lock granted on a file
+already removed is refused (`theListIsGone`).
+
+**Changing the form of a course's Curriculum connections (#1070, piece A,
+rulings 93, 107 and 231)** is that change. `CurriculumConnectionPage` is the
+rewrite of one page, `in_a_box` and `in_full` of
+`scripts/test_folded_curriculum_connection.py` step for step, on UTF-16 lines:
+`"\r\n"` is one `Character` in Swift, and `String(data:encoding:)` drops a
+byte-order mark. Which words open a connection is the handout's own test
+(`CurriculumConnectionForm.namesAConnection`, ruling 234.4), and the teacher's
+words go from heading to box and back as typed. Words of theirs under a box
+stay outside it (ruling 234.3): listing in full writes `%%curriculum-end%%`
+between, and folding takes out that one only (`holdsTheMark`), never the
+assistant's, which closes a start marker. `CurriculumConnectionChange.make` reads every page, then plans
+the pages and the setting into one step. A class page is passed over before it
+is read; a page that is not UTF-8 is left; one that cannot be read stops the
+change, and so does a folder that cannot be opened (ruling 238), which a
+folder's rename passes over. A page that may be let go in a moment has the few seconds of
+`JournaledStep.Patience`, and each try is a whole new change, so one that
+stopped part way is put back before the next. The stop itself is what is thrown
+when another program's version of a page was left beside it, or when another
+change begins between two tries. `CurriculumConnectionChoice` is
+what the two buttons bind to: it waits for settings still being written BEFORE
+the change takes its claim, since a write of the settings waits for the claim.
+One stop has no words yet (`connectionForms.owed`, aChangeLeftPartWay): it is
+thrown, leaves its trail line, and the button goes back.
+
+**What the assistant adds (#1070, piece S, rulings 145 and 234).** An
+expectation goes at the end of the connection the page has, in that
+connection's own form, and above an end mark; a page with none gets one in the
+course's form, between markers, in front of a line that begins `## Things to
+do`. `CurriculumConnectionPage.adding` is `with_expectations` of the same
+Python file step for step, and what counts as a connection, and where it ends,
+is the rewrite's own test, never a search for a marker. A class page is refused
+in `AssistToolRunner.mentionsPlan`, which both tools ask first, so neither
+makes a copy, a step or a write. The course's form travels in the plan, and the
+plan made again after the copy is the one written. A marked block that opens
+with other words is no connection by the contract's rule, so such a page gets a
+connection of its own, but for one: the list Plantoir for Windows wrote up to
+v1.9.3 ("Today's work points here:") is still added to, as before, until the
+owner has said whether it counts. Tests:
+`AssistAddsToTheConnectionTests`.
+
+**The two choices on screen (#1070, piece R, rulings 92 to 94, 234 and
+238.5)** are `CurriculumConnectionsView`, last in Course Settings' Content
+Structure: the label and its ⓘ, two radio buttons, directly under them the
+one line that says why they are greyed, and a picture for each, which looks the
+same while they are greyed. The buttons are
+AppKit's, one group in an `NSStackView`: SwiftUI's radio group cannot give each
+button the width of its picture, and two groups of one would be read by
+VoiceOver as two choices. The pictures take no click and are not read out.
+`CurriculumConnectionExample` picks what they show, off the main actor: the
+first three expectations of the coverage maps, primary map first, in the
+build's own order (`code_sort_key`), or the ruled three. The line is
+`CurriculumConnectionChoice.whyGreyed`. It is not `structuralHoldReason`, which
+also speaks of an assistant's open session; that greys nothing here. Another
+program's copy of the course now greys the buttons as well, so `LeaseWatcher`
+keeps those courses in `copiedElsewhere`, apart from `holdingElsewhere`: a copy
+refuses no Deploy. The choice lives in `CourseSettingsSession` and its alert on
+the course's page, not in the form, so a stop is said even when Planning was
+chosen meanwhile; a course read again does not replace a choice that is still
+making its change or waiting for an answer.
+
 **The Edit menu reads the front window's folder's list (#899 M2).**
 `UndoMenuState` reads the list of the front window's working folder only:
 the topmost window in `NSApp.orderedWindows` that has a folder open

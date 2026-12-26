@@ -223,8 +223,13 @@ public sealed class FolderRenameButtonsTests : IDisposable
             if (File.ReadAllText(file).Contains("CourseActivity.FolderRenameChanged +=", StringComparison.Ordinal))
                 subscribers.Add(Path.GetFileName(file));
         }
-        Assert.Equal(new[] { "AddSectionDialog.cs", "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
+        Assert.Equal(new[] { "AddSectionDialog.cs", "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.Connections.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
                      subscribers.ToArray());
+
+        // #1070: Course Settings' curriculum connections follow and let go
+        // with the page's own, which LetGo ends.
+        Assert.Contains("CourseActivity.FolderRenameChanged -=", ViewSource("Views", "CourseSettingsView.Connections.cs"));
+        Assert.Contains("        FollowWhatTheConnectionsWaitFor(listen);\n    }", ViewSource("Views", "CourseSettingsView.xaml.cs").Replace("\r\n", "\n"));
 
         // #1067 W2: Copy a Page's first stage follows the notice (W2 review,
         // LOW 3). Its one let-go is called by the dialog's own close, by the

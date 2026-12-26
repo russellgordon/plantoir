@@ -1041,6 +1041,13 @@ nonisolated enum CoursePageCopier {
         let sections: [Int] = CopyCourseFacts.sectionNumbersOnDisk(
             at: request.destination.configFileURL
         ) ?? request.destination.sectionNumbers
+        // The form of its Curriculum connections too (#1070, ruling 234.1),
+        // and as the window knew it when the file cannot be read.
+        let arriving: PagesThatComeIn = (
+            try? PagesThatComeIn(toTheCourseAt: request.destination.directoryURL)
+        ) ?? PagesThatComeIn(
+            form: request.destination.curriculumConnections, classFolders: request.destination.classFolderNames
+        )
 
         let plan: CoursePageCopyPlan = CoursePageCopyPlanner.plan(request)
         if plan.changesNothing {
@@ -1092,7 +1099,12 @@ nonisolated enum CoursePageCopier {
                 continue
             }
 
-            var text: String = CopiedPageText.hidden(from: sourceText, forSections: sections)
+            // In the course's form before it is hidden and judged, so what is
+            // judged is what is written.
+            var text: String = arriving.copiedPage(
+                sourceText, goingTo: placement.destinationFolderName + "/" + placement.fileName.text
+            )
+            text = CopiedPageText.hidden(from: text, forSections: sections)
             text = PageReferences.rewriting(text, renaming: renaming)
 
             // The one direction this feature must never err in: a picture

@@ -85,6 +85,8 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => Bytes(path).Contains("class_number"), Patience).Result, "the switch never reached the file");
 
         // Undone, and turned on again on the page that stayed open.
+        // The step is offered a moment after its file is written: pressed once it is, as in the other tests here.
+        Assert.True(Retry.WhileFalse(() => OffersAnUndo(app), Patience).Result, "the switch left no step to undo");
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
         Assert.True(Retry.WhileFalse(() => Bytes(path) is { Length: > 0 } now && !now.Contains("class_number"), Patience).Result, "Undo never reached the file");
         // The page is drawn again after the file is put back: pressed only once it shows the switch off.

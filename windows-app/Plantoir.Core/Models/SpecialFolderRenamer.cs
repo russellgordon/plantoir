@@ -545,6 +545,9 @@ public static class SpecialFolderRenamer
         string? workingFolder = HowITeachSettingsRow.WorkingFolderOf(courseDirectory);
         string course = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courseDirectory)));
         int attempts = 0;
+        // A change outside Undo of the course (#1070): refused before a page is read; one that begins later meets this rename's claim.
+        if (workingFolder is not null && CourseActivity.CourseIsChangingOutsideUndo(workingFolder, course))
+            throw new RenameException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameFolder(oldName, course, listIsBusy: false)));
         // The record before this run writes anything, read once (#899 W8b-17).
         var record = new RenameRecordClaim(oldName, newName, scope, courseDirectory, changesTheSettings: settings is not null);
         while (true)

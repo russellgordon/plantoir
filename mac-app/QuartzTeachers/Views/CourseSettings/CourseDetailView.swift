@@ -144,7 +144,8 @@ struct CourseDetailView: View {
 /// it with no window model and look at what is in the tree
 /// (`CourseDetailStructureTests`). The alerts about a change that was not
 /// written are here, not on the form: a field's write can fail after Planning
-/// is chosen, when the form is gone (#986).
+/// is chosen, when the form is gone (#986), and so can a change of the
+/// Curriculum connections (#1070).
 struct CourseDetailContent<Planning: View>: View {
 
     // MARK: - Stored properties
@@ -158,6 +159,10 @@ struct CourseDetailContent<Planning: View>: View {
 
     var form: CourseSettingsView {
         return CourseSettingsView(course: course, session: session)
+    }
+
+    var connectionChoice: CurriculumConnectionChoice {
+        return session.connectionChoice(for: course)
     }
 
     // MARK: - Body
@@ -188,6 +193,19 @@ struct CourseDetailContent<Planning: View>: View {
         .settingPutBackAlert(offer: Bindable(session).putBackOffer) { answer, shown in
             form.answerTheOffer(answer, to: shown)
         }
+        .stoppedChangeAlert(
+            connectionChoice.stopped,
+            leave: {
+                connectionChoice.leave()
+            },
+            tryAgain: {
+                let choice: CurriculumConnectionChoice = connectionChoice
+                Task {
+                    // A stop whose words are owed is on the trail alone.
+                    try? await choice.tryAgain()
+                }
+            }
+        )
     }
 }
 

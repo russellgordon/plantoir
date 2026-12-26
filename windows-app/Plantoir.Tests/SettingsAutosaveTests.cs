@@ -1120,7 +1120,8 @@ public sealed partial class SettingsAutosaveTests : IDisposable
     public void ThePageWritesWhatIsTypedAsItGoesAsPlantoirLeavesTheFrontAndAsTheWindowCloses()
     {
         Assert.Contains("if (!IsLoaded) TheFieldsAreGone();", View);
-        Assert.Contains("if (args.WindowActivationState != WindowActivationState.Deactivated) return;\n        WriteWhatIsBeingTyped();", View);
+        // As the window comes to the front it leaves; past that it writes (#1070 reads the pictures again there).
+        Assert.Matches(@"if \(args\.WindowActivationState != WindowActivationState\.Deactivated\)\n        \{\n[^}]*            return;\n        \}\n        WriteWhatIsBeingTyped\(\);", View);
         string window = AppSource("MainWindow.xaml.cs");
         int closing = window.IndexOf("private async void AskBeforeQuittingThroughWork(", StringComparison.Ordinal);
         int typed = window.IndexOf("FinishWhatIsTypedInCourseSettings(afterTheWait);", closing, StringComparison.Ordinal);

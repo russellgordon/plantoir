@@ -333,6 +333,11 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         case .added(let count):
             return count > 1
                 ? Wording.severalOnlyPartlyAdded(nouns: noun.plural) : Wording.onlyPartlyAdded(noun: noun.singular)
+        case .curriculumConnections:
+            // Not made into one of these: `CurriculumConnectionChange` throws
+            // such a stop. Its own title is owed
+            // (`connectionForms.owed`, aChangeLeftPartWay).
+            return change.title(noun: noun)
         }
     }
 
@@ -397,7 +402,7 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
             return (done: Wording.published, stillToDo: Wording.hidden)
         case .hidden:
             return (done: Wording.hidden, stillToDo: Wording.published)
-        case .madeReady, .duplicated, .madeRoom, .reDated, .added:
+        case .madeReady, .duplicated, .madeRoom, .reDated, .added, .curriculumConnections:
             return nil
         }
     }

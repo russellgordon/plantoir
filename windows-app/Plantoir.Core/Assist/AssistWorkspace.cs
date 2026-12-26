@@ -4921,11 +4921,15 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// Plan adding curriculum transclusions to a page.
     ///
-    /// They go inside the <c>%%curriculum-start%%</c> markers the example
-    /// content uses, and the markers matter: a course installed without
-    /// curriculum has that whole block stripped at build time, so a
-    /// transclusion outside them would leave a dangling reference on a
-    /// teacher's site rather than disappearing quietly.
+    /// They join the Curriculum connection the page has, in its own form. A
+    /// page with none gets one in the course's form (#1070), between the
+    /// <c>%%curriculum-start%%</c> markers the example content uses, and the
+    /// markers matter: a course installed without curriculum has that whole
+    /// block stripped at build time, so a transclusion outside them would
+    /// leave a dangling reference on a teacher's site rather than
+    /// disappearing quietly. A class page is refused here, before any copy or
+    /// step is made: it links to the activities the connections go on
+    /// (ruling 145).
     /// </summary>
     public CurriculumMentionsPlan PlanCurriculumMentions(
         string courseCode, int sectionNumber, string page, IReadOnlyList<string> codes)
@@ -4933,6 +4937,10 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
         string path = Page(course, section, page);
+        if (ClassFolderRule.IsClassPage(
+                Path.GetRelativePath(course.DirectoryPath, path),
+                ClassFolderRule.Names(course.Configuration.ClassFolder, course.Configuration.PerSectionFolders)))
+            throw new AssistRefusal(AssistWording.CurriculumConnectionsGoOnActivities);
         if (PageToRewrite.TextAt(path) is not { } text)
             throw new AssistRefusal(UnreadablePage(Path.GetFileNameWithoutExtension(path)));
 
@@ -4943,7 +4951,7 @@ public sealed partial class AssistWorkspace
         var alreadyThere = new List<string>();
         var unknown = new List<string>();
 
-        foreach (string raw in codes.Select(c => c.Trim()).Where(c => c.Length > 0).Distinct())
+        foreach (string raw in codes.Select(c => c.Trim()).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (!known.TryGetValue(raw, out var expectation)) { unknown.Add(raw); continue; }
             if (text.Contains($"[[{expectation.Code}]]", StringComparison.OrdinalIgnoreCase))
@@ -4960,21 +4968,9 @@ public sealed partial class AssistWorkspace
             Adding = adding,
             AlreadyThere = alreadyThere,
             Unknown = unknown,
-            HasBlockAlready = text.Contains(CurriculumStart, StringComparison.OrdinalIgnoreCase),
+            HasBlockAlready = CurriculumConnectionForms.HasAConnection(text),
         };
     }
-
-    private const string CurriculumStart = "%%curriculum-start%%";
-    private const string CurriculumEnd = "%%curriculum-end%%";
-
-    /// <summary>
-    /// The heading a new block opens with, the Mac's own
-    /// (<c>AssistCurriculumMentions.heading</c>; the Mac's output is the
-    /// <c>addCurriculumMentions</c> step in <c>contracts/undo-action-steps.json</c>).
-    /// Until #1039 Windows wrote "Today's work points here:" instead; pages that
-    /// carry that line keep it, and a block is found by its markers either way.
-    /// </summary>
-    private const string CurriculumHeading = "## Curriculum connection";
 
     /// <summary>Everything after the frontmatter fence, or the whole text if there is none.</summary>
     private static string BodyAfterFrontmatter(string pageText)
@@ -5032,27 +5028,8 @@ public sealed partial class AssistWorkspace
         // now, written all or none, with no recompute.
         var step = NewUndoStep("addCurriculumMentions", course.Code, section);
         string text = step.ReadText(path);
-        string lineEnd = text.Contains("\r\n") ? "\r\n" : "\n";
-        string transclusions = string.Join(lineEnd, plan.Adding.Select(e => $"![[{e.Code}]]"));
-
-        if (plan.HasBlockAlready)
-        {
-            // Append inside the existing block, keeping what is already there.
-            int end = text.IndexOf(CurriculumEnd, StringComparison.OrdinalIgnoreCase);
-            text = text[..end].TrimEnd() + lineEnd + transclusions + lineEnd + text[end..];
-        }
-        else
-        {
-            // A new block, before the "things to do" list if there is one —
-            // that list closes a class page, and the curriculum note belongs
-            // with the lesson rather than after the homework.
-            string block = CurriculumStart + lineEnd + CurriculumHeading + lineEnd + lineEnd +
-                           transclusions + lineEnd + CurriculumEnd + lineEnd;
-            int before = text.IndexOf("## Things to do", StringComparison.OrdinalIgnoreCase);
-            text = before > 0
-                ? text[..before] + block + lineEnd + text[before..]
-                : text.TrimEnd() + lineEnd + lineEnd + block;
-        }
+        bool joinsAConnection = CurriculumConnectionForms.HasAConnection(text);
+        text = course.Configuration.CurriculumConnections.WithExpectations(text, plan.Adding.Select(e => e.Code).ToList());
 
         try
         {
@@ -5071,7 +5048,8 @@ public sealed partial class AssistWorkspace
         return new AssistResult(true,
             $"Added {plan.Adding.Count} curriculum expectation{(plan.Adding.Count == 1 ? "" : "s")} to " +
             $"“{plan.PageTitle}” — {string.Join(", ", plan.Adding.Select(e => e.Code))}. " +
-            "They are wrapped in the curriculum markers, so a course installed without curriculum still builds. " +
+            // Said only of a connection made now: one that was there may have no markers.
+            (joinsAConnection ? "" : "They are wrapped in the curriculum markers, so a course installed without curriculum still builds. ") +
             "Look the page over in Plantoir.",
             backup);
     }

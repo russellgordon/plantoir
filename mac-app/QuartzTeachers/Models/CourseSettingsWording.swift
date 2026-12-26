@@ -39,6 +39,25 @@ enum CourseSettingsWording {
     /// Beside the pop-up button that chooses whose settings are shown (#986).
     nonisolated static let settingsForLabel: String = "Settings for"
 
+    // MARK: Curriculum connections (#1070): `curriculumRules.connectionForms.courseSettings`
+
+    nonisolated static let connectionsLabel: String = "Curriculum connections"
+    nonisolated static let connectionsListed: String = "Listed in full"
+    nonisolated static let connectionsFolded: String = "Folded into a box"
+    nonisolated static let connectionsInformation: String =
+        "Each page's curriculum connection lists the expectations it addresses. "
+        + "Plantoir builds the course's curriculum map from these, so the section stays on every page. "
+        + "This setting changes only how it looks."
+
+    nonisolated static func connectionsButton(_ form: CurriculumConnectionForm) -> String {
+        switch form {
+        case .listed:
+            return connectionsListed
+        case .folded:
+            return connectionsFolded
+        }
+    }
+
     // MARK: My progress (#595)
 
     nonisolated static let myProgressHeader: String = "My progress"

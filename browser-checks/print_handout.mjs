@@ -38,7 +38,8 @@
 // verify.sh runs it when a Chrome for Testing is found and says SKIPPED when
 // not. No packages: Node 22's own WebSocket speaks to Chrome directly.
 //
-//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>] [<plot page url>] [<open plot page url>]
+//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>] [<plot page url>] [<open plot page url>] [<listed page url>]
+//   node browser-checks/print_handout.mjs --only-listed <chrome binary> <listed page url>
 //
 // The too-tall page holds a 60-line formula and a 90-line table row, which
 // cannot print whole: every way of printing it, on both papers, must be
@@ -60,6 +61,13 @@
 // never be refused. NOT through the #plantoir-print= address: that prints as the
 // page is read, before any press, with the line closed, and would prove nothing.
 //
+// The listed page has two connections listed in full, each ended by the mark
+// Plantoir writes (#1070, ruling 234.3): a sentence and a smaller heading of the
+// teacher's after the first, a list straight under the second. All of it must be
+// on paper, in the handout and under ⌘P, and no expectation. --only-listed asks
+// that alone: verify.sh runs it on broken copies of the page
+// (lib/spoil_listed_connection.py).
+//
 // PLANTOIR_PRINT_CHECK_KEEP=<folder> keeps the PDFs there.
 
 import { execFileSync } from "node:child_process"
@@ -71,7 +79,9 @@ import { OPEN_POINTS, plotOnPaper } from "./lib/plot_on_paper.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 import { endsWith } from "./lib/verdict.mjs"
 
-const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl, plotUrl, openPlotUrl] = process.argv.slice(2)
+const onlyListed = process.argv[2] === "--only-listed"
+const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl, plotUrl, openPlotUrl, listedPage] = process.argv.slice(onlyListed ? 3 : 2)
+const listedUrl = onlyListed ? pageUrl : listedPage
 if (!chromePath || !pageUrl) {
   console.error("usage: node print_handout.mjs <chrome> <url> [<not-opted url>]")
   process.exit(2)
@@ -80,6 +90,11 @@ if (!chromePath || !pageUrl) {
 // The fixture's Curriculum connection: its own words, and the start of the
 // expectation it transcludes (EXC2O's B1.1).
 const CURRICULUM = /plantoir-curriculum-sentinel-7f3a|assess impacts of climate change/
+// The listed page's connections: their headings, and the starts of the
+// expectations they show (EXC2O's B1.3 and B1.2).
+const LISTED_CONNECTION = /Curriculum connection|sustainable practices used by various communities|assess impacts of climate change/i
+const LISTED_AFTER_THE_FIRST = ["plantoir-listed-sentence", "Where this leads", "plantoir-listed-smaller-heading"]
+const LISTED_UNDER_THE_SECOND = ["plantoir-listed-goggles", "plantoir-listed-tap-water"]
 const FOOTNOTE = /plantoir-footnote-sentinel-7f3a/
 // What the worksheet must carry (verify.sh's fixture): every question's
 // words, and the words on both sides of every hazard the reviews named.
@@ -362,16 +377,83 @@ async function connect(chunk) {
   }
   // The handout as the browser printed it, printed again by Chrome's own
   // printer into a PDF: the frame's document, laid out pages and all.
-  const toPdf = async (html, file, from = pageUrl) => {
-    await open(from)
+  const toPdf = async (html, file, address = pageUrl) => {
+    await open(address)
     await pause(500)
     const tree = await send("Page.getFrameTree")
-    const page = html.replace("<head>", `<head><base href="${from}">`).replace(/<script[^>]*paged[^>]*><\/script>/g, "")
+    const page = html.replace("<head>", `<head><base href="${address}">`).replace(/<script[^>]*paged[^>]*><\/script>/g, "")
     await send("Page.setDocumentContent", { frameId: tree.frameTree.frame.id, html: page })
     await evaluate("document.fonts.ready.then(() => true)")
     await evaluate("Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => null))).then(() => true)")
     const pdf = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0 })
     writeFileSync(file, Buffer.from(pdf.data, "base64"))
+  }
+
+  // ⌘P: the browser lays the page out itself, by the print stylesheet.
+  const printedText = async (url) => {
+    await send("Emulation.setEmulatedMedia", { media: "", ...light })
+    await open(url)
+    let onScreen = ""
+    for (let tries = 0; tries < 60; tries += 1) {
+      await pause(250)
+      onScreen = (await evaluate(
+        "document.readyState === 'complete' && document.querySelector('.center article') ? document.querySelector('.center article').innerText : ''",
+      )) ?? ""
+      if (onScreen !== "") break
+    }
+    // One more beat, for the page's own scripts to have run on load.
+    await pause(500)
+    await send("Emulation.setEmulatedMedia", { media: "print", ...light })
+    const onPaper = (await evaluate("document.querySelector('.center article').innerText")) ?? ""
+    return { onScreen, onPaper }
+  }
+
+  // Connections listed in full and ended by their marks, read off the PDFs.
+  const checkListed = async (report, problems) => {
+    const read = (words) => ({
+      connection: LISTED_CONNECTION.test(words),
+      before: words.includes("plantoir-listed-before"),
+      afterTheFirst: LISTED_AFTER_THE_FIRST.every((one) => words.includes(one)),
+      underTheSecond: LISTED_UNDER_THE_SECOND.every((one) => words.includes(one)),
+    })
+    const wordsOf = (file) => plainText(poppler("pdftotext", [file, "-"]))
+    const { onScreen } = await printedText(listedUrl)
+    const commandPFile = join(keep || work, "listed-commandP.pdf")
+    const pdf = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: false })
+    writeFileSync(commandPFile, Buffer.from(pdf.data, "base64"))
+    await send("Emulation.setEmulatedMedia", { media: "", ...light })
+    report.listed = { onScreen: read(onScreen), commandP: read(wordsOf(commandPFile)) }
+    const shown = report.listed.onScreen
+    if (!(shown.connection && shown.before && shown.afterTheFirst && shown.underTheSecond)) {
+      problems.push("the listed page does not show its connections and the words after them on screen (#1070)")
+    }
+    await open(`${listedUrl}#plantoir-print=questionsOnly&paper=portrait`)
+    const printed = await waitForPrint()
+    if (printed === null) {
+      const said = await evaluate("document.querySelector('.plantoir-print-status')?.textContent || ''")
+      problems.push(`the listed page's handout: nothing was printed${said ? " - the page said: " + said : ""} (#1070)`)
+    } else {
+      const handoutFile = join(keep || work, "listed-handout.pdf")
+      await toPdf(printed.html, handoutFile, listedUrl)
+      report.listed.handout = { ...read(wordsOf(handoutFile)), laidOut: `${printed.found}/${printed.expected}` }
+      if (printed.path !== "paged" || printed.found !== printed.expected || printed.overflowing !== 0) {
+        problems.push(`the listed page's handout: ${printed.found} of ${printed.expected} pieces laid out by ${printed.path} (#1070)`)
+      }
+    }
+    for (const way of ["commandP", "handout"]) {
+      const paper = report.listed[way]
+      if (!paper) continue
+      if (paper.connection) problems.push(`${way}: a Curriculum connection listed in full is printed (#1070)`)
+      if (!paper.before) problems.push(`${way}: his words before a connection listed in full are not printed (#1070)`)
+      if (!paper.afterTheFirst) problems.push(`${way}: his sentence and smaller heading after a connection's end mark are not printed (#1070)`)
+      if (!paper.underTheSecond) problems.push(`${way}: his list straight under a connection's end mark is not printed (#1070)`)
+    }
+  }
+
+  const sayAndFinish = (report, problems) => {
+    clearTimeout(timer)
+    const good = problems.length === 0
+    finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
   }
 
   const everyStep = async () => {
@@ -388,6 +470,11 @@ async function connect(chunk) {
     }
     const report = {}
     const problems = []
+    if (onlyListed) {
+      await checkListed(report, problems)
+      sayAndFinish(report, problems)
+      return
+    }
     for (const [mode, paper] of RUNS) {
       const run = `${mode}/${paper}`
       // A fresh document for each: a change of hash alone is not a page load,
@@ -496,24 +583,6 @@ async function connect(chunk) {
       }
     }
 
-    // ⌘P: the browser lays the page out itself, by the print stylesheet.
-    const printedText = async (url) => {
-      await send("Emulation.setEmulatedMedia", { media: "", ...light })
-      await open(url)
-      let onScreen = ""
-      for (let tries = 0; tries < 60; tries += 1) {
-        await pause(250)
-        onScreen = (await evaluate(
-          "document.readyState === 'complete' && document.querySelector('.center article') ? document.querySelector('.center article').innerText : ''",
-        )) ?? ""
-        if (onScreen !== "") break
-      }
-      // One more beat, for the page's own scripts to have run on load.
-      await pause(500)
-      await send("Emulation.setEmulatedMedia", { media: "print", ...light })
-      const onPaper = (await evaluate("document.querySelector('.center article').innerText")) ?? ""
-      return { onScreen, onPaper }
-    }
     const worksheet = await printedText(pageUrl)
     // Orientation is the dialog's under ⌘P (printablePages.paper): asked for
     // landscape, Chrome's printer must give landscape, which it does only
@@ -635,8 +704,8 @@ async function connect(chunk) {
         }
       }
     }
-    const good = problems.length === 0
-    finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
+    if (listedUrl) await checkListed(report, problems)
+    sayAndFinish(report, problems)
   }
   // A press no pointer could make, or any other error, ends in a FAIL line.
   socket.onopen = () => everyStep().catch((error) => finish(1, "FAIL: " + (error?.stack ?? error)))

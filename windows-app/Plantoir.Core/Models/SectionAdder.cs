@@ -32,7 +32,7 @@ public static class SectionAdder
     /// sentence for the number the dialog would offer, then the wait.
     /// </summary>
     public static string? WaitsForTheUnitWord(string workingFolder, Course course) =>
-        CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, course.Code)
+        CourseActivity.AnotherChangeHoldsTheCourse(workingFolder, course.Code)
             ? RefusedForAnotherChange.Said(RefusedForAnotherChange.AddSection(SuggestedNumber(course.SectionNumbers), course.Code, listIsBusy: false))
             : null;
 
@@ -57,7 +57,8 @@ public static class SectionAdder
         // u7-19d item 1): the dialog's Add is greyed meanwhile, and refused
         // here when the click beat the grey, since the new section would copy
         // a tree and settings that change under it.
-        if (AddWaits(course) is not null)
+        if (AddWaits(course) is not null
+            || (HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath) is { } changing && CourseActivity.CourseIsChangingOutsideUndo(changing, course.Code)))
             throw new SectionAddException(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddSection(number, course.Code, listIsBusy: false)));
         if (config.SectionNumbers.Contains(number))
             throw new SectionAddException($"Section {number} of {course.Code} already exists.");

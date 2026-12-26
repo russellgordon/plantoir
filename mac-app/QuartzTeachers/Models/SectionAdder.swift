@@ -160,7 +160,9 @@ enum SectionAdder {
         // sheet's Add Section is greyed meanwhile, and refused here when the
         // click beat the grey, since the new section would copy a tree and
         // settings that change under it.
-        if CourseActivity.longChangeHoldReason(folderPath: course.workingFolderPath, courseCode: course.code) != nil {
+        // A change of the whole course outside Undo too (#1070).
+        if CourseActivity.longChangeHoldReason(folderPath: course.workingFolderPath, courseCode: course.code) != nil
+            || CourseActivity.courseIsChangingOutsideUndo(folderPath: course.workingFolderPath, courseCode: course.code) {
             throw Problem.anotherChangeIsUnderWay(course.displayCode, sectionNumber)
         }
         if course.sectionNumbers.contains(sectionNumber) {

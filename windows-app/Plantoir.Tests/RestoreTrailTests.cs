@@ -69,6 +69,19 @@ public sealed class RestoreTrailTests : IDisposable
         AssertNoSizeAndNoPath(line);
     }
 
+    /// <summary>Beside a whole-course change outside Undo (#1070): the contract's whole line, once, and no phrase.</summary>
+    [Fact]
+    public void ARestoreRefusedForAnotherChangeWritesTheContractsLine()
+    {
+        using (CourseActivity.BeginChangeOutsideUndo(Folder, Code))
+            Assert.Throws<CourseRestorer.RestoreException>(Restore);
+
+        string line = Assert.Single(Lines("another change to this course was still being made"));
+        Assert.EndsWith("Restore of ICS3U not started: another change to this course was still being made.", line);
+        Assert.Empty(Lines("refused:"));
+        Assert.Empty(Lines("the course as it was is in Archived"));
+    }
+
     [Fact]
     public void ARestoreRefusedAfterTheArchiveWritesOneLineAskedAfterTheArchive()
     {

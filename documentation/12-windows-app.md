@@ -13332,6 +13332,36 @@ was all that kept a box apart from the words beside it. Tests:
 setting, and both kinds of folder through the real write) and
 `FolderScaffoldContractTests.EveryFolderAddedLaterInAFoldedCourseCase`.
 
+**What the assistant adds (#1070).** `CurriculumConnectionForms.WithExpectations`
+puts each expectation at the end of the connection the page has, in that
+connection's own form, and above an end mark; a page with none gets one in the
+course's form, between markers. What counts as a connection, and where it ends,
+is `PageLines`, the Course Settings rewrite's own test. On a class page
+`AssistWorkspace.PlanCurriculumMentions` refuses in ruling 145's words, before
+any copy or step; both tools plan first, so both answer it. Tests:
+`CurriculumMentionsTests` (`assistant.cases`, each with Undo and Redo to the
+byte, and `classPageCases` through both tools).
+
+**The two choices on screen (#1070).** Course Settings' "Curriculum
+connections" is the last row of Content Structure.
+`CurriculumConnectionsSettingsView` draws it: WinUI's own `RadioButtons` in two
+columns, each button as wide as the picture under it, the line that says why
+they are greyed right under them, and two pictures only to look at (no press,
+nothing for Narrator). The page owns the `CurriculumConnectionsChoice`
+(`CourseSettingsView.Connections.cs`), so drawing the form again loses nothing.
+- *What greys them* is `MayChoose`, *the line* is `WhyGreyed`
+  (`CourseActivity.WhyAWholeCourseChangeWaits`). Not `BusyReason`: that knows
+  nothing of a copy being saved, and names an assistant's open session, which
+  greys nothing here.
+- *The pictures* are `CurriculumConnectionExample`: the course's first three
+  expectations in the coverage map's order, read off the window's thread, again
+  when the form is drawn and when the window comes to the front.
+- *A stop* is shown over the window in its turn (`DialogGate.ShowInTurnAsync`),
+  never over the form, which is away while Planning shows. A change left part
+  way says nothing yet: its title is owed (`connectionForms.owed`).
+Tests: `CurriculumConnectionChangeTests`, `CurriculumConnectionExampleTests`,
+and, in the window, `CurriculumConnectionsSettingsUiTests`.
+
 **Testing.** `FolderScaffoldContractTests` (all 7 `foldersAddedLater.cases`
 as bytes, the 15 `titleQuoting.cases`, the 6 `frontPages` cases twice each
 through the real `SectionAdder.AddSection`, every skeleton template against
@@ -19269,7 +19299,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 - A refused swap leaves no empty folder it made.
 - Re-date Classes and Roll Over are each one step on Windows: one Undo puts back the pages and the timetable they were re-dated onto.
 
-**A new page's bytes are the Mac's (#1039, #1040).** A page Windows writes from a C# raw string literal (the class page skeleton) is made LF by `AssistWorkspace.PageTextFromLiteral` before it is saved, because a raw literal takes its line ends from the checkout that compiled it: built from a `core.autocrlf true` checkout, the skeleton was CRLF on every line but the unit tag's two. A new curriculum block opens with `## Curriculum connection`, the Mac's heading (the Mac's output is the `addCurriculumMentions` step in `contracts/undo-action-steps.json`, which `CurriculumMentionsTests` reads). Until #1039 Windows opened it with "Today's work points here:"; pages that carry that line keep it, since a block is found by its `%%curriculum-start%%` and `%%curriculum-end%%` markers, never by its first line. The only other raw literal in `Plantoir.Core` that reaches a file, `TaskScheduling.TaskXml`, is Task Scheduler's own XML, not a teacher's page.
+**A new page's bytes are the Mac's (#1039, #1040).** A page Windows writes from a C# raw string literal (the class page skeleton) is made LF by `AssistWorkspace.PageTextFromLiteral` before it is saved, because a raw literal takes its line ends from the checkout that compiled it: built from a `core.autocrlf true` checkout, the skeleton was CRLF on every line but the unit tag's two. A new curriculum block opens with `## Curriculum connection`, the Mac's heading (the Mac's output is the `addCurriculumMentions` step in `contracts/undo-action-steps.json`, which `CurriculumMentionsTests` reads). Until #1039 Windows opened it with "Today's work points here:"; pages that carry that line keep it. Since #1070 a connection is found by the words of its heading or its box, not by its markers, so such a block is no connection and is left as it is. The only other raw literal in `Plantoir.Core` that reaches a file, `TaskScheduling.TaskXml`, is Task Scheduler's own XML, not a teacher's page.
 
 ### What Windows has built: W7b2-4, the How I Teach page (#899, #949)
 

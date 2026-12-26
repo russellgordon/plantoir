@@ -19,16 +19,23 @@ nonisolated struct UndoStepMaker: Equatable, Sendable {
     /// takes it back, from the conversation's `AssistChangeHistory`.
     let appendsNothing: Bool
 
+    /// True for a change of a whole course made outside Undo (#1070, ruling
+    /// 231): it appends nothing to the folder's list either, and its own is
+    /// kept where recovery looks (`OutsideUndoLists`), so a crash cannot
+    /// split it.
+    let isOutsideUndo: Bool
+
     /// The action's wording key (U7 names the words): `publishPages`,
     /// `makeRoomForClasses` and the rest (documentation 09, "U3").
     let actionKey: String
 
     // MARK: - Initializer
 
-    init(madeBy: String, action actionKey: String, appendsNothing: Bool = false) {
+    init(madeBy: String, action actionKey: String, appendsNothing: Bool = false, isOutsideUndo: Bool = false) {
         self.madeBy = madeBy
         self.actionKey = actionKey
         self.appendsNothing = appendsNothing
+        self.isOutsideUndo = isOutsideUndo
     }
 
     // MARK: - Functions
@@ -44,9 +51,16 @@ nonisolated struct UndoStepMaker: Equatable, Sendable {
         return UndoStepMaker(madeBy: "", action: actionKey, appendsNothing: true)
     }
 
+    /// A change of a whole course made outside Undo (#1070). Its name and
+    /// `madeBy` are only ever on its own list. Made by `ChangeOutsideUndo`,
+    /// which holds the course meanwhile.
+    static func outsideUndo(_ actionKey: String) -> UndoStepMaker {
+        return UndoStepMaker(madeBy: "sheet", action: actionKey, appendsNothing: true, isOutsideUndo: true)
+    }
+
     /// The same maker, for another action.
     func making(_ actionKey: String) -> UndoStepMaker {
-        return UndoStepMaker(madeBy: madeBy, action: actionKey, appendsNothing: appendsNothing)
+        return UndoStepMaker(madeBy: madeBy, action: actionKey, appendsNothing: appendsNothing, isOutsideUndo: isOutsideUndo)
     }
 }
 
@@ -1247,7 +1261,9 @@ nonisolated final class JournaledStep: Sendable {
         // that appends nothing, a list of its own that is gone once it is
         // made (#899 M7).
         let journal: UndoJournal
-        if maker.appendsNothing {
+        if maker.isOutsideUndo {
+            journal = try listOutsideUndo(root: root)
+        } else if maker.appendsNothing {
             journal = JournaledStep.listOfItsOwn()
         } else {
             guard let folderList = try? UndoJournalLocation.standardJournal(forWorkingFolderAt: root) else {
@@ -1255,13 +1271,15 @@ nonisolated final class JournaledStep: Sendable {
             }
             journal = folderList
         }
+        var leavesItsList: Bool = false
         defer {
-            JournaledStep.removeIfItsOwn(journal, maker: maker)
+            JournaledStep.removeIfItsOwn(journal, maker: maker, leavingItsList: leavesItsList)
         }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(
             draft, in: journal, settlingARace: settlingARace,
             whenItCannotBegin: noteWhetherTheListHadRoom
         )
+        leavesItsList = JournaledStep.leavesSomethingToSettle(outcome)
         switch outcome {
         case .applied(let seq):
             noteThatItWasMade(seq, in: journal)
@@ -1280,14 +1298,17 @@ nonisolated final class JournaledStep: Sendable {
         case .leftPartWay(let refusal, let keptOriginals):
             let left: UndoLeftPartWay? = UndoLeftPartWay(
                 in: journal, root: root, course: courseCode, section: section,
-                changes: changes, keptOriginals: keptOriginals, isOnAListOfItsOwn: maker.appendsNothing
+                changes: changes, keptOriginals: keptOriginals, isOnAListOfItsOwn: maker.appendsNothing && !maker.isOutsideUndo
             )
             if let left, finishes(left) {
                 noteThatItWasMade(left.seq, in: journal)
+                leavesItsList = false
                 return nil
             }
             if maker.appendsNothing, let left, left.mayBePutBackSilently, left.settle(.everythingBack) != nil {
-                // Its list goes with this call, so now is the only time.
+                // Its list goes with this call, so now is the only time; a
+                // change outside Undo keeps its own, and is whole again now.
+                leavesItsList = false
                 throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
             }
             left?.remember()
@@ -1320,8 +1341,39 @@ nonisolated final class JournaledStep: Sendable {
         return UndoJournal(folderURL: folder)
     }
 
-    /// Takes away a list of its own once its change is made.
-    static func removeIfItsOwn(_ journal: UndoJournal, maker: UndoStepMaker) {
+    /// Where a change made outside Undo keeps its list (#1070). Refused,
+    /// with nothing changed, when it cannot be made.
+    private func listOutsideUndo(root: URL?) throws -> UndoJournal {
+        guard let root else {
+            throw JournaledStepError.couldNotRecordTheStep
+        }
+        do {
+            return try OutsideUndoLists.newList(forWorkingFolderAt: root)
+        } catch {
+            noteWhetherTheListHadRoom(error)
+            throw JournaledStepError.couldNotRecordTheStep
+        }
+    }
+
+    /// Whether the door left something a recovery has to settle, so the list
+    /// of a change made outside Undo must stay.
+    static func leavesSomethingToSettle(_ outcome: JournaledWriteOutcome) -> Bool {
+        switch outcome {
+        case .leftPartWay, .couldNotFinish, .stoppedByATest:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Takes away a list of its own once its change is made. One of a change
+    /// outside Undo stays while something of it is left part way.
+    static func removeIfItsOwn(_ journal: UndoJournal, maker: UndoStepMaker, leavingItsList: Bool = false) {
+        if maker.isOutsideUndo {
+            let diesHere: Bool = UndoKillPoints.stopsHere(.beforeAnOutsideUndoListGoes)
+            OutsideUndoLists.theChangeHasEnded(on: journal, leavingItsList: leavingItsList || diesHere)
+            return
+        }
         if maker.appendsNothing {
             try? FileManager.default.removeItem(at: journal.folderURL)
             UndoFoldCache.forgetAListGone(journal.folderURL)
@@ -1507,7 +1559,9 @@ nonisolated final class JournaledStep: Sendable {
         // step with none (#899 M1).
         // A change that appends nothing: a list of its own (#899 M7).
         var journal: UndoJournal = UndoJournalLocation.noFolderJournal()
-        if maker.appendsNothing {
+        if maker.isOutsideUndo {
+            journal = try listOutsideUndo(root: root)
+        } else if maker.appendsNothing {
             journal = JournaledStep.listOfItsOwn()
         } else if let root {
             guard let folderList = try? UndoJournalLocation.standardJournal(forWorkingFolderAt: root) else {
@@ -1515,13 +1569,15 @@ nonisolated final class JournaledStep: Sendable {
             }
             journal = folderList
         }
+        var leavesItsList: Bool = false
         defer {
-            JournaledStep.removeIfItsOwn(journal, maker: maker)
+            JournaledStep.removeIfItsOwn(journal, maker: maker, leavingItsList: leavesItsList)
         }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(
             ops: draft, in: journal, places: plan.places,
             whenItCannotBegin: noteWhetherTheListHadRoom
         )
+        leavesItsList = JournaledStep.leavesSomethingToSettle(outcome)
         switch outcome {
         case .applied(let seq), .appliedOverAnotherChange(let seq, _):
             noteThatItWasMade(seq, in: journal)
@@ -1535,6 +1591,19 @@ nonisolated final class JournaledStep: Sendable {
         case .refused(let refusal):
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         case .leftPartWay(let refusal, let keptOriginals):
+            // Whole again at once when nothing but Plantoir's own is kept
+            // beside its pages, as `make` does for a step of files alone.
+            if maker.isOutsideUndo, let root, let courseCode {
+                let left: UndoLeftPartWay? = UndoLeftPartWay(
+                    in: journal, root: root, course: courseCode, section: section,
+                    changes: changes, keptOriginals: keptOriginals, isOnAListOfItsOwn: false
+                )
+                if let left, left.mayBePutBackSilently, left.settle(.everythingBack) != nil {
+                    leavesItsList = false
+                    throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+                }
+                left?.remember()
+            }
             throw JournaledStepError.leftPartWay(
                 refusal, fileName: JournaledStep.fileName(in: refusal), keptOriginals: keptOriginals
             )

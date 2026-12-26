@@ -3495,7 +3495,7 @@ class WorkspaceModel {
             return nil
         }
         if let whenTheUnitWordIsRenamed,
-           CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: courseCode) {
+           CourseActivity.anotherChangeHoldsTheCourse(folderPath: workspacePath, courseCode: courseCode) {
             return whenTheUnitWordIsRenamed
         }
         // A Rename folder of the course under way in any window (#899 U4b):
@@ -3605,7 +3605,9 @@ class WorkspaceModel {
         // A Rename Unit Word of the course, in any window (#899 u7-19c,
         // Round 19 number 1): greyed first, refused here when the click beat
         // the grey, since the course rename moves the folder its swaps name.
-        if isRenamingItsUnitWord(course.code) {
+        // A change of the whole course outside Undo the same (#1070).
+        if isRenamingItsUnitWord(course.code)
+            || CourseActivity.courseIsChangingOutsideUndo(folderPath: course.workingFolderPath, courseCode: course.code) {
             renamingCourseCode = nil
             renameProblem = CourseRenamer.CouldNotRename(
                 course: course, requestedCode: requestedCode,
@@ -4182,6 +4184,10 @@ class WorkspaceModel {
         facts.unitWordRenameUnderWay = CourseActivity.courseIsRenamingItsUnitWord(
             folderPath: workspacePath, courseCode: courseCode
         )
+        // The same sentence, and its own line on the trail (#1070).
+        facts.changeOutsideUndoUnderWay = CourseActivity.courseIsChangingOutsideUndo(
+            folderPath: workspacePath, courseCode: courseCode
+        )
         facts.busyHere = CourseActivity.courseIsBusy(folderPath: workspacePath, courseCode: courseCode)
         facts.revisingAssistant = CourseActivity.revisingAssistant(folderPath: workspacePath, courseCode: courseCode)
         refreshCoursesRevisedElsewhere()
@@ -4534,7 +4540,7 @@ class WorkspaceModel {
         if !course.sectionNumbers.contains(sectionNumber) || !folderIsThere {
             return OneSectionRestoreWording.sectionNotInCourse(section: sectionNumber, course: item.courseCode)
         }
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: course.workingFolderPath, courseCode: course.code) {
             return RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(
                 section: sectionNumber, course: course.displayCode, listIsBusy: false
             ))

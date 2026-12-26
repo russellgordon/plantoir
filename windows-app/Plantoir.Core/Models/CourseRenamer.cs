@@ -159,7 +159,7 @@ public static class CourseRenamer
     /// when the rename begins.
     /// </summary>
     public static CourseRenameStopped? UnitWordRenameRefusal(string workingFolder, string courseCode) =>
-        CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)
+        CourseActivity.AnotherChangeHoldsTheCourse(workingFolder, courseCode)
             ? new CourseRenameStopped(courseCode, courseCode, CourseRenameCause.AnotherChange)
             : null;
 
@@ -187,6 +187,8 @@ public static class CourseRenamer
                                                    ?? SpecialNames.RenameCourseUnderWay.Replace("{course}", course.Code));
         try
         {
+            // Asked again with the claim held: a change outside Undo that began between the two is seen here, or sees the claim (#1070).
+            if (UnitWordRenameRefusal(workingFolder, course.Code) is { } another) throw another;
             Outcome outcome = await Task.Run(() =>
             {
                 HoldThePlanForTests();

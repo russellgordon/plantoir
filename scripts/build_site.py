@@ -6185,6 +6185,38 @@ def _writable(path) -> None:
 _when_undated_pages_last_changed: dict = {}
 
 
+# What the page's print code reads as the end of its Curriculum connection
+# (contracts: printablePages.curriculumConnection.theMark; print.inline.ts).
+CURRICULUM_END_ELEMENT = "<div data-plantoir-curriculum-end hidden></div>"
+
+
+def with_the_curriculum_end_shown(text: str, printable) -> str:
+    """
+    A page's text with `CURRICULUM_END_ELEMENT` after each end marker, on a page
+    that opts in to printing (#1070, ruling 234.3).
+
+    The marker is a comment, so Quartz takes it off, and the words under it
+    would then be part of the connection, which is never printed. The marker
+    stays: the coverage map reads it. The empty line on each side is needed:
+    without one, Markdown reads the next words as part of the element. A page
+    that has the element already is not given a second one.
+    """
+    end_marker = "%%curriculum-end%%"
+    if not page_features.opts_in(printable) or end_marker not in text:
+        return text
+    code = markdown_code.code_ranges(text)
+    lines = text.split("\n")
+    result = []
+    start = 0
+    for index, line in enumerate(lines):
+        result.append(line)
+        is_mark = line.rstrip() == end_marker and not markdown_code.is_in_code(code, start)
+        if is_mark and lines[index + 1:index + 3] != ["", CURRICULUM_END_ELEMENT]:
+            result += ["", CURRICULUM_END_ELEMENT, ""]
+        start += len(line) + 1
+    return "\n".join(result)
+
+
 def process_frontmatter(file_path: Path, section_number: int):
     if file_path.suffix.lower() != ".md":
         return
@@ -6243,6 +6275,8 @@ def process_frontmatter(file_path: Path, section_number: int):
     start_sentinel, end_sentinel, _ = _get_excluded_note_config()
     if post.content and start_sentinel in post.content and end_sentinel in post.content:
         post.content = _strip_sentinels(post.content, start_sentinel, end_sentinel)
+
+    post.content = with_the_curriculum_end_shown(post.content, post.get("printable"))
 
     # NOTE: Removed unconditional Curriculum timestamp bump here.
     # The new logic runs after all files are copied, syncing curriculum files

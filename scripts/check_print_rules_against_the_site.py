@@ -11,7 +11,7 @@ run inside the container, and Windows' `PythonToolchainTests` discovers every
       -v "$(pwd)/scripts/check_print_rules_against_the_site.py:/opt/scripts/check_print_rules_against_the_site.py:ro" \
       quartz-teacher:dev-test python3 /opt/scripts/check_print_rules_against_the_site.py
 
-Two halves:
+Three parts:
 
 1. `support/quartz/components/scripts/printRules.ts` - the file the page's
    own print code imports - is bundled with the scaffold's esbuild and every
@@ -25,6 +25,8 @@ Two halves:
    `build_site.process_frontmatter`), and what comes out must be the parsed
    value the case states. So a PyYAML raise that changed what `printable: yes`
    or an unquoted `[[x.pdf]]` means fails here.
+3. Every page in `printablePages.curriculumConnection.theMark` is put through
+   the build (#1070, ruling 234.3).
 """
 import json
 import subprocess
@@ -76,6 +78,7 @@ for (const c of curriculum.callouts) {
 for (const c of curriculum.sections) {
   const blocks = c.blocks.map((text) => {
     if (text === "the footnotes") return { heading: null, level: 1 }
+    if (text === "the mark that ends it") return { heading: null, level: 0, endsConnection: true }
     const callout = /^> \[![^\]]+\][+-]? (.*)$/.exec(text)
     if (callout) return { heading: null, level: 0, callout: callout[1] }
     const heading = /^(#{1,6}) (.*)$/.exec(text)
@@ -200,10 +203,28 @@ def run_the_typed_lines(folder: Path) -> list:
     return failures
 
 
+def run_the_end_marks(folder: Path) -> list:
+    """Each theMark case as a whole page through the build, twice, as a page in
+    a folder that is both shared and per-section goes."""
+    failures = []
+    cases = contracts.section("shared-rules", "printablePages", "curriculumConnection", "theMark", "cases")
+    for case in cases:
+        page = folder / "marked.md"
+        opts_in = "printable: true\n" if case["printable"] else ""
+        page.write_text(f"---\ntitle: Lab\n{opts_in}---\n{case['text']}", encoding="utf-8")
+        for time in ("once", "twice"):
+            build_site.process_frontmatter(page, 1)
+            got = build_site.frontmatter.load(page).content
+            if got != case["built"].strip():
+                failures.append(f"theMark {case['name']}, built {time}: {got!r}")
+    print(f"theMark: {len(cases)} pages read through the build")
+    return failures
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
-        failures = run_the_rules_in_node(folder) + run_the_typed_lines(folder)
+        failures = run_the_rules_in_node(folder) + run_the_typed_lines(folder) + run_the_end_marks(folder)
     for failure in failures:
         print("FAIL " + failure)
     if failures:

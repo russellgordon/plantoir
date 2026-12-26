@@ -53,6 +53,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         /// <param name="Count">How many classes were asked for.</param>
         public sealed record Added(int Count) : Change;
         public sealed record MadeReady(string CourseCode, int Section) : Change;
+        /// <summary>A course's curriculum connections, from Course Settings (#1070; <c>connectionForms.courseChange.message</c>).</summary>
+        public sealed record CurriculumConnections(CurriculumConnectionForm Chosen) : Change;
 
         public string TitleFor(ClassNoun noun)
         {
@@ -69,6 +71,8 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
                 MadeReady(var course, var section) => NotMadeReady
                     .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
                     .Replace("{course}", course, StringComparison.Ordinal),
+                CurriculumConnections(CurriculumConnectionForm.Folded) => ConnectionsNotFolded,
+                CurriculumConnections => ConnectionsNotListed,
                 _ => throw new UnreachableException(),
             };
         }
@@ -87,6 +91,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
             MadeRoom(var section) => RefusedForAnotherChange.MakeRoomForClasses(noun == ClassNoun.Meeting ? "meetings" : "classes", section, course, listIsBusy),
             ReDated(var section) => RefusedForAnotherChange.RedateClasses(noun == ClassNoun.Meeting ? "meetings" : "classes", section, course, listIsBusy),
             Added(var count) => RefusedForAnotherChange.AddClass(noun, count, course, listIsBusy),
+            CurriculumConnections => RefusedForAnotherChange.SaveCourseSettings(course, listIsBusy),
             _ => throw new UnreachableException(),
         };
     }
@@ -107,6 +112,16 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public const string NotAdded = "The {noun} was not added.";
     public const string SeveralNotAdded = "The {nouns} were not added.";
     public const string NotMadeReady = "{course} Section {section} was not made ready for the start of the year.";
+    /// <summary><c>connectionForms.courseChange.message.titles.folded</c> (#1070).</summary>
+    public const string ConnectionsNotFolded = "The curriculum connections were not folded into a box.";
+    /// <summary><c>connectionForms.courseChange.message.titles.listed</c> (#1070).</summary>
+    public const string ConnectionsNotListed = "The curriculum connections were not listed in full.";
+    /// <summary><c>connectionForms.courseChange.message.wording.pageCouldNotBeRead</c> (ruling 234.6).</summary>
+    public const string PageCouldNotBeRead =
+        "“{page}” could not be read. The working folder may still be syncing. Wait for it to finish, then choose Try Again.";
+    /// <summary><c>connectionForms.courseChange.message.wording.folderCouldNotBeOpened</c> (ruling 238).</summary>
+    public const string FolderCouldNotBeOpened =
+        "The folder “{folder}” could not be opened. The working folder may still be syncing. Wait for it to finish, then choose Try Again.";
     public const string NothingChanged = "Nothing was changed.";
     /// <summary><c>anAssistantsOtherChanges.openings.writeHowITeach</c>.</summary>
     public const string NothingSaved = "Nothing was saved.";
@@ -146,6 +161,13 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public bool DiskIsFull { get; init; }
 
     /// <summary>
+    /// What is said of a page that could not be read, or a folder that could
+    /// not be opened, before anything was written (#1070). Course Settings'
+    /// alone: it never travels to a window from the menu's server.
+    /// </summary>
+    public string? WhatCouldNotBeRead { get; init; }
+
+    /// <summary>
     /// Another change was still being made (ruling 220.2): <see cref="Title"/>
     /// and <see cref="RefusedForAnotherChange.WaitAMoment"/> are then the
     /// whole of it, and "Nothing was changed." is not said.
@@ -154,8 +176,9 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
 
     // ---- Computed properties ---------------------------------------------------------
 
-    /// <summary>For a full disk, and for a read-only page, what it is and how to put it right: the sheet says it in place of the row, and its last words are the sheet's Try Again. Null otherwise.</summary>
-    public string? HowToPutItRight => DiskIsFull ? TheDiskIsFull
+    /// <summary>For a full disk, for a read-only page, and for what could not be read, what it is and how to put it right: the sheet says it in place of the row, and its last words are the sheet's Try Again. Null otherwise.</summary>
+    public string? HowToPutItRight => WhatCouldNotBeRead is { } notRead ? notRead
+        : DiskIsFull ? TheDiskIsFull
         : !PageIsReadOnly || Row is null ? null
         : PageIsTheFrontPage ? TheFrontPageIsReadOnly : AssistWording.RollOverPageReadOnlyOnWindows(Row.Value);
 
@@ -192,6 +215,16 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         if (error is UndoStepAnotherChangeException another)
         {
             return SaidForAnotherChange(change, noun, course, another.ListIsBusy);
+        }
+        if (error is CurriculumPageNotReadException notRead)
+        {
+            string page = PageName(Path.GetRelativePath(folder, notRead.Page)) ?? Path.GetFileNameWithoutExtension(notRead.Page);
+            return new SaveThatStopped(change.TitleFor(noun), null) { WhatCouldNotBeRead = PageCouldNotBeRead.Replace("{page}", page, StringComparison.Ordinal) };
+        }
+        if (error is CurriculumFolderNotOpenedException notOpened)
+        {
+            string notOpenedName = Path.GetFileName(Path.TrimEndingDirectorySeparator(notOpened.Folder));
+            return new SaveThatStopped(change.TitleFor(noun), null) { WhatCouldNotBeRead = FolderCouldNotBeOpened.Replace("{folder}", notOpenedName, StringComparison.Ordinal) };
         }
         if (error is not UndoStepRefusedException refused) return null;
         string path = refused.Refusal.Path ?? "";

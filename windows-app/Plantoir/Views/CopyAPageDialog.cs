@@ -133,6 +133,7 @@ public sealed class CopyAPageDialog
         // window's, which is the one a window closed with the dialog up and
         // the marketing capture's dialog (never closed by itself) reach.
         CourseActivity.FolderRenameChanged += FolderRenameChanged;
+        CourseActivity.UndoHoldsChanged += AnotherChangeMoved;   // a whole-course change outside Undo (#1070)
         // #1152: and a deploy, by this app or by another program.
         CourseActivity.PublishChanged += DeployChanged;
         LeaseWatcher.Changed += DeployChanged;
@@ -194,6 +195,12 @@ public sealed class CopyAPageDialog
 
     private void FolderRenameChanged() => _dialog.DispatcherQueue.TryEnqueue(RefreshAsk);
 
+    private void AnotherChangeMoved() => _dialog.DispatcherQueue.TryEnqueue(() =>
+    {
+        RefreshAsk();
+        RefreshChecklistCopy();
+    });
+
     private void DeployChanged() => _dialog.DispatcherQueue.TryEnqueue(RefreshAsk);
 
     private void OwnerClosed(object sender, WindowEventArgs args) => LetGo();
@@ -202,6 +209,7 @@ public sealed class CopyAPageDialog
     private void LetGo()
     {
         CourseActivity.FolderRenameChanged -= FolderRenameChanged;
+        CourseActivity.UndoHoldsChanged -= AnotherChangeMoved;
         CourseActivity.PublishChanged -= DeployChanged;
         LeaseWatcher.Changed -= DeployChanged;
         _owner.Closed -= OwnerClosed;
@@ -266,7 +274,8 @@ public sealed class CopyAPageDialog
         // as a deploy of the destination does (#1152).
         string? problem = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination);
         StatusColour.SayOrHide(_askNote, problem, StatusKind.Blocking);
-        DialogButtons.EnablePrimary(_dialog, problem is null && _chosenPage is not null && _folder.SelectedItem is string);
+        DialogButtons.EnablePrimary(_dialog, problem is null && _chosenPage is not null && _folder.SelectedItem is string
+            && !CoursePageCopy.AnotherChangeGreysCopy(_workspacePath, _source, Destination));
     }
 
     // ---- Stage 2: the checklist, in the future tense ------------------------
@@ -362,7 +371,15 @@ public sealed class CopyAPageDialog
         foreach (var skip in plan.Skipped)
             Add(_sentences, Say(CopyPageWording.KeyFor(CoursePageCopy.FutureOf(skip.Reason), _request?.Source.Configuration.ClassNoun ?? ClassNoun.Class), ("page", skip.Name)));
         if (plan.LinksLeadingNowhere.Count > 0) Add(_sentences, CopyPageWording.Names(plan.LinksLeadingNowhere));
-        DialogButtons.EnablePrimary(_dialog, plan.Pages.Count > 0);
+        RefreshChecklistCopy();
+    }
+
+    /// <summary>The checklist's Copy: live with a page to copy, greyed while either course is changed whole outside Undo (#1070).</summary>
+    private void RefreshChecklistCopy()
+    {
+        if (_stage != Stage.Checklist || _copyIsRunning) return;
+        DialogButtons.EnablePrimary(_dialog, _plan!.Pages.Count > 0
+            && !CoursePageCopy.AnotherChangeGreysCopy(_workspacePath, _source, _request!.Destination));
     }
 
     private static void Add(Panel panel, string text) =>
@@ -383,6 +400,7 @@ public sealed class CopyAPageDialog
                 // before anything is planned; the source is asked first.
                 if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
                 if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
+                if (CoursePageCopy.WhyAnotherChangeWaits(_workspacePath, _source, destination, _chosenPage) is { } changing) { ShowRefusal(changing); return; }
                 _unticked.Clear();
                 _request = new CoursePageCopy.Request(_source, destination, _chosenPage, folder, _alsoLinked.IsChecked == true);
                 _firstPlan = _plan = CoursePageCopy.MakePlan(_request);
@@ -411,6 +429,8 @@ public sealed class CopyAPageDialog
         // source first (#1067 W2), then the destination.
         if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
         if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
+        // A whole-course change outside Undo of either (#1070), here, at the press before the checklist, and in Copy after the backup.
+        if (CoursePageCopy.WhyAnotherChangeWaits(_workspacePath, _source, destination, request.Page) is { } changing) { ShowRefusal(changing); return; }
         string course = ReferenceCourse.ShownCode(destination);
         // Read now: "Saving a copy…" takes the checklist off the dialog.
         object pressedAt = _dialog.Content;
@@ -468,6 +488,11 @@ public sealed class CopyAPageDialog
     {
         _stage = Stage.Result;
         string course = ReferenceCourse.ShownCode(request.Destination);
+        if (outcome.RefusedForAChange is { } changing)
+        {
+            ShowRefusal(changing);
+            return;
+        }
         if (outcome.Refusal is { } refusal)
         {
             ShowRefusal(Say(refusal, ("course", course)));

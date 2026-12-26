@@ -169,7 +169,14 @@ public static class PagePaths
     /// place inside the course. Any other reparse point, a OneDrive
     /// placeholder's among them, is walked as the folder it is.
     /// </param>
-    public static List<string> MarkdownPages(string courseDirectory, int? sectionNumber = null, bool descendsIntoLinks = true)
+    /// <param name="folderNotOpened">
+    /// Told of a folder this walk would read and cannot, by its full path and
+    /// with the system's words, which hold no path (#1070, ruling 238); a
+    /// caller that may not miss a page throws there. Null passes such a folder
+    /// over, as every other walk does. A folder never walked is never told of.
+    /// </param>
+    public static List<string> MarkdownPages(string courseDirectory, int? sectionNumber = null, bool descendsIntoLinks = true,
+                                             Action<string, string>? folderNotOpened = null)
     {
         var pages = new List<string>();
         Walk(courseDirectory);
@@ -179,15 +186,31 @@ public static class PagePaths
         void Walk(string directory)
         {
             IEnumerable<string> entries;
-            try { entries = Directory.EnumerateFileSystemEntries(directory); }
-            catch { return; }
+            try
+            {
+                entries = Directory.EnumerateFileSystemEntries(directory);
+                // Read to its end here, so that a listing cut short is told of too.
+                if (folderNotOpened is not null) entries = entries.ToList();
+            }
+            catch (Exception error)
+            {
+                folderNotOpened?.Invoke(directory, HeldFiles.SystemWords(error));
+                return;
+            }
 
             foreach (string entry in entries)
             {
                 string name = Path.GetFileName(entry);
                 bool isDirectory;
                 try { isDirectory = (File.GetAttributes(entry) & FileAttributes.Directory) != 0; }
-                catch { continue; }
+                catch (Exception error)
+                {
+                    // Neither a page nor a folder can be told of it, so the folder it is in was not read in full.
+                    bool isGone = error is FileNotFoundException or DirectoryNotFoundException;
+                    if (!isGone && !name.StartsWith('.') && !NotContent.Contains(name, StringComparer.OrdinalIgnoreCase))
+                        folderNotOpened?.Invoke(directory, HeldFiles.SystemWords(error));
+                    continue;
+                }
 
                 if (isDirectory)
                 {
@@ -199,8 +222,12 @@ public static class PagePaths
                     if (match.Success && sectionNumber is { } wanted &&
                         int.TryParse(match.Groups[1].Value, out int found) && found != wanted)
                         continue;
-                    if (!descendsIntoLinks && !WalksInto(Plantoir.Core.Undo.UndoLinks.Look(entry), descendsIntoLinks))
-                        continue;
+                    if (!descendsIntoLinks)
+                    {
+                        Plantoir.Core.Undo.UndoLinks.What what = Plantoir.Core.Undo.UndoLinks.Look(entry, out string? said);
+                        if (what == Plantoir.Core.Undo.UndoLinks.What.CannotLook) folderNotOpened?.Invoke(entry, said ?? "");
+                        if (!WalksInto(what, descendsIntoLinks)) continue;
+                    }
                     Walk(entry);
                 }
                 else if (name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && !name.StartsWith('.'))

@@ -152,6 +152,10 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
         for rename in CourseActivity.store.activeUnitWordRenames {
             found.add(rename.folderPath, rename.courseCode, nil)
         }
+        // A change of a whole course made outside Undo (#1070).
+        for change in CourseActivity.activeChangesOutsideUndo {
+            found.add(change.folderPath, change.courseCode, nil)
+        }
         if let assistant = AssistActivity.active,
            AssistActivity.isWorking(folderPath: assistant.folderPath, courseCode: assistant.courseCode, sectionNumber: assistant.sectionNumber) {
             found.add(assistant.folderPath, assistant.courseCode, assistant.sectionNumber)

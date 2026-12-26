@@ -214,7 +214,8 @@ struct StoppedChange: Identifiable, Equatable {
 }
 
 /// The alert itself: one for the Section menu's sheets, Roll Over, the links
-/// checklist, Get Ready for the Start of the Year and Rename of the unit word.
+/// checklist, Get Ready for the Start of the Year, Rename of the unit word and
+/// Course Settings' Curriculum connections, over the settings themselves.
 struct StoppedChangeAlert: ViewModifier {
 
     // MARK: - Types
