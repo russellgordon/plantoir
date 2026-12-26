@@ -1318,6 +1318,8 @@ public sealed partial class SidebarPane : UserControl
 
     private void OpenIfItWantsToBe(SidebarRow row)
     {
+        // A row that has just folded is opened again, or not, by the judgement in Tree_Collapsed.
+        if (_fold.IsNotJudgedYet(row)) return;
         if (row.IsExpanded && Tree.ContainerFromItem(row) is TreeViewItem { IsExpanded: false } container) container.IsExpanded = true;
     }
 

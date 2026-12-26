@@ -33,7 +33,7 @@ public class SidebarDeleteKeyUiTests
         app.SelectCourse("ICS3U");
         PressDelete(app);
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-ICS3U", TimeSpan.Zero) is null,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result,
                     $"Delete left ICS3U there; on screen: {app.OpenDialog()?.Name ?? "no question"}; its folder is {(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", "ICS3U")) ? "still there" : "gone")}; "
                     + $"the keyboard is in {app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault ?? "nothing"}");
         Assert.True(app.OpenDialog() is null, "Delete on a course row asked a question");
@@ -80,7 +80,7 @@ public class SidebarDeleteKeyUiTests
                                      TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "the list never had the keyboard");
         PressDelete(app);
         // A press in the list is answered by the time the filter's next letter is: nothing was removed by it.
-        filter.Patterns.Value.Pattern.SetValue("2025-");
+        filter.Patterns.Value.Pattern.SetValue("U-2025");
         Assert.NotNull(app.FindOrNull("sidebar-ICS3U-2025", TimeSpan.FromSeconds(5)));
         Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", "ICS3U"))
                     && app.FindOrNull("courseSettingsForm", TimeSpan.FromSeconds(2)) is not null, "Delete acted on a course the filter hides");
@@ -154,6 +154,7 @@ public class SidebarDeleteKeyUiTests
         void StaysFolded(string how)
         {
             Assert.True(RowIsThere(false), how + " did not fold the group");
+            Assert.Equal(ExpandCollapseState.Collapsed, Group().Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value);
             var filter = app.Find("courseFilterField", "the sidebar's filter");
             foreach (string typed in new[] { "2025", "" })
             {

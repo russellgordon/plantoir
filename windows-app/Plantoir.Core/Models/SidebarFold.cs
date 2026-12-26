@@ -39,6 +39,9 @@ public sealed class SidebarFold
         if (isAKeyThatFolds) Pressed(row);
     }
 
+    /// <summary>True from a row's fold until it is judged: nothing else may open the row meanwhile, for it may be the teacher's.</summary>
+    public bool IsNotJudgedYet(object row) => _notJudged.Contains(row);
+
     /// <summary>True for a fold the teacher made. Asked once for each fold, when the input that made it has been told.</summary>
     public bool WasTheTeachers(object row)
     {

@@ -78,6 +78,21 @@ public sealed class SidebarFoldTests
         Assert.False(_fold.WasTheTeachers(_group));
     }
 
+    /// <summary>A redraw between the fold and its judgement must not open the row: it would undo the teacher's fold.</summary>
+    [Fact]
+    public void ARowThatFoldedIsLeftAloneUntilItIsJudged()
+    {
+        Assert.False(_fold.IsNotJudgedYet(_group));
+        _fold.Folded(_group);
+        _fold.Pressed(_group);
+        Assert.True(_fold.IsNotJudgedYet(_group));
+        Assert.True(_fold.WasTheTeachers(_group));
+        Assert.False(_fold.IsNotJudgedYet(_group));
+        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        int opens = sidebar.IndexOf("private void OpenIfItWantsToBe(", StringComparison.Ordinal);
+        Assert.Contains("if (_fold.IsNotJudgedYet(row)) return;", sidebar[opens..sidebar.IndexOf("container.IsExpanded = true;", opens, StringComparison.Ordinal)]);
+    }
+
     /// <summary>The pane tells the class of each fold and each input, with the row it was on, and reads no clock. Read as source: this suite cannot open a window.</summary>
     [Fact]
     public void ThePaneTellsWhichRowAndWhichKey()
