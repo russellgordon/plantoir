@@ -337,6 +337,12 @@ struct TaskProgressView: View {
 
     // MARK: - Functions
 
+    /// The line under the bar, which counts for as long as the panel draws
+    /// the task as working, its launcher ended or not (#1148).
+    func milestoneLine(asOf now: Date) -> String {
+        return runner.milestoneText(asOf: now, taskGoesOn: showsAsWorking)
+    }
+
     /// The rule `cancelKeysAreLive` reads, on its own so a test can read
     /// every case of it without drawing the panel.
     static func cancelHoldsTheKeys(
@@ -463,7 +469,7 @@ struct TaskProgressView: View {
                                     // The TimelineView above ticks once a second,
                                     // so the "still working… (Ns)" timer counts up
                                     // even while the script itself is quiet.
-                                    Text(runner.milestoneText(asOf: context.date))
+                                    Text(milestoneLine(asOf: context.date))
                                         .foregroundStyle(.secondary)
                                         .accessibilityIdentifier("taskMilestoneLabel")
                                 }

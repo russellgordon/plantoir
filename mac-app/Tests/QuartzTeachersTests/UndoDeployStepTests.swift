@@ -324,7 +324,15 @@ final class UndoDeployStepTests: XCTestCase {
         XCTAssertTrue(panel(for: run).showsAsWorking)
         XCTAssertFalse(deployCanBePressed(for: run))
 
+        // It never looks frozen meanwhile: the line under the bar counts.
+        run.runner.activeRunner.milestones = TaskMilestones.deployToFolder
+        let now: Date = Date()
+        run.runner.activeRunner.lastOutputAt = now.addingTimeInterval(-8)
+        let line: String = panel(for: run).milestoneLine(asOf: now)
+        XCTAssertTrue(line.hasSuffix("still working… (8s)"), "got: \(line)")
+
         run.holdsTheSection = false
+        XCTAssertFalse(panel(for: run).milestoneLine(asOf: now).contains("still working"))
         XCTAssertFalse(panel(for: run).showsAsWorking)
         XCTAssertTrue(deployCanBePressed(for: run))
     }
@@ -338,12 +346,15 @@ final class UndoDeployStepTests: XCTestCase {
             encoding: .utf8
         )
         XCTAssertTrue(panelSource.contains("if showsAsWorking {"))
+        XCTAssertTrue(panelSource.contains("Text(milestoneLine(asOf: context.date))"))
         XCTAssertTrue(panelSource.contains("if cancelIsShowing && runIsUnderWay {"))
         let windowSource: String = try String(
             contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Section/SectionDetailView.swift"),
             encoding: .utf8
         )
         XCTAssertTrue(windowSource.contains("deployRun: deployRun\n"))
+        // Preview comes back with them.
+        XCTAssertTrue(windowSource.contains("return previewRunner.isRunning || deployRun.isBusy\n"))
         let claims: Range<String.Index> = try XCTUnwrap(windowSource.range(of: "run.holdsTheSection = true\n        defer {"))
         let afterTheClaim: Substring = windowSource[claims.upperBound...]
         let endOfTheDefer: Range<Substring.Index> = try XCTUnwrap(afterTheClaim.range(of: "\n        }\n"))
