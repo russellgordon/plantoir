@@ -100,7 +100,8 @@ public sealed class StatusColourTests
     /// <summary>
     /// No view has a colour of its own: neither the system's caution or critical
     /// one, nor one by name or by number. What the site's own colours need (the
-    /// scheme picker, and the edge of its samples) is named.
+    /// scheme picker, the edge of its samples, and Course Settings' picture of the
+    /// blue box a class page shows, #1070, which says nothing about a status) is named.
     /// </summary>
     [Fact]
     public void EveryPlaceAsksTheHelper()
@@ -113,6 +114,9 @@ public sealed class StatusColourTests
         Assert.True(files > 50, "the scan found the app's sources");
         Assert.Equal(new[]
         {
+            "CurriculumConnectionsSettingsView.cs: var ink = new SolidColorBrush(isDark ? Color.FromArgb(255, 135, 184, 242) : Color.FromArgb(255, 10, 84, 168));",
+            "CurriculumConnectionsSettingsView.cs: BorderBrush = new SolidColorBrush(isDark ? Color.FromArgb(255, 43, 87, 128) : Color.FromArgb(255, 158, 194, 235)),",
+            "CurriculumConnectionsSettingsView.cs: Background = new SolidColorBrush(isDark ? Color.FromArgb(255, 28, 41, 56) : Color.FromArgb(255, 237, 245, 252)),",
             "FormBuilders.cs: return Windows.UI.Color.FromArgb(",
             "FormBuilders.cs: return Windows.UI.Color.FromArgb(255, r, g, b);",
             "FormBuilders.cs: return Windows.UI.Color.FromArgb(255, 128, 128, 128);   // mid-grey, like the terminal picker",
