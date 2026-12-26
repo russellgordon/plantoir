@@ -79,6 +79,8 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
 
     static let markerPath: String = "courses/ICS3U/.netlify_sites/section1.json"
 
+    static let cloudflarePath: String = "courses/ICS3U/.cloudflare_sites/section1.json"
+
     static let lastYear: String = "{\"site_id\": \"last-year\"}"
 
     static let thisYear: String = "{\"site_id\": \"this-year\"}"
@@ -112,12 +114,19 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
 
     /// A section on last year's Netlify website, an earlier step, then
     /// Roll Over with a new website.
-    func rolledOver() async throws -> AssistFixture.Made {
+    func rolledOver(cloudflareRecord: String? = nil) async throws -> AssistFixture.Made {
         let made: AssistFixture.Made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .menu, for: self)
         freshList()
         ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
         _ = RollOverFromTheMenuTests.countCopies(of: made)
         try UndoNewWebsiteAfterRollOverTests.lastYear.write(to: url(UndoNewWebsiteAfterRollOverTests.markerPath, made), atomically: true, encoding: .utf8)
+        if let cloudflareRecord {
+            // The section's one website is on Cloudflare (#723).
+            try FileManager.default.removeItem(at: url(UndoNewWebsiteAfterRollOverTests.markerPath, made))
+            let place: URL = url(UndoNewWebsiteAfterRollOverTests.cloudflarePath, made)
+            try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try cloudflareRecord.write(to: place, atomically: true, encoding: .utf8)
+        }
         try RollOverFromTheMenuTests.writePublishedRecord(in: made.course)
         try "{\"offered\": [], \"leftUnticked\": []}\n".write(
             to: LinksChecklistAnswered.fileURL(courseDirectory: made.course.directoryURL, section: 1),
@@ -396,6 +405,42 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         XCTAssertEqual(answer, .notOffered)
         XCTAssertEqual(asked, [])
         XCTAssertEqual(host.asked(), [])
+    }
+
+    /// #723: the old website deleted from the list, then Undo of the Roll
+    /// Over that left it: the rest goes back, the website records stay as
+    /// they are, deployed since or not, and nothing is asked. MUST FAIL if
+    /// the missing kept record stops the Undo or a record comes back.
+    func testAnUndoAfterTheOldWebsiteWasDeletedLeavesTheWebsiteRecords() async throws {
+        let path: String = UndoNewWebsiteAfterRollOverTests.cloudflarePath
+        for wasDeployedSince in [false, true] {
+            let made: AssistFixture.Made = try await rolledOver(cloudflareRecord: "{\"name\": \"ics3u-s1-2025\"}\n")
+            let websites: [OldWebsite] = await OldWebsites.readList(inWorkingFolder: made.root)
+            XCTAssertEqual(websites.count, 1)
+            let website: OldWebsite = try XCTUnwrap(websites.first)
+            XCTAssertEqual(website.name, "ics3u-s1-2025")
+            var recordNow: String? = nil
+            if wasDeployedSince {
+                recordNow = "{\"name\": \"ics3u-s1-2026\"}\n"
+                try recordNow?.write(to: url(path, made), atomically: true, encoding: .utf8)
+            }
+            let notDeleted: OldWebsiteNotDeleted? = await OldWebsites.delete(
+                website, workingFolder: made.root, host: StandInOldWebsiteHost(answers: [nil])
+            )
+            XCTAssertNil(notDeleted)
+
+            let undone = try undoTheRollOver(made)
+
+            XCTAssertEqual(undone.leftApart, [path], "deployed since: \(wasDeployedSince)")
+            XCTAssertEqual(text(path, made), recordNow, "deployed since: \(wasDeployedSince)")
+            let host: DeletingWebsiteHost = DeletingWebsiteHost(deletes: true)
+            var asked: [String] = []
+            let answer = await ask(made, undone, delete: true, host: host, asked: &asked)
+            XCTAssertEqual(answer, .notOffered)
+            XCTAssertEqual(asked, [])
+            XCTAssertEqual(host.asked(), [])
+            freshList()
+        }
     }
 
     /// A record that names no site offers nothing.
