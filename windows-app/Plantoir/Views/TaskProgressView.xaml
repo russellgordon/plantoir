@@ -79,11 +79,11 @@
             </StackPanel>
             <StackPanel x:Name="AwaitingNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed"
                         AutomationProperties.AutomationId="awaitingInputNotice">
-                <FontIcon Glyph="&#xE897;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
-                <TextBlock Text="Waiting for your answer…" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                <FontIcon Glyph="&#xE897;" FontSize="14" />
+                <TextBlock Text="Waiting for your answer…" />
             </StackPanel>
             <TextBlock x:Name="LaunchProblemText" Visibility="Collapsed" TextWrapping="Wrap"
-                       Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                       Foreground="{ThemeResource StatusBlockingBrush}" />
             <Grid x:Name="RunningActionsRow" Visibility="Collapsed" Margin="0,4,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

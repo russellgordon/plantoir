@@ -1,0 +1,295 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #1029 (the mac's #994, <c>StatusColourTests.swift</c>): red blocks, orange
+/// warns. One red and one orange, both readable in light and dark, the system's
+/// own in a contrast theme, and every place asks <c>StatusColour</c> for them.
+/// </summary>
+public sealed class StatusColourTests
+{
+    /// <summary>For text (Microsoft, Accessible text requirements; the HIG's Accessibility page says the same).</summary>
+    private const double Minimum = 4.5;
+
+    private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+    /// <summary>
+    /// The grounds the mac's test measures on, then Windows' own: the window, a
+    /// card and a dialog, and the band an InfoBar draws for a warning and for an error.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string[]> Grounds = new Dictionary<string, string[]>
+    {
+        ["Light"] = ["FFFFFF", "ECECEC", "E0E0E0", "F3F3F3", "FFF4CE", "FDE7E9"],
+        ["Dark"] = ["1E1E1E", "2D2D2D", "3C3C3C", "202020", "2B2B2B", "433519", "442726"],
+    };
+
+    private static string App => Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir");
+
+    private static string Source(string file) => File.ReadAllText(Path.Combine(App, "Views", file)).Replace("\r\n", "\n");
+
+    /// <summary>A brush's colour, as App.xaml writes it for one theme.</summary>
+    private static string Value(string theme, string key)
+    {
+        XElement dictionary = XDocument.Load(Path.Combine(App, "App.xaml")).Descendants()
+            .Single(element => element.Name.LocalName == "ResourceDictionary" && (string?)element.Attribute(Xaml + "Key") == theme);
+        XElement brush = dictionary.Elements().Single(element => (string?)element.Attribute(Xaml + "Key") == key);
+        return ((string)brush.Attribute("Color")!).TrimStart('#');
+    }
+
+    [Theory]
+    [InlineData("Light", "StatusWarningBrush")]
+    [InlineData("Light", "StatusBlockingBrush")]
+    [InlineData("Dark", "StatusWarningBrush")]
+    [InlineData("Dark", "StatusBlockingBrush")]
+    public void EachColourIsReadableOnEveryGround(string theme, string key)
+    {
+        foreach (string ground in Grounds[theme])
+        {
+            double ratio = Contrast(Value(theme, key), ground);
+            Assert.True(ratio >= Minimum, $"{theme} {key} on #{ground} is {ratio:0.00}");
+        }
+    }
+
+    /// <summary>The system's own orange fails the same check, so it is not passed by every colour.</summary>
+    [Fact]
+    public void TheSystemsCautionColourFailsTheSameCheckInLight() => Assert.True(Contrast("9D5D00", "E0E0E0") < Minimum);
+
+    /// <summary>The mac's own values, read from its asset catalogue.</summary>
+    [Theory]
+    [InlineData("StatusWarning")]
+    [InlineData("StatusBlocking")]
+    public void TheColoursAreTheMacs(string name)
+    {
+        string path = Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "StatusColours.xcassets", name + ".colorset", "Contents.json");
+        var values = new Dictionary<string, string>();
+        foreach (var entry in System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!["colors"]!.AsArray())
+        {
+            var appearances = entry!["appearances"]?.AsArray().Select(appearance => appearance!["value"]!.ToString()).ToList() ?? [];
+            if (appearances.Contains("high")) continue;
+            var parts = entry["color"]!["components"]!;
+            values[appearances.Contains("dark") ? "Dark" : "Light"] =
+                string.Concat(new[] { "red", "green", "blue" }.Select(channel => parts[channel]!.ToString().Replace("0x", ""))).ToUpperInvariant();
+        }
+        Assert.Equal(values["Light"], Value("Light", name + "Brush"));
+        Assert.Equal(values["Dark"], Value("Dark", name + "Brush"));
+    }
+
+    /// <summary>"Do not hard-code colors in HighContrast" (Microsoft, Contrast themes): there both are the system's text colour.</summary>
+    [Fact]
+    public void AContrastThemeUsesTheSystemsColour()
+    {
+        foreach (string key in new[] { "StatusWarningBrush", "StatusBlockingBrush" })
+            Assert.Equal("{ThemeResource SystemColorWindowTextColor}", Value("HighContrast", key));
+    }
+
+    /// <summary>An InfoBar's sign, and the red circle drawn in its colours, are the same two. Our dictionary is after WinUI's, so it is the one found.</summary>
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void AnInfoBarsSignIsInTheSameTwo(string theme)
+    {
+        Assert.Equal(Value(theme, "StatusWarningBrush"), Value(theme, "InfoBarWarningSeverityIconBackground"));
+        Assert.Equal(Value(theme, "StatusBlockingBrush"), Value(theme, "InfoBarErrorSeverityIconBackground"));
+        string app = File.ReadAllText(Path.Combine(App, "App.xaml"));
+        Assert.True(app.IndexOf("<XamlControlsResources", StringComparison.Ordinal) < app.IndexOf("StatusWarningBrush", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// No view has a colour of its own: neither the system's caution or critical
+    /// one, nor one by name or by number. What the site's own colours need (the
+    /// scheme picker, and the edge of its samples) is named.
+    /// </summary>
+    [Fact]
+    public void EveryPlaceAsksTheHelper()
+    {
+        var own = new Regex(@"SystemFillColor(Caution|Critical)Brush|SystemErrorTextColor|\bColors\.(?!Transparent\b)\w+|FromArgb\(|Foreground=""(#|Orange|Red|DarkOrange|DarkRed)");
+        var found = new List<string>();
+        int files = 0;
+        foreach ((string name, string line) in Lines(() => files++))
+            if (own.IsMatch(line)) found.Add(name + ": " + line.Trim());
+        Assert.True(files > 50, "the scan found the app's sources");
+        Assert.Equal(new[]
+        {
+            "FormBuilders.cs: return Windows.UI.Color.FromArgb(",
+            "FormBuilders.cs: return Windows.UI.Color.FromArgb(255, r, g, b);",
+            "FormBuilders.cs: return Windows.UI.Color.FromArgb(255, 128, 128, 128);   // mid-grey, like the terminal picker",
+            "SectionPreviewRow.cs: BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(51, 0, 0, 0)),",
+        }.Order(StringComparer.Ordinal), found.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// A PC that turns dark in the evening: every colour set in code is set again.
+    /// The helper listens for the change, and no view asks it for a brush to keep,
+    /// but the progress panel, which draws its outcome again itself.
+    /// </summary>
+    [Fact]
+    public void EveryColourSetInCodeFollowsTheTheme()
+    {
+        string helper = Source("StatusColour.cs");
+        Assert.Contains("element.ActualThemeChanged += (_, _) => draw();\n        element.Loaded += (_, _) => draw();\n        draw();", helper);
+        Assert.Contains("else FollowTheTheme(element, () => Draw(element));", helper);
+        Assert.Contains("Wear(line, kind?.ToString() ?? Nothing);", helper);
+        Assert.Contains("public static void WearOnARow(IconElement triangle) => Wear(triangle, OnARow);", helper);
+        Assert.Contains("private static Brush Warning()", helper);
+
+        var brush = new Regex(@"StatusColour\.(Warning|Blocking)(Key)?\b|Status(Warning|Blocking)Brush""\]");
+        Assert.Equal(["TaskProgressView.xaml.cs: private Brush Critical() => StatusColour.Blocking();"],
+            Lines(() => { }).Where(line => line.File.EndsWith(".cs", StringComparison.Ordinal) && brush.IsMatch(line.Line)).Select(line => line.File + ": " + line.Line.Trim()));
+
+        string panel = Source("TaskProgressView.xaml.cs");
+        Assert.Contains("StatusColour.FollowTheTheme(this, ColourTheOutcome);", panel);
+        Assert.Contains("OutcomeIcon.Foreground = PhaseText.Foreground = _outcomeColour();", panel);
+        Assert.Equal(1, panel.Split("PhaseText.Foreground").Length - 1);
+        Assert.Contains("StatusColour.FollowTheTheme(drawn, () => drawn.Foreground = (Brush)Application.Current.Resources[colour]);", Source("RefusedEntry.cs"));
+    }
+
+    /// <summary>"Cancelled" and "Waiting for your answer…" are states and no problems, so they are in the ordinary text colour (the mac's #1005).</summary>
+    [Fact]
+    public void AStateThatIsNoProblemIsInTheOrdinaryTextColour()
+    {
+        string panel = Source("TaskProgressView.xaml.cs");
+        Assert.Equal(2, panel.Split("Outcome(\"Cancelled\", Glyphs.Cancel, Primary,").Length - 1);
+        Assert.Contains("private Brush Primary() => (Brush)Application.Current.Resources[\"TextFillColorPrimaryBrush\"];", panel);
+        string drawn = Source("TaskProgressView.xaml");
+        Assert.Contains("<FontIcon Glyph=\"&#xE897;\" FontSize=\"14\" />", drawn);
+        Assert.Contains("<TextBlock Text=\"Waiting for your answer…\" />", drawn);
+    }
+
+    /// <summary>Everything the Assistant's window says has failed, by one method; and the download, in its own bubble.</summary>
+    [Fact]
+    public void WhatFailedInTheAssistantsWindowIsRedWithItsCircle()
+    {
+        string window = Source("AssistWindow.xaml.cs");
+        Assert.Contains("StatusColour.Wear(body, StatusKind.Blocking);\n        AddCard(\"Assistant\", StatusColour.WithItsMark(body));", window);
+        Assert.Contains("StatusColour.Wear(note.Text, StatusKind.Blocking);\n                StatusColour.PutItsMarkBefore(note.Text);", window);
+        foreach (string failed in new[]
+        {
+            "\"Nothing was put back: \" + problem.Message", "stopped.Message", "\"Nothing was put back: \" + error.Message",
+            "\"The Plantoir tools couldn’t be found", "\"The assistant wouldn’t start.", "\"The assistant started, but Plantoir’s tools didn’t answer.",
+            "$\"Something went wrong there: {error.Message}\"", "ClassDatesDialogWords.CouldNotOpen(_course)",
+        })
+        {
+            Assert.Contains("SayWhatFailed(" + failed, window);
+            Assert.DoesNotContain("Say(\"Assistant\", " + failed, window);
+        }
+    }
+
+    /// <summary>What a deploy needs from Settings greys Deploy, so its notice is the red one.</summary>
+    [Fact]
+    public void WhatADeployNeedsFromSettingsIsRed() =>
+        Assert.Matches("<InfoBar x:Name=\"DeployAccountNotice\"[^>]*Severity=\"Error\"", Source("SectionDetailView.xaml"));
+
+    /// <summary>What stops the teacher is red.</summary>
+    [Theory]
+    [InlineData("AddSectionDialog.cs", "StatusColour.Say(_warningSlot, waits ?? \" \", StatusKind.Blocking);")]
+    [InlineData("AddSectionDialog.cs", "StatusColour.Say(_warningSlot, error.Message, StatusKind.Blocking);")]
+    [InlineData("AssistantSettingsPane.cs", "StatusColour.Say(failure, reason, StatusKind.Blocking);")]
+    [InlineData("CourseSettingsView.xaml.cs", "StatusColour.SayOrHide(howITeachProblem, problem, StatusKind.Blocking);")]
+    [InlineData("CourseSettingsView.xaml", "Foreground=\"{ThemeResource StatusBlockingBrush}\"")]
+    [InlineData("TaskProgressView.xaml", "Foreground=\"{ThemeResource StatusBlockingBrush}\"")]
+    [InlineData("WorkspacePickerView.xaml", "Foreground=\"{ThemeResource StatusBlockingBrush}\"")]
+    [InlineData("TaskProgressView.xaml.cs", "private Brush Critical() => StatusColour.Blocking();")]
+    [InlineData("NewCourseDialog.cs", "StatusColour.Wear(_validationText, StatusKind.Blocking);")]
+    [InlineData("PlanShareDialog.cs", "StatusColour.Wear(line, StatusKind.Blocking);")]
+    [InlineData("CopyAPageDialog.cs", "StatusColour.SayOrHide(_askNote, problem, StatusKind.Blocking);")]
+    [InlineData("RefusedEntry.cs", "_outline = StatusColour.Wear(new Border {")]
+    [InlineData("RefusedEntry.cs", "StatusColour.Wear(sentence, StatusKind.Blocking);")]
+    [InlineData("SectionScheduleDialog.cs", "private void SayWhatIsWrong(string words) => Say(words, StatusKind.Blocking);")]
+    [InlineData("SidebarPane.xaml.cs", "StatusColour.SayOrHide(warning, problem ?? replaces, problem is null ? StatusKind.Warning : StatusKind.Blocking);")]
+    [InlineData("SidebarPane.Reference.cs", "var trouble = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);")]
+    [InlineData("SidebarPane.Reference.cs", "Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap }, StatusKind.Blocking);")]
+    [InlineData("SidebarPane.ReferenceGroups.cs", "var problem = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);")]
+    public void WhatStopsTheTeacherIsRed(string file, string wears) => Assert.Contains(wears, Source(file));
+
+    /// <summary>The two rename sheets, and the two sheets of a course kept for reference, each have one.</summary>
+    [Fact]
+    public void BothOfAPairAreRed()
+    {
+        Assert.Equal(2, Source("CourseSettingsView.xaml.cs").Split("StatusColour.Wear(problem, StatusKind.Blocking);").Length - 1);
+        Assert.Equal(2, Source("SidebarPane.Reference.cs").Split("var warning = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);").Length - 1);
+    }
+
+    /// <summary>What the teacher can go past is orange.</summary>
+    [Theory]
+    [InlineData("AssistantSettingsPane.cs", "StatusColour.SayOrHide(_smallerCaution, sc, StatusKind.Warning);")]
+    [InlineData("AssistantSettingsPane.cs", "StatusColour.SayOrHide(_largerCaution, lc, StatusKind.Warning);")]
+    [InlineData("AssistantSettingsPane.cs", "StatusColour.SayOrHide(_confirmationCaution,")]
+    [InlineData("BackupsSettingsPane.cs", "FontSize = 16, VerticalAlignment = VerticalAlignment.Top }, StatusKind.Warning)")]
+    [InlineData("BackupsSettingsPane.cs", "MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left }, StatusKind.Warning);")]
+    [InlineData("CourseSettingsView.xaml.cs", "StatusColour.Say(slot, warning, StatusKind.Warning);")]
+    [InlineData("CourseSettingsView.xaml.cs", "UnitWordRenameWording.InterruptedRename(oldWord, interruptedTarget), StatusKind.Warning);")]
+    [InlineData("CourseSettingsView.xaml.cs", ".Replace(\"{new}\", interruptedTarget), StatusKind.Warning);")]
+    [InlineData("CoverageTabView.cs", "StatusColour.Wear(symbol, StatusKind.Warning);")]
+    [InlineData("DeployTokenRows.cs", "_panel.NeedsAttention(now, TimeZoneInfo.Local) ? StatusKind.Warning : null);")]
+    [InlineData("FormBuilders.cs", "StatusColour.Say(caption, text, StatusKind.Warning);")]
+    [InlineData("NewCourseDialog.cs", "StatusColour.SayOrHide(_gradeWarningSlot, warning, StatusKind.Warning);")]
+    [InlineData("PlanShareBarView.cs", "Glyph = Glyphs.Warning, FontSize = 14, IsTextScaleFactorEnabled = false }, StatusKind.Warning);")]
+    [InlineData("PlanShareTablesView.cs", "StatusColour.WearOnARow(triangle);")]
+    [InlineData("SidebarPane.xaml.cs", "=> StatusColour.WearOnARow((FontIcon)sender);")]
+    [InlineData("StartOfYearSheetView.cs", "StatusColour.Say(warning, sheet.Warnings[i], StatusKind.Warning);")]
+    public void WhatTheTeacherCanGoPastIsOrange(string file, string wears) => Assert.Contains(wears, Source(file));
+
+    /// <summary>Both of the sidebar's triangles: a section's, and a course's.</summary>
+    [Fact]
+    public void BothOfTheSidebarsTrianglesWearIt()
+    {
+        string sidebar = Source("SidebarPane.xaml");
+        Assert.Equal(2, sidebar.Split("Glyph=\"{x:Bind WarningGlyph}\" FontSize=\"12\" Loaded=\"WarningTriangle_Loaded\"").Length - 1);
+        Assert.Contains("Visibility=\"{x:Bind MarkWarningVisibility, Mode=OneWay}\"", sidebar);
+        Assert.Contains("Raise(nameof(MarkWarningVisibility));", Source("SidebarPane.xaml.cs"));
+    }
+
+    /// <summary>Colour is never the only sign: a caution has its triangle, and a problem beside a row or on a status line the red circle.</summary>
+    [Fact]
+    public void ACautionHasItsTriangleAndAStatusLineItsCircle()
+    {
+        string helper = Source("StatusColour.cs");
+        Assert.Contains("new Run { Text = Glyphs.Warning,", helper);
+        Assert.Contains("AutomationProperties.SetName(line, words);", helper);
+        Assert.Contains("Grid mark = RefusedEntry.Mark(MarkSize);", helper);
+        // Centred as its sentence is, so the circle stands beside a short one.
+        Assert.Contains("TextAlignment=\"Center\" HorizontalAlignment=\"Center\"", Source("WorkspacePickerView.xaml"));
+        foreach (var (file, marked) in new[]
+        {
+            ("AssistantSettingsPane.cs", "StatusColour.WithItsMark(failure)"),
+            ("CourseSettingsView.xaml.cs", "StatusColour.WithItsMark(howITeachProblem)"),
+            ("CourseSettingsView.xaml.cs", "StatusColour.PutItsMarkBefore(NotWrittenText);"),
+            ("SidebarPane.Reference.cs", "StatusColour.WithItsMark(trouble)"),
+            ("TaskProgressView.xaml.cs", "StatusColour.PutItsMarkBefore(LaunchProblemText);"),
+            ("WorkspacePickerView.xaml.cs", "StatusColour.PutItsMarkBefore(ProblemText);"),
+        })
+            Assert.Contains(marked, Source(file));
+    }
+
+    // ---- Functions ---------------------------------------------------------------------
+
+    /// <summary>Every line of the app's own sources, with its file's name.</summary>
+    private static IEnumerable<(string File, string Line)> Lines(Action countAFile)
+    {
+        foreach (string path in Directory.EnumerateFiles(App, "*.*", SearchOption.AllDirectories))
+        {
+            if (Path.GetRelativePath(App, path).Split(Path.DirectorySeparatorChar)[0] is "bin" or "obj") continue;
+            if (Path.GetExtension(path) is not (".cs" or ".xaml")) continue;
+            countAFile();
+            foreach (string line in File.ReadAllLines(path)) yield return (Path.GetFileName(path), line);
+        }
+    }
+
+    /// <summary>The WCAG contrast ratio of two colours given as six hex digits.</summary>
+    private static double Contrast(string first, string second)
+    {
+        double one = Luminance(first), other = Luminance(second);
+        return (Math.Max(one, other) + 0.05) / (Math.Min(one, other) + 0.05);
+    }
+
+    private static double Luminance(string hex) => 0.2126 * Linear(hex[..2]) + 0.7152 * Linear(hex[2..4]) + 0.0722 * Linear(hex[4..6]);
+
+    private static double Linear(string channel)
+    {
+        double value = int.Parse(channel, NumberStyles.HexNumber, CultureInfo.InvariantCulture) / 255.0;
+        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
+}

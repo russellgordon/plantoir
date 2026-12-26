@@ -88,9 +88,9 @@ public sealed class RefusedEntryTests
         Assert.Contains("else line.Children.Add(RefusedEntry.Mark(14));", share);
         // The mark goes wherever the glyph is put away or changed: three places.
         Assert.Equal(3, panel.Split("OutcomeMark.Visibility = Visibility.Collapsed;").Length - 1);
-        Assert.DoesNotContain("Glyphs.Cancel, Critical()", panel);
+        Assert.DoesNotContain("Glyphs.Cancel, Critical", panel);
         Assert.DoesNotContain("Glyphs.Cancel", share);
-        Assert.Equal(2, panel.Split("Outcome(\"Cancelled\", Glyphs.Cancel, Caution(),").Length - 1);
+        Assert.Equal(2, panel.Split("Outcome(\"Cancelled\", Glyphs.Cancel, Primary,").Length - 1);
         string notMarked = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["notMarked"]!.ToString();
         Assert.Contains("On Windows a status line has the same circle (ruling 222.8)", notMarked);
     }
@@ -104,8 +104,8 @@ public sealed class RefusedEntryTests
     public void TheMarkIsInInfoBarsOwnTwoColours()
     {
         string source = Source("RefusedEntry.cs");
-        Assert.Contains("var circleColour = (Brush)Application.Current.Resources[\"InfoBarErrorSeverityIconBackground\"];", source);
-        Assert.Contains("var exclamationColour = (Brush)Application.Current.Resources[\"InfoBarErrorSeverityIconForeground\"];", source);
+        Assert.Contains("const string circleColour = \"InfoBarErrorSeverityIconBackground\";", source);
+        Assert.Contains("const string exclamationColour = \"InfoBarErrorSeverityIconForeground\";", source);
         Assert.Contains("Glyph(CircleGlyph, circleColour, size)", source);
         Assert.Contains("Glyph(ExclamationGlyph, exclamationColour, size)", source);
         Assert.DoesNotContain("TextFillColorInverseBrush", source);

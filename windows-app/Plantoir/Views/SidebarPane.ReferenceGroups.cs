@@ -134,7 +134,7 @@ public sealed partial class SidebarPane
         name.SelectAll();
         var nameEntry = new RefusedEntry(name, "referenceGroupNameProblem");
         // Why the press could not be done, which no other name would put right: it marks no box.
-        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var problem = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(problem, "referenceGroupProblem");
         AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         var dialog = new ContentDialog

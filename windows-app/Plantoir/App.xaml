@@ -6,10 +6,35 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <!-- Red blocks, orange warns (#1029, the mac's #994): the mac's
+                     own values, 4.5:1 or more on every ground a sentence sits
+                     on. Asked for through StatusColour. After WinUI's own, so
+                     that an InfoBar's sign is in the same two; a contrast theme
+                     keeps the system's colours. -->
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="StatusWarningBrush" Color="#A84300" />
+                            <SolidColorBrush x:Key="StatusBlockingBrush" Color="#BF0019" />
+                            <SolidColorBrush x:Key="InfoBarWarningSeverityIconBackground" Color="#A84300" />
+                            <SolidColorBrush x:Key="InfoBarErrorSeverityIconBackground" Color="#BF0019" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                            <SolidColorBrush x:Key="StatusWarningBrush" Color="#FF9230" />
+                            <SolidColorBrush x:Key="StatusBlockingBrush" Color="#FF8587" />
+                            <SolidColorBrush x:Key="InfoBarWarningSeverityIconBackground" Color="#FF9230" />
+                            <SolidColorBrush x:Key="InfoBarErrorSeverityIconBackground" Color="#FF8587" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <SolidColorBrush x:Key="StatusWarningBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                            <SolidColorBrush x:Key="StatusBlockingBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>
 
             <!-- The form vocabulary: previews sit in a recessed rounded box;
-                 "e.g." hints are quiet captions; warnings wear orange. -->
+                 "e.g." hints are quiet captions. -->
             <Style x:Key="SampleBoxStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
                 <Setter Property="CornerRadius" Value="8" />
@@ -19,11 +44,6 @@
             </Style>
             <Style x:Key="ExampleCaptionStyle" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="TextWrapping" Value="Wrap" />
-            </Style>
-            <Style x:Key="WarningCaptionStyle" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
                 <Setter Property="FontSize" Value="12" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>

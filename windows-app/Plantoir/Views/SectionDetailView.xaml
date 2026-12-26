@@ -182,7 +182,7 @@
              stays until it is put right, so none can be closed. The words are
              the contract's, set in code. -->
         <InfoBar x:Name="DeployAccountNotice" Margin="12,8,12,0"
-                 IsOpen="False" IsClosable="False" Severity="Warning"
+                 IsOpen="False" IsClosable="False" Severity="Error"
                  AutomationProperties.AutomationId="deployAccountNeedNotice">
             <InfoBar.ActionButton>
                 <Button x:Name="DeployAccountOpenSettings" Click="OpenDeployingSettings_Click"

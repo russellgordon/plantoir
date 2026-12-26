@@ -514,7 +514,7 @@ public sealed class SectionScheduleDialog : ContentDialog
             // same dates changing nothing.
             if (written.WhatWasKept is { } kept)
             {
-                SayWhatIsWrong(TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept));
+                Say(TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept), StatusKind.Warning);
                 args.Cancel = true;
             }
         }
@@ -651,7 +651,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         var rows = ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing);
         if (rows.Count == 0)
         {
-            Say(ClassDatesDialogWords.AlreadyRecorded(dates.Count, _course, _sectionNumber), "TextFillColorPrimaryBrush");
+            Say(ClassDatesDialogWords.AlreadyRecorded(dates.Count, _course, _sectionNumber), null);
             return;
         }
         SayNothing();
@@ -660,19 +660,18 @@ public sealed class SectionScheduleDialog : ContentDialog
         _statusBlock.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>A sentence where the rows would be, in the colour that says something is wrong.</summary>
-    private void SayWhatIsWrong(string words) => Say(words, "SystemFillColorCautionBrush");
+    /// <summary>A sentence where the rows would be: why the dates cannot be read or remembered.</summary>
+    private void SayWhatIsWrong(string words) => Say(words, StatusKind.Blocking);
 
     /// <summary>Neither the rows nor a sentence.</summary>
-    private void SayNothing() => Say("", "TextFillColorPrimaryBrush");
+    private void SayNothing() => Say("", null);
 
     /// <summary>A sentence, with any rows taken away: the two are never seen together.</summary>
-    private void Say(string words, string brush)
+    private void Say(string words, StatusKind? kind)
     {
         _planRows.Children.Clear();
         _planRows.Visibility = Visibility.Collapsed;
-        _statusBlock.Text = words;
-        _statusBlock.Foreground = (Brush)Application.Current.Resources[brush];
+        StatusColour.Say(_statusBlock, words, kind);
         _statusBlock.Visibility = Visibility.Visible;
     }
 
