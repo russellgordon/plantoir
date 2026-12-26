@@ -2,7 +2,8 @@
 """
 A scheme's links and folder names can be read (GitHub #1195, ruling 238.1
 and 238.2), and so can the page you are on, the link you point at and the
-small grey words (rulings 239.2 and 239.3).
+small grey words (rulings 239.2 and 239.3). On a dark page the footer's words
+and the dates in a list of pages are as strong as Quartz draws them (255.2).
 
 In every look (a scheme in light or in dark), the colour that links, folder
 names, buttons and plots wear stands out from the page by at least 4.5 to 1
@@ -337,15 +338,31 @@ class WordsThatWereFaded(unittest.TestCase):
                 self.assertLess(strength, NOT_FAR_PAST, name)
         self.assertEqual(changed, 53)
 
-    def test_they_wear_the_small_grey_and_nothing_fades_them(self):
+    def test_on_a_dark_page_the_footer_and_the_list_dates_are_as_strong_as_quartz_draws_them(self):
+        """Ruling 255.2: the grey for small words made them fainter there."""
+        weakest = {}
+        for scheme_id, _, mode, _, _ in looks():
+            scheme, made = site_colours(scheme_id, mode)
+            for role, opacity, least in (("--pl-footer-words", 0.7, 6.4), ("--pl-list-dates", 0.6, 5.0)):
+                name = f"{scheme_id} {mode} {role}"
+                if mode == "lightMode":
+                    self.assertEqual(made[role], made["--pl-grey-words"], name)
+                    continue
+                strength = ratio(made[role], scheme["light"])
+                self.assertGreaterEqual(strength, least, name)
+                self.assertEqual(made[role], over(scheme["darkgray"], opacity, scheme["light"]), name)
+                weakest[role] = min(weakest.get(role, (99, "")), (round(strength, 2), scheme_id))
+        print("on a dark page, the weakest look:", weakest)
+
+    def test_the_rules_wear_them_and_nothing_fades_them(self):
         # The grey itself is walked, look by look, in TheSmallGreyWords.
         sheet = a_stylesheet()
-        solid = "opacity: 1; color: var(--pl-grey-words);"
-        self.assertEqual(rule_of(sheet, "li.section-li > .section > .meta"), [solid])
-        self.assertEqual(rule_of(sheet, ".toc .toc-content ul > li > a:not(.in-view)"), [solid])
-        self.assertEqual(rule_of(sheet, "footer"), [solid])
+        for words, role in (("li.section-li > .section > .meta", "--pl-list-dates"),
+                            (".toc .toc-content ul > li > a:not(.in-view)", "--pl-grey-words"),
+                            ("footer", "--pl-footer-words")):
+            self.assertEqual(rule_of(sheet, words), [f"opacity: 1; color: var({role});"])
         for words in ("footer p", "footer ul", "footer ol", "footer li"):
-            self.assertEqual(rule_of(sheet, words), ["color: var(--pl-grey-words);"])
+            self.assertEqual(rule_of(sheet, words), ["color: var(--pl-footer-words);"])
         self.assertEqual(rule_of(sheet, "footer a"), ["color: var(--pl-footer-link);"])
         # A picture in the footer looks as it did.
         self.assertEqual(rule_of(sheet, "footer img"), ["opacity: 0.7;"])
@@ -483,6 +500,7 @@ class TheRuleItself(unittest.TestCase):
             made = self.rule.word_colours(look)
             self.assertEqual(made["pointed-at"], look.get("tertiary"))
             self.assertEqual(made["grey-words"], look.get("gray"))
+            self.assertEqual(self.rule.word_colours(look, on_dark_page=True)["footer-words"], look.get("darkgray"))
         odd = [{"id": "no-colours"}, {"id": "odd", "colors": None}, {"id": "half", "colors": {"lightMode": None}}, "x"]
         self.assertEqual(self.rule.readable_schemes(odd), odd)
 
