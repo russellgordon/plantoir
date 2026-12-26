@@ -72,13 +72,15 @@ public class OtherAssistantsSettingsUiTests : IDisposable
                     + $"the keyboard is in \"{focused?.Properties.AutomationId.ValueOrDefault}\" ({focused?.Properties.ClassName.ValueOrDefault})");
     }
 
-    private static AutomationElement OpenFromReviseWith(DrivenApp app)
+    private static AutomationElement OpenFromReviseWith(DrivenApp app, bool withARealClick = false)
     {
         app.SelectCourse(Code);
         // Opened through its own pattern: a real click puts the pointer on it first, which
         // opens it by itself, and the press may then close it again (VM B, 2026-12-26).
+        // The real click is AClickOnReviseWithLeavesItsMenuOpen's to make.
         AutomationElement revise = MenuBar.Open(app, "Course", "courseReviseWith")["courseReviseWith"];
-        revise.Patterns.ExpandCollapse.Pattern.Expand();
+        if (withARealClick) Mouse.Click(DrivenApp.MiddleOf(revise));
+        else revise.Patterns.ExpandCollapse.Pattern.Expand();
         var item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithSetUpAnAssistant")), Patience).Result;
         Assert.True(item is not null, "Revise With has no Set Up an Assistant…");
         Assert.Equal(AssistantSetUpWording.MenuItem, item!.Name);
@@ -148,6 +150,14 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         Assert.Contains(AssistantSetUpPane.OpenedLine(fromReviseWith: true).Text, trail);
         Assert.Contains("started setting up Claude Code", trail);
         Assert.Contains("removed the copy of Claude Code Plantoir set up", trail);
+    }
+
+    /// <summary>As a teacher does it: Revise With is clicked, and Set Up an Assistant… is there to press.</summary>
+    [UiFact]
+    public void AClickOnReviseWithLeavesItsMenuOpen()
+    {
+        using var app = Launch();
+        Wait(OpenFromReviseWith(app, withARealClick: true), "otherAssistantsIntro");
     }
 
     /// <summary>A set-up goes on when Settings is closed, and the pane opened again shows it under way.</summary>

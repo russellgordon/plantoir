@@ -236,12 +236,14 @@ public class SetUpRunnerTests : IDisposable
     public async Task RemoveTakesTheOlderProgramsCopilotsUpdatesLeft(bool programIsStillThere)
     {
         Put(".local/bin/teachers-own.exe");
+        // Names the teacher gave: Copilot's own update always writes two numbers.
+        foreach (string named in new[] { "mine", "7", "4120-", "4120-mine", "4120-1798261200000.bak" }) Put(CopilotProgram + ".old-" + named);
         string[] before = InTheHome();
         AssistantSetUpCentre centre = Centre();
         _world.Run = _ => LikeCopilot();
         Assert.True(await centre.SetUpAsync(Copilot));
         Put(CopilotProgram + ".old-4120-1798261200000");
-        Put(CopilotProgram + ".old-7");
+        Put(CopilotProgram + ".old-7-1");
         if (!programIsStillThere) File.Delete(_places.InHome(CopilotProgram));
         Assert.True(await centre.RemoveAsync(Copilot));
         Assert.Equal(before, InTheHome());
@@ -282,6 +284,27 @@ public class SetUpRunnerTests : IDisposable
             Assert.Empty(Record.Read() ?? []);
             Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
         }
+    }
+
+    /// <summary>What GitHub did not sign is never in the home folder, not even while it is looked at.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CopilotIsCheckedBeforeItIsPutInItsPlace(bool isGitHubs)
+    {
+        string[] before = InTheHome();
+        var looks = new List<(string Program, string[] Home, int Records)>();
+        _world.Signed = (program, _) => { looks.Add((program, InTheHome(), Record.Read()!.Count)); return isGitHubs; };
+        _world.Run = _ => LikeCopilot();
+
+        Assert.Equal(isGitHubs ? new(SetUpEnding.Finished) : new SetUpOutcome(SetUpEnding.NotFromMaker, "copilot.exe"),
+                     await Runner(Copilot).PerformAsync(_ => { }));
+
+        Assert.StartsWith(_places.Temporary, looks[0].Program, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(before, looks[0].Home);
+        Assert.Equal(0, looks[0].Records);
+        Assert.Equal(isGitHubs, File.Exists(_places.InHome(CopilotProgram)));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
     }
 
     [Fact]
