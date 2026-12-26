@@ -295,10 +295,8 @@ public class SetUpRunnerTests : IDisposable
         Assert.Equal(AssistantSetUpState.InstalledSignedOut, centre.StateOf(Copilot));
         Assert.Single(_world.Commands);   // nothing is asked of it about signing in
         centre.SignIn(Copilot);
-        Assert.Contains(""%USERPROFILE%\.local\bin\copilot.exe" login
-", File.ReadAllText(opened!));
-        File.WriteAllText(Path.Combine(_places.State, "sign-in-copilot.result"), "0
-");
+        Assert.Contains("\"%USERPROFILE%\\.local\\bin\\copilot.exe\" login\r\n", File.ReadAllText(opened!));
+        File.WriteAllText(Path.Combine(_places.State, "sign-in-copilot.result"), "0\r\n");
         await centre.CheckAgainAsync(Copilot);
         Assert.Equal(AssistantSetUpState.ReadySignInFinished, centre.StateOf(Copilot));
         Assert.True(await centre.RemoveAsync(Copilot));

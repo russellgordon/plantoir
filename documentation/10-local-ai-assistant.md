@@ -9982,7 +9982,8 @@ no network. What differs from the mac, all under `onWindows` in the contract:
   Tried on the PC first, as an ordinary user with no PowerShell 7: it starts
   under Windows PowerShell 5.1 and adds nothing to the registry, the search path,
   Program Files or ProgramData (`agents[copilot].onWindows.measured`). It
-  updates itself in the same two places, so Remove takes an updated one too.
+  updates itself in the same two places, and leaves the older program beside the
+  new one as `copilot.exe.old-…`, which Remove does not take yet (owed, #903).
 
 **Not measured:** no maker's set-up has been run on a PC. The hidden run itself
 is tested with PowerShell lines of the tests' own (`HiddenSetUpRunTests`);
