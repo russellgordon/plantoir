@@ -1672,7 +1672,7 @@ public sealed partial class CourseSettingsView : UserControl
             name => { RecordReInclusion(CourseConfiguration.SharedScope, "folder", name); CreateFolderForNewEntry(name, FolderScope.Shared); },
             name => ItemProtectionRule.For(name, ItemList.SharedFolders, Protection()),
             (name, reason) => RecordRemovalBlocked("the shared folders", name, reason),
-            name => _window.WhenTheFolderIsThere(() => _ = OpenRenameFolderDialog(name, FolderScope.Shared)),
+            name => _window.WhenTheFolderIsThere(() => _ = OpenRenameFolderDialog(name, FolderScope.Shared), chosen: (this, name, FolderScope.Shared)),
             name => ItemProtectionRule.For(name, ItemList.SharedFolders, ProtectionWhenActedOn()),
             renameCanBeUsed: () => !TheFolderIsAway,
             givesRenameLook: look => _lookSharedFolders = look));
@@ -1688,7 +1688,7 @@ public sealed partial class CourseSettingsView : UserControl
             name => { RecordReInclusion(CourseConfiguration.PerSectionScope, "folder", name); CreateFolderForNewEntry(name, FolderScope.PerSection); },
             name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, Protection()),
             (name, reason) => RecordRemovalBlocked("the per-section folders", name, reason),
-            name => _window.WhenTheFolderIsThere(() => _ = OpenRenameFolderDialog(name, FolderScope.PerSection)),
+            name => _window.WhenTheFolderIsThere(() => _ = OpenRenameFolderDialog(name, FolderScope.PerSection), chosen: (this, name, FolderScope.PerSection)),
             name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, ProtectionWhenActedOn()),
             renameCanBeUsed: () => !TheFolderIsAway,
             givesRenameLook: look => _lookPerSectionFolders = look));

@@ -482,7 +482,15 @@ public sealed partial class MainWindow
     /// asked of the rule AGAIN — the menu may have been drawn before a preview
     /// started in another window, and what it showed is not what it may do.
     /// </summary>
-    private void Invoke(Item? item, Action? run, string? keyName)
+    private void Invoke(Item? item, Action? run, string? keyName) =>
+        Invoke(item, run, keyName, RowToActOn);
+
+    /// <summary>
+    /// The same for the row <paramref name="row"/>, taken as the command is chosen: the disk is asked
+    /// before it runs, and it acts on that row whatever is selected by then (#770).
+    /// <paramref name="detail"/> tells apart two that share the item and the row.
+    /// </summary>
+    private void Invoke(Item? item, Action? run, string? keyName, SidebarSelection? row, object? detail = null)
     {
         if (IsClosed) return;
         var root = Content?.XamlRoot;
@@ -499,32 +507,37 @@ public sealed partial class MainWindow
             FocusManager.GetFocusedElement(root) is TextBox or RichEditBox or PasswordBox or AutoSuggestBox or NumberBox) return;
         // #990: an outside door this PC does not have is dimmed in the menu
         // bar, and asked again here like the rule.
-        if (item is { } ruled && (!SubjectMenuRules.Enabled(CurrentSituation()).Contains(ruled)
+        if (item is { } ruled && (!SubjectMenuRules.Enabled(SituationFor(row)).Contains(ruled)
                                   || SubjectMenuRules.OutsideDoorOf(ruled) is { } door && !IsInstalledHere(door)))
         {
             ApplyMenuEnablement();
             return;
         }
+        if (item is Item.Deploy)
+        {
+            // The section's own Deploy button asks, for the section on screen now.
+            RunNow(item, row, run, keyName);
+            return;
+        }
         if (item is { } needs && SubjectMenuRules.AsksForTheFolder(needs))
         {
             // Asked of the disk, off this thread (#1068, ruling 225.5): what may be done is asked again after it.
-            WhenTheFolderIsThere(() =>
+            WhenTheFolderIsThere(ChosenCommand.Of(needs, row, detail), chosen =>
             {
-                if (DialogGate.IsOpen(Content?.XamlRoot)) return;
-                if (SubjectMenuRules.Enabled(CurrentSituation()).Contains(needs)) RunNow(needs, run, keyName);
+                if (SubjectMenuRules.Enabled(SituationFor(chosen.Row)).Contains(chosen.Item)) RunNow(chosen.Item, chosen.Row, run, keyName);
                 else ApplyMenuEnablement();
             });
             return;
         }
-        RunNow(item, run, keyName);
+        RunNow(item, row, run, keyName);
     }
 
-    private void RunNow(Item? item, Action? run, string? keyName)
+    private void RunNow(Item? item, SidebarSelection? row, Action? run, string? keyName)
     {
         try
         {
             if (run is not null) run();
-            else if (item is { } toRun) Run(toRun);
+            else if (item is { } toRun) Run(toRun, row);
         }
         catch (Exception ex)
         {
@@ -539,7 +552,7 @@ public sealed partial class MainWindow
     /// record notes the key's arrival), and an item the rule greys does
     /// NOTHING, silently, as a greyed menu item's key does on the mac.
     /// </summary>
-    internal void RunFromTheSidebar(Item item, string? keyName = null) => Invoke(item, null, keyName);
+    internal void RunFromTheSidebar(Item item, SidebarSelection? row, string? keyName = null) => Invoke(item, null, keyName, row);
 
     /// <summary>File → Reload Courses' act, one method for the menu item and the unfinished-restore alert's Check Again (#873 R10w).</summary>
     internal void ReloadCoursesFromTheMenu()
@@ -549,7 +562,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The window's own items here; every one that acts on a row goes to the sidebar, which calls the context menus' own code.</summary>
-    private void Run(Item item)
+    private void Run(Item item, SidebarSelection? row)
     {
         var detail = SelectedSectionDetail();
         switch (item)
@@ -573,13 +586,13 @@ public sealed partial class MainWindow
             case Item.PublishPages or Item.HidePages or Item.PublishClassForADate or Item.RebuildPreview
                 or Item.AddClass or Item.ReDateClasses or Item.MakeRoomForClasses
                 or Item.ClassDates or Item.RollOverToANewYear:
-                _ = RunSectionVerb(item);
+                _ = RunSectionVerb(item, row);
                 return;
             case Item.CourseReviseWithCopilot or Item.SectionReviseWithCopilot:
-                if (Workspace.SelectedCourse is { } revised) _ = Sidebar.ReviseWithCopilot(revised);
+                if (Workspace.CourseOf(row) is { } revised) _ = Sidebar.ReviseWithCopilot(revised);
                 return;
         }
-        if (!Sidebar.Perform(item)) App.LogDiagnostic($"menu item {item} has no route yet");
+        if (!Sidebar.Perform(item, row)) App.LogDiagnostic($"menu item {item} has no route yet");
     }
 
     /// <summary>
@@ -613,8 +626,10 @@ public sealed partial class MainWindow
     /// the course's activity, the section window's own buttons and Course
     /// Settings' own Save — so the menu and the button cannot disagree.
     /// </summary>
-    internal SubjectMenuRules.Situation CurrentSituation() =>
-        SituationFor(Sidebar.AHeadingIsHighlighted ? null : Workspace.Selection);   // a heading is no row to act on; the open page stays
+    internal SubjectMenuRules.Situation CurrentSituation() => SituationFor(RowToActOn);
+
+    /// <summary>The row a command chosen now acts on. A heading is no row to act on; the open page stays.</summary>
+    internal SidebarSelection? RowToActOn => ChosenCommand.RowToActOn(Workspace.Selection, Sidebar.AHeadingIsHighlighted);
 
     /// <summary>
     /// The situation for <paramref name="selection"/> — the selected row, or a
@@ -846,7 +861,7 @@ public sealed partial class MainWindow
         if (course is null) _moveToGroupMenu.Items.Clear();
         else
         {
-            Sidebar.FillMoveToGroup(_moveToGroupMenu.Items, course, act => Invoke(Item.MoveToGroup, act, null));
+            Sidebar.FillMoveToGroup(_moveToGroupMenu.Items, course, (act, group) => Invoke(Item.MoveToGroup, act, null, RowToActOn, (course.Code, group)));
             LetterTheGroups();
         }
     }

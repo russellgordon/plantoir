@@ -1647,7 +1647,11 @@ first line and left of it; the current page's
   `--pl-pointed-at` at 1, each at least 4.5:1 (section V), and the
   dot is the same on the current, hovered and a plain row; contrast as above.
   All again in dark mode (emulated, reloaded, `saved-theme` asserted), on the
-  folder's own folder page (`Discussions/index.html`), and under emulated
+  folder's own folder page (`Discussions/index.html`). On those two dark loads
+  the footer's words, and on the folder page a date in the list of pages, are
+  read as they are seen, opacity counted, and must be no fainter than
+  `darkgray` at .7 and .6, as Quartz draws them (section V, ruling 255.2; .1
+  is allowed for rounding). Then under emulated
   forced colours, where every dot must be at least 3:1 against its row (a
   drawn box is not enough: Chrome forces a background to Canvas and keeps its
   alpha, so without the `CanvasText` block the dot is still "there", Canvas on
@@ -5972,8 +5976,12 @@ buttons, keep `--gray`. On paper a figure's words have a grey made for white.
 **Words that were faded.** Quartz fades some words by opacity, and no colour
 makes up for that: the date in a list of pages (.6, as low as 2.59 to 1), a
 heading of the page's contents that is not in view (.35, 1.96) and the footer
-(.7, its links 2.65). All are at full strength in a real colour:
-`--pl-grey-words`, and for the footer's links `--pl-footer-link`, which is
+(.7, its links 2.65). All are at full strength in a real colour. For the
+contents it is `--pl-grey-words`. The date in a list is `--pl-list-dates` and
+the footer's words `--pl-footer-words`: on a light page the same grey, and on a
+dark page `darkgray` as faint as .6 and .7 made it, which reads in every look
+(5.10 and 6.51 at worst) where the grey, at 4.5, would be fainter than Quartz's
+own (ruling 255.2). The footer's links are `--pl-footer-link`, which is
 `secondary` as faint as .7 made it, moved only where that does not read (53
 looks). Pictures in the footer stay at .7. The heading in view is `--dark`
 at full strength, not Quartz's .75: the others are stronger than they were, and

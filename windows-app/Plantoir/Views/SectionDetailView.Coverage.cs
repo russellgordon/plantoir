@@ -364,7 +364,7 @@ public sealed partial class SectionDetailView
     /// </summary>
     private void OpenTheCode(CoverageLink link)
     {
-        if (!_isTornDown && !TheFolderIsAway) _window.WhenTheFolderIsThere(() => OpenTheCodeNow(link));
+        if (!_isTornDown && !TheFolderIsAway) _window.WhenTheFolderIsThere(() => OpenTheCodeNow(link), chosen: (this, link));
     }
 
     private void OpenTheCodeNow(CoverageLink link)
