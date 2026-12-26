@@ -63,7 +63,7 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
         File.ReadAllText(Path.Combine(new[] { ContractLoader.RepositoryRoot, "windows-app" }.Concat(parts).ToArray()));
 
     /// <summary>Every place <paramref name="name"/> occurs in <paramref name="source"/> lies between a <c>#if DEBUG</c> and its <c>#endif</c> (no <c>#else</c> between).</summary>
-    private static void OnlyInsideDebug(string source, string name, string file)
+    internal static void OnlyInsideDebug(string source, string name, string file)
     {
         int found = 0;
         int at = source.IndexOf(name, StringComparison.Ordinal);

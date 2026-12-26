@@ -202,7 +202,12 @@ public sealed class PlanningTabView : UserControl
         _back.Click += (_, _) => GoOrComeBack(core => { if (core.CanGoBack) core.GoBack(); });
         _forward.Click += (_, _) => GoOrComeBack(core => { if (core.CanGoForward) core.GoForward(); });
         _reload.Click += (_, _) => LookAgain(pressed: true);
-        _browser.Click += async (_, _) => { if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) await OpenInTheBrowser(); };
+        _browser.Click += async (_, _) =>
+        {
+            // The page of the press: another unit may be chosen while the disk is asked (#770).
+            string? onScreen = AddressOnScreen(), chosen = ChosenAddress;
+            if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) await OpenInTheBrowser(onScreen, chosen);
+        };
         ToolTipService.SetToolTip(_browser, null);   // the frame's, whether or not the button can be pressed
         _browserFrame.Child = _browser;
         foreach (FrameworkElement button in new FrameworkElement[] { _back, _forward, _reload, _browserFrame })
@@ -609,10 +614,10 @@ public sealed class PlanningTabView : UserControl
     /// The rule is asked again at the click; a refusal, or a browser that did
     /// not take the page, is an alert, never a click that does nothing.
     /// </summary>
-    private async Task OpenInTheBrowser()
+    private async Task OpenInTheBrowser(string? onScreen, string? chosen)
     {
         PlanInTheBrowser.Pressed pressed =
-            PlanInTheBrowser.Press(AddressOnScreen(), ChosenAddress, _guard, WindowsDefaultBrowser.Instance, _course.Code);
+            PlanInTheBrowser.Press(onScreen, chosen, _guard, WindowsDefaultBrowser.Instance, _course.Code);
         ShowWhatTheButtonsCanDo();
         if (pressed.Alert is { } sentence) await Say(PlanningTabWording.OpenInBrowserCouldNotOpenTitle, sentence);
     }

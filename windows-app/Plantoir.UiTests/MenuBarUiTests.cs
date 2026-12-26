@@ -149,11 +149,7 @@ public class MenuGreysUnderADialogUiTests
 {
     private const string Code = "UIMENU";
 
-    private static List<string> Arrivals(DrivenApp app)
-    {
-        string record = Path.Combine(app.StateDirectory, "accelerators-arrived.txt");
-        return File.Exists(record) ? File.ReadAllLines(record).Where(l => l.Length > 0).ToList() : new List<string>();
-    }
+    private static List<string> Arrivals(DrivenApp app) => AcceleratorUnderDialogUiTests.Arrivals(app);
 
     [UiFact]
     public void EveryCourseAndSectionItemIsGreyedUnderADialog_AndDeploysKeyRunsNothing()

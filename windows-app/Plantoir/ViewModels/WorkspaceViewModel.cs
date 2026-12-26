@@ -195,18 +195,25 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     public bool ShowsNoFilterMatches =>
         Workspace.ShowsNoFilterMatches(_state.FilterText, Courses.Count, FilteredCourses.Count);
 
-    public Course? SelectedCourse => Selection switch
+    public Course? SelectedCourse => CourseOf(Selection);
+
+    /// <summary>The course a row is, or is a section of; null for any other row, or one that is not there.</summary>
+    public Course? CourseOf(SidebarSelection? row) => row switch
     {
         SidebarSelection.CourseItem(var code) => Courses.FirstOrDefault(c => c.Code == code),
         SidebarSelection.SectionItem(var code, _) => Courses.FirstOrDefault(c => c.Code == code),
         _ => null,
     };
 
-    public ArchivedItem? SelectedArchivedItem => Selection is SidebarSelection.ArchivedEntry(var id)
+    public ArchivedItem? SelectedArchivedItem => ArchivedItemOf(Selection);
+
+    public ArchivedItem? ArchivedItemOf(SidebarSelection? row) => row is SidebarSelection.ArchivedEntry(var id)
         ? ArchivedItems.FirstOrDefault(a => a.Id == id)
         : null;
 
-    public BackupItem? SelectedBackupItem => Selection is SidebarSelection.BackupEntry(var id)
+    public BackupItem? SelectedBackupItem => BackupItemOf(Selection);
+
+    public BackupItem? BackupItemOf(SidebarSelection? row) => row is SidebarSelection.BackupEntry(var id)
         ? BackupItems.FirstOrDefault(b => b.Id == id)
         : null;
 

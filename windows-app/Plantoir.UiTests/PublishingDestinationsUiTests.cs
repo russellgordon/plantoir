@@ -19,14 +19,34 @@ internal static class DeployPicker
         return index;
     }
 
-    public static void Choose(DrivenApp app, string type) =>
-        app.Find("deployTargetPicker", "Deploy to").AsComboBox().Select(IndexOf(type));
+    private static ComboBox Picker(DrivenApp app) => app.Find("deployTargetPicker", "Deploy to").AsComboBox();
 
-    public static void AssertChosen(DrivenApp app, string type) =>
-        Assert.True(Retry.WhileFalse(() => app.Find("deployTargetPicker", "Deploy to").AsComboBox().SelectedItem?.Name
-                                           == app.Find("deployTargetPicker", "Deploy to").AsComboBox().Items[IndexOf(type)].Name,
+    /// <summary>
+    /// The picker's list, opened, once it holds every destination. FlaUI opens
+    /// the list and reads it 100 ms later; WinUI may not have made its rows by
+    /// then, so a first look can find none.
+    /// </summary>
+    private static ComboBoxItem Offered(DrivenApp app, string type)
+    {
+        ComboBoxItem[] items = [];
+        int expected = PublishingDestinations.PickerOrder.Count;
+        Assert.True(Retry.WhileFalse(() => (items = Picker(app).Items).Length == expected,
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                    $"the picker's open list offered {items.Length} destinations, not {expected}");
+        return items[IndexOf(type)];
+    }
+
+    public static void Choose(DrivenApp app, string type) => Offered(app, type).Select();
+
+    public static void AssertChosen(DrivenApp app, string type)
+    {
+        string wanted = Offered(app, type).Name;
+        Picker(app).Collapse();
+        Assert.False(string.IsNullOrEmpty(wanted), $"the picker's row for {type} has no name");
+        Assert.True(Retry.WhileFalse(() => Picker(app).SelectedItem?.Name == wanted,
                                      TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
                     $"the picker did not have {type} chosen");
+    }
 }
 
 /// <summary>

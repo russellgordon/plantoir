@@ -53,7 +53,10 @@ public static class DeployTokenLauncher
     {
         var start = new ProcessStartInfo("powershell.exe")
         {
-            WorkingDirectory = workingFolder,
+            // Never the working folder: Windows lets nobody rename, move or delete a folder a
+            // program was started in, and this one can outlast the teacher's stay there. The
+            // launcher is named by its whole path and goes to its own folder by itself.
+            WorkingDirectory = Environment.SystemDirectory,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = true,

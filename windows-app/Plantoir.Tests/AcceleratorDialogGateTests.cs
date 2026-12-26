@@ -28,7 +28,7 @@ public class AcceleratorDialogGateTests
     public void TheKeyIsOnAMenuItemWhoseRunAsksTheDialogGateFirst(string key)
     {
         Assert.Contains($", \"{key}\")", Menus);   // Key(…, "<key>") on an Add(…) line
-        var invoke = Regex.Match(Menus, @"private void Invoke\(Item\? item, Action\? run, string\? keyName\)\s*\{(?<body>.*?)if \(held\) return;", RegexOptions.Singleline);
+        var invoke = Regex.Match(Menus, @"private void Invoke\(Item\? item, Action\? run, string\? keyName, SidebarSelection\? row, object\? detail = null\)\s*\{(?<body>.*?)if \(held\) return;", RegexOptions.Singleline);
         Assert.True(invoke.Success, "MainWindow.Invoke was not found in MainWindow.Menus.cs.");
         Assert.Contains("DialogGate.Holds(root, keyName)", invoke.Groups["body"].Value);
         Assert.Contains("window.Invoke(item, run, name);", Menus);   // every accelerator goes through it
@@ -48,7 +48,7 @@ public class AcceleratorDialogGateTests
         Assert.True(start > 0);
         int gate = sidebar.IndexOf("DialogGate.Holds(XamlRoot, \"Delete\")", start, StringComparison.Ordinal);
         int select = sidebar.IndexOf("SelectRow(selection)", start, StringComparison.Ordinal);
-        int run = sidebar.IndexOf("_window.RunFromTheSidebar(item)", start, StringComparison.Ordinal);
+        int run = sidebar.IndexOf("_window.RunFromTheSidebar(item, row?.Selection)", start, StringComparison.Ordinal);
         Assert.True(gate > start && select > gate && run > select, $"gate {gate}, select {select}, run {run}");
     }
 
