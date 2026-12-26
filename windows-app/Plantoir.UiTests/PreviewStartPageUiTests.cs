@@ -239,8 +239,8 @@ public class PreviewStartPageUiTests
         {
             bool AsWanted() => back.IsEnabled == backLit && forward.IsEnabled == forwardLit;
             var waited = System.Diagnostics.Stopwatch.StartNew();
-            // The state itself is read until it is right. A listener on IsEnabled was tried and never
-            // woke this wait (VM A, 2026-12-26: 30 waits). The limit is short on purpose: a button lit
+            // The state itself is read until it is right. A listener on IsEnabled was tried, and
+            // 26 of 30 waits ran to their limit (VM A, 2026-12-26). The limit is short on purpose: a button lit
             // later by something else's drawing is not one that followed the page.
             Retry.WhileFalse(AsWanted, TimeSpan.FromSeconds(5));
             Assert.True(AsWanted(), $"after {after}: Back is {(back.IsEnabled ? "lit" : "grey")}, Forward is {(forward.IsEnabled ? "lit" : "grey")}; the page last followed is \"/{Remembered(app)}\"");
