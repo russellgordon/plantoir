@@ -182,8 +182,7 @@ internal sealed class SectionVerbDialog
             {
                 args.Cancel = true;
                 LeaveTheFrontPage();
-                _dialog.Title = _title;
-                ShowWhatFollowsTheFrontPage(left.Answer);
+                OnceItStaysOpen(() => ShowWhatFollowsTheFrontPage(left.Answer));
                 return;
             }
             // The act went well and has its own answer still to show, by OK, Escape or Show in File Explorer.
@@ -191,8 +190,7 @@ internal sealed class SectionVerbDialog
             {
                 args.Cancel = true;
                 _answerOwed = null;
-                _dialog.Title = _title;
-                ShowResult(answer);
+                OnceItStaysOpen(() => ShowResult(answer));
                 return;
             }
             // Closed at the plan, by Cancel or by Escape: nothing ran, and
@@ -200,6 +198,22 @@ internal sealed class SectionVerbDialog
             if (_stage is Stage.Plan)
                 SectionVerbs.NoteCancelled(MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section, Counts());
         };
+    }
+
+    /// <summary>
+    /// The next message in this same dialog, once a close it cancelled is
+    /// over. A title set while <c>Closing</c> is still raised is drawn, but
+    /// the dialog keeps its old name for Narrator (seen in a VM, 2026-12-26).
+    /// Working until then, so nothing closes it in between.
+    /// </summary>
+    private void OnceItStaysOpen(Action showNext)
+    {
+        _stage = Stage.Working;
+        _dialog.DispatcherQueue.TryEnqueue(() =>
+        {
+            _dialog.Title = _title;
+            showNext();
+        });
     }
 
     /// <summary>
