@@ -9216,9 +9216,8 @@ Stop Showing Deployed Folder, a group of their own in the section row's menu).
   menus kept theirs until #1014, which took them out. Windows never drew the
   mac's other grey rows (Open in Browser's reason,
   "Available once deploy completed", the Revise notes in the menu bar).
-- **Set Up an Assistant… only under Revise With ▸** (Q10): Windows has neither
-  item (the set-up is #903), so there was no Help-menu item to take out and
-  nothing is drawn under Revise With; #903 adds it there and only there.
+- **Set Up an Assistant… only under Revise With ▸** (Q10): Windows
+  never had the Help-menu item; #903 added it under Revise With, there and only there.
 
 **Shortcuts: none changed on Windows tonight.** The mac moved Preview / Stop
 Preview from ⇧⌘P to ⌘Y (the HIG keeps ⇧⌘P for Page Setup), its Option
@@ -11211,8 +11210,7 @@ Whole Course and Cancel (Primary, Secondary, Close); Remove a downloaded
 assistant; and the quit question when two or more kinds of work are under way
 (#992, ruling 207), a row for each kind. Restore was the default in both restore questions until then, and is
 no longer: Enter is Cancel. Stop Sharing (#824) and removing an assistant
-Plantoir set up (#903) join when Windows has those screens; their rows are held
-in `NamedGapLedger.cs`. The helper keeps the first
+Plantoir set up (#903) are asked the same way. The helper keeps the first
 focus from both go-ahead buttons ("The go-ahead never holds the first focus",
 below), or an Enter already queued would have restored the whole course.
 

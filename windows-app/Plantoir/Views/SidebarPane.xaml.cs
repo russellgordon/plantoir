@@ -1389,11 +1389,8 @@ public sealed partial class SidebarPane : UserControl
             MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)))));
 
         var reviseItems = ReviseItems(course, section: null, row, ruled);
-        if (reviseItems.Count > 0)
-        {
-            menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(ReviseWith(reviseItems));
-        }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(ReviseWith(reviseItems));
         // The staleness lesson from the mac (row 104): menu content is built
         // when the ROW renders, not when the teacher opens it — so what can be
         // used is read the moment the menu opens, never captured earlier, and
@@ -1476,10 +1473,10 @@ public sealed partial class SidebarPane : UserControl
         // preview can stay on screen beside the conversation changing it.
         var ruled = new List<RuledItem>();
         var reviseItems = ReviseItems(course, number, row, ruled);
-        if (reviseItems.Count > 0) menu.Items.Add(ReviseWith(reviseItems));
+        menu.Items.Add(ReviseWith(reviseItems));
         // The revise group is its own idea; a divider keeps "talk to an
         // assistant" from reading as one list with the actions below it.
-        if (reviseItems.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(new MenuFlyoutSeparator());
 
         // Only shown when there is one to cancel. A permanently greyed-out
         // "Remove Scheduled Deploy" on every section would teach teachers to
@@ -1868,6 +1865,11 @@ public sealed partial class SidebarPane : UserControl
     {
         var sub = new MenuFlyoutSubItem { Text = "Revise With", Icon = new FontIcon { Glyph = Glyphs.Star } };
         foreach (var item in items) sub.Items.Add(item);
+        // Last on every live course's rows, after a divider, whatever this PC has (#903).
+        if (items.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
+        var setUp = MenuItem(Plantoir.Core.Models.SetUp.AssistantSetUpWording.MenuItem, "", MainWindow.SetUpAnAssistant);
+        AutomationProperties.SetAutomationId(setUp, SetUpAnAssistantInARow);
+        sub.Items.Add(setUp);
         return sub;
     }
 

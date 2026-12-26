@@ -56,6 +56,7 @@ public static class Glyphs
     public const string Star = "\uE734";
 
     /// <summary>A clock — a section with a deploy waiting to fire. Checked present in SegoeIcons.ttf.</summary>
+    public const string People = "\uE716";   // Settings, Other Assistants (the mac's person.2)
     public const string Clock = "";
 
     /// <summary>

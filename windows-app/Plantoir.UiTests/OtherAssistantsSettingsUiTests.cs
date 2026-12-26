@@ -1,0 +1,145 @@
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using Plantoir.Core.Models.SetUp;
+
+namespace Plantoir.UiTests;
+
+/// <summary>
+/// Revise With ▸ Set Up an Assistant… and Settings ▸ Other Assistants (#903),
+/// with real presses, against the real engine in a pretend world: nothing is
+/// downloaded, no program is run, and the home folder is this run's own
+/// (<c>--assistant-set-ups-pretend-in-for-tests</c>). Every wait is on a condition.
+/// </summary>
+[Collection("drives the real app")]
+public class OtherAssistantsSettingsUiTests : IDisposable
+{
+    private const string Code = "OAS3U";
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly AssistantSetUpAgent Claude = AssistantSetUp.Claude;
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("plantoir-pretend-set-ups-").FullName;
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_folder, recursive: true); } catch (IOException) { }
+        GC.SuppressFinalize(this);
+    }
+
+    private DrivenApp Launch() => new(
+        courses => EndToEnd.WriteCourse(courses, Code, "Set Up Assistant Course", new[] { "Concepts" }),
+        extraArguments: new[] { "--assistant-set-ups-pretend-in-for-tests", _folder });
+
+    private static AutomationElement Wait(AutomationElement within, string id)
+    {
+        var found = Retry.WhileNull(() => within.FindFirstDescendant(cf => cf.ByAutomationId(id)), Patience).Result;
+        Assert.True(found is not null, $"there is no {id}");
+        return found!;
+    }
+
+    private static void WaitForLine(AutomationElement settings, string template)
+    {
+        string wanted = AssistantSetUpWording.Filled(template, Claude), last = "";
+        Assert.True(Retry.WhileFalse(() => (last = Wait(settings, "otherAssistantLine-claude").Name) == wanted, Patience).Result,
+                    $"the row says \"{last}\", not \"{wanted}\"");
+    }
+
+    /// <summary>A real press, once the button can be pressed.</summary>
+    private static void Press(DrivenApp app, AutomationElement settings, string id)
+    {
+        Assert.True(Retry.WhileFalse(() => Wait(settings, id).IsEnabled, Patience).Result, $"{id} stayed grey");
+        app.ClickMiddleOf(Wait(settings, id), settings);
+    }
+
+    private static AutomationElement OpenFromReviseWith(DrivenApp app)
+    {
+        app.SelectCourse(Code);
+        EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+        var item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithSetUpAnAssistant")), Patience).Result;
+        Assert.True(item is not null, "Revise With has no Set Up an Assistant…");
+        Assert.Equal(AssistantSetUpWording.MenuItem, item!.Name);
+        DrivenApp.PressMenuItem(item);
+        return app.FindTopLevel("otherAssistantsIntro", "Settings on Other Assistants");
+    }
+
+    [UiFact]
+    public void ReviseWithOpensThePane_AndASetUpIsStoppedMadeSignedInAndRemoved()
+    {
+        using var app = Launch();
+        AutomationElement settings = OpenFromReviseWith(app);
+        Assert.Equal(AssistantSetUpWording.PaneIntro, Wait(settings, "otherAssistantsIntro").Name);
+        WaitForLine(settings, AssistantSetUpWording.NotSetUp);
+        Assert.Null(settings.FindFirstDescendant(cf => cf.ByAutomationId("otherAssistantLine-copilot")));
+
+        // Escape on the confirmation sets nothing up.
+        Press(app, settings, "otherAssistantSetUp-claude");
+        Assert.Equal(AssistantSetUpWording.Filled(AssistantSetUpWording.ConfirmBody, Claude), Wait(settings, "assistantSetUpMessage").Name);
+        WindowPicture.IfAsked(settings, "set-up-confirmation");
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("assistantSetUpMessage")) is null, Patience).Result,
+                    "Escape left the confirmation up");
+        WaitForLine(settings, AssistantSetUpWording.NotSetUp);
+
+        // Going ahead, with the other assistant waiting greyed; then Stop.
+        Press(app, settings, "otherAssistantSetUp-claude");
+        Press(app, settings, "PrimaryButton");
+        WaitForLine(settings, AssistantSetUpWording.Downloading);
+        Wait(settings, "otherAssistantProgress-claude");
+        Assert.False(Wait(settings, "otherAssistantSetUp-codex").IsEnabled, "a second set-up could be started");
+        Assert.Equal(AssistantSetUpWording.OneAtATime.Replace("{other}", Claude.DisplayName), Wait(settings, "otherAssistantWaiting-codex").Name);
+        WindowPicture.IfAsked(settings, "set-up-downloading");
+        Press(app, settings, "otherAssistantStop-claude");
+        WaitForLine(settings, AssistantSetUpWording.Stopped);
+
+        // Try Again asks the same question, and this one is let finish.
+        Press(app, settings, "otherAssistantTryAgain-claude");
+        Press(app, settings, "PrimaryButton");
+        WaitForLine(settings, AssistantSetUpWording.Downloading);
+        File.WriteAllText(Path.Combine(_folder, "release"), "");
+        WaitForLine(settings, AssistantSetUpWording.InstalledSignedOut);
+        Press(app, settings, "otherAssistantSignIn-claude");
+        WaitForLine(settings, AssistantSetUpWording.SigningIn);
+        Press(app, settings, "otherAssistantCheckAgain-claude");
+        WaitForLine(settings, AssistantSetUpWording.ReadySignedIn);
+        WindowPicture.IfAsked(settings, "set-up-ready");
+
+        // Remove: Escape keeps it, Remove takes it away.
+        string program = Path.Combine(_folder, "home", ".local", "bin", "claude.exe");
+        Assert.True(File.Exists(program));
+        Press(app, settings, "otherAssistantRemove-claude");
+        Wait(settings, "otherAssistantRemoveQuestionRow0");
+        Assert.Equal(AssistantSetUpPane.RemoveQuestion(Claude).Rows.Select(row => row.Spoken),
+                     WholeCourseRestoreUiTests.FactsOf(settings, "otherAssistantRemoveQuestion"));
+        WindowPicture.IfAsked(settings, "set-up-remove");
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("otherAssistantRemoveQuestionRow0")) is null, Patience).Result,
+                    "Escape left the question up");
+        Assert.True(File.Exists(program), "Escape removed it");
+        Press(app, settings, "otherAssistantRemove-claude");
+        Press(app, settings, "PrimaryButton");
+        WaitForLine(settings, AssistantSetUpWording.NotSetUp);
+        Assert.False(File.Exists(program), "Remove left the program");
+
+        string trail = MenuBar.Trail(app);
+        Assert.Contains(AssistantSetUpPane.OpenedLine(fromReviseWith: true).Text, trail);
+        Assert.Contains("started setting up Claude Code", trail);
+        Assert.Contains("removed the copy of Claude Code Plantoir set up", trail);
+    }
+
+    /// <summary>A set-up goes on when Settings is closed, and the pane opened again shows it under way.</summary>
+    [UiFact]
+    public void ASetUpUnderWayIsShownWhenThePaneOpensAgain()
+    {
+        using var app = Launch();
+        AutomationElement settings = OpenFromReviseWith(app);
+        Press(app, settings, "otherAssistantSetUp-claude");
+        Press(app, settings, "PrimaryButton");
+        WaitForLine(settings, AssistantSetUpWording.Downloading);
+        settings.AsWindow().Close();
+        settings = OpenFromReviseWith(app);
+        WaitForLine(settings, AssistantSetUpWording.Downloading);
+        Press(app, settings, "otherAssistantStop-claude");
+        WaitForLine(settings, AssistantSetUpWording.Stopped);
+    }
+}

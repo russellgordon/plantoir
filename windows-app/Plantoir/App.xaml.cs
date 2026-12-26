@@ -15,6 +15,9 @@ public partial class App : Application
     public static Plantoir.Core.Scripting.EndedByItself.Offer? PendingReportOffer { get; set; }
 
     public static AppSettings Settings { get; private set; } = null!;
+
+    /// <summary>Setting up Claude Code and Codex, one for the whole app (#903): it outlives the Settings window.</summary>
+    public static Plantoir.Core.Models.SetUp.AssistantSetUpCentre AssistantSetUps { get; private set; } = null!;
     private static readonly List<MainWindow> _windows = new();
 
     /// <summary>
@@ -222,6 +225,21 @@ public partial class App : Application
             Settings = new AppSettings();
             AppSettings.Current = Settings;
         }
+
+        // #903: a set-up a quit or a crash cut short is settled first, off this
+        // thread, then the doors are asked again. The pane offers nothing until then.
+        string pretendSetUps = "";
+#if DEBUG
+        // Nothing is downloaded and no program is run: the engine works in this folder of the test's own.
+        pretendSetUps = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--assistant-set-ups-pretend-in-for-tests");
+        if (pretendSetUps.Length > 0) AssistantSetUps = Services.PretendSetUps.Centre(pretendSetUps, Plantoir.Core.Models.SetUp.AssistantSetUpTrail.Note);
+#endif
+        if (pretendSetUps.Length == 0)
+            AssistantSetUps = new Plantoir.Core.Models.SetUp.AssistantSetUpCentre(
+                Plantoir.Core.Models.SetUp.SetUpPlaces.Live, new Plantoir.Core.Models.SetUp.LiveSetUpWorld(),
+                Plantoir.Core.Models.SetUp.AssistantSetUp.DoorFindsIt, Plantoir.Core.Models.SetUp.AssistantSetUpCentre.OpenSignInWindow,
+                Plantoir.Core.Models.SetUp.AssistantSetUpTrail.Note, settleIsPending: true);
+        _ = SettleSetUpsCutShortAsync();
 
         // A token known not to work is remembered across a quit (ruling 209),
         // so Deploy is grey from the first window. Written on this thread only.
@@ -688,6 +706,16 @@ public partial class App : Application
         await SettingsAutosave.WhenEveryWriteEnds();
     }
 
+    private static async Task SettleSetUpsCutShortAsync()
+    {
+        try
+        {
+            await AssistantSetUps.SettleAsync().ConfigureAwait(false);
+            Plantoir.Core.Assist.OutsideAssistantPresence.Refresh();
+        }
+        catch (Exception ex) { LogDiagnostic($"settling an assistant's set-up: {ex.Message}"); }
+    }
+
     /// <summary>The UI thread's queue, kept by OnLaunched: the quit an update asks for is carried to it (#632).</summary>
     private static Microsoft.UI.Dispatching.DispatcherQueue? _uiThread;
 
@@ -717,6 +745,10 @@ public partial class App : Application
         try { Plantoir.Core.Scripting.ActivityTrail.NoteClosed(Services.SessionEnding.ClosingReason(_installerStarted)); }
         catch (Exception ex) { LogDiagnostic($"closing line: {ex.Message}"); }
         WorkspaceViewModel.IsTerminating = true;
+        // #903: a set-up under way ends before Plantoir does, and the next
+        // opening finishes it or takes it away, as the quit question said.
+        try { AssistantSetUps.StopEverySetUp(); }
+        catch (Exception ex) { LogDiagnostic($"assistants' set-ups at quit: {ex.Message}"); }
         // #889: every deployed folder shown stops with Plantoir, never asked
         // about (quittingWhileWorkIsUnderWay: nothing is built or written).
         try { Plantoir.Core.Models.DeployedFolderShows.Shared.StopEverything(); }

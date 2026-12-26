@@ -241,6 +241,7 @@ public static class MenuAccessKeys
         new Line(prefix + "ReviseWithCodex", CodexLauncher.MenuItemTitle),
         new Line(prefix + "ReviseWithCopilot", CopilotLauncher.MenuItemTitle),
         new Line(prefix + "ReviseWithLocalAssistant", "Local AI Assistant…"),
+        new Line(prefix + "ReviseWithSetUpAnAssistant", Plantoir.Core.Models.SetUp.AssistantSetUpWording.MenuItem),
     });
 
     /// <summary>Section ▸ or Classes ▸, from the layout that draws them, each item with a course's words and a club's.</summary>

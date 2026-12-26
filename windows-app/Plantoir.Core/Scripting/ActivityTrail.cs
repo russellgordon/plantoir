@@ -517,6 +517,24 @@ public static class ActivityTrail
         /// course, the section and which of the three — never a page.
         /// </summary>
         OutsideAssistantWorkedWhileAPreviewWasOpen,
+        /// <summary>Settings ▸ Other Assistants came on show, and from where (#903). Nothing is offered unasked.</summary>
+        OutsideAssistantSetUpOpened,
+        /// <summary>Plantoir's record of the assistants it set up could not be read and was kept aside, with the name it was given.</summary>
+        OutsideAssistantSetUpRecordSetAside,
+        /// <summary>The teacher chose Download and Set Up, for which assistant.</summary>
+        OutsideAssistantSetUpStarted,
+        /// <summary>An assistant's programs are in place and made by its maker, and how many seconds it took.</summary>
+        OutsideAssistantSetUp,
+        /// <summary>A set-up that did not finish, and why; never what it printed.</summary>
+        OutsideAssistantCouldNotBeSetUp,
+        /// <summary>A set-up a quit or a crash cut short was completed, or taken away.</summary>
+        OutsideAssistantSetUpSettled,
+        /// <summary>An assistant's sign-in window was opened.</summary>
+        OutsideAssistantSignInOpened,
+        /// <summary>Exit codes only: never the account.</summary>
+        OutsideAssistantSignInChecked,
+        /// <summary>What Plantoir's set-up had added was taken away. Counts only, never a path.</summary>
+        OutsideAssistantRemoved,
         /// <summary>
         /// The window read a serving preview's end as closed by another
         /// program's deploy — an outside assistant's deploy_section or a
@@ -1248,6 +1266,15 @@ public static class ActivityTrail
         Event.ScheduledPublishFinished => "scheduled publish finished",
         Event.BuildDeclinedCourseBusyElsewhere => "build declined, course busy elsewhere",
         Event.OutsideAssistantWorkedWhileAPreviewWasOpen => "outside assistant worked while a preview was open",
+        Event.OutsideAssistantSetUpOpened => "outside assistant set-up opened",
+        Event.OutsideAssistantSetUpRecordSetAside => "outside assistant set-up record set aside",
+        Event.OutsideAssistantSetUpStarted => "outside assistant set-up started",
+        Event.OutsideAssistantSetUp => "outside assistant set up",
+        Event.OutsideAssistantCouldNotBeSetUp => "outside assistant could not be set up",
+        Event.OutsideAssistantSetUpSettled => "outside assistant set-up settled",
+        Event.OutsideAssistantSignInOpened => "outside assistant sign-in opened",
+        Event.OutsideAssistantSignInChecked => "outside assistant sign-in checked",
+        Event.OutsideAssistantRemoved => "outside assistant removed",
         Event.PreviewClosedForADeploy => "preview closed for a deploy",
         Event.ScheduledPublishWaitedForTheCourse => "scheduled publish waited for the course",
         Event.ScheduledDeployTurnedOff => "scheduled deploy turned off",
