@@ -109,6 +109,19 @@ public sealed class SidebarFoldTests
     }
 
     /// <summary>
+    /// Between a group's fold and its judgement the selected row in it is not highlighted again: it would stay
+    /// highlighted inside the folded group, and the next filter letter took the app down (#1164). Read as source.
+    /// </summary>
+    [Fact]
+    public void ARowUnderAFoldNotJudgedYetIsNotHighlighted()
+    {
+        string menus = Regex.Replace(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.Menus.cs")), @"\s+", " ");
+        int start = menus.IndexOf("private void HighlightTheSelection(", StringComparison.Ordinal);
+        int waits = menus.IndexOf("Equals(row.Selection, chosen)).Any(_fold.IsNotJudgedYet)) return;", start, StringComparison.Ordinal);
+        Assert.InRange(waits, start, menus.IndexOf("Tree.SelectedItem = target;", start, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// A row still highlighted when it leaves the list took the app down (#1164): the highlight comes off
     /// before every removal. Read as source: this suite cannot open a window.
     /// </summary>

@@ -132,6 +132,11 @@ public sealed partial class SidebarPane
     private void HighlightTheSelection(bool evenFromAHeading = false)
     {
         if (_followingTheTree) return;
+        // A group above it has just folded and its fold is not judged yet: the row is no longer on screen, though the
+        // group still says it is open. Highlighted now, it would stay so inside the folded group (#1164). The
+        // judgement leaves the group folded, or opens it again, which asks for the highlight again.
+        if (Workspace.Selection is { } chosen
+            && SidebarTreePath.To(_roots, row => row.Children, row => Equals(row.Selection, chosen)).Any(_fold.IsNotJudgedYet)) return;
         SidebarRow? target = Workspace.Selection is { } selection && IsInTheTree(selection) ? RowInTheList(selection) : null;
         var highlighted = Tree.SelectedItem as SidebarRow;
         if (ReferenceEquals(highlighted, target)) return;
