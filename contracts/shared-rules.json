@@ -5826,7 +5826,7 @@
       "cancelButton": "Cancel",
       "deleteButton": "Delete Website",
       "defaultButton": null,
-      "note": "No button is the default, so Return does nothing; Escape is Cancel. deleteButton is not red: the teacher chose to delete (Apple, Alerts, Buttons). The address stands in a row between the title and the message."
+      "note": "No button is the default, so Return does nothing; Escape is Cancel. deleteButton is not red: the teacher chose to delete (Apple, Alerts, Buttons). The address stands in a row between the title and the message. It is the house's question with facts (Mac FactsQuestionSheet, Windows FactsQuestionDialog), not a system alert, so problemMessages has no row for it; the alert of whenItFails has one, oldWebsiteWasNotDeleted."
     },
     "whenDeleted": "Once Cloudflare says the website is deleted, or that it has none of that name (404), the kept records that name it are removed, so it leaves the list, and one line goes to the activity record. Nothing is shown: the message stays, and the teacher presses Deploy again. It is not a step and Undo never names it. An Undo of that Roll Over afterwards finds the kept record gone and leaves the website records as they are, as it does any record changed since.",
     "whenItFails": {
@@ -63644,7 +63644,6 @@
       { "id": "stopADeployOrShare", "says": "shared-rules.json stopQuestions.questions", "couldBeLost": null, "critical": false },
       { "id": "taskNeedsAnAnswer", "says": "Input required", "couldBeLost": null, "critical": false },
       { "id": "replaceStoppedByAFullDisk", "says": "shared-rules.json referenceCourses.importing.wording.diskIsFullTitle", "couldBeLost": null, "critical": false },
-      { "id": "deleteAnOldWebsite", "says": "shared-rules.json fullCloudflareAccount.confirmation.title", "couldBeLost": "the old website and the links students have saved to it; Undo cannot bring it back", "critical": false, "ruled": "244.1" },
       { "id": "oldWebsiteWasNotDeleted", "says": "shared-rules.json fullCloudflareAccount.whenItFails", "couldBeLost": null, "critical": false }
     ]
   },

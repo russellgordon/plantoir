@@ -138,10 +138,9 @@ class TheWords(unittest.TestCase):
                 found = found[part]
             self.assertIsInstance(found, str)
 
-    def test_the_two_alerts_have_their_rows(self):
+    def test_the_failure_alert_has_its_row(self):
         rows = {row["id"]: row for row in SHARED["problemMessages"]["messages"]}
-        self.assertEqual(rows["deleteAnOldWebsite"]["ruled"], "244.1")
-        self.assertFalse(rows["deleteAnOldWebsite"]["critical"])
+        self.assertFalse(rows["oldWebsiteWasNotDeleted"]["critical"])
         self.assertIsNone(rows["oldWebsiteWasNotDeleted"]["couldBeLost"])
 
 
