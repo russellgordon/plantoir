@@ -5608,7 +5608,51 @@
           "educationHelpAnchor" : "github-education",
           "measured" : "2026-11-13: gh.io/copilot-install answers 301 to raw.githubusercontent.com/github/copilot-cli/refs/heads/main/install.sh (198 lines, sha256 00efcc2e…); its archive (copilot-darwin-arm64.tar.gz, 138 MB) holds the one file copilot, extracted straight into ~/.local/bin; the release download redirects to release-assets.githubusercontent.com. With no terminal its profile question is skipped, so it writes no start-up file. GitHub documents no signed-in question, so readySignInFinished rests on the sign-in's exit code.",
           "onWindows" : {
-            "notSettled" : "Plantoir does not set up GitHub Copilot on a PC until the owner rules how (#903); the door still opens one that is there. Read 2026-12-25: GitHub lists WinGet (winget install GitHub.Copilot), whose package requires PowerShell 7.0.0 or later as a second package (its manifest, 1.0.129), and publishes copilot.exe itself in a zip beside it; it has no set-up file for Windows. GitHub's own pages disagree about what it needs: its install page says Copilot CLI can also use Windows PowerShell 5.1, which every PC has, and its README says PowerShell v6 or higher. Not tried on a PC. copilot.exe 1.0.129 (x64) is signed by GitHub, Inc."
+            "installerURL" : "https://github.com/github/copilot-cli/releases/latest/download/copilot-win32-{architecture}.zip",
+            "interpreter" : null,
+            "archive" : {
+              "architectures" : [
+                "x64",
+                "arm64"
+              ],
+              "holds" : "copilot.exe",
+              "startedOnceWith" : [
+                "--version"
+              ],
+              "settingsFolderVariable" : "COPILOT_HOME",
+              "steps" : "GitHub has no set-up for Windows, so installerURL is its own program in an archive, {architecture} being this PC's kind, and in steps the fetch is of the archive, into Plantoir's work folder, before the record is written. In place of the run, Plantoir unpacks holds, and nothing else, to the one path in programs, never over a file already there; checks that its maker signed it; and only then starts it once with startedOnceWith, in childEnvironment, with settingsFolderVariable naming the work folder. The checks after a run follow as for the others.",
+              "why" : "Russell, ruling 245.2, 2026-12-25: GitHub's own program and nothing else. Started once because the program unpacks itself into AppData/Local/copilot the first time (8 s on a PC, measured): done here, that folder is this set-up's, so Remove takes it, and a school PC that does not let the program start says so now. Without settingsFolderVariable that start would make an empty .copilot in the home folder.",
+              "rejected" : [
+                "WinGet (GitHub's listed command): its package also puts PowerShell 7 on the PC, and WinGet may be missing or turned off on a school PC (ruling 245.2).",
+                "GitHub's .msi: the same program, and Windows keeps an installed-program entry for it besides."
+              ]
+            },
+            "allowedAddresses" : [
+              "https://github.com/github/copilot-cli/releases/",
+              "https://release-assets.githubusercontent.com/github-production-release-asset/585860664/"
+            ],
+            "reachabilityHosts" : [
+              "github.com",
+              "release-assets.githubusercontent.com"
+            ],
+            "extraEnvironment" : {},
+            "programs" : [
+              {
+                "path" : ".local/bin/copilot.exe",
+                "signedOrganisation" : "GitHub, Inc.",
+                "required" : true
+              }
+            ],
+            "removes" : [
+              ".local/bin/copilot.exe",
+              "AppData/Local/copilot"
+            ],
+            "keeps" : [
+              ".copilot",
+              "the GitHub Copilot sign-in, wherever GitHub keeps it"
+            ],
+            "pathEntries" : [],
+            "measured" : "2026-12-25, a PC (Windows 11, an ordinary account, no PowerShell 7, only Windows' own folders on the search path): releases/latest/download redirects to release 1.0.129's own address and then to release-assets.githubusercontent.com, where 585860664 is this repository's id. copilot-win32-x64.zip (160,369,635 bytes, its SHA-256 as SHA256SUMS.txt says) holds the one file copilot.exe (217,447,712 bytes), signature valid, signed by GitHub, Inc. It started under Windows PowerShell 5.1 (GitHub's README asks for 6 or higher, its install page says 5.1 will do). Of 1.5 million files and the account's registry listed before and after, the first start added AppData/Local/copilot, an empty .copilot/logs and one temporary folder, and nothing in the registry, the search path or outside the home folder. Its commands' use of Windows PowerShell 5.1 was not seen: that needs a sign-in. The arm64 program was not run."
           }
         },
         {

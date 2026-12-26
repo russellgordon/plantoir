@@ -70,7 +70,7 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         AutomationElement settings = OpenFromReviseWith(app);
         Assert.Equal(AssistantSetUpWording.PaneIntro, Wait(settings, "otherAssistantsIntro").Name);
         WaitForLine(settings, AssistantSetUpWording.NotSetUp);
-        Assert.Null(settings.FindFirstDescendant(cf => cf.ByAutomationId("otherAssistantLine-copilot")));
+        Assert.Equal(AssistantSetUpWording.NotSetUp, Wait(settings, "otherAssistantLine-copilot").Name);
 
         // Escape on the confirmation sets nothing up.
         Press(app, settings, "otherAssistantSetUp-claude");

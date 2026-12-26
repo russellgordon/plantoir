@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Plantoir.Core.Assist;
 
 namespace Plantoir.Core.Models.SetUp;
@@ -37,17 +38,35 @@ public static class AssistantSetUp
     /// <summary><c>outsideAgents.setUp.helpAnchor</c>.</summary>
     public const string HelpAnchor = "set-up-assistant";
 
+    /// <summary>Copilot's <c>onWindows.installerURL</c>, before this PC's kind is put in it.</summary>
+    internal const string CopilotArchive = "https://github.com/github/copilot-cli/releases/latest/download/copilot-win32-{architecture}.zip";
+
     private static readonly IReadOnlyDictionary<string, string> NothingMore = new Dictionary<string, string>();
 
     /// <summary>
-    /// No <see cref="AssistantSetUpAgent.Recipe"/> yet: GitHub documents WinGet
-    /// for Windows, whose package also puts PowerShell 7 on the PC, and publishes
-    /// the program itself beside it. Which one Plantoir uses is waiting for a
-    /// ruling on #903 (<c>agents[copilot].onWindows.notSettled</c>).
+    /// GitHub's own program and nothing else (Russell, ruling 245.2, #903): not
+    /// WinGet, whose package also puts PowerShell 7 on the PC.
     /// </summary>
     public static readonly AssistantSetUpAgent Copilot = new("copilot", "GitHub Copilot", "GitHub", CopilotLauncher.MenuItemTitle)
     {
-        Recipe = null,
+        Recipe = new SetUpRecipe("copilot", "GitHub Copilot", "GitHub")
+        {
+            InstallerAddress = new Uri(CopilotArchive.Replace("{architecture}", RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64")),
+            // The last is this one repository's own folder there: the host serves everybody's.
+            AllowedAddresses =
+            [
+                "https://github.com/github/copilot-cli/releases/",
+                "https://release-assets.githubusercontent.com/github-production-release-asset/585860664/",
+            ],
+            ReachabilityHosts = ["github.com", "release-assets.githubusercontent.com"],
+            ExtraEnvironment = NothingMore,
+            Archive = new SetUpArchive("copilot.exe", ["--version"], "COPILOT_HOME"),
+            Programs = [new SetUpProgram(".local/bin/copilot.exe", CopilotIdentity.SignedOrganisation, Required: true)],
+            // The last is where the program unpacks itself and keeps its updates.
+            Removes = [".local/bin/copilot.exe", "AppData/Local/copilot"],
+            Keeps = [".copilot", "the GitHub Copilot sign-in, wherever GitHub keeps it"],
+            PathEntries = [],
+        },
         SignInArguments = ["login"],
         SignedInCheckArguments = null,
         PlansPage = new Uri("https://docs.github.com/en/copilot/get-started/plans"),
