@@ -307,6 +307,29 @@ public class SetUpRunnerTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
     }
 
+    /// <summary>A virus scanner has just met the program, and lets it go a moment later.</summary>
+    [Fact]
+    public async Task CopilotIsPutInItsPlaceWhenAScannerLetsItGo()
+    {
+        FileStream? scanner = null;
+        _world.Signed = (program, _) =>
+        {
+            scanner ??= new FileStream(program, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return true;
+        };
+        _world.Run = _ => LikeCopilot();
+        var pauses = new List<int>();
+        try
+        {
+            using (HeldFiles.PausingWith(milliseconds => { pauses.Add(milliseconds); scanner!.Dispose(); }))
+                Assert.Equal(new SetUpOutcome(SetUpEnding.Finished), await Runner(Copilot).PerformAsync(_ => { }));
+        }
+        finally { scanner?.Dispose(); }
+        Assert.Equal([HeldFiles.Pauses[0]], pauses);
+        Assert.True(File.Exists(_places.InHome(CopilotProgram)));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
+    }
+
     [Fact]
     public async Task AFileAlreadyInCopilotsPlaceIsNeverWrittenOver()
     {
