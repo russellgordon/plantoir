@@ -1647,7 +1647,11 @@ first line and left of it; the current page's
   `--pl-pointed-at` at 1, each at least 4.5:1 (section V), and the
   dot is the same on the current, hovered and a plain row; contrast as above.
   All again in dark mode (emulated, reloaded, `saved-theme` asserted), on the
-  folder's own folder page (`Discussions/index.html`), and under emulated
+  folder's own folder page (`Discussions/index.html`). On those two dark loads
+  the footer's words, and on the folder page a date in the list of pages, are
+  read as they are seen, opacity counted, and must be no fainter than
+  `darkgray` at .7 and .6, as Quartz draws them (section V, ruling 255.2; .1
+  is allowed for rounding). Then under emulated
   forced colours, where every dot must be at least 3:1 against its row (a
   drawn box is not enough: Chrome forces a background to Canvas and keeps its
   alpha, so without the `CanvasText` block the dot is still "there", Canvas on
