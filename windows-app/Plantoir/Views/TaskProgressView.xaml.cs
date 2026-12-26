@@ -45,6 +45,8 @@ public sealed partial class TaskProgressView : UserControl
     private System.Threading.CancellationTokenSource _leaves = new();
     private ScriptRunner? _runner;
     private MultiDestinationDeployRunner? _multiRunner;
+    /// <summary>The section's whole deploy, with one destination or several; null for anything else the panel shows. Working is drawn until the whole run has ended (#1148).</summary>
+    private MultiDestinationDeployRunner? _deployRun;
     private string _title = "";
     private bool _detailsOpen;
     private bool _questionDialogShowing;
@@ -75,7 +77,7 @@ public sealed partial class TaskProgressView : UserControl
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) =>
         {
-            bool isWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner);
+            bool isWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun);
             if (isWorking) Render();
             if (_questionRefused is not { } refused) return;
             _questionRefused = null;
@@ -341,7 +343,7 @@ public sealed partial class TaskProgressView : UserControl
         // between two destinations the shown runner is the leg that just
         // ended, and drawing its outcome put a "Done" or "Something went
         // wrong" badge beside a Cancel that still stops the deploy.
-        if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner))
+        if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun))
         {
             OutcomeIcon.Visibility = Visibility.Collapsed;
             OutcomeMark.Visibility = Visibility.Collapsed;
@@ -433,7 +435,7 @@ public sealed partial class TaskProgressView : UserControl
 
         ShowTheFullAccount(FullCloudflareAccountMessage.Paragraphs(_runner, _deployRun));
 
-        if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) EnsureTicking(false);
+        if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun)) EnsureTicking(false);
 
         // Under way, so Cancel stays on screen, and holds its key, between a
         // leg's build and its deploy (#1009's review).
@@ -1008,9 +1010,6 @@ public sealed partial class TaskProgressView : UserControl
     }
 
     // ---- Cloudflare has no room for another website (#723) ------------------
-
-    /// <summary>The section's whole deploy, with one destination or several; null for anything else the panel shows.</summary>
-    private MultiDestinationDeployRunner? _deployRun;
 
     /// <summary>The run whose message is up, so that the old websites are read once as it appears.</summary>
     private (ScriptRunner Runner, DateTime? StartedAt)? _fullAccountShownFor;

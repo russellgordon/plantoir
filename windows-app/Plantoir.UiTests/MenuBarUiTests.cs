@@ -158,12 +158,22 @@ public class MenuGreysUnderADialogUiTests
     [UiFact]
     public void EveryCourseAndSectionItemIsGreyedUnderADialog_AndDeploysKeyRunsNothing()
     {
-        // Cloudflare Pages with no Account ID on this PC: Deploy is live, and the
-        // press refuses before anything is built. Not a deploy folder that is
-        // gone, which greys Deploy (#986).
+        // A deploy folder that is there, and a class dated after the next one: Deploy is live,
+        // and the press asks about that class before anything is built. Not a missing account
+        // (#1129) or a folder that is gone (#986): both grey Deploy.
         using var app = new DrivenApp(courses =>
-            EndToEnd.WriteCourse(courses, Code, "Menu Course", new[] { "Concepts" },
-                                 config => config["deploy_target"] = "cloudflare_pages"));
+        {
+            string published = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(courses)!)!, "published");
+            Directory.CreateDirectory(published);
+            string classes = Path.Combine(EndToEnd.WriteCourse(courses, Code, "Menu Course", new[] { "Concepts" },
+                                                               EndToEnd.PublishesTo(published)), "section1", "All Classes");
+            for (int day = 0; day < 4; day++)
+            {
+                string date = DateTime.Now.Date.AddDays(day).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                EndToEnd.WritePage(Path.Combine(classes, $"Unit 1, Day {day + 1}.md"),
+                                   $"title: Unit 1, Day {day + 1}\npublish: true\ncreated: {date}T07:00:00.000-0400", "Lesson");
+            }
+        });
         app.SelectSection(Code, 1);
 
         // With no dialog: Section ▸ Deploy… is live (the control for the greying).
@@ -172,23 +182,23 @@ public class MenuGreysUnderADialogUiTests
         MenuBar.Close();
 
         // The key's control: Ctrl+Shift+D with no dialog arrives, and the
-        // deploy refuses (there is no Account ID) in a dialog of its own.
+        // deploy asks its question in a dialog, which is cancelled at the end.
         app.Window.Focus();
         int before = Arrivals(app).Count;
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_D);
         Assert.True(Retry.WhileFalse(() => Arrivals(app).Skip(before).Contains("Ctrl+Shift+D passed"),
                                      TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(200)).Result,
                     $"Ctrl+Shift+D, pressed with no dialog up, never reached Section > Deploy… Recorded: {string.Join(", ", Arrivals(app))}");
-        var refusal = MenuBar.Dialog(app, "Ctrl+Shift+D");
-        string refusalTitle = refusal.Name;
-        Assert.Equal("This section can't be deployed yet.", refusalTitle);
+        Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250));   // the saved pages are read first
+        string question = MenuBar.Dialog(app, "Ctrl+Shift+D").Name;
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.LaterClassesTitle, question);
 
         // Under that dialog: the key again, and nothing passes.
         int under = Arrivals(app).Count;
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_D);
         Thread.Sleep(1200);
         Assert.DoesNotContain(Arrivals(app).Skip(under), line => line.EndsWith(" passed", StringComparison.Ordinal));
-        Assert.Equal(refusalTitle, app.OpenDialog()?.Name);   // the same one dialog, not a second deploy's
+        Assert.Equal(question, app.OpenDialog()?.Name);   // the same one dialog, not a second deploy's
 
         // And every Course and Section item greyed while it is up.
         foreach (var (menu, anyId) in new[] { ("Course", "courseAddSection"), ("Section", "sectionDeploy") })

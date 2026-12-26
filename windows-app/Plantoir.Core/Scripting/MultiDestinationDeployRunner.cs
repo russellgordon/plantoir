@@ -237,10 +237,13 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// (#1009's third review). In the gap between two destinations the shown
     /// runner is the leg that just ended, and its outcome drawn there put a
     /// "Done" or "Something went wrong" badge beside a Cancel that still
-    /// stops the deploy.
+    /// stops the deploy. And while a deploy run of any number of destinations
+    /// is running at all: after the last leg its Undo step is still being made
+    /// (#1148), which takes a minute for a large site, and a "Done" drawn then
+    /// stood beside a Deploy and a Preview greyed for no reason given.
     /// </summary>
     public static bool ShownTaskShowsAsWorking(ScriptRunner? shown, MultiDestinationDeployRunner? deployRun) =>
-        shown is { IsUnderWay: true } || ShownTaskIsUnderWay(shown, deployRun);
+        shown is { IsUnderWay: true } || deployRun is { IsRunning: true } || ShownTaskIsUnderWay(shown, deployRun);
 
     /// <summary>
     /// The run is going, not cancelled, and has something left to stop: its

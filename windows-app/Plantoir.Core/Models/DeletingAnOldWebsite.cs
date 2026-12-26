@@ -20,8 +20,7 @@ public static class FullCloudflareAccountMessage
     public static string? Paragraphs(ScriptRunner? shown, MultiDestinationDeployRunner? deployRun)
     {
         if (shown is null || deployRun is null) return null;
-        var several = deployRun.Legs.Count > 1 ? deployRun : null;
-        if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(shown, several)) return null;
+        if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(shown, deployRun)) return null;
         if (shown.LastExitCode is null or 0) return null;
         if (shown.WasCancelled || shown.WasStoppedByUser || shown.WasClosedForADeploy || deployRun.WasCancelled) return null;
         if (deployRun.CurrentOutcome.AnySucceeded) return null;

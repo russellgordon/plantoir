@@ -146,8 +146,10 @@ public class ReturningToASectionMidDeployUiTests
         _output.WriteLine($"deployed {PaddingPages} padding pages in {pressed.Elapsed.TotalSeconds:0} s (pressed to finished, while away)");
         Thread.Sleep(1500);
         app.SelectSection(Code, 1);
+        // The launcher has finished; the deploy ends once its Undo step is made, which reads every file
+        // it wrote (#1148). Until then it is shown as running; "Done" and Deploy come back together.
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(300))?.Name == "Done",
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
+                                     LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "a deploy that finished while away did not show how it ended");
         Assert.True(Retry.WhileFalse(() => app.Find("deployButton", "the Deploy button").IsEnabled,
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result,
