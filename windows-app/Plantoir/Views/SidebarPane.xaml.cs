@@ -495,19 +495,7 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>The keyboard to the list itself, which gives it to the row that last had it.</summary>
     private void GiveTheListTheKeyboard()
     {
-        if (TheListIn(Tree) is { } list) list.Focus(FocusState.Programmatic);
-    }
-
-    /// <summary>The list a TreeView draws its rows in, a part of its template; null before it is drawn.</summary>
-    private static ListViewBase? TheListIn(DependencyObject parent)
-    {
-        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            DependencyObject child = VisualTreeHelper.GetChild(parent, index);
-            if (child is ListViewBase list) return list;
-            if (TheListIn(child) is { } deeper) return deeper;
-        }
-        return null;
+        if (ListInside(Tree) is { } list) list.Focus(FocusState.Programmatic);
     }
 
     /// <summary>

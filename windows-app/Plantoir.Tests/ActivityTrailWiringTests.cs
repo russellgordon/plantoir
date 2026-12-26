@@ -73,7 +73,7 @@ public class ActivityTrailWiringTests
         string sink = code[code.IndexOf("void ToTheActivityTrail(UndoTrailLine line)", StringComparison.Ordinal)..];
         sink = sink[..sink.IndexOf("throw new ArgumentException", StringComparison.Ordinal)];
         var written = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match line in Regex.Matches(code, @"new UndoTrailLine\(\s*ActivityTrail\.Event\.(\w+)")) written.Add(line.Groups[1].Value);
+        foreach (Match line in Regex.Matches(code, @"new(?: UndoTrailLine)?\(\s*(?:Plantoir\.Core\.Scripting\.)?ActivityTrail\.Event\.(\w+)")) written.Add(line.Groups[1].Value);
         Assert.Contains("UndidOrRedidAChange", written);   // the scan sees the writers at all
         foreach (string name in written)
         {
