@@ -644,12 +644,14 @@ public sealed class DrivenApp : IDisposable
     }
 
     /// <summary>
-    /// A search of a whole tree that does not stop at a web view (#1203). Once
-    /// the browser has put its page in the accessibility tree, which can take
-    /// two minutes, UI Automation's own search of the window ends with that
-    /// page: what comes after the web view is drawn, and is its next sibling,
-    /// but is not found. So when the search finds nothing, what comes after the
-    /// web view is searched too, a sibling at a time, up to the root.
+    /// A search of a whole tree that does not stop at a web view (#1203). Once a
+    /// web view holds its page as its own in the accessibility tree, UI
+    /// Automation's own search of the window ends with that page: what comes
+    /// after the web view is drawn, and is its next sibling, but is not found.
+    /// That is so as soon as UI Automation is asked what is at a point of the
+    /// web view, and was seen by itself after 3 seconds and after 163. So when
+    /// the search finds nothing, what comes after the web view is searched too,
+    /// a sibling at a time, up to the root.
     /// </summary>
     internal static T? FirstPastWebViews<T>(T root, Func<T, T?> search, Func<T, T?> firstWebView, Func<T, bool> isIt,
                                             Func<T, T?> next, Func<T, T?> parent, Func<T, T, bool> same) where T : class

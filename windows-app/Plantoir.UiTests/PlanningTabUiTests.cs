@@ -331,19 +331,25 @@ public class PlanningTabUiTests
     });
 
     /// <summary>
-    /// #1203: once the browser has put the plan's page in the accessibility
-    /// tree, UI Automation's search of the window ends with that page, though
-    /// the sharing controls after it are still drawn. They are found all the
-    /// same, and are never taken for absent.
+    /// #1203: once the web view holds the plan's page as its own in the
+    /// accessibility tree, UI Automation's search of the window ends with that
+    /// page, though the sharing controls after it are still drawn. They are
+    /// found all the same, and are never taken for absent.
     /// </summary>
     [UiFact]
-    public void TheSharingControlsAreFoundOnceThePlansPageIsInTheTree() => WithAnAssistant(() =>
+    public void TheSharingControlsAreFoundOnceTheWebViewHoldsThePlansPage() => WithAnAssistant(() =>
     {
         using var app = new DrivenApp(WriteTheCourses);
         ShowPlanning(app, Code, "planShareBar");
-        // The browser's own doing, in its own time: seen after 3 seconds, and after 125.
-        Assert.True(Retry.WhileFalse(() => app.FindOrNull("RootWebArea", TimeSpan.FromMilliseconds(200)) is not null, TimeSpan.FromMinutes(5)).Result,
-                    "the plan's page never joined the accessibility tree");
+        // The web view takes the page as its own when UI Automation is asked what is at a point of it, and
+        // otherwise in its own time: seen after 3 seconds, and after 163.
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            var web = app.Find("planningWebView", "the plan");
+            var plan = web.BoundingRectangle;
+            app.Window.Automation.FromPoint(new System.Drawing.Point(plan.X + plan.Width / 2, plan.Y + plan.Height / 2));
+            return web.FindFirstDescendant(cf => cf.ByAutomationId("RootWebArea")) is not null;
+        }, TimeSpan.FromMinutes(5), ignoreException: true).Result, "the web view never held the plan's page");
         foreach (string id in new[] { "planShareBar", "planShareProtect", "planShareAnswerKeys", "planShareButton" })
             Assert.False(app.Find(id, id).IsOffscreen, $"{id} is not on screen");
         Assert.Throws<Xunit.Sdk.XunitException>(() => app.AssertAbsent("planShareProtect", "Protect"));
