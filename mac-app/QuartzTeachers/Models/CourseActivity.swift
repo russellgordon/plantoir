@@ -1048,6 +1048,12 @@ enum CourseActivity {
     /// (#351) — a backup, or the archive before a restore or a removal.
     static let availableOnceTheCopyIsSaved: String = "Available once the copy is saved"
 
+    /// Said when another program is at work on the course and it is not a
+    /// preview, a deploy or a copy: a lease does not say which of the others
+    /// it is (`courseSettings.whyGreyed.wording`, ruling 240.2).
+    static let availableOnceAnotherProgramHasFinished: String =
+        "Available once another program has finished with this course"
+
     /// The menu-length reasons while a preview is in the way, alone or with
     /// a deploy (`courseSettings.whyGreyed.wording`).
     static let availableOncePreviewCompleted: String = "Available once preview completed"

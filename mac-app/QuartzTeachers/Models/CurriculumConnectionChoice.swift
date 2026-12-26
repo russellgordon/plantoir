@@ -53,10 +53,10 @@ final class CurriculumConnectionChoice {
 
     /// The one line under the buttons while they are greyed
     /// (`courseSettings.whyGreyed`, ruling 238.5): of the things in the way,
-    /// the first in the contract's order. Nil while nothing is in the way, and
-    /// for what no line is ruled for: a course kept for reference, this
-    /// change or an Undo, each over in a moment, and any other work of
-    /// another program.
+    /// the first in the contract's order, any other work of another program
+    /// last (ruling 240.2). Nil while nothing is in the way, and for what no
+    /// line is ruled for: a course kept for reference, and this change or an
+    /// Undo, each over in a moment.
     var whyGreyed: String? {
         if formBeingMade != nil || course.isKeptForReference {
             return nil
@@ -68,7 +68,10 @@ final class CurriculumConnectionChoice {
         if CourseActivity.courseIsBeingCopied(folderPath: folderPath, courseCode: course.code) || isCopiedByAnotherProgram {
             return CourseActivity.availableOnceTheCopyIsSaved
         }
-        return CourseActivity.availableOnce(isPreviewing: isPreviewed, isDeploying: isDeployed)
+        if let previewOrDeploy = CourseActivity.availableOnce(isPreviewing: isPreviewed, isDeploying: isDeployed) {
+            return previewOrDeploy
+        }
+        return isHeldByAnotherProgram ? CourseActivity.availableOnceAnotherProgramHasFinished : nil
     }
 
     /// Whether a preview of any section is open or being made, here or in
