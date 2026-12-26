@@ -10649,6 +10649,10 @@ MEASURED event orders (WebView2 runtime 155.0.4283.45, SDK 1.0.3179.45):
 | A 404 | IsSuccess false, status 404; ContentLoading IsErrorPage false |
 | A dead port | ContentLoading IsErrorPage true, status 0; Source names the dead address |
 
+So a followed link raises no `NavigationCompleted`: Back and Forward are judged
+again on `HistoryChanged` (#1206; `OnPreviewHistoryChanged`), as the mac does by
+observing `canGoBack` and `canGoForward`.
+
 So an app load ends at the `ContentLoading` of the NavigationId CAPTURED from
 the first `NavigationStarting` after the request — never "the next id", which
 pushState consumes — with that id's `NavigationCompleted` as the backstop for

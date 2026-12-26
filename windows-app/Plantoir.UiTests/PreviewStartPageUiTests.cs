@@ -80,6 +80,23 @@ public class PreviewStartPageUiTests
         catch { return ""; }
     }
 
+    /// <summary>A teacher's click on the front page's link. No key is pressed.</summary>
+    private static void ClickTheLink(DrivenApp app)
+    {
+        // A real click on the page's link, in Chromium's own accessibility tree.
+        var link = Retry.WhileNull(() => app.Window.FindFirstDescendant(cf =>
+            cf.ByControlType(ControlType.Hyperlink).And(cf.ByName("Lesson Marker"))), TimeSpan.FromSeconds(60)).Result;
+        Assert.True(link is not null, "the web view's accessibility tree never offered the link (seen in 3 of 8 bundle-11 runs; re-run alone)");
+        // The harness's window is short at 150% on a 1920 x 1080 screen
+        // (measured 2026-10-15, the first unlocked run: the link sat below
+        // the pane, "Lesson Marker is off screen"), so the page is scrolled
+        // to the link first, as a teacher would.
+        link!.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
+        Assert.True(Retry.WhileTrue(() => link.IsOffscreen, TimeSpan.FromSeconds(5)).Result, "the link could not be scrolled into view");
+        app.BringToFront();
+        app.ClickMiddleOf(link);
+    }
+
     private static string ButtonName(DrivenApp app) => app.Find("previewButton", "the Preview button").Name;
 
     [UiFact]
@@ -178,18 +195,7 @@ public class PreviewStartPageUiTests
                                      TimeSpan.FromSeconds(10)).Result, "the trail never said nothing had been viewed yet");
         Assert.Null(Remembered(app));   // the app's own first load is not the teacher's
 
-        // A real click on the page's link, in Chromium's own accessibility tree.
-        var link = Retry.WhileNull(() => app.Window.FindFirstDescendant(cf =>
-            cf.ByControlType(ControlType.Hyperlink).And(cf.ByName("Lesson Marker"))), TimeSpan.FromSeconds(60)).Result;
-        Assert.True(link is not null, "the web view's accessibility tree never offered the link (seen in 3 of 8 bundle-11 runs; re-run alone)");
-        // The harness's window is short at 150% on a 1920 x 1080 screen
-        // (measured 2026-10-15, the first unlocked run: the link sat below
-        // the pane, "Lesson Marker is off screen"), so the page is scrolled
-        // to the link first, as a teacher would.
-        link!.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
-        Assert.True(Retry.WhileTrue(() => link.IsOffscreen, TimeSpan.FromSeconds(5)).Result, "the link could not be scrolled into view");
-        app.BringToFront();
-        app.ClickMiddleOf(link);
+        ClickTheLink(app);
         Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, TimeSpan.FromSeconds(15)).Result,
                     $"the teacher's click was not remembered; the store holds {Remembered(app) ?? "nothing"}");
 
@@ -206,5 +212,49 @@ public class PreviewStartPageUiTests
         Assert.True(app.WaitAnsweringDialogs(() => Loaded(app).Contains("/" + Page), LongEnoughToBuild),
                     $"Preview at Last Viewed did not open {Page}; the pane says \"{Loaded(app)}\"" + app.AnsweredSoFar);
         _output.WriteLine(MenuBar.Trail(app));
+    }
+
+    /// <summary>
+    /// #1206: Back and Forward are lit exactly when there is somewhere to go,
+    /// as soon as the page moves. The site follows its links without loading a
+    /// page. No key is pressed and no menu opened from the click on: either
+    /// draws the toolbar again and would hide a button left as it was.
+    /// </summary>
+    [UiFact]
+    public void BackAndForwardFollowThePageWithNoKeyPressed()
+    {
+        string marker = EndToEnd.Marker("BackFollows");
+        using var app = new DrivenApp(ACourse(marker));
+        app.SelectSection(Code, 1);
+        app.WillServe(Code, 1);
+        app.Find("previewButton", "the Preview button").AsButton().Invoke();
+        Assert.True(app.WaitAnsweringDialogs(() => EndToEnd.ServedFrontPage(marker) is not null && Loaded(app).StartsWith("loaded"), LongEnoughToBuild),
+                    "the preview never served its front page" + app.AnsweredSoFar);
+        var back = app.Find("previewBackButton", "Back").AsButton();
+        var forward = app.Find("previewForwardButton", "Forward").AsButton();
+        Assert.False(back.IsEnabled, "Back is lit on the first page");
+        Assert.False(forward.IsEnabled, "Forward is lit on the first page");
+
+        using var told = new AutoResetEvent(false);
+        var isEnabled = app.Window.Automation.PropertyLibrary.Element.IsEnabled;
+        using var backTold = back.RegisterPropertyChangedEvent(TreeScope.Element, (_, _, _) => told.Set(), isEnabled);
+        using var forwardTold = forward.RegisterPropertyChangedEvent(TreeScope.Element, (_, _, _) => told.Set(), isEnabled);
+        void Become(bool backLit, bool forwardLit, string after)
+        {
+            bool AsWanted() => back.IsEnabled == backLit && forward.IsEnabled == forwardLit;
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            var limit = TimeSpan.FromSeconds(15);
+            // Woken by the button's own change, never by a clock: the limit only ends a wait for a change that does not come.
+            while (!AsWanted() && limit - waited.Elapsed is { } left && left > TimeSpan.Zero && told.WaitOne(left)) { }
+            Assert.True(AsWanted(), $"after {after}: Back is {(back.IsEnabled ? "lit" : "grey")}, Forward is {(forward.IsEnabled ? "lit" : "grey")}; the page last followed is \"/{Remembered(app)}\"");
+            _output.WriteLine($"after {after}: as wanted in {waited.ElapsedMilliseconds} ms");
+        }
+
+        ClickTheLink(app);
+        Become(backLit: true, forwardLit: false, "the link");
+        back.Invoke();
+        Become(backLit: false, forwardLit: true, "Back");
+        forward.Invoke();
+        Become(backLit: true, forwardLit: false, "Forward");
     }
 }

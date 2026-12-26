@@ -46,6 +46,17 @@ public class PreviewNavigationSourceTests
         Assert.DoesNotMatch(@"\.Reload\(", outside);
     }
 
+    /// <summary>#1206: a link the site follows raises no load, only a change of history, and that judges Back and Forward again.</summary>
+    [Fact]
+    public void AChangeOfHistoryJudgesBackAndForwardAgain()
+    {
+        string code = WithoutComments(Source);
+        Assert.Contains("core.HistoryChanged += OnPreviewHistoryChanged;", Body(code, "private void WatchTheTeachersNavigations("));
+        Assert.Single(Regex.Matches(code, @"HistoryChanged \+="));
+        Assert.Contains("RefreshChrome();", Body(code, "private void OnPreviewHistoryChanged("));
+        Assert.Contains("core.HistoryChanged -= OnPreviewHistoryChanged;", Body(code, "private void OnUnloaded("));
+    }
+
     [Fact]
     public void ThePreviewUrlHoldsTheRootOrNothing()
     {

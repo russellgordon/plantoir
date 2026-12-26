@@ -528,6 +528,9 @@ public sealed partial class SectionDetailView : UserControl
         // window's). The DEPLOY goes on — it is the run's, claims and all.
         StopPreview();
         _window.Activated -= OnWindowActivated;
+        // Last: a browser that has died may refuse it, and nothing after it is skipped (#1206).
+        try { if (Preview.CoreWebView2 is { } core) core.HistoryChanged -= OnPreviewHistoryChanged; }
+        catch (Exception ex) { App.LogDiagnostic($"letting go of the preview's history: {ex.Message}"); }
     }
 
     // ---- The course's deploy folders (#986) --------------------------------
@@ -2843,6 +2846,19 @@ public sealed partial class SectionDetailView : UserControl
         core.ContentLoading += (_, args) => _ledger.ContentLoading(args.NavigationId);
         core.NavigationCompleted += (_, args) => _ledger.NavigationCompleted(args.NavigationId);
         core.SourceChanged += (_, _) => RememberWhereTheTeacherIs(core.Source);
+        core.HistoryChanged += OnPreviewHistoryChanged;
+    }
+
+    /// <summary>
+    /// Where the preview can go has changed (#1206): Back and Forward, here and
+    /// in the View menu, are judged again at once. The site follows its own
+    /// links without a load, so NavigationCompleted never comes for one. The
+    /// mac's canGoBack and canGoForward observations. WebView2 raises its events
+    /// on the thread that made it, the window's own, so this may draw.
+    /// </summary>
+    private void OnPreviewHistoryChanged(Microsoft.Web.WebView2.Core.CoreWebView2 sender, object args)
+    {
+        if (!_isTornDown) RefreshChrome();
     }
 
     /// <summary>
