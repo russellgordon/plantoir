@@ -5474,7 +5474,9 @@ end_of_one = r'data-url="{}"(?:(?!data-plantoir-curriculum-end|{}).)*<div data-p
 for expectation, words in (("B1.3", "plantoir-listed-sentence"), ("B1.2", "plantoir-listed-goggles")):
     if not re.search(end_of_one.format(re.escape(expectation), words, words), listed, re.S):
         problems.append(f"the end of the Curriculum connection showing {expectation} is not on the printable page between it and the teacher's words (#1070)")
-if "data-plantoir-curriculum" in worksheet:
+# The end mark (data-plantoir-curriculum-end, #1070) is the build's own; the
+# mark on the connection itself is the print code's.
+if re.search(r"data-plantoir-curriculum(?!-end\b)", worksheet):
     problems.append("the build marked the Curriculum connection itself; the page's print code does that, on printable pages only (#498)")
 
 plain = page("Printable-Not-Opted.html")
@@ -5896,6 +5898,9 @@ for name, digest in pins["katex"]["files"].items():
         problems.append(f"static/katex/{name.replace('dist/', '', 1)} does not match the pin's {name}")
 # Mermaid (#566): the pinned file and its licence, because the site has pages
 # with a diagram, and nothing on any page names cdnjs, its preconnect included.
+# One text is passed over, in GeoGebra's own engine only: the script line of the
+# page it writes when a 3D view is exported, which is no address of the site's.
+geogebra_export = "a.g+=\"<script src='https://cdnjs.cloudflare.com/ajax/libs/three.js/92/three.min.js'><\\/script>\\n\""
 drawn = [path for path in public.rglob("*.html") if re.search(r'<code class="mermaid"', path.read_text(encoding="utf-8", errors="ignore"))]
 mermaid = public / "static" / "mermaid"
 mfiles = sorted(path.name for path in mermaid.iterdir()) if mermaid.is_dir() else []
@@ -5906,7 +5911,12 @@ if mfiles != ["LICENSE", "mermaid.min.js"]:
 elif hashlib.sha256((mermaid / "mermaid.min.js").read_bytes()).hexdigest() != pins["mermaid"]["fileSha256"]:
     problems.append("static/mermaid/mermaid.min.js does not match its pin")
 for path in sorted(public.rglob("*")):
-    if path.suffix in (".html", ".js", ".mjs", ".css") and path.is_file() and "cdnjs.cloudflare.com" in path.read_text(encoding="utf-8", errors="ignore"):
+    if path.suffix not in (".html", ".js", ".mjs", ".css") or not path.is_file():
+        continue
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    if public / "static" / "geogebra" in path.parents:
+        text = text.replace(geogebra_export, "", 1)
+    if "cdnjs.cloudflare.com" in text:
         problems.append(f"{path.relative_to(public)} names cdnjs.cloudflare.com")
 for name, depth in (("Help-Sessions.html", 0), ("Discussions/Runner-Printable.html", 1)):
     head = page(name)
@@ -5921,7 +5931,7 @@ for problem in problems:
 sys.exit(1 if problems else 0)
 RUNNERPY
 then
-  pass "runnable code: every block the contract says runs (Python and Swift) is wrapped with its id, flags and the teacher's code, the nested shape stays plain, a page that does not opt in is untouched, the hidden page counts for nothing, the site carries the pinned Python with its worker and its script carries every word; maths styled from the site's own KaTeX, diagrams drawn by the site's own Mermaid, and nothing on the site names a CDN but the one string the worker pins out (#455, #494, #566)"
+  pass "runnable code: every block the contract says runs (Python and Swift) is wrapped with its id, flags and the teacher's code, the nested shape stays plain, a page that does not opt in is untouched, the hidden page counts for nothing, the site carries the pinned Python with its worker and its script carries every word; maths styled from the site's own KaTeX, diagrams drawn by the site's own Mermaid, and nothing on the site names a CDN but the one string the worker pins out and the page GeoGebra's engine writes for a 3D export (#455, #494, #566)"
 else
   fail "runnable code, the site's own KaTeX or its own Mermaid: one of the checks above failed (#455, #494, #566)"
 fi
