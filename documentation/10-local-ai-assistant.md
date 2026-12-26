@@ -9945,8 +9945,7 @@ description or prompt byte moved, and no tool can set up or sign in.
 
 ### On Windows (#903): the engine
 
-`windows-app/Plantoir.Core/Models/SetUp/` is the same engine, without a pane
-yet: `SetUpRunner` (the contract's steps, in order), `SetUpRecord`,
+`windows-app/Plantoir.Core/Models/SetUp/` is the same engine: `SetUpRunner` (the contract's steps, in order), `SetUpRecord`,
 `AssistantSetUp` (the catalogue and the state rule), `AssistantSetUpWording`
 and `AssistantSetUpCentre` (what a pane shows and presses). Everything outside
 the home folder is behind `ISetUpWorld`, so the tests run no program and touch
@@ -9981,6 +9980,31 @@ no network. What differs from the mac, all under `onWindows` in the contract:
 **Not measured:** no maker's set-up has been run on a PC. The hidden run itself
 is tested with PowerShell lines of the tests' own (`HiddenSetUpRunTests`);
 reading and writing the account's real search path has no test.
+
+### On Windows (#903): the pane and the menu item
+
+File ▸ Settings… ▸ Other Assistants (`Views/OtherAssistantsSettingsPane.cs`)
+draws `AssistantSetUpPane`'s rows, which are the mac's: the state's sentence,
+its buttons in the mac's order, the line under a row that waits. One centre,
+`App.AssistantSetUps`, outlives the Settings window, so a set-up goes on when
+Settings closes and is shown when it opens again.
+
+- **A bar, not a spinner**, while a set-up runs. Microsoft, Progress controls:
+  the indeterminate bar "shows that an operation is underway, does not block user
+  interaction with the app, and its completion time is unknown."
+- **Remove is greyed while it cannot work**; the mac leaves it out. The contract
+  (`oneAtATime`) says only "unavailable".
+- **GitHub Copilot has no row** until its set-up is settled: the contract has no
+  sentence for an assistant Plantoir cannot set up. The row comes by itself with
+  its recipe.
+- **Revise With ends with Set Up an Assistant…**, after a divider, in both
+  subject menus and on every live row. A row leaves Revise With out while every
+  assistant this PC has must wait (#1014), as on the mac.
+- **Show Me How** opens the web copy of Help at `set-up-assistant`.
+- **Quitting** names a set-up under way (`setUps`), and `App.QuitTime` ends it;
+  the next launch settles it before the pane offers anything.
+- **The window test** runs the real engine against `PretendSetUps`, a Debug
+  build's stand-in for the network, the programs, the signatures and the search path.
 
 ## "Undo that" is Edit ▸ Undo, "redo that" is Edit ▸ Redo (#899 u7-16)
 
