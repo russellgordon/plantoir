@@ -9980,8 +9980,10 @@ no network. What differs from the mac, all under `onWindows` in the contract:
   That start's settings folder is Plantoir's work folder, so the teacher's
   `.copilot` is not made. No search path entry is added, as on the Mac.
   Tried on the PC first, as an ordinary user with no PowerShell 7: it starts
-  under Windows PowerShell 5.1 and adds nothing to the registry, the search path
-  or anywhere outside the home folder (`agents[copilot].onWindows.measured`).
+  under Windows PowerShell 5.1 and adds nothing to the registry, the search path,
+  Program Files or ProgramData (`agents[copilot].onWindows.measured`). It
+  updates itself in the same two places, so Remove takes an updated one too.
+
 **Not measured:** no maker's set-up has been run on a PC. The hidden run itself
 is tested with PowerShell lines of the tests' own (`HiddenSetUpRunTests`);
 reading and writing the account's real search path has no test.
