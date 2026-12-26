@@ -125,6 +125,14 @@ final class SectionDeployRun {
         return CourseFolderNotOpened.reading(theEndOf: runner.activeRunner)
     }
 
+    /// Whether the latest ending is the one a view keeps off its screen.
+    func isHidden(_ hidingEnding: Int?) -> Bool {
+        guard let hidingEnding, !isBusy, endings > 0 else {
+            return false
+        }
+        return hidingEnding == endings
+    }
+
     /// Whether a view should give its console to this run: always while it
     /// is busy; once it has finished, only while it has something to show,
     /// the view did not hide its ending on appearing (`hidingEnding`, from

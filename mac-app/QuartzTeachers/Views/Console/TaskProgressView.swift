@@ -93,6 +93,10 @@ struct TaskProgressView: View {
     /// the website builder cannot be used (#969).
     let taskForBuilderTrouble: BuilderTrouble.Task
 
+    /// A section's deploy only (#723): what its message needs when
+    /// Cloudflare has no room for another website.
+    let fullCloudflareAccount: FullCloudflareAccountPanel?
+
     @State var isShowingDetails: Bool = false
     @State var isShowingWhyTakingLong: Bool = false
 
@@ -115,7 +119,8 @@ struct TaskProgressView: View {
         notPutBackNotice: PlanSharing.Notice? = nil,
         reportsRenderNoteHeight: ((CGFloat) -> Void)? = nil,
         openFolderInBrowser: ((URL) -> Void)? = nil,
-        taskForBuilderTrouble: BuilderTrouble.Task = .other
+        taskForBuilderTrouble: BuilderTrouble.Task = .other,
+        fullCloudflareAccount: FullCloudflareAccountPanel? = nil
     ) {
         self.runner = runner
         self.title = title
@@ -134,6 +139,7 @@ struct TaskProgressView: View {
         self.reportsRenderNoteHeight = reportsRenderNoteHeight
         self.openFolderInBrowser = openFolderInBrowser
         self.taskForBuilderTrouble = taskForBuilderTrouble
+        self.fullCloudflareAccount = fullCloudflareAccount
         _isShowingDetails = State(initialValue: showingDetailsForTesting)
     }
 
@@ -519,6 +525,12 @@ struct TaskProgressView: View {
                         }
                     } else if let stillOpenNotice, runner.lastExitCode != nil {
                         PlanStillOpenSummary(notice: stillOpenNotice)
+                    } else if let fullCloudflareAccount, let paragraphs = fullCloudflareAccount.paragraphs(shown: runner) {
+                        FullCloudflareAccountMessage(
+                            paragraphs: paragraphs,
+                            workingFolder: fullCloudflareAccount.workingFolder,
+                            done: fullCloudflareAccount.done
+                        )
                     } else if let exitCode = runner.lastExitCode {
                         HStack(spacing: 8) {
                             Text(title)

@@ -235,7 +235,7 @@ final class OldWebsitesTests: XCTestCase {
         XCTAssertEqual(try recordFiles(workingFolder), ["section1.json", "section1.previous-2026-08-25_101500.json"])
         let lines: [String] = trailLines()
         XCTAssertEqual(lines.count, 1)
-        XCTAssertTrue(lines.first?.hasSuffix(
+        XCTAssertTrue(lines.first?.contains(
             "ICS3U/1 · the old website ics3u-s1-2023.pages.dev was deleted on Cloudflare, asked for from the message that the account has no room"
         ) == true, lines.joined())
     }

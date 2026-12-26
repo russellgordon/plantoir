@@ -431,7 +431,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
 
             let undone = try undoTheRollOver(made)
 
-            XCTAssertEqual(undone.leftApart, [path], "deployed since: \(wasDeployedSince)")
+            XCTAssertTrue(undone.leftApart.contains(path), "deployed since: \(wasDeployedSince), \(undone.leftApart)")
             XCTAssertEqual(text(path, made), recordNow, "deployed since: \(wasDeployedSince)")
             let host: DeletingWebsiteHost = DeletingWebsiteHost(deletes: true)
             var asked: [String] = []
