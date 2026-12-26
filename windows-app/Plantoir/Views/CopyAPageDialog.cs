@@ -265,8 +265,7 @@ public sealed class CopyAPageDialog
         // greys Copy with its sentence (#1067 W2, the mac's CopyPageSheet.refusal),
         // as a deploy of the destination does (#1152).
         string? problem = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination);
-        _askNote.Text = problem ?? "";
-        _askNote.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+        StatusColour.SayOrHide(_askNote, problem, StatusKind.Blocking);
         DialogButtons.EnablePrimary(_dialog, problem is null && _chosenPage is not null && _folder.SelectedItem is string);
     }
 

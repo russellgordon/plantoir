@@ -1,3 +1,4 @@
+using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -25,7 +26,8 @@ public enum StatusKind
 ///
 /// <para>The values are App.xaml's, for light and dark, and the system's own
 /// text colour in a contrast theme. No view names a system caution or critical
-/// brush of its own: <c>StatusColourTests</c>.</para>
+/// brush of its own, and each goes through <see cref="Wear"/>, which colours it
+/// again when the PC changes between light and dark: <c>StatusColourTests</c>.</para>
 /// </summary>
 public static class StatusColour
 {
@@ -36,11 +38,65 @@ public static class StatusColour
 
     private const double MarkSize = 14;
 
+    /// <summary>What an element wears now, kept on the element: null until the first time, which is when it begins to follow the theme.</summary>
+    private static readonly DependencyProperty WornProperty = DependencyProperty.RegisterAttached(
+        "Worn", typeof(string), typeof(StatusColour), new PropertyMetadata(null));
+
+    private const string Nothing = "nothing";
+    private const string OnARow = "warning on a row";
+
     // ---- Functions ---------------------------------------------------------------------
 
-    public static Brush Warning() => (Brush)Application.Current.Resources[WarningKey];
-
+    /// <summary>The red now, for a colour that something else draws again as the theme changes. A sentence or a sign goes through <see cref="Wear"/>.</summary>
     public static Brush Blocking() => (Brush)Application.Current.Resources[BlockingKey];
+
+    private static Brush Warning() => (Brush)Application.Current.Resources[WarningKey];
+
+    /// <summary>
+    /// Colours <paramref name="element"/> (a line's or a sign's text, a border's
+    /// edge) and keeps it right as the PC changes between light and dark. Gives
+    /// it back, so that it can be made and coloured in one line.
+    /// </summary>
+    public static T Wear<T>(T element, StatusKind kind) where T : FrameworkElement
+    {
+        Wear(element, kind.ToString());
+        return element;
+    }
+
+    /// <summary>
+    /// Draws now, whenever the theme of <paramref name="element"/> changes, and
+    /// when it comes back on screen, since it may have changed in between.
+    /// </summary>
+    public static void FollowTheTheme(FrameworkElement element, Action draw)
+    {
+        element.ActualThemeChanged += (_, _) => draw();
+        element.Loaded += (_, _) => draw();
+        draw();
+    }
+
+    private static void Wear(FrameworkElement element, string worn)
+    {
+        bool follows = element.GetValue(WornProperty) is string;
+        element.SetValue(WornProperty, worn);
+        if (follows) Draw(element);
+        else FollowTheTheme(element, () => Draw(element));
+    }
+
+    private static void Draw(FrameworkElement element)
+    {
+        string? worn = element.GetValue(WornProperty) as string;
+        if (worn is null or Nothing) return;
+        if (worn == OnARow && new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+        {
+            element.ClearValue(IconElement.ForegroundProperty);
+            return;
+        }
+        Brush colour = worn == nameof(StatusKind.Blocking) ? Blocking() : Warning();
+        if (element is TextBlock line) line.Foreground = colour;
+        else if (element is IconElement sign) sign.Foreground = colour;
+        else if (element is Border border) border.BorderBrush = colour;
+        else throw new ArgumentException($"{element.GetType().Name} has no colour to wear");
+    }
 
     /// <summary>
     /// Puts <paramref name="words"/> in <paramref name="line"/>: a caution in
@@ -53,7 +109,7 @@ public static class StatusColour
         line.Text = words;
         line.ClearValue(AutomationProperties.NameProperty);
         if (kind is null) line.ClearValue(TextBlock.ForegroundProperty);
-        else line.Foreground = kind == StatusKind.Warning ? Warning() : Blocking();
+        Wear(line, kind?.ToString() ?? Nothing);
         if (kind != StatusKind.Warning || words.Length == 0) return;
         // One text, so the words wrap under the triangle as a sentence does.
         line.Inlines.Clear();
@@ -76,27 +132,20 @@ public static class StatusColour
     /// </summary>
     public static Grid WithItsMark(TextBlock line)
     {
-        var row = new Grid { ColumnSpacing = 8, HorizontalAlignment = line.HorizontalAlignment };
+        var row = new Grid { ColumnSpacing = 8, HorizontalAlignment = line.HorizontalAlignment, Visibility = line.Visibility };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var place = new Grid { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+        Grid mark = RefusedEntry.Mark(MarkSize);
+        mark.VerticalAlignment = VerticalAlignment.Top;
+        mark.Margin = new Thickness(0, 2, 0, 0);
         Grid.SetColumn(line, 1);
-        row.Children.Add(place);
+        row.Children.Add(mark);
         row.Children.Add(line);
-        // Made afresh each time, so it is in the colours of the theme it is shown in.
-        void Draw()
-        {
-            row.Visibility = line.Visibility;
-            place.Children.Clear();
-            place.Children.Add(RefusedEntry.Mark(MarkSize));
-        }
-        line.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => Draw());
-        row.ActualThemeChanged += (_, _) => Draw();
-        Draw();
+        line.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => row.Visibility = line.Visibility);
         return row;
     }
 
-    /// <summary>The same for a line a page's own XAML holds: the row takes the line's place.</summary>
+    /// <summary>The same for a line already on a page: the row takes the line's place.</summary>
     public static void PutItsMarkBefore(TextBlock line)
     {
         var panel = (Panel)line.Parent;
@@ -109,9 +158,5 @@ public static class StatusColour
     /// A warning's triangle on a row that can be selected. In a contrast theme
     /// it keeps the row's own text colour, which changes as the row is selected.
     /// </summary>
-    public static void WearOnARow(IconElement triangle)
-    {
-        if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast) triangle.ClearValue(IconElement.ForegroundProperty);
-        else triangle.Foreground = Warning();
-    }
+    public static void WearOnARow(IconElement triangle) => Wear(triangle, OnARow);
 }

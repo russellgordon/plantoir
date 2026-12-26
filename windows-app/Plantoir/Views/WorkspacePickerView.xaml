@@ -30,7 +30,7 @@
         <TextBlock x:Name="NotReopenedText" MaxWidth="460" TextWrapping="Wrap" TextAlignment="Center"
                    Visibility="Collapsed" AutomationProperties.AutomationId="lastWorkingFolderNotReopened" />
 
-        <TextBlock x:Name="ProblemText" MaxWidth="460" TextWrapping="Wrap" TextAlignment="Center"
+        <TextBlock x:Name="ProblemText" MaxWidth="460" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
                    Foreground="{ThemeResource StatusBlockingBrush}" Visibility="Collapsed" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">

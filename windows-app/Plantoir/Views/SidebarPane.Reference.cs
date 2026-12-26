@@ -316,7 +316,7 @@ public sealed partial class SidebarPane
         string shown = ReferenceCourse.ShownCode(course);
         int? before = SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, Today);
         var picker = YearPicker(before, ShelfNow().Arrangement.NoYearTitle);
-        var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Foreground = StatusColour.Blocking() };
+        var warning = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
         var dialog = new ContentDialog
         {
             Title = $"Which school year was {shown} taught in?",
@@ -397,7 +397,7 @@ public sealed partial class SidebarPane
         var picker = YearPicker(SchoolYear.StartingYear(Today), ShelfNow().Arrangement.NoYearTitle);
         var nameBox = new TextBox { Header = "Folder name" };
         var nameEntry = new RefusedEntry(nameBox, "keepACopyNameProblem");
-        var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Foreground = StatusColour.Blocking() };
+        var warning = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
         var addOns = ObsidianAddOns.FoundIn(course.DirectoryPath);
         var notes = new StackPanel { Spacing = 8 };
         if (!addOns.IsEmpty)
@@ -679,7 +679,7 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
-        var tickSomething = new TextBlock { Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap, Foreground = StatusColour.Blocking() };
+        var tickSomething = StatusColour.Wear(new TextBlock { Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap }, StatusKind.Blocking);
         // A sheet holding ONE course says nothing of a course of its name on
         // the shelf: Import asks about it (#1002). Why that one was not
         // replaced is said beside the row, and Import stays live.
@@ -718,7 +718,7 @@ public sealed partial class SidebarPane
             };
             var year = YearPicker(course.SuggestedSchoolYear, ShelfNow().Arrangement.NoYearTitle);
             var summary = new TextBlock { Text = ReferenceImport.CourseSectionsAndPages(course.SectionNumbers.Count, course.PageCount), Opacity = 0.75 };
-            var trouble = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Foreground = StatusColour.Blocking() };
+            var trouble = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
             AutomationProperties.SetAutomationId(year, "importYear-" + course.FolderName);
             AutomationProperties.SetAutomationId(trouble, "importTrouble-" + course.FolderName);
             tick.Checked += (_, _) => { notReplaced = null; Validate(); };

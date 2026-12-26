@@ -900,8 +900,8 @@ public sealed partial class CourseSettingsView : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
-            Foreground = StatusColour.Blocking(),
         };
+        StatusColour.Wear(problem, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(problem, "renameUnitWordFailure");
 
         var body = new StackPanel { Spacing = 10 };
@@ -1118,18 +1118,16 @@ public sealed partial class CourseSettingsView : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
-            Foreground = StatusColour.Blocking(),
         };
+        StatusColour.Wear(problem, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(problem, "renameFailure");
 
         var body = new StackPanel { Spacing = 10 };
         if (interruptedTarget is not null)
         {
-            body.Children.Add(new TextBlock
-            {
-                Text = SpecialNames.RenameInterrupted.Replace("{old}", oldName).Replace("{new}", interruptedTarget),
-                TextWrapping = TextWrapping.Wrap,
-            });
+            var interrupted = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            StatusColour.Say(interrupted, SpecialNames.RenameInterrupted.Replace("{old}", oldName).Replace("{new}", interruptedTarget), StatusKind.Warning);
+            body.Children.Add(interrupted);
         }
         body.Children.Add(entry);
         body.Children.Add(explanation);

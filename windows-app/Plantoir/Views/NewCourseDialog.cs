@@ -358,7 +358,6 @@ public sealed class NewCourseDialog : ContentDialog
         _validationText = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Foreground = StatusColour.Blocking(),
             Visibility = Visibility.Collapsed,
         };
         _sectionsCaption = FormBuilders.ExampleCaption("e.g. 1,3 — comma-separated");
@@ -387,6 +386,7 @@ public sealed class NewCourseDialog : ContentDialog
         AutomationProperties.SetAutomationId(_codeBox, "newCourseCodeBox");
         AutomationProperties.SetAutomationId(_nameBox, "newCourseNameBox");
         AutomationProperties.SetAutomationId(_sectionsBox, "newCourseSectionsBox");
+        StatusColour.Wear(_validationText, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(_validationText, "newCourseValidation");
         AutomationProperties.SetAutomationId(_suggestionsRow, "newCourseSuggestions");
 

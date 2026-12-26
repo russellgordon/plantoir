@@ -267,7 +267,7 @@ public sealed partial class AssistWindow : Window
         try { AssistSectionRestore.CheckBeforeRestoring(_conversationBackupPath, _course.Code, _section, coursesDirectory); }
         catch (AssistSectionRestore.Problem problem)
         {
-            Say("Assistant", "Nothing was put back: " + problem.Message);
+            SayWhatFailed("Nothing was put back: " + problem.Message);
             return;
         }
 
@@ -285,12 +285,12 @@ public sealed partial class AssistWindow : Window
         {
             // Something WAS changed, so "Nothing was put back:" would not be
             // true (#911; the mac's window says it the same way).
-            Say("Assistant", stopped.Message);
+            SayWhatFailed(stopped.Message);
             return;
         }
         catch (Exception error)
         {
-            Say("Assistant", "Nothing was put back: " + error.Message);
+            SayWhatFailed("Nothing was put back: " + error.Message);
             return;
         }
         finally
@@ -425,8 +425,8 @@ public sealed partial class AssistWindow : Window
         {
             ActivityTrail.Note(ActivityTrail.Event.AssistantWouldNotStart,
                 "the assistant’s tools were missing", _course.Code, _section);
-            Say("Assistant", "The Plantoir tools couldn’t be found, so there is nothing for the " +
-                            "assistant to work with. Reinstalling Plantoir should put them back.");
+            SayWhatFailed("The Plantoir tools couldn’t be found, so there is nothing for the " +
+                          "assistant to work with. Reinstalling Plantoir should put them back.");
             return;
         }
 
@@ -529,6 +529,8 @@ public sealed partial class AssistWindow : Window
             if (!store.IsReady)
             {
                 note.Text.Text = "The download didn’t finish. Check the network and try opening this window again.";
+                StatusColour.Wear(note.Text, StatusKind.Blocking);
+                StatusColour.PutItsMarkBefore(note.Text);
                 return;
             }
             note.Text.Text = "The assistant is downloaded.";
@@ -544,7 +546,7 @@ public sealed partial class AssistWindow : Window
             // write before giving up is the diagnosis — the ordinary filter
             // would be wrong here.
             RecordWhatTheEngineSaid(keepingEverything: true);
-            Say("Assistant", "The assistant wouldn’t start. Restarting Plantoir usually settles it.");
+            SayWhatFailed("The assistant wouldn’t start. Restarting Plantoir usually settles it.");
             return;
         }
 
@@ -556,7 +558,7 @@ public sealed partial class AssistWindow : Window
             ActivityTrail.Note(ActivityTrail.Event.AssistantWouldNotStart,
                 "the assistant’s tools did not answer", _course.Code, _section);
             RecordWhatTheEngineSaid(keepingEverything: true);
-            Say("Assistant", "The assistant started, but Plantoir’s tools didn’t answer. Try opening this window again.");
+            SayWhatFailed("The assistant started, but Plantoir’s tools didn’t answer. Try opening this window again.");
             return;
         }
 
@@ -876,7 +878,7 @@ public sealed partial class AssistWindow : Window
         catch (OperationCanceledException) { /* the window is closing */ }
         catch (Exception error)
         {
-            Say("Assistant", $"Something went wrong there: {error.Message}");
+            SayWhatFailed($"Something went wrong there: {error.Message}");
         }
         finally
         {
@@ -910,6 +912,15 @@ public sealed partial class AssistWindow : Window
         Write(body, text);
         AddCard(speaker, body);
         return body;
+    }
+
+    /// <summary>Say that something failed: in red, after the red circle, as every status line does (#1029).</summary>
+    private void SayWhatFailed(string text)
+    {
+        var body = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        Write(body, text);
+        StatusColour.Wear(body, StatusKind.Blocking);
+        AddCard("Assistant", StatusColour.WithItsMark(body));
     }
 
     /// <summary>
@@ -1226,7 +1237,7 @@ public sealed partial class AssistWindow : Window
             var xamlRoot = Root.XamlRoot ?? Content?.XamlRoot;
             if (xamlRoot is null)
             {
-                Say("Assistant", ClassDatesDialogWords.CouldNotOpen(_course));
+                SayWhatFailed(ClassDatesDialogWords.CouldNotOpen(_course));
                 return;
             }
             var dialog = new SectionScheduleDialog(_folder, _course, _section, hwnd, reason)
