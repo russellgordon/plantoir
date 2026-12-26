@@ -15,6 +15,11 @@ public sealed record SetUpFetched(byte[]? Script, string Refusal)
     public static SetUpFetched Refused(string why) => new(null, why);
 }
 
+/// <summary>How the download of a maker's archive ended.</summary>
+/// <param name="Refusal">Why it is not there, or empty when it is.</param>
+/// <param name="TookTooLong">It was still coming when the longest time was up.</param>
+public sealed record SetUpDownload(string Refusal = "", bool TookTooLong = false);
+
 /// <summary>One program to run with no window: its whole environment, and nothing inherited.</summary>
 public sealed record SetUpCommand(string Program, IReadOnlyList<string> Arguments,
                                   IReadOnlyDictionary<string, string> Environment, string WorkingFolder);
@@ -43,6 +48,13 @@ public interface ISetUpWorld
     Task<SetUpFetched> FetchAsync(Uri address, IReadOnlyList<string> allowedAddresses, CancellationToken stop);
 
     /// <summary>
+    /// The maker's archive, fetched as <see cref="FetchAsync"/> does and written
+    /// to <paramref name="toFile"/>. A stop is thrown; <paramref name="longest"/>
+    /// is an end like any other.
+    /// </summary>
+    Task<SetUpDownload> DownloadAsync(Uri address, IReadOnlyList<string> allowedAddresses, string toFile, TimeSpan longest, CancellationToken stop);
+
+    /// <summary>
     /// Runs it with no window and waits until it and everything it started are
     /// gone. <paramref name="stop"/> ends them all at once; a stop is an end
     /// like any other, never thrown.
@@ -64,6 +76,9 @@ public sealed class LiveSetUpWorld : ISetUpWorld
 {
     /// <summary>Far more than any of the makers' set-ups, each under 100 KB (2026-12-25).</summary>
     private const int LargestSetUp = 2_000_000;
+
+    /// <summary>Far more than GitHub's, 164 MB at the most (2026-12-25).</summary>
+    private const long LargestArchive = 1_000_000_000;
 
     private const int MostRedirects = 10;
 
@@ -111,14 +126,29 @@ public sealed class LiveSetUpWorld : ISetUpWorld
 
     public async Task<SetUpFetched> FetchAsync(Uri address, IReadOnlyList<string> allowedAddresses, CancellationToken stop)
     {
+        using var whole = new MemoryStream();
+        SetUpDownload fetched = await CopyAsync(address, allowedAddresses, () => whole, LargestSetUp, LongestFetch, stop).ConfigureAwait(false);
+        return fetched.Refusal.Length == 0 ? SetUpFetched.Of(whole.ToArray()) : SetUpFetched.Refused(fetched.Refusal);
+    }
+
+    public Task<SetUpDownload> DownloadAsync(Uri address, IReadOnlyList<string> allowedAddresses, string toFile, TimeSpan longest, CancellationToken stop) =>
+        CopyAsync(address, allowedAddresses, () => new FileStream(toFile, FileMode.CreateNew, FileAccess.Write, FileShare.None), LargestArchive, longest, stop);
+
+    /// <summary>
+    /// Follows the maker's redirects and copies the answer, whole or not at all.
+    /// <paramref name="opens"/> is asked only once there is an answer to copy.
+    /// </summary>
+    private async Task<SetUpDownload> CopyAsync(Uri address, IReadOnlyList<string> allowedAddresses, Func<Stream> opens, long largest,
+                                                TimeSpan longest, CancellationToken stop)
+    {
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        bound.CancelAfter(LongestFetch);
+        bound.CancelAfter(longest);
         try
         {
             Uri next = address;
             for (int asked = 0; asked <= MostRedirects; asked++)
             {
-                if (!StaysWithTheMaker(next, allowedAddresses)) return SetUpFetched.Refused("answered from another host");
+                if (!StaysWithTheMaker(next, allowedAddresses)) return new SetUpDownload("answered from another host");
                 using HttpRequestMessage request = Asking(HttpMethod.Get, next);
                 using HttpResponseMessage answer = await _network.SendAsync(request, bound.Token).ConfigureAwait(false);
                 if (answer.StatusCode is HttpStatusCode.Moved or HttpStatusCode.Found or HttpStatusCode.SeeOther
@@ -128,19 +158,20 @@ public sealed class LiveSetUpWorld : ISetUpWorld
                     next = new Uri(next, location);
                     continue;
                 }
-                if (answer.StatusCode != HttpStatusCode.OK) return SetUpFetched.Refused($"answer {(int)answer.StatusCode}");
-                byte[]? script = await ReadAsync(answer.Content, bound.Token).ConfigureAwait(false);
-                return script is null or { Length: 0 } ? SetUpFetched.Refused("not a set-up") : SetUpFetched.Of(script);
+                if (answer.StatusCode != HttpStatusCode.OK) return new SetUpDownload($"answer {(int)answer.StatusCode}");
+                await using Stream into = opens();
+                return await FitsAsync(answer.Content, into, largest, bound.Token).ConfigureAwait(false)
+                    ? new SetUpDownload() : new SetUpDownload("not a set-up");
             }
-            return SetUpFetched.Refused("the download failed");
+            return new SetUpDownload("the download failed");
         }
-        catch (Exception error) when (error is HttpRequestException or IOException)
+        catch (Exception error) when (error is HttpRequestException or IOException or UnauthorizedAccessException)
         {
-            return SetUpFetched.Refused("the download failed");
+            return new SetUpDownload("the download failed");
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
-            return SetUpFetched.Refused("the download failed");
+            return new SetUpDownload("the download failed", TookTooLong: true);
         }
     }
 
@@ -160,19 +191,20 @@ public sealed class LiveSetUpWorld : ISetUpWorld
         return request;
     }
 
-    /// <summary>The whole answer, or null when it is far larger than a set-up.</summary>
-    private static async Task<byte[]?> ReadAsync(HttpContent content, CancellationToken stop)
+    /// <summary>Copies the whole answer; false when it is empty, or larger than <paramref name="largest"/>.</summary>
+    private static async Task<bool> FitsAsync(HttpContent content, Stream into, long largest, CancellationToken stop)
     {
         await using Stream stream = await content.ReadAsStreamAsync(stop).ConfigureAwait(false);
-        using var whole = new MemoryStream();
-        byte[] part = new byte[16 * 1024];
+        byte[] part = new byte[64 * 1024];
+        long copied = 0;
         int read;
         while ((read = await stream.ReadAsync(part, stop).ConfigureAwait(false)) > 0)
         {
-            if (whole.Length + read > LargestSetUp) return null;
-            whole.Write(part, 0, read);
+            copied += read;
+            if (copied > largest) return false;
+            await into.WriteAsync(part.AsMemory(0, read), stop).ConfigureAwait(false);
         }
-        return whole.ToArray();
+        return copied > 0;
     }
 
     // ---- A program with no window ---------------------------------------------

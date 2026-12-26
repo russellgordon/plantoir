@@ -63,9 +63,8 @@ public sealed record AssistantSetUpConfirmation(string Title, string Body, strin
 public static class AssistantSetUpPane
 {
     /// <summary>
-    /// The assistants with a row, in the contract's order. One Plantoir has no
-    /// way to set up here has none: GitHub Copilot, whose way on a PC is
-    /// waiting for a ruling on #903. The contract has no sentence for it.
+    /// The assistants with a row, in the contract's order: GitHub Copilot
+    /// first. One with no way to set it up here would have none.
     /// </summary>
     public static IReadOnlyList<AssistantSetUpAgent> Agents { get; } =
         AssistantSetUp.Agents.Where(agent => agent.Recipe is not null).ToList();

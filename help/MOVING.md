@@ -81,15 +81,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `publish-pages` | Hide pages | Choose Hide Pages and follow |  | 5 |
 | `publish-pages` | Publish pages | Tick the pages to publish, |  | 5 |
 
-## #903
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `assistants` | The three Plantoir works with | Each Revise With menu ends |  | 4 |
-| `copilot` | opening | Plantoir can also set the |  | 4 |
-| `revise-with` | opening | Plantoir can also set the |  | 4 |
-| `set-up-assistant` | opening | Plantoir can set up an |  | 4 |
-
 ## #915
 
 | Page | Heading | The paragraph opens | Note | Batch |
@@ -252,5 +243,4 @@ issue merges.
 |---|---|
 | #763 | `later-classes`, `publish-pages`, `publish-and-deploy` |
 | #884 | `copilot` (the whole page, on Windows) |
-| #903 | `quitting` |
 | #1014 | `right-click-menus` (the whole page, on Windows) |

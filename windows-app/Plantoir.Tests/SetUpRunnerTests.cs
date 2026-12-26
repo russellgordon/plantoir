@@ -1,6 +1,8 @@
+using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
 using Plantoir.Core.Models.SetUp;
 
 namespace Plantoir.Tests;
@@ -14,6 +16,8 @@ public class SetUpRunnerTests : IDisposable
 {
     private static readonly AssistantSetUpAgent Codex = AssistantSetUp.Codex;
     private static readonly AssistantSetUpAgent Claude = AssistantSetUp.Claude;
+    private static readonly AssistantSetUpAgent Copilot = AssistantSetUp.Copilot;
+    private const string CopilotProgram = ".local/bin/copilot.exe";
     private const string CodexProgram = "AppData/Local/Programs/OpenAI/Codex/bin/codex.exe";
 
     private readonly string _root = RunOwnedTempFolders.Create("plantoir-set-up-");
@@ -62,6 +66,25 @@ public class SetUpRunnerTests : IDisposable
             return Task.FromResult(Fetched);
         }
 
+        /// <summary>What the maker's archive holds, by name; null for a download that is refused.</summary>
+        public string[]? Archive = ["copilot.exe"];
+        public SetUpDownload NotDownloaded = new("answer 404");
+        public Func<CancellationToken, Task> WhileDownloading = _ => Task.CompletedTask;
+
+        public async Task<SetUpDownload> DownloadAsync(Uri address, IReadOnlyList<string> allowedAddresses, string toFile, TimeSpan longest, CancellationToken stop)
+        {
+            Asked.Add("download " + address.AbsolutePath.Split('/')[^1].Split('-')[0]);
+            await WhileDownloading(stop);
+            if (Archive is null) return NotDownloaded;
+            using ZipArchive zip = ZipFile.Open(toFile, ZipArchiveMode.Create);
+            foreach (string name in Archive)
+            {
+                using var words = new StreamWriter(zip.CreateEntry(name).Open());
+                words.Write("a program");
+            }
+            return new SetUpDownload();
+        }
+
         public Task<SetUpExit> RunAsync(SetUpCommand command, TimeSpan longest, CancellationToken stop)
         {
             Asked.Add("run");
@@ -106,7 +129,7 @@ public class SetUpRunnerTests : IDisposable
 
     private AssistantSetUpCentre Centre(bool settleIsPending = false, Func<string, bool>? opens = null) =>
         new(_places, _world,
-            key => key != "copilot" && File.Exists(_places.InHome((key == "codex" ? Codex : Claude).Recipe!.Programs[0].Path)),
+            key => File.Exists(_places.InHome(AssistantSetUp.Agents.Single(agent => agent.Key == key).Recipe!.Programs[0].Path)),
             opens ?? (_ => true), line => { lock (_trail) _trail.Add(line); }, settleIsPending);
 
     // ---- The steps, in order ------------------------------------------------------
@@ -162,6 +185,202 @@ public class SetUpRunnerTests : IDisposable
         Assert.EndsWith(@"\WindowsPowerShell\v1.0\powershell.exe", command.Program);
         Assert.Contains("-NonInteractive", command.Arguments);
         Assert.DoesNotContain(command.Arguments, argument => argument.Contains(_root, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ---- GitHub Copilot: its own program, in an archive (ruling 245.2) --------------------------
+
+    /// <summary>What GitHub's program does the first time it starts (measured on a PC, 2026-12-25).</summary>
+    private SetUpExit LikeCopilot(int code = 0)
+    {
+        Put("AppData/Local/copilot/pkg/win32-x64/1/index.js");
+        return new SetUpExit(SetUpRunEnding.Exited, code);
+    }
+
+    [Fact]
+    public async Task CopilotIsGitHubsProgramAndNothingElse()
+    {
+        Put(".copilot/config.json");
+        string[] before = InTheHome();
+        string? path = _world.UserPath;
+        _world.Archive = ["copilot.exe", "something-else.exe"];
+        string? state = null;
+        _world.Run = _ => { state = Record.EntryFor("copilot")!.State.ToString(); return LikeCopilot(); };
+
+        Assert.Equal(new SetUpOutcome(SetUpEnding.Finished), await Runner(Copilot).PerformAsync(_ => { }));
+
+        // GitHub's before it is started, not after; nothing of Windows PowerShell's is run.
+        Assert.Equal(["ask github.com", "ask release-assets.githubusercontent.com", "download copilot", "check copilot.exe", "run", "check copilot.exe"], _world.Asked);
+        SetUpCommand command = Assert.Single(_world.Commands);
+        Assert.Equal((_places.InHome(CopilotProgram), "--version"), (command.Program, Assert.Single(command.Arguments)));
+        Assert.Equal(SetUpRunner.ChildEnvironmentNames.Append("COPILOT_HOME").Order(StringComparer.Ordinal), command.Environment.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(command.WorkingFolder, command.Environment["COPILOT_HOME"]);
+        Assert.Equal("Installing", state);
+        Assert.Equal(path, _world.UserPath);
+        Assert.DoesNotContain(InTheHome(), one => one.EndsWith("something-else.exe", StringComparison.Ordinal));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
+
+        SetUpRecordEntry entry = Record.EntryFor("copilot")!;
+        Assert.Equal(Copilot.Recipe!.Removes, entry.Created);
+        // An update it has fetched since goes too; the teacher's settings stay.
+        Put("AppData/Local/copilot/pkg/win32-x64/2/index.js");
+        Assert.True(Record.TakeAway(entry, Copilot.Recipe).FinishedCleanly);
+        Assert.Equal(before, InTheHome());
+    }
+
+    /// <summary>
+    /// Copilot's own update cannot delete the program that is running, so on a
+    /// PC it leaves it beside the new one (seen on a PC, 2026-12-26).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]   // the teacher deleted the program itself first
+    public async Task RemoveTakesTheOlderProgramsCopilotsUpdatesLeft(bool programIsStillThere)
+    {
+        Put(".local/bin/teachers-own.exe");
+        // Names the teacher gave: Copilot's own update always writes two numbers.
+        foreach (string named in new[] { "mine", "7", "4120-", "4120-mine", "4120-1798261200000.bak" }) Put(CopilotProgram + ".old-" + named);
+        string[] before = InTheHome();
+        AssistantSetUpCentre centre = Centre();
+        _world.Run = _ => LikeCopilot();
+        Assert.True(await centre.SetUpAsync(Copilot));
+        Put(CopilotProgram + ".old-4120-1798261200000");
+        Put(CopilotProgram + ".old-7-1");
+        if (!programIsStillThere) File.Delete(_places.InHome(CopilotProgram));
+        Assert.True(await centre.RemoveAsync(Copilot));
+        Assert.Equal(before, InTheHome());
+        Assert.Empty(Record.Read()!);
+    }
+
+    /// <summary>One beside a copy Plantoir did not put there is the teacher's.</summary>
+    [Fact]
+    public async Task AnOlderCopilotOfTheTeachersOwnIsLeftAlone()
+    {
+        Put(CopilotProgram);
+        Put(CopilotProgram + ".old-4120-1798261200000");
+        string[] before = InTheHome();
+        Assert.Equal(new SetUpOutcome(SetUpEnding.CouldNotStart), await Runner(Copilot).PerformAsync(_ => { }));
+        Assert.Equal(before, InTheHome());
+    }
+
+    [Fact]
+    public async Task EveryFailureOfCopilotsTakesAwayWhatItAdded()
+    {
+        string[] before = InTheHome();
+        var ends = new (Action Arrange, SetUpOutcome Outcome, int Started)[]
+        {
+            (() => _world.Archive = null, new(SetUpEnding.CouldNotFetch, "answer 404"), 0),
+            (() => _world.NotDownloaded = new SetUpDownload("the download failed", TookTooLong: true), new(SetUpEnding.TookTooLong), 0),
+            (() => _world.Archive = ["readme.txt"], new(SetUpEnding.LeftNothing, "copilot.exe"), 0),
+            (() => { _world.Archive = ["copilot.exe"]; _world.Signed = (_, _) => false; }, new(SetUpEnding.NotFromMaker, "copilot.exe"), 0),
+            (() => { _world.Signed = (_, organisation) => organisation == "GitHub, Inc."; _world.Run = _ => LikeCopilot(code: 5); }, new(SetUpEnding.Exited, "5"), 1),
+            (() => _world.Run = _ => new SetUpExit(SetUpRunEnding.CouldNotStart), new(SetUpEnding.CouldNotStart), 1),
+        };
+        foreach (var (arrange, expected, started) in ends)
+        {
+            arrange();
+            _world.Commands.Clear();
+            Assert.Equal(expected, await Runner(Copilot).PerformAsync(_ => { }));
+            Assert.Equal(started, _world.Commands.Count);
+            Assert.Equal(before, InTheHome());
+            Assert.Empty(Record.Read() ?? []);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
+        }
+    }
+
+    /// <summary>What GitHub did not sign is never in the home folder, not even while it is looked at.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CopilotIsCheckedBeforeItIsPutInItsPlace(bool isGitHubs)
+    {
+        string[] before = InTheHome();
+        var looks = new List<(string Program, string[] Home, int Records)>();
+        _world.Signed = (program, _) => { looks.Add((program, InTheHome(), Record.Read()!.Count)); return isGitHubs; };
+        _world.Run = _ => LikeCopilot();
+
+        Assert.Equal(isGitHubs ? new(SetUpEnding.Finished) : new SetUpOutcome(SetUpEnding.NotFromMaker, "copilot.exe"),
+                     await Runner(Copilot).PerformAsync(_ => { }));
+
+        Assert.StartsWith(_places.Temporary, looks[0].Program, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(before, looks[0].Home);
+        Assert.Equal(0, looks[0].Records);
+        Assert.Equal(isGitHubs, File.Exists(_places.InHome(CopilotProgram)));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
+    }
+
+    /// <summary>A virus scanner has just met the program, and lets it go a moment later.</summary>
+    [Fact]
+    public async Task CopilotIsPutInItsPlaceWhenAScannerLetsItGo()
+    {
+        FileStream? scanner = null;
+        _world.Signed = (program, _) =>
+        {
+            scanner ??= new FileStream(program, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return true;
+        };
+        _world.Run = _ => LikeCopilot();
+        var pauses = new List<int>();
+        try
+        {
+            using (HeldFiles.PausingWith(milliseconds => { pauses.Add(milliseconds); scanner!.Dispose(); }))
+                Assert.Equal(new SetUpOutcome(SetUpEnding.Finished), await Runner(Copilot).PerformAsync(_ => { }));
+        }
+        finally { scanner?.Dispose(); }
+        Assert.Equal([HeldFiles.Pauses[0]], pauses);
+        Assert.True(File.Exists(_places.InHome(CopilotProgram)));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
+    }
+
+    [Fact]
+    public async Task AFileAlreadyInCopilotsPlaceIsNeverWrittenOver()
+    {
+        Put(CopilotProgram);
+        File.WriteAllText(_places.InHome(CopilotProgram), "the teacher's own");
+        Assert.Equal(new SetUpOutcome(SetUpEnding.CouldNotStart), await Runner(Copilot).PerformAsync(_ => { }));
+        Assert.Equal("the teacher's own", File.ReadAllText(_places.InHome(CopilotProgram)));
+        Assert.Empty(_world.Commands);
+        Assert.Empty(Record.Read()!);
+    }
+
+    [Fact]
+    public async Task AStopWhileCopilotIsDownloadingLeavesNothing()
+    {
+        string[] before = InTheHome();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _world.WhileDownloading = async stop =>
+        {
+            var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using CancellationTokenRegistration whenStopped = stop.Register(() => ended.TrySetCanceled(stop));
+            started.SetResult();
+            await ended.Task;
+        };
+        SetUpRunner runner = Runner(Copilot);
+        Task<SetUpOutcome> performing = runner.PerformAsync(_ => { });
+        await started.Task;
+        runner.Stop();
+        Assert.Equal(new SetUpOutcome(SetUpEnding.Stopped), await performing);
+        Assert.Equal(before, InTheHome());
+        Assert.Empty(_world.Commands);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
+    }
+
+    /// <summary>GitHub has no question that says who is signed in, so its sign-in window's end is the answer.</summary>
+    [Fact]
+    public async Task CopilotsSignInIsFinishedByItsExitCode()
+    {
+        string? opened = null;
+        AssistantSetUpCentre centre = Centre(opens: file => { opened = file; return true; });
+        _world.Run = _ => LikeCopilot();
+        Assert.True(await centre.SetUpAsync(Copilot));
+        Assert.Equal(AssistantSetUpState.InstalledSignedOut, centre.StateOf(Copilot));
+        Assert.Single(_world.Commands);   // nothing is asked of it about signing in
+        centre.SignIn(Copilot);
+        Assert.Contains("\"%USERPROFILE%\\.local\\bin\\copilot.exe\" login\r\n", File.ReadAllText(opened!));
+        File.WriteAllText(Path.Combine(_places.State, "sign-in-copilot.result"), "0\r\n");
+        await centre.CheckAgainAsync(Copilot);
+        Assert.Equal(AssistantSetUpState.ReadySignInFinished, centre.StateOf(Copilot));
+        Assert.True(await centre.RemoveAsync(Copilot));
+        Assert.Equal(AssistantSetUpState.NotSetUp, centre.StateOf(Copilot));
     }
 
     // ---- Every end that is not finished leaves nothing behind -----------------------
@@ -584,6 +803,31 @@ public class SetUpRunnerTests : IDisposable
             Assert.Null(fetched.Script);
             Assert.Single(asked);
         }
+    }
+
+    [Fact]
+    public async Task AnArchiveIsWrittenToItsFileFromGitHubsOwnAddressesOnly()
+    {
+        SetUpRecipe recipe = Copilot.Recipe!;
+        string file = Path.Combine(_root, "download.zip");
+        Task<SetUpDownload> Download(Func<Uri, HttpResponseMessage> answer) => new LiveSetUpWorld(new Answers(answer))
+            .DownloadAsync(recipe.InstallerAddress, recipe.AllowedAddresses, file, TimeSpan.FromMinutes(1), CancellationToken.None);
+
+        foreach (string elsewhere in new[]
+                 {
+                     "https://github.com/somebody/copilot-cli/releases/download/v1/copilot-win32-x64.zip",
+                     "https://release-assets.githubusercontent.com/github-production-release-asset/1/x",
+                 })
+        {
+            Assert.Equal(new SetUpDownload("answered from another host"), await Download(_ => To(elsewhere)));
+            Assert.False(File.Exists(file));
+        }
+        byte[] theirs = new byte[200_000];
+        theirs[^1] = 7;
+        Assert.Equal(new SetUpDownload(), await Download(address => address.Host == "github.com"
+            ? To("https://release-assets.githubusercontent.com/github-production-release-asset/585860664/x?sig=1")
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(theirs) }));
+        Assert.Equal(theirs, File.ReadAllBytes(file));
     }
 
     [Fact]

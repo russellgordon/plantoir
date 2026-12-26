@@ -1,3 +1,5 @@
+using System.IO.Compression;
+
 namespace Plantoir.Core.Models.SetUp;
 
 /// <summary>
@@ -35,7 +37,7 @@ public sealed class SetUpRunner
     private readonly SetUpRecord _record;
     private readonly CancellationTokenSource _stop = new();
     private volatile bool _leaving;
-    private volatile Task<SetUpExit>? _running;
+    private volatile Task? _running;
 
     public SetUpRunner(SetUpRecipe recipe, string kind, SetUpPlaces places, ISetUpWorld world)
     {
@@ -128,12 +130,19 @@ public sealed class SetUpRunner
     /// <summary>The whole set-up. <paramref name="progress"/> is told when checking begins, on whichever thread that is.</summary>
     public async Task<SetUpOutcome> PerformAsync(Action<SetUpPhase> progress)
     {
-        byte[] script;
+        byte[] script = [];
         try
         {
             foreach (string host in _recipe.ReachabilityHosts.Prepend(_recipe.InstallerAddress.Host).Distinct())
                 if (!await _world.AnswersAsync(host, _stop.Token).ConfigureAwait(false))
                     return Ended(SetUpEnding.NoConnection, host);
+            if (_recipe.Archive is { } archive)
+            {
+                // Whole, its own work folder's going included: a quit waits for that.
+                Task<SetUpOutcome> performing = InAWorkFolderAsync(folder => FromTheArchiveAsync(archive, folder, progress));
+                _running = performing;
+                return await performing.ConfigureAwait(false);
+            }
             SetUpFetched fetched = await _world.FetchAsync(_recipe.InstallerAddress, _recipe.AllowedAddresses, _stop.Token).ConfigureAwait(false);
             if (fetched.Script is null) return Ended(SetUpEnding.CouldNotFetch, fetched.Refusal);
             script = fetched.Script;
@@ -143,24 +152,36 @@ public sealed class SetUpRunner
             return Ended(SetUpEnding.Stopped);
         }
 
+        return await InAWorkFolderAsync(async folder =>
+        {
+            // The maker's own, byte for byte.
+            await File.WriteAllBytesAsync(Path.Combine(folder, ScriptName), script, _stop.Token).ConfigureAwait(false);
+            return await RunAndCheckAsync(() =>
+            {
+                Task<SetUpExit> running = _world.RunAsync(
+                    CommandFor(_recipe, _places, folder), TimeSpan.FromMinutes(LongestRunMinutes), _stop.Token);
+                _running = running;
+                return running;
+            }, progress).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>Does <paramref name="work"/> in a folder of its own, which goes however it ends.</summary>
+    private async Task<SetUpOutcome> InAWorkFolderAsync(Func<string, Task<SetUpOutcome>> work)
+    {
         string workFolder = Path.Combine(_places.Temporary, $"plantoir-set-up-{_recipe.Key}-{Guid.NewGuid():N}");
         try
         {
-            try
-            {
-                Directory.CreateDirectory(workFolder);
-                // The maker's own, byte for byte.
-                await File.WriteAllBytesAsync(Path.Combine(workFolder, ScriptName), script, _stop.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return Ended(SetUpEnding.Stopped);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                return Ended(SetUpEnding.CouldNotStart);
-            }
-            return await RunAndCheckAsync(workFolder, progress).ConfigureAwait(false);
+            Directory.CreateDirectory(workFolder);
+            return await work(workFolder).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+        {
+            return Ended(SetUpEnding.Stopped);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return Ended(SetUpEnding.CouldNotStart);
         }
         finally
         {
@@ -169,7 +190,70 @@ public sealed class SetUpRunner
         }
     }
 
-    private async Task<SetUpOutcome> RunAndCheckAsync(string workFolder, Action<SetUpPhase> progress)
+    // ---- A program published in an archive --------------------------------------
+
+    /// <summary>
+    /// The contract's steps for a maker with no set-up for Windows
+    /// (<c>agents[].onWindows.archive</c>): the archive comes into the work
+    /// folder, its one program is unpacked and checked there, and only then is
+    /// the record written and the home folder touched.
+    /// </summary>
+    private async Task<SetUpOutcome> FromTheArchiveAsync(SetUpArchive archive, string workFolder, Action<SetUpPhase> progress)
+    {
+        string file = Path.Combine(workFolder, "download.zip");
+        SetUpDownload download = await _world.DownloadAsync(
+            _recipe.InstallerAddress, _recipe.AllowedAddresses, file, TimeSpan.FromMinutes(LongestRunMinutes), _stop.Token).ConfigureAwait(false);
+        if (download.TookTooLong) return Ended(SetUpEnding.TookTooLong);
+        if (download.Refusal.Length > 0) return Ended(SetUpEnding.CouldNotFetch, download.Refusal);
+        SetUpProgram program = _recipe.Programs[0];
+        string name = Path.GetFileName(_places.InHome(program.Path));
+        string unpacked = Path.Combine(workFolder, name);
+        try
+        {
+            using ZipArchive held = ZipFile.OpenRead(file);
+            if (held.GetEntry(archive.Holds) is not { } entry) return Ended(SetUpEnding.LeftNothing, name);
+            await using Stream from = entry.Open();
+            await using var into = new FileStream(unpacked, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await from.CopyToAsync(into, _stop.Token).ConfigureAwait(false);
+        }
+        catch (InvalidDataException)
+        {
+            return Ended(SetUpEnding.CouldNotStart);
+        }
+        bool isTheMakers = _world.IsSignedBy(unpacked, program.SignedOrganisation);
+        _stop.Token.ThrowIfCancellationRequested();
+        if (!isTheMakers) return Ended(SetUpEnding.NotFromMaker, name);
+        return await RunAndCheckAsync(() => PutInPlaceAsync(archive, unpacked, workFolder), progress).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Moves its maker's program into its place, never over a file that is
+    /// there, and starts it once: so what it unpacks for itself is this
+    /// set-up's, recorded and taken away with it, and a PC that does not allow
+    /// it to start says so now.
+    /// </summary>
+    private async Task<SetUpExit> PutInPlaceAsync(SetUpArchive archive, string unpacked, string workFolder)
+    {
+        string path = _places.InHome(_recipe.Programs[0].Path);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            // It is new here, so a virus scanner may have it open.
+            HeldFiles.WhileHeld(() => File.Move(unpacked, path, overwrite: false), unpacked);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return new SetUpExit(SetUpRunEnding.CouldNotStart);
+        }
+        var settingsElsewhere = new Dictionary<string, string>(_recipe.ExtraEnvironment) { [archive.SettingsFolderVariable] = workFolder };
+        return await _world.RunAsync(
+            new SetUpCommand(path, archive.StartedOnceWith, ChildEnvironment(_places, workFolder, settingsElsewhere), workFolder),
+            TimeSpan.FromMinutes(LongestRunMinutes), _stop.Token).ConfigureAwait(false);
+    }
+
+    // ---- The record, the run and the check --------------------------------------
+
+    private async Task<SetUpOutcome> RunAndCheckAsync(Func<Task<SetUpExit>> run, Action<SetUpPhase> progress)
     {
         DateTimeOffset started = DateTimeOffset.UtcNow;
         SetUpRecordEntry? previous;
@@ -197,13 +281,7 @@ public sealed class SetUpRunner
         }
 
         var exit = new SetUpExit(SetUpRunEnding.CouldNotStart);
-        if (!_stop.IsCancellationRequested)
-        {
-            Task<SetUpExit> running = _world.RunAsync(
-                CommandFor(_recipe, _places, workFolder), TimeSpan.FromMinutes(LongestRunMinutes), _stop.Token);
-            _running = running;
-            exit = await running.ConfigureAwait(false);
-        }
+        if (!_stop.IsCancellationRequested) exit = await run().ConfigureAwait(false);
         // The app is going: the next launch settles what the record says is still installing.
         if (_leaving) return Ended(SetUpEnding.Stopped);
 

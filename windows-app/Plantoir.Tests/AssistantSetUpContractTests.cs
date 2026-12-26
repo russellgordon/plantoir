@@ -55,10 +55,22 @@ public class AssistantSetUpContractTests
             JsonNode here = facts["onWindows"]!;
             Assert.Equal(here["notSettled"] is not null, agent.Recipe is null);
             if (agent.Recipe is null) continue;
-            Assert.Equal("Windows PowerShell", here["interpreter"]!.ToString());
             SetUpRecipe recipe = agent.Recipe;
+            // A maker's set-up that is run, or its program in an archive: one or the other.
+            Assert.Equal(here["archive"] is null ? "Windows PowerShell" : null, here["interpreter"]?.ToString());
+            Assert.Equal(here["archive"] is null, recipe.Archive is null);
+            string address = here["installerURL"]!.ToString();
+            if (here["archive"] is { } archive)
+            {
+                string kind = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
+                Assert.Contains(kind, Texts(archive["architectures"]));
+                address = address.Replace("{architecture}", kind);
+                Assert.Equal(archive["holds"]!.ToString(), recipe.Archive!.Holds);
+                Assert.Equal(Texts(archive["startedOnceWith"]), recipe.Archive.StartedOnceWith);
+                Assert.Equal(archive["settingsFolderVariable"]!.ToString(), recipe.Archive.SettingsFolderVariable);
+            }
             Assert.Equal((agent.Key, agent.DisplayName, agent.Maker), (recipe.Key, recipe.DisplayName, recipe.Maker));
-            Assert.Equal(here["installerURL"]!.ToString(), recipe.InstallerAddress.AbsoluteUri);
+            Assert.Equal(address, recipe.InstallerAddress.AbsoluteUri);
             Assert.Equal(Texts(here["allowedAddresses"]), recipe.AllowedAddresses);
             Assert.Equal(Texts(here["reachabilityHosts"]), recipe.ReachabilityHosts);
             Assert.Equal(here["extraEnvironment"]!.AsObject().ToDictionary(pair => pair.Key, pair => pair.Value!.ToString()), recipe.ExtraEnvironment);
@@ -66,7 +78,8 @@ public class AssistantSetUpContractTests
             Assert.Equal(Texts(here["keeps"]), recipe.Keeps);
             Assert.Equal(Texts(here["pathEntries"]), recipe.PathEntries);
             Assert.Equal(here["programs"]!.AsArray().Select(program => new SetUpProgram(
-                program!["path"]!.ToString(), program["signedOrganisation"]!.ToString(), (bool)program["required"]!)), recipe.Programs);
+                program!["path"]!.ToString(), program["signedOrganisation"]!.ToString(), (bool)program["required"]!,
+                program["updatesLeave"]?.ToString())), recipe.Programs);
             Assert.True(LiveSetUpWorld.StaysWithTheMaker(recipe.InstallerAddress, recipe.AllowedAddresses));
         }
     }

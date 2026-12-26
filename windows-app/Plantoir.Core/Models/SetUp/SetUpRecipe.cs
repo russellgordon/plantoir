@@ -4,7 +4,18 @@ namespace Plantoir.Core.Models.SetUp;
 /// <param name="Path">Relative to the home folder, with <c>/</c>.</param>
 /// <param name="SignedOrganisation">The organisation its signer's certificate names, as <see cref="Assist.CopilotIdentity.SignedOrganisation"/> does.</param>
 /// <param name="Required">False for a program only some versions leave: checked when it is there, not missed when it is not.</param>
-public sealed record SetUpProgram(string Path, string SignedOrganisation, bool Required);
+/// <param name="UpdatesLeave">The name its own update gives the older program it leaves beside the new one, <c>&lt;number&gt;</c> being digits alone; null when it leaves none.</param>
+public sealed record SetUpProgram(string Path, string SignedOrganisation, bool Required, string? UpdatesLeave = null);
+
+/// <summary>
+/// A maker that has no set-up for Windows publishes its program in an archive
+/// instead (GitHub's Copilot): Plantoir puts that one program in its place
+/// itself, and starts it once when it is known to be the maker's.
+/// </summary>
+/// <param name="Holds">The program's name in the archive. Nothing else in it is unpacked.</param>
+/// <param name="StartedOnceWith">What it is started with, so that all it unpacks for itself is there before the record is finished.</param>
+/// <param name="SettingsFolderVariable">Names the program's own settings folder: for that one start it is Plantoir's work folder, so the teacher's gains nothing.</param>
+public sealed record SetUpArchive(string Holds, IReadOnlyList<string> StartedOnceWith, string SettingsFolderVariable);
 
 /// <summary>
 /// Everything Plantoir needs to know to set up ONE program from its maker
@@ -14,8 +25,11 @@ public sealed record SetUpProgram(string Path, string SignedOrganisation, bool R
 /// </summary>
 public sealed record SetUpRecipe(string Key, string DisplayName, string Maker)
 {
-    /// <summary>The maker's own documented set-up address.</summary>
+    /// <summary>The maker's own documented set-up address, or its archive's.</summary>
     public required Uri InstallerAddress { get; init; }
+
+    /// <summary>What <see cref="InstallerAddress"/> is when it is the program itself, in an archive; null for a set-up that is run.</summary>
+    public SetUpArchive? Archive { get; init; }
 
     /// <summary>Every address the fetch may pass through, down to the path; a redirect anywhere else is refused.</summary>
     public required IReadOnlyList<string> AllowedAddresses { get; init; }

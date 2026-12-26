@@ -25,15 +25,14 @@ keywords:
 - stopped as soon as it started
 - school account
 - handout
+windowsNeedsNoRun: The one Mac run left is about Homebrew, which a PC does not have.
 description: What is particular to GitHub Copilot when you open it from Plantoir. It asks before each command, and Plantoir uses only GitHub's own program.
 ---
 GitHub Copilot is one of the three outside assistants Plantoir works with. Plantoir opens GitHub Copilot's command-line tool, which runs in a terminal window. This page says what is particular to it.
 
 You sign in to the tool yourself, with your own GitHub account, and you can install it yourself. Plantoir needs no assistant: see [About the assistants (optional)](page:assistants).
 
-{{mac}}
 Plantoir can also set the tool up for you: choose {{menu:reviseWithSetUpAnAssistant}}, and see [Set up an assistant's command-line tool](page:set-up-assistant).
-{{/mac}}
 
 ## Where it appears
 

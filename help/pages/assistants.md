@@ -54,9 +54,7 @@ Plantoir works with three, and names them as its menus do: Claude, Codex and Git
 
 Plantoir looks for each program on this {{machine}} and finds it where its installer put it. An assistant that is not installed is still listed in the menu bar's Revise With menus and on a section's {{control:problemsTab}} tab, greyed. It is left out of the menu that opens when you right-click a row, and of the {{control:courseDetailPlanningTab}} tab. The Revise With menus are always there.
 
-{{mac}}
 Each Revise With menu ends with an item that opens the settings where Plantoir sets an assistant up: {{menu:reviseWithSetUpAnAssistant}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
-{{/mac}}
 
 ## Where each appears
 
