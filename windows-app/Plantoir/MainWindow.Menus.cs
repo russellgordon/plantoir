@@ -53,6 +53,12 @@ namespace Plantoir;
 /// preview's page no XAML key fires at all, and with a ContentDialog up none
 /// did either. Ctrl+Shift+O still moves between Course's and Section's Open in
 /// Obsidian rather than sitting on both, so the key is drawn once.</para>
+///
+/// <para><b>Every title and item has an access key (#1088)</b>, the letter
+/// shown when Alt is pressed, from <see cref="MenuAccessKeys"/>: given where
+/// the item is made (<see cref="GiveItsLetter"/>), and never changed with the
+/// item's words. A press goes through the item's own Click, so through
+/// <see cref="Invoke"/>, and WinUI presses no greyed or hidden item.</para>
 /// </remarks>
 public sealed partial class MainWindow
 {
@@ -78,6 +84,7 @@ public sealed partial class MainWindow
         Add(file, "Open Working Folder…", "fileOpenWorkingFolder", Item.OpenWorkingFolder, Key(VirtualKey.O, VirtualKeyModifiers.Control, "Ctrl+O"));
         _openRecentMenu = new MenuFlyoutSubItem { Text = "Open Recent" };
         AutomationProperties.SetAutomationId(_openRecentMenu, "fileOpenRecent");
+        GiveItsLetter(_openRecentMenu, "fileOpenRecent");
         file.Add(_openRecentMenu);
         _ruled[Item.OpenRecent] = _openRecentMenu;
         Add(file, "New Window", "fileNewWindow", null, Key(VirtualKey.N, VirtualKeyModifiers.Control, "Ctrl+N"), () => App.OpenNewWindow());
@@ -123,6 +130,7 @@ public sealed partial class MainWindow
         // Its items are the selected course's, filled as the menus are ruled (RefreshMoveToGroup).
         _moveToGroupMenu = new MenuFlyoutSubItem { Text = ReferenceGroupWording.Wording["moveToGroupMenuItem"] };
         AutomationProperties.SetAutomationId(_moveToGroupMenu, "courseMoveToGroup");
+        GiveItsLetter(_moveToGroupMenu, "courseMoveToGroup");
         course.Add(_moveToGroupMenu);
         _ruled[Item.MoveToGroup] = _moveToGroupMenu;
         Add(course, ReferenceCourse.KeepACopyMenuItem, "courseKeepACopy", Item.KeepACopyForReference);
@@ -171,6 +179,12 @@ public sealed partial class MainWindow
         help.Add(new MenuFlyoutSeparator());
         Add(help, "About Plantoir", "helpAbout", null, null, () => About_Click(this, new RoutedEventArgs()));
 
+        // Alt and a title's letter pressed TOGETHER open the menu with no letters
+        // showing, and the next letter does nothing, unless the title owns the
+        // letters inside it (read in WinUI's source: ScopeTree.h, ProcessNormalKey).
+        foreach (var title in AppMenuBar.Items) title.IsAccessKeyScope = true;
+        LetterTheBar(ClassNoun.Class);
+
         // Enablement ahead of the flyout: measured to fire before it draws.
         foreach (var title in new[] { FileMenu, EditMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu, HelpMenu })
         {
@@ -183,7 +197,7 @@ public sealed partial class MainWindow
         // Tapped — which is still before anything in it can be pressed. The
         // first item of each menu stands for all of them, so a menu opening
         // re-reads the situation once, not once per item.
-        foreach (var title in new[] { FileMenu, EditMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu })
+        foreach (var title in new[] { FileMenu, EditMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu, HelpMenu })
             if (title.Items.FirstOrDefault() is FrameworkElement first)
             {
                 first.Loaded += (_, _) => MenuIsOpening();
@@ -304,11 +318,83 @@ public sealed partial class MainWindow
     {
         var view = new MenuFlyoutItem { Text = text };
         AutomationProperties.SetAutomationId(view, automationId);
+        GiveItsLetter(view, automationId);
         view.Click += (_, _) => Invoke(item, run, null);
         if (key is { } k) view.KeyboardAccelerators.Add(k.Make(this, item, run));
         into.Add(view);
         if (rules && item is { } ruled) _ruled[ruled] = view;
         return view;
+    }
+
+    /// <summary>
+    /// An item's access key (#1088), by its AutomationId. A submenu owns the
+    /// letters of its own items; otherwise WinUI counts them among those of
+    /// the menu it is in, where they may be another item's.
+    /// </summary>
+    private static void GiveItsLetter(MenuFlyoutItemBase item, string automationId)
+    {
+        item.AccessKey = MenuAccessKeys.For(automationId);
+        if (item is MenuFlyoutSubItem) item.IsAccessKeyScope = true;
+    }
+
+    /// <summary>
+    /// The seven titles' access keys: Classes is L, and Meetings, in a club, is
+    /// M. None while a dialog is open: this runs whenever the menus are ruled,
+    /// and must not give back what the dialog took.
+    /// </summary>
+    private void LetterTheBar(ClassNoun noun)
+    {
+        if (DialogGate.IsOpen(Content?.XamlRoot))
+        {
+            TheLettersGiveWayToTheDialog();
+            return;
+        }
+        var letters = MenuAccessKeys.ForTheBar(noun);
+        FileMenu.AccessKey = letters["File"];
+        EditMenu.AccessKey = letters["Edit"];
+        CourseMenu.AccessKey = letters["Course"];
+        SectionMenu.AccessKey = letters["Section"];
+        ClassesMenu.AccessKey = letters["Classes"];
+        ViewMenu.AccessKey = letters["View"];
+        HelpMenu.AccessKey = letters["Help"];
+    }
+
+    /// <summary>Whether the closing of a dialog is being listened for, to give the titles their letters again.</summary>
+    private bool _theLettersWaitForADialog;
+
+    /// <summary>
+    /// While a dialog is open the menus have no letters (#1088), so Alt and a
+    /// letter do nothing, as the accelerators do. WinUI looks for letters in
+    /// the page behind a dialog too, and a title with one opens its menu
+    /// whatever a handler says, so the letters themselves have to go. Told by
+    /// the keyboard's move into the dialog (<see cref="KeyboardMoving"/>) or by
+    /// the menus being ruled; they are back when its popup closes, or the last
+    /// one's when another follows it. No timed wait.
+    /// </summary>
+    private async void TheLettersGiveWayToTheDialog()
+    {
+        foreach (var title in AppMenuBar.Items) title.AccessKey = string.Empty;
+        // Alt pressed just before the dialog came: the letters showing go too.
+        if (AccessKeyManager.IsDisplayModeEnabled) AccessKeyManager.ExitDisplayMode();
+        if (_theLettersWaitForADialog) return;
+        _theLettersWaitForADialog = true;
+        try
+        {
+            // Asked again in the same step that ends the wait: a dialog that
+            // opened as the last one closed is waited for as well.
+            while (!IsClosed && DialogGate.IsOpen(Content?.XamlRoot))
+                await DialogGate.WhenFreeAsync(() => IsClosed ? null : Content?.XamlRoot);
+        }
+        catch (Exception ex)
+        {
+            App.LogDiagnostic($"the menus' letters could not wait for a dialog: {ex.Message}");
+            return;   // the next ruling of the menus asks again
+        }
+        finally
+        {
+            _theLettersWaitForADialog = false;
+        }
+        if (!IsClosed) LetterTheBar(SelectedCourseNoun());
     }
 
     /// <summary>Section ▸'s second Preview item (#514).</summary>
@@ -345,6 +431,7 @@ public sealed partial class MainWindow
     {
         var sub = new MenuFlyoutSubItem { Text = title };
         AutomationProperties.SetAutomationId(sub, prefix + "ReviseWith");
+        GiveItsLetter(sub, prefix + "ReviseWith");
         Add(sub.Items, ClaudeCodeLauncher.MenuItemTitle, prefix + "ReviseWithClaude", claude);
         Add(sub.Items, CodexLauncher.MenuItemTitle, prefix + "ReviseWithCodex", codex);
         Add(sub.Items, CopilotLauncher.MenuItemTitle, prefix + "ReviseWithCopilot", copilot);
@@ -683,6 +770,7 @@ public sealed partial class MainWindow
         var noun = SelectedCourseNoun();
         SectionMenu.Title = SubjectMenuLayout.Title(SubjectMenuLayout.Menu.Section, noun);
         ClassesMenu.Title = SubjectMenuLayout.Title(SubjectMenuLayout.Menu.Classes, noun);
+        LetterTheBar(noun);
         // And its items say meeting in a club (#1027): only the words change.
         foreach (var item in Enum.GetValues<Item>())
             if (SubjectMenuLayout.TitleSayingTheNoun(item, noun) is { } words
@@ -745,7 +833,28 @@ public sealed partial class MainWindow
         _moveToGroupCourse = course;
         _moveToGroupTargets = targets;
         if (course is null) _moveToGroupMenu.Items.Clear();
-        else Sidebar.FillMoveToGroup(_moveToGroupMenu.Items, course, act => Invoke(Item.MoveToGroup, act, null));
+        else
+        {
+            Sidebar.FillMoveToGroup(_moveToGroupMenu.Items, course, act => Invoke(Item.MoveToGroup, act, null));
+            LetterTheGroups();
+        }
+    }
+
+    /// <summary>The menu bar's copy of Move to Group: a number for each group, then New Group…'s letter. A row's own menu has none.</summary>
+    private void LetterTheGroups()
+    {
+        int groups = 0;
+        foreach (var item in _moveToGroupMenu.Items)
+        {
+            if (item is ToggleMenuFlyoutItem) NumberTheName(item, groups++);
+            else if (item is MenuFlyoutItem) GiveItsLetter(item, "moveToGroupNewGroup");
+        }
+    }
+
+    /// <summary>A name of the teacher's own: 1 to 9 by its place, and none after that.</summary>
+    private static void NumberTheName(MenuFlyoutItemBase item, int index)
+    {
+        if (MenuAccessKeys.ForAName(index) is { } number) item.AccessKey = number;
     }
 
     /// <summary>The submenu from the one list: the folders, newest first, then Clear Menu.</summary>
@@ -760,12 +869,14 @@ public sealed partial class MainWindow
             var entry = new MenuFlyoutItem { Text = titles[index] };
             ToolTipService.SetToolTip(entry, path);
             AutomationProperties.SetAutomationId(entry, $"openRecentFolder{index}");
+            NumberTheName(entry, index);
             entry.Click += (_, _) => _ = OpenRecentChosen(path);
             _openRecentMenu.Items.Add(entry);
         }
         if (folders.Count > 0) _openRecentMenu.Items.Add(new MenuFlyoutSeparator());
         var clear = new MenuFlyoutItem { Text = "Clear Menu", IsEnabled = folders.Count > 0 };
         AutomationProperties.SetAutomationId(clear, "openRecentClearMenu");
+        GiveItsLetter(clear, "openRecentClearMenu");
         clear.Click += (_, _) =>
         {
             if (DialogGate.IsOpen(Content?.XamlRoot)) return;

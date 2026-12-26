@@ -125,14 +125,13 @@ public class MenuBarReachUiTests
         app.SelectSection("ICS3U", 1);
         EndToEnd.PressMenuBarItem(app, "Section", "sectionScheduleDeploy");
         var schedule = MenuBar.Dialog(app, "Section > Schedule Deploy…");
-        Assert.Equal("Schedule a deploy", schedule.Name);
-        // #547: the battery line is RENDERED, as its own text under the opening.
+        Assert.Equal("Schedule a deploy of ICS3U Section 1", schedule.Name);   // ruling 223.15
         List<string> said = DrivenApp.TextsUnder(schedule);
-        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, said);
-        // As on the Mac: the label, what becomes of it on a PC asleep then, and what goes out.
+        // The label, and each fact as a row, its label read with its value (ruling 222.11).
         Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.DeployAtLabel, said);
-        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.WhenAsleepAtThatTime(Plantoir.Core.Models.CourseConfiguration.DefaultMayRunLateDays), said);
-        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.WhatYouWriteGoesOutWithIt, said);
+        Assert.Contains("Until then, Leave this PC on and awake, plugged in, with the lid open", said);
+        Assert.Contains("If it is off or asleep, Windows deploys the next time the PC is on and you are signed in", said);
+        Assert.DoesNotContain(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, said);
         MenuBar.CloseDialog(app);
     }
 }

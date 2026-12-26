@@ -1666,7 +1666,8 @@ The task is registered from XML (`TaskScheduling.TaskXml`) so that it carries
 four settings the command-line switches cannot set: it may start on battery
 (`DisallowStartIfOnBatteries` false), is not stopped by going onto battery
 (`StopIfGoingOnBatteries` false), starts as soon as possible after a missed
-start (`StartWhenAvailable` true), and — since #470 — QUEUES a start that
+start (`StartWhenAvailable` true, which holds after a switched-off PC only
+because the trigger has an `EndBoundary`, a year on: #1179), and — since #470 — QUEUES a start that
 comes while the earlier run still works (`MultipleInstancesPolicy` `Queue`;
 it was `IgnoreNew`, which refused that start and lost the deploy). The
 measurements and what was rejected are in 07 → "Set again while the run
@@ -1871,7 +1872,12 @@ destination (#668)", and the rules are `contracts/app-rules.json` →
 - **Schedule a deploy** (`SidebarPane.AskWhenToDeploy`) adds
   `netlifyScheduleNote` (`netlifyScheduleNote`) when the SAVED settings deploy
   to Netlify, primary or additional, absent key included
-  (`PublishingDestinations.ScheduleNote`).
+  (`PublishingDestinations.ScheduleNote`). What it says of the deploy is six
+  rows (`ScheduledDeploy.DialogRows`, ruling 222.11), in the one part that
+  scrolls (`scheduleDeployFacts`), under the day, the time, the reason and
+  this note. Its title names the section (`ScheduledDeploy.DialogTitle`, ruling
+  223.15), which no row does. Should the facts have given all they can, as with
+  Windows' largest text in the smallest window, the whole of it scrolls.
 - **The Deploy button's refusal** (`SectionDetailView.DeployAsync`, the one
   path the button and the in-app assistant share) keeps its title, "This
   section can't be deployed yet" (the mac's alert is "Cannot Deploy Yet"),
@@ -10567,7 +10573,35 @@ reason, as Ctrl+Alt was for #488's keys.
 
 ### Alt
 
-MEASURED (same probe): Alt alone, with no `AccessKey` anywhere in the app,
+**Since #1088 the menu bar has access keys, so what follows was measured
+before them and is OWED again** (`PreviewStartPageUiTests`,
+`MenuAccessKeyUiTests`). Read in WinUI's source on 2026-12-24
+(`KeyboardInputProcessor.cpp`, `InputInterceptor.h`, `ModeContainer.cpp`,
+`ScopeTree.h`), not measured:
+
+- Alt going DOWN still arrives as a `KeyDown`. The letters show when Alt is
+  let go with no other key pressed since, not while it is held, and that release is taken
+  before any `KeyUp` is raised. So the window also re-reads the keyboard on
+  `AccessKeyManager.IsDisplayModeEnabledChanged`, raised by that same release.
+- A pointer press does not count as another key, so WinUI would also show the
+  letters after an Alt+click on Preview. The window remembers a click made with
+  Alt held and ends the mode when the letters come on from it.
+- Letters are looked for in the page behind an open dialog too, and a title
+  that has one opens its menu whatever a handler says. So the seven titles have
+  no letter while a dialog is open (`TheLettersGiveWayToTheDialog`): taken as
+  the keyboard goes into it, given back when its popup closes.
+- Alt+C pressed together runs the title and leaves no letters live, unless the
+  title is an access key SCOPE; so each title is one, and each submenu, whose
+  items would otherwise be counted among those of the menu it is in.
+- A greyed or hidden item's letter is not pressed, and letters appear or go as
+  an item is greyed or freed while its menu is open.
+- Ctrl+Alt (AltGr) and Alt with an arrow key are left to the app.
+
+The letters are `MenuAccessKeys` (Core), worked out from the words: no letter
+is typed at an item, and one that an item could not keep while its words change
+is not used. A new item needs a line there; without it, the window cannot be built.
+
+MEASURED (same probe), before #1088: Alt alone, with no `AccessKey` anywhere in the app,
 arrives as `VirtualKey.Menu` KeyDown/KeyUp (unhandled), never raises
 `AccessKeyManager.IsDisplayModeEnabledChanged` (no KeyTips), sends no
 `WM_SYSCOMMAND`/`SC_KEYMENU` to any of the window's HWNDs, and swallows
@@ -17131,7 +17165,8 @@ would stop every Windows build).
 
 Course Settings, at the end of Deploying, has the mac's
 `ScheduledDeployLatenessPicker`: a combo box of `theSetting.offered` in
-`wording.settingChoices`' words, its caption under it. It sets
+`wording.settingChoices`' words, its caption under it. The caption is Windows'
+own (`settingCaptionOnWindows`, ruling 223.16). It sets
 `CourseConfiguration.ScheduledDeployMayRunLateDays`, written at once by the
 page's autosave, so it is one Save Course Settings step for Edit > Undo.
 Nothing greys it, as on the mac. The New Course window does not have it: a

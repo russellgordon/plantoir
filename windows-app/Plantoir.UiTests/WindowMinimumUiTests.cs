@@ -99,6 +99,21 @@ public class WindowMinimumUiTests
         Thread.Sleep(800);
     }
 
+    /// <summary>
+    /// Fails unless the window is 900 × 600 epx, or as large as a smaller work
+    /// area lets it be. A few epx are allowed for the frame.
+    /// </summary>
+    internal static void IsAtItsSmallest(FlaUI.Core.AutomationElements.Window window)
+    {
+        const int Allowance = 20;
+        IntPtr hwnd = window.Properties.NativeWindowHandle.Value;
+        double scale = GetDpiForWindow(hwnd) / 96.0;
+        Rect now = Physical(hwnd).window;
+        double width = (now.Right - now.Left) / scale, height = (now.Bottom - now.Top) / scale;
+        Assert.True(width <= 900 + Allowance && height <= 600 + Allowance,
+                    $"the window is not at its smallest: {width:0} x {height:0} epx");
+    }
+
     [UiFact]
     public void AtItsNarrowestTheWindowStillShowsPreviewDeployAndBrowser()
     {

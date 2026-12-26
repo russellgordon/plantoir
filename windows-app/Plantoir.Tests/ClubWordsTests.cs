@@ -82,11 +82,9 @@ public sealed class ClubWordsTests
             ClassesNamed = new[] { ("Week 2", (bool?)true) },
         };
         Assert.Equal(plan.Describe(), plan.Describe(ClassNoun.Class));
-        foreach (string key in new[] { "couldBeWellAfterTheClass", "theClassesThisDeployCarries" })
-        {
-            Assert.Contains(Assist[key]!.ToString(), plan.Describe());
-            Assert.Contains(Assist[key + "ForAMeeting"]!.ToString(), plan.Describe(ClassNoun.Meeting));
-        }
+        const string key = "theClassesThisDeployCarries";
+        Assert.Contains(Assist[key]!.ToString(), plan.Describe());
+        Assert.Contains(Assist[key + "ForAMeeting"]!.ToString(), plan.Describe(ClassNoun.Meeting));
         Assert.DoesNotMatch(TheOrdinaryWord, plan.Describe(ClassNoun.Meeting));
     }
 

@@ -646,7 +646,7 @@
    },
    "windows": {
     "label": "Schedule a deploy",
-    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+    "file": "windows-app/Plantoir.Core/Assist/ScheduledDeploy.cs"
    }
   },
   "deployAt": {
