@@ -235,17 +235,14 @@ public class PreviewStartPageUiTests
         Assert.False(back.IsEnabled, "Back is lit on the first page");
         Assert.False(forward.IsEnabled, "Forward is lit on the first page");
 
-        using var told = new AutoResetEvent(false);
-        var isEnabled = app.Window.Automation.PropertyLibrary.Element.IsEnabled;
-        using var backTold = back.RegisterPropertyChangedEvent(TreeScope.Element, (_, _, _) => told.Set(), isEnabled);
-        using var forwardTold = forward.RegisterPropertyChangedEvent(TreeScope.Element, (_, _, _) => told.Set(), isEnabled);
         void Become(bool backLit, bool forwardLit, string after)
         {
             bool AsWanted() => back.IsEnabled == backLit && forward.IsEnabled == forwardLit;
             var waited = System.Diagnostics.Stopwatch.StartNew();
-            var limit = TimeSpan.FromSeconds(15);
-            // Woken by the button's own change, never by a clock: the limit only ends a wait for a change that does not come.
-            while (!AsWanted() && limit - waited.Elapsed is { } left && left > TimeSpan.Zero && told.WaitOne(left)) { }
+            // The state itself is read until it is right. A listener on IsEnabled was tried and never
+            // woke this wait (VM A, 2026-12-26: 30 waits). The limit is short on purpose: a button lit
+            // later by something else's drawing is not one that followed the page.
+            Retry.WhileFalse(AsWanted, TimeSpan.FromSeconds(5));
             Assert.True(AsWanted(), $"after {after}: Back is {(back.IsEnabled ? "lit" : "grey")}, Forward is {(forward.IsEnabled ? "lit" : "grey")}; the page last followed is \"/{Remembered(app)}\"");
             _output.WriteLine($"after {after}: as wanted in {waited.ElapsedMilliseconds} ms");
         }
