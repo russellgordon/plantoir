@@ -87,6 +87,11 @@ public class CoverageTabUiTests
         return ids;
     }
 
+    /// <summary>Until the keyboard is, or is no longer, in the control of <paramref name="id"/>; a look that names nothing says neither.</summary>
+    private static void WaitForTheKeyboard(DrivenApp app, string id, bool isThere) =>
+        Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app) is { Count: > 0 } path && path.Contains(id) == isThere, Patience).Result,
+                    $"the keyboard is {(isThere ? "not in" : "still in")} {id}: {string.Join(" in ", FocusedAndAbove(app))}");
+
     [UiFact]
     public void TheMapShowsUnderItsLines_AndTheWebsiteIsOutOfReach()
     {
@@ -96,11 +101,18 @@ public class CoverageTabUiTests
         Assert.False(Showing(app, "sectionTabProblems"), "Problems is in the bar with nothing to list");
         Assert.Equal(CoverageTabWording.Sentence("tabCoverage"), app.Find("sectionTabCoverage", "the Coverage tab").Name);
 
-        // From the keyboard; the choice follows the focus or waits for Space, as the Problems tab's test measured.
+        // From the keyboard, the bar entered with Tab as a teacher enters it: a tab given the
+        // keyboard by UI Automation, in a bar never entered, does not answer the arrow keys.
+        // The choice follows the arrow; no Space is needed.
+        app.BringToFront();
         app.Find("sectionTabWebsite", "the Website tab").Focus();
+        WaitForTheKeyboard(app, "sectionTabWebsite", isThere: true);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
+        WaitForTheKeyboard(app, "sectionTabWebsite", isThere: false);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        WaitForTheKeyboard(app, "sectionTabWebsite", isThere: true);
         Keyboard.Type(VirtualKeyShort.RIGHT);
-        Wait.UntilInputIsProcessed();
-        if (!Retry.WhileFalse(() => Showing(app, "coverageLine-asOf"), TimeSpan.FromSeconds(3)).Result) Keyboard.Type(VirtualKeyShort.SPACE);
+        WaitForTheKeyboard(app, "sectionTabCoverage", isThere: true);
         WaitToShow(app, "coverageLine-asOf");
         Assert.StartsWith("Made when this section was last built, ", app.Find("coverageLine-asOf", "the map's date").Name);
         // Made in 2025, and the course's pages are new: a caution, said as one.
@@ -245,7 +257,9 @@ public class CoverageTabUiTests
         PressMakeAgain(app);
         Assert.True(Retry.WhileFalse(() => TrailOf(app).Contains(CoverageTabTrail.ByKey["madeAgain"], StringComparison.Ordinal), TimeSpan.FromSeconds(60)).Result,
                     "the map was not made again: " + TrailOf(app));
-        Assert.True(Showing(app, "coverageLine-asOf"), "the teacher was taken off the Coverage tab");
+        // The trail's line comes a moment before the new map's lines are drawn.
+        Assert.True(Retry.WhileFalse(() => Showing(app, "coverageLine-asOf"), Patience).Result, "the new map's date never showed");
+        Assert.True(app.Find("sectionTabCoverage", "the Coverage tab").Patterns.SelectionItem.Pattern.IsSelected.Value, "the teacher was taken off the Coverage tab");
         Assert.False(Showing(app, "coverageLine-refusedReason"));
         Assert.Null(app.OpenDialog());
         Assert.False(app.Find("coverageMakeAgainButton", "Make the Map Again").IsEnabled, "a second build could be asked for while the first runs");
