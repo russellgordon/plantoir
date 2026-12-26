@@ -20,3 +20,5 @@ Apple's Human Interface Guidelines, "Alerts", read live on 2026-12-25. The page 
 | An assistant | Yes | both already, as sentences |
 
 Tests: `FrontPageStillShowsTests` (`TheMenusWindowIsToldOfBoth`, `TheDialogSaysTheOtherProgramOnceTheFrontPageIsOver`) and the window test `ChangeLeftPartWayTableUiTests.AReadOnlyFrontPageAndAnotherProgramAreBothSaid`.
+
+**Narrator's name for the second message (2026-12-26).** `SectionVerbDialog` showed the next message inside the dialog's `Closing`. The new title was drawn, but the dialog kept the earlier title as its name in UI Automation, which is what Narrator reads. `OnceItStaysOpen` now shows it in the next turn of the window's own queue; nothing closes the dialog in between.
