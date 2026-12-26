@@ -7,4 +7,4 @@
 - `SectionVerbDialog.ShowCloudflaresRow` adds the row under the plan's own, at once when the answer is in, else when it comes. It is not in the plan, so Try Again never compares it.
 - A run with `--state-dir` (the window tests') never asks Cloudflare: it reads the answer from `cloudflare-websites.json` in that folder.
 
-**Not measured:** that Cloudflare's real answer carries `total_count`. If it does not, the row never shows.
+**Measured on 2026-12-25** on a test account: the list's answer carries `total_count`, and it is the whole number (34 over 4 pages of 10). One request is enough. `per_page` of 11 or more is refused, so none is sent.
