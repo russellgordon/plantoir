@@ -404,11 +404,12 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.NotNull(course);
         using var context = new SingleThreadContext();
         var run = new MultiDestinationDeployRunner(context);
-        bool wasRunning = false, couldBeStopped = true;
+        bool wasRunning = false, couldBeStopped = true, drawnAsWorking = false;
         var clock = new ClockThatAsksTheWindow(context, () =>
         {
             wasRunning = run.IsRunning;
             couldBeStopped = run.CanStillBeStopped;
+            drawnAsWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(run.Legs[0].Runner, run);
         });
         var lists = new UndoLists(Path.Combine(_folder, "lists"), null, clock);
         run.UndoListsOfATest = lists;
@@ -419,6 +420,8 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.True(clock.Answered, "the window did not answer while the deploy's step was made");
         Assert.True(wasRunning, "the run had ended before its step was made");
         Assert.False(couldBeStopped, "a deploy that is over could still be stopped");
+        Assert.True(drawnAsWorking, "the panel said how the deploy ended while Deploy was still greyed for it");
+        Assert.False(MultiDestinationDeployRunner.ShownTaskShowsAsWorking(run.Legs[0].Runner, run), "the panel shows a deploy that has ended as working");
         Assert.False(run.IsRunning);
         Assert.Equal("deploySection", Assert.Single(Steps(lists.ForWorkingFolder(_folder))).Step.ActionKey);
     }

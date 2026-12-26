@@ -352,7 +352,7 @@ public sealed class StopQuestionsContractTests : IDisposable
         Assert.DoesNotContain("!runner.IsUnderWay", panel);
         Assert.Contains("RunningActionsRow.Visibility = TaskIsUnderWay ?", panel);
         // Working or its outcome, by the same rule as Cancel's row (#1009's third review).
-        Assert.Contains("if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner))\n        {\n            OutcomeIcon.Visibility = Visibility.Collapsed;", panel);
+        Assert.Contains("if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun))\n        {\n            OutcomeIcon.Visibility = Visibility.Collapsed;", panel);
         Assert.DoesNotContain("if (_runner.IsUnderWay)", panel);
         int from = panel.IndexOf("// ---- Stopping, by click", StringComparison.Ordinal);
         Assert.True(from >= 0, "the stopping code is not where this test looks");
