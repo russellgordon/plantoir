@@ -132,6 +132,7 @@ final class CurriculumConnectionsViewTests: XCTestCase {
         XCTAssertEqual(CourseActivity.availableOncePreviewCompleted, wording["preview"] as? String)
         XCTAssertEqual(CourseActivity.availableOnceDeployCompleted, wording["deploy"] as? String)
         XCTAssertEqual(CourseActivity.availableOncePreviewAndDeployCompleted, both["mac"])
+        XCTAssertEqual(CourseActivity.availableOnceAnotherProgramHasFinished, wording["anotherProgram"] as? String)
 
         let forbidden: [String] = try UserFacingLabelWordsTests.forbiddenWords()
         XCTAssertEqual(
