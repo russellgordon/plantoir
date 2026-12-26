@@ -285,7 +285,16 @@ final class UndoMenuAnswerTests: XCTestCase {
         }
         let keysInTheSource: [String] = try UndoMenuAnswerTests.actionKeysMadeInTheSource()
         XCTAssertGreaterThan(keysInTheSource.count, 40, "the scan finds the keys the source makes steps under")
+        // The one change kept off the Undo list (#1070, ruling 93: the other
+        // button takes it back). `ChangeOutsideUndo` makes it on a list of its
+        // own that no menu shows, so it has no title, and must not have one.
+        let outsideUndo: String = CurriculumConnectionChange.actionKey
+        XCTAssertTrue(keysInTheSource.contains(outsideUndo))
+        XCTAssertNil(UndoMenuTitles.entry(forActionKey: outsideUndo), "a change outside Undo has a menu title")
         for key in keysInTheSource {
+            if key == outsideUndo {
+                continue
+            }
             keysInUse.append(key)
         }
         for key in keysInUse {

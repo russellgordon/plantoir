@@ -211,7 +211,8 @@ public sealed class ReferenceGroupRowTests
                 Assert.False(source.Contains(note, StringComparison.Ordinal), $"{file} draws a reason in a row's menu: {note}");
         }
         string helper = Between(Source("Views", "SidebarPane.Menus.cs"), "private static bool LeaveOutWhatCannotBeUsed(", "/// <summary>");
-        Assert.Contains("bool shown = item.IsEnabled && (item is not MenuFlyoutSubItem sub || LeaveOutWhatCannotBeUsed(sub.Items));", helper);
+        // HoldsMoreThanSetUp only leaves out more: Revise With, when every assistant here must wait (#903).
+        Assert.Contains("bool shown = item.IsEnabled && (item is not MenuFlyoutSubItem sub || LeaveOutWhatCannotBeUsed(sub.Items) && HoldsMoreThanSetUp(sub));", helper);
         Assert.Contains("item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;", helper);
     }
 

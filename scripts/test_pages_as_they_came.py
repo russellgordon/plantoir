@@ -244,7 +244,9 @@ class WhatSetupLeaves(unittest.TestCase):
         for page in self.pages(course):
             if not pages_as_they_came.is_as_it_came(page.read_bytes(), digests):
                 changed.append(page.relative_to(course).as_posix())
-        return changed
+        # In the order of the written names: paths themselves are ordered
+        # without regard to capitals on Windows, and with regard to them here.
+        return sorted(changed)
 
     def check_every_page_is_known(self, course: Path, at_least: int) -> None:
         self.assertGreaterEqual(len(self.pages(course)), at_least)
