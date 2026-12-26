@@ -2592,7 +2592,10 @@ unknown answer starts them again), and given up on at 90 s
 58 s would be called closed 6 s later. Every Stop Sharing takes at least a
 minute for this, and so does a password added to plans that were open; a first
 share, and new plans behind a password that was already on, do not. A copy's
-own address closed within 2 s and stayed closed, so it keeps the shorter rule.
+own address was measured again on 2026-12-26 (12 runs): open for up to 17 s
+after its delete, and open again after up to 7 s of closed answers. The
+shorter rule is kept for a copy because it is only ever used beside the main
+address's minute, where it gave no wrong answer.
 
 A new project's copies fail the secure handshake for 120 to 135 s, which is
 unknown and never closed. While that is all that is missing, the wait runs on
