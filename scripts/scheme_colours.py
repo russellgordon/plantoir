@@ -35,8 +35,9 @@ LIGHTNESS_STEP = 0.002
 # The band behind the page you are on: this much of the words' colour (`dark`)
 # over the page (`light`), as the owner was shown it (ruling 239.2).
 BAND_SHARE = 0.10
-# Quartz draws the footer at this opacity.
+# Quartz draws the footer, and the date in a list of pages, at these opacities.
 FOOTER_SHARE = 0.7
+LIST_DATE_SHARE = 0.6
 
 LOOKS = ("lightMode", "darkMode")
 
@@ -138,14 +139,15 @@ def _pill_colour(look: dict, under: str):
     return _drawn_over(f"#{red:02x}{green:02x}{blue:02x}", float(tint.group(4)), ground)
 
 
-def _footer_link(look: dict):
-    """The footer's links as faint as Quartz draws them, but as a colour and
-    not by opacity, and moved where that does not read."""
+def _as_faint_as(look: dict, name: str, share: float):
+    """The look's colour `name` as faint as Quartz draws it at the opacity
+    `share`, but as a colour and not by opacity, and moved where that does
+    not read."""
     page = look.get("light")
-    link = look.get("secondary")
-    if not _is_measurable(page) or not _is_measurable(link):
-        return link
-    return _readable_on(_drawn_over(link, FOOTER_SHARE, page), page)
+    colour = look.get(name)
+    if not _is_measurable(page) or not _is_measurable(colour):
+        return colour
+    return _readable_on(_drawn_over(colour, share, page), page)
 
 
 def band_colour(look: dict):
@@ -158,11 +160,21 @@ def band_colour(look: dict):
     return _drawn_over(words, BAND_SHARE, page)
 
 
-def word_colours(look: dict) -> dict:
+def word_colours(look: dict, on_dark_page: bool = False) -> dict:
     """The colours for words that a look has no name for, each made from one
     it has. The scheme's own `tertiary` and `gray` are left as
-    they are: a plot's third bar wears the one, tables' lines the other."""
+    they are: a plot's third bar wears the one, tables' lines the other.
+
+    On a dark page the footer's words and the dates in a list of pages are as
+    strong as Quartz draws them, which reads; the grey for small words would
+    make them fainter (ruling 255.2). On a light page they wear that grey."""
     page = look.get("light")
+    grey_words = _readable_on(look.get("gray"), page)
+    footer_words = grey_words
+    list_dates = grey_words
+    if on_dark_page:
+        footer_words = _as_faint_as(look, "darkgray", FOOTER_SHARE)
+        list_dates = _as_faint_as(look, "darkgray", LIST_DATE_SHARE)
     band = band_colour(look)
     pill = _pill_colour(look, "light")
     # The search window's result in hand, always the first, is on `lightgray`.
@@ -171,8 +183,10 @@ def word_colours(look: dict) -> dict:
         "pointed-at": _readable_on(look.get("tertiary"), page),
         "current-page": _readable_on(look.get("tertiary"), band),
         "current-page-band": band,
-        "grey-words": _readable_on(look.get("gray"), page),
-        "footer-link": _footer_link(look),
+        "grey-words": grey_words,
+        "footer-words": footer_words,
+        "list-dates": list_dates,
+        "footer-link": _as_faint_as(look, "secondary", FOOTER_SHARE),
         "tag": _readable_on(look.get("secondary"), pill),
         "tag-pointed-at": _readable_on(look.get("tertiary"), pill),
         "tag-in-results": _readable_on(look.get("secondary"), pill_in_results),

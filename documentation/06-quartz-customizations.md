@@ -5972,8 +5972,12 @@ buttons, keep `--gray`. On paper a figure's words have a grey made for white.
 **Words that were faded.** Quartz fades some words by opacity, and no colour
 makes up for that: the date in a list of pages (.6, as low as 2.59 to 1), a
 heading of the page's contents that is not in view (.35, 1.96) and the footer
-(.7, its links 2.65). All are at full strength in a real colour:
-`--pl-grey-words`, and for the footer's links `--pl-footer-link`, which is
+(.7, its links 2.65). All are at full strength in a real colour. For the
+contents it is `--pl-grey-words`. The date in a list is `--pl-list-dates` and
+the footer's words `--pl-footer-words`: on a light page the same grey, and on a
+dark page `darkgray` as faint as .6 and .7 made it, which reads in every look
+(5.10 and 6.51 at worst) where the grey, at 4.5, would be fainter than Quartz's
+own (ruling 255.2). The footer's links are `--pl-footer-link`, which is
 `secondary` as faint as .7 made it, moved only where that does not read (53
 looks). Pictures in the footer stay at .7. The heading in view is `--dark`
 at full strength, not Quartz's .75: the others are stronger than they were, and
