@@ -374,6 +374,42 @@ public class SetUpRunnerTests : IDisposable
         Assert.Equal("removed the copy of Codex Plantoir set up (6 items, 1 start-up blocks)", Assert.Single(_trail).Text);
     }
 
+    /// <summary>The links OpenAI's set-up makes: they go, and so does the package they lead to, and nothing else.</summary>
+    [Fact]
+    public async Task RemoveTakesTheMakersLinksAndNotWhatALinkLeadsTo()
+    {
+        string[] before = InTheHome();
+        string elsewhere = Path.Combine(_root, "elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        File.WriteAllText(Path.Combine(elsewhere, "kept.txt"), "kept");
+        _world.Run = _ =>
+        {
+            Put(".codex/packages/standalone/releases/1/bin/codex.exe");
+            string standalone = _places.InHome(".codex/packages/standalone");
+            ReferenceFixtures.Junction(Path.Combine(standalone, "current"), Path.Combine(standalone, "releases", "1"));
+            ReferenceFixtures.Junction(Path.Combine(standalone, "other"), elsewhere);
+            Directory.CreateDirectory(_places.InHome("AppData/Local/Programs/OpenAI/Codex"));
+            ReferenceFixtures.Junction(_places.InHome("AppData/Local/Programs/OpenAI/Codex/bin"), Path.Combine(standalone, "current", "bin"));
+            return new SetUpExit(SetUpRunEnding.Exited);
+        };
+        Assert.Equal(new SetUpOutcome(SetUpEnding.Finished), await Runner().PerformAsync(_ => { }));
+        SetUpRemoval removal = Record.TakeAway(Record.EntryFor("codex")!, Codex.Recipe!);
+        Assert.True(removal.FinishedCleanly);
+        Assert.Equal(before, InTheHome());
+        Assert.True(File.Exists(Path.Combine(elsewhere, "kept.txt")));
+    }
+
+    /// <summary>Anthropic's set-up tidies nothing when it is stopped: its part of a download goes with the rest.</summary>
+    [Fact]
+    public async Task AStoppedDownloadOfClaudeCodeIsTakenAway()
+    {
+        Put(".claude/settings.json");
+        string[] before = InTheHome();
+        _world.Run = _ => { Put(".claude/downloads/claude-part.exe"); return new SetUpExit(SetUpRunEnding.TimedOut); };
+        Assert.Equal(new SetUpOutcome(SetUpEnding.TookTooLong), await Runner(Claude).PerformAsync(_ => { }));
+        Assert.Equal(before, InTheHome());
+    }
+
     [Fact]
     public async Task WhatWasThereBeforeIsTheTeachers()
     {

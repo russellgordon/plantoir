@@ -7,9 +7,10 @@ namespace Plantoir.Core.Models.SetUp;
 /// for a set-up that did not work: every end is a <see cref="SetUpOutcome"/>.
 /// </summary>
 /// <remarks>
-/// A hidden program on Windows hears no request to end, so Stop ends it and
-/// everything it started at once: the contract's <c>stopGraceSeconds</c> has
-/// nothing to wait for. What it had added is then taken away, as on the mac.
+/// Stop ends the set-up and everything it started at once, and asks nothing of
+/// it first: what a stopped run made is taken away here, so it has nothing of
+/// its own to tidy (<c>childEnvironment.onWindows.stop</c>). The contract's
+/// <c>stopGraceSeconds</c> is the mac's.
 /// </remarks>
 public sealed class SetUpRunner
 {

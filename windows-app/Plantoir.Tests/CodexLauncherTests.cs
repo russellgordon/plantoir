@@ -27,6 +27,15 @@ public class CodexLauncherTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>#903: OpenAI's own set-up first, then every place looked in before it, in the order it had.</summary>
+    [Fact]
+    public void CodexIsLookedForWhereItsMakerPutsIt() =>
+        Assert.Equal(new[]
+        {
+            @"C:\h\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe", @"C:\h\.local\bin\codex.exe",
+            @"C:\r\npm\codex.cmd", @"C:\h\.bun\bin\codex.exe",
+        }, CodexLauncher.InstalledPlaces(@"C:\h", @"C:\r"));
+
     // The mac's six fixtures, plus control characters. Expected values are
     // the TOML basic string INCLUDING its quotes.
     [Theory]

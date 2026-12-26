@@ -41,9 +41,9 @@ public static class AssistantSetUp
 
     /// <summary>
     /// No <see cref="AssistantSetUpAgent.Recipe"/> yet: GitHub documents WinGet
-    /// for Windows, whose package also puts PowerShell 7 on the PC (its manifest,
-    /// read 2026-12-25), and publishes the program itself beside it. Which one
-    /// Plantoir uses is waiting for a ruling on #903.
+    /// for Windows, whose package also puts PowerShell 7 on the PC, and publishes
+    /// the program itself beside it. Which one Plantoir uses is waiting for a
+    /// ruling on #903 (<c>agents[copilot].onWindows.notSettled</c>).
     /// </summary>
     public static readonly AssistantSetUpAgent Copilot = new("copilot", "GitHub Copilot", "GitHub", CopilotLauncher.MenuItemTitle)
     {
@@ -63,8 +63,9 @@ public static class AssistantSetUp
             ReachabilityHosts = ["downloads.claude.ai"],
             ExtraEnvironment = NothingMore,
             Programs = [new SetUpProgram(".local/bin/claude.exe", "Anthropic, PBC", Required: true)],
-            Removes = [".local/bin/claude.exe", ".local/share/claude"],
-            Keeps = [".claude", ".claude.json"],
+            // The last is where a stopped run would leave a part of the download.
+            Removes = [".local/bin/claude.exe", ".local/share/claude", ".claude/downloads"],
+            Keeps = [".claude.json", "everything else in .claude"],
             PathEntries = [".local/bin"],
         },
         SignInArguments = ["auth", "login"],

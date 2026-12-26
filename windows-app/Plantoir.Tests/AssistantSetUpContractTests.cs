@@ -51,10 +51,12 @@ public class AssistantSetUpContractTests
             Assert.Equal(facts["signedInCheck"] is { } check ? Texts(check["arguments"]) : null, agent.SignedInCheckArguments);
             if (facts["signedInCheck"] is { } question) Assert.Equal((int)question["signedInExitCode"]!, agent.SignedInExitCode);
 
-            JsonNode? here = facts["onWindows"];
-            Assert.Equal(here is null, agent.Recipe is null);
-            if (here is null) continue;
-            SetUpRecipe recipe = agent.Recipe!;
+            // Every assistant says what a PC does; one whose way is not settled has no recipe.
+            JsonNode here = facts["onWindows"]!;
+            Assert.Equal(here["notSettled"] is not null, agent.Recipe is null);
+            if (agent.Recipe is null) continue;
+            Assert.Equal("Windows PowerShell", here["interpreter"]!.ToString());
+            SetUpRecipe recipe = agent.Recipe;
             Assert.Equal((agent.Key, agent.DisplayName, agent.Maker), (recipe.Key, recipe.DisplayName, recipe.Maker));
             Assert.Equal(here["installerURL"]!.ToString(), recipe.InstallerAddress.AbsoluteUri);
             Assert.Equal(Texts(here["allowedAddresses"]), recipe.AllowedAddresses);
