@@ -142,15 +142,6 @@ public class CoursePageTabsTests
         Assert.Contains("            _drawn = null;   // its colours were taken from the other theme\n", ShareBar);
     }
 
-    /// <summary>A control of the tab that takes the keyboard comes into sight, and a press moves nothing (#1203).</summary>
-    [Fact]
-    public void WhatTakesTheKeyboardComesIntoSight()
-    {
-        Assert.Contains("        rows.GotFocus += (_, focus) => BringIntoSight(focus.OriginalSource as Control);\n", Planning);
-        Assert.Contains("        if (control is null || control.FocusState == FocusState.Pointer) return;\n"
-                        + "        control.StartBringIntoView();\n", Planning);
-    }
-
     /// <summary>
     /// Nothing in the bar or the empty tab is laid out by a panel that lets
     /// what does not fit run out of it (#838): what a teacher sees is

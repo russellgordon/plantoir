@@ -551,7 +551,9 @@ public class PlanningTabUiTests
         IntPtr handle = app.Window.Properties.NativeWindowHandle.Value;
         WindowMinimumUiTests.ShowWindow(handle, 3 /* SW_MAXIMIZE */);
         WindowMinimumUiTests.Settle(app.Window);
-        var wide = controls.ToDictionary(id => id, id => InSight(id, app.Find(area, area).BoundingRectangle));
+        var whole = app.Find(area, area).BoundingRectangle;
+        KeyboardOnTheSecond();
+        var wide = controls.ToDictionary(id => id, id => Reached(id, whole));
         WindowMinimumUiTests.ShowWindow(handle, 9 /* SW_RESTORE */);
         WindowMinimumUiTests.Settle(app.Window);
         app.Window.Patterns.Transform.Pattern.Resize(400, 400);
@@ -573,9 +575,10 @@ public class PlanningTabUiTests
         }
 
         // One at a time: what is scrolled out of sight has no box to measure.
+        KeyboardOnTheSecond();
         foreach (string id in controls)
         {
-            var small = InSight(id, room);
+            var small = Reached(id, room);
             Assert.True(small.Left >= room.Left && small.Right <= room.Right + 1, $"{id} {small} runs out of {room}");
             Assert.True(small.Width >= wide[id].Width - 2 || small.Height > wide[id].Height + 4, $"{id} was cut from {wide[id]} to {small}");
             foreach (string other in controls)
@@ -588,17 +591,24 @@ public class PlanningTabUiTests
         foreach (var words in app.Find(area, area).FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)))
             Assert.True(words.BoundingRectangle.IsEmpty || words.BoundingRectangle.Right <= room.Right + 1, $"\"{words.Name}\" {words.BoundingRectangle} runs out of {room}");
 
-        // Given the keyboard as assistive technology gives it, then left and come back to with the Tab key.
-        // Its box, once it is in sight and has stopped moving.
-        System.Drawing.Rectangle InSight(string id, System.Drawing.Rectangle inside)
+        bool HasTheKeyboard(string id) => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault;
+
+        // The controls are in Tab's own order, so Tab goes from each to the next. UI Automation's Focus only
+        // starts the walk: it is no key, and WinUI scrolls to what a key reaches (#1203).
+        void KeyboardOnTheSecond()
         {
-            bool HasTheKeyboard() => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault;
-            app.Find(id, id).Focus();
-            Assert.True(Retry.WhileFalse(HasTheKeyboard, Patience).Result, $"{id} never took the keyboard");
-            Keyboard.Type(VirtualKeyShort.TAB);
-            Assert.True(Retry.WhileFalse(() => !HasTheKeyboard(), Patience).Result, $"Tab never left {id}");
-            Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
-            Assert.True(Retry.WhileFalse(HasTheKeyboard, Patience).Result, $"Shift+Tab never came back to {id}");
+            app.Find(controls[1], controls[1]).Focus();
+            Assert.True(Retry.WhileFalse(() => HasTheKeyboard(controls[1]), Patience).Result, $"{controls[1]} never took the keyboard: {WhereTheKeyboardIs(app)}");
+        }
+
+        // The control a real key reaches: Shift+Tab for the first, Tab for each after it. Its box, once it is
+        // in sight and has stopped moving.
+        System.Drawing.Rectangle Reached(string id, System.Drawing.Rectangle inside)
+        {
+            string key = id == controls[0] ? "Shift+Tab" : "Tab";
+            if (id == controls[0]) Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
+            else Keyboard.Type(VirtualKeyShort.TAB);
+            Assert.True(Retry.WhileFalse(() => HasTheKeyboard(id), Patience).Result, $"{key} never reached {id}: {WhereTheKeyboardIs(app)}");
             var box = System.Drawing.Rectangle.Empty;
             Assert.True(Retry.WhileFalse(() =>
             {
@@ -606,10 +616,21 @@ public class PlanningTabUiTests
                 var before = box;
                 box = found.BoundingRectangle;
                 return box == before && !found.IsOffscreen && !box.IsEmpty && box.Top >= inside.Top - 1 && box.Bottom <= inside.Bottom + 1;
-            }, Patience).Result, $"{id} {box} does not come into sight in {inside} when Tab reaches it");
+            }, Patience).Result, $"{id} {box} does not come into sight in {inside} when {key} reaches it: {WhereTheKeyboardIs(app)}");
             return box;
         }
     }
+
+    /// <summary>For a failure's message: the element with the keyboard, and whether Plantoir's window is the one in front.</summary>
+    private static string WhereTheKeyboardIs(DrivenApp app)
+    {
+        IntPtr front = GetForegroundWindow();
+        string inFront = front == app.Window.Properties.NativeWindowHandle.Value ? "Plantoir's window is in front" : $"window {front} is in front, not Plantoir's";
+        return $"the keyboard is on {string.Join(" < ", FocusedAndAbove(app).Where(id => id.Length > 0).Take(4))}, and {inFront}";
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     /// <summary>The tabs are there exactly when this computer has an assistant.</summary>
     [UiFact]
