@@ -49,6 +49,38 @@ public class RestoreSectionDialogUiTests
         return question!;
     }
 
+    /// <summary>The backup's own pane, opened from its sidebar row: its Restore… says whether a restore's question is still being asked.</summary>
+    internal static void OpenTheBackupsPane(DrivenApp app, string backupName)
+    {
+        var group = app.Find("backupsGroup", "the Backups group");
+        if (group.Patterns.ExpandCollapse.IsSupported
+            && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            group.Patterns.ExpandCollapse.Pattern.Expand();
+        var row = app.FindOrNull("backup-" + backupName, Patience);
+        Assert.True(row is not null, "the sidebar does not list the backup");
+        app.ClickMiddleOf(row!);
+        Assert.True(Retry.WhileNull(() => RestoreInThePane(app), Patience).Result is not null, "the backup's pane shows no Restore… button");
+    }
+
+    private static AutomationElement? RestoreInThePane(DrivenApp app) =>
+        app.Window.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button)));
+
+    private static bool RestoreInThePaneBecomes(DrivenApp app, bool enabled) =>
+        Retry.WhileFalse(() => RestoreInThePane(app) is { } restore && restore.IsEnabled == enabled, Patience, ignoreException: true).Result;
+
+    internal static void AssertRestoreWaitsForTheQuestion(DrivenApp app) =>
+        Assert.True(RestoreInThePaneBecomes(app, enabled: false), "the pane's Restore… is not greyed while the question is asked");
+
+    /// <summary>
+    /// The question is over, not only on its way out: UI Automation loses it as
+    /// it begins to fade, a quarter of a second before it has closed, and until
+    /// then every Restore… waits. A menu opened in that time leaves Restore…
+    /// out for as long as it is open. The pane's button comes back when the
+    /// question has closed. Only after <see cref="OpenTheBackupsPane"/>.
+    /// </summary>
+    internal static void AssertTheQuestionIsOver(DrivenApp app, string key) =>
+        Assert.True(RestoreInThePaneBecomes(app, enabled: true), key + " closed the question, but Restore… did not come back");
+
     private static string OtherLesson(DrivenApp app) =>
         Path.Combine(app.WorkspacePath, "courses", Code, "section2", "All Classes", "Lesson.md");
 
@@ -79,8 +111,10 @@ public class RestoreSectionDialogUiTests
     public void TheOneSectionQuestionHasThreeButtonsAndSixFacts_EnterAndEscapeRestoreNothing()
     {
         using var app = TwoSectionsChangedSince(out var backupName);
+        OpenTheBackupsPane(app, backupName());
 
         var question = OpenTheRestoreQuestion(app, backupName());
+        AssertRestoreWaitsForTheQuestion(app);
         var primary = question.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!;
         var secondary = question.FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton"));
         var close = question.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
@@ -115,6 +149,7 @@ public class RestoreSectionDialogUiTests
     private static void AssertNothingWasRestored(DrivenApp app, string key)
     {
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, key + " left the question up");
+        AssertTheQuestionIsOver(app, key);
         Assert.Equal(0, ArchivedCount(app));
         Assert.Equal("changed since", File.ReadAllText(Lesson(app)));
         Assert.Equal("changed since", File.ReadAllText(OtherLesson(app)));
