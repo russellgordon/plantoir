@@ -583,7 +583,7 @@ public sealed class DrivenApp : IDisposable
     /// watched for); any answered look that finds the element then fails it.</para>
     /// </summary>
     public void AssertAbsent(string automationId, string describedAs, TimeSpan? within = null, TimeSpan? settle = null) =>
-        AssertAbsentWith(() => Window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
+        AssertAbsentWith(() => FirstInTheWindow(automationId),
                          automationId, describedAs, within ?? TimeSpan.FromSeconds(2), settle: settle);
 
     /// <summary>The rule of <see cref="AssertAbsent"/>, with the query handed in so a plain test can pin it.</summary>
@@ -630,7 +630,39 @@ public sealed class DrivenApp : IDisposable
     /// rather than failing a test with a sentence about COM.
     /// </summary>
     private AutomationElement? FirstOrNullOnce(string automationId) =>
-        Once(automationId, () => Window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)));
+        Once(automationId, () => FirstInTheWindow(automationId));
+
+    /// <summary>The first element of the window with this automation id, one that comes after a web view included (<see cref="FirstPastWebViews"/>).</summary>
+    private AutomationElement? FirstInTheWindow(string automationId)
+    {
+        var walker = _automation.TreeWalkerFactory.GetRawViewWalker();
+        return FirstPastWebViews<AutomationElement>(Window,
+            root => root.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
+            root => root.FindFirstDescendant(cf => cf.ByClassName("Microsoft.UI.Xaml.Controls.WebView2")),
+            element => element.Properties.AutomationId.ValueOrDefault == automationId,
+            walker.GetNextSibling, walker.GetParent, _automation.Compare);
+    }
+
+    /// <summary>
+    /// A search of a whole tree that does not stop at a web view (#1203). Once
+    /// the browser has put its page in the accessibility tree, which can take
+    /// two minutes, UI Automation's own search of the window ends with that
+    /// page: what comes after the web view is drawn, and is its next sibling,
+    /// but is not found. So when the search finds nothing, what comes after the
+    /// web view is searched too, a sibling at a time, up to the root.
+    /// </summary>
+    internal static T? FirstPastWebViews<T>(T root, Func<T, T?> search, Func<T, T?> firstWebView, Func<T, bool> isIt,
+                                            Func<T, T?> next, Func<T, T?> parent, Func<T, T, bool> same) where T : class
+    {
+        if (search(root) is { } found) return found;
+        for (T? at = firstWebView(root); at is not null && !same(at, root); at = parent(at))
+            for (T? after = next(at); after is not null; after = next(after))
+            {
+                if (isIt(after)) return after;
+                if (FirstPastWebViews(after, search, firstWebView, isIt, next, parent, same) is { } inside) return inside;
+            }
+        return null;
+    }
 
     /// <summary>
     /// The one look, for a query of any kind: null when the tree did not

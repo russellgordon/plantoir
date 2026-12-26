@@ -155,6 +155,7 @@ public class PlanningTabUiTests
 
         // The arrow keys on the bar choose, and the keyboard stays on it.
         app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app).Contains("courseTabSettings"), Patience).Result, "the tabs never took the keyboard");
         Keyboard.Type(VirtualKeyShort.RIGHT);
         WaitToShow(app, "planningUnitPopup");
         Assert.Contains("courseTabPlanning", FocusedAndAbove(app));
@@ -327,6 +328,25 @@ public class PlanningTabUiTests
         Assert.True(app.Find("planShareProtect", "Protect").AsCheckBox().IsChecked, "the tick for a password came off by itself");
         string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
         Assert.Single(trail.Split('\n'), line => line.Contains(Code + UnitPlans.TrailSeparator + "opened the Planning tab: "));
+    });
+
+    /// <summary>
+    /// #1203: once the browser has put the plan's page in the accessibility
+    /// tree, UI Automation's search of the window ends with that page, though
+    /// the sharing controls after it are still drawn. They are found all the
+    /// same, and are never taken for absent.
+    /// </summary>
+    [UiFact]
+    public void TheSharingControlsAreFoundOnceThePlansPageIsInTheTree() => WithAnAssistant(() =>
+    {
+        using var app = new DrivenApp(WriteTheCourses);
+        ShowPlanning(app, Code, "planShareBar");
+        // The browser's own doing, in its own time: seen after 3 seconds, and after 125.
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("RootWebArea", TimeSpan.FromMilliseconds(200)) is not null, TimeSpan.FromMinutes(5)).Result,
+                    "the plan's page never joined the accessibility tree");
+        foreach (string id in new[] { "planShareBar", "planShareProtect", "planShareAnswerKeys", "planShareButton" })
+            Assert.False(app.Find(id, id).IsOffscreen, $"{id} is not on screen");
+        Assert.Throws<Xunit.Sdk.XunitException>(() => app.AssertAbsent("planShareProtect", "Protect"));
     });
 
     /// <summary>
