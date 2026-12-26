@@ -66,11 +66,13 @@ public sealed class FullCloudflareAccountUiTests : IDisposable
     private static void StandInForTheLaunchers(DrivenApp app)
     {
         File.WriteAllText(Path.Combine(app.WorkspacePath, "preview.ps1"), "exit 0\r\n", Utf8);
-        var lines = new List<string>();
+        // The cross is printed as the real deploy prints it: the message leaves out the cross and what is before it, never a letter.
+        var lines = new List<string> { "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()" };
         foreach (string line in Refusal["output"]!.ToString().Split('\n'))
-            lines.Add("Write-Host '" + line.Replace("'", "''").Replace("\u274c", "x") + "'");
+            lines.Add("Write-Host '" + line.Replace("'", "''") + "'");
         lines.Add("exit 1");
-        File.WriteAllText(Path.Combine(app.WorkspacePath, "deploy.ps1"), string.Join("\r\n", lines), Utf8);
+        // With its byte order mark, without which Windows PowerShell reads the cross as three other characters.
+        File.WriteAllText(Path.Combine(app.WorkspacePath, "deploy.ps1"), string.Join("\r\n", lines), new UTF8Encoding(true));
     }
 
     private static void Until(Func<bool> holds, string otherwise) =>
