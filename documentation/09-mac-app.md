@@ -9580,7 +9580,10 @@ after a Finish as well. Try Again changes the front page alone and the deploy
 goes on. Cancel, or the window closing, publishes the classes again
 (`UndoTakenBack`): the hide is undone by the path every Undo takes, under later
 steps too when none of them writes one of its files, and its step is dropped. A
-refused taking back never clears the Undo list. `lookBeforeTheDeployGoesOn` is
+refused taking back never clears the Undo list. Either way the trail says what
+became of them, before the question's own line (ruling 240.3,
+`ClassesDatedLater.afterCancelLine`): how many were published again, or how many
+are still hidden and which, once the pages have been read again. `lookBeforeTheDeployGoesOn` is
 the one way to the deploy after a hide: the folder is there, no unticked class
 can be seen, and the front page has followed. A front page that cannot be read
 has not followed, unless it showed the right class before the hide; not known
@@ -22139,6 +22142,91 @@ from a step number outside the folder: the store's holds,
 `computer-id` is the list's. What follows says "the list"; read it as the
 folder's list.
 
+**One change outside Undo has a list of its own (#1070, piece K, ruling
+231).** Changing a course's Curriculum connections rewrites pages all over
+the course and is not on Edit > Undo, but a crash midway must not leave the
+course in two forms. `ChangeOutsideUndo.make` carries such a change: every
+file of it is written or none is. It uses the one door (`JournaledStep`,
+with `UndoStepMaker.outsideUndo`) on a list at
+`undo/outside-undo/<folder id>/<change id>/`, one folder for each change
+(`OutsideUndoLists`), which goes whole when the change ends. What a process
+that is gone left part way is settled at launch, when the folder is opened,
+and before that course's next such change; a live process's is left to it.
+The claim (`CourseActivity.beginChangeOutsideUndo`) is taken first, then
+everything that could be at work on the course is asked, then the first page
+is read, so two that meet always see each other. While it runs the course is
+greyed as for an Undo, with no line of its own, and other programs read a
+`build` lease. An earlier change that still cannot be put back has an answer
+of its own (`ChangeOutsideUndoProblem.couldNotBePutBack`, with the page or
+folder in the way): nothing is still being made, and waiting would not help.
+Rejected: the folder's own list (it would cut Redo and need a
+step no menu may show); the outside assistant's throwaway list in the
+temporary folder (nothing finds it after a crash); one list per folder for
+all such changes (the first to end would take a second's way back with it).
+Deleting `.lock` is safe only because no later change uses that folder:
+`UndoJournal.isMadeOnce` never makes it again, and a lock granted on a file
+already removed is refused (`theListIsGone`).
+
+**Changing the form of a course's Curriculum connections (#1070, piece A,
+rulings 93, 107 and 231)** is that change. `CurriculumConnectionPage` is the
+rewrite of one page, `in_a_box` and `in_full` of
+`scripts/test_folded_curriculum_connection.py` step for step, on UTF-16 lines:
+`"\r\n"` is one `Character` in Swift, and `String(data:encoding:)` drops a
+byte-order mark. Which words open a connection is the handout's own test
+(`CurriculumConnectionForm.namesAConnection`, ruling 234.4), and the teacher's
+words go from heading to box and back as typed. Words of theirs under a box
+stay outside it (ruling 234.3): listing in full writes `%%curriculum-end%%`
+between, and folding takes out that one only (`holdsTheMark`), never the
+assistant's, which closes a start marker. `CurriculumConnectionChange.make` reads every page, then plans
+the pages and the setting into one step. A class page is passed over before it
+is read; a page that is not UTF-8 is left; one that cannot be read stops the
+change, and so does a folder that cannot be opened (ruling 238), which a
+folder's rename passes over. A page that may be let go in a moment has the few seconds of
+`JournaledStep.Patience`, and each try is a whole new change, so one that
+stopped part way is put back before the next. The stop itself is what is thrown
+when another program's version of a page was left beside it, or when another
+change begins between two tries. `CurriculumConnectionChoice` is
+what the two buttons bind to: it waits for settings still being written BEFORE
+the change takes its claim, since a write of the settings waits for the claim.
+One stop has no words yet (`connectionForms.owed`, aChangeLeftPartWay): it is
+thrown, leaves its trail line, and the button goes back.
+
+**What the assistant adds (#1070, piece S, rulings 145 and 234).** An
+expectation goes at the end of the connection the page has, in that
+connection's own form, and above an end mark; a page with none gets one in the
+course's form, between markers, in front of a line that begins `## Things to
+do`. `CurriculumConnectionPage.adding` is `with_expectations` of the same
+Python file step for step, and what counts as a connection, and where it ends,
+is the rewrite's own test, never a search for a marker. A class page is refused
+in `AssistToolRunner.mentionsPlan`, which both tools ask first, so neither
+makes a copy, a step or a write. The course's form travels in the plan, and the
+plan made again after the copy is the one written. A marked block that opens
+with other words is no connection by the contract's rule, so such a page gets a
+connection of its own, but for one: the list Plantoir for Windows wrote up to
+v1.9.3 ("Today's work points here:") is still added to, as before, until the
+owner has said whether it counts. Tests:
+`AssistAddsToTheConnectionTests`.
+
+**The two choices on screen (#1070, piece R, rulings 92 to 94, 234 and
+238.5)** are `CurriculumConnectionsView`, last in Course Settings' Content
+Structure: the label and its ⓘ, two radio buttons, directly under them the
+one line that says why they are greyed, and a picture for each, which looks the
+same while they are greyed. The buttons are
+AppKit's, one group in an `NSStackView`: SwiftUI's radio group cannot give each
+button the width of its picture, and two groups of one would be read by
+VoiceOver as two choices. The pictures take no click and are not read out.
+`CurriculumConnectionExample` picks what they show, off the main actor: the
+first three expectations of the coverage maps, primary map first, in the
+build's own order (`code_sort_key`), or the ruled three. The line is
+`CurriculumConnectionChoice.whyGreyed`. It is not `structuralHoldReason`, which
+also speaks of an assistant's open session; that greys nothing here. Another
+program's copy of the course now greys the buttons as well, so `LeaseWatcher`
+keeps those courses in `copiedElsewhere`, apart from `holdingElsewhere`: a copy
+refuses no Deploy. The choice lives in `CourseSettingsSession` and its alert on
+the course's page, not in the form, so a stop is said even when Planning was
+chosen meanwhile; a course read again does not replace a choice that is still
+making its change or waiting for an answer.
+
 **The Edit menu reads the front window's folder's list (#899 M2).**
 `UndoMenuState` reads the list of the front window's working folder only:
 the topmost window in `NSApp.orderedWindows` that has a folder open
@@ -26074,7 +26162,7 @@ A one-file settings step that stops part way is judged at once (#899). When the 
 
 A change of several pages left part way (#1068, page four, drawings 25b, 25c and 26b; `undo.savesOfSeveralPages.whenPuttingBackFails`). When a step throws `JournaledStepError.leftPartWay`, `JournaledStep.makeTryingAgain` first puts everything back by itself for the same few seconds, unless another program's version of a page is kept beside it, and the stop is then an ordinary refused one. When that fails, `UndoLeftPartWay` still holds the step, in flight on its list, and `ChangeLeftPartWay` says what is done and what is not, over the sheet, in `StoppedChangeAlert`: Not Now, Put Everything Back, Finish. The last two settle the one step (`UndoRecovery.settle(wanting:)`): back from what the list kept, or made whole, as one step on Edit > Undo. Not Now hands it to `ChangesLeftPartWay`, whose banner stands on the section (`ChangeLeftPartWayNoticeView`) while Plantoir tries to put everything back every thirty seconds. This took the place of Get Ready's offer to restore the course (#899). It is said for every change of several pages but Roll Over, each with its own title (rulings 223.6 and 223.8); for a publish or a hide the pages the step CHANGES decide (`UndoLeftPartWay.pagesChanged`), and one alone is named (224.G3). A row that counts (every change but Publish and Hide) counts pages, not files: a page Make Room gives a new name to is one page, under its new name, and is done only when its old name is gone (`UndoFileChange.newPlace`). The pages of a publish or a hide are a table, a row for each page with what it is now (ruling 224.1): a step of the Section menu's own sheet (`SectionVerbSheetModel.Stage.leftPartWay`, `ChangeLeftPartWayStep`), not an alert, since a sheet over a sheet is never shown. The sheet going without a button pressed, its window closed say, is Not Now (`theSheetWentAway`), under the table or the alert, also while the change or a button is at work. The table is `PageListTable`, whose second column can be left out; it shows sixteen rows and then scrolls, which keeps the sheet within `CopyPageChecklist.tallestSheet`. The hide of the classes unticked at Deploy (`hideTheUntickedClasses`) shows the same table when it is left part way, titled "Only some of the classes you unticked were hidden." (226.1), or with the class's name when one was unticked, even with a page it links to ("Plantoir could not finish hiding “Unit 3, Day 1”.", 224.G3), and the deploy is cancelled. One class alone, with no other page to hide, is the same alert over the question as Hide Pages… has, with the same three buttons; `showThatItIsLeftPartWay` chooses between the table and the alert for both. When Finish there finds the pages put back by another window, Try Again hides the same classes again and nothing is deployed (`hideAgainWithTheDeployOver`). The alert (`ChangeLeftPartWayMessage`) says only counted changes, and names joined in a sentence are left for an assistant alone (`ChangeLeftPartWay.Row.value`). A later change of the same pages that goes in while the banner stands is never taken back: `UndoLaterChange` sets what it wrote aside from the step left part way, as a restore does, at every recovery and before a button settles the step. So are the pages it was asked for and found right already (`AssistPublishPlan.pagesFoundRight`), which are in no op: a step names them in its begin (`foundRight`), and a command with nothing to change sets them aside itself (`JournaledStep.setAsideWhatIsRightAlready`). Recovery judges by content alone, so without it the unit published again looked like the first step's own work and was put back. Greying the section's commands instead was rejected: it needs the owner, and stops the natural next thing, trying again. The cases are `startOfYear.leftPartWayCases` (`StartOfYearLeftPartWayTests`), `whenPuttingBackFails.aLaterChange` and `ChangeLeftPartWayTests`.
 
-A page another program saved at the same moment is said once, by name, with Show in Finder and OK (#1068, rulings 223.7, 223.9 and 224.G2; `undo.savesOfSeveralPages.whenAnotherProgramChangedAPage`, `AnotherProgramChangedAPage`). Two moments. (1) A publish or a hide that changes ONE page: `makeTryingAgain(settlingARaceOnOnePage:)` finishes the step inside `JournaledStep.make`, while its list is still there (an outside assistant's goes with that call), so the command carries on as made, and the message is over its sheet, which keeps its answer. When the front page could not follow as well, both are read (#1175): the front page's alert first, and once it is over, by Done or a Try Again that worked, this one (`SectionVerbSheetModel.anotherProgramToSayNext`); at Deploy it is said on the window once the sheet has gone. Which of the two it is, another program or a drive that went, is read from what is kept beside the page (`UndoLeftPartWay.anotherProgramWrote`), never from the error. `aRaceOnOneFile` was not widened for this: it counts FILES, and Publish Class for a Date changes the section's record beside the page. (2) Put Everything Back or Finish, for any change: the settle answers the versions it gave a name (`UndoKeptVersion`), and `ChangesLeftPartWay` hands back `anotherProgramsVersion`, which the sheet or the section's window says. Plantoir's own tries behind the banner leave a change alone while such a version is beside a page (`settle(_:silently:)`, looked at again at each try): they would make a page the teacher never heard of. Whatever else closes the step names the version too (`UndoVersionsKept.nameEach`: every settle in `UndoRecovery`, at a launch or when a second window opens the folder, and `UndoLaterChange`'s set-aside), so it is never left in a hidden file. One this process has not told of yet is held by its step (`UndoVersionsKept`), the banner stays, and its next button tells it, once. A launch names it and says nothing. What Plantoir itself read or wrote there (`isPlantoirsOwn`) is not such a version. Showing a message from the try itself was rejected: nobody pressed anything. Versions of two or more PAGES are a table with a row for each, never an alert (ruling 224.G1, `severalVersionsKept`; `AnotherProgramChangedAPage.isSaidInATable`): the next step of the sheet the button was in (`SectionVerbSheetModel.Stage.versionsKept`, and Get Ready's own stage of that name), or from the banner a sheet of its own (`versionsKeptSheet`). All three draw `VersionsKeptStep` and `VersionsKeptButtons`. Show in Finder selects every version still there, and says nothing of one that has gone, since the words for that are one page's.
+A page another program saved at the same moment is said once, by name, with Show in Finder and OK (#1068, rulings 223.7, 223.9 and 224.G2; `undo.savesOfSeveralPages.whenAnotherProgramChangedAPage`, `AnotherProgramChangedAPage`). Two moments. (1) A publish or a hide that changes ONE page: `makeTryingAgain(settlingARaceOnOnePage:)` finishes the step inside `JournaledStep.make`, while its list is still there (an outside assistant's goes with that call), so the command carries on as made, and the message is over its sheet, which keeps its answer. When the front page could not follow as well, both are read (#1175): the front page's alert first, and once it is over, by Done or a Try Again that worked, this one (`SectionVerbSheetModel.anotherProgramToSayNext`); at Deploy it is said over the question before anything else (`classesDatedLater.messagesInOrder`), and its OK goes on to the front page and the deploy. Which of the two it is, another program or a drive that went, is read from what is kept beside the page (`UndoLeftPartWay.anotherProgramWrote`), never from the error. `aRaceOnOneFile` was not widened for this: it counts FILES, and Publish Class for a Date changes the section's record beside the page. (2) Put Everything Back or Finish, for any change: the settle answers the versions it gave a name (`UndoKeptVersion`), and `ChangesLeftPartWay` hands back `anotherProgramsVersion`, which the sheet or the section's window says. Plantoir's own tries behind the banner leave a change alone while such a version is beside a page (`settle(_:silently:)`, looked at again at each try): they would make a page the teacher never heard of. Whatever else closes the step names the version too (`UndoVersionsKept.nameEach`: every settle in `UndoRecovery`, at a launch or when a second window opens the folder, and `UndoLaterChange`'s set-aside), so it is never left in a hidden file. One this process has not told of yet is held by its step (`UndoVersionsKept`), the banner stays, and its next button tells it, once. A launch names it and says nothing. What Plantoir itself read or wrote there (`isPlantoirsOwn`) is not such a version. Showing a message from the try itself was rejected: nobody pressed anything. Versions of two or more PAGES are a table with a row for each, never an alert (ruling 224.G1, `severalVersionsKept`; `AnotherProgramChangedAPage.isSaidInATable`): the next step of the sheet the button was in (`SectionVerbSheetModel.Stage.versionsKept`, and Get Ready's own stage of that name), or from the banner a sheet of its own (`versionsKeptSheet`). All three draw `VersionsKeptStep` and `VersionsKeptButtons`. Show in Finder selects every version still there, and says nothing of one that has gone, since the words for that are one page's.
 
 Rename folder in Course Settings is the third caller of that at-once judgement (#899). A rename that moves no folder and relinks no page is one settings file, so the door judges it at once: the new name held is `.applied` (silence about the stop); the old name held is `.refused`, retried up to three times as any changed-since refusal and then the rename's existing "was not renamed, and nothing was changed" sentence; neither name (a third name, half the bytes) is `.notMade`, the same sentence, never retried, no offer; unreadable, or the lock not got, is `.couldNotFinish`, the sheet stays open and shows the same alert (`SettingPutBackAlert`, "The folder name could not be changed." / "Plantoir can put it back to Labs."), Put It Back writes the old name back at once (`CourseSettingsView.answerARenameOffer`, `putBackAtOnce`) and Not Now leaves the step for the next launch. Save Course Settings names no file when a step is refused ("Could not save: The file couldn't be saved."). All three callers leave one trail line for the offer and one for each answer (`SettingStopTrail`). Details and the must-fail log are in `windows-app/notes/899-settings-sweep-follow-up.md`.
 

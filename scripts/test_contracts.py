@@ -101,12 +101,54 @@ class RealContractDirectoryTests(unittest.TestCase):
         toolchain_paths.CONTRACTS_DIR = self._original
         contracts.reset_cache()
 
+    def test_every_assistant_says_how_a_pc_sets_it_up(self):
+        """#903: each has its whole Windows half, or says why it has none yet."""
+        whole = {"installerURL", "interpreter", "allowedAddresses", "reachabilityHosts", "extraEnvironment",
+                 "programs", "removes", "keeps", "pathEntries", "measured"}
+        for agent in contracts.section("app-rules", "outsideAgents", "setUp", "agents"):
+            here = agent["onWindows"]
+            if set(here) == {"notSettled"}:
+                continue
+            self.assertEqual(set(here), whole, agent["key"])
+            self.assertTrue(any(here["installerURL"].startswith(allowed) for allowed in here["allowedAddresses"]), agent["key"])
+            for program in here["programs"]:
+                self.assertEqual(set(program), {"path", "signedOrganisation", "required"}, agent["key"])
+
     def test_every_contract_file_parses(self):
         found = sorted(contracts.contracts_dir().glob("*.json"))
         self.assertTrue(found, "contracts/ has no .json files")
         for path in found:
             with self.subTest(contract=path.name):
                 self.assertIsInstance(contracts.load(path.name), (dict, list))
+
+    def test_the_lines_after_cancel_at_deploy_are_the_entrys_own(self):
+        """
+        Each case of the record's line after Cancel at Deploy (#1068, ruling
+        240.3) is one of the entry's two lines, filled in.
+        """
+        entry = None
+        for row in contracts.section("shared-rules.json", "activityTrail", "mustRecord"):
+            if row["event"] == "unticked classes after Cancel at Deploy":
+                entry = row
+        self.assertIsNotNone(entry, "the event is not in the contract")
+        self.assertTrue(entry["cases"])
+        for case in entry["cases"]:
+            with self.subTest(expect=case["expect"]):
+                noun = case.get("noun", "class")
+                several = {"class": "classes", "meeting": "meetings"}[noun]
+                hidden = case["stillHidden"]
+                line = entry["line"] if case["isTakenBack"] else entry["lineStillHidden"]
+                count = len(case["unticked"]) if case["isTakenBack"] else len(hidden)
+                places = "; ".join(hidden[:10])
+                if len(hidden) > 10:
+                    places += f"; and {len(hidden) - 10} more"
+                filled = (
+                    line.replace("{course}/{section} · ", "")
+                    .replace("{N}", f"{count} {noun if count == 1 else several}")
+                    .replace("{it is|they are}", "it is" if count == 1 else "they are")
+                    .replace("{places}", places)
+                )
+                self.assertEqual(filled, case["expect"])
 
 
 if __name__ == "__main__":

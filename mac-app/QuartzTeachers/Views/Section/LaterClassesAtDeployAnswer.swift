@@ -28,19 +28,20 @@ extension SectionVerbSheetModel {
         return answerAtDeploy != nil && !isTakingBackTheHide && !isCancelledWhileAtWork
     }
 
-    /// Whether a class the teacher unticked can still be seen by students,
-    /// judged by the day the question was put: one asked about before midnight
-    /// is not let through after it.
-    private var anUntickedClassIsStillShowing: Bool {
+    /// How many of the classes the teacher unticked can still be seen by
+    /// students, judged by the day the question was put: one asked about
+    /// before midnight is not let through after it.
+    private var untickedClassesStillSeen: Int {
         var unticked: Set<String> = []
         for page in laterHidden {
             unticked.insert(page.place)
         }
+        var count: Int = 0
         for page in ClassesDatedLater.flagged(forSection: sectionNumber, in: course, today: dayAsked)
         where unticked.contains(page.place) {
-            return true
+            count += 1
         }
-        return false
+        return count
     }
 
     // MARK: - Functions
@@ -89,9 +90,6 @@ extension SectionVerbSheetModel {
         if let made = outcome.hideMade {
             hideAtDeploy = made
         }
-        if let another = outcome.anotherProgramChanged {
-            anotherProgramAtDeploy = another
-        }
 
         if outcome.leftPartWay != nil {
             // Said as Hide Pages… says it, one page alone included, with
@@ -107,15 +105,24 @@ extension SectionVerbSheetModel {
             }
             return .waits
         }
+        if let another = outcome.anotherProgramChanged, waitsForTheHide {
+            // Said first (`messagesInOrder`): its OK goes on from here.
+            isSayingAnotherProgramAtDeploy = true
+            stoppedChange = StoppedChange(another)
+            stage = stageLastRead
+            return .waits
+        }
         return await lookBeforeTheDeployGoesOn(
             with: verbs, saidBehind: outcome.frontPageStillShows, summary: outcome.summary
         )
     }
 
-    /// Finish worked: the deploy goes on as after a hide that worked at once.
-    /// The front page may still have to follow, and its message comes then.
+    /// Finish worked, or the message about another program's change was read:
+    /// the deploy goes on as after a hide that worked at once. The front page
+    /// may still have to follow, and its message comes then.
     func goOnAfterFinish(with verbs: SectionVerbs) async -> AfterTheHideAtDeploy {
         finishHasWorkedAtDeploy = false
+        isSayingAnotherProgramAtDeploy = false
         letGoOfTheStop()
         stage = .working
         return await answeringOnceItIsOver(with: verbs) {
@@ -177,13 +184,17 @@ extension SectionVerbSheetModel {
             stage = stageLastRead
             return .waits
         }
-        if anUntickedClassIsStillShowing {
-            // Not a front page: what was hidden stays, and the sheet says so.
+        let stillSeen: Int = untickedClassesStillSeen
+        if stillSeen > 0 {
+            // Not a front page: what was hidden stays, whatever is answered.
             takesBackTheHide = nil
-            cancelTheDeploy()
             guard !summary.isEmpty else {
-                return .isOver
+                // After Finish or Try Again the hide itself said nothing of it.
+                stoppedChange = StoppedChange.classesCanBeSeenAgain(title: titleWhenSeenAgain(stillSeen))
+                stage = stageLastRead
+                return .waits
             }
+            cancelTheDeploy()
             body = summary
             stage = .finished
             return .waits
@@ -215,8 +226,27 @@ extension SectionVerbSheetModel {
         }
     }
 
+    /// `classesDatedLater.seenAgain`: none of the unticked classes is hidden
+    /// now, or only some of them (ruling 226.1). One class, and a whole unit,
+    /// are named.
+    private func titleWhenSeenAgain(_ stillSeen: Int) -> String {
+        var files: [URL] = []
+        for page in laterHidden {
+            files.append(course.directoryURL.appendingPathComponent(page.place + ".md"))
+        }
+        let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.whatWasAsked(
+            for: files, classes: ClassPages.list(forSection: sectionNumber, in: course),
+            unitWord: course.configuration.unitWord, fromASheet: true, untickedAtDeploy: true, noun: noun
+        )
+        if stillSeen < laterHidden.count {
+            return ChangeLeftPartWay.title(of: .hidden(asked), noun: noun)
+        }
+        return SaveThatStopped.Change.hidden(asked).title(noun: noun)
+    }
+
     /// The message with Cancel, over the question as it was answered.
     private func sayTheFrontPageHoldsTheDeploy(_ behind: FrontPageStillShows) {
+        behind.noteThatItIsSaid()
         stoppedChange = StoppedChange(holdingTheDeploy: behind)
         stage = stageLastRead
     }
@@ -226,7 +256,25 @@ extension SectionVerbSheetModel {
             return
         }
         hideAtDeploy = nil
-        await verbs.takeBackTheHideAtDeploy(hide, courseCode: course.code, sectionNumber: sectionNumber)
+        let isTakenBack: Bool = await verbs.takeBackTheHideAtDeploy(
+            hide, courseCode: course.code, sectionNumber: sectionNumber
+        )
+        noteAfterCancel(isTakenBack: isTakenBack)
+    }
+
+    /// What became of the unticked classes, on the trail (ruling 240.3): the
+    /// pages are read again, since somebody else may have published one.
+    private func noteAfterCancel(isTakenBack: Bool) {
+        let unticked: [ClassesDatedLater.Flagged] = laterHidden
+        let stillHidden: [ClassesDatedLater.Flagged] = ClassesDatedLater.stillHidden(
+            unticked, among: ClassesDatedLater.classPages(forSection: sectionNumber, in: course)
+        )
+        guard let line = ClassesDatedLater.afterCancelLine(
+            unticked: unticked, stillHidden: stillHidden, isTakenBack: isTakenBack, noun: noun
+        ) else {
+            return
+        }
+        ActivityTrail.note(.untickedClassesAfterCancel, line, course: course.code, section: sectionNumber)
     }
 
     /// Hide Pages…'s own call for the classes unticked in the question. After

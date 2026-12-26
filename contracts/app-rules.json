@@ -1657,9 +1657,9 @@
   "failureExplanations" : {
     "cases" : [
       {
-        "output": " Cloudflare said: Cloudflare API error 400: (Cloudflare's own words)\n❌ ICS3U Section 1 was not deployed. Your Cloudflare account has no room for another website. Each section uses one every year.\n   On Cloudflare, delete a website you no longer need, such as one from an earlier year. Its address will stop working.\n   Then choose Deploy again.",
-        "expect": "ICS3U Section 1 was not deployed. Your Cloudflare account has no room for another website. Each section uses one every year.\n\nOn Cloudflare, delete a website you no longer need, such as one from an earlier year. Its address will stop working.\n\nThen choose Deploy again.",
-        "why": "GitHub #723: Cloudflare refuses another Pages project (its error code 8000027), and scripts/deploy.py prints these lines, which the app lifts, one paragraph each. No number: accounts differ (ruling 142, 2026-12-23). The code is known from the titles of Cloudflare's community forum only; no real refusal has been seen. scripts/test_deploy_cloudflare_project.py pins the printed lines to this output."
+        "output": " Cloudflare said: Cloudflare API error 400: (Cloudflare's own words)\n❌ ICS3U Section 1 was not deployed. Your Cloudflare account has no room for another website. Each section uses one every year.\n   Delete a website you no longer need, such as one from an earlier year. Its address will stop working.\n   Then choose Deploy again.",
+        "expect": "ICS3U Section 1 was not deployed. Your Cloudflare account has no room for another website. Each section uses one every year.\n\nDelete a website you no longer need, such as one from an earlier year. Its address will stop working.\n\nThen choose Deploy again.",
+        "why": "GitHub #723: Cloudflare refuses another Pages project (its error code 8000027), and scripts/deploy.py prints these lines, which the app lifts, one paragraph each. No number: accounts differ (ruling 142, 2026-12-23). The second paragraph does not say On Cloudflare, because the message has a button that deletes one from here (ruling 244.1; shared-rules.json -> fullCloudflareAccount). The code is known from the titles of Cloudflare's community forum only; no real refusal has been seen. scripts/test_deploy_cloudflare_project.py pins the printed lines to this output."
       },
       {
         "expect" : "SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu. Not downloaded yet: “gas-properties” on “Unit 3/Gas Laws”.",
@@ -5506,7 +5506,33 @@
         "shellFrom" : "the account record (getpwuid on the mac), never an inherited SHELL",
         "plusEachAgentsExtraEnvironment" : true,
         "noTerminal" : "Started in a session of its own (POSIX_SPAWN_SETSID on the mac), so there is no controlling terminal; standard input, output and error on /dev/null; every inherited file closed.",
-        "why" : "Plan review H3, measured. Copilot's set-up reads PREFIX (where it installs), VERSION (which release) and GITHUB_TOKEN (sent as a header); Codex's reads CODEX_INSTALL_DIR, CODEX_HOME, CODEX_RELEASE and more; both choose the start-up file from SHELL. A Plantoir started from a shell carries all of those. With a controlling terminal, Codex's prompt_yes_no and Copilot's profile question read /dev/tty and wait for ever behind a progress line: measured 2026-11-13 with a stand-in of that prompt under a real terminal, a plain spawn with stdin on /dev/null was still waiting after 5 s, and a spawn in a new session went on at once, finding no terminal. Measured again through the mac's own runner (a stand-in set-up run with GITHUB_TOKEN, PREFIX, VERSION, CODEX_INSTALL_DIR and ZDOTDIR set in the parent): the child saw only these names (plus the shell's own PWD, SHLVL and _), and found no terminal even when the parent had one."
+        "why" : "Plan review H3, measured. Copilot's set-up reads PREFIX (where it installs), VERSION (which release) and GITHUB_TOKEN (sent as a header); Codex's reads CODEX_INSTALL_DIR, CODEX_HOME, CODEX_RELEASE and more; both choose the start-up file from SHELL. A Plantoir started from a shell carries all of those. With a controlling terminal, Codex's prompt_yes_no and Copilot's profile question read /dev/tty and wait for ever behind a progress line: measured 2026-11-13 with a stand-in of that prompt under a real terminal, a plain spawn with stdin on /dev/null was still waiting after 5 s, and a spawn in a new session went on at once, finding no terminal. Measured again through the mac's own runner (a stand-in set-up run with GITHUB_TOKEN, PREFIX, VERSION, CODEX_INSTALL_DIR and ZDOTDIR set in the parent): the child saw only these names (plus the shell's own PWD, SHLVL and _), and found no terminal even when the parent had one.",
+        "onWindows" : {
+          "names" : [
+            "SystemRoot",
+            "windir",
+            "SystemDrive",
+            "ComSpec",
+            "OS",
+            "PATHEXT",
+            "PROCESSOR_ARCHITECTURE",
+            "ProgramData",
+            "ProgramFiles",
+            "USERNAME",
+            "USERPROFILE",
+            "HOMEDRIVE",
+            "HOMEPATH",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "TEMP",
+            "TMP",
+            "Path"
+          ],
+          "path" : "Windows' own folders only: System32, Windows, System32\\Wbem and Windows PowerShell's",
+          "noTerminal" : "Started with a console that has no window (CREATE_NO_WINDOW) rather than with none, since a program the set-up starts would otherwise open one on the teacher's screen; its input is empty and closed, what it says is read and thrown away, and PowerShell runs -NonInteractive. It and everything it starts are held in one job object before the maker's set-up begins, so Stop, a quit and the time limit end them all.",
+          "stop" : "Plantoir ends it, and everything it started, outright at once, and asks nothing of it first: what a stopped run made is taken away by Plantoir itself, so the set-up has nothing of its own to tidy. stopGraceSeconds is therefore the mac's alone, and quitGraceMilliseconds is the longest a quit waits to see it gone.",
+          "why" : "#903, 2026-12-25. Every value is the account's or Windows' own, never inherited, for the reasons in why. The names are what Windows PowerShell and the two makers' set-ups read (both read whole that day)."
+        }
       },
       "longestRunMinutes" : 30,
       "stopGraceSeconds" : 5,
@@ -5516,7 +5542,7 @@
         "Ask every host the agent's reachabilityHosts names, and the installer's own host: any answer counts, only a failure to connect does not; one that does not answer is failedNoConnection and nothing runs (review M2).",
         "Fetch the set-up from installerURL, following redirects only to an address that starts with one of allowedAddresses, scheme, host and path (review L4; by whole address rather than host since the implementation review, because raw.githubusercontent.com serves any GitHub user's files); anything else is failedOther.",
         "Look at the home folder (which of removes, and the folders above them, exist; the bytes of every start-up file in profileFiles) and WRITE THE RECORD with state installing and that snapshot, before anything runs (review M3). A record that cannot be written runs nothing.",
-        "Run it with interpreter, childEnvironment and no terminal, for at most longestRunMinutes; Stop ends its whole process group (a grace of stopGraceSeconds, then outright); quitting anyway does the same with a grace of quitGraceMilliseconds, before the app goes.",
+        "Run it with interpreter, childEnvironment and no terminal, for at most longestRunMinutes; Stop ends its whole process group (on the mac a grace of stopGraceSeconds, then outright; on Windows outright at once, childEnvironment.onWindows.stop); quitting anyway does the same before the app goes (on the mac with a grace of quitGraceMilliseconds first; on Windows that is the longest the quit waits to see it gone).",
         "Look again: the removes paths and folders that appeared, and each start-up file that grew at its end by an appended block (that exact block) or changed otherwise (recorded, never edited).",
         "Check every program in programs: there, and signed with its identifier and team under a Developer ID certificate, every page hashed. A required one missing, or any not the maker's, fails.",
         "On success complete the record (installed). On any failure take away exactly what this run added and put the record back as it was."
@@ -5536,7 +5562,11 @@
         "removeRule" : "Remove takes away created (a link itself, never what it leads to), then each appended block (the last copy of it, written back through a linked file so a dotfile manager's link is kept; a file the set-up created is deleted once nothing but white space is left), then createdFolders that are empty, deepest first. A recorded path that the agent's removes does not list, or that leads outside the home folder, is refused. A block no longer in its file as written (the teacher edited it) is left alone, and so is a block another entry also records (not this one's alone; that entry's Remove takes it). Never keeps.",
         "unreadable" : "A record that is there and cannot be read (damaged, or written by a newer Plantoir with a state this one does not know) is NEVER written over: every write refuses (a set-up then runs nothing, couldNotRecord), and the pane moves it aside beside itself as record-unreadable-<seconds>-<id>.json, writes the trail line, and from then on shows each program it found AT THAT MOMENT with no entry as recordUnreadable rather than setUpElsewhere, because it may be one Plantoir set up (the keys are kept beside the record as found-when-set-aside.json; a copy the teacher sets up later shows as setUpElsewhere, fix review 2). Implementation review finding 2: a record with one unknown state used to load as empty, and the next write kept only the new entry.",
         "writesAreSerialised" : "Every read-change-write of the record is one step under one lock, so two runs finishing together cannot lose an entry. The lock is within ONE running copy of Plantoir: a second copy running at once (CLAUDE.md Trap 2) is not covered.",
-        "atLaunch" : "A record still installing (a quit, a crash or a power cut cut the set-up short) is settled at the next launch: compared with its snapshot; complete and the maker's, it is completed; otherwise what it added is taken away and it is forgotten."
+        "atLaunch" : "A record still installing (a quit, a crash or a power cut cut the set-up short) is settled at the next launch: compared with its snapshot; complete and the maker's, it is completed; otherwise what it added is taken away and it is forgotten.",
+        "onWindows" : {
+          "where" : "set-up\\record.json in Plantoir's own folder ({localAppData}\\Plantoir, or --state-dir's)",
+          "carries" : "As above, except that Windows has no start-up files: what a set-up adds there is a folder on the account's own search path (HKCU\\Environment, Path). The record holds pathEntries, those of the agent's onWindows.pathEntries that were not there before, in place of profileChanges and changedInPlace. Remove takes out that one part and leaves every other as it is written, and leaves it when another entry records it too. The trail counts it as a start-up block."
+        }
       },
       "agents" : [
         {
@@ -5576,7 +5606,10 @@
           "signedInCheck" : null,
           "plansPage" : "https://docs.github.com/en/copilot/get-started/plans",
           "educationHelpAnchor" : "github-education",
-          "measured" : "2026-11-13: gh.io/copilot-install answers 301 to raw.githubusercontent.com/github/copilot-cli/refs/heads/main/install.sh (198 lines, sha256 00efcc2e…); its archive (copilot-darwin-arm64.tar.gz, 138 MB) holds the one file copilot, extracted straight into ~/.local/bin; the release download redirects to release-assets.githubusercontent.com. With no terminal its profile question is skipped, so it writes no start-up file. GitHub documents no signed-in question, so readySignInFinished rests on the sign-in's exit code."
+          "measured" : "2026-11-13: gh.io/copilot-install answers 301 to raw.githubusercontent.com/github/copilot-cli/refs/heads/main/install.sh (198 lines, sha256 00efcc2e…); its archive (copilot-darwin-arm64.tar.gz, 138 MB) holds the one file copilot, extracted straight into ~/.local/bin; the release download redirects to release-assets.githubusercontent.com. With no terminal its profile question is skipped, so it writes no start-up file. GitHub documents no signed-in question, so readySignInFinished rests on the sign-in's exit code.",
+          "onWindows" : {
+            "notSettled" : "Plantoir does not set up GitHub Copilot on a PC until the owner rules how (#903); the door still opens one that is there. Read 2026-12-25: GitHub lists WinGet (winget install GitHub.Copilot), whose package requires PowerShell 7.0.0 or later as a second package (its manifest, 1.0.129), and publishes copilot.exe itself in a zip beside it; it has no set-up file for Windows. GitHub's own pages disagree about what it needs: its install page says Copilot CLI can also use Windows PowerShell 5.1, which every PC has, and its README says PowerShell v6 or higher. Not tried on a PC. copilot.exe 1.0.129 (x64) is signed by GitHub, Inc."
+          }
         },
         {
           "key" : "claude",
@@ -5622,7 +5655,39 @@
           },
           "plansPage" : "https://code.claude.com/docs/en/setup",
           "educationHelpAnchor" : null,
-          "measured" : "2026-11-13: claude.ai/install.sh answers 302 to downloads.claude.ai/claude-code-releases/bootstrap.sh (260 lines, sha256 3a68d340…), which downloads the program into ~/.claude/downloads, checks its SHA-256 against a manifest from the same host and runs it with install; the program on this Mac is a link ~/.local/bin/claude to ~/.local/share/claude/versions/<v>, Identifier com.anthropic.claude-code, team Q6L2SF6YDW. The removes are Anthropic's documented removal. The setup page says Claude Code needs a Pro, Max, Ultra, Team, Enterprise or Console account and the free plan does not include it (read 2026-11-13; Help carries that fact with its date, the sheet only links the page)."
+          "measured" : "2026-11-13: claude.ai/install.sh answers 302 to downloads.claude.ai/claude-code-releases/bootstrap.sh (260 lines, sha256 3a68d340…), which downloads the program into ~/.claude/downloads, checks its SHA-256 against a manifest from the same host and runs it with install; the program on this Mac is a link ~/.local/bin/claude to ~/.local/share/claude/versions/<v>, Identifier com.anthropic.claude-code, team Q6L2SF6YDW. The removes are Anthropic's documented removal. The setup page says Claude Code needs a Pro, Max, Ultra, Team, Enterprise or Console account and the free plan does not include it (read 2026-11-13; Help carries that fact with its date, the sheet only links the page).",
+          "onWindows" : {
+            "installerURL" : "https://claude.ai/install.ps1",
+            "interpreter" : "Windows PowerShell",
+            "allowedAddresses" : [
+              "https://claude.ai/install.ps1",
+              "https://downloads.claude.ai/claude-code-releases/"
+            ],
+            "reachabilityHosts" : [
+              "downloads.claude.ai"
+            ],
+            "extraEnvironment" : {},
+            "programs" : [
+              {
+                "path" : ".local/bin/claude.exe",
+                "signedOrganisation" : "Anthropic, PBC",
+                "required" : true
+              }
+            ],
+            "removes" : [
+              ".local/bin/claude.exe",
+              ".local/share/claude",
+              ".claude/downloads"
+            ],
+            "keeps" : [
+              ".claude.json",
+              "everything else in .claude"
+            ],
+            "pathEntries" : [
+              ".local/bin"
+            ],
+            "measured" : "2026-12-25: claude.ai/install.ps1 redirects to downloads.claude.ai/claude-code-releases/bootstrap.ps1 (3,189 bytes, sha256 cd17c6b5…), which downloads claude.exe into .claude/downloads, checks its SHA-256 against a manifest from the same host and runs it with install. claude.exe 2.1.358 (x64 and arm64) is signed by Anthropic, PBC (issuer DigiCert), as Anthropic's setup page says; the removes are that page's Windows removal, and .claude/downloads, where a stopped run would leave a part of the download. Read and measured on a Mac; no set-up was run."
+          }
         },
         {
           "key" : "codex",
@@ -5676,7 +5741,46 @@
           },
           "plansPage" : "https://learn.chatgpt.com/docs/pricing",
           "educationHelpAnchor" : null,
-          "measured" : "2026-11-13: chatgpt.com/codex/install.sh answers 302 to releases.openai.com/codex/install.sh (1500 lines, sha256 5a8eea5c…). It keeps the package in ~/.codex/packages/standalone and links ~/.local/bin/codex (and codex-code-mode-host on a Mac) into it, and appends a '# >>> Codex installer >>>' block to the start-up file SHELL picks (zsh .zprofile, bash .bash_profile, anything else .profile) unless the block is there already: ruling 4 accepts the line and Remove takes it away from the record. CODEX_NON_INTERACTIVE=1 skips its two questions ('Start Codex now?', 'Uninstall the existing … Codex now?'). codex-code-mode-host is signed Identifier codex-code-mode-host, team 2DC432GLL2 (the Homebrew cask's 0.162.0, same package format). It falls back to GitHub when releases.openai.com fails, so only releases.openai.com is asked first."
+          "measured" : "2026-11-13: chatgpt.com/codex/install.sh answers 302 to releases.openai.com/codex/install.sh (1500 lines, sha256 5a8eea5c…). It keeps the package in ~/.codex/packages/standalone and links ~/.local/bin/codex (and codex-code-mode-host on a Mac) into it, and appends a '# >>> Codex installer >>>' block to the start-up file SHELL picks (zsh .zprofile, bash .bash_profile, anything else .profile) unless the block is there already: ruling 4 accepts the line and Remove takes it away from the record. CODEX_NON_INTERACTIVE=1 skips its two questions ('Start Codex now?', 'Uninstall the existing … Codex now?'). codex-code-mode-host is signed Identifier codex-code-mode-host, team 2DC432GLL2 (the Homebrew cask's 0.162.0, same package format). It falls back to GitHub when releases.openai.com fails, so only releases.openai.com is asked first.",
+          "onWindows" : {
+            "installerURL" : "https://chatgpt.com/codex/install.ps1",
+            "interpreter" : "Windows PowerShell",
+            "allowedAddresses" : [
+              "https://chatgpt.com/codex/install.ps1",
+              "https://releases.openai.com/codex/"
+            ],
+            "reachabilityHosts" : [
+              "releases.openai.com"
+            ],
+            "extraEnvironment" : {
+              "CODEX_NON_INTERACTIVE" : "1"
+            },
+            "programs" : [
+              {
+                "path" : "AppData/Local/Programs/OpenAI/Codex/bin/codex.exe",
+                "signedOrganisation" : "OpenAI OpCo, LLC",
+                "required" : true
+              },
+              {
+                "path" : "AppData/Local/Programs/OpenAI/Codex/bin/codex-code-mode-host.exe",
+                "signedOrganisation" : "OpenAI OpCo, LLC",
+                "required" : false
+              }
+            ],
+            "removes" : [
+              "AppData/Local/Programs/OpenAI/Codex/bin",
+              ".codex/packages/standalone"
+            ],
+            "keeps" : [
+              ".codex/auth.json",
+              ".codex/config.toml",
+              "everything else in .codex"
+            ],
+            "pathEntries" : [
+              "AppData/Local/Programs/OpenAI/Codex/bin"
+            ],
+            "measured" : "2026-12-25: chatgpt.com/codex/install.ps1 redirects to releases.openai.com/codex/install.ps1 (71,048 bytes, sha256 1a0fedbf…). It keeps the package in .codex/packages/standalone, makes AppData/Local/Programs/OpenAI/Codex/bin a junction into it, and puts that folder first on the account's search path unless it is there. codex.exe and codex-code-mode-host.exe 0.180.0 (x64 and arm64) are signed by OpenAI OpCo, LLC (issuer Microsoft ID Verified). Read and measured on a Mac; no set-up was run."
+          }
         }
       ],
       "menuItem" : "Set Up an Assistant…",

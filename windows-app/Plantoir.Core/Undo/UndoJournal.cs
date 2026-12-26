@@ -121,6 +121,9 @@ internal sealed class UndoJournal
     /// </summary>
     internal string? ReachedRoot(UndoStep step)
     {
+        // The folder just opened, or being changed, carries the id its changes are kept under (#1070).
+        if (LookedForAt is { } opened)
+            return step.WorkingFolder is { } itsFolder ? UndoReach.Root(itsFolder, [opened], Clock) : null;
         if (step.WorkingFolder is not { } folder || !CanReach(step)) return null;
         if (UndoReach.Root(folder, Clock) is { } reached) return reached;
         return TrustsItsOwnCanReach ? folder.PathAtTheTime : null;
@@ -128,6 +131,21 @@ internal sealed class UndoJournal
 
     /// <summary>A test's seam: true for a journal built with its own <see cref="CanReach"/>; false for this process's list (<see cref="UndoForThisProcess"/>).</summary>
     internal bool TrustsItsOwnCanReach { get; init; } = true;
+
+    /// <summary>
+    /// #1070: the list of ONE whole-course change outside Undo. Its folder and
+    /// its lock are made once (<see cref="OutsideUndoLists.NewList"/>) and
+    /// never again: a hold on one that has gone is refused,
+    /// <see cref="UndoJournalFailure.ListIsGone"/>, before its lock is opened
+    /// or once a lock waited for is granted.
+    /// </summary>
+    internal bool IsMadeOnce { get; init; }
+
+    /// <summary>#1070: where a change's working folder is looked for, after its own path, in place of Open Recent; null for every other list.</summary>
+    internal string? LookedForAt { get; init; }
+
+    /// <summary>A test's seam: called once a hold's request for the lock is queued behind another's.</summary>
+    internal Action? WhenTheLockIsWaitedFor { get; set; }
 
     /// <summary>
     /// #1071 eve batch 7: whether a kept folder's <c>&lt;pid&gt;</c> may be a
@@ -176,14 +194,17 @@ internal sealed class UndoJournal
     /// </summary>
     internal T WithLock<T>(Func<UndoJournalWriter, T> body, TimeSpan? wait = null)
     {
-        try { Directory.CreateDirectory(Folder); }
+        try { if (!IsMadeOnce) Directory.CreateDirectory(Folder); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw new UndoJournalException(UndoJournalFailure.CouldNotOpenTheLock, "The list's folder could not be made.", error);
         }
-        UndoLock held = UndoLock.Take(LockPath, wait ?? LiveWait, Memory);
+        UndoLock held = UndoLock.Take(LockPath, wait ?? LiveWait, Memory, WhenTheLockIsWaitedFor, makingIt: !IsMadeOnce);
         try
         {
+            // Taken away by the holder waited for: the lock granted is a deleted file's.
+            if (IsMadeOnce && !File.Exists(LockPath))
+                throw new UndoJournalException(UndoJournalFailure.ListIsGone, "The list has been taken away.");
             CutTornLastLine();
             UndoReading reading = Read();
             if (!reading.IsFresh)

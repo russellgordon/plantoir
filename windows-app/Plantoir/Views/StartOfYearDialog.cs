@@ -403,6 +403,7 @@ public static class StartOfYearDialog
     /// </summary>
     private static void ShowThatTheFrontPageIsBehind(ContentDialog dialog, FrontPageStillShows behind)
     {
+        behind.NoteThatItIsSaid();
         dialog.Title = behind.Title;
         dialog.Content = FactsQuestionDialog.Body(behind.AsQuestion, "startOfYearFrontPage", reportsAProblem: true);
         dialog.PrimaryButtonText = FrontPageStillShows.TryAgainButton;

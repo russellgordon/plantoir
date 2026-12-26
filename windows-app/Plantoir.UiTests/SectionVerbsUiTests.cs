@@ -635,6 +635,38 @@ public class SectionVerbsUiTests
         Assert.DoesNotContain("2025-09-10", File.ReadAllText(page));
     }
 
+    /// <summary>
+    /// #723, ruling 244.2: the last step has Cloudflare's row under its others
+    /// for a new address, and not for the same one. The count is a file of this
+    /// run's own folder; Cloudflare is not asked. MUST FAIL with the row never
+    /// added, or added whichever address was chosen.
+    /// </summary>
+    [UiFact]
+    public void RollOverSaysWhenCloudflareMayBeFull()
+    {
+        using var app = ACourseWithTwoClasses(config => config["deploy_target"] = "cloudflare_pages");
+        string sites = Path.Combine(app.WorkspacePath, "courses", Code, ".cloudflare_sites");
+        Directory.CreateDirectory(sites);
+        File.WriteAllText(Path.Combine(sites, "section1.json"), """{"name": "uiverb-s1-last-year"}""");
+        File.WriteAllText(Path.Combine(app.StateDirectory, Plantoir.Core.Assist.RollOverCloudflareRow.AnswerOfATestRun),
+                          """{"success": true, "result": [], "result_info": {"total_count": 96}}""");
+        var expected = Plantoir.Core.Assist.RollOverLastStep.CloudflareRow(96, startsANewWebsite: true, deploysToCloudflare: true)!;
+
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        var row = WaitFor(app, "sectionVerbPlanCloudflare", "Cloudflare's row");
+        Assert.Equal($"{expected.Label}: {expected.Value}", row.Name);
+        Assert.True(row.BoundingRectangle.Top >= WaitFor(app, "sectionVerbPlanChange0", "the website's row").BoundingRectangle.Bottom, "Cloudflare's row is not under the others");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-cloudflare-row.png");
+        Press(app, "SecondaryButton", "Roll Over… (Back)");
+        WaitFor(app, "sectionVerbRollOverWebsite-same", "the same address").AsRadioButton().IsChecked = true;
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlanChange0", "the website's row");
+        Assert.Null(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbPlanCloudflare")));
+        MenuBar.CloseDialog(app);
+    }
+
     // ---- A front page that could not follow (#1175) -----------------------------------
 
     private static string FrontPage(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "section1", "index.md");

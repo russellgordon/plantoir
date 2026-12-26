@@ -12,9 +12,11 @@ using Windows.Graphics;
 
 namespace Plantoir.Views;
 
-/// <summary>The sections of File ▸ Settings…, in the mac's order (Assistant · Preview · Obsidian · Deploying).</summary>
+/// <summary>The sections of File ▸ Settings…, in the mac's order.</summary>
 public enum SettingsSection
 {
+    /// <summary>Whether tips show (#851).</summary>
+    General,
     Assistant,
     /// <summary>Where Preview opens (#514).</summary>
     Preview,
@@ -22,11 +24,13 @@ public enum SettingsSection
     Obsidian,
     Deploying,
     Backups,
+    /// <summary>Setting up Claude Code or Codex (#903).</summary>
+    OtherAssistants,
 }
 
 /// <summary>
 /// File ▸ Settings… (#491; Russell's ruling of 2026-10-15): ONE Settings
-/// window with a section per subject — Assistant, Preview (#514), Obsidian
+/// window with a section per subject — General (#851), Assistant, Preview (#514), Obsidian
 /// (#581) and Deploying — matching the mac's Plantoir ▸ Settings.
 /// </summary>
 /// <remarks>
@@ -53,11 +57,13 @@ public sealed class SettingsWindow : Window
     private static SettingsWindow? _open;
 
     private readonly NavigationView _navigation;
+    private readonly NavigationViewItem _generalItem;
     private readonly NavigationViewItem _assistantItem;
     private readonly NavigationViewItem _previewItem;
     private readonly NavigationViewItem _obsidianItem;
     private readonly NavigationViewItem _deployingItem;
     private readonly NavigationViewItem _backupsItem;
+    private readonly NavigationViewItem _otherAssistantsItem;
 
     /// <summary>
     /// The space round every section's content. Leading: where NavigationView
@@ -66,11 +72,13 @@ public sealed class SettingsWindow : Window
     /// </summary>
     internal static readonly Thickness PanePadding = new(56, 0, 20, 0);
 
+    private readonly GeneralSettingsPane _general;
     private readonly AssistantSettingsPane _assistant;
     private readonly PreviewSettingsPane _preview;
     private readonly ObsidianSettingsPane _obsidian;
     private readonly DeployingSettingsPane _deploying;
     private readonly BackupsSettingsPane _backups;
+    private readonly OtherAssistantsSettingsPane _otherAssistants;
     private SettingsSection _shown;
     private bool _shownOnce;
 
@@ -78,28 +86,31 @@ public sealed class SettingsWindow : Window
     /// Opens Settings on <paramref name="section"/>, or brings the open window
     /// forward and shows that section.
     /// </summary>
-    public static void Show(SettingsSection section)
+    /// <param name="fromReviseWith">Revise With ▸ Set Up an Assistant… asked, for the trail.</param>
+    public static void Show(SettingsSection section, bool fromReviseWith = false)
     {
         if (_open is { } open)
         {
-            open.Select(section);
+            open.Select(section, fromReviseWith);
             open.Activate();
             return;
         }
         var window = new SettingsWindow();
         _open = window;
-        window.Select(section);
+        window.Select(section, fromReviseWith);
         window.Activate();
     }
 
-    /// <summary>The section File ▸ Settings… opens on: the one last chosen, or Assistant.</summary>
+    /// <summary>The section File ▸ Settings… opens on: the one last chosen, or the first in the list.</summary>
     public static SettingsSection LastChosen() => App.Settings.LastSettingsSection switch
     {
         "deploying" => SettingsSection.Deploying,
         "backups" => SettingsSection.Backups,
         "preview" => SettingsSection.Preview,
         "obsidian" => SettingsSection.Obsidian,
-        _ => SettingsSection.Assistant,
+        "otherAssistants" => SettingsSection.OtherAssistants,
+        "assistant" => SettingsSection.Assistant,
+        _ => SettingsSection.General,
     };
 
     /// <summary>
@@ -131,12 +142,21 @@ public sealed class SettingsWindow : Window
         Title = "Settings";
         try { SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop(); } catch { }
 
+        _general = new GeneralSettingsPane(App.Settings, App.Tips);
         _assistant = new AssistantSettingsPane(App.Settings);
         _preview = new PreviewSettingsPane(App.Settings);
         _obsidian = new ObsidianSettingsPane(App.Settings);
         _deploying = new DeployingSettingsPane(App.Settings);
         _backups = new BackupsSettingsPane(App.Settings);
+        _otherAssistants = new OtherAssistantsSettingsPane(App.AssistantSetUps);
 
+        _generalItem = new NavigationViewItem
+        {
+            Content = Plantoir.Core.Models.TipsWording.PaneTitle,
+            Icon = new FontIcon { Glyph = Glyphs.Settings },
+            Tag = SettingsSection.General,
+        };
+        AutomationProperties.SetAutomationId(_generalItem, "settingsGeneral");
         _assistantItem = new NavigationViewItem
         {
             Content = "Assistant",
@@ -172,6 +192,13 @@ public sealed class SettingsWindow : Window
             Tag = SettingsSection.Backups,
         };
         AutomationProperties.SetAutomationId(_backupsItem, "settingsBackups");
+        _otherAssistantsItem = new NavigationViewItem
+        {
+            Content = Plantoir.Core.Models.SetUp.AssistantSetUpWording.PaneTitle,
+            Icon = new FontIcon { Glyph = Glyphs.People },
+            Tag = SettingsSection.OtherAssistants,
+        };
+        AutomationProperties.SetAutomationId(_otherAssistantsItem, "settingsOtherAssistants");
 
         _navigation = new NavigationView
         {
@@ -182,11 +209,13 @@ public sealed class SettingsWindow : Window
             OpenPaneLength = 200,
             IsTitleBarAutoPaddingEnabled = false,
         };
+        _navigation.MenuItems.Add(_generalItem);
         _navigation.MenuItems.Add(_assistantItem);
         _navigation.MenuItems.Add(_previewItem);
         _navigation.MenuItems.Add(_obsidianItem);
         _navigation.MenuItems.Add(_deployingItem);
         _navigation.MenuItems.Add(_backupsItem);
+        _navigation.MenuItems.Add(_otherAssistantsItem);
         _navigation.SelectionChanged += (_, args) =>
         {
             if (args.SelectedItem is NavigationViewItem { Tag: SettingsSection section }) ShowSection(section);
@@ -235,26 +264,36 @@ public sealed class SettingsWindow : Window
         Closed += (_, _) =>
         {
             _ = _deploying.NoteTheChange();
+            _general.Detach();
             _assistant.DetachFromStores();
             _backups.Detach();
+            _otherAssistants.Detach();
             if (ReferenceEquals(_open, this)) _open = null;
         };
     }
 
-    private void Select(SettingsSection section)
+    private bool _askedFromReviseWith;
+
+    private void Select(SettingsSection section, bool fromReviseWith)
     {
+        bool isShownAlready = _shownOnce && _shown == section;
+        _askedFromReviseWith = fromReviseWith;
         var item = section switch
         {
             SettingsSection.Deploying => _deployingItem,
             SettingsSection.Backups => _backupsItem,
             SettingsSection.Preview => _previewItem,
             SettingsSection.Obsidian => _obsidianItem,
-            _ => _assistantItem,
+            SettingsSection.OtherAssistants => _otherAssistantsItem,
+            SettingsSection.Assistant => _assistantItem,
+            _ => _generalItem,
         };
         if (!ReferenceEquals(_navigation.SelectedItem, item)) _navigation.SelectedItem = item;
         // Directly as well: SelectionChanged is not promised before the view
         // has loaded, and showing the same section twice changes nothing.
         ShowSection(section);
+        _askedFromReviseWith = false;
+        if (isShownAlready && fromReviseWith) _otherAssistants.CameOnShow(fromReviseWith);
     }
 
     private void ShowSection(SettingsSection section)
@@ -270,15 +309,20 @@ public sealed class SettingsWindow : Window
             SettingsSection.Backups => (Plantoir.Core.Models.BackupSpaceWording.PaneTitle, _backups.Root),
             SettingsSection.Preview => (Plantoir.Core.Models.PreviewStartPage.PaneTitle, _preview.Root),
             SettingsSection.Obsidian => (Plantoir.Core.Models.ObsidianFigureAddOnsWording.PaneTitle, _obsidian.Root),
-            _ => ("Assistant", _assistant.Root),
+            SettingsSection.OtherAssistants => (Plantoir.Core.Models.SetUp.AssistantSetUpWording.PaneTitle, _otherAssistants.Root),
+            SettingsSection.Assistant => ("Assistant", _assistant.Root),
+            _ => (Plantoir.Core.Models.TipsWording.PaneTitle, _general.Root),
         };
+        if (section == SettingsSection.OtherAssistants) _otherAssistants.CameOnShow(_askedFromReviseWith);
         string remembered = section switch
         {
             SettingsSection.Deploying => "deploying",
             SettingsSection.Backups => "backups",
             SettingsSection.Preview => "preview",
             SettingsSection.Obsidian => "obsidian",
-            _ => "assistant",
+            SettingsSection.OtherAssistants => "otherAssistants",
+            SettingsSection.Assistant => "assistant",
+            _ => "general",
         };
         if (App.Settings.LastSettingsSection != remembered)
         {

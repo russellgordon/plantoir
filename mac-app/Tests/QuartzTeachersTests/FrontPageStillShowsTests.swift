@@ -1005,13 +1005,18 @@ final class FrontPageStillShowsTests: XCTestCase {
         return made
     }
 
-    private func getReady(_ made: AssistFixture.Made, verbs: SectionVerbs? = nil) async -> StartOfYearSheetModel {
+    private func getReady(
+        _ made: AssistFixture.Made, verbs: SectionVerbs? = nil, windowHasClosed: Bool = false
+    ) async -> StartOfYearSheetModel {
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
             windowsVerbs: { return verbs },
             scheduledDeploy: { (_: Course, _: Int, _: URL) in return nil }
         )
         model.load()
+        if windowHasClosed {
+            model.theSheetWentAway()
+        }
         await model.goAhead()
         return model
     }
@@ -1347,6 +1352,92 @@ final class FrontPageStillShowsTests: XCTestCase {
             lines.append(line)
         }
         return lines
+    }
+
+    /// The trail's lines that the front page still shows another class.
+    static func linesOfAFrontPageStillShowing() -> [String] {
+        var lines: [String] = []
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        for line in trail.components(separatedBy: "\n") where line.contains("front page still shows “") {
+            lines.append(line)
+        }
+        return lines
+    }
+
+    /// The line `activityTrail.mustRecord` has for the message (ruling 222.3's
+    /// own sentence): once from the menu's sheet, once more for its Try Again
+    /// refused, and once from either assistant. MUST FAIL with no line.
+    func testTheMessageIsOnTheTrailEachTimeItIsSaid() async throws {
+        let events: [[String: Any]] = try XCTUnwrap(
+            try SharedRulesContractTests.section("activityTrail")["mustRecord"] as? [[String: Any]]
+        )
+        var line: String = ""
+        for each in events
+        where each["event"] as? String == ActivityTrail.Event.frontPageStillShowsAnotherClass.rawValue {
+            line = try XCTUnwrap(each["line"] as? String)
+        }
+        let expected: String = line
+            .replacingOccurrences(of: "{course}/{section}", with: "ICS3U/1")
+            .replacingOccurrences(of: "{shown}", with: "Unit 3, Day 1")
+        XCTAssertFalse(expected.isEmpty, "not in the contract")
+        for surface in [AssistToolRunner.Surface.menu, .local, .mcp] {
+            let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: surface)
+            let before: Int = FrontPageStillShowsTests.linesOfAFrontPageStillShowing().count
+            try lock(frontPage(of: made.course))
+            let outcome: AssistToolOutcome = await AssistFixture.run(
+                "publish_pages", with: ["pages": ["Unit 3, Day 3"]], on: made.runner
+            )
+            if surface == .menu {
+                XCTAssertEqual(FrontPageStillShowsTests.linesOfAFrontPageStillShowing().count, before, "before it is said")
+                let model: SectionVerbSheetModel = SectionVerbSheetModel(
+                    kind: .publishPages, course: made.course, sectionNumber: 1, title: "", item: .publishPages
+                )
+                model.show(finished: outcome)
+                XCTAssertEqual(FrontPageStillShowsTests.linesOfAFrontPageStillShowing().count, before + 1, "the sheet")
+                let behind: FrontPageStillShows = try XCTUnwrap(model.stoppedChange?.frontPage)
+                await model.tryTheFrontPageAgain(behind) {
+                    return await made.runner.tryTheFrontPageAgain(behind)
+                }
+                XCTAssertNotNil(model.stoppedChange?.frontPage, "Try Again was not refused")
+            }
+            let lines: [String] = FrontPageStillShowsTests.linesOfAFrontPageStillShowing()
+            XCTAssertEqual(lines.count, before + (surface == .menu ? 2 : 1), "\(surface): \(lines)")
+            XCTAssertTrue(lines.last?.hasSuffix(expected) == true, "\(surface): \(lines)")
+        }
+    }
+
+    /// The window closed while the change, or Try Again, was at work: no
+    /// message comes up, so there is no line. MUST FAIL with the line written
+    /// all the same.
+    func testNoLineWhenTheWindowHasClosed() async throws {
+        let made: AssistFixture.Made = try aUnitWithDayThreeHidden(surface: .menu)
+        try lock(frontPage(of: made.course))
+        let outcome: AssistToolOutcome = await AssistFixture.run(
+            "publish_pages", with: ["pages": ["Unit 3, Day 3"]], on: made.runner
+        )
+        let behind: FrontPageStillShows = try XCTUnwrap(outcome.frontPageStillShows)
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .publishPages, course: made.course, sectionNumber: 1, title: "", item: .publishPages
+        )
+        model.theSheetWentAway()
+        model.show(finished: outcome)
+        await model.tryTheFrontPageAgain(behind) {
+            return await made.runner.tryTheFrontPageAgain(behind)
+        }
+        XCTAssertEqual(FrontPageStillShowsTests.linesOfAFrontPageStillShowing(), [])
+    }
+
+    /// Get Ready's sheet has the line too, and none with its window closed.
+    func testGetReadysMessageIsOnTheTrailUnlessItsWindowHasClosed() async throws {
+        for hasClosed in [false, true] {
+            let made: AssistFixture.Made = try aYearToGetReady(surface: .menu)
+            try lock(frontPage(of: made.course))
+            let before: Int = FrontPageStillShowsTests.linesOfAFrontPageStillShowing().count
+            let model: StartOfYearSheetModel = await getReady(made, windowHasClosed: hasClosed)
+            XCTAssertNotNil(model.stoppedChange?.frontPage)
+            let lines: [String] = FrontPageStillShowsTests.linesOfAFrontPageStillShowing()
+            XCTAssertEqual(lines.count - before, hasClosed ? 0 : 1, "closed: \(hasClosed): \(lines)")
+        }
     }
 
     /// Every case of `afterDone`: refused, left, then the next preview, deploy

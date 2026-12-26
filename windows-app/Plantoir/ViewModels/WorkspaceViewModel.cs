@@ -350,7 +350,14 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         // folder a window opens (#949 W5, Round 27 number 4; the mac's
         // pointAtFolder): the picker, Open Recent, a restored window and a new
         // window all come here.
-        if (State == WorkspaceState.Ready) Plantoir.Core.Undo.UndoFolderOpening.Start(path);
+        // First, a whole-course change a killed Plantoir left part way here is
+        // settled (#1070): when one was, the folder is read again, since the
+        // reading above may have met it half changed.
+        if (State == WorkspaceState.Ready)
+        {
+            var window = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            Plantoir.Core.Undo.UndoFolderOpening.Start(path, () => window?.TryEnqueue(() => UndoResultShown.ShowTheResult(path, null, null, null, [this])));
+        }
         // Only when a folder was actually left, so a window adopting its
         // FIRST folder still notifies exactly what it always did — that one
         // runs mid-construction, before the window has finished building

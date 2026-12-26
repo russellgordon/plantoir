@@ -11,6 +11,16 @@ internal sealed record UndoStepMaker(string MadeBy, string ActionKey)
 {
     /// <summary>The same maker, for another action.</summary>
     internal UndoStepMaker Making(string actionKey) => this with { ActionKey = actionKey };
+
+    /// <summary>
+    /// A whole-course change made outside Undo (#1070, ruling 231): whole or
+    /// absent through the same door, on a list of its own that is never on
+    /// Edit ▸ Undo or Redo (<see cref="ChangeOutsideUndo"/>).
+    /// </summary>
+    internal bool IsOutsideUndo { get; init; }
+
+    /// <summary>The maker of such a change.</summary>
+    internal static UndoStepMaker OutsideUndo(string actionKey) => new("sheet", actionKey) { IsOutsideUndo = true };
 }
 
 /// <summary>
@@ -191,6 +201,9 @@ internal sealed class UndoActionStep
 
     /// <summary>An outside assistant's change (the mac's M7): made through a list of its own, removed once made, so no step is appended.</summary>
     private readonly UndoForThisProcess? _listOfItsOwn;
+
+    /// <summary>The list of a whole-course change outside Undo (#1070), made as its step is.</summary>
+    private UndoForThisProcess? _outsideUndoList;
     private readonly Action<UndoTrailLine>? _trail;
     private readonly IUndoMaintainers _maintainers;
 
@@ -277,7 +290,7 @@ internal sealed class UndoActionStep
             _listOfItsOwn = _lists.OfItsOwn();
             _door = new UndoDoor(_listOfItsOwn.Journal, _maintainers, seams: door?.Seams, trail: _trail);
         }
-        else
+        else if (!maker.IsOutsideUndo)
         {
             _door = door ?? undo?.Door();
         }
@@ -294,6 +307,14 @@ internal sealed class UndoActionStep
         if (_door is not null) return _door;
         try
         {
+            if (_maker.IsOutsideUndo)
+            {
+                if (_root is null) return null;
+                OutsideUndoLists outside = _lists.OutsideUndo;
+                _outsideUndoList = outside.NewList(_root);
+                _door = new UndoDoor(_outsideUndoList.Journal, _maintainers, seams: outside.Seams, process: outside.ActingProcess, trail: _trail);
+                return _door;
+            }
             _door = _lists.ForWorkingFolder(_root).Door();
             return _door;
         }
@@ -447,6 +468,17 @@ internal sealed class UndoActionStep
     /// that read refuses the step instead of being written over.
     /// </summary>
     internal void WriteNewFile(string fullPath, byte[] bytes) => PlanFrom(fullPath, null, bytes);
+
+    /// <summary>
+    /// Plans a file Plantoir keeps beside the pages, from the bytes the
+    /// caller read (null: none was there). It is in the step; today's
+    /// in-memory undo, which is of pages, is not told of it.
+    /// </summary>
+    internal void WriteBesideThePages(string fullPath, byte[] bytes, byte[]? plannedFrom)
+    {
+        PlanFrom(fullPath, plannedFrom, bytes);
+        _notForToday.Add(Path.GetFullPath(fullPath));
+    }
 
     /// <summary>
     /// Plans a JSON file's change as one <c>editJSON</c> per member (#899 W8-11;
@@ -983,7 +1015,7 @@ internal sealed class UndoActionStep
     /// </summary>
     internal void SetAsideWhatIsRightAlready()
     {
-        if (_listOfItsOwn is not null || _root is null || _foundRight.Count == 0) return;
+        if (_listOfItsOwn is not null || _maker.IsOutsideUndo || _root is null || _foundRight.Count == 0) return;
         UndoJournal? journal;
         // Looked for without making anything: a folder with no list has nothing part way.
         try { journal = _door?.Journal ?? _lists.ExistingJournalFor(_root); }
@@ -999,6 +1031,8 @@ internal sealed class UndoActionStep
         }
         finally
         {
+            // Judged by the list itself, never by the exception: whatever is still in flight on it keeps its way back.
+            if (_outsideUndoList is { } change) _lists.OutsideUndo.TheChangeHasEnded(change);
             if (_listOfItsOwn is not null)
             {
                 try { Directory.Delete(_listOfItsOwn.Folder, recursive: true); }
@@ -1393,7 +1427,7 @@ internal sealed class UndoActionStep
                 versions.Where(version => string.Equals(version.Page, raced.Path, StringComparison.OrdinalIgnoreCase)).Select(version => version.KeptFile).ToList());
             return null;
         }
-        if (left is { IsOnAListOfItsOwn: true, MayBePutBackSilently: true } && left.Settle(UndoSettleWish.EverythingBack, silently: true) is { })
+        if (left is { MayBePutBackSilently: true } && (left.IsOnAListOfItsOwn || _outsideUndoList is not null) && left.Settle(UndoSettleWish.EverythingBack, silently: true) is { })
             return new UndoStepRefusedException(refusal, Reason(refusal));
         return UndoStepLeftPartWayException.Naming(refusal, kept, Reason(refusal), left);
     }
@@ -1456,6 +1490,7 @@ internal sealed class UndoActionStep
             VersionsSeen = versions,
             PlantoirsOwn = own,
             GivenDoor = _door,
+            OnceSettled = _outsideUndoList is { } change ? () => _lists.OutsideUndo.RemoveIfItHasEnded(change) : null,
         };
         return left with { StandingAtTheStop = left.StandingNow() };
     }

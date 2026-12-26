@@ -172,13 +172,17 @@ public static class RollOverAddressWord
         "{\n  \"name\": \"" + name + "\",\n  \"word\": \"" + word + "\"\n}\n";
 
     /// <summary>The name and the word in a record; null when it cannot be read or names no website.</summary>
-    internal static Kept? RecordAt(string path)
+    internal static Kept? RecordAt(string path) =>
+        ObjectAt(path) is { } record && TextIn(record, "name") is { Length: > 0 } name
+            ? new Kept(name, TextIn(record, "word") ?? "")
+            : null;
+
+    /// <summary>A record as it is written; null when it is not there or cannot be read.</summary>
+    internal static JsonObject? ObjectAt(string path)
     {
         try
         {
-            if (!File.Exists(path)) return null;
-            if (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject record || TextIn(record, "name") is not { Length: > 0 } name) return null;
-            return new Kept(name, TextIn(record, "word") ?? "");
+            return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
@@ -186,6 +190,6 @@ public static class RollOverAddressWord
         }
     }
 
-    private static string? TextIn(JsonObject record, string key) =>
+    internal static string? TextIn(JsonObject record, string key) =>
         record[key] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 }

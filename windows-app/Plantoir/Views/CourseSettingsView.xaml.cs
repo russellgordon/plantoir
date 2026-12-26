@@ -66,6 +66,7 @@ public sealed partial class CourseSettingsView : UserControl
         }
         ShowTheChosenSection();
         TakeOverThePlanningTab(earlier);
+        _window.TheTipsPlaceIsNow(earlier.PlanningTabItem, PlanningTabItem);
     }
 
     /// <param name="section">The section to open on, when the custom domain banner sent the teacher here (ruling 209.4).</param>
@@ -92,6 +93,8 @@ public sealed partial class CourseSettingsView : UserControl
             everythingIsWritten: NothingToTryAgain,
             putRight: PutRight);
         _headings = new SuccessCriteriaHeadingsList(() => Config, _autosave);
+        _connections = new CurriculumConnectionsChoice(course, _autosave.WhenEverythingIsWritten);
+        _connections.Changed += ShowTheConnections;
         PreviewAgainButton.Content = SavedSettings.PreviewButton;
         TryAgainButton.Content = RestoreWholeCourseWording.TryAgainButton;
         BuildForm();
@@ -236,6 +239,7 @@ public sealed partial class CourseSettingsView : UserControl
             CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
             CourseActivity.PreviewChanged -= OnPreviewChanged;
         }
+        FollowWhatTheConnectionsWaitFor(listen);
     }
 
     private void OnPreviewChanged() => DispatcherQueue?.TryEnqueue(SayNothingOfAPreviewThatHasGone);
@@ -466,7 +470,12 @@ public sealed partial class CourseSettingsView : UserControl
 
     private void WindowActivated(object sender, WindowActivatedEventArgs args)
     {
-        if (args.WindowActivationState != WindowActivationState.Deactivated) return;
+        if (args.WindowActivationState != WindowActivationState.Deactivated)
+        {
+            // An expectation's page may have been written in Obsidian meanwhile.
+            _ = ReadTheConnectionsExample();
+            return;
+        }
         WriteWhatIsBeingTyped();
     }
 
@@ -1742,6 +1751,11 @@ public sealed partial class CourseSettingsView : UserControl
             Form.Children.Add(curriculumList);
             Form.Children.Add(FormBuilders.ExampleCaption(CurriculumFoldersOffer.Caption));
         }
+
+        // -------- Curriculum connections (#1070, connectionForms.courseSettings) --------
+        // Last in Content Structure, as on the Mac.
+        _connectionsRow = NewConnectionsRow();
+        Form.Children.Add(_connectionsRow.Root);
 
         // -------- Marks --------
         // Which folders hold work that counts for marks. Before this key

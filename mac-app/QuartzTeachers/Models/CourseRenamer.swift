@@ -308,6 +308,11 @@ enum CourseRenamer {
         defer {
             CourseActivity.endFolderRename(claim)
         }
+        // A change of the whole course outside Undo that began before the
+        // claim (#1070): it asks about a rename once it holds its own.
+        if CourseActivity.courseIsChangingOutsideUndo(folderPath: workingFolderURL.path, courseCode: previousCode) {
+            throw CourseRenameStopped(course: course, cause: .anotherChange(listIsBusy: false))
+        }
 
         // Named under the NEW code: the course the sidebar shows once the
         // step has landed, and the one an Undo names.

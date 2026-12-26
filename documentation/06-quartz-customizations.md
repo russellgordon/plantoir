@@ -983,6 +983,18 @@ is the rule for every folded callout: ⌘P on a page that is NOT printable print
 the box's title and not what is folded inside, where the heading form prints
 the expectations.
 
+**Listed in full with words after it, the connection ends at its mark (ruling
+234.3).** The build puts an empty element after each `%%curriculum-end%%` on a
+page that prints (`build_site.with_the_curriculum_end_shown`), and
+`leftOffPaper` ends the connection there. `print_handout.mjs` prints the fixture
+Printable Listed both ways and reads the PDFs: a sentence and a smaller heading
+after one mark and a list straight under another are on paper, and no
+expectation is. `verify.sh` then breaks a copy of that page four ways
+(`browser-checks/lib/spoil_listed_connection.py`: either mark gone, the heading
+not known, the handout refused), and each must fail for its own reason. Seen
+2026-12-25 on a site built outside the image (Quartz 4.5.0, Node 22.6), in
+Chrome for Testing 155, and the whole page once in Playwright's WebKit too.
+
 ### F5. Plantoir's own preview
 
 A `WKWebView` inside the app shows no print dialog and opens no new windows

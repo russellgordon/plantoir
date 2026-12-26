@@ -39,4 +39,16 @@ public static class UndoJournalLocation
     /// </summary>
     public static string LockOfTheListOf(string workingFolder, string stateFolder) =>
         new UndoLists(RootIn(stateFolder), trail: null).ForWorkingFolder(workingFolder).Journal.LockPath;
+
+    /// <summary>
+    /// Every whole-course change being made outside Undo (#1070): one folder
+    /// for each change, at <c>undo\outside-undo\&lt;folder id&gt;\&lt;change id&gt;\</c>.
+    /// Beside <c>folders\</c>, never in it, so no Undo ever meets one
+    /// (<see cref="OutsideUndoLists"/>).
+    /// </summary>
+    internal static string OutsideUndo(string root) => Path.Combine(root, "outside-undo");
+
+    /// <summary>The changes outside Undo of one working folder, by its id in lower case.</summary>
+    internal static string OutsideUndoFor(string root, string folderId) =>
+        Path.Combine(OutsideUndo(root), folderId.ToLowerInvariant());
 }

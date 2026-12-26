@@ -54,6 +54,9 @@ extension SectionDetailView {
         return Binding(
             get: { selectedTab },
             set: { chosen in
+                if chosen == .coverage {
+                    TipsModel.shared.noteUse(ofTheFeatureOf: .seeWhatYourCourseCovers)
+                }
                 if let folder = workspace.workspaceURL {
                     SectionProblems.shared.show(chosen, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
                 }
@@ -109,7 +112,13 @@ extension SectionDetailView {
             // which is what dragged the progress header under the
             // window's toolbar when a preview was restarted.
             VStack(spacing: 0) {
-                if isWaitingForServer || isBusy || !previewRunner.transcript.lines.isEmpty || deployRun.isShown(hidingEnding: deployEndingHiddenHere) {
+                if SectionDetailView.consoleIsShown(
+                    isBusy: isWaitingForServer || isBusy,
+                    previewHasOutput: !previewRunner.transcript.lines.isEmpty,
+                    showsDeployProgress: showsDeployProgress,
+                    deployRun: deployRun,
+                    hidingEnding: deployEndingHiddenHere
+                ) {
                     consoleArea
                 } else {
                     // Fills the height it is offered, which is what keeps

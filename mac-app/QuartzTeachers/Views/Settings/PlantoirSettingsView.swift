@@ -12,8 +12,8 @@ import SwiftUI
 /// answer in one list, and the teacher would have to work out which was which
 /// every time they opened it.
 ///
-/// **Six panes: Assistant, Preview, Obsidian, Deploying, Backups (#1063) and
-/// Other Assistants (#855).** Four panes since #495 — Assistant, Preview, Obsidian
+/// **Seven panes: General (#851, ruling 233.1), Assistant, Preview, Obsidian,
+/// Deploying, Backups (#1063) and Other Assistants (#855).** Four panes since #495 — Assistant, Preview, Obsidian
 /// and Deploying.
 /// Three panes since #504 — Assistant, Preview and Deploying. Two panes,
 /// Assistant and Deploying, in a `TabView` since the HIG sweep
@@ -33,7 +33,7 @@ struct PlantoirSettingsView: View {
     // MARK: - Stored properties
 
     @AppStorage(SettingsPane.storageKey, store: PlantoirDefaults.shared)
-    var pane: String = SettingsPane.assistant.rawValue
+    var pane: String = SettingsPane.general.rawValue
 
     /// The screen the Settings window is on, and how tall a pane may be
     /// there (#997, D42).
@@ -43,6 +43,13 @@ struct PlantoirSettingsView: View {
 
     var body: some View {
         TabView(selection: $pane) {
+            // First, before Assistant (#851, ruling 233.1).
+            GeneralSettingsView()
+                .settingsPaneFitsItsContent(width: SettingsPane.general.width, tallest: placement.tallest)
+                .tabItem {
+                    Label(TipsWording.paneTitle, systemImage: "gearshape")
+                }
+                .tag(SettingsPane.general.rawValue)
             AssistantSettingsView()
                 .settingsPaneFitsItsContent(width: SettingsPane.assistant.width, tallest: placement.tallest)
                 .tabItem {

@@ -32,7 +32,7 @@ public static class SectionAdder
     /// sentence for the number the dialog would offer, then the wait.
     /// </summary>
     public static string? WaitsForTheUnitWord(string workingFolder, Course course) =>
-        CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, course.Code)
+        CourseActivity.AnotherChangeHoldsTheCourse(workingFolder, course.Code)
             ? RefusedForAnotherChange.Said(RefusedForAnotherChange.AddSection(SuggestedNumber(course.SectionNumbers), course.Code, listIsBusy: false))
             : null;
 
@@ -57,7 +57,8 @@ public static class SectionAdder
         // u7-19d item 1): the dialog's Add is greyed meanwhile, and refused
         // here when the click beat the grey, since the new section would copy
         // a tree and settings that change under it.
-        if (AddWaits(course) is not null)
+        if (AddWaits(course) is not null
+            || (HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath) is { } changing && CourseActivity.CourseIsChangingOutsideUndo(changing, course.Code)))
             throw new SectionAddException(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddSection(number, course.Code, listIsBusy: false)));
         if (config.SectionNumbers.Contains(number))
             throw new SectionAddException($"Section {number} of {course.Code} already exists.");
@@ -81,7 +82,8 @@ public static class SectionAdder
 
         // The landing page and each per-section folder and file, from the
         // templates, only where the tree has none at that path.
-        AddTemplates(tree, course, number, created);
+        var asTheyCame = new PagesAsTheyCameInAStep(course.DirectoryPath);
+        AddTemplates(tree, course, number, created, asTheyCame);
 
         // Today's walk of course pages ran after the new folder was on disk,
         // and did not pass over it: a page in the new section that carries
@@ -115,6 +117,7 @@ public static class SectionAdder
         try
         {
             planned = config.PlanWrite(course.ConfigFilePath, step);
+            asTheyCame.PlanInto(step);
             step.Make();
         }
         catch (Exception error)
@@ -189,7 +192,8 @@ public static class SectionAdder
     /// templates, where the tree has none at that path (today's
     /// <c>File.Exists</c> checks on the written folder, in today's order).
     /// </summary>
-    private static void AddTemplates(PlannedTree tree, Course course, int number, string created)
+    /// <param name="asTheyCame">Told of each page made here. One copied from the section beside it has that page's text, so it is known already if that one was.</param>
+    private static void AddTemplates(PlannedTree tree, Course course, int number, string created, PagesAsTheyCameInAStep asTheyCame)
     {
         var config = course.Configuration;
         if (!tree.Files.ContainsKey("index.md"))
@@ -199,6 +203,7 @@ public static class SectionAdder
                 newTitle: SectionTitle(course, number),
                 fallbackTitle: null, fallbackIsDraft: false, created: created);
             tree.Files["index.md"] = BytesOf($"---\n{indexFrontmatter}\n---");
+            asTheyCame.Made(tree.Files["index.md"]);
         }
 
         foreach (string folder in config.PerSectionFolders)
@@ -212,6 +217,7 @@ public static class SectionAdder
                     newTitle: null, fallbackTitle: folder, fallbackIsDraft: false, created: created);
                 tree.Files[folderIndex] =
                     BytesOf($"---\n{fm}\n---\nThis is the **{folder}** folder. Add Markdown files to this folder to build out your site.");
+                asTheyCame.Made(tree.Files[folderIndex]);
             }
         }
 
@@ -236,6 +242,7 @@ public static class SectionAdder
                     ? $"This is the per-section file **{fileName}**. It is marked `publish: false`, so it stays out of the built site — a private place for your own notes."
                     : $"This is the per-section file **{fileName}**.";
                 tree.Files[filePath] = BytesOf($"---\n{fm}\n---\n{note}");
+                if (filePath.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) asTheyCame.Made(tree.Files[filePath]);
             }
         }
     }

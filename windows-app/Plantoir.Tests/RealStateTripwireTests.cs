@@ -32,6 +32,9 @@ public class RealStateTripwireTests
         ["BuildOutputLocation.cs"] = (1, "the home folder, to say whether a builds root is under it; a parameter in tests"),
         ["App.xaml.cs"] = (1, "LOCALAPPDATA for the per-user install check (#337): where the INSTALLER put the app, not where state is kept"),
         ["MachineWork.cs"] = (1, "the REAL settings path, on purpose: the busy check before a kill or an install must not read a redirected one (#155/#337)"),
+        ["SetUpRecipe.cs"] = (2, "SetUpPlaces.Live (#903): the home and roaming folders, where an assistant's own maker puts it and looks for it, so Plantoir cannot move them; what Plantoir keeps itself (State) is under AppDataRoot, and tests hand in a SetUpPlaces of their own"),
+        ["SetUpRecord.cs"] = (1, "expands one part of the search path the set-up's world read, to compare it; reads and writes nothing by itself"),
+        ["SetUpRunner.cs"] = (3, "Windows, ProgramData and Program Files, the PC's own folders and no account's, for the set-up's child environment; the account's come from its SetUpPlaces"),
         ["SectionPublishState.cs"] = (1, "expands a teacher-typed publish folder path; reads nothing by itself"),
     };
 

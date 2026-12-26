@@ -144,7 +144,7 @@ public class MenuAccessKeysTests
         foreach (var (menu, items) in built)
             Assert.Equal(items, LinesOf(menu).Where(line => !submenus.Contains(line.Id)).Select(line => $"{line.Id}: {line.Titles[0]}"));
         Assert.Contains("LocalAssistantMenuItemTitle = \"Local AI Assistant…\";", source);
-        Assert.Equal("Local AI Assistant…", LinesOf("Section ▸ Revise With")[^1].Titles[0]);
+        Assert.Equal("Local AI Assistant…", LinesOf("Section ▸ Revise With")[^2].Titles[0]);
     }
 
     /// <summary>An item made in either file is given its letter or its number where it is made; the two greyed lines under Undo and Redo are no commands.</summary>

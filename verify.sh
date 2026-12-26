@@ -2607,6 +2607,7 @@ check_baked scripts/custom_domains.py     /opt/scripts/custom_domains.py
 # stands for the directory — the Dockerfile copies it wholesale.
 check_baked contracts/class-planning.json /opt/contracts/class-planning.json
 check_baked scripts/page_visibility.py    /opt/scripts/page_visibility.py
+check_baked scripts/pages_as_they_came.py /opt/scripts/pages_as_they_came.py
 check_baked scripts/markdown_code.py      /opt/scripts/markdown_code.py
 check_baked scripts/how_i_teach.py        /opt/scripts/how_i_teach.py
 check_baked scripts/setup_course.py       /opt/scripts/setup_course.py
@@ -3454,6 +3455,7 @@ restore_hit_fixture() {
   rm -f "$HIT_COURSE/Printable Fixture.md" "$HIT_COURSE/Printable Not Opted.md" \
         "$HIT_COURSE/Printable PDF Fixture.md" "$HIT_COURSE/Printable Bad PDF.md" \
         "$HIT_COURSE/Printable Too Tall.md" "$HIT_COURSE/Printable Folded.md" \
+        "$HIT_COURSE/Printable Listed.md" \
         "$HIT_COURSE/Figures Fixture.md" "$HIT_COURSE/Figures Hidden.md" \
         "$HIT_COURSE/Figures Math Heading.md" "$HIT_COURSE/Figures Exports Heading.md" \
         "$HIT_COURSE/Plots Fixture.md" "$HIT_COURSE/Plots Hidden.md" "$HIT_COURSE/Printable Plot.md" \
@@ -3510,7 +3512,13 @@ restore_hit_fixture() {
 # leaves no python3 -m http.server behind. The pid is cleared once it has been
 # ended, so the trap never signals a number another process may have taken.
 PRINT_SERVER_PID=""
+# The same, for the copy of the site with a broken Printable Listed (#1070).
+LISTED_SERVER_PID=""
 end_print_server() {
+  if [[ -n "$LISTED_SERVER_PID" ]]; then
+    kill "$LISTED_SERVER_PID" 2>/dev/null || true
+    LISTED_SERVER_PID=""
+  fi
   if [[ -n "$PRINT_SERVER_PID" ]]; then
     kill "$PRINT_SERVER_PID" 2>/dev/null || true
     PRINT_SERVER_PID=""
@@ -3984,6 +3992,37 @@ Before the box (plantoir-before-box).
 
 After the box, with no heading between (plantoir-after-box).
 FOLDEDFIXTURE
+# #1070, ruling 234.3: connections listed in full, each ended by the mark
+# Plantoir writes, with the teacher's own words after it: a sentence and a
+# smaller heading after the first, a list straight under the second. The
+# expectation stands straight above the mark, as listing in full writes it.
+cat > "$HIT_COURSE/Printable Listed.md" <<'LISTEDFIXTURE'
+---
+title: Printable Listed
+printable: true
+---
+## Question 1
+
+Before the connections (plantoir-listed-before).
+
+## Curriculum connection
+
+![[B1.3]]
+%%curriculum-end%%
+
+Bring a sample of tap water from home on Friday (plantoir-listed-sentence).
+
+### Where this leads
+
+We come back to this on the trip to the creek in May (plantoir-listed-smaller-heading).
+
+## Curriculum connections
+
+![[B1.2]]
+%%curriculum-end%%
+- Goggles (plantoir-listed-goggles)
+- A sample of tap water (plantoir-listed-tap-water)
+LISTEDFIXTURE
 sed -e '/^printable: true$/d' -e 's/^title: Printable Fixture$/title: Printable Not Opted/' \
     -e 's/plantoir-print-sentinel-7f3a/plantoir-notopted-sentinel-7f3a/' \
     "$HIT_COURSE/Printable Fixture.md" > "$HIT_COURSE/Printable Not Opted.md"
@@ -5428,7 +5467,16 @@ in_a_box = page("Printable-Folded.html")
 if not re.search(r'class="callout info is-collapsible is-collapsed".*?<p>Curriculum connection ?</p>.*?data-url="B1.3".*?plantoir-curriculum-sentinel-7f3a.*?</blockquote>.*?plantoir-after-box',
                  in_a_box, re.S):
     problems.append("a Curriculum connection folded into a box is not on the page as a folded box holding its expectation (#1070)")
-if "data-plantoir-curriculum" in worksheet:
+# Ruling 234.3: the end of each connection reaches the page, straight after the
+# expectation above it and before the teacher's own words.
+listed = page("Printable-Listed.html")
+end_of_one = r'data-url="{}"(?:(?!data-plantoir-curriculum-end|{}).)*<div data-plantoir-curriculum-end[^>]*></div>(?:(?!data-plantoir-curriculum-end).)*?{}'
+for expectation, words in (("B1.3", "plantoir-listed-sentence"), ("B1.2", "plantoir-listed-goggles")):
+    if not re.search(end_of_one.format(re.escape(expectation), words, words), listed, re.S):
+        problems.append(f"the end of the Curriculum connection showing {expectation} is not on the printable page between it and the teacher's words (#1070)")
+# The end mark (data-plantoir-curriculum-end, #1070) is the build's own; the
+# mark on the connection itself is the print code's.
+if re.search(r"data-plantoir-curriculum(?!-end\b)", worksheet):
     problems.append("the build marked the Curriculum connection itself; the page's print code does that, on printable pages only (#498)")
 
 plain = page("Printable-Not-Opted.html")
@@ -5850,6 +5898,9 @@ for name, digest in pins["katex"]["files"].items():
         problems.append(f"static/katex/{name.replace('dist/', '', 1)} does not match the pin's {name}")
 # Mermaid (#566): the pinned file and its licence, because the site has pages
 # with a diagram, and nothing on any page names cdnjs, its preconnect included.
+# One text is passed over, in GeoGebra's own engine only: the script line of the
+# page it writes when a 3D view is exported, which is no address of the site's.
+geogebra_export = "a.g+=\"<script src='https://cdnjs.cloudflare.com/ajax/libs/three.js/92/three.min.js'><\\/script>\\n\""
 drawn = [path for path in public.rglob("*.html") if re.search(r'<code class="mermaid"', path.read_text(encoding="utf-8", errors="ignore"))]
 mermaid = public / "static" / "mermaid"
 mfiles = sorted(path.name for path in mermaid.iterdir()) if mermaid.is_dir() else []
@@ -5860,7 +5911,12 @@ if mfiles != ["LICENSE", "mermaid.min.js"]:
 elif hashlib.sha256((mermaid / "mermaid.min.js").read_bytes()).hexdigest() != pins["mermaid"]["fileSha256"]:
     problems.append("static/mermaid/mermaid.min.js does not match its pin")
 for path in sorted(public.rglob("*")):
-    if path.suffix in (".html", ".js", ".mjs", ".css") and path.is_file() and "cdnjs.cloudflare.com" in path.read_text(encoding="utf-8", errors="ignore"):
+    if path.suffix not in (".html", ".js", ".mjs", ".css") or not path.is_file():
+        continue
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    if public / "static" / "geogebra" in path.parents:
+        text = text.replace(geogebra_export, "", 1)
+    if "cdnjs.cloudflare.com" in text:
         problems.append(f"{path.relative_to(public)} names cdnjs.cloudflare.com")
 for name, depth in (("Help-Sessions.html", 0), ("Discussions/Runner-Printable.html", 1)):
     head = page(name)
@@ -5875,7 +5931,7 @@ for problem in problems:
 sys.exit(1 if problems else 0)
 RUNNERPY
 then
-  pass "runnable code: every block the contract says runs (Python and Swift) is wrapped with its id, flags and the teacher's code, the nested shape stays plain, a page that does not opt in is untouched, the hidden page counts for nothing, the site carries the pinned Python with its worker and its script carries every word; maths styled from the site's own KaTeX, diagrams drawn by the site's own Mermaid, and nothing on the site names a CDN but the one string the worker pins out (#455, #494, #566)"
+  pass "runnable code: every block the contract says runs (Python and Swift) is wrapped with its id, flags and the teacher's code, the nested shape stays plain, a page that does not opt in is untouched, the hidden page counts for nothing, the site carries the pinned Python with its worker and its script carries every word; maths styled from the site's own KaTeX, diagrams drawn by the site's own Mermaid, and nothing on the site names a CDN but the one string the worker pins out and the page GeoGebra's engine writes for a 3D export (#455, #494, #566)"
 else
   fail "runnable code, the site's own KaTeX or its own Mermaid: one of the checks above failed (#455, #494, #566)"
 fi
@@ -7015,11 +7071,42 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
        "http://127.0.0.1:$PRINT_PORT/Printable-Too-Tall.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Plot.html" \
-       "http://127.0.0.1:$PRINT_PORT/Printable-Open-Plot.html" >/tmp/verify_print_handout.log 2>&1; then
-    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print (#1070); a statistical plot its picture alone, whole on one sheet, its Data line of 60 points open or closed (#1093); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
+       "http://127.0.0.1:$PRINT_PORT/Printable-Open-Plot.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Listed.html" >/tmp/verify_print_handout.log 2>&1; then
+    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print, nor one listed in full, while the words, the smaller heading and the list after its end mark print (#1070); a statistical plot its picture alone, whole on one sheet, its Data line of 60 points open or closed (#1093); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
   else
     fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499)"
     cat /tmp/verify_print_handout.log
+  fi
+  # #1070, ruling 234.3: that check proven to SEE. A copy of the site whose
+  # Printable Listed is broken one way at a time must fail for its own reason.
+  LISTED_SITE="$(mktemp -d /tmp/plantoir-verify-listed.XXXXXX)"
+  cp -Rc "$SITE_PUBLIC/." "$LISTED_SITE/" 2>/dev/null || cp -R "$SITE_PUBLIC/." "$LISTED_SITE/"
+  LISTED_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+  ( cd "$LISTED_SITE" && exec python3 -m http.server "$LISTED_PORT" --bind 127.0.0.1 ) >/dev/null 2>&1 &
+  LISTED_SERVER_PID=$!
+  LISTED_SEEN=0
+  LISTED_READ=0
+  while IFS=$'\t' read -r LISTED_FAULT LISTED_REASON; do
+    LISTED_READ=$((LISTED_READ + 1))
+    if ! python3 browser-checks/lib/spoil_listed_connection.py apply "$SITE_PUBLIC/Printable-Listed.html" "$LISTED_SITE" "$LISTED_FAULT"; then
+      fail "the listed Curriculum connection's fault '$LISTED_FAULT' found nothing to break (browser-checks/lib/spoil_listed_connection.py, #1070)"
+    elif run_check node browser-checks/print_handout.mjs --only-listed "$PRINT_CHROME" "http://127.0.0.1:$LISTED_PORT/Printable-Listed.html" </dev/null >/tmp/verify_listed_fault.log 2>&1; then
+      fail "the print check passed a listed Curriculum connection broken by '$LISTED_FAULT', so it cannot see that fault (browser-checks/print_handout.mjs, #1070)"
+    elif grep -q "$LISTED_REASON" /tmp/verify_listed_fault.log; then
+      LISTED_SEEN=$((LISTED_SEEN + 1))
+    else
+      fail "the print check failed the listed Curriculum connection's fault '$LISTED_FAULT' for another reason (browser-checks/print_handout.mjs, #1070): $(head -c 300 /tmp/verify_listed_fault.log)"
+    fi
+  done < <(python3 browser-checks/lib/spoil_listed_connection.py list)
+  kill "$LISTED_SERVER_PID" 2>/dev/null || true
+  wait "$LISTED_SERVER_PID" 2>/dev/null || true
+  LISTED_SERVER_PID=""
+  rm -rf "$LISTED_SITE"
+  if [[ "$LISTED_SEEN" -eq 4 ]]; then
+    pass "the print check sees each of 4 faults of a listed Curriculum connection for its own reason: either end mark gone, the connection printed, the handout refused (browser-checks/print_handout.mjs --only-listed, #1070)"
+  elif [[ "$LISTED_READ" -ne 4 ]]; then
+    fail "the listed Curriculum connection's faults were not all tried: $LISTED_READ of 4 were listed (browser-checks/lib/spoil_listed_connection.py, #1070)"
   fi
   # #501: ⌘P on a long page that is NOT printable, read back by its ink.
   if run_check node browser-checks/print_plain_page.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Plain-Long-Page.html" \

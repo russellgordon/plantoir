@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Assist;
 
@@ -207,6 +208,10 @@ public sealed record FrontPageStillShows(FrontPageStillShows.After Change, strin
         : $"{Title} {LikelyCause.DrawnLabel} {LikelyCause.Value}.";
 
     // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>The activity record's line, ruling 222.3's own sentence: written each time this is said, by a window or to an assistant.</summary>
+    public void NoteThatItIsSaid() =>
+        ActivityTrail.Note(ActivityTrail.Event.FrontPageStillShowsAnotherClass, $"the section’s front page still shows “{StillShows}”", CourseCode, Section);
 
     /// <summary>What to say for how the front page followed; null when it did, or when it shows the right class and only its date is behind.</summary>
     internal static FrontPageStillShows? For(FrontPageFollowing following, After change, string courseCode, int section) =>

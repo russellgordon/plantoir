@@ -401,7 +401,6 @@ extension SectionDetailView {
         case .planned:
             goAhead(model)
         case .finished:
-            anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy
             verbSheet = nil
         case .working, .leftPartWay, .versionsKept:
             // Each table of pages has buttons of its own.
@@ -623,7 +622,6 @@ extension SectionDetailView {
     /// answer that nothing goes.
     func cancelVerbSheet(_ model: SectionVerbSheetModel) {
         if model.kind == .laterClassesAtDeploy {
-            anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy
             model.cancelTheDeploy()
         } else if model.stage == .planned, model.stoppedChange == nil, let item = model.item {
             // After a stop the trail has said already that nothing changed.
@@ -639,10 +637,6 @@ extension SectionDetailView {
     /// the sheet is shown.
     func verbSheetWentAway() {
         refreshEditedMarker()
-        if let another = anotherProgramsChangeAtDeploy {
-            anotherProgramsChangeAtDeploy = nil
-            anotherProgramsChange = StoppedChange(another)
-        }
         if let next = afterTheVerbSheet {
             afterTheVerbSheet = nil
             next()
@@ -732,7 +726,7 @@ extension SectionDetailView {
             return true
         }
         // Nor while its Unit word is being renamed (#899 u7-19c).
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspaceURL.path, courseCode: course.code) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: workspaceURL.path, courseCode: course.code) {
             return true
         }
         let uses: (
@@ -854,7 +848,8 @@ extension SectionDetailView {
         }
     }
 
-    /// Finish hid the rest of the classes unticked at Deploy.
+    /// Finish hid the rest of the classes unticked at Deploy, or what another
+    /// program did to the one hidden has been read.
     func goOnWithTheDeploy(_ model: SectionVerbSheetModel) {
         guard let verbs = workspace.sectionVerbs() else {
             cancelVerbSheet(model)
@@ -873,11 +868,9 @@ extension SectionDetailView {
         case .waits:
             return
         case .goesOn:
-            anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy
             model.letTheDeployGoAhead()
             verbSheet = nil
         case .isOver:
-            anotherProgramsChangeAtDeploy = model.anotherProgramAtDeploy
             verbSheet = nil
         }
     }

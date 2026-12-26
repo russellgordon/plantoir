@@ -365,6 +365,10 @@ struct CourseSettingsView: View {
                     Text(SpecialNames.contentStructureTip)
                         .font(.callout)
                         .foregroundStyle(.secondary)
+
+                    CurriculumConnectionsView(
+                        choice: settingsSession.connectionChoice(for: course), timesComeBackTo: marksWalkGeneration
+                    )
                 } header: {
                     FormSectionHeader("Content Structure")
                 }
@@ -1326,6 +1330,13 @@ struct CourseSettingsView: View {
         }
         defer {
             CourseActivity.endFolderRename(claim)
+        }
+        // Nor while the whole course is being changed outside Undo (#1070):
+        // that change asks about a rename once it holds its own claim.
+        if CourseActivity.courseIsChangingOutsideUndo(folderPath: course.workingFolderPath, courseCode: course.code) {
+            return .failed(RefusedForAnotherChange.said(RefusedForAnotherChange.renameFolder(
+                folder: oldName, course: course.displayCode, listIsBusy: false
+            )))
         }
         // Nor while a copy of the course is being zipped (#351): a removal
         // or restore waiting on that zip would take a course half renamed.

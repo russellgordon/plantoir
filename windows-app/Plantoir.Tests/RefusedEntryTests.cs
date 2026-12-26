@@ -86,8 +86,8 @@ public sealed class RefusedEntryTests
         Assert.Contains("OutcomeWentWrong(\"Some destinations failed\",", panel);
         Assert.Equal(2, panel.Split("OutcomeWentWrong(\"Something went wrong\", _runner.FailureExplanation);").Length - 1);
         Assert.Contains("else line.Children.Add(RefusedEntry.Mark(14));", share);
-        // The mark goes wherever the glyph is put away or changed: three places.
-        Assert.Equal(3, panel.Split("OutcomeMark.Visibility = Visibility.Collapsed;").Length - 1);
+        // The mark goes wherever the glyph is put away or changed, and with it for the message that Cloudflare has no room (#723): four places.
+        Assert.Equal(4, panel.Split("OutcomeMark.Visibility = Visibility.Collapsed;").Length - 1);
         Assert.DoesNotContain("Glyphs.Cancel, Critical", panel);
         Assert.DoesNotContain("Glyphs.Cancel", share);
         Assert.Equal(2, panel.Split("Outcome(\"Cancelled\", Glyphs.Cancel, Primary,").Length - 1);

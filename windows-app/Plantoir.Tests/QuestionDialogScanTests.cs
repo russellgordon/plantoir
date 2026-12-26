@@ -138,7 +138,9 @@ public class QuestionDialogScanTests
     {
         ["MainWindow.xaml.cs"] = 1,                // the quit question with two or more kinds of work under way (#992, ruling 207)
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant
+        ["Views/DeleteAnOldWebsiteDialog.cs"] = 1, // #723: an old website, deleted for good
         ["Views/DeployTokenRows.cs"] = 2,          // #1129: a new token and the class websites; Remove Token
+        ["Views/OtherAssistantsSettingsPane.cs"] = 1,   // #903: Remove an assistant Plantoir set up
         ["Views/PlanShareBarView.cs"] = 1,         // #824: Stop Sharing, whose address is gone for good
         ["Views/SidebarPane.Reference.cs"] = 1,    // a reference course's name is taken: Keep Both, Stop or Replace (#1002), for all three doors
         ["Views/SidebarPane.xaml.cs"] = 2,         // Restore from Backup, one section and the whole course
@@ -153,7 +155,8 @@ public class QuestionDialogScanTests
         {
             string text = File.ReadAllText(file);
             if (Relative(file) == "Views/FactsQuestionDialog.cs") continue;
-            Assert.False(Regex.IsMatch(text, @"FactsQuestionRow|\.DrawnLabel\b|\.Spoken\b"), Relative(file) + " draws a question's facts itself");
+            // A tip has a Spoken of its own (WindowTips.cs, "tip.Spoken"): that is a tip's name for Narrator, not a row of a question.
+            Assert.False(Regex.IsMatch(text, @"FactsQuestionRow|\.DrawnLabel\b|(?<!\btip)\.Spoken\b"), Relative(file) + " draws a question's facts itself");
             int count = Regex.Matches(text, @"FactsQuestionDialog\.Make\(").Count;
             if (count > 0) found[Relative(file)] = count;
         }
@@ -528,6 +531,7 @@ public class QuestionDialogScanTests
     [InlineData("Views/CourseSettingsView.xaml.cs", "private static TextBlock ShowThatNothingWasRenamed(", "dialog.Title = stopped.Title;")]
     [InlineData("Views/HideStoppedAtDeployDialog.cs", "internal static ContentDialog Make(", "Title = stopped.Title,")]
     [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
+    [InlineData("Views/CourseSettingsView.Connections.cs", "private async Task ChangeTheConnections(", "Title = said.Title,")]
     public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
     {
         string drawn = Drawn(file, signature);
@@ -549,7 +553,7 @@ public class QuestionDialogScanTests
         Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
         Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
         Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
-        Assert.Equal(13, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+        Assert.Equal(14, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
     }
 
     /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>

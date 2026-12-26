@@ -361,6 +361,11 @@ enum ScheduledDeployCleanup {
         if let renaming = folderRenameRefusal(course, workingFolderURL: workingFolderURL) {
             return RemovalResult(stoppedSections: [], didRemove: false, problem: renaming)
         }
+        if isChangingOutsideUndo(course, workingFolderURL: workingFolderURL) {
+            return refusedForAnotherChange(
+                RefusedForAnotherChange.removeCourse(course: course.displayCode, listIsBusy: false)
+            )
+        }
         // Before anything is turned off or zipped (#351's second review).
         if isBusy(course, workingFolderURL: workingFolderURL) {
             return RemovalResult(
@@ -401,6 +406,9 @@ enum ScheduledDeployCleanup {
             ) {
                 // Asked again after the zip: the archive is made, the step
                 // is not (#351's second review).
+                if isChangingOutsideUndo(course, workingFolderURL: workingFolderURL) {
+                    throw JournaledStepError.anotherChangeIsUnderWay
+                }
                 if isBusy(course, workingFolderURL: workingFolderURL) {
                     throw BecameBusy(sentence: removalWaitsWhileBusy(course: course.displayCode))
                 }
@@ -434,6 +442,11 @@ enum ScheduledDeployCleanup {
         for course in courses {
             if let renaming = folderRenameRefusal(course, workingFolderURL: workingFolderURL) {
                 return GroupRemovalResult(problem: renaming)
+            }
+            if isChangingOutsideUndo(course, workingFolderURL: workingFolderURL) {
+                return GroupRemovalResult(problem: RefusedForAnotherChange.said(
+                    RefusedForAnotherChange.removeGroup(group: groupName, listIsBusy: false)
+                ))
             }
             if isBusy(course, workingFolderURL: workingFolderURL) {
                 return GroupRemovalResult(problem: removalWaitsWhileBusy(course: course.displayCode))
@@ -477,6 +490,9 @@ enum ScheduledDeployCleanup {
                 deploysToTurnOff: deploys, places: places
             ) {
                 for course in courses {
+                    if isChangingOutsideUndo(course, workingFolderURL: workingFolderURL) {
+                        throw JournaledStepError.anotherChangeIsUnderWay
+                    }
                     if isBusy(course, workingFolderURL: workingFolderURL) {
                         throw BecameBusy(sentence: removalWaitsWhileBusy(course: course.displayCode))
                     }
@@ -695,6 +711,11 @@ enum ScheduledDeployCleanup {
         if let renaming = folderRenameRefusal(course, workingFolderURL: workingFolderURL) {
             return RemovalResult(stoppedSections: [], didRemove: false, problem: renaming)
         }
+        if isChangingOutsideUndo(course, workingFolderURL: workingFolderURL) {
+            return refusedForAnotherChange(RefusedForAnotherChange.removeSection(
+                section: sectionNumber, course: course.displayCode, listIsBusy: false
+            ))
+        }
         if isBusy(course, workingFolderURL: workingFolderURL) {
             return RemovalResult(
                 stoppedSections: [], didRemove: false,
@@ -721,6 +742,9 @@ enum ScheduledDeployCleanup {
                 sectionNumber, from: course, coursesDirectoryURL: coursesDirectoryURL,
                 deploysToTurnOff: planned.deploys, places: places
             ) {
+                if isChangingOutsideUndo(course, workingFolderURL: workingFolderURL) {
+                    throw JournaledStepError.anotherChangeIsUnderWay
+                }
                 if isBusy(course, workingFolderURL: workingFolderURL) {
                     throw BecameBusy(sentence: removalWaitsWhileBusy(course: course.displayCode))
                 }
@@ -822,6 +846,13 @@ enum ScheduledDeployCleanup {
             return CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
         }
         return nil
+    }
+
+    /// Whether the whole course is being changed outside Undo in any window
+    /// (#1070): the archive would zip it half changed. The menus are greyed;
+    /// this is the press, as from a question left open meanwhile.
+    private static func isChangingOutsideUndo(_ course: Course, workingFolderURL: URL) -> Bool {
+        return CourseActivity.courseIsChangingOutsideUndo(folderPath: workingFolderURL.path, courseCode: course.code)
     }
 
     /// Whether the course is busy in this process, by the one reading every

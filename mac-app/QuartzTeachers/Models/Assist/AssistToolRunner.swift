@@ -2478,9 +2478,17 @@ final class AssistToolRunner {
             said.anotherProgramChanged = outcome.anotherProgramChanged
             return said
         }
+        let said: String = toldToAnAssistant(behind)
         return AssistToolOutcome.wrote(
-            outcome.summary + "\n\n" + behind.asSentences, detail: outcome.detail + "\n\n" + behind.asSentences
+            outcome.summary + "\n\n" + said, detail: outcome.detail + "\n\n" + said
         )
+    }
+
+    /// What an assistant says of a front page left behind, with its line on
+    /// the activity trail.
+    private func toldToAnAssistant(_ behind: FrontPageStillShows) -> String {
+        behind.noteThatItIsSaid()
+        return behind.asSentences
     }
 
     /// A front page refused is remembered with the class it still shows, and
@@ -2620,7 +2628,8 @@ final class AssistToolRunner {
                 behind.isAllThatWasLeft = true
                 return saying(behind, after: done)
             }
-            return AssistToolOutcome.wrote(behind.asSentences, detail: behind.asSentences)
+            let said: String = toldToAnAssistant(behind)
+            return AssistToolOutcome.wrote(said, detail: said)
         }
     }
 
@@ -5838,7 +5847,7 @@ final class AssistToolRunner {
             return nil
         }
         let course: Course = located.course
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: course.workingFolderPath, courseCode: course.code) {
             // This attempt saves no backup, so its Try Again makes one. One of
             // an earlier attempt is then replaced; an earlier change's is let go.
             if isTryingAgain {
@@ -6394,7 +6403,7 @@ final class AssistToolRunner {
                         return saying(behind, after: AssistToolOutcome.wrote(said, detail: detail))
                     }
                     return AssistToolRunner.saying(
-                        behind.asSentences, afterTheWebsite: websiteForTheTeacher, forTheModel: aboutTheWebsite
+                        toldToAnAssistant(behind), afterTheWebsite: websiteForTheTeacher, forTheModel: aboutTheWebsite
                     )
                 }
             }
@@ -8150,7 +8159,16 @@ final class AssistToolRunner {
         guard let page = graph.page(titled: title) else {
             return .failure(.noSuchPage(title, located.course.code, located.sectionNumber))
         }
-        guard let pageText = try? String(contentsOf: page.fileURL, encoding: .utf8) else {
+        // On its place inside the course, never the whole path: a working
+        // folder may itself be called All Classes.
+        if let place = UndoFolderPlaces.relativePath(of: page.fileURL, under: located.course.directoryURL),
+           ClassFolder.isClassPage(relativePath: place, classFolders: ClassFolder.names(for: located.course)) {
+            return .failure(.connectionsGoOnActivities)
+        }
+        let pageText: String
+        do {
+            pageText = try String(contentsOf: page.fileURL, encoding: .utf8)
+        } catch {
             return .failure(.unreadablePage(page.displayTitle))
         }
 
@@ -8163,7 +8181,8 @@ final class AssistToolRunner {
                 workspaceURL: workspace.workspaceURL
             ),
             courseCode: located.course.code,
-            sectionNumber: located.sectionNumber
+            sectionNumber: located.sectionNumber,
+            courseForm: located.course.configuration.curriculumConnections
         )
         return .success(PlannedMentions(located: located, plan: plan))
     }
@@ -8212,7 +8231,7 @@ final class AssistToolRunner {
 
             let change: AssistChange
             do {
-                change = try await AssistCurriculumMentions.apply(asked.plan, by: undoMaker("addCurriculumMentions"))
+                change = try await AssistCurriculumMentions.apply(again.plan, by: undoMaker("addCurriculumMentions"))
             } catch {
                 return AssistToolOutcome.refused(saidWhenAPageOfTheTeachersStopped(
                     error, what: "the curriculum mentions", course: asked.located.course,
@@ -8226,8 +8245,12 @@ final class AssistToolRunner {
                 + "“\(asked.plan.pageTitle)”."
             var detail: String = asked.plan.describe() + "\n\nDone: \(summary.dropLast()) — "
                 + AssistCurriculumMentions.codeList(of: asked.plan.adding) + "."
-            detail += "\n\nThey are wrapped in the curriculum markers, so a course installed without "
-                    + "curriculum still builds. Look the page over in Plantoir."
+            detail += "\n\n"
+            if !again.plan.hasBlockAlready {
+                // Only of a connection made now: one that was there may have none.
+                detail += AssistCurriculumMentions.wrappedInTheMarkers + " "
+            }
+            detail += "Look the page over in Plantoir."
             detail += "\n\n" + AssistToolRunner.backedUpNote
             detail += "\n\nThis changed the teacher's files. It did not put anything in front of students — "
                     + "deploying does that, and only when they ask."

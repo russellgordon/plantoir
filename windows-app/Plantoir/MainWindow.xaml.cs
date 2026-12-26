@@ -155,6 +155,7 @@ public sealed partial class MainWindow : Window
         Picker.Attach(this);
         Sidebar.Attach(this);
         BuildMenuBar();   // MainWindow.Menus.cs (#488)
+        AttachTheTips();   // MainWindow.Tips.cs (#851)
 
         Activated += (_, args) =>
         {
@@ -873,7 +874,7 @@ public sealed partial class MainWindow : Window
             if (!_quitConfirmed)
             {
                 // A copy being saved off the window's thread counts too (873-9d1f; the mac's activeCopies).
-                var underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };
+                var underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses), SetUps = App.AssistantSetUps.NamesBeingSetUp };
                 var reason = Services.SessionEnding.IsEnding
                     ? QuitConfirmation.Reason.TheSystemIsEnding
                     : QuitConfirmation.Reason.TheTeacherAskedToQuit;
@@ -897,7 +898,7 @@ public sealed partial class MainWindow : Window
                         quit = (await DialogGate.InTurnAsync(() => IsClosed ? null : Content?.XamlRoot, () => !IsClosed, () =>
                         {
                             // Read again: work may have ended, or begun, while this waited. Never quits unasked.
-                            underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };
+                            underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses), SetUps = App.AssistantSetUps.NamesBeingSetUp };
                             return QuitConfirmation.GoesAheadAtItsTurnAsync(underWay, reason, AskAsync);
                         })).Answer;
 

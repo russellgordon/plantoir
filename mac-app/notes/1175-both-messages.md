@@ -11,7 +11,7 @@ Apple's Human Interface Guidelines, "Alerts", read live on 2026-12-25. The page 
 | Path | Both at once? | What the teacher reads |
 |---|---|---|
 | Publish or Hide of one page, a unit with one page left, Publish Class for a Date | Yes | the front page, then the other program, then the answer. Built here |
-| The hide at Deploy | Yes | both already: the front page over the question, the other program on the window once the sheet has gone |
+| The hide at Deploy | Yes | both, over the question: the other program, then the front page (since `1175-three-ruled-mends.md`) |
 | Finish or Put Everything Back, in a sheet or on the banner | No: neither looks at the front page, but at Deploy | the version kept; at Deploy the front page's message then follows its OK |
 | Get Ready | No: Go never finishes a race itself, so another program's save is "only partly ready", with no front page said | one |
 | Re-date Classes, Roll Over, Make Room, Add Class | No, for the same reason | one |

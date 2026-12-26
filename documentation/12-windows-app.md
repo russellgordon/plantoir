@@ -9216,9 +9216,8 @@ Stop Showing Deployed Folder, a group of their own in the section row's menu).
   menus kept theirs until #1014, which took them out. Windows never drew the
   mac's other grey rows (Open in Browser's reason,
   "Available once deploy completed", the Revise notes in the menu bar).
-- **Set Up an Assistant… only under Revise With ▸** (Q10): Windows has neither
-  item (the set-up is #903), so there was no Help-menu item to take out and
-  nothing is drawn under Revise With; #903 adds it there and only there.
+- **Set Up an Assistant… only under Revise With ▸** (Q10): Windows
+  never had the Help-menu item; #903 added it under Revise With, there and only there.
 
 **Shortcuts: none changed on Windows tonight.** The mac moved Preview / Stop
 Preview from ⇧⌘P to ⌘Y (the HIG keeps ⇧⌘P for Page Setup), its Option
@@ -10191,8 +10190,11 @@ hides the same classes and the deploy goes on
 kept or deployed. They are called the classes unticked, or the meetings (ruling
 226.1), never the pages ticked: the window tells its server so in the call's
 `_meta` (`AssistWorkspace.UntickedAtDeployMetaKey`), as it tells it Try Again.
-Any other unticked class still visible afterwards stops the deploy, and the
-teacher is shown what the hide said. The "asked about…" line is written once,
+Any other unticked class that the hide left visible stops the deploy, and the
+teacher is shown what the hide said. One seen again later (after a Finish,
+another program's message or the front page's Try Again) is asked about by its
+title alone, with Try Again and Cancel (`classesDatedLater.seenAgain`). The
+order of the messages is `ClassesDatedLater.WhatComesAfterTheHide`'s. The "asked about…" line is written once,
 at the end, not at each try, so a hide that left a class visible is recorded as
 cancelled.
 
@@ -10208,7 +10210,9 @@ front page alone and goes on, and Cancel takes back the hide
 (`AssistToolAnswer.StepMadeKey`), is undone and dropped from the list, so
 neither Undo nor Redo offers it; later steps, such as another section's deploy
 that ended meanwhile, stay as they are, and only one that wrote a file of the
-hide's stops it, `UndoTakenBack.Answer`; a refusal never clears the list). A
+hide's stops it, `UndoTakenBack.Answer`; a refusal never clears the list).
+The trail then says how many were published again, or how many are still hidden
+and which (`ClassesDatedLater.NoteAfterCancel`, ruling 240.3). A
 front page that cannot be READ has not followed: its message names the class it
 showed before the hide, and where that is not known either the deploy is
 cancelled with nothing said, unless the working folder is away, which is said
@@ -11211,8 +11215,7 @@ Whole Course and Cancel (Primary, Secondary, Close); Remove a downloaded
 assistant; and the quit question when two or more kinds of work are under way
 (#992, ruling 207), a row for each kind. Restore was the default in both restore questions until then, and is
 no longer: Enter is Cancel. Stop Sharing (#824) and removing an assistant
-Plantoir set up (#903) join when Windows has those screens; their rows are held
-in `NamedGapLedger.cs`. The helper keeps the first
+Plantoir set up (#903) are asked the same way. The helper keeps the first
 focus from both go-ahead buttons ("The go-ahead never holds the first focus",
 below), or an Enter already queued would have restored the whole course.
 
@@ -13333,6 +13336,36 @@ was all that kept a box apart from the words beside it. Tests:
 `CurriculumConnectionFormTests` (`mapCases`, `turnCases`, `installCases`, the
 setting, and both kinds of folder through the real write) and
 `FolderScaffoldContractTests.EveryFolderAddedLaterInAFoldedCourseCase`.
+
+**What the assistant adds (#1070).** `CurriculumConnectionForms.WithExpectations`
+puts each expectation at the end of the connection the page has, in that
+connection's own form, and above an end mark; a page with none gets one in the
+course's form, between markers. What counts as a connection, and where it ends,
+is `PageLines`, the Course Settings rewrite's own test. On a class page
+`AssistWorkspace.PlanCurriculumMentions` refuses in ruling 145's words, before
+any copy or step; both tools plan first, so both answer it. Tests:
+`CurriculumMentionsTests` (`assistant.cases`, each with Undo and Redo to the
+byte, and `classPageCases` through both tools).
+
+**The two choices on screen (#1070).** Course Settings' "Curriculum
+connections" is the last row of Content Structure.
+`CurriculumConnectionsSettingsView` draws it: WinUI's own `RadioButtons` in two
+columns, each button as wide as the picture under it, the line that says why
+they are greyed right under them, and two pictures only to look at (no press,
+nothing for Narrator). The page owns the `CurriculumConnectionsChoice`
+(`CourseSettingsView.Connections.cs`), so drawing the form again loses nothing.
+- *What greys them* is `MayChoose`, *the line* is `WhyGreyed`
+  (`CourseActivity.WhyAWholeCourseChangeWaits`). Not `BusyReason`: that knows
+  nothing of a copy being saved, and names an assistant's open session, which
+  greys nothing here.
+- *The pictures* are `CurriculumConnectionExample`: the course's first three
+  expectations in the coverage map's order, read off the window's thread, again
+  when the form is drawn and when the window comes to the front.
+- *A stop* is shown over the window in its turn (`DialogGate.ShowInTurnAsync`),
+  never over the form, which is away while Planning shows. A change left part
+  way says nothing yet: its title is owed (`connectionForms.owed`).
+Tests: `CurriculumConnectionChangeTests`, `CurriculumConnectionExampleTests`,
+and, in the window, `CurriculumConnectionsSettingsUiTests`.
 
 **Testing.** `FolderScaffoldContractTests` (all 7 `foldersAddedLater.cases`
 as bytes, the 15 `titleQuoting.cases`, the 6 `frontPages` cases twice each
@@ -19271,7 +19304,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 - A refused swap leaves no empty folder it made.
 - Re-date Classes and Roll Over are each one step on Windows: one Undo puts back the pages and the timetable they were re-dated onto.
 
-**A new page's bytes are the Mac's (#1039, #1040).** A page Windows writes from a C# raw string literal (the class page skeleton) is made LF by `AssistWorkspace.PageTextFromLiteral` before it is saved, because a raw literal takes its line ends from the checkout that compiled it: built from a `core.autocrlf true` checkout, the skeleton was CRLF on every line but the unit tag's two. A new curriculum block opens with `## Curriculum connection`, the Mac's heading (the Mac's output is the `addCurriculumMentions` step in `contracts/undo-action-steps.json`, which `CurriculumMentionsTests` reads). Until #1039 Windows opened it with "Today's work points here:"; pages that carry that line keep it, since a block is found by its `%%curriculum-start%%` and `%%curriculum-end%%` markers, never by its first line. The only other raw literal in `Plantoir.Core` that reaches a file, `TaskScheduling.TaskXml`, is Task Scheduler's own XML, not a teacher's page.
+**A new page's bytes are the Mac's (#1039, #1040).** A page Windows writes from a C# raw string literal (the class page skeleton) is made LF by `AssistWorkspace.PageTextFromLiteral` before it is saved, because a raw literal takes its line ends from the checkout that compiled it: built from a `core.autocrlf true` checkout, the skeleton was CRLF on every line but the unit tag's two. A new curriculum block opens with `## Curriculum connection`, the Mac's heading (the Mac's output is the `addCurriculumMentions` step in `contracts/undo-action-steps.json`, which `CurriculumMentionsTests` reads). Until #1039 Windows opened it with "Today's work points here:"; pages that carry that line keep it. Since #1070 a connection is found by the words of its heading or its box, not by its markers, so such a block is no connection and is left as it is. The only other raw literal in `Plantoir.Core` that reaches a file, `TaskScheduling.TaskXml`, is Task Scheduler's own XML, not a teacher's page.
 
 ### What Windows has built: W7b2-4, the How I Teach page (#899, #949)
 

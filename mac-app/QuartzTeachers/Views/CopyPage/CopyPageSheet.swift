@@ -173,6 +173,18 @@ struct CopyPageSheet: View {
         return nil
     }
 
+    /// Why the press is refused while either course is being changed whole
+    /// outside Undo (#1070), or nil. The button is greyed by it with no line,
+    /// as everything such a change greys is.
+    var refusedForAnotherChange: String? {
+        guard let workspaceURL = workspace.workspaceURL, let page = picker.chosenPage, let destinationCourse else {
+            return nil
+        }
+        return CopyPageSheet.whyAnotherChangeRefuses(
+            page: page.pageName, workspacePath: workspaceURL.path, source: source, destination: destinationCourse
+        )
+    }
+
     var canCopy: Bool {
         return stage == .choosing
             && picker.chosenPage != nil
@@ -426,7 +438,7 @@ struct CopyPageSheet: View {
                         lookAtWhatItWouldDo()
                     }
                 }
-                .defaultButton(isEnabled: canCopy || stage == .checking)
+                .defaultButton(isEnabled: (canCopy || stage == .checking) && refusedForAnotherChange == nil)
                 .accessibilityIdentifier("copyPageButton")
             }
         }
@@ -469,6 +481,22 @@ struct CopyPageSheet: View {
         // A Rename Unit Word of it (#899 u7-19c).
         if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: source.code) {
             return CourseActivity.availableOnceTheUnitWordIsRenamed
+        }
+        return nil
+    }
+
+    /// The page's own sentence while the course it comes from, or the one it
+    /// goes into, is being changed whole outside Undo in any window (#1070),
+    /// or nil: a page read or written then could be in either form.
+    static func whyAnotherChangeRefuses(
+        page: String, workspacePath: String, source: Course, destination: Course
+    ) -> String? {
+        for course in [source, destination] {
+            if CourseActivity.courseIsChangingOutsideUndo(folderPath: workspacePath, courseCode: course.code) {
+                return RefusedForAnotherChange.said(
+                    RefusedForAnotherChange.copyPage(page: page, course: course.displayCode, listIsBusy: false)
+                )
+            }
         }
         return nil
     }
@@ -624,6 +652,10 @@ struct CopyPageSheet: View {
             problem = refusal
             return
         }
+        if let refusedForAnotherChange {
+            problem = refusedForAnotherChange
+            return
+        }
 
         let destinationDirectoryPath: String = destinationCourse.directoryURL.path
         let destinationFolderCode: String = destinationCourse.code
@@ -663,6 +695,12 @@ struct CopyPageSheet: View {
                     )
                     return
                 }
+            }
+            // And once the backup is made: a change can begin meanwhile.
+            if let refusedForAnotherChange {
+                stage = .choosing
+                problem = refusedForAnotherChange
+                return
             }
             stage = .copying
             // Counted as reading from the source for the length of the pass,

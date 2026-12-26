@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Models.SetUp;
 
 namespace Plantoir.Tests;
 
@@ -19,6 +20,7 @@ public class QuestionRowsContractTests
     private const string OneSection = "course-management.json:backups.restoreOneSection.questionRows";
     private const string DownloadedAssistant = "shared-rules.json:assistantModelChoice.removal.questionRows";
 
+    private const string SetUpAssistant = "app-rules.json:outsideAgents.setUp.removeQuestionRows";
     private const string StopSharing = "shared-rules.json:unitPlanning.share.stopSharing.questionRows";
 
     private static JsonArray List(string entry)
@@ -124,7 +126,24 @@ public class QuestionRowsContractTests
         Assert.Equal("Cancel", question.Cancel);
     }
 
-    /// <summary>A list the contract adds is asked here or held by name; the one held is a question this app has no screen for (#903).</summary>
+    /// <summary>#903: Remove beside an assistant Plantoir set up.</summary>
+    [Fact]
+    public void RemovingAnAssistantPlantoirSetUpHasTheContractsFacts()
+    {
+        JsonNode words = ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!["setUp"]!["wording"]!;
+        foreach (AssistantSetUpAgent agent in AssistantSetUpPane.Agents)
+        {
+            var question = AssistantSetUpPane.RemoveQuestion(agent);
+            Assert.Equal(Expected(SetUpAssistant, new() { ["{tool}"] = agent.DisplayName }), question.Rows);
+            Assert.Equal(words["removeTitle"]!.ToString().Replace("{tool}", agent.DisplayName), question.Title);
+            Assert.Equal(words["removeBody"]!.ToString().Replace("{tool}", agent.DisplayName), question.Message);
+            Assert.Equal(words["removeConfirmButton"]!.ToString(), question.Action);
+            Assert.Equal(words["cancelButton"]!.ToString(), question.Cancel);
+            Assert.Null(question.OtherAction);
+        }
+    }
+
+    /// <summary>A list the contract adds is asked here or held by name.</summary>
     [Fact]
     public void EveryListOfFactsIsAskedHereOrHeldByName()
     {
@@ -132,7 +151,7 @@ public class QuestionRowsContractTests
         foreach (string path in Directory.GetFiles(Path.Combine(ContractLoader.RepositoryRoot, "contracts"), "*.json"))
             Walk(JsonNode.Parse(File.ReadAllText(path)), Path.GetFileName(path) + ":", lists);
         Assert.True(lists.Count >= 5, "the walk found only " + lists.Count);
-        string[] here = [WholeCourse, OneSection, DownloadedAssistant, StopSharing];
+        string[] here = [WholeCourse, OneSection, DownloadedAssistant, StopSharing, SetUpAssistant];
         var held = NamedGapLedger.GapsIn(NamedGapLedger.QuestionRowLists, lists, here);
         Assert.Equal(lists.Order(StringComparer.Ordinal), here.Concat(held).Order(StringComparer.Ordinal));
     }

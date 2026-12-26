@@ -22,7 +22,7 @@ public class SharedStateScanTests
     /// <summary>The writes with no lock in sight, by file, and why each is safe.</summary>
     private static readonly Dictionary<string, (int Count, string Why)> Allowed = new(StringComparer.Ordinal)
     {
-        ["Plantoir/App.xaml.cs"] = (12, "the interface thread's own: the app's windows, its launch and its quit; the settings and the updater are set as it launches"),
+        ["Plantoir/App.xaml.cs"] = (13, "the interface thread's own: the app's windows, its launch and its quit; the settings and the updater are set as it launches"),
         ["Plantoir/MainWindow.xaml.cs"] = (2, "the interface thread's own"),
         ["Plantoir/Services/BackupSpaceNews.cs"] = (4, "the interface thread's own: the news is taken there"),
         ["Plantoir/Services/CourseNameCatalogs.cs"] = (2, "the interface thread's own; the same list whoever reads it first"),
@@ -30,6 +30,7 @@ public class SharedStateScanTests
         ["Plantoir/Services/SessionEnding.cs"] = (2, "the interface thread's own: Windows' own message to the window"),
         ["Plantoir/ViewModels/WorkspaceViewModel.cs"] = (4, "the interface thread's own"),
         ["Plantoir/Views/CopyAPageDialog.cs"] = (1, "a test's hook, null in the app"),
+        ["Plantoir/Views/DeleteAnOldWebsiteDialog.cs"] = (1, "a UI test's hook, null in the app; a Debug build only"),
         ["Plantoir/Views/FolderActions.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/FolderIcons.cs"] = (1, "the interface thread's own"),
         ["Plantoir/Views/LicenceAgreementWindow.cs"] = (2, "the interface thread's own"),

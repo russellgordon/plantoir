@@ -35,6 +35,7 @@ struct WindowRootView: View {
         MainWindowView()
             .environment(workspace)
             .focusedSceneValue(\.workspace, workspace)
+            .modifier(EscapeClosesTheTip(workspace: workspace))
             .onAppear {
                 WorkspaceModel.registerWindowModel(workspace)
                 // Every window installs it; any live one opens the next.
@@ -51,6 +52,7 @@ struct WindowRootView: View {
             }
             .background(WindowAccessor { window in
                 workspace.window = window
+                TipsModel.shared.askSoon()
                 attemptClaim(for: window)
                 let folderPath: String = LogRedactor.redacting(workspace.workspaceURL?.path ?? "")
                 AppLog.interface.info("""
@@ -79,12 +81,18 @@ struct WindowRootView: View {
                 guard (notification.object as? NSWindow) === workspace.window else {
                     return
                 }
+                // The teacher is back at this window: a tip may be due.
+                TipsModel.shared.askSoon()
                 if let path = workspace.workspaceURL?.path {
                     WorkspaceModel.mostRecentKeyFolderPath = path
                     // And for the next LAUNCH: the last working folder is
                     // the one last in front, not the one last chosen (#311).
                     workspace.rememberAsTheLastWorkingFolder()
                 }
+            }
+            // A window can be key before Plantoir is the active app (#851).
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                TipsModel.shared.askSoon()
             }
             // A sheet or alert on THIS window greys every menu verb (#457):
             // a menu key equivalent fires behind a sheet otherwise. AppKit's
@@ -99,6 +107,7 @@ struct WindowRootView: View {
                 if (notification.object as? NSWindow) === workspace.window {
                     workspace.sheetIsUp = false
                     workspace.goOnWithTheStoppedCommand()
+                    TipsModel.shared.askSoon()
                 }
             }
             // Whether the folder's drive is connected (#1068, ruling 225.5):

@@ -9,6 +9,33 @@ namespace Plantoir.Core.Assist;
 /// <param name="PutBackElsewhere">Finish found every page put back by another window: what to say, with Try Again.</param>
 public readonly record struct TheRestAtDeploy(bool IsFinished, SaveThatStopped? PutBackElsewhere = null);
 
+/// <summary>What comes after the hide of the classes unticked at Deploy, once everything there was to say has been said.</summary>
+public enum AfterTheHide
+{
+    /// <summary>Nothing is deployed.</summary>
+    IsCancelled,
+
+    /// <summary>Every unticked class is hidden and the front page has followed.</summary>
+    GoesOn,
+
+    /// <summary>Try Again, for classes that can be seen again: the same ones are hidden once more.</summary>
+    HidesAgain,
+}
+
+/// <summary>
+/// What a deploy looks at and says after that hide (<c>shared-rules.json</c> →
+/// <c>classesDatedLater.messagesInOrder</c> and <c>seenAgain</c>); the order is
+/// <see cref="ClassesDatedLater.WhatComesAfterTheHide"/>'s.
+/// </summary>
+/// <param name="AnotherProgram">Says that another program changed the one page as it was hidden (ruling 223.7).</param>
+/// <param name="ClassesSeen">How many of the unticked classes can be seen by students now.</param>
+/// <param name="SeenAgain">Says that they can be, given how many. True for Try Again; anything else is Cancel.</param>
+/// <param name="WhatTheHideSaid">Shows what the hide itself said of a class that it left visible.</param>
+/// <param name="FrontPageFollows">Looks at the front page and says when it is behind (ruling 227.2): true once it has followed.</param>
+public sealed record MessagesAtDeploy(
+    Func<AnotherProgramChangedAPage, Task> AnotherProgram, Func<int> ClassesSeen, Func<int, Task<bool>> SeenAgain,
+    Func<Task> WhatTheHideSaid, Func<Task<bool>> FrontPageFollows);
+
 /// <summary>
 /// A deploy that waits for the classes unticked at it (#1068, rulings 227.2
 /// and 228.2): it goes on or it is cancelled, once, whichever comes first. The

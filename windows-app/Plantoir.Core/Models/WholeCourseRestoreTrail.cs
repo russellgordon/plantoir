@@ -19,7 +19,7 @@ public static class WholeCourseRestoreTrail
     {
         FolderRename, Busy, OutsideSession, AnotherRestore, EarlierRestore, BuildingElsewhere,
         NotEnoughSpace, RanOutOfSpace, Unreadable, MediaNotPutBack, AMoveFailed, LockedAtTheTop, CourseFolderLocked, OtherProblem,
-        UnitWordRename, FolderInTheWay,
+        UnitWordRename, FolderInTheWay, AnotherChange,
     }
 
     /// <summary>When a refusal was asked (the mac's <c>AskedWhen</c>); <see cref="Phrase(AskedWhen)"/> says it.</summary>
@@ -71,6 +71,7 @@ public static class WholeCourseRestoreTrail
     {
         CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay => DidNotGoAhead.FolderRename,
         CourseRestorer.WholeCourseRefusal.UnitWordRenameUnderWay => DidNotGoAhead.UnitWordRename,
+        CourseRestorer.WholeCourseRefusal.AnotherChangeUnderWay => DidNotGoAhead.AnotherChange,
         CourseRestorer.WholeCourseRefusal.Busy => DidNotGoAhead.Busy,
         CourseRestorer.WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore => DidNotGoAhead.OutsideSession,
         CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay => DidNotGoAhead.AnotherRestore,
@@ -82,11 +83,19 @@ public static class WholeCourseRestoreTrail
     /// THE one writer of <c>course restore left as it was</c> (the mac's
     /// <c>noteDidNotGoAhead</c>): which course, which backup, why, the item's
     /// name for a lock at the top, when a refusal was asked, and where
-    /// newcomers were kept. A stop part way writes its own line instead.
+    /// newcomers were kept. A stop part way writes its own line instead, and
+    /// another change to the course (#1070) is the contract's whole line,
+    /// <c>restoreCourseTrailLine</c>, with no phrase.
     /// </summary>
     public static void NoteDidNotGoAhead(DidNotGoAhead kind, string courseCode, string backupFileName,
         string? detail = null, AskedWhen? asked = null, string? newcomersKeptAt = null)
     {
+        if (kind == DidNotGoAhead.AnotherChange)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                Plantoir.Core.Undo.RefusedForAnotherChange.RestoreCourseTrailLine(courseCode, listIsBusy: false), courseCode, 0);
+            return;
+        }
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
             ActivityTrail.CourseRestoreLeftAsItWasLine(backupFileName, Phrase(kind), detail,
                 asked is { } when ? Phrase(when) : null, newcomersKeptAt),

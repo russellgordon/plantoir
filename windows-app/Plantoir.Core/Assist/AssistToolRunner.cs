@@ -234,7 +234,7 @@ public sealed class AssistToolRunner
     internal static AssistToolAnswer? AddClassWaits(string toolName, JsonObject arguments, string? workingFolder, string courseCode, ClassNoun noun)
     {
         if (!AddClassTools.Contains(toolName) || workingFolder is null) return null;
-        if (!Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)) return null;
+        if (!Plantoir.Core.Models.CourseActivity.AnotherChangeHoldsTheCourse(workingFolder, courseCode)) return null;
         var change = new SaveThatStopped.Change.Added(HowManyClassesAreAskedFor(arguments));
         SaveThatStopped stopped = SaveThatStopped.SaidForAnotherChange(change, noun, courseCode, listIsBusy: false);
         string forTheModel = SaveThatStopped.SaidForAnotherChange(change, ClassNoun.Class, courseCode, listIsBusy: false).AsSentences;

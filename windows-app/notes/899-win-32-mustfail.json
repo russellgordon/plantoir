@@ -18,7 +18,7 @@
     "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
     "old": "        [\"cloudflareAccountID\"] = nameof(CloudflareAccountId),\n",
     "new": "        [\"cloudflareAccountID\"] = nameof(CloudflareAccountId),\n        [\"assistantPlansAccepted\"] = nameof(PlansAcceptedCount),\n",
-    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.TheContractTableHoldsTheEightKeys"
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoSettingsStepTests.TheContractTableHoldsTheNineKeys"
   },
   {
     "name": "4 a step for an unchanged value",

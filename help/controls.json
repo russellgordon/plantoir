@@ -1737,6 +1737,39 @@
     "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
    }
   },
+  "curriculumConnectionsSetting": {
+   "label": "Curriculum connections",
+   "mac": {
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.label"
+   },
+   "windows": {
+    "label": "Curriculum connections",
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.label",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
+  },
+  "curriculumConnectionsListed": {
+   "label": "Listed in full",
+   "mac": {
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.buttons.listed"
+   },
+   "windows": {
+    "label": "Listed in full",
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.buttons.listed",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
+  },
+  "curriculumConnectionsFolded": {
+   "label": "Folded into a box",
+   "mac": {
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.buttons.folded"
+   },
+   "windows": {
+    "label": "Folded into a box",
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.buttons.folded",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
+  },
   "courseSettingsMarksPart": {
    "label": "Marks",
    "mac": {

@@ -161,7 +161,17 @@ public static class UndoFolderOpening
 {
     // MARK: - Functions
 
-    /// <summary>Starts the hand-over to the working folder at <paramref name="workingFolder"/>, just opened in a window.</summary>
-    public static void Start(string workingFolder) =>
-        _ = Task.Run(() => UndoLists.Current.HandOverTheNoFolderSteps(workingFolder));
+    /// <summary>
+    /// Starts, for the working folder at <paramref name="workingFolder"/> just
+    /// opened in a window: the settling of a whole-course change a killed
+    /// Plantoir left part way in it (#1070), then the hand-over.
+    /// </summary>
+    /// <param name="whenAChangeWasSettled">Called off the UI thread when a change of this folder was settled by this
+    /// process, now or at its launch, so the window reads the folder again: it may have read it half changed.</param>
+    public static void Start(string workingFolder, Action? whenAChangeWasSettled = null) =>
+        _ = Task.Run(() =>
+        {
+            if (UndoLists.Current.OutsideUndo.SettleAtOpening(workingFolder)) whenAChangeWasSettled?.Invoke();
+            UndoLists.Current.HandOverTheNoFolderSteps(workingFolder);
+        });
 }

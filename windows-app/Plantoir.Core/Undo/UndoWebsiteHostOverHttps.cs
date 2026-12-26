@@ -154,7 +154,7 @@ internal static class UndoCredentialManager
 /// process. The synchronous <see cref="Live"/> and <see cref="MakeLive"/> run
 /// on the move's own background thread, never the UI thread.
 /// </summary>
-internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
+internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
 {
     // MARK: - Stored properties
 
@@ -284,13 +284,17 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     /// body, to the address the live version is read from; null when deleted
     /// (2xx, or 404: already gone), else <see cref="WhyNotDeleted"/>.
     /// </summary>
-    public async Task<string?> WhyTheSiteWasNotDeletedAsync(string destination, string site)
+    public async Task<string?> WhyTheSiteWasNotDeletedAsync(string destination, string site) =>
+        (await DeletedAsync(destination, site).ConfigureAwait(false)).Why;
+
+    /// <summary>The one DELETE of a whole website: why it was not deleted, null when it was, and the host's answer when there was one.</summary>
+    private async Task<(string? Why, (HttpStatusCode Status, string Body)? Answer)> DeletedAsync(string destination, string site)
     {
         string? token = TokenFor(destination);
-        if (token is null) return WhyNotDeleted(hasToken: false, hasAddress: false, status: null);
-        if (LiveAddress(destination, site) is not { } address) return WhyNotDeleted(hasToken: true, hasAddress: false, status: null);
+        if (token is null) return (WhyNotDeleted(hasToken: false, hasAddress: false, status: null), null);
+        if (LiveAddress(destination, site) is not { } address) return (WhyNotDeleted(hasToken: true, hasAddress: false, status: null), null);
         (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Delete, address, token).ConfigureAwait(false);
-        return WhyNotDeleted(hasToken: true, hasAddress: true, status: answer is { } given ? (int)given.Status : null);
+        return (WhyNotDeleted(hasToken: true, hasAddress: true, status: answer is { } given ? (int)given.Status : null), answer);
     }
 
     /// <summary>

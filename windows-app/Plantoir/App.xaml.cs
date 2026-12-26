@@ -15,7 +15,19 @@ public partial class App : Application
     public static Plantoir.Core.Scripting.EndedByItself.Offer? PendingReportOffer { get; set; }
 
     public static AppSettings Settings { get; private set; } = null!;
+
+    /// <summary>Setting up Claude Code and Codex, one for the whole app (#903): it outlives the Settings window.</summary>
+    public static Plantoir.Core.Models.SetUp.AssistantSetUpCentre AssistantSetUps { get; private set; } = null!;
     private static readonly List<MainWindow> _windows = new();
+
+    /// <summary>Tips (#851): one for the run, over <see cref="Settings"/>. The first window asks first, once the launch has settled the teacher's first release.</summary>
+    public static Plantoir.Core.Models.TipsModel Tips => s_tips.Value;
+
+    private static readonly Lazy<Plantoir.Core.Models.TipsModel> s_tips = new(() => new Plantoir.Core.Models.TipsModel(
+        () => Settings,
+        Plantoir.Core.Assist.AppUpdates.Spell((System.Reflection.Assembly.GetEntryAssembly() ?? typeof(App).Assembly).GetName().Version ?? new Version(0, 0)),
+        Plantoir.Core.Models.TipRules.IsHeld(AppDataRoot.IsRedirected, Environment.GetCommandLineArgs().Contains("--stage-scene"), Environment.GetCommandLineArgs()),
+        () => DateTime.UtcNow));
 
     /// <summary>
     /// The update engine (#337), or null in a development build (no feed at
@@ -223,6 +235,21 @@ public partial class App : Application
             AppSettings.Current = Settings;
         }
 
+        // #903: a set-up a quit or a crash cut short is settled first, off this
+        // thread, then the doors are asked again. The pane offers nothing until then.
+        string pretendSetUps = "";
+#if DEBUG
+        // Nothing is downloaded and no program is run: the engine works in this folder of the test's own.
+        pretendSetUps = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--assistant-set-ups-pretend-in-for-tests");
+        if (pretendSetUps.Length > 0) AssistantSetUps = Services.PretendSetUps.Centre(pretendSetUps, Plantoir.Core.Models.SetUp.AssistantSetUpTrail.Note);
+#endif
+        if (pretendSetUps.Length == 0)
+            AssistantSetUps = new Plantoir.Core.Models.SetUp.AssistantSetUpCentre(
+                Plantoir.Core.Models.SetUp.SetUpPlaces.Live, new Plantoir.Core.Models.SetUp.LiveSetUpWorld(),
+                Plantoir.Core.Models.SetUp.AssistantSetUp.DoorFindsIt, Plantoir.Core.Models.SetUp.AssistantSetUpCentre.OpenSignInWindow,
+                Plantoir.Core.Models.SetUp.AssistantSetUpTrail.Note, settleIsPending: true);
+        _ = SettleSetUpsCutShortAsync();
+
         // A token known not to work is remembered across a quit (ruling 209),
         // so Deploy is grey from the first window. Written on this thread only.
         var settingsThread = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
@@ -248,11 +275,7 @@ public partial class App : Application
             bool byItself = Plantoir.Core.Assist.AppUpdates.ConsumeUpdatedByItselfMarker(AppDataRoot.Current, runningVersion);
             if (Plantoir.Core.Assist.AppUpdates.AppUpdatedLine(Settings.LastLaunchedVersion, running, byItsOwnUpdater: byItself) is { } line)
                 Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.AppUpdated, line);
-            if (Settings.LastLaunchedVersion != running)
-            {
-                Settings.LastLaunchedVersion = running;
-                Settings.Save();
-            }
+            Settings.NoteThisLaunch(running);
         }
         catch (Exception ex) { LogDiagnostic($"app updated: {ex.Message}"); }
 
@@ -323,6 +346,9 @@ public partial class App : Application
         // #1076: every Preview holds once its lease is taken, until this file exists, then ends.
         string previewRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--preview-holds-its-lease-for-tests");
         if (previewRelease.Length > 0) Views.SectionDetailView.PreviewHoldsItsLeaseForTestsUntil = previewRelease;
+        // #723: an old website's deleting is answered by this file, and Cloudflare is never asked.
+        string oldWebsiteAnswers = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--old-websites-answer-from-for-tests");
+        if (oldWebsiteAnswers.Length > 0) Views.DeleteAnOldWebsiteDialog.AnswersFromForTests = oldWebsiteAnswers;
 #endif
         bool feedForTests = testFeed.Length > 0 && testKey.Length > 0;
         if (feedForTests) LogDiagnostic($"update feed for tests: {testFeed}");
@@ -688,6 +714,16 @@ public partial class App : Application
         await SettingsAutosave.WhenEveryWriteEnds();
     }
 
+    private static async Task SettleSetUpsCutShortAsync()
+    {
+        try
+        {
+            await AssistantSetUps.SettleAsync().ConfigureAwait(false);
+            Plantoir.Core.Assist.OutsideAssistantPresence.Refresh();
+        }
+        catch (Exception ex) { LogDiagnostic($"settling an assistant's set-up: {ex.Message}"); }
+    }
+
     /// <summary>The UI thread's queue, kept by OnLaunched: the quit an update asks for is carried to it (#632).</summary>
     private static Microsoft.UI.Dispatching.DispatcherQueue? _uiThread;
 
@@ -717,6 +753,10 @@ public partial class App : Application
         try { Plantoir.Core.Scripting.ActivityTrail.NoteClosed(Services.SessionEnding.ClosingReason(_installerStarted)); }
         catch (Exception ex) { LogDiagnostic($"closing line: {ex.Message}"); }
         WorkspaceViewModel.IsTerminating = true;
+        // #903: a set-up under way ends before Plantoir does, and the next
+        // opening finishes it or takes it away, as the quit question said.
+        try { AssistantSetUps.StopEverySetUp(); }
+        catch (Exception ex) { LogDiagnostic($"assistants' set-ups at quit: {ex.Message}"); }
         // #889: every deployed folder shown stops with Plantoir, never asked
         // about (quittingWhileWorkIsUnderWay: nothing is built or written).
         try { Plantoir.Core.Models.DeployedFolderShows.Shared.StopEverything(); }

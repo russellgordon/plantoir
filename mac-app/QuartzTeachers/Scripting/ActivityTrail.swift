@@ -1289,6 +1289,10 @@ nonisolated enum ActivityTrail {
         /// because it changes things a teacher sees weeks later: the address
         /// can change, and a custom domain went with the deleted project.
         case cloudflareProjectMadeAgain = "cloudflare project made again"
+        /// A teacher deleted a website a class left behind at Roll Over, or
+        /// Cloudflare did not delete it (#723): its address and which, and
+        /// why not. Never the account, the token or Cloudflare's own words.
+        case oldWebsiteDeleted = "old website deleted"
         /// A course's unit plans shared to Cloudflare Pages (#709), read from
         /// `share_plan.py`'s marker by `PlanShareReport`: the course, the
         /// school year, how many units, with a password or open, answer keys
@@ -1694,6 +1698,10 @@ nonisolated enum ActivityTrail {
         /// deploy with nothing said (#1175): the class it shows now and the
         /// one it was refused with, as file names.
         case changedAFrontPageLeftBehind = "changed a front page left behind"
+        /// A change moved the section's pages, the front page could not
+        /// follow, and that was said (#1175): the class it still shows, as a
+        /// file name.
+        case frontPageStillShowsAnotherClass = "front page still shows another class"
         /// A remembered timetable holding a date that cannot be a class date
         /// was read as nothing remembered (#377, from Windows #144): the
         /// course, the section and that date. Without it, a problem report
@@ -1729,6 +1737,11 @@ nonisolated enum ActivityTrail {
         /// and places only.
         /// "Why did my class disappear from the site?" is answered here.
         case laterClassesAsked = "asked about classes dated after the next class"
+        /// Cancel at Deploy took back the hide of the classes unticked there
+        /// (#1068, ruling 240.3): how many were published again, or how many
+        /// could not be, and their PLACES. Without it the trail says that
+        /// they were hidden and never what became of them.
+        case untickedClassesAfterCancel = "unticked classes after Cancel at Deploy"
         /// A deploy went out with classes dated after the next class and
         /// nobody to ask — a scheduled deploy (#475): their PLACES, at most
         /// ten, then "and N more". The deploy is not held up; this is the
@@ -1844,6 +1857,18 @@ nonisolated enum ActivityTrail {
         /// `PLANTOIR_FOLDER_NOT_OPENED:` line by `CourseFolderNotOpened`. Never the
         /// folder's name, which is the teacher's.
         case folderCouldNotBeOpenedForABuild = "folder could not be opened for a build"
+
+        // ---- Tips (#851) ----
+
+        /// A tip appeared: its title, one line for each tip. The words of all
+        /// four are `TipsTrail`'s.
+        case tipShown = "tip shown"
+        /// A tip was closed: its title, and whether its own button was pressed.
+        case tipClosed = "tip closed"
+        /// The teacher changed the switch in Settings.
+        case tipsTurnedOffOrOn = "tips turned off or on"
+        /// The teacher chose Help ▸ Show Tips Again.
+        case tipsShownAgain = "tips shown again"
     }
 
     // MARK: - Stored properties

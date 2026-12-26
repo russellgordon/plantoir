@@ -259,15 +259,11 @@ struct SectionDetailView: View {
     @State var verbSheet: SectionVerbSheetModel?
 
     /// A page another program changed at the same moment, said on the window
-    /// (#1068): after a button of the banner, or after a class was hidden at
-    /// Deploy.
+    /// (#1068): after a button of the banner.
     @State var anotherProgramsChange: StoppedChange?
 
     /// Its versions of several pages, after a button of the banner: a sheet.
     @State var versionsKept: AnotherProgramChangedAPage?
-
-    /// The same, waiting for the sheet at Deploy to go.
-    @State var anotherProgramsChangeAtDeploy: AnotherProgramChangedAPage?
 
     /// The folder the last preview or deploy could not open, while its sheet
     /// is up (#870).
@@ -749,7 +745,8 @@ struct SectionDetailView: View {
                     // Named by the window's own title (#993, D16), without
                     // " — Edited".
                     name: tabBarName,
-                    identifier: "sectionTabs"
+                    identifier: "sectionTabs",
+                    tabWithATip: (tab: .coverage, tip: .seeWhatYourCourseCovers)
                 )
             }
             // Only the chosen tab's content is in the window (#793, the plan
@@ -895,6 +892,7 @@ struct SectionDetailView: View {
                     .disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)
                     .help("Edit this section's pages in Obsidian")
                     .accessibilityIdentifier("openInObsidianButton")
+                    .tipPlace(.printAPageAsAHandout, isReady: FolderActions.obsidianIsInstalled)
 
                     // One stable item that changes face, not two swapped
                     // items — swapping rebuilds the toolbar (same glitch).
@@ -998,6 +996,8 @@ struct SectionDetailView: View {
                         }
                     }
                     .accessibilityIdentifier("openInBrowserButton")
+                    // Not while the button would open a preview (#851).
+                    .tipPlace(.seeTheWebsiteInYourFolder, isHere: previewURL == nil && deployedFolderIsReady)
 
                 }
             }
@@ -1925,7 +1925,8 @@ struct SectionDetailView: View {
                             openFolderInBrowser: { sectionFolder in
                                 openTheFolderADeployNamed(sectionFolder)
                             },
-                            taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber)
+                            taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber),
+                            fullCloudflareAccount: fullCloudflareAccountPanel
                         )
                     }
                 }
@@ -1962,6 +1963,18 @@ struct SectionDetailView: View {
                 .progressViewStyle(.linear)
         }
         .padding(12)
+    }
+
+    /// What the deploy panel needs when Cloudflare has no room for another
+    /// website (#723).
+    var fullCloudflareAccountPanel: FullCloudflareAccountPanel? {
+        guard let workingFolder = workspace.workspaceURL else {
+            return nil
+        }
+        return FullCloudflareAccountPanel(deployRun: deployRunner, workingFolder: workingFolder, done: {
+            // This ending, by its number, so the next deploy is shown.
+            deployEndingHiddenHere = deployRun.endings
+        })
     }
 
     /// What the deploy panel is called. Names the destination currently
@@ -2136,6 +2149,23 @@ struct SectionDetailView: View {
     /// rule without building this view.
     static func progressPanelTakesTheCancelKeys(previewIsShowing: Bool) -> Bool {
         return !previewIsShowing
+    }
+
+    /// Whether the Website tab gives its place to the console: while
+    /// something runs, and while there is an ending to show. A preview's
+    /// older output does not keep a deploy's ending up once its Done is
+    /// pressed (#723).
+    static func consoleIsShown(
+        isBusy: Bool, previewHasOutput: Bool, showsDeployProgress: Bool,
+        deployRun: SectionDeployRun, hidingEnding: Int?
+    ) -> Bool {
+        if isBusy || deployRun.isShown(hidingEnding: hidingEnding) {
+            return true
+        }
+        if showsDeployProgress && deployRun.isHidden(hidingEnding) {
+            return false
+        }
+        return previewHasOutput
     }
 
     /// Whichever task is running now, or — once both have finished — the

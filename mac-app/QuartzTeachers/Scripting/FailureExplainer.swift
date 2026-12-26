@@ -493,6 +493,18 @@ struct FailureExplainer {
         return paragraphs.isEmpty ? nil : paragraphs.joined(separator: "\n\n")
     }
 
+    /// Whether a section's deploy failed because Cloudflare had no room for
+    /// its website, and `explanation(in:)` says so: when the message with
+    /// its three buttons is shown (`shared-rules.json` →
+    /// `fullCloudflareAccount.message`). Not for sharing unit plans, whose
+    /// own line has no "was not deployed".
+    static func cloudflareAccountIsFull(in output: String) -> Bool {
+        guard let accountFull = cloudflareAccountFullExplanation(in: output) else {
+            return false
+        }
+        return explanation(in: output) == accountFull
+    }
+
     /// Netlify limits how often sites can be created and deployed.
     ///
     /// Matched on the launcher's own phrase, `Netlify API error 429`

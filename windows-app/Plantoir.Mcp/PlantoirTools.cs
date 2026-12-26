@@ -442,7 +442,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var outcome = workspace.PrepareForStartOfYear(course, section, planCode, StartOfYearAskedFrom.AnOutsideAssistant);
             if (outcome.Changed) return WithTheFrontPage(outcome.FrontPageStillShows, Answering(outcome.Message));
             // Nothing was left to hide, and the front page is still behind, or has just followed: only that (#1175).
-            if (outcome.FrontPageStillShows is { } behind) return Answering(behind.AsSentences);
+            if (outcome.FrontPageStillShows is { } behind) return Answering(ToldToAnAssistant(behind));
             if (outcome.FrontPageNowShows is not null) return Answering(outcome.Message);
             // Not Changed: refused before anything changed, or stopped part way
             // (#899 W7b2-5: the part-way sentence names what was kept). Either
@@ -1411,6 +1411,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 : (SettleTheWebsiteAfterARollover(found, section, "new", "yes", address_word, newWebsite), new FrontPageTry(result.FrontPageStillShows, null, Written: false));
             // "Already" is not said while the front page is behind, nor once it has just followed (#1175).
             string? ofTheFrontPage = frontPage.AsSentences;
+            frontPage.StillBehind?.NoteThatItIsSaid();
             var text = new StringBuilder(plan.ChangesNothing && ofTheFrontPage is not null ? "" : result.Message + "\n");
             text.Append(aboutTheWebsite);
             text.Append("\n\nNothing was hidden. Preview the section and check the dates and structure look right, " +
@@ -1619,6 +1620,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                     : ("", workspace.TryTheFrontPageWhenAskedAgain(found.Code, number, AssistWorkspace.AReDateOf(found, isARollover: false)));
                 if (workspace.SpeaksFromTheMenu && frontPage.StillBehind is { } left) return WithTheFrontPage(left, Answering(already));
                 // What became of the website first, then the front page.
+                frontPage.StillBehind?.NoteThatItIsSaid();
                 if (frontPage.AsSentences is { } ofTheFrontPage)
                     return aboutTheWebsiteOnly.Length == 0 ? Answering(ofTheFrontPage)
                         : Answering(ForTheTeacher(aboutTheWebsiteOnly, found) + "\n\n" + ofTheFrontPage,
@@ -2757,11 +2759,19 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             meta[AssistToolAnswer.FrontPageStillShowsKey] = behind.ToJson();
             return answer;
         }
+        behind.NoteThatItIsSaid();
         if (meta[AssistToolAnswer.TeacherSummaryKey]?.GetValue<string>() is { } summary)
             meta[AssistToolAnswer.TeacherSummaryKey] = FrontPageStillShows.Under(summary, behind);
         if (answer.Content.Count > 0 && answer.Content[0] is TextContentBlock said)
             answer.Content[0] = new TextContentBlock { Text = FrontPageStillShows.Under(said.Text, behind) };
         return answer;
+    }
+
+    /// <summary>What an assistant says of a front page left behind, with its line on the activity record.</summary>
+    private static string ToldToAnAssistant(FrontPageStillShows behind)
+    {
+        behind.NoteThatItIsSaid();
+        return behind.AsSentences;
     }
 
     /// <summary>What a plan with nothing to do was asked for.</summary>
@@ -2781,7 +2791,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     {
         FrontPageTry tried = workspace.TryTheFrontPageWhenAskedAgain(course, section, asked);
         if (tried.StillBehind is { } behind)
-            return workspace.SpeaksFromTheMenu ? WithTheFrontPage(behind, Answering(already)) : Answering(behind.AsSentences);
+            return workspace.SpeaksFromTheMenu ? WithTheFrontPage(behind, Answering(already)) : Answering(ToldToAnAssistant(behind));
         string said = tried.AsSentences ?? already;
         if (tried.Written && preview
             && await workspace.BuildThePreviewAfterTheFrontPage(course, section, Relay(progress), cancellation) is { } note)

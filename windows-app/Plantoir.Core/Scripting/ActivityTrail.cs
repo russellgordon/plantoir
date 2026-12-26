@@ -34,6 +34,9 @@ public static class ActivityTrail
 
         /// <summary>A front page a change was refused, changed at the section's next preview or deploy with nothing said on screen (#1175, rulings 227.5, 230.1 and 230.2). File names only.</summary>
         ChangedAFrontPageLeftBehind,
+
+        /// <summary>A change moved the section's pages, the front page could not follow, and that was said (#1175). File names only.</summary>
+        FrontPageStillShowsAnotherClass,
         SettingsCouldNotBeSaved,
         TaskStarted,
         TaskFinished,
@@ -517,6 +520,24 @@ public static class ActivityTrail
         /// course, the section and which of the three — never a page.
         /// </summary>
         OutsideAssistantWorkedWhileAPreviewWasOpen,
+        /// <summary>Settings ▸ Other Assistants came on show, and from where (#903). Nothing is offered unasked.</summary>
+        OutsideAssistantSetUpOpened,
+        /// <summary>Plantoir's record of the assistants it set up could not be read and was kept aside, with the name it was given.</summary>
+        OutsideAssistantSetUpRecordSetAside,
+        /// <summary>The teacher chose Download and Set Up, for which assistant.</summary>
+        OutsideAssistantSetUpStarted,
+        /// <summary>An assistant's programs are in place and made by its maker, and how many seconds it took.</summary>
+        OutsideAssistantSetUp,
+        /// <summary>A set-up that did not finish, and why; never what it printed.</summary>
+        OutsideAssistantCouldNotBeSetUp,
+        /// <summary>A set-up a quit or a crash cut short was completed, or taken away.</summary>
+        OutsideAssistantSetUpSettled,
+        /// <summary>An assistant's sign-in window was opened.</summary>
+        OutsideAssistantSignInOpened,
+        /// <summary>Exit codes only: never the account.</summary>
+        OutsideAssistantSignInChecked,
+        /// <summary>What Plantoir's set-up had added was taken away. Counts only, never a path.</summary>
+        OutsideAssistantRemoved,
         /// <summary>
         /// The window read a serving preview's end as closed by another
         /// program's deploy — an outside assistant's deploy_section or a
@@ -637,6 +658,12 @@ public static class ActivityTrail
         /// address the site answers at now — the address can change.
         /// </summary>
         CloudflareProjectMadeAgain,
+        /// <summary>
+        /// A teacher deleted a website a class left behind at Roll Over, or
+        /// Cloudflare did not delete it (#723): its address and which, and why
+        /// not. Never the account, the token or Cloudflare's own words.
+        /// </summary>
+        OldWebsiteDeleted,
 
         /// <summary>
         /// A build left course files off its site because no page students can
@@ -829,6 +856,13 @@ public static class ActivityTrail
         /// does it keep asking me?".
         /// </summary>
         LaterClassesAsked,
+        /// <summary>
+        /// Cancel at Deploy took back the hide of the classes unticked there
+        /// (#1068, ruling 240.3): how many were published again, or how many
+        /// could not be, and their PLACES. Without it the trail says that they
+        /// were hidden and never what became of them.
+        /// </summary>
+        UntickedClassesAfterCancel,
         /// <summary>
         /// A scheduled deploy went out with classes dated after the next class
         /// (#475): nobody is awake to ask, so it goes as it is, and this
@@ -1150,6 +1184,16 @@ public static class ActivityTrail
         DeployedFolderNoLongerShown,
         /// <summary>#889: a deployed folder could not be opened, and why, in a few words.</summary>
         DeployedFolderCouldNotBeOpened,
+
+        // ---- Tips (#851), each written by Plantoir.Core.Models.TipsModel. A tip is named by its title ----
+        /// <summary>A tip was shown, one line a tip.</summary>
+        TipShown,
+        /// <summary>A tip went away, and whether its own button was pressed.</summary>
+        TipClosed,
+        /// <summary>The switch in Settings was changed.</summary>
+        TipsTurnedOffOrOn,
+        /// <summary>Help ▸ Show Tips Again.</summary>
+        TipsShownAgain,
     }
 
     public static string KeyFor(Event @event) => @event switch
@@ -1165,6 +1209,7 @@ public static class ActivityTrail
         Event.PutTodaysClassOnTheFrontPage => "put today's class on the front page",
         Event.LeftTheFrontPageAsItWas => "left the front page as it was",
         Event.ChangedAFrontPageLeftBehind => "changed a front page left behind",
+        Event.FrontPageStillShowsAnotherClass => "front page still shows another class",
         Event.SettingsCouldNotBeSaved => "settings could not be saved",
         Event.TaskStarted => "task started",
         Event.TaskFinished => "task finished",
@@ -1248,6 +1293,15 @@ public static class ActivityTrail
         Event.ScheduledPublishFinished => "scheduled publish finished",
         Event.BuildDeclinedCourseBusyElsewhere => "build declined, course busy elsewhere",
         Event.OutsideAssistantWorkedWhileAPreviewWasOpen => "outside assistant worked while a preview was open",
+        Event.OutsideAssistantSetUpOpened => "outside assistant set-up opened",
+        Event.OutsideAssistantSetUpRecordSetAside => "outside assistant set-up record set aside",
+        Event.OutsideAssistantSetUpStarted => "outside assistant set-up started",
+        Event.OutsideAssistantSetUp => "outside assistant set up",
+        Event.OutsideAssistantCouldNotBeSetUp => "outside assistant could not be set up",
+        Event.OutsideAssistantSetUpSettled => "outside assistant set-up settled",
+        Event.OutsideAssistantSignInOpened => "outside assistant sign-in opened",
+        Event.OutsideAssistantSignInChecked => "outside assistant sign-in checked",
+        Event.OutsideAssistantRemoved => "outside assistant removed",
         Event.PreviewClosedForADeploy => "preview closed for a deploy",
         Event.ScheduledPublishWaitedForTheCourse => "scheduled publish waited for the course",
         Event.ScheduledDeployTurnedOff => "scheduled deploy turned off",
@@ -1269,6 +1323,7 @@ public static class ActivityTrail
         Event.PreviewCouldNotStart => "preview could not start",
         Event.RunCouldNotBeLaunched => "run could not be launched",
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
+        Event.OldWebsiteDeleted => "old website deleted",
         Event.SiteLeavesOffFilesNoPublishedPageUses => "site leaves off files no published page uses",
         Event.FolderCouldNotBeOpenedForABuild => "folder could not be opened for a build",
         Event.CloudflareTokenEndDateLearned => "Cloudflare token end date learned",
@@ -1316,6 +1371,7 @@ public static class ActivityTrail
         Event.RanFromAMenu => "ran from a menu",
         Event.SectionMenuBackedUpACourse => "section menu backed up a course",
         Event.LaterClassesAsked => "asked about classes dated after the next class",
+        Event.UntickedClassesAfterCancel => "unticked classes after Cancel at Deploy",
         Event.LaterClassesWentOut => "deployed with classes dated after the next class",
         Event.LaterClassesHeldADeployBack => "a deploy was held back for classes dated after the next class",
         Event.CloudflareAccountIdChangedInSettings => "Cloudflare account ID changed in Settings",
@@ -1361,6 +1417,10 @@ public static class ActivityTrail
         Event.DeployedFolderOpenedInTheWebBrowser => "deployed folder opened in the web browser",
         Event.DeployedFolderNoLongerShown => "deployed folder no longer shown",
         Event.DeployedFolderCouldNotBeOpened => "deployed folder could not be opened",
+        Event.TipShown => "tip shown",
+        Event.TipClosed => "tip closed",
+        Event.TipsTurnedOffOrOn => "tips turned off or on",
+        Event.TipsShownAgain => "tips shown again",
         _ => throw new ArgumentOutOfRangeException(nameof(@event)),
     };
 

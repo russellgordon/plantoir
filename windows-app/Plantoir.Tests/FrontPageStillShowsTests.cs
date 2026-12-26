@@ -72,6 +72,33 @@ public sealed class FrontPageStillShowsTests : IDisposable
 
     // ---- Functions: the contract -----------------------------------------------------
 
+    /// <summary>
+    /// The line <c>activityTrail.mustRecord</c> has for the message, ruling
+    /// 222.3's own sentence: once to an assistant; from the menu by the window
+    /// that shows it, each time, and never by the server. MUST FAIL with no line.
+    /// </summary>
+    [Fact]
+    public async Task TheMessageIsOnTheTrailEachTimeItIsSaid()
+    {
+        string line = ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray()
+            .Single(each => each!["event"]!.ToString() == "front page still shows another class")!["line"]!.ToString()
+            .Replace("{course}/{section}", Code + "/1", StringComparison.Ordinal).Replace("{shown}", "Unit 1, Day 1", StringComparison.Ordinal);
+        int Lines() => File.Exists(_trail) ? File.ReadAllText(_trail).Split(line).Length - 1 : 0;
+        ReadOnly(true);
+
+        await Publish(new PlantoirTools(Open(AssistSurface.Outside)), "Unit 1, Day 2");
+        Assert.Equal(1, Lines());
+        AssistToolAnswer answer = await Publish(new PlantoirTools(Open(AssistSurface.Menu)), "Unit 1, Day 3");
+        Assert.Equal(1, Lines());
+        Assert.IsType<FrontPageStillShows>(answer.FrontPageStillShows).NoteThatItIsSaid();
+        Assert.Equal(2, Lines());
+
+        string Source(params string[] parts) => File.ReadAllText(Path.Combine([ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", .. parts]));
+        Assert.Contains("behind.NoteThatItIsSaid();", Source("SectionVerbDialog.cs"));
+        Assert.Contains("behind.NoteThatItIsSaid();", Source("StartOfYearDialog.cs"));
+        Assert.Contains("behind.NoteThatItIsSaid();", Source("FrontPageStillShowsDialog.cs"));
+    }
+
     [Fact]
     public void TheWordsAreTheContracts()
     {
@@ -1143,7 +1170,7 @@ public sealed class FrontPageStillShowsTests : IDisposable
     [InlineData("Views/SectionVerbDialog.cs", "if (args.Result != ContentDialogResult.Primary && _stage == Stage.Stopped && _frontPage is { } left)")]
     [InlineData("Views/SectionVerbDialog.cs", "else ShowWhatFollowsTheFrontPage(behind.AnswerAfter(tried, answer));")]
     [InlineData("Views/SectionDetailView.xaml.cs", "still => FrontPageStillShowsDialog.AskInTurn(_window, ShowsThisSection, still),")]
-    [InlineData("Views/SectionDetailView.xaml.cs", "still => _window.TryTheFrontPageAgainAtDeploy(folder, still)))")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "still => _window.TryTheFrontPageAgainAtDeploy(folder, still));")]
     [InlineData("Views/StartOfYearDialog.cs", "ShowThatTheFrontPageIsBehind(dialog, behind);\n                await rememberTheFrontPage(behind);")]
     [InlineData("Views/StartOfYearDialog.cs", "args.Cancel = true;\n                await TryAgainOnTheFrontPage(leftBehind);")]
     [InlineData("Views/SidebarPane.xaml.cs", "behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),")]

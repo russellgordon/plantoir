@@ -25,6 +25,10 @@ enum WholeCourseRestore {
         /// folder out from under the rename's swaps.
         var unitWordRenameUnderWay: Bool = false
 
+        /// The whole course is being changed outside Undo in any window
+        /// (#1070).
+        var changeOutsideUndoUnderWay: Bool = false
+
         /// This app is previewing, deploying or copying the course.
         var busyHere: Bool = false
 
@@ -70,6 +74,7 @@ enum WholeCourseRestore {
     enum Refusal: String, Equatable {
         case folderRenameUnderWay
         case unitWordRenameUnderWay
+        case anotherChangeUnderWay
         case busy
         case claudeIsRevisingTheCourseRestore
         case anotherRestoreUnderWay
@@ -83,6 +88,9 @@ enum WholeCourseRestore {
     enum DidNotGoAhead: String, Equatable {
         case folderRename = "refused: a folder of the course is being renamed"
         case unitWordRename = "refused: the course's Unit word is being renamed"
+        /// Written as `RefusedForAnotherChange.restoreCourseTrailLine`, the
+        /// contract's whole line, never as this phrase.
+        case anotherChange = "refused: another change to the course is still being made"
         case busy = "refused: the course is previewing or deploying here"
         case outsideSession = "refused: an outside assistant's session holds the course"
         case anotherRestore = "refused: another restore of the course has not finished"
@@ -105,6 +113,8 @@ enum WholeCourseRestore {
                 return .folderRename
             case .unitWordRenameUnderWay:
                 return .unitWordRename
+            case .anotherChangeUnderWay:
+                return .anotherChange
             case .busy:
                 return .busy
             case .claudeIsRevisingTheCourseRestore:
@@ -190,6 +200,9 @@ enum WholeCourseRestore {
         if facts.unitWordRenameUnderWay {
             return .unitWordRenameUnderWay
         }
+        if facts.changeOutsideUndoUnderWay {
+            return .anotherChangeUnderWay
+        }
         if facts.busyHere {
             return .busy
         }
@@ -215,7 +228,7 @@ enum WholeCourseRestore {
             // `undo.wording.renameFolderUnderWay`: one sentence for every act
             // a Rename folder refuses (U4b2-6).
             return CourseActivity.folderRenameIsUnderWay(course: courseCode)
-        case .unitWordRenameUnderWay:
+        case .unitWordRenameUnderWay, .anotherChangeUnderWay:
             // Round 15's pattern for a restore (`restoreCourse`).
             return RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: courseCode, listIsBusy: false))
         case .busy:
@@ -541,12 +554,18 @@ enum WholeCourseRestore {
         asked: AskedWhen? = nil,
         newcomersKeptAt: String? = nil
     ) {
-        ActivityTrail.note(
-            .courseRestoreLeftAsItWas,
-            ActivityTrail.courseRestoreLeftAsItWasLine(
+        let line: String
+        if kind == .anotherChange {
+            line = RefusedForAnotherChange.restoreCourseTrailLine(course: courseCode, listIsBusy: false)
+        } else {
+            line = ActivityTrail.courseRestoreLeftAsItWasLine(
                 backup: backupFileName, why: kind.rawValue, detail: detail, asked: asked?.rawValue,
                 newcomersKeptAt: newcomersKeptAt
-            ),
+            )
+        }
+        ActivityTrail.note(
+            .courseRestoreLeftAsItWas,
+            line,
             course: courseCode,
             section: 0
         )

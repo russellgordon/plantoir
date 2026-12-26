@@ -1116,6 +1116,69 @@ shared Python: course-level pages now arrive with
 `createdSectionN`/`publishForSectionN` (one pair per section — entry 122), and
 `Key Links` ends with the site tour (entry 121).
 
+## Which pages are still as they came (#1194)
+
+A tip about something written on a page (a chemical formula, a video, a
+handout) stays away once the teacher has used it, and its use is read from
+the pages (`contracts/shared-rules.json` → `tips.subjectTips.usedInPages`). A
+ready-made Chemistry course is full of formulas nobody in the room has typed,
+so a page Plantoir put there must not count until the teacher or an assistant
+changes it. Nothing on the page says who wrote it. So setup keeps a record.
+
+**What is kept.** `courses/<CODE>/.internal/pages-as-they-came.json`, a set of
+SHA-256 digests, one for each page as it was WRITTEN: after the dates, the
+course's own word for a unit, and the curriculum connections were put in. A
+page is as it came while its digest is in the set. The digest is over the text
+below the page's settings, and over `printable` and `codeRunner` when they are
+on, so publishing a page or giving it a date changes nothing. The file holds
+no name and no word of a page. Its shape, the digest step by step, and the
+cases both apps run are in `contracts/file-formats.json` → `pagesAsTheyCame`;
+the code is `scripts/pages_as_they_came.py`.
+
+**Who is noted.** Every page `setup_course.py` writes, through one object made
+before the first page is poured (`record` in `setup_course`): the ready-made
+pages, a skeleton, the curriculum pages of a declined payload, the folders'
+and sections' own pages, a club's first page, and every page of the example
+course. A second run adds only what it writes, so a page the teacher changed
+stays changed. It is saved twice in a run, after the pages are poured and at
+the end, because a page that is already there is passed over by the next run
+and would never be noted.
+
+**Why inside the course's folder.** The record has to go wherever the pages
+go. Renaming a course moves the folder; a backup, an archive and a copy kept
+for reference take everything in it but a short list of built things
+(`CourseArchiver.excludedFromArchives`, `BACKUP_DEFAULT_EXCLUDES`); Roll Over
+works on a section where it stands and moves aside files it names. In
+`.internal`, beside `timetable/` and `planning/`, it is in all of those with
+no code of its own, and being hidden it is never published and never marks a
+section "Edited".
+
+**Digests are added and never taken out.** Undoing a change of the unit word,
+restoring a section, or putting a line back by hand makes a page what Plantoir
+wrote again, and it is known again with nothing more to do.
+
+**A course made before this has no record, and gets none.** There is nothing
+in `build_site.py`'s ALWAYS section for it: a build cannot tell which pages
+have been changed since, and taking them all as they are would call a
+teacher's own work Plantoir's. Its pages count as any page does, so a tip may
+stay away.
+
+Rejected:
+
+- **Comparing with the copy Plantoir ships.** The installer changes the text
+  on the way in, and the shipped copy changes from version to version.
+- **A list of pages with a digest each.** A page renamed in Obsidian would be
+  lost, and the file would hold the teacher's page names.
+- **A mark on the page itself.** It would be one more line in the teacher's
+  settings that means nothing to them.
+- **The page's date on disk.** Publishing changes it, and so does a sync
+  service.
+- **The digest of the whole page.** Publishing the page would count as use.
+- **Normalizing the letters (NFC).** An accent written the other way is rare
+  and the tip then only stays away; three libraries would have to agree.
+- **`.publish_state`.** That folder is about each section's website, and Roll
+  Over clears it section by section.
+
 ## Which folders count for marks: absent is not empty
 
 The Curriculum Coverage map shows an expectation as ASSESSED — the ring on a

@@ -1118,6 +1118,7 @@ enum AssistContract {
             "rolloverStartedANewWebsiteFromTheMenuDeployingToAFolder": AssistWording.rolloverStartedANewWebsiteFromTheMenu(
                 deploysToAFolder: true
             ),
+            "curriculumConnectionsGoOnActivities": AssistWording.curriculumConnectionsGoOnActivities,
             "publishingAndDeployingTitle": AssistWording.publishingAndDeployingTitle,
             "sectionIsChangingFromTheMenu": AssistWording.sectionIsChangingFromTheMenu(course: course, section: section, noun: .class),
             "sectionIsChangingFromTheMeetingsMenu": AssistWording.sectionIsChangingFromTheMenu(
@@ -1220,6 +1221,8 @@ enum AssistContract {
     /// (#1027): a club's teacher never reads it in that form. Both apps'
     /// tests fail on a class key that is on neither list.
     static let wordingThatStaysClass: [String: String] = [
+        "curriculumConnectionsGoOnActivities": "ruling 145, word for word: one sentence about where "
+            + "connections go, in a course and in a club",
         "howITeachDraftingBrief": "read only by the model: it is appended to a tool result's detail",
         "instructionsSayMeeting": "read only by the model, in a club: the line that tells it to say meeting",
         "openEndedPublishRefused": "written to the model, naming publish_class_on and its onOrAfter and "
