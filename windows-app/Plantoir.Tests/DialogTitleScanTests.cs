@@ -101,6 +101,21 @@ public class DialogTitleScanTests
         Assert.True(offenders.Count == 0, "A dialog title must be a plain string:\n" + string.Join("\n", offenders));
     }
 
+    /// <summary>
+    /// WinUI cuts a dialog's title off after two lines, and a question can need
+    /// more (#826): every question with facts lifts that limit once it is laid
+    /// out. This reads our own source alone: that WinUI's template still has the
+    /// part, and the words are drawn, is <c>ReferenceNameTakenUiTests</c>'.
+    /// </summary>
+    [Fact]
+    public void AQuestionsTitleIsNotCutOffAfterTwoLines()
+    {
+        string dialog = File.ReadAllText(Path.Combine(AppFolder, "Views", "FactsQuestionDialog.cs"));
+        Assert.Contains("body.Loaded += (_, _) => ShowTheWholeTitle(dialog);", dialog);
+        Assert.Contains("DialogButtons.TemplatePart(dialog, \"Title\")", dialog);
+        Assert.Contains("words.MaxLines = 0;", dialog);
+    }
+
     [Theory]
     [InlineData("Views/AddSectionDialog.cs")]
     [InlineData("Views/SidebarPane.Reference.cs")]   // Keep a Copy for Reference
