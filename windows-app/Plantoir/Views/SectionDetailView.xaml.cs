@@ -276,8 +276,8 @@ public sealed partial class SectionDetailView : UserControl
         HiddenPagesReview.Content = LinksChecklistWording.Review;
         HiddenPagesDismiss.Content = SectionProblemsWording.Dismiss;
         _problemsView = new SectionProblemsView(course, sectionNumber, () => _window.Workspace.WorkspacePath,
-                                                row => _window.WhenTheFolderIsThere(() => _ = RepairFromTheProblemsTabAsync(row)),
-                                                assistant => _window.WhenTheFolderIsThere(() => _ = FixWithAsync(assistant)))
+                                                row => _window.WhenTheFolderIsThere(() => _ = RepairFromTheProblemsTabAsync(row), chosen: (this, row.Id)),
+                                                assistant => _window.WhenTheFolderIsThere(() => _ = FixWithAsync(assistant), chosen: (this, assistant)))
         {
             Visibility = Visibility.Collapsed,
         };

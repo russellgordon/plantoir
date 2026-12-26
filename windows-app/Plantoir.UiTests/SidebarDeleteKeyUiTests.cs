@@ -49,6 +49,27 @@ public class SidebarDeleteKeyUiTests
     }
 
     /// <summary>
+    /// #770: Delete pressed while the disk is still being asked about the folder
+    /// (Reload Courses has just asked), and the highlight moved on at once: the course
+    /// Delete was pressed on goes, and no other. True however soon the disk answers.
+    /// </summary>
+    [UiFact]
+    public void DeleteActsOnTheCourseItWasPressedOnThoughAnotherRowIsSelectedAtOnce()
+    {
+        using var app = new DrivenApp(ReferenceCourseUiTests.WriteCourses);
+        string courses = Path.Combine(app.WorkspacePath, "courses");
+        app.SelectCourse("ICS3U");
+        CopyAPageEscapeUiTests.Front(app);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_R);
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        Keyboard.Type(VirtualKeyShort.DOWN);
+        Assert.True(Retry.WhileFalse(() => !Directory.Exists(Path.Combine(courses, "ICS3U")),
+                                     TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result,
+                    "the course Delete was pressed on is still there");
+        Assert.True(Directory.Exists(Path.Combine(courses, "ICS3U-2025")), "a course Delete was not pressed on went");
+    }
+
+    /// <summary>
     /// Ruling 213.10 (#1164): a selected course the Filter box hides keeps its
     /// page, and Course ▸ Remove Course stays live, but − is grey until the
     /// course's row is in the list again.

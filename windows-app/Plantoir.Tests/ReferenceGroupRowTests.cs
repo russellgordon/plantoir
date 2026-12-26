@@ -185,9 +185,9 @@ public sealed class ReferenceGroupRowTests
         Assert.Contains("RefreshSectionsWork(row); _foldRuling.Ask();", Between(sidebar, "private void Tree_Expanding(", "/// <summary>"));
         Assert.Contains("nor a group what the menus act on. _foldRuling.Ask();", Between(sidebar, "private void Tree_Collapsed(", "public void Attach("));
         Assert.Contains("() => { if (!_window.IsClosed) _window.ApplyMenuEnablement(); });", Between(sidebar, "_foldRuling = new RedrawOnce(", "Tree.AddHandler("));
-        string perform = Between(Source("Views", "SidebarPane.Menus.cs"), "internal bool Perform(Item item)", "if (course is null) return true;");
-        Assert.Contains("ReferenceGroupOnScreen(Workspace.Selection) is { } renamed", perform);
-        Assert.Contains("ReferenceGroupOnScreen(Workspace.Selection) is { Place: ReferenceShelf.Place.Made made } removed", perform);
+        string perform = Between(Source("Views", "SidebarPane.Menus.cs"), "internal bool Perform(Item item, SidebarSelection? row)", "if (course is null) return true;");
+        Assert.Contains("ReferenceGroupOnScreen(row) is { } renamed", perform);
+        Assert.Contains("ReferenceGroupOnScreen(row) is { Place: ReferenceShelf.Place.Made made } removed", perform);
     }
 
     /// <summary>A right-click acts on the row clicked: it is selected, then the Course menu's own item runs.</summary>
@@ -196,7 +196,7 @@ public sealed class ReferenceGroupRowTests
     {
         string menu = Between(Source("Views", "SidebarPane.ReferenceGroups.cs"), "private MenuFlyout? ReferenceGroupMenu(", "/// <summary>");
         Assert.Contains("if (!ReferenceGroupActions.MayBeRenamed(group.Place) || shelf.Refusal is not null) return null;", menu);
-        Assert.Contains("Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup))", menu);
+        Assert.Contains("Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup, row))", menu);
         Assert.Contains("AddRemoval(menu, row, SubjectMenuRules.Item.RemoveGroup, Said(\"removeGroupMenuItem\"));", menu);
     }
 

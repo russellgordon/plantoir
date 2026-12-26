@@ -391,16 +391,16 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         int asked = 0;
         var ran = new List<string>();
         var commands = new CommandsWaitingForTheFolder(() => { asked++; return answer.Task; }, () => false, problem => throw problem);
-        Task reload = commands.ChooseAsync("reload", () => ran.Add("reload"));
-        Task rename = commands.ChooseAsync("rename", () => ran.Add("rename"));
-        Task again = commands.ChooseAsync("rename", () => ran.Add("rename again"));
+        Task reload = commands.ChooseAsync("reload", _ => ran.Add("reload"));
+        Task rename = commands.ChooseAsync("rename", _ => ran.Add("rename"));
+        Task again = commands.ChooseAsync("rename", _ => ran.Add("rename again"));
         Assert.Empty(ran);
         answer.SetResult(true);
         await Task.WhenAll(reload, rename, again);
         Assert.Equal(["reload", "rename"], ran);
         Assert.Equal(1, asked);
 
-        await commands.ChooseAsync("rename", () => ran.Add("rename later"));   // the wait is over: chosen again, it runs again
+        await commands.ChooseAsync("rename", _ => ran.Add("rename later"));   // the wait is over: chosen again, it runs again
         Assert.Equal(["reload", "rename", "rename later"], ran);
     }
 
@@ -410,8 +410,8 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         var answer = new TaskCompletionSource<bool>();
         var ran = new List<string>();
         var commands = new CommandsWaitingForTheFolder(() => answer.Task, () => false, problem => throw problem);
-        Task first = commands.ChooseAsync("reload", () => ran.Add("reload"));
-        Task second = commands.ChooseAsync("rename", () => ran.Add("rename"));
+        Task first = commands.ChooseAsync("reload", _ => ran.Add("reload"));
+        Task second = commands.ChooseAsync("rename", _ => ran.Add("rename"));
         answer.SetResult(false);
         await Task.WhenAll(first, second);
         Assert.Empty(ran);
@@ -424,16 +424,82 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         bool dialogIsUp = false;
         var ran = new List<string>();
         var commands = new CommandsWaitingForTheFolder(() => answer.Task, () => dialogIsUp, problem => throw problem);
-        Task first = commands.ChooseAsync("rename", () => { ran.Add("rename"); dialogIsUp = true; });
-        Task second = commands.ChooseAsync("new course", () => ran.Add("new course"));
+        Task first = commands.ChooseAsync("rename", _ => { ran.Add("rename"); dialogIsUp = true; });
+        Task second = commands.ChooseAsync("new course", _ => ran.Add("new course"));
         answer.SetResult(true);
         await Task.WhenAll(first, second);
         Assert.Equal(["rename"], ran);
+
+        await commands.ChooseAsync("deploy", _ => ran.Add("deploy"));   // alone, with the dialog still up
+        Assert.Equal(["rename"], ran);
     }
 
-    /// <summary>The menu bar runs every item through one line of code, so it says which item it is.</summary>
+    private static readonly SidebarSelection CourseA = new SidebarSelection.CourseItem("ICS3U"), CourseB = new SidebarSelection.CourseItem("MPM2D");
+
+    /// <summary>Delete on A, then a click on B before the disk answers: A goes, and B is untouched.</summary>
     [Fact]
-    public void TheMenuBarSaysWhichCommandWaits() => Assert.Contains("}, which: needs);", App("MainWindow.Menus.cs"));
+    public async Task ACommandActsOnTheRowItWasChosenForWhateverIsSelectedWhenTheDiskAnswers()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        SidebarSelection selected = CourseA;
+        var removed = new List<SidebarSelection?>();
+        var commands = new CommandsWaitingForTheFolder(() => answer.Task, () => false, problem => throw problem);
+        Task press = commands.ChooseAsync(ChosenCommand.Of(Item.RemoveCourse, selected), chosen => removed.Add(chosen.Row));
+        selected = CourseB;
+        answer.SetResult(true);
+        await press;
+        Assert.Equal([CourseA], removed);
+        Assert.Equal(CourseB, selected);
+    }
+
+    /// <summary>The same command is the same only for the same thing: Delete on A and then on B loses neither.</summary>
+    [Fact]
+    public async Task OneCommandChosenForTwoThingsRunsForBothAndTwiceForOneRunsOnce()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var ran = new List<ChosenCommand>();
+        var commands = new CommandsWaitingForTheFolder(() => answer.Task, () => false, problem => throw problem);
+        ChosenCommand[] chosen =
+        [
+            ChosenCommand.Of(Item.RemoveCourse, CourseA), ChosenCommand.Of(Item.RemoveCourse, CourseB),
+            ChosenCommand.Of(Item.RemoveCourse, CourseA),                                                    // again
+            ChosenCommand.Of(Item.MoveToGroup, CourseA, "Algebra"), ChosenCommand.Of(Item.MoveToGroup, CourseA, "Older"),
+            ChosenCommand.Of(Item.ReloadCourses, CourseA), ChosenCommand.Of(Item.ReloadCourses, CourseB),    // acts on no row: again
+        ];
+        var presses = new List<Task>();
+        foreach (var one in chosen) presses.Add(commands.ChooseAsync(one, ran.Add));
+        answer.SetResult(true);
+        await Task.WhenAll(presses);
+        Assert.Equal([chosen[0], chosen[1], chosen[3], chosen[4], chosen[5]], ran);
+    }
+
+    /// <summary>The row is taken as the command is chosen, and nothing after the disk's answer reads the selection.</summary>
+    [Fact]
+    public void TheMenuBarCarriesTheRowPastTheDisksAnswer()
+    {
+        string menus = App("MainWindow.Menus.cs");
+        Assert.Contains("Invoke(item, run, keyName, RowToActOn);", menus);
+        Assert.Contains("WhenTheFolderIsThere(ChosenCommand.Of(needs, row, detail), chosen =>", menus);
+        Assert.Contains("if (SubjectMenuRules.Enabled(SituationFor(chosen.Row)).Contains(chosen.Item)) RunNow(chosen.Item, chosen.Row, run, keyName);", menus);
+        string sidebar = App("Views", "SidebarPane.Menus.cs");
+        string perform = sidebar[sidebar.IndexOf("internal bool Perform(Item item, SidebarSelection? row)", StringComparison.Ordinal)..];
+        Assert.DoesNotMatch(new Regex(@"Workspace\.Select"), perform);
+        string verbs = App("MainWindow.Verbs.cs");
+        int verb = verbs.IndexOf("private async Task RunSectionVerb(Item item, SidebarSelection? row)", StringComparison.Ordinal);
+        Assert.True(verb > 0);
+        Assert.DoesNotMatch(new Regex(@"Workspace\.Select"), verbs[verb..verbs.IndexOf("catch (Exception ex)", verb, StringComparison.Ordinal)]);
+    }
+
+    /// <summary>Acts made by one line of code say what they act on, or the second would be taken for the first again.</summary>
+    [Theory]
+    [InlineData("Views/SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync(row), chosen: (this, row.Id))")]
+    [InlineData("Views/SectionDetailView.xaml.cs", "FixWithAsync(assistant), chosen: (this, assistant))")]
+    [InlineData("Views/SectionDetailView.Coverage.cs", "OpenTheCodeNow(link), chosen: (this, link))")]
+    [InlineData("Views/CourseSettingsView.xaml.cs", "OpenRenameFolderDialog(name, FolderScope.Shared), chosen: (this, name, FolderScope.Shared))")]
+    [InlineData("Views/CourseSettingsView.xaml.cs", "OpenRenameFolderDialog(name, FolderScope.PerSection), chosen: (this, name, FolderScope.PerSection))")]
+    [InlineData("Views/SidebarPane.Menus.cs", "chosen: (selection, detail ?? action.Method));")]
+    [InlineData("Views/SidebarPane.ReferenceGroups.cs", "Selecting(row, act, (course.Code, group))()")]
+    public void EachActSaysWhatItActsOn(string file, string says) => Assert.Contains(says, App(file.Split('/')));
 
     // ---- What only a window can press, read from the source --------------------------------
 
@@ -445,7 +511,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [InlineData("MainWindow.Menus.cs", "if (item is { } needs && SubjectMenuRules.AsksForTheFolder(needs))")]
     [InlineData("MainWindow.EditMenu.cs", "while (!IsClosed && box is null && item.IsEnabled && !choice.MovedTheStep && !choice.ChoseCancel)")]
     [InlineData("MainWindow.xaml.cs", "button.Click += (_, _) => WhenTheFolderIsThere(action);")]
-    [InlineData("Views/SidebarPane.Menus.cs", "_window.WhenTheFolderIsThere(action);")]
+    [InlineData("Views/SidebarPane.Menus.cs", "_window.WhenTheFolderIsThere(action, chosen: (selection, detail ?? action.Method));")]
     [InlineData("Views/SidebarPane.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard());")]
     [InlineData("Views/SidebarPane.xaml.cs", "askForTheFolder: _window.AskForTheFolderAsync")]
     [InlineData("Views/SectionDetailView.xaml.cs", "_window.WhenTheFolderIsThere(() => _ = DeployAsync());")]

@@ -469,7 +469,7 @@ public sealed partial class SidebarPane : UserControl
         // Never a row the filter or a folded heading keeps out of the list (ruling 213.10).
         if (RowInTheList(row?.Selection) is null) return;
         if (row?.Selection is { } selection && !Equals(Workspace.Selection, selection)) SelectRow(selection);
-        _window.RunFromTheSidebar(item);
+        _window.RunFromTheSidebar(item, row?.Selection);
     }
 
     /// <summary>
@@ -1554,7 +1554,7 @@ public sealed partial class SidebarPane : UserControl
         // course is being deployed, by any program, nor during a folder rename
         // (ruling 209.18), among its other reasons.
         void AddFunction(SubjectMenuRules.Item item, string title, string glyph) =>
-            menu.Items.Add(Ruled(ruled, item, MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item)))));
+            menu.Items.Add(Ruled(ruled, item, MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item, row), item))));
         AddFunction(SubjectMenuRules.Item.PublishPages, "Publish Pages…", "\uE8A7");
         AddFunction(SubjectMenuRules.Item.HidePages, "Hide Pages…", "\uED1A");
         // Titled as the menu bar titles them: Publish Meeting for a Date… and
@@ -1974,7 +1974,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (RowInTheList(Workspace.Selection) is null) return;
         var kind = SidebarDeleteKey.RowOf(Workspace.Selection, isTheBackupsGroup: false);
-        if (SidebarDeleteKey.MinusButtonItem(kind) is { } item) _window.RunFromTheSidebar(item);
+        if (SidebarDeleteKey.MinusButtonItem(kind) is { } item) _window.RunFromTheSidebar(item, _window.RowToActOn);
     }
 
     /// <summary>Remove Course — from the menu bar, the row's menu, the − button and the Delete key alike.</summary>

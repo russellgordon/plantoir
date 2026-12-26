@@ -38,15 +38,19 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Runs <paramref name="command"/> when the folder is there; otherwise nothing of it is done.
-    /// <paramref name="which"/> says which command it is, so that one chosen twice while the disk
-    /// is asked runs once; without it, the place in the code it came from says so.
+    /// <paramref name="chosen"/> says which command it is and what it acts on, so that one chosen
+    /// twice while the disk is asked runs once; without it, only the very same action is the same.
     /// </summary>
-    internal void WhenTheFolderIsThere(Action command, object? which = null) =>
+    internal void WhenTheFolderIsThere(Action command, object? chosen = null) =>
+        WhenTheFolderIsThere(chosen ?? command, _ => command());
+
+    /// <summary>The same for a command run on what it was <paramref name="chosen"/> for, whatever is selected by then.</summary>
+    internal void WhenTheFolderIsThere<T>(T chosen, Action<T> command) where T : notnull =>
         _ = (_commandsWaiting ??= new CommandsWaitingForTheFolder(
                 async () => await TheFolderIsThereAsync() && !IsClosed,
                 () => IsClosed || DialogGate.IsOpen(Content?.XamlRoot),
                 problem => App.LogDiagnostic($"A command that needs the working folder failed: {problem}")))
-            .ChooseAsync(which ?? command.Method, command);
+            .ChooseAsync(chosen, command);
 
     /// <summary>The message, at its turn for the window's one place; true for Try Again, once it has left the window.</summary>
     private async Task<bool> SayTheFolderIsAway(FolderThatIsAway away)
