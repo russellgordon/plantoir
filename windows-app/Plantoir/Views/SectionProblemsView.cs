@@ -99,7 +99,7 @@ internal sealed class SectionProblemsView : UserControl
     internal void FollowTheCourse(Course course) => _course = course;
 
     internal SectionProblemsView(Course course, int sectionNumber, Func<string?> folder, Action<SectionProblemRow> repair,
-                                 Action<FixWithAssistant.Assistant> fix)
+                                 Action<FixWithAssistant.Press> fix)
     {
         _course = course;
         _sectionNumber = sectionNumber;
@@ -320,13 +320,13 @@ internal sealed class SectionProblemsView : UserControl
 
     // ---- Fix with Claude… / Fix with Codex… (#736) ------------------------------
 
-    private Button FixButton(FixWithAssistant.Assistant assistant, string automationId, Action<FixWithAssistant.Assistant> fix)
+    private Button FixButton(FixWithAssistant.Assistant assistant, string automationId, Action<FixWithAssistant.Press> fix)
     {
         string title = FixWithAssistant.TitleOf(assistant);
         var button = new Button { Content = title, Visibility = Visibility.Collapsed, IsEnabled = false };
         AutomationProperties.SetName(button, title);
         AutomationProperties.SetAutomationId(button, automationId);
-        button.Click += (_, _) => fix(assistant);
+        button.Click += (_, _) => fix(FixWithAssistant.PressOf(assistant, _shownRecord, IsTicked));
         return button;
     }
 
@@ -352,11 +352,14 @@ internal sealed class SectionProblemsView : UserControl
     };
 
     /// <summary>What a press would hand over now, from the record shown and the ticks the store holds.</summary>
-    internal FixWithAssistant.Handover? CurrentHandover() =>
-        _shownRecord is { } record
-            ? FixWithAssistant.HandoverOf(record, _shownOthers,
-                id => SectionProblems.IsTicked(id, _folder(), _course.Code, _sectionNumber))
-            : null;
+    private FixWithAssistant.Handover? CurrentHandover() =>
+        _shownRecord is { } record ? FixWithAssistant.HandoverOf(record, _shownOthers, IsTicked) : null;
+
+    /// <summary>What <paramref name="press"/> hands over, whatever is ticked by now (#770).</summary>
+    internal FixWithAssistant.Handover? HandoverOf(FixWithAssistant.Press press) =>
+        _shownRecord is { } record ? FixWithAssistant.HandoverOf(record, _shownOthers, press) : null;
+
+    private bool IsTicked(string id) => SectionProblems.IsTicked(id, _folder(), _course.Code, _sectionNumber);
 
     private bool TheFolderIsAway => WorkingFolderDrive.IsAway(_folder());
 

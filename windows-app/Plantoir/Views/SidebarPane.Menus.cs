@@ -54,10 +54,11 @@ public sealed partial class SidebarPane
                 SelectingWithoutAsking(row, () => DeployedFolderOpening.Stop(course, number, folder))));
     }
 
-    private Action Selecting(SidebarSelection selection, Action action) => () =>
+    /// <param name="detail">Tells apart two items made by one line of code for one row.</param>
+    private Action Selecting(SidebarSelection selection, Action action, object? detail = null) => () =>
     {
         SelectRow(selection);
-        _window.WhenTheFolderIsThere(action);   // #1068, ruling 225.5
+        _window.WhenTheFolderIsThere(action, chosen: (selection, detail ?? action.Method));   // #1068, ruling 225.5
     };
 
     /// <summary>The same for an item that needs no working folder, and for Back Up Now, which says it in its own words.</summary>
@@ -245,7 +246,7 @@ public sealed partial class SidebarPane
     /// </summary>
     private void AddRemoval(MenuFlyout menu, SidebarSelection row, Item item, string text)
     {
-        var removal = MenuItem(text, Glyphs.Remove, Selecting(row, () => _window.RunFromTheSidebar(item)));
+        var removal = MenuItem(text, Glyphs.Remove, Selecting(row, () => _window.RunFromTheSidebar(item, row)));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(removal);
         ReadsAgainWhileOpen(menu, () =>
@@ -584,42 +585,42 @@ public sealed partial class SidebarPane
     // ---- Running a Course or Section item ----------------------------------
 
     /// <summary>
-    /// Run a menu-bar item that acts on the selected row. The caller has asked
-    /// the window for a dialog and the rule for the item at the click; this
-    /// reads the selection NOW. Returns false for an item this pane does not own.
+    /// Run a menu-bar item on the row it was chosen for, never on the one
+    /// selected by now (#770). The caller has asked the window for a dialog and
+    /// the rule for the item on that row. Returns false for an item this pane does not own.
     /// </summary>
-    internal bool Perform(Item item)
+    internal bool Perform(Item item, SidebarSelection? row)
     {
-        var course = Workspace.SelectedCourse;
-        int? section = (Workspace.Selection as SidebarSelection.SectionItem)?.Number;
+        var course = Workspace.CourseOf(row);
+        int? section = (row as SidebarSelection.SectionItem)?.Number;
         string? folder = Workspace.WorkspacePath;
         switch (item)
         {
             case Item.NewCourse: _ = OpenNewCourseWizard(); return true;
             case Item.ImportCoursesForReference: _ = OpenImportForReference(); return true;
             case Item.RestoreFromArchive:
-                if (Workspace.SelectedArchivedItem is { } archived) RestoreArchived(archived);
+                if (Workspace.ArchivedItemOf(row) is { } archived) RestoreArchived(archived);
                 return true;
             case Item.RestoreFromBackup:
-                if (Workspace.SelectedBackupItem is { } backup) ConfirmRestoreBackup(backup);
+                if (Workspace.BackupItemOf(row) is { } backup) ConfirmRestoreBackup(backup);
                 return true;
             case Item.DeleteBackup:
-                if (Workspace.SelectedBackupItem is { } toDelete) DeleteBackup(toDelete);
+                if (Workspace.BackupItemOf(row) is { } toDelete) DeleteBackup(toDelete);
                 return true;
             case Item.DeleteArchive:
-                if (Workspace.SelectedArchivedItem is { } archiveToDelete) DeleteArchive(archiveToDelete);
+                if (Workspace.ArchivedItemOf(row) is { } archiveToDelete) DeleteArchive(archiveToDelete);
                 return true;
             case Item.CourseShowInFinder:
-                if (Workspace.SelectedBackupItem is { } shownBackup) FolderActions.ShowInFileExplorer(shownBackup.FilePath);
-                else if (Workspace.SelectedArchivedItem is { } shownArchive) FolderActions.ShowInFileExplorer(shownArchive.FilePath);
+                if (Workspace.BackupItemOf(row) is { } shownBackup) FolderActions.ShowInFileExplorer(shownBackup.FilePath);
+                else if (Workspace.ArchivedItemOf(row) is { } shownArchive) FolderActions.ShowInFileExplorer(shownArchive.FilePath);
                 else if (course is not null) FolderActions.ShowInFileExplorer(course.DirectoryPath);
                 return true;
             // A group of the shelf: the one selected, never a selected course's (ruling 210).
             case Item.RenameGroup:
-                if (ReferenceGroupOnScreen(Workspace.Selection) is { } renamed) _ = AskForAGroupsName(renamed, moving: null);
+                if (ReferenceGroupOnScreen(row) is { } renamed) _ = AskForAGroupsName(renamed, moving: null);
                 return true;
             case Item.RemoveGroup:
-                if (ReferenceGroupOnScreen(Workspace.Selection) is { Place: ReferenceShelf.Place.Made made } removed)
+                if (ReferenceGroupOnScreen(row) is { Place: ReferenceShelf.Place.Made made } removed)
                     _ = RemoveReferenceGroup(made.Id, removed.Title);
                 return true;
         }

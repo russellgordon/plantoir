@@ -135,7 +135,14 @@ public sealed class ReferenceGroupRowTests
         Assert.Contains("_window.ApplyMenuEnablement();", heading);
         Assert.DoesNotContain("Workspace.Selection =", handler[..handler.IndexOf("_followingTheTree = true;", StringComparison.Ordinal)]);
         Assert.Contains("internal bool AHeadingIsHighlighted => Tree.SelectedItem is SidebarRow { Selection: null };", menus);
-        Assert.Contains("SituationFor(Sidebar.AHeadingIsHighlighted ? null : Workspace.Selection);", Source("MainWindow.Menus.cs"));
+        SidebarSelection open = new SidebarSelection.CourseItem("ICS3U");
+        Assert.Null(ChosenCommand.RowToActOn(open, aHeadingIsHighlighted: true));
+        Assert.Equal(open, ChosenCommand.RowToActOn(open, aHeadingIsHighlighted: false));
+        // The window asks it, for what is greyed and for what is run alike.
+        string window = Source("MainWindow.Menus.cs");
+        Assert.Contains("RowToActOn => ChosenCommand.RowToActOn(Workspace.Selection, Sidebar.AHeadingIsHighlighted);", window);
+        Assert.Contains("CurrentSituation() => SituationFor(RowToActOn);", window);
+        Assert.Contains("Invoke(item, run, keyName, RowToActOn);", window);
         string clicked = Between(Source("Views", "SidebarPane.xaml.cs"), "private void Tree_ItemInvoked(", "// ---- Context menus");
         Assert.Contains("is TreeViewItem { FocusState: FocusState.Pointer })", clicked);
         Assert.Contains("HighlightTheSelection(evenFromAHeading: true)", clicked);
@@ -185,9 +192,9 @@ public sealed class ReferenceGroupRowTests
         Assert.Contains("RefreshSectionsWork(row); _foldRuling.Ask();", Between(sidebar, "private void Tree_Expanding(", "/// <summary>"));
         Assert.Contains("nor a group what the menus act on. _foldRuling.Ask();", Between(sidebar, "private void Tree_Collapsed(", "public void Attach("));
         Assert.Contains("() => { if (!_window.IsClosed) _window.ApplyMenuEnablement(); });", Between(sidebar, "_foldRuling = new RedrawOnce(", "Tree.AddHandler("));
-        string perform = Between(Source("Views", "SidebarPane.Menus.cs"), "internal bool Perform(Item item)", "if (course is null) return true;");
-        Assert.Contains("ReferenceGroupOnScreen(Workspace.Selection) is { } renamed", perform);
-        Assert.Contains("ReferenceGroupOnScreen(Workspace.Selection) is { Place: ReferenceShelf.Place.Made made } removed", perform);
+        string perform = Between(Source("Views", "SidebarPane.Menus.cs"), "internal bool Perform(Item item, SidebarSelection? row)", "if (course is null) return true;");
+        Assert.Contains("ReferenceGroupOnScreen(row) is { } renamed", perform);
+        Assert.Contains("ReferenceGroupOnScreen(row) is { Place: ReferenceShelf.Place.Made made } removed", perform);
     }
 
     /// <summary>A right-click acts on the row clicked: it is selected, then the Course menu's own item runs.</summary>
@@ -196,7 +203,7 @@ public sealed class ReferenceGroupRowTests
     {
         string menu = Between(Source("Views", "SidebarPane.ReferenceGroups.cs"), "private MenuFlyout? ReferenceGroupMenu(", "/// <summary>");
         Assert.Contains("if (!ReferenceGroupActions.MayBeRenamed(group.Place) || shelf.Refusal is not null) return null;", menu);
-        Assert.Contains("Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup))", menu);
+        Assert.Contains("Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup, row))", menu);
         Assert.Contains("AddRemoval(menu, row, SubjectMenuRules.Item.RemoveGroup, Said(\"removeGroupMenuItem\"));", menu);
     }
 
