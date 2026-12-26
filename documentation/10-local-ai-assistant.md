@@ -9973,8 +9973,9 @@ no network. What differs from the mac, all under `onWindows` in the contract:
 - **GitHub Copilot is GitHub's own program and nothing else** (Russell, ruling
   245.2, 2026-12-25). GitHub has no set-up for Windows, and its WinGet package
   also puts PowerShell 7 on the PC. So Plantoir downloads the archive from
-  GitHub's newest release, unpacks `copilot.exe` alone into `.local/bin` (never
-  over a file already there), checks GitHub's signature, and only then starts it
+  GitHub's newest release, unpacks `copilot.exe` alone in its work folder, checks
+  GitHub's signature there, and only then moves it into `.local/bin` (never over
+  a file already there) and starts it
   once with `--version`: the first start unpacks the program into
   `AppData/Local/copilot`, which is then this set-up's, so Remove takes it too.
   That start's settings folder is Plantoir's work folder, so the teacher's
@@ -9983,9 +9984,10 @@ no network. What differs from the mac, all under `onWindows` in the contract:
   under Windows PowerShell 5.1 and adds nothing to the registry, the search path,
   Program Files or ProgramData (`agents[copilot].onWindows.measured`). It
   updates itself in the same two places, and leaves the older program (210 MB)
-  beside the new one as `copilot.exe.old-…`, since Windows does not delete a
+  beside the new one as `copilot.exe.old-<number>-<number>`, since Windows does not delete a
   program that is running. The record cannot name it, so the recipe does
-  (`programs[].updatesLeave`), and Remove takes it with the program.
+  (`programs[].updatesLeave`), and Remove takes it with the program; a file of
+  any other name, such as `copilot.exe.old-mine`, stays.
 
 **Measured, 2026-12-26** (a Windows 11 arm64 virtual machine, an ordinary
 account): GitHub Copilot set up by this engine in 14 s, answering `--version`

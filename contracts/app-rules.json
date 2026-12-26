@@ -5566,7 +5566,7 @@
         "onWindows" : {
           "where" : "set-up\\record.json in Plantoir's own folder ({localAppData}\\Plantoir, or --state-dir's)",
           "carries" : "As above, except that Windows has no start-up files: what a set-up adds there is a folder on the account's own search path (HKCU\\Environment, Path). The record holds pathEntries, those of the agent's onWindows.pathEntries that were not there before, in place of profileChanges and changedInPlace. Remove takes out that one part and leaves every other as it is written, and leaves it when another entry records it too. The trail counts it as a start-up block.",
-          "updatesLeave" : "A program may name (programs[].updatesLeave) the older copies its own update leaves beside it. They appear after the set-up, so created cannot hold them: when created holds the program's path, whatever takes it away (Remove, a failure, the settling at launch) also takes every file of that name in the same folder, the program itself there or not. Beside a program created does not hold, they are the teacher's and stay."
+          "updatesLeave" : "A program may name (programs[].updatesLeave) the older copies its own update leaves beside it, <number> being one or more digits and the rest of the name exact. They appear after the set-up, so created cannot hold them: when created holds the program's path, whatever takes it away (Remove, a failure, the settling at launch) also takes every file of that name in the same folder, the program itself there or not; a file of any other name stays (copilot.exe.old-mine). Beside a program created does not hold, they are the teacher's and stay."
         }
       },
       "agents" : [
@@ -5621,7 +5621,7 @@
                 "--version"
               ],
               "settingsFolderVariable" : "COPILOT_HOME",
-              "steps" : "GitHub has no set-up for Windows, so installerURL is its own program in an archive, {architecture} being this PC's kind, and in steps the fetch is of the archive, into Plantoir's work folder, before the record is written. In place of the run, Plantoir unpacks holds, and nothing else, to the one path in programs, never over a file already there; checks that its maker signed it; and only then starts it once with startedOnceWith, in childEnvironment, with settingsFolderVariable naming the work folder. The checks after a run follow as for the others.",
+              "steps" : "GitHub has no set-up for Windows, so installerURL is its own program in an archive, {architecture} being this PC's kind, and in steps the fetch is of the archive, into Plantoir's work folder, before the record is written. There Plantoir also unpacks holds, and nothing else, and checks that its maker signed it: a program that is not there or not its maker's ends the set-up with nothing put in place. In place of the run, Plantoir moves it to the one path in programs, never over a file already there, and starts it once with startedOnceWith, in childEnvironment, with settingsFolderVariable naming the work folder. The checks after a run follow as for the others.",
               "why" : "Russell, ruling 245.2, 2026-12-25: GitHub's own program and nothing else. Started once because the program unpacks itself into AppData/Local/copilot the first time (8 s on a PC, measured): done here, that folder is this set-up's, so Remove takes it, and a school PC that does not let the program start says so now. Without settingsFolderVariable that start would make an empty .copilot in the home folder.",
               "rejected" : [
                 "WinGet (GitHub's listed command): its package also puts PowerShell 7 on the PC, and WinGet may be missing or turned off on a school PC (ruling 245.2).",
@@ -5642,7 +5642,7 @@
                 "path" : ".local/bin/copilot.exe",
                 "signedOrganisation" : "GitHub, Inc.",
                 "required" : true,
-                "updatesLeave" : "copilot.exe.old-*"
+                "updatesLeave" : "copilot.exe.old-<number>-<number>"
               }
             ],
             "removes" : [
@@ -6248,7 +6248,7 @@
         "Set-up offered without the teacher asking: no launch-time offer, notice, pop-up or badge; the three places in whereItIsOffered only.",
         "A set-up run without the confirmation's confirmButton.",
         "A set-up run over a copy the teacher already has (state setUpElsewhere offers nothing).",
-        "Remove offered for an assistant the record does not hold, or taking away anything the record does not list, or anything the agent's removes does not list, or anything in keeps.",
+        "Remove offered for an assistant the record does not hold, or taking away anything the record does not list, or anything the agent's removes does not list, or anything in keeps. The one exception, on Windows: the older copies record.onWindows.updatesLeave names, beside a program the record does list.",
         "A signed-in question asked while a menu or a tab draws, or anything kept from it but its exit code.",
         "The set-up's output kept, shown or written to the trail.",
         "A sentence about cost on Plantoir's own authority, or the word free (ruling 5): the sheet links the maker's plans page and Help carries the dated facts.",

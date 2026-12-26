@@ -61,7 +61,7 @@ public static class AssistantSetUp
             ReachabilityHosts = ["github.com", "release-assets.githubusercontent.com"],
             ExtraEnvironment = NothingMore,
             Archive = new SetUpArchive("copilot.exe", ["--version"], "COPILOT_HOME"),
-            Programs = [new SetUpProgram(".local/bin/copilot.exe", CopilotIdentity.SignedOrganisation, Required: true, UpdatesLeave: "copilot.exe.old-*")],
+            Programs = [new SetUpProgram(".local/bin/copilot.exe", CopilotIdentity.SignedOrganisation, Required: true, UpdatesLeave: "copilot.exe.old-<number>-<number>")],
             // The last is where the program unpacks itself and keeps its updates.
             Removes = [".local/bin/copilot.exe", "AppData/Local/copilot"],
             Keeps = [".copilot", "the GitHub Copilot sign-in, wherever GitHub keeps it"],

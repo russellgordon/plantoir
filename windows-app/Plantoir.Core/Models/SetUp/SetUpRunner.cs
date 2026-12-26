@@ -195,7 +195,8 @@ public sealed class SetUpRunner
     /// <summary>
     /// The contract's steps for a maker with no set-up for Windows
     /// (<c>agents[].onWindows.archive</c>): the archive comes into the work
-    /// folder, and only then is the record written and the home folder touched.
+    /// folder, its one program is unpacked and checked there, and only then is
+    /// the record written and the home folder touched.
     /// </summary>
     private async Task<SetUpOutcome> FromTheArchiveAsync(SetUpArchive archive, string workFolder, Action<SetUpPhase> progress)
     {
@@ -204,35 +205,45 @@ public sealed class SetUpRunner
             _recipe.InstallerAddress, _recipe.AllowedAddresses, file, TimeSpan.FromMinutes(LongestRunMinutes), _stop.Token).ConfigureAwait(false);
         if (download.TookTooLong) return Ended(SetUpEnding.TookTooLong);
         if (download.Refusal.Length > 0) return Ended(SetUpEnding.CouldNotFetch, download.Refusal);
-        return await RunAndCheckAsync(() => PutInPlaceAsync(archive, file, workFolder), progress).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Unpacks the one program, never over a file that is there, and starts it
-    /// once when it is its maker's: so what it unpacks for itself is this
-    /// set-up's, recorded and taken away with it, and a PC that does not allow
-    /// it to start says so now.
-    /// </summary>
-    private async Task<SetUpExit> PutInPlaceAsync(SetUpArchive archive, string file, string workFolder)
-    {
         SetUpProgram program = _recipe.Programs[0];
-        string path = _places.InHome(program.Path);
+        string name = Path.GetFileName(_places.InHome(program.Path));
+        string unpacked = Path.Combine(workFolder, name);
         try
         {
             using ZipArchive held = ZipFile.OpenRead(file);
-            // An archive without it leaves no program, which the check says.
-            if (held.GetEntry(archive.Holds) is not { } entry) return new SetUpExit(SetUpRunEnding.Exited);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (held.GetEntry(archive.Holds) is not { } entry) return Ended(SetUpEnding.LeftNothing, name);
             await using Stream from = entry.Open();
-            await using var into = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await using var into = new FileStream(unpacked, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             await from.CopyToAsync(into, _stop.Token).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException)
+        catch (InvalidDataException)
+        {
+            return Ended(SetUpEnding.CouldNotStart);
+        }
+        bool isTheMakers = _world.IsSignedBy(unpacked, program.SignedOrganisation);
+        _stop.Token.ThrowIfCancellationRequested();
+        if (!isTheMakers) return Ended(SetUpEnding.NotFromMaker, name);
+        return await RunAndCheckAsync(() => PutInPlaceAsync(archive, unpacked, workFolder), progress).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Moves its maker's program into its place, never over a file that is
+    /// there, and starts it once: so what it unpacks for itself is this
+    /// set-up's, recorded and taken away with it, and a PC that does not allow
+    /// it to start says so now.
+    /// </summary>
+    private async Task<SetUpExit> PutInPlaceAsync(SetUpArchive archive, string unpacked, string workFolder)
+    {
+        string path = _places.InHome(_recipe.Programs[0].Path);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.Move(unpacked, path, overwrite: false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return new SetUpExit(SetUpRunEnding.CouldNotStart);
         }
-        // Not its maker's: never started, and the check says so.
-        if (!_world.IsSignedBy(path, program.SignedOrganisation)) return new SetUpExit(SetUpRunEnding.Exited);
         var settingsElsewhere = new Dictionary<string, string>(_recipe.ExtraEnvironment) { [archive.SettingsFolderVariable] = workFolder };
         return await _world.RunAsync(
             new SetUpCommand(path, archive.StartedOnceWith, ChildEnvironment(_places, workFolder, settingsElsewhere), workFolder),

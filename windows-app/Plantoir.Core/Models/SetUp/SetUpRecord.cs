@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Plantoir.Core.Models.SetUp;
 
@@ -356,7 +357,10 @@ public sealed class SetUpRecord
     {
         string? named = recipe.Programs.FirstOrDefault(program => program.Path == path)?.UpdatesLeave;
         string? folder = Path.GetDirectoryName(full);
-        return named is null || !Directory.Exists(folder) ? [] : Directory.GetFiles(folder, named);
+        if (named is null || !Directory.Exists(folder)) return [];
+        // The whole name, so that one a teacher gave a copy of their own is never it.
+        var name = new Regex("^" + Regex.Escape(named).Replace("<number>", "[0-9]+") + "\\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return Directory.GetFiles(folder).Where(file => name.IsMatch(Path.GetFileName(file))).ToArray();
     }
 
     /// <summary>
