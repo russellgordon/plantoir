@@ -253,7 +253,8 @@ public class CoursePageTabsTests
         Assert.Contains("_browser.IsEnabled = answer.Refusal is null && isThere;", Planning);
         Assert.Contains("ToolTipService.SetToolTip(_browserFrame, help);", Planning);
         Assert.Contains("AutomationProperties.SetHelpText(_browser, help);", Planning);
-        Assert.Contains("PlanInTheBrowser.Press(AddressOnScreen(), ChosenAddress, _guard, WindowsDefaultBrowser.Instance, _course.Code);", Planning);
+        Assert.Contains("string? onScreen = AddressOnScreen(), chosen = ChosenAddress;", Planning);   // at the press, before the disk is asked (#770)
+        Assert.Contains("PlanInTheBrowser.Press(onScreen, chosen, _guard, WindowsDefaultBrowser.Instance, _course.Code);", Planning);
         Assert.Contains("if (pressed.Alert is { } sentence) await Say(PlanningTabWording.OpenInBrowserCouldNotOpenTitle, sentence);", Planning);
         Assert.DoesNotContain("Process.Start", Planning);
     }

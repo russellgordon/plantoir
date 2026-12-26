@@ -257,24 +257,24 @@ public sealed partial class MainWindow
     /// The section row's context menu asked for a function (its row is
     /// selected already): the menu bar's rule asked again at the click. The menu
     /// drew its items by that rule for the row (#1152); this asks for the
-    /// selected section as it is now.
+    /// same row as it is now, whatever is selected (#770).
     /// </summary>
-    internal void RunSectionVerbFromARow(Item item)
+    internal void RunSectionVerbFromARow(Item item, SidebarSelection row)
     {
         if (IsClosed || DialogGate.IsOpen(Content?.XamlRoot)) return;
-        if (!SubjectMenuRules.Enabled(CurrentSituation()).Contains(item))
+        if (!SubjectMenuRules.Enabled(SituationFor(row)).Contains(item))
         {
             ApplyMenuEnablement();
             return;
         }
-        _ = RunSectionVerb(item);
+        _ = RunSectionVerb(item, row);
     }
 
-    /// <summary>One of the nine, for the selected section. The rule has been asked already.</summary>
-    private async Task RunSectionVerb(Item item)
+    /// <summary>One of the nine, for the section it was chosen for. The rule has been asked already.</summary>
+    private async Task RunSectionVerb(Item item, SidebarSelection? row)
     {
-        if (Workspace.Selection is not SidebarSelection.SectionItem(_, var number)
-            || Workspace.SelectedCourse is not { } course
+        if (row is not SidebarSelection.SectionItem(_, var number)
+            || Workspace.CourseOf(row) is not { } course
             || Workspace.WorkspacePath is not { } folder
             || Content?.XamlRoot is not { } root
             || Verbs() is not { } verbs) return;
@@ -298,7 +298,7 @@ public sealed partial class MainWindow
                                                       SubjectMenuLayout.MenuContaining(item));
                     if (rebuilt.FolderAway is not null)
                     {
-                        if (await TheFolderIsThereAsync()) await RunSectionVerb(item);
+                        if (await TheFolderIsThereAsync()) await RunSectionVerb(item, row);
                         break;
                     }
                     // Rebuilding is watched happening; only a refusal is said,

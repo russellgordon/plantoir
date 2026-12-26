@@ -10649,6 +10649,17 @@ MEASURED event orders (WebView2 runtime 155.0.4283.45, SDK 1.0.3179.45):
 | A 404 | IsSuccess false, status 404; ContentLoading IsErrorPage false |
 | A dead port | ContentLoading IsErrorPage true, status 0; Source names the dead address |
 
+So a followed link raises no `NavigationCompleted`: Back and Forward are judged
+again on `HistoryChanged` (#1206; `OnPreviewHistoryChanged`), as the mac does by
+observing `canGoBack` and `canGoForward`.
+Before that, Back was lit only by luck. The preview's server prints a line for
+each page it sends and every line draws the toolbar again, so Back lit when that
+line came after the move and stayed grey when it came before. A link to a heading
+of the same page asks the server for nothing, and never lit it: that link is what
+`BackIsLitByALinkThatAsksTheServerForNothing` clicks. The pane makes a new browser
+after its browser process has died, so each browser is watched as it comes
+(`_watchedBrowser`), not only the first.
+
 So an app load ends at the `ContentLoading` of the NavigationId CAPTURED from
 the first `NavigationStarting` after the request — never "the next id", which
 pushState consumes — with that id's `NavigationCompleted` as the backstop for
@@ -11000,6 +11011,13 @@ on 2026-10-15) the way the mac's `SheetTitleScanTests` censuses sheets, so a
 new dialog arrives having been looked at; it also refuses a `TitleTemplate` or
 an element as a title, and checks the four call the helper.
 
+WinUI's dialog draws at most two lines of its title and cuts the rest off with
+no sign of it (`MaxLines="2"` on the presenter in its own template). A question
+with facts lifts that once it is laid out (`FactsQuestionDialog.ShowTheWholeTitle`),
+since the one about a reference course's name that is taken needs three or more
+(#826). The name a test reads is whole either way: only where the words are
+drawn shows a cut (`ReferenceNameTakenUiTests`).
+
 ### Open in Obsidian locks a reference course again first (item 4)
 
 2A made Open in Obsidian one route (`SidebarPane.OpenInObsidian`, above). The
@@ -11048,7 +11066,9 @@ on what the teacher sees highlighted. Measured too: Delete reaches
 bar's enablement — every trigger `ApplyMenuEnablement` hears — and not greyed
 for a dialog, whose overlay covers it anyway): greyed on a backup, an archive
 and a section of a course kept for reference. A group the teacher made is
-removed too (ruling 213.9).
+removed too (ruling 213.9). When it greys with the keyboard in it, the list
+gets the keyboard first: WinUI would give it to the Filter box, whose own
+empty undo then stood in Edit ▸ Undo in place of the removal's (#827).
 
 **Both act only on a row that is in the list** (ruling 213.10, #1164): one the
 Filter box shows, under headings that are all open (`RowInTheList`, over
@@ -16010,7 +16030,10 @@ two-folder UI test, red: "taken down when destination 1 finished").
 `Render` drew leg 1's ending ("Done", or "Something went wrong" since no leg
 had yet been marked finished) beside a Cancel that still stopped the
 deploy; it now draws the working state by
-`MultiDestinationDeployRunner.ShownTaskShowsAsWorking`. *A throw in the
+`MultiDestinationDeployRunner.ShownTaskShowsAsWorking`. The same rule holds
+the ending back, for one destination too, until the run has ended: its Undo
+step reads every file it wrote (about 70 seconds for 1,200 pages in a VM),
+Deploy is greyed until then, and "Done" says it can be pressed (#1148). *A throw in the
 ending.* `RunAsync`'s `finally` stamped, cleared the marks and set
 `IsRunning` false in sequence, so a throw from the stamp or from a listener
 skipped the rest and left the run going for good; each step now runs in a
@@ -19857,6 +19880,7 @@ Notes: `windows-app/notes/899-w8b-19a3-*.md`, `19a4a-*`, `19a4b-*`, `19a4c-*`, `
 - **U4b2-8 is built (20a1).** A rename's plan and make run on their own thread (`SpecialFolderRenamer.OnItsOwnThread`, never `Task.Run`), and the walk checks a `CancellationToken` between folders and before and after each page (`StopIfThePlanIsHalted`). Measured in VM A with sixteen held plans: 36 threads before, on the pool, 38 on their own threads; after release 37 against 23; 34 s against 2 s. The Mac's numbers (U4b2-8) are 7 / 10 before, 23 / 26 held.
 - **Cancel and the page going away (20a2).** `FolderRenameRun` (one per press) halts a planning rename through `HaltIfStillPlanning()`, which decides in one `lock (_gate)` entry (`EndFolderRenameIfStillPlanning`): the sheet's `Closing` (Cancel, Escape) and the page's `Unloaded` when `!IsLoaded` call it; a swap that has begun refuses the halt, Cancel is disabled from the swap's mark and Escape is refused.
 - **The close and a Rename folder (20b1, 20b2).** When the last window's close goes ahead (THE flag, `QuitGoingAhead.HasGoneAhead`), every rename still planning is halted through the one halt and the close goes through; a rename whose swap has begun is waited for, asking nothing, on `CourseActivity.WhenEveryFolderRenameSwapEnds` (`FolderRenameRun.CloseWaitsAfterHaltingWhatOnlyPlans`); a second close asks nothing. A closing window also halts its own planning rename (`CourseSettingsView.HaltTheRenameStillPlanningAsTheWindowCloses`). From the flag until it is taken back no rename starts (Rename disabled on `QuitGoingAhead.HasGoneAheadChanged`, the press refuses) and none begins its swap: `RenameSwapBegins` reads the flag in the same gate entry as its restore check and mark, so a swap lands either before the close's question (waited for) or after it (refused, nothing written). Windows differs from the Mac in that a window opened while the close waited takes the quit back (#928), so the flag clears and Rename comes back; the Mac's "nothing clears the flag" does not hold on Windows. A session ending is not waited for (the copy's rule); planning renames are still halted.
+- **The disk's answer about the working folder, held (Debug only, #770).** `--folder-check-holds-for-tests <release file>`: every command that asks waits until the file exists, so `SidebarDeleteKeyUiTests` can select another course before the answer. What a command acts on (the row, the ticks, the unit chosen) is read at the press, never after the answer.
 - **Debug-only seams.** `--rename-folder-holds-its-plan-for-tests <release file>` (19a4a) and `--rename-folder-holds-its-swap-for-tests <release file>` (20b2; after the swap's mark, before `record.RenameIsStarting`), both inside `#if DEBUG`, both waiting on a file watcher. UI classes: `RenameFolderBusyUiTests`, `RenameFolderUnderWayUiTests`, `RenameFolderCancelUiTests`, `RenameFolderWindowCloseUiTests`, `RenameFolderCloseUiTests`.
 - **Parked, for Russell.** Signing out during a swap (Windows may end the process mid-swap; recovery takes over at the next launch); the Put It Back alert when the last window's close waited for a swap that then could not finish; a non-last window closed mid-swap (the swap finishes with no sheet to show its result); a Rename sheet in a window opened while the close waits; other ContentDialogs that hold a deferral across a long await are not surveyed.
 

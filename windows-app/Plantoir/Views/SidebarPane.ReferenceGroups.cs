@@ -98,7 +98,7 @@ public sealed partial class SidebarPane
         var menu = new MenuFlyout();
         var ruled = new List<RuledItem>();
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.RenameGroup,
-            MenuItem(Said("renameGroupMenuItem"), Glyphs.Edit, Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup)))));
+            MenuItem(Said("renameGroupMenuItem"), Glyphs.Edit, Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup, row)))));
         ReadsTheRuleWhileOpen(menu, row, ruled);
         if (group.Place is ReferenceShelf.Place.Made)
             AddRemoval(menu, row, SubjectMenuRules.Item.RemoveGroup, Said("removeGroupMenuItem"));
@@ -209,7 +209,8 @@ public sealed partial class SidebarPane
     /// alike: where its school year puts it, the groups the teacher made, then
     /// New Group…. The one it is in is marked and does nothing.
     /// </summary>
-    internal void FillMoveToGroup(IList<MenuFlyoutItemBase> items, Course course, Action<Action> run)
+    /// <param name="run">Given the act and the group it moves to; no group for New Group….</param>
+    internal void FillMoveToGroup(IList<MenuFlyoutItemBase> items, Course course, Action<Action, ReferenceShelf.Place?> run)
     {
         items.Clear();
         foreach (ReferenceGroupActions.MoveTarget target in ReferenceGroupActions.MoveTargets(course, ShelfNow().Arrangement, Today))
@@ -218,18 +219,18 @@ public sealed partial class SidebarPane
             item.Click += (_, _) =>
             {
                 item.IsChecked = target.IsCurrent;   // the mark says where the course is, not what was pressed
-                run(() => { if (!target.IsCurrent) _ = MoveToGroup(course, target.Place); });
+                run(() => { if (!target.IsCurrent) _ = MoveToGroup(course, target.Place); }, target.Place);
             };
             items.Add(item);
         }
         items.Add(new MenuFlyoutSeparator());
-        items.Add(MenuItem(Said("newGroupMenuItem"), "", () => run(() => _ = AskForAGroupsName(renaming: null, moving: course))));
+        items.Add(MenuItem(Said("newGroupMenuItem"), "", () => run(() => _ = AskForAGroupsName(renaming: null, moving: course), null)));
     }
 
     private MenuFlyoutSubItem MoveToGroupItem(Course course, SidebarSelection row)
     {
         var item = new MenuFlyoutSubItem { Text = Said("moveToGroupMenuItem"), IsEnabled = ShelfNow().Refusal is null };
-        FillMoveToGroup(item.Items, course, act => Selecting(row, act)());
+        FillMoveToGroup(item.Items, course, (act, group) => Selecting(row, act, (course.Code, group))());
         return item;
     }
 

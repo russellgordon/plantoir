@@ -550,7 +550,7 @@ public sealed class FrontPageStillShowsTests : IDisposable
         string tried = Body(dialog, "    private async Task TryTheFrontPageAgain(FrontPageStillShows behind, string answer)");
         Assert.Contains("ShowWhatFollowsTheFrontPage(behind.AnswerAfter(tried, answer));", tried);
         Assert.DoesNotContain("_toldNext", tried);   // still refused: it waits on
-        Assert.Matches(@"LeaveTheFrontPage\(\);\s*_dialog\.Title = _title;\s*ShowWhatFollowsTheFrontPage\(left\.Answer\);", dialog);
+        Assert.Matches(@"LeaveTheFrontPage\(\);\s*OnceItStaysOpen\(\(\) => ShowWhatFollowsTheFrontPage\(left\.Answer\)\);", dialog);
         Assert.Matches(@"_toldNext = answer\.AnotherProgramChangedAPage;[^\n]*\n\s*ShowThatTheFrontPageIsBehind\(behind, answer\.Summary\);", dialog);
     }
 

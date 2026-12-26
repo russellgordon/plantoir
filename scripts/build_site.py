@@ -7439,11 +7439,17 @@ a:focus-visible {
 /* Words Quartz fades by opacity, which no colour can make up for: the date in
    a list of pages, a heading of the page's contents that is not in view, and
    the footer. A real colour, at full strength. */
-li.section-li > .section > .meta,
-.toc .toc-content ul > li > a:not(.in-view),
-footer {
+.toc .toc-content ul > li > a:not(.in-view) {
   opacity: 1;
   color: var(--pl-grey-words);
+}
+li.section-li > .section > .meta {
+  opacity: 1;
+  color: var(--pl-list-dates);
+}
+footer {
+  opacity: 1;
+  color: var(--pl-footer-words);
 }
 /* The heading in view, told from the others by its strength alone. */
 .toc .toc-content ul > li > a.in-view {
@@ -7453,7 +7459,7 @@ footer p,
 footer ul,
 footer ol,
 footer li {
-  color: var(--pl-grey-words);
+  color: var(--pl-footer-words);
 }
 footer a {
   color: var(--pl-footer-link);
@@ -7496,11 +7502,13 @@ a.internal.tag-link:focus-visible {
 
 def word_colour_stylesheet(colours: dict) -> str:
     """The rules above and the colours they wear, for one scheme's
-    {lightMode, darkMode} (#1195, rulings 239.2 and 239.3; scheme_colours.word_colours)."""
+    {lightMode, darkMode} (#1195, rulings 239.2, 239.3 and 255.2;
+    scheme_colours.word_colours)."""
     lines = [WORD_COLOURS_START]
     for selector, look in ((":root", "lightMode"), (':root[saved-theme="dark"]', "darkMode")):
         lines.append(selector + " {")
-        for name, value in scheme_colours.word_colours(colours.get(look) or {}).items():
+        made = scheme_colours.word_colours(colours.get(look) or {}, on_dark_page=look == "darkMode")
+        for name, value in made.items():
             if isinstance(value, str) and re.fullmatch(r"[#(),.%\w\s-]+", value):
                 lines.append(f"  --pl-{name}: {value};")
         lines.append("}")

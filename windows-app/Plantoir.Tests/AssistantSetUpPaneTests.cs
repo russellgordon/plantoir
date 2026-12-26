@@ -114,11 +114,12 @@ public class AssistantSetUpPaneTests
         Assert.False(Assert.Single(row.Buttons).IsEnabled);   // the launch's settle has not run
     }
 
-    /// <summary>No way to set GitHub Copilot up on a PC is settled, and the contract has no sentence for that: no row.</summary>
+    /// <summary><c>whereItIsOffered</c>: GitHub Copilot first, as on the mac.</summary>
     [Fact]
-    public void OnlyWhatPlantoirCanSetUpHereHasARow()
+    public void EveryAssistantHasARowInTheContractsOrder()
     {
-        Assert.Equal(["claude", "codex"], AssistantSetUpPane.Agents.Select(agent => agent.Key));
+        Assert.Equal(SetUp["agents"]!.AsArray().Select(agent => agent!["key"]!.ToString()), AssistantSetUpPane.Agents.Select(agent => agent.Key));
+        Assert.Equal(["copilot", "claude", "codex"], AssistantSetUpPane.Agents.Select(agent => agent.Key));
     }
 
     [Fact]

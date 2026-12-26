@@ -127,7 +127,8 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>The app's own loads in the pane, told from the teacher's (#514).</summary>
     private readonly PreviewNavigationLedger _ledger = new();
-    private bool _ledgerWired;
+    /// <summary>The pane's browser whose moves are followed. The pane makes another when one has died (#1206).</summary>
+    private Microsoft.Web.WebView2.Core.CoreWebView2? _watchedBrowser;
     private bool _isWaitingForServer;
     private CancellationTokenSource? _serverWait;
 
@@ -276,8 +277,8 @@ public sealed partial class SectionDetailView : UserControl
         HiddenPagesReview.Content = LinksChecklistWording.Review;
         HiddenPagesDismiss.Content = SectionProblemsWording.Dismiss;
         _problemsView = new SectionProblemsView(course, sectionNumber, () => _window.Workspace.WorkspacePath,
-                                                row => _window.WhenTheFolderIsThere(() => _ = RepairFromTheProblemsTabAsync(row)),
-                                                assistant => _window.WhenTheFolderIsThere(() => _ = FixWithAsync(assistant)))
+                                                row => _window.WhenTheFolderIsThere(() => _ = RepairFromTheProblemsTabAsync(row), chosen: (this, row.Id)),
+                                                press => _window.WhenTheFolderIsThere(() => _ = FixWithAsync(press), chosen: (this, press)))
         {
             Visibility = Visibility.Collapsed,
         };
@@ -528,6 +529,7 @@ public sealed partial class SectionDetailView : UserControl
         // window's). The DEPLOY goes on — it is the run's, claims and all.
         StopPreview();
         _window.Activated -= OnWindowActivated;
+        StopWatchingTheHistory();
     }
 
     // ---- The course's deploy folders (#986) --------------------------------
@@ -1469,18 +1471,19 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>
     /// Fix with Claude… / Codex… / GitHub Copilot… (#736, the mac's #717 part two):
-    /// the ticked rows that are still this section's problem, handed to the
+    /// the rows ticked at the press that are still this section's problem, handed to the
     /// same door as Revise With ▸ with a message that lists them
     /// (<see cref="FixWithAssistant"/>). Revise With's refusal is made first
     /// and opens nothing; a door that does not open says so in its own words;
     /// the trail's line is written only once it has opened, after the door's
     /// own "assistant opened" line, and carries counts and kinds, never a page.
     /// </summary>
-    private async Task FixWithAsync(FixWithAssistant.Assistant assistant)
+    private async Task FixWithAsync(FixWithAssistant.Press press)
     {
+        FixWithAssistant.Assistant assistant = press.Assistant;
         if (_window.Workspace.WorkspacePath is not { } folder) return;
         var record = SectionProblems.Record(folder, _course.Code, _sectionNumber);
-        if (record is null || _problemsView.CurrentHandover() is not { HasRows: true } handover) return;
+        if (record is null || _problemsView.HandoverOf(press) is not { HasRows: true } handover) return;
         if (OutsideDoorWording.RefusedWhileRevised(folder, _course.Code) is { } refusal)
         {
             await ShowDialogSafelyAsync(new ContentDialog { Title = refusal.Title, Content = refusal.Message, CloseButtonText = "OK" });
@@ -2833,16 +2836,38 @@ public sealed partial class SectionDetailView : UserControl
     /// <summary>
     /// Feeds the ledger from the pane's own events and remembers where the
     /// teacher goes: a click, Back, Forward, Quartz's own pushState links and
-    /// fragments (SourceChanged with IsNewDocument false), all of them. Once.
+    /// fragments (SourceChanged with IsNewDocument false), all of them. Once
+    /// for each browser: the pane makes a new one after its browser has died.
     /// </summary>
     private void WatchTheTeachersNavigations()
     {
-        if (_ledgerWired || Preview.CoreWebView2 is not { } core) return;
-        _ledgerWired = true;
+        if (Preview.CoreWebView2 is not { } core || core == _watchedBrowser) return;
+        StopWatchingTheHistory();
+        _watchedBrowser = core;
         core.NavigationStarting += (_, args) => _ledger.NavigationStarting(args.NavigationId, args.IsRedirected);
         core.ContentLoading += (_, args) => _ledger.ContentLoading(args.NavigationId);
         core.NavigationCompleted += (_, args) => _ledger.NavigationCompleted(args.NavigationId);
         core.SourceChanged += (_, _) => RememberWhereTheTeacherIs(core.Source);
+        core.HistoryChanged += OnPreviewHistoryChanged;
+    }
+
+    /// <summary>Lets go of the followed browser's history (#1206). One that has died may refuse it, which skips nothing else.</summary>
+    private void StopWatchingTheHistory()
+    {
+        try { if (_watchedBrowser is { } core) core.HistoryChanged -= OnPreviewHistoryChanged; }
+        catch (Exception ex) { App.LogDiagnostic($"letting go of the preview's history: {ex.Message}"); }
+    }
+
+    /// <summary>
+    /// Where the preview can go has changed (#1206): Back and Forward, here and
+    /// in the View menu, are judged again at once. The site follows its own
+    /// links without a load, so NavigationCompleted never comes for one. The
+    /// mac's canGoBack and canGoForward observations. WebView2 raises its events
+    /// on the thread that made it, the window's own, so this may draw.
+    /// </summary>
+    private void OnPreviewHistoryChanged(Microsoft.Web.WebView2.Core.CoreWebView2 sender, object args)
+    {
+        if (!_isTornDown) RefreshChrome();
     }
 
     /// <summary>

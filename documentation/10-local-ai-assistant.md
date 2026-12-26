@@ -9965,19 +9965,38 @@ no network. What differs from the mac, all under `onWindows` in the contract:
   account's own search path instead; the record holds that one part, and Remove
   takes it out and leaves the rest as written (`%NAME%` included).
 - **The identity is the Authenticode signer's organisation**, by the Copilot
-  door's own check: `Anthropic, PBC` and `OpenAI OpCo, LLC`, read from the
+  door's own check: `Anthropic, PBC`, `OpenAI OpCo, LLC` and `GitHub, Inc.`, read from the
   released x64 programs on 2026-12-25.
 - **The Codex door also looks in `AppData/Local/Programs/OpenAI/Codex/bin`**,
   where OpenAI's set-up puts it: a Plantoir already open does not see a search
   path changed after it started.
-- **GitHub Copilot has no set-up here yet.** GitHub documents WinGet for
-  Windows, and its WinGet package requires PowerShell 7 or later as a second
-  package (manifest 1.0.129, read 2026-12-25); GitHub also publishes the program
-  itself. GitHub's install page says Windows PowerShell 5.1 works too, and its
-  README says 6 or higher. Which way Plantoir uses is not decided, so its recipe
-  is empty and Set Up cannot start for it.
+- **GitHub Copilot is GitHub's own program and nothing else** (Russell, ruling
+  245.2, 2026-12-25). GitHub has no set-up for Windows, and its WinGet package
+  also puts PowerShell 7 on the PC. So Plantoir downloads the archive from
+  GitHub's newest release, unpacks `copilot.exe` alone in its work folder, checks
+  GitHub's signature there, and only then moves it into `.local/bin` (never over
+  a file already there) and starts it
+  once with `--version`: the first start unpacks the program into
+  `AppData/Local/copilot`, which is then this set-up's, so Remove takes it too.
+  That start's settings folder is Plantoir's work folder, so the teacher's
+  `.copilot` is not made. No search path entry is added, as on the Mac.
+  Tried on the PC first, as an ordinary user with no PowerShell 7: it starts
+  under Windows PowerShell 5.1 and adds nothing to the registry, the search path,
+  Program Files or ProgramData (`agents[copilot].onWindows.measured`). It
+  updates itself in the same two places, and leaves the older program (210 MB)
+  beside the new one as `copilot.exe.old-<number>-<number>`, since Windows does not delete a
+  program that is running. The record cannot name it, so the recipe does
+  (`programs[].updatesLeave`), and Remove takes it with the program; a file of
+  any other name, such as `copilot.exe.old-mine`, stays.
 
-**Not measured:** no maker's set-up has been run on a PC. The hidden run itself
+**Measured, 2026-12-26** (a Windows 11 arm64 virtual machine, an ordinary
+account): GitHub Copilot set up by this engine in 14 s, answering `--version`
+(1.0.129). In a second run 1.0.128 was put in its place and told to update, which
+left `copilot.exe.old-10940-1798265914153` (206 MB). Remove took everything. The home folder's listing was then as
+before but for Plantoir's own `set-up\record.json`. No sign-in was made.
+
+**Not measured:** Anthropic's and OpenAI's set-ups have not been run on a PC
+by this engine. The hidden run itself
 is tested with PowerShell lines of the tests' own (`HiddenSetUpRunTests`);
 reading and writing the account's real search path has no test.
 
@@ -9994,9 +10013,7 @@ Settings closes and is shown when it opens again.
   interaction with the app, and its completion time is unknown."
 - **Remove is greyed while it cannot work**; the mac leaves it out. The contract
   (`oneAtATime`) says only "unavailable".
-- **GitHub Copilot has no row** until its set-up is settled: the contract has no
-  sentence for an assistant Plantoir cannot set up. The row comes by itself with
-  its recipe.
+- **GitHub Copilot's row comes first**, as on the mac.
 - **Revise With ends with Set Up an Assistant…**, after a divider, in both
   subject menus and on every live row. A row leaves Revise With out while every
   assistant this PC has must wait (#1014), as on the mac.

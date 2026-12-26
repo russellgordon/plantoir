@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Plantoir.Core.Models;
 
@@ -30,10 +31,11 @@ public static class FactsQuestionDialog
     /// </summary>
     public static ContentDialog Make(FactsQuestion question, string identifier)
     {
+        StackPanel body = Body(question, identifier, reportsAProblem: false);
         var dialog = new ContentDialog
         {
             Title = question.Title,
-            Content = Body(question, identifier, reportsAProblem: false),
+            Content = body,
             PrimaryButtonText = question.Action,
             CloseButtonText = question.Cancel,
         };
@@ -43,7 +45,24 @@ public static class FactsQuestionDialog
         dialog.Resources["ContentDialogMaxWidth"] = Width;
         AutomationProperties.SetAutomationId(dialog, identifier);
         DialogButtons.AskWithNoDefault(dialog);
+        body.Loaded += (_, _) => ShowTheWholeTitle(dialog);
         return dialog;
+    }
+
+    /// <summary>
+    /// WinUI's dialog draws at most two lines of its title and cuts the rest
+    /// off with nothing to say so (<c>MaxLines="2"</c> in its own template),
+    /// so the question about a reference course's name that is taken ended at
+    /// "replace it with the" (#826). A question is read to its end, as the
+    /// Mac's is: as many lines as its words need. The title stays a plain
+    /// string in WinUI's own style (<c>DialogTitleScanTests</c>).
+    /// </summary>
+    private static void ShowTheWholeTitle(ContentDialog dialog)
+    {
+        if (DialogButtons.TemplatePart(dialog, "Title") is not Control title) return;
+        title.ApplyTemplate();   // its presenter may not be made yet
+        if (VisualTreeHelper.GetChildrenCount(title) > 0 && VisualTreeHelper.GetChild(title, 0) is ContentPresenter words)
+            words.MaxLines = 0;   // no limit
     }
 
     /// <summary>

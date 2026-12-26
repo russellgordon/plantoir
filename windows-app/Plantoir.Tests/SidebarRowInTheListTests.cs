@@ -149,8 +149,8 @@ public sealed class SidebarRowInTheListTests
         Assert.Contains("IsInTheTree(selection) ? RowInTheList(selection) : null;", menus);
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
         Assert.Contains("rowIsInTheList: RowInTheList(Workspace.Selection) is not null);", Between(sidebar, "internal void RefreshMinusButton(", "/// <summary>"));
-        Assert.Contains("if (RowInTheList(row?.Selection) is null) return;", Between(sidebar, "private void Tree_KeyDown(", "_window.RunFromTheSidebar(item);"));
-        Assert.Contains("if (RowInTheList(Workspace.Selection) is null) return;", Between(sidebar, "private void Remove_Click(", "_window.RunFromTheSidebar(item);"));
+        Assert.Contains("if (RowInTheList(row?.Selection) is null) return;", Between(sidebar, "private void Tree_KeyDown(", "_window.RunFromTheSidebar(item, row?.Selection);"));
+        Assert.Contains("if (RowInTheList(Workspace.Selection) is null) return;", Between(sidebar, "private void Remove_Click(", "_window.RunFromTheSidebar(item, _window.RowToActOn);"));
     }
 
     /// <summary>Each letter in the filter box makes the rows again, which asks − again, and clears no selection: the open page stays.</summary>

@@ -45,17 +45,42 @@ public class OtherAssistantsSettingsUiTests : IDisposable
                     $"the row says \"{last}\", not \"{wanted}\"");
     }
 
-    /// <summary>A real press, once the button can be pressed.</summary>
+    /// <summary>A real press, once the button can be pressed and stands still: a pane slides in as it opens.</summary>
     private static void Press(DrivenApp app, AutomationElement settings, string id)
     {
         Assert.True(Retry.WhileFalse(() => Wait(settings, id).IsEnabled, Patience).Result, $"{id} stayed grey");
+        System.Drawing.Rectangle last = default;
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            System.Drawing.Rectangle now = Wait(settings, id).BoundingRectangle;
+            bool isStill = now == last;
+            last = now;
+            return isStill;
+        }, Patience, TimeSpan.FromMilliseconds(150)).Result, $"{id} never stood still");
         app.ClickMiddleOf(Wait(settings, id), settings);
     }
 
-    private static AutomationElement OpenFromReviseWith(DrivenApp app)
+    /// <summary>Presses a button that asks a question; says where the press went when none opens.</summary>
+    private static void PressToAsk(DrivenApp app, AutomationElement settings, string id, string shown)
+    {
+        System.Drawing.Rectangle before = Wait(settings, id).BoundingRectangle;
+        Press(app, settings, id);
+        System.Drawing.Point at = Mouse.Position;
+        if (Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId(shown)), Patience).Result is not null) return;
+        var focused = app.Desktop.Automation.FocusedElement();
+        Assert.Fail($"{id} opened no question: it was at {before}, was pressed at {at}, and is now at {Wait(settings, id).BoundingRectangle}; "
+                    + $"the keyboard is in \"{focused?.Properties.AutomationId.ValueOrDefault}\" ({focused?.Properties.ClassName.ValueOrDefault})");
+    }
+
+    private static AutomationElement OpenFromReviseWith(DrivenApp app, bool withARealClick = false)
     {
         app.SelectCourse(Code);
-        EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+        // Opened through its own pattern: a real click puts the pointer on it first, which
+        // opens it by itself, and the press may then close it again (VM B, 2026-12-26).
+        // The real click is AClickOnReviseWithLeavesItsMenuOpen's to make.
+        AutomationElement revise = MenuBar.Open(app, "Course", "courseReviseWith")["courseReviseWith"];
+        if (withARealClick) Mouse.Click(DrivenApp.MiddleOf(revise));
+        else revise.Patterns.ExpandCollapse.Pattern.Expand();
         var item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithSetUpAnAssistant")), Patience).Result;
         Assert.True(item is not null, "Revise With has no Set Up an Assistant…");
         Assert.Equal(AssistantSetUpWording.MenuItem, item!.Name);
@@ -70,10 +95,10 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         AutomationElement settings = OpenFromReviseWith(app);
         Assert.Equal(AssistantSetUpWording.PaneIntro, Wait(settings, "otherAssistantsIntro").Name);
         WaitForLine(settings, AssistantSetUpWording.NotSetUp);
-        Assert.Null(settings.FindFirstDescendant(cf => cf.ByAutomationId("otherAssistantLine-copilot")));
+        Assert.Equal(AssistantSetUpWording.NotSetUp, Wait(settings, "otherAssistantLine-copilot").Name);
 
         // Escape on the confirmation sets nothing up.
-        Press(app, settings, "otherAssistantSetUp-claude");
+        PressToAsk(app, settings, "otherAssistantSetUp-claude", "assistantSetUpMessage");
         Assert.Equal(AssistantSetUpWording.Filled(AssistantSetUpWording.ConfirmBody, Claude), Wait(settings, "assistantSetUpMessage").Name);
         WindowPicture.IfAsked(settings, "set-up-confirmation");
         Keyboard.Type(VirtualKeyShort.ESCAPE);
@@ -82,7 +107,7 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         WaitForLine(settings, AssistantSetUpWording.NotSetUp);
 
         // Going ahead, with the other assistant waiting greyed; then Stop.
-        Press(app, settings, "otherAssistantSetUp-claude");
+        PressToAsk(app, settings, "otherAssistantSetUp-claude", "assistantSetUpMessage");
         Press(app, settings, "PrimaryButton");
         WaitForLine(settings, AssistantSetUpWording.Downloading);
         Wait(settings, "otherAssistantProgress-claude");
@@ -93,7 +118,7 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         WaitForLine(settings, AssistantSetUpWording.Stopped);
 
         // Try Again asks the same question, and this one is let finish.
-        Press(app, settings, "otherAssistantTryAgain-claude");
+        PressToAsk(app, settings, "otherAssistantTryAgain-claude", "assistantSetUpMessage");
         Press(app, settings, "PrimaryButton");
         WaitForLine(settings, AssistantSetUpWording.Downloading);
         File.WriteAllText(Path.Combine(_folder, "release"), "");
@@ -107,7 +132,7 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         // Remove: Escape keeps it, Remove takes it away.
         string program = Path.Combine(_folder, "home", ".local", "bin", "claude.exe");
         Assert.True(File.Exists(program));
-        Press(app, settings, "otherAssistantRemove-claude");
+        PressToAsk(app, settings, "otherAssistantRemove-claude", "otherAssistantRemoveQuestionRow0");
         Wait(settings, "otherAssistantRemoveQuestionRow0");
         Assert.Equal(AssistantSetUpPane.RemoveQuestion(Claude).Rows.Select(row => row.Spoken),
                      WholeCourseRestoreUiTests.FactsOf(settings, "otherAssistantRemoveQuestion"));
@@ -116,7 +141,7 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("otherAssistantRemoveQuestionRow0")) is null, Patience).Result,
                     "Escape left the question up");
         Assert.True(File.Exists(program), "Escape removed it");
-        Press(app, settings, "otherAssistantRemove-claude");
+        PressToAsk(app, settings, "otherAssistantRemove-claude", "otherAssistantRemoveQuestionRow0");
         Press(app, settings, "PrimaryButton");
         WaitForLine(settings, AssistantSetUpWording.NotSetUp);
         Assert.False(File.Exists(program), "Remove left the program");
@@ -127,13 +152,21 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         Assert.Contains("removed the copy of Claude Code Plantoir set up", trail);
     }
 
+    /// <summary>As a teacher does it: Revise With is clicked, and Set Up an Assistant… is there to press.</summary>
+    [UiFact]
+    public void AClickOnReviseWithLeavesItsMenuOpen()
+    {
+        using var app = Launch();
+        Wait(OpenFromReviseWith(app, withARealClick: true), "otherAssistantsIntro");
+    }
+
     /// <summary>A set-up goes on when Settings is closed, and the pane opened again shows it under way.</summary>
     [UiFact]
     public void ASetUpUnderWayIsShownWhenThePaneOpensAgain()
     {
         using var app = Launch();
         AutomationElement settings = OpenFromReviseWith(app);
-        Press(app, settings, "otherAssistantSetUp-claude");
+        PressToAsk(app, settings, "otherAssistantSetUp-claude", "assistantSetUpMessage");
         Press(app, settings, "PrimaryButton");
         WaitForLine(settings, AssistantSetUpWording.Downloading);
         settings.AsWindow().Close();

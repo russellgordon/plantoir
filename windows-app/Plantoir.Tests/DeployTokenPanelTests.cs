@@ -249,6 +249,16 @@ public sealed class DeployTokenPanelTests : IDisposable
         Assert.Equal(arguments, start.ArgumentList.Skip(start.ArgumentList.Count - arguments.Count));
     }
 
+    /// <summary>A folder a program was started in cannot be renamed or moved in File Explorer until it ends.</summary>
+    [Fact]
+    public void AskingAboutATokenHoldsNoWorkingFolder()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "RecentB");
+        var start = DeployTokenLauncher.StartInfo(folder, DeployTokenLauncher.Arguments("saved", DeployTokenDestination.Netlify, ""));
+        Assert.Equal(Environment.SystemDirectory, start.WorkingDirectory);
+        Assert.Contains(Path.Combine(folder, DeployCommand.ScriptName), start.ArgumentList);
+    }
+
     // ---- The rows -------------------------------------------------------------
 
     [Fact]
