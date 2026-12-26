@@ -29,6 +29,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+# This process reads the contracts too, not only the build it starts. In the
+# image this is /opt/contracts, the default; on Windows nothing is there.
+os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(HERE.parent / "contracts"))
 
 import contracts  # noqa: E402
 import plot_words  # noqa: E402
