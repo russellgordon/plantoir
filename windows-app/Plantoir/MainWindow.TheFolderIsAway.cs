@@ -20,8 +20,8 @@ public sealed partial class MainWindow
 {
     private WorkingFolderDoor? _folderDoor;
 
-    /// <summary>A press is waiting for the disk's answer: another one meanwhile does nothing, so no command runs twice.</summary>
-    private bool _aPressWaitsForTheFolder;
+    /// <summary>The commands chosen while the disk is being asked: each runs once, in turn, when it has answered.</summary>
+    private CommandsWaitingForTheFolder? _commandsWaiting;
 
     /// <summary>Whether the folder is there now, having said so when it is not. Asked again by a command whose reading found nothing, before it says so.</summary>
     internal Task<WhereTheFolderIs> AskForTheFolderAsync() =>
@@ -36,19 +36,17 @@ public sealed partial class MainWindow
         root is not null && App.OpenWindows.FirstOrDefault(one => ReferenceEquals(one.Content?.XamlRoot, root)) is { } window
             ? window.TheFolderIsThereAsync() : Task.FromResult(true);
 
-    /// <summary>Runs <paramref name="command"/> when the folder is there; otherwise nothing of it is done.</summary>
-    internal async void WhenTheFolderIsThere(Action command)
-    {
-        if (_aPressWaitsForTheFolder) return;
-        _aPressWaitsForTheFolder = true;
-        bool isThere = false;
-        try { isThere = await TheFolderIsThereAsync(); }
-        catch (Exception ex) { App.LogDiagnostic($"The working folder could not be asked for: {ex}"); }
-        finally { _aPressWaitsForTheFolder = false; }
-        if (!isThere || IsClosed) return;
-        try { command(); }
-        catch (Exception ex) { App.LogDiagnostic($"A command failed once the working folder was there: {ex}"); }
-    }
+    /// <summary>
+    /// Runs <paramref name="command"/> when the folder is there; otherwise nothing of it is done.
+    /// <paramref name="which"/> says which command it is, so that one chosen twice while the disk
+    /// is asked runs once; without it, the place in the code it came from says so.
+    /// </summary>
+    internal void WhenTheFolderIsThere(Action command, object? which = null) =>
+        _ = (_commandsWaiting ??= new CommandsWaitingForTheFolder(
+                async () => await TheFolderIsThereAsync() && !IsClosed,
+                () => IsClosed || DialogGate.IsOpen(Content?.XamlRoot),
+                problem => App.LogDiagnostic($"A command that needs the working folder failed: {problem}")))
+            .ChooseAsync(which ?? command.Method, command);
 
     /// <summary>The message, at its turn for the window's one place; true for Try Again, once it has left the window.</summary>
     private async Task<bool> SayTheFolderIsAway(FolderThatIsAway away)

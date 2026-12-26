@@ -513,7 +513,7 @@ public sealed partial class MainWindow
                 if (DialogGate.IsOpen(Content?.XamlRoot)) return;
                 if (SubjectMenuRules.Enabled(CurrentSituation()).Contains(needs)) RunNow(needs, run, keyName);
                 else ApplyMenuEnablement();
-            });
+            }, which: needs);
             return;
         }
         RunNow(item, run, keyName);

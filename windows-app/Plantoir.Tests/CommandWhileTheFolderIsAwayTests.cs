@@ -381,6 +381,60 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
         Assert.False(Directory.Exists(_folder), "the backup made the working folder anew, empty");
     }
 
+    // ---- Commands chosen while the disk is being asked (#770) -------------------------------
+
+    /// <summary>F2 soon after Reload Courses: the disk had not answered yet, and F2 was dropped with nothing to show for it.</summary>
+    [Fact]
+    public async Task ACommandChosenWhileTheDiskIsAskedRunsInItsTurnAndOnce()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        int asked = 0;
+        var ran = new List<string>();
+        var commands = new CommandsWaitingForTheFolder(() => { asked++; return answer.Task; }, () => false, problem => throw problem);
+        Task reload = commands.ChooseAsync("reload", () => ran.Add("reload"));
+        Task rename = commands.ChooseAsync("rename", () => ran.Add("rename"));
+        Task again = commands.ChooseAsync("rename", () => ran.Add("rename again"));
+        Assert.Empty(ran);
+        answer.SetResult(true);
+        await Task.WhenAll(reload, rename, again);
+        Assert.Equal(["reload", "rename"], ran);
+        Assert.Equal(1, asked);
+
+        await commands.ChooseAsync("rename", () => ran.Add("rename later"));   // the wait is over: chosen again, it runs again
+        Assert.Equal(["reload", "rename", "rename later"], ran);
+    }
+
+    [Fact]
+    public async Task AFolderThatIsAwayStopsEveryCommandThatWaited()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var ran = new List<string>();
+        var commands = new CommandsWaitingForTheFolder(() => answer.Task, () => false, problem => throw problem);
+        Task first = commands.ChooseAsync("reload", () => ran.Add("reload"));
+        Task second = commands.ChooseAsync("rename", () => ran.Add("rename"));
+        answer.SetResult(false);
+        await Task.WhenAll(first, second);
+        Assert.Empty(ran);
+    }
+
+    [Fact]
+    public async Task ACommandThatWaitedDoesNothingUnderTheDialogTheOneBeforeItOpened()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        bool dialogIsUp = false;
+        var ran = new List<string>();
+        var commands = new CommandsWaitingForTheFolder(() => answer.Task, () => dialogIsUp, problem => throw problem);
+        Task first = commands.ChooseAsync("rename", () => { ran.Add("rename"); dialogIsUp = true; });
+        Task second = commands.ChooseAsync("new course", () => ran.Add("new course"));
+        answer.SetResult(true);
+        await Task.WhenAll(first, second);
+        Assert.Equal(["rename"], ran);
+    }
+
+    /// <summary>The menu bar runs every item through one line of code, so it says which item it is.</summary>
+    [Fact]
+    public void TheMenuBarSaysWhichCommandWaits() => Assert.Contains("}, which: needs);", App("MainWindow.Menus.cs"));
+
     // ---- What only a window can press, read from the source --------------------------------
 
     /// <summary>
