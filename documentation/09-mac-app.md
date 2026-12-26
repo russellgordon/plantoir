@@ -22028,8 +22028,8 @@ when another program's version of a page was left beside it, or when another
 change begins between two tries. `CurriculumConnectionChoice` is
 what the two buttons bind to: it waits for settings still being written BEFORE
 the change takes its claim, since a write of the settings waits for the claim.
-One stop has no words yet (`connectionForms.owed`, aChangeLeftPartWay): it is
-thrown, leaves its trail line, and the button goes back.
+A change left part way is said there too (below); one that can no longer be
+found on its list is thrown, leaves its trail line, and the button goes back.
 
 **What the assistant adds (#1070, piece S, rulings 145 and 234).** An
 expectation goes at the end of the connection the page has, in that
@@ -22066,6 +22066,26 @@ refuses no Deploy. The choice lives in `CourseSettingsSession` and its alert on
 the course's page, not in the form, so a stop is said even when Planning was
 chosen meanwhile; a course read again does not replace a choice that is still
 making its change or waiting for an answer.
+
+**When such a change stops part way (#1070; page twenty-five's note, ruling
+240.1).** The message is a section's own, `stoppedChangeAlert` with a
+`ChangeLeftPartWay` that has no section and counts its pages; its two titles are
+`connectionForms.courseChange.leftPartWay.titles`. After Not Now the line is
+`CourseChangeLeftPartWayNotice`, which is `ChangeLeftPartWayNoticeView` again,
+in `CourseDetailView` above the tabs, so it is seen on Settings and on Planning
+and on no section. The state is `ChangesLeftPartWay`, asked with no section, and
+its tries every 30 seconds are the same. Two things are particular to a change
+of the whole course. It writes the settings file, so once it is settled every
+window reads that file again (`WorkspaceModel.followTheFile`). And its list is
+its own and goes once anything has settled it, so a list that is gone counts as
+settled (`UndoLeftPartWay.settle`): pressing a choice again while the line
+stands puts the pages back first, and the line goes with it. The choices are not
+greyed for the line, because that press can work.
+
+The last of the reasons under the greyed choices is another program at work in
+some other way ("Available once another program has finished with this course",
+ruling 240.2). `LeaseWatcher.holdingElsewhere` has such work as a `build`, which
+other changes of a course are recorded as too, so the line does not name it.
 
 **The Edit menu reads the front window's folder's list (#899 M2).**
 `UndoMenuState` reads the list of the front window's working folder only:

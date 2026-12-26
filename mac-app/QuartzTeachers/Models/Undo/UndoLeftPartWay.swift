@@ -319,6 +319,13 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
                 }
                 return versions
             }
+        } catch UndoJournalError.theListIsGone {
+            // A change outside Undo has a list of its own, which goes once
+            // the change is settled: the course's next change did that.
+            if silently && UndoVersionsKept.holdsAny(ofStep: key) {
+                return nil
+            }
+            return UndoVersionsKept.take(ofStep: key)
         } catch {
             return nil
         }

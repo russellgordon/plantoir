@@ -15,4 +15,4 @@ What it does and why it is built this way: `documentation/09-mac-app.md`, "The t
 - The information button is named "Curriculum connections", the row's own label: no name for it is in the contract.
 - Until the expectations are read, a moment, the picture on the left has its heading alone.
 - Two curriculum folders: the primary map's expectations first, then the other's, three in all.
-- A change that stopped part way: no message (its title is owed); the button goes back and the trail has the line.
+- A change that stopped part way: its message and its line came later (rulings 239 and 240.1; `documentation/09-mac-app.md`, "When such a change stops part way").

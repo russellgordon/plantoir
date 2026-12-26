@@ -27,6 +27,9 @@ import SwiftUI
 /// ⌘Z on Settings undoes what was typed since the teacher last came to it;
 /// on Planning there is nothing to undo.
 ///
+/// **A change of the whole course left part way** has its line above the tabs
+/// (#1070, ruling 240.1), as a section has its own above its tabs.
+///
 /// **No assistant, no tab.** With neither installed the page is exactly what
 /// it was before #708: no tabs and no word about planning (Russell,
 /// 2026-11-01: absent, never disabled). A course kept for reference never
@@ -90,6 +93,8 @@ struct CourseDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Above the tabs, so it is seen on either (ruling 240.1).
+            CourseChangeLeftPartWayNotice(choice: settingsSession.connectionChoice(for: course))
             if showsTheTabs {
                 DetailTabs(
                     tabs: [
@@ -199,8 +204,15 @@ struct CourseDetailContent<Planning: View>: View {
             tryAgain: {
                 let choice: CurriculumConnectionChoice = connectionChoice
                 Task {
-                    // A stop whose words are owed is on the trail alone.
+                    // One left part way that can no longer be found is on the
+                    // trail alone.
                     try? await choice.tryAgain()
+                }
+            },
+            settle: { (left: ChangeLeftPartWay, wish: UndoSettleWish) in
+                let choice: CurriculumConnectionChoice = connectionChoice
+                Task {
+                    await choice.settle(left, wish)
                 }
             }
         )

@@ -719,12 +719,8 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         let course: Course = try aListedCourse()
         UndoUITestSeam.installIfAsked(arguments: [RealHome.stateDirectoryFlag, "/x", UndoUITestSeam.flag, "Testing.md"])
         let buttons: CurriculumConnectionChoice = choice(for: course)
-        do {
-            try await press(.folded, buttons)
-            XCTFail("another program's version was passed over with nothing said")
-        } catch JournaledStepError.leftPartWay {
-        }
-        XCTAssertNil(buttons.stopped)
+        try await press(.folded, buttons)
+        XCTAssertNotNil(buttons.stopped?.leftPartWay, "another program's version was passed over with nothing said")
         XCTAssertNil(try setting(of: course))
         XCTAssertEqual(buttons.chosen, .listed)
         var versionsKept: Int = 0
@@ -756,13 +752,11 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             return index == 0
         }
         let buttons: CurriculumConnectionChoice = choice(for: course)
-        do {
-            try await press(.folded, buttons)
-            XCTFail("the half-changed course was not told: \(buttons.stopped?.title ?? "nothing said")")
-        } catch JournaledStepError.leftPartWay {
-        }
+        try await press(.folded, buttons)
+        XCTAssertNotNil(
+            buttons.stopped?.leftPartWay, "the half-changed course was not told: \(buttons.stopped?.title ?? "nothing said")"
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: leaseURL.path), "no preview began, so this proves nothing")
-        XCTAssertNil(buttons.stopped)
         XCTAssertNil(try setting(of: course))
 
         // The way clear, Try Again puts it back and makes the change.

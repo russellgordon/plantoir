@@ -57,6 +57,12 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         static let onlySomeNamedPublished: String = "Only some of the pages you named were published."
         static let onlySomeNamedHidden: String = "Only some of the pages you named were hidden."
         static let onlyPartlyDuplicated: String = "The page was only partly duplicated."
+
+        /// `curriculumRules.connectionForms.courseChange.leftPartWay.titles`.
+        static let onlySomeConnectionsFolded: String =
+            "Only some of the curriculum connections were folded into a box."
+        static let onlySomeConnectionsListed: String =
+            "Only some of the curriculum connections were listed in full."
         static let done: String = "Done"
         static let stillToDo: String = "Still to do"
         static let likelyCause: String = "Likely cause"
@@ -243,8 +249,9 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     // MARK: - Functions
 
     /// What to say for `error`, or nil when it is not a step left part way.
+    /// `section` is nil for a change of the whole course.
     @MainActor
-    static func from(_ error: Error, change: SaveThatStopped.Change, course: Course, section: Int) -> ChangeLeftPartWay? {
+    static func from(_ error: Error, change: SaveThatStopped.Change, course: Course, section: Int?) -> ChangeLeftPartWay? {
         // The step this very error is about: an earlier one of the section may
         // still stand on its banner.
         guard case JournaledStepError.leftPartWay(_, _, let keptOriginals) = error,
@@ -314,11 +321,10 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
         case .added(let count):
             return count > 1
                 ? Wording.severalOnlyPartlyAdded(nouns: noun.plural) : Wording.onlyPartlyAdded(noun: noun.singular)
-        case .curriculumConnections:
-            // Not made into one of these: `CurriculumConnectionChange` throws
-            // such a stop. Its own title is owed
-            // (`connectionForms.owed`, aChangeLeftPartWay).
-            return change.title(noun: noun)
+        case .curriculumConnections(.folded):
+            return Wording.onlySomeConnectionsFolded
+        case .curriculumConnections(.listed):
+            return Wording.onlySomeConnectionsListed
         }
     }
 
@@ -396,7 +402,8 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
 }
 
 /// Every change this app left part way and has not yet put right (drawing
-/// 25c): the banner of each section reads its own here, and until the teacher
+/// 25c): the banner of each section, and of each course's page for a change of
+/// the whole course (ruling 240.1), reads its own here, and until the teacher
 /// presses one of its buttons Plantoir goes on trying to put everything back.
 @Observable
 @MainActor
@@ -421,8 +428,9 @@ final class ChangesLeftPartWay {
 
     // MARK: - Functions
 
-    /// The change the banner of this section says, the last one left first.
-    func change(folderPath: String, courseCode: String, sectionNumber: Int) -> ChangeLeftPartWay? {
+    /// The change the banner of this section says, the last one left first;
+    /// with no section, the banner of the course's own page.
+    func change(folderPath: String, courseCode: String, sectionNumber: Int?) -> ChangeLeftPartWay? {
         let folder: String = FolderIdentity.canonicalPath(folderPath)
         for change in waiting.reversed() {
             if change.left.course == courseCode && change.left.section == sectionNumber
@@ -469,6 +477,14 @@ final class ChangesLeftPartWay {
         }
     }
 
+    /// Plantoir's own try, now rather than at the next pause: a new change of
+    /// the same course may have put this one back on its way.
+    func tryNow(_ change: ChangeLeftPartWay) async {
+        if canBeSettledNow(change) {
+            _ = await settle(change, .everythingBack, silently: true)
+        }
+    }
+
     /// Nil when every page is as it was before the command, with nothing to
     /// say; otherwise what to say: the change as it stands now, or, once it is
     /// put back, another program's version kept (`anotherProgramsVersion`).
@@ -510,6 +526,9 @@ final class ChangesLeftPartWay {
         }
         change.left.forget()
         forget(change.id)
+        if change.left.section == nil {
+            showTheSettingsAsTheyAreNow(change)
+        }
         await showTheSectionAsItIsNow(change)
         if let said = AnotherProgramChangedAPage(keptAfterAButton: versionsKept) {
             var settled: ChangeLeftPartWay = change
@@ -535,6 +554,16 @@ final class ChangesLeftPartWay {
             others.append(change)
         }
         waiting = others
+    }
+
+    /// A change of the whole course writes its settings too: every window
+    /// takes them from the file, or the next save would write the old ones back.
+    private func showTheSettingsAsTheyAreNow(_ change: ChangeLeftPartWay) {
+        let settingsFile: URL = change.left.root
+            .appendingPathComponent("courses", isDirectory: true)
+            .appendingPathComponent(change.left.course, isDirectory: true)
+            .appendingPathComponent("course_config.json")
+        WorkspaceModel.followTheFile(at: settingsFile)
     }
 
     /// A preview the change stopped is started; one that is running is built
