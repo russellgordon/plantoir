@@ -78,7 +78,8 @@ public class AssistantSetUpContractTests
             Assert.Equal(Texts(here["keeps"]), recipe.Keeps);
             Assert.Equal(Texts(here["pathEntries"]), recipe.PathEntries);
             Assert.Equal(here["programs"]!.AsArray().Select(program => new SetUpProgram(
-                program!["path"]!.ToString(), program["signedOrganisation"]!.ToString(), (bool)program["required"]!)), recipe.Programs);
+                program!["path"]!.ToString(), program["signedOrganisation"]!.ToString(), (bool)program["required"]!,
+                program["updatesLeave"]?.ToString())), recipe.Programs);
             Assert.True(LiveSetUpWorld.StaysWithTheMaker(recipe.InstallerAddress, recipe.AllowedAddresses));
         }
     }

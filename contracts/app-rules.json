@@ -5565,7 +5565,8 @@
         "atLaunch" : "A record still installing (a quit, a crash or a power cut cut the set-up short) is settled at the next launch: compared with its snapshot; complete and the maker's, it is completed; otherwise what it added is taken away and it is forgotten.",
         "onWindows" : {
           "where" : "set-up\\record.json in Plantoir's own folder ({localAppData}\\Plantoir, or --state-dir's)",
-          "carries" : "As above, except that Windows has no start-up files: what a set-up adds there is a folder on the account's own search path (HKCU\\Environment, Path). The record holds pathEntries, those of the agent's onWindows.pathEntries that were not there before, in place of profileChanges and changedInPlace. Remove takes out that one part and leaves every other as it is written, and leaves it when another entry records it too. The trail counts it as a start-up block."
+          "carries" : "As above, except that Windows has no start-up files: what a set-up adds there is a folder on the account's own search path (HKCU\\Environment, Path). The record holds pathEntries, those of the agent's onWindows.pathEntries that were not there before, in place of profileChanges and changedInPlace. Remove takes out that one part and leaves every other as it is written, and leaves it when another entry records it too. The trail counts it as a start-up block.",
+          "updatesLeave" : "A program may name (programs[].updatesLeave) the older copies its own update leaves beside it. They appear after the set-up, so created cannot hold them: when created holds the program's path, whatever takes it away (Remove, a failure, the settling at launch) also takes every file of that name in the same folder, the program itself there or not. Beside a program created does not hold, they are the teacher's and stay."
         }
       },
       "agents" : [
@@ -5640,7 +5641,8 @@
               {
                 "path" : ".local/bin/copilot.exe",
                 "signedOrganisation" : "GitHub, Inc.",
-                "required" : true
+                "required" : true,
+                "updatesLeave" : "copilot.exe.old-*"
               }
             ],
             "removes" : [
@@ -5652,7 +5654,7 @@
               "the GitHub Copilot sign-in, wherever GitHub keeps it"
             ],
             "pathEntries" : [],
-            "measured" : "2026-12-25, a PC (Windows 11, an ordinary account, no PowerShell 7, only Windows' own folders on the search path): releases/latest/download redirects to release 1.0.129's own address and then to release-assets.githubusercontent.com, where 585860664 is this repository's id. copilot-win32-x64.zip (160,369,635 bytes, its SHA-256 as SHA256SUMS.txt says) holds the one file copilot.exe (217,447,712 bytes), signature valid, signed by GitHub, Inc. It started under Windows PowerShell 5.1 (GitHub's README asks for 6 or higher, its install page says 5.1 will do). Of 1.5 million files and the account's registry listed before and after, the first start added AppData/Local/copilot (324 MB), an empty .copilot/logs and one temporary folder, and nothing in the registry, the search path, Program Files or ProgramData. An older copilot.exe (1.0.128) told to update put the newer program in its own place, still signed by GitHub, and the unpacked one in AppData/Local/copilot. Its commands' use of Windows PowerShell 5.1 was not seen: that needs a sign-in. The arm64 program was not run."
+            "measured" : "2026-12-25, a PC (Windows 11, an ordinary account, no PowerShell 7, only Windows' own folders on the search path): releases/latest/download redirects to release 1.0.129's own address and then to release-assets.githubusercontent.com, where 585860664 is this repository's id. copilot-win32-x64.zip (160,369,635 bytes, its SHA-256 as SHA256SUMS.txt says) holds the one file copilot.exe (217,447,712 bytes), signature valid, signed by GitHub, Inc. It started under Windows PowerShell 5.1 (GitHub's README asks for 6 or higher, its install page says 5.1 will do). Of 1.5 million files and the account's registry listed before and after, the first start added AppData/Local/copilot (324 MB), an empty .copilot/logs and one temporary folder, and nothing in the registry, the search path, Program Files or ProgramData. An older copilot.exe (1.0.128) told to update put the newer program in its own place, still signed by GitHub, and the unpacked one in AppData/Local/copilot, and left the older program beside it as copilot.exe.old-<number>-<number> (about 210 MB), still there after the next start. Its commands' use of Windows PowerShell 5.1 was not seen: that needs a sign-in. The arm64 program was not run."
           }
         },
         {

@@ -4,7 +4,8 @@ namespace Plantoir.Core.Models.SetUp;
 /// <param name="Path">Relative to the home folder, with <c>/</c>.</param>
 /// <param name="SignedOrganisation">The organisation its signer's certificate names, as <see cref="Assist.CopilotIdentity.SignedOrganisation"/> does.</param>
 /// <param name="Required">False for a program only some versions leave: checked when it is there, not missed when it is not.</param>
-public sealed record SetUpProgram(string Path, string SignedOrganisation, bool Required);
+/// <param name="UpdatesLeave">The names its own update gives the older program it leaves beside the new one, with <c>*</c>; null when it leaves none.</param>
+public sealed record SetUpProgram(string Path, string SignedOrganisation, bool Required, string? UpdatesLeave = null);
 
 /// <summary>
 /// A maker that has no set-up for Windows publishes its program in an archive

@@ -301,9 +301,16 @@ public sealed class SetUpRecord
             string full = _places.InHome(path);
             try
             {
-                if (!SomethingIsAt(full)) continue;
-                HeldFiles.RemoveAskingAgain(() => Remove(full));
-                paths++;
+                if (SomethingIsAt(full))
+                {
+                    HeldFiles.RemoveAskingAgain(() => Remove(full));
+                    paths++;
+                }
+                foreach (string older in LeftByUpdates(path, full, recipe))
+                {
+                    HeldFiles.RemoveAskingAgain(() => Remove(older));
+                    paths++;
+                }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { failures++; }
         }
@@ -338,6 +345,18 @@ public sealed class SetUpRecord
             RemovedPaths = paths, RemovedFolders = folders, StartUpLinesRemoved = lines, StartUpLinesNotFound = notFound,
             StartUpLinesShared = shared, Failures = failures, Refused = refused,
         };
+    }
+
+    /// <summary>
+    /// The older programs its own updates left beside a program this set-up made
+    /// (<c>programs[].updatesLeave</c>). They come after the set-up, so the
+    /// record cannot name them; beside a program it does not name, they are the teacher's.
+    /// </summary>
+    private static string[] LeftByUpdates(string path, string full, SetUpRecipe recipe)
+    {
+        string? named = recipe.Programs.FirstOrDefault(program => program.Path == path)?.UpdatesLeave;
+        string? folder = Path.GetDirectoryName(full);
+        return named is null || !Directory.Exists(folder) ? [] : Directory.GetFiles(folder, named);
     }
 
     /// <summary>

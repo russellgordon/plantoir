@@ -226,6 +226,39 @@ public class SetUpRunnerTests : IDisposable
         Assert.Equal(before, InTheHome());
     }
 
+    /// <summary>
+    /// Copilot's own update cannot delete the program that is running, so on a
+    /// PC it leaves it beside the new one (seen on a PC, 2026-12-26).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]   // the teacher deleted the program itself first
+    public async Task RemoveTakesTheOlderProgramsCopilotsUpdatesLeft(bool programIsStillThere)
+    {
+        Put(".local/bin/teachers-own.exe");
+        string[] before = InTheHome();
+        AssistantSetUpCentre centre = Centre();
+        _world.Run = _ => LikeCopilot();
+        Assert.True(await centre.SetUpAsync(Copilot));
+        Put(CopilotProgram + ".old-4120-1798261200000");
+        Put(CopilotProgram + ".old-7");
+        if (!programIsStillThere) File.Delete(_places.InHome(CopilotProgram));
+        Assert.True(await centre.RemoveAsync(Copilot));
+        Assert.Equal(before, InTheHome());
+        Assert.Empty(Record.Read()!);
+    }
+
+    /// <summary>One beside a copy Plantoir did not put there is the teacher's.</summary>
+    [Fact]
+    public async Task AnOlderCopilotOfTheTeachersOwnIsLeftAlone()
+    {
+        Put(CopilotProgram);
+        Put(CopilotProgram + ".old-4120-1798261200000");
+        string[] before = InTheHome();
+        Assert.Equal(new SetUpOutcome(SetUpEnding.CouldNotStart), await Runner(Copilot).PerformAsync(_ => { }));
+        Assert.Equal(before, InTheHome());
+    }
+
     [Fact]
     public async Task EveryFailureOfCopilotsTakesAwayWhatItAdded()
     {

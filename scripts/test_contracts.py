@@ -114,7 +114,7 @@ class RealContractDirectoryTests(unittest.TestCase):
             self.assertEqual("archive" in here, here["interpreter"] is None, agent["key"])
             self.assertTrue(any(here["installerURL"].startswith(allowed) for allowed in here["allowedAddresses"]), agent["key"])
             for program in here["programs"]:
-                self.assertEqual(set(program), {"path", "signedOrganisation", "required"}, agent["key"])
+                self.assertEqual(set(program) - {"updatesLeave"}, {"path", "signedOrganisation", "required"}, agent["key"])
 
     def test_every_contract_file_parses(self):
         found = sorted(contracts.contracts_dir().glob("*.json"))
