@@ -143,6 +143,22 @@ public sealed partial class SidebarPane
     }
 
     /// <summary>
+    /// Rows about to leave the list, or to be put elsewhere in it: the highlight
+    /// comes off first if it is on one of them, or on a row below one. A tree
+    /// that keeps a row highlighted after the row has gone takes the app down
+    /// the next time the highlight is moved (access violation inside
+    /// <c>TreeView.SelectedItem</c>, #1164: a course's group folded, then a
+    /// letter typed in the filter). <see cref="HighlightTheSelection"/> puts it
+    /// back if the selected row is still there.
+    /// </summary>
+    private void TakeTheHighlightOffWhatLeaves(IEnumerable<SidebarRow> leaving)
+    {
+        if (Tree.SelectedItem is not SidebarRow highlighted) return;
+        if (SidebarTreePath.To(leaving, row => row.Children, row => ReferenceEquals(row, highlighted)).Count == 0) return;
+        Tree.SelectedItem = null;
+    }
+
+    /// <summary>
     /// Whether the selection's row can be highlighted yet. A course just made has
     /// no nodes for its sections until it is drawn: SelectedItem would then keep
     /// the row and never draw it as selected, and every later try would find it

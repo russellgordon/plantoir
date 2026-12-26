@@ -107,4 +107,23 @@ public sealed class SidebarFoldTests
         Assert.Contains("if (_fold.WasTheTeachers(row))", judged);
         Assert.DoesNotContain("UtcNow", judged);
     }
+
+    /// <summary>
+    /// A row still highlighted when it leaves the list took the app down (#1164): the highlight comes off
+    /// before every removal. Read as source: this suite cannot open a window.
+    /// </summary>
+    [Fact]
+    public void TheHighlightComesOffARowBeforeItLeavesTheList()
+    {
+        string views = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
+        string sidebar = "";
+        foreach (string file in new[] { "SidebarPane.xaml.cs", "SidebarPane.Reference.cs" })
+            sidebar += Regex.Replace(File.ReadAllText(Path.Combine(views, file)), @"\s+", " ");
+        Assert.Contains("{ TakeTheHighlightOffWhatLeaves(current.Where(row => !desired.Contains(row))); for (int i = current.Count - 1;", sidebar);
+        Assert.Contains("{ TakeTheHighlightOffWhatLeaves([current[at]]); current.RemoveAt(at); }", sidebar);
+        MatchCollection removals = Regex.Matches(sidebar, @"_roots\.Remove\((\w+)\)");
+        Assert.Equal(3, removals.Count);
+        foreach (Match removal in removals)
+            Assert.Contains($"TakeTheHighlightOffWhatLeaves([{removal.Groups[1].Value}]); {removal.Value};", sidebar);
+    }
 }

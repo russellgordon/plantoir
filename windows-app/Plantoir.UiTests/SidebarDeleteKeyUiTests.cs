@@ -221,7 +221,7 @@ public class SidebarDeleteKeyUiTests
             {
                 filter.Patterns.Value.Pattern.SetValue(typed);
                 Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-ICS3U-2025", TimeSpan.Zero) is not null,
-                                             TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "the reference course's row is gone");
+                                             TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, app.HasExited ? "Plantoir closed by itself" : "the reference course's row is gone");
             }
             Assert.True(app.FindOrNull("sidebar-ICS3U", TimeSpan.FromSeconds(1)) is null, how + ": the group the teacher folded was opened again");
         }

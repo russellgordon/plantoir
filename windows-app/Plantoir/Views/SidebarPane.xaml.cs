@@ -693,7 +693,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.BackupItems.Count == 0)
         {
-            if (_backupsGroup is not null) { _roots.Remove(_backupsGroup); _backupsGroup = null; }
+            if (_backupsGroup is not null) { TakeTheHighlightOffWhatLeaves([_backupsGroup]); _roots.Remove(_backupsGroup); _backupsGroup = null; }
             return;
         }
         _backupsGroup ??= new SidebarRow
@@ -1229,7 +1229,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.ArchivedItems.Count == 0)
         {
-            if (_archivedGroup is not null) { _roots.Remove(_archivedGroup); _archivedGroup = null; }
+            if (_archivedGroup is not null) { TakeTheHighlightOffWhatLeaves([_archivedGroup]); _roots.Remove(_archivedGroup); _archivedGroup = null; }
             return;
         }
         if (_archivedGroup is null)
@@ -1274,8 +1274,9 @@ public sealed partial class SidebarPane : UserControl
     /// the smallest moves — surviving rows are never removed and re-added, so
     /// their containers (and expansion state) ride through untouched.
     /// </summary>
-    private static void ApplyDesiredOrder(ObservableCollection<SidebarRow> current, List<SidebarRow> desired)
+    private void ApplyDesiredOrder(ObservableCollection<SidebarRow> current, List<SidebarRow> desired)
     {
+        TakeTheHighlightOffWhatLeaves(current.Where(row => !desired.Contains(row)));
         for (int i = current.Count - 1; i >= 0; i--)
             if (!desired.Contains(current[i])) current.RemoveAt(i);
         for (int i = 0; i < desired.Count; i++)
@@ -1286,7 +1287,11 @@ public sealed partial class SidebarPane : UserControl
             // collection (seen live: Backups stayed below Archived). The
             // re-created container reads its expansion from the row, which
             // the window's memory keeps truthful, so nothing is lost.
-            if (at >= 0) current.RemoveAt(at);
+            if (at >= 0)
+            {
+                TakeTheHighlightOffWhatLeaves([current[at]]);
+                current.RemoveAt(at);
+            }
             current.Insert(Math.Min(i, current.Count), desired[i]);
         }
     }

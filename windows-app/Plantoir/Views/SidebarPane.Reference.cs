@@ -47,7 +47,7 @@ public sealed partial class SidebarPane
         var groups = ReferenceGroupActions.GroupsToDraw(kept, arrangement, Workspace.FilterText, Today);
         if (groups.Count == 0)
         {
-            if (_referenceGroup is not null) { _roots.Remove(_referenceGroup); _referenceGroup = null; }
+            if (_referenceGroup is not null) { TakeTheHighlightOffWhatLeaves([_referenceGroup]); _roots.Remove(_referenceGroup); _referenceGroup = null; }
             return;
         }
         _referenceGroup ??= new SidebarRow
