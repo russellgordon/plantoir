@@ -154,7 +154,7 @@ internal static class UndoCredentialManager
 /// process. The synchronous <see cref="Live"/> and <see cref="MakeLive"/> run
 /// on the move's own background thread, never the UI thread.
 /// </summary>
-internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
+internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
 {
     // MARK: - Stored properties
 

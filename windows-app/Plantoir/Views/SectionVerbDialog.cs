@@ -165,6 +165,7 @@ internal sealed class SectionVerbDialog
             StopRefitting();
             if (_window is not null) _window.Closed -= TheWindowWent;
             LeaveItForNow();
+            _cloudflare = null;   // an answer still to come is dropped
         };
         _dialog.Closing += (_, args) =>
         {
@@ -560,6 +561,9 @@ internal sealed class SectionVerbDialog
     /// </summary>
     private RollOverSteps? _rollOver;
 
+    /// <summary>Cloudflare's row of the last step (#723), asked for as the dialog opened; null for every other item, and once the dialog has closed.</summary>
+    private RollOverCloudflareRow? _cloudflare;
+
     /// <summary>The first step as it was drawn, shown again after Back with every choice kept.</summary>
     private Func<UIElement>? _rollOverFirstStep;
 
@@ -609,6 +613,7 @@ internal sealed class SectionVerbDialog
         view._rollOver = new RollOverSteps(RollOverFromTheMenu.WebsiteFor(verbs.Folder, course, section, today.Year),
                                            DomainsNow(course, section), RollOverFromTheMenu.WordQuestion(course, section, today.Year));
         view._afterACustomDomainChanged = afterACustomDomainChanged;
+        view._cloudflare = RollOverCloudflareRow.AskedFor(course);
         var remembered = TimetableMemory.Read(verbs.Folder, course.Code, section, today, recording: false);
         var dates = remembered?.Dates.OrderBy(day => day).ToList() ?? new List<DateOnly>();
 
@@ -760,26 +765,30 @@ internal sealed class SectionVerbDialog
         var grid = new Grid { ColumnSpacing = 12, RowSpacing = 6 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (int index = 0; index < rows.Count; index++)
-        {
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var label = new TextBlock
-            {
-                Text = rows[index].Label + ":",
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                TextAlignment = TextAlignment.Right,
-            };
-            AutomationProperties.SetAccessibilityView(label, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            Grid.SetRow(label, index);
-            grid.Children.Add(label);
-            var value = new TextBlock { Text = rows[index].Value, TextWrapping = TextWrapping.Wrap };
-            AutomationProperties.SetName(value, $"{rows[index].Label}: {rows[index].Value}");
-            AutomationProperties.SetAutomationId(value, idOf(index));
-            Grid.SetRow(value, index);
-            Grid.SetColumn(value, 1);
-            grid.Children.Add(value);
-        }
+        for (int index = 0; index < rows.Count; index++) AddALabelledRow(grid, rows[index], idOf(index));
         return grid;
+    }
+
+    /// <summary>One more row under those <paramref name="grid"/> has.</summary>
+    private static void AddALabelledRow(Grid grid, RollOverLastStep.Row row, string id)
+    {
+        int index = grid.RowDefinitions.Count;
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var label = new TextBlock
+        {
+            Text = row.Label + ":",
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextAlignment = TextAlignment.Right,
+        };
+        AutomationProperties.SetAccessibilityView(label, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Grid.SetRow(label, index);
+        grid.Children.Add(label);
+        var value = new TextBlock { Text = row.Value, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetName(value, $"{row.Label}: {row.Value}");
+        AutomationProperties.SetAutomationId(value, id);
+        Grid.SetRow(value, index);
+        Grid.SetColumn(value, 1);
+        grid.Children.Add(value);
     }
 
     /// <summary>A radio button with a grey line under its words; Narrator reads the line after them.</summary>
@@ -1151,9 +1160,10 @@ internal sealed class SectionVerbDialog
                 Add(note);
             }
         }
+        Grid? others = null;
         if (plan.OtherChanges.Count > 0)
         {
-            var others = LabelledRows(plan.OtherChanges, index => $"sectionVerbPlanChange{index}");
+            others = LabelledRows(plan.OtherChanges, index => $"sectionVerbPlanChange{index}");
             others.Margin = new Thickness(0, 8, 0, 0);
             Add(others);
         }
@@ -1180,6 +1190,17 @@ internal sealed class SectionVerbDialog
         Fit();
         SetContent(scroller, Fit);
         ShowThePlansButtons();
+        // Under this step's rows at once when the answer is in, else when it comes.
+        if (others is not null && _cloudflare is { } cloudflare) _ = ShowCloudflaresRow(cloudflare, others, scroller, Fit);
+    }
+
+    /// <summary>Cloudflare's row (#723), last of all, if there is one and the step it was asked for still shows.</summary>
+    private async Task ShowCloudflaresRow(RollOverCloudflareRow cloudflare, Grid others, ScrollViewer step, Action fit)
+    {
+        if (await cloudflare.RowFor(RollOverSent()) is not { } row) return;
+        if (_cloudflare is null || _windowHasGone || !_host.Children.Contains(step)) return;
+        AddALabelledRow(others, row, "sectionVerbPlanCloudflare");
+        fit();
     }
 
     /// <summary>The re-date table's list, its header and what sizes its columns to the dialog.</summary>
