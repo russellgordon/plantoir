@@ -173,10 +173,11 @@ public sealed partial class MainWindow : Window
                 // scheduled deploy needs its own path to the same record".
                 _ = System.Threading.Tasks.Task.Run(ScheduledDeployCompletion.ConsumePending);
                 // The sidebar's own clock badge (SidebarRow.ScheduledDeploy)
-                // is read from schtasks, not stored anywhere of ours — a
-                // deploy scheduled through the assistant, or in another
-                // window on the same section, would otherwise sit invisible
-                // here until something else happened to reload the tree.
+                // comes from Task Scheduler, not from anything stored of ours:
+                // a deploy scheduled through the assistant, or taken away in
+                // Task Scheduler, shows once the list is read again, off this
+                // thread (ScheduledListChanged below).
+                TaskScheduling.ReadInTheBackground();
                 if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();
                 RefreshPathBar();   // the same folder: its crumbs are looked at again
                 ApplyMenuEnablement();
@@ -244,6 +245,15 @@ public sealed partial class MainWindow : Window
             });
         }
         Plantoir.Core.Assist.ScheduledPublishWatcher.RecordsChanged += ScheduledRecordsChanged;
+
+        // Windows' list of scheduled deploys came back different (#1164): the
+        // clocks, the rows' menus and the menu bar are drawn from it again.
+        void ScheduledListChanged()
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() => { if (!IsClosed && Workspace.State == WorkspaceState.Ready) Sidebar.Refresh(); });
+        }
+        TaskScheduling.ListChanged += ScheduledListChanged;
 
         // #734: a section's Problems record. Its sidebar marker follows the
         // store, which says when it read something new; a run in this app that
@@ -485,6 +495,7 @@ public sealed partial class MainWindow : Window
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
             // The event is static: a subscription left behind would root this window.
             Plantoir.Core.Assist.ScheduledPublishWatcher.RecordsChanged -= ScheduledRecordsChanged;
+            TaskScheduling.ListChanged -= ScheduledListChanged;   // static too (#1164)
             SectionProblems.Changed -= ProblemsChanged;
             SectionProblems.MarkerArrived -= ProblemsMarkerArrived;
             SectionProblems.LinksMarkerArrived -= LinksMarkerArrived;
@@ -529,6 +540,8 @@ public sealed partial class MainWindow : Window
                 or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ShowTitle(); ApplyMenuEnablement(); }
             // #734: the folder's courses loaded (or changed): read their records.
             if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) ReadTheProblems(throttled: false);
+            // A folder opened, or read again: what is scheduled in it (#1164).
+            if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) TaskScheduling.ReadInTheBackground();
             // #992: and look for shares of unit plans still to be put back.
             if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) WatchForStoppedShares();
             // The selection is part of the window's memory (row 99).
