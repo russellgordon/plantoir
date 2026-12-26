@@ -7578,7 +7578,9 @@ With ▸ since #491 (2026-10-15), with the menu bar's titles; until then
 "Revise with Codex…" and "Revise with Claude…" at the top level — each hidden
 independently (`CodexLauncher.IsAvailable`,
 `Plantoir.Core/Assist/CodexLauncher.cs`). It finds `codex.exe`, `codex.cmd` or
-`codex.bat` on PATH, then `%USERPROFILE%\.local\bin\codex.exe`,
+`codex.bat` on PATH, then (since #903) where OpenAI's own set-up puts it,
+`%LOCALAPPDATA%\Programs\OpenAI\Codex\bin\codex.exe`, then
+`%USERPROFILE%\.local\bin\codex.exe`,
 `%APPDATA%\npm\codex.cmd` and `%USERPROFILE%\.bun\bin\codex.exe`, and passes the
 contract's argv exactly — which needed `plantoir-mcp.exe` to accept
 `--mcp-stdio <folder>` (an alias of `--folder`; Windows' server took only
@@ -9957,8 +9959,9 @@ no network. What differs from the mac, all under `onWindows` in the contract:
   Plantoir fetches the file itself, so the redirect rule holds.
 - **One job object holds the set-up and all it starts** (`LauncherTree.Hold`).
   .NET cannot start a program inside a job, so the command waits for a line on
-  its input, sent once it is held. A hidden program hears no request to end:
-  Stop, the time limit and a quit end the job at once.
+  its input, sent once it is held. Stop, the time limit and a quit end the job at
+  once, with no request first: Plantoir takes away what a stopped run made, so
+  the set-up has nothing of its own to tidy.
 - **There are no start-up files.** OpenAI's set-up adds its folder to the
   account's own search path instead; the record holds that one part, and Remove
   takes it out and leaves the rest as written (`%NAME%` included).
@@ -9971,11 +9974,13 @@ no network. What differs from the mac, all under `onWindows` in the contract:
 - **GitHub Copilot has no set-up here yet.** GitHub documents WinGet for
   Windows, and its WinGet package requires PowerShell 7 or later as a second
   package (manifest 1.0.129, read 2026-12-25); GitHub also publishes the program
-  itself. Which one Plantoir uses is not decided, so its recipe is empty and Set
-  Up cannot start for it.
+  itself. GitHub's install page says Windows PowerShell 5.1 works too, and its
+  README says 6 or higher. Which way Plantoir uses is not decided, so its recipe
+  is empty and Set Up cannot start for it.
 
-**Not measured:** no maker's set-up has been run on a PC, and
-`LiveSetUpWorld.RunAsync` (the hidden run itself) has no test.
+**Not measured:** no maker's set-up has been run on a PC. The hidden run itself
+is tested with PowerShell lines of the tests' own (`HiddenSetUpRunTests`);
+reading and writing the account's real search path has no test.
 
 ## "Undo that" is Edit ▸ Undo, "redo that" is Edit ▸ Redo (#899 u7-16)
 

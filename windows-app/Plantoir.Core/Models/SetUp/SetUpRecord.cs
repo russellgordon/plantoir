@@ -340,6 +340,11 @@ public sealed class SetUpRecord
         };
     }
 
+    /// <summary>
+    /// A link inside a folder goes and what it leads to stays. On .NET 9 a folder
+    /// that holds a junction (Codex's package does) is refused once the junction
+    /// has gone (dotnet/runtime 86249), so its caller must ask again.
+    /// </summary>
     private static void Remove(string path)
     {
         if ((File.GetAttributes(path) & FileAttributes.Directory) != 0) Directory.Delete(path, recursive: true);

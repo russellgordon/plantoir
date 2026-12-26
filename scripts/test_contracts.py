@@ -101,6 +101,19 @@ class RealContractDirectoryTests(unittest.TestCase):
         toolchain_paths.CONTRACTS_DIR = self._original
         contracts.reset_cache()
 
+    def test_every_assistant_says_how_a_pc_sets_it_up(self):
+        """#903: each has its whole Windows half, or says why it has none yet."""
+        whole = {"installerURL", "interpreter", "allowedAddresses", "reachabilityHosts", "extraEnvironment",
+                 "programs", "removes", "keeps", "pathEntries", "measured"}
+        for agent in contracts.section("app-rules", "outsideAgents", "setUp", "agents"):
+            here = agent["onWindows"]
+            if set(here) == {"notSettled"}:
+                continue
+            self.assertEqual(set(here), whole, agent["key"])
+            self.assertTrue(any(here["installerURL"].startswith(allowed) for allowed in here["allowedAddresses"]), agent["key"])
+            for program in here["programs"]:
+                self.assertEqual(set(program), {"path", "signedOrganisation", "required"}, agent["key"])
+
     def test_every_contract_file_parses(self):
         found = sorted(contracts.contracts_dir().glob("*.json"))
         self.assertTrue(found, "contracts/ has no .json files")
