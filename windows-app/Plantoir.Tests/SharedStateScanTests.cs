@@ -34,6 +34,7 @@ public class SharedStateScanTests
         ["Plantoir/Views/FolderActions.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/FolderIcons.cs"] = (1, "the interface thread's own"),
         ["Plantoir/Views/LicenceAgreementWindow.cs"] = (2, "the interface thread's own"),
+        ["Plantoir/MainWindow.TheFolderIsAway.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/LinksChecklistDialog.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/LocalPagesEnvironment.cs"] = (3, "the interface thread's own"),
         ["Plantoir/Views/PlanShareDialog.cs"] = (2, "the interface thread's own"),
