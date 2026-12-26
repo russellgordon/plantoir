@@ -37,14 +37,29 @@ public class HiddenSetUpRunTests : IDisposable
     [Fact]
     public async Task ItsExitCodeIsItsOwnAndItSeesOnlyWhatItIsGiven()
     {
-        SetUpExit exit = await Run("""
-            Write-Output ('said ' * 50000)
-            [IO.File]::WriteAllText("$PWD\seen.txt", "$env:CODEX_NON_INTERACTIVE|$env:USERPROFILE|$env:NUMBER_OF_PROCESSORS")
-            exit 7
-            """, Long);
+        // Stands in for a GITHUB_TOKEN Plantoir was started with.
+        const string inherited = "PLANTOIR_HIDDEN_RUN_INHERITED";
+        Environment.SetEnvironmentVariable(inherited, "leaked");
+        SetUpExit exit;
+        try
+        {
+            exit = await Run("""
+                Write-Output ('said ' * 50000)
+                [IO.File]::WriteAllText("$PWD\seen.txt", "$env:CODEX_NON_INTERACTIVE|$env:USERPROFILE")
+                [IO.File]::WriteAllLines("$PWD\names.txt", [string[]](Get-ChildItem env:).Name)
+                exit 7
+                """, Long);
+        }
+        finally { Environment.SetEnvironmentVariable(inherited, null); }
         Assert.Equal(new SetUpExit(SetUpRunEnding.Exited, 7), exit);
-        // NUMBER_OF_PROCESSORS is in every account's environment, and not in the one Plantoir builds.
-        Assert.Equal($"1|{_root}|", File.ReadAllText(Path.Combine(_work, "seen.txt")));
+        Assert.Equal($"1|{_root}", File.ReadAllText(Path.Combine(_work, "seen.txt")));
+        // The names are listed, not asked for one at a time: Windows answers for
+        // NUMBER_OF_PROCESSORS even where it was never passed. The last two are
+        // Windows PowerShell's own.
+        string[] given = [.. SetUpRunner.ChildEnvironmentNames, "CODEX_NON_INTERACTIVE", "PSExecutionPolicyPreference", "PSModulePath"];
+        Assert.Equal(given.Order(StringComparer.OrdinalIgnoreCase),
+                     File.ReadAllLines(Path.Combine(_work, "names.txt")).Order(StringComparer.OrdinalIgnoreCase),
+                     StringComparer.OrdinalIgnoreCase);
         Assert.Equal(new SetUpExit(SetUpRunEnding.Exited), await Run("'done'", Long));
     }
 
