@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
@@ -5,28 +6,90 @@ namespace Plantoir.Tests;
 /// <summary>Which folds of the sidebar are the teacher's, and which are WinUI's own and undone (#1164).</summary>
 public sealed class SidebarFoldTests
 {
-    private static readonly DateTime Now = new(2026, 12, 26, 9, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime AMomentLater = Now.AddMilliseconds(200);
+    private readonly SidebarFold _fold = new();
+    private readonly object _group = new();
+    private readonly object _anotherRow = new();
 
     [Fact]
-    public void AClickOrTheLeftArrowJustBeforeMakesItTheTeachers()
+    public void APressOnTheRowThatFoldedMakesItTheTeachers()
     {
-        var clicked = new SidebarFold();
-        clicked.NoteAClick(Now);
-        Assert.True(clicked.IsTheTeachers(AMomentLater));
-        Assert.False(clicked.IsTheTeachers(Now.AddSeconds(2)));
-
-        var byKey = new SidebarFold();
-        byKey.NoteAKey(isLeftArrow: true, Now);
-        Assert.True(byKey.IsTheTeachers(AMomentLater));
+        _fold.Folded(_group);
+        _fold.Pressed(_group);
+        Assert.True(_fold.WasTheTeachers(_group));
     }
 
     [Fact]
-    public void AnyOtherKeyJustBeforeDoesNot()
+    public void AKeyThatFoldsOnTheRowThatFoldedMakesItTheTeachers()
     {
-        var fold = new SidebarFold();
-        Assert.False(fold.IsTheTeachers(Now));
-        fold.NoteAKey(isLeftArrow: false, Now);
-        Assert.False(fold.IsTheTeachers(AMomentLater));
+        _fold.Folded(_group);
+        _fold.KeyPressed(_group, isAKeyThatFolds: true);
+        Assert.True(_fold.WasTheTeachers(_group));
+    }
+
+    [Fact]
+    public void AFoldWithNoInputIsNot()
+    {
+        _fold.Folded(_group);
+        Assert.False(_fold.WasTheTeachers(_group));
+    }
+
+    [Fact]
+    public void AClickOnAnotherRowThenWindowsFoldsIsNot()
+    {
+        _fold.Pressed(_anotherRow);
+        _fold.Folded(_group);
+        Assert.False(_fold.WasTheTeachers(_group));
+    }
+
+    [Fact]
+    public void AClickOrAKeyOnTheGroupItselfBeforeWindowsFoldsItIsNot()
+    {
+        _fold.Pressed(_group);
+        _fold.KeyPressed(_group, isAKeyThatFolds: true);
+        _fold.Folded(_group);
+        Assert.False(_fold.WasTheTeachers(_group));
+    }
+
+    [Fact]
+    public void AnInputOnAnotherRowAfterWindowsFoldedIsNot()
+    {
+        _fold.Folded(_group);
+        _fold.Pressed(_anotherRow);
+        _fold.Pressed(null);
+        _fold.KeyPressed(_anotherRow, isAKeyThatFolds: true);
+        Assert.False(_fold.WasTheTeachers(_group));
+    }
+
+    [Fact]
+    public void AnyOtherKeyIsNot()
+    {
+        _fold.Folded(_group);
+        _fold.KeyPressed(_group, isAKeyThatFolds: false);
+        Assert.False(_fold.WasTheTeachers(_group));
+    }
+
+    [Fact]
+    public void AnInputCountsForOneFoldOnly()
+    {
+        _fold.Folded(_group);
+        _fold.Pressed(_group);
+        Assert.True(_fold.WasTheTeachers(_group));
+        _fold.Folded(_group);
+        Assert.False(_fold.WasTheTeachers(_group));
+    }
+
+    /// <summary>The pane tells the class of each fold and each input, with the row it was on, and reads no clock. Read as source: this suite cannot open a window.</summary>
+    [Fact]
+    public void ThePaneTellsWhichRowAndWhichKey()
+    {
+        string sidebar = Regex.Replace(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")), @"\s+", " ");
+        Assert.Contains("_fold.Pressed(RowHolding(args.OriginalSource))), true);", sidebar);
+        Assert.Contains("_fold.KeyPressed(RowHolding(args.OriginalSource), isAKeyThatFolds: args.Key is Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Subtract)), true);", sidebar);
+        int collapsed = sidebar.IndexOf("private void Tree_Collapsed(", StringComparison.Ordinal);
+        string judged = sidebar[collapsed..sidebar.IndexOf("public void Attach(", collapsed, StringComparison.Ordinal)];
+        Assert.True(judged.IndexOf("_fold.Folded(row);", StringComparison.Ordinal) is > 0 and var told
+                    && told < judged.IndexOf("TryEnqueue(", StringComparison.Ordinal), "the fold is not told before it is judged");
+        Assert.Contains("if (_fold.WasTheTeachers(row))", judged);
+        Assert.DoesNotContain("UtcNow", judged);
     }
 }

@@ -215,6 +215,7 @@ public partial class App : Application
         // is idempotent — each record's line is written once).
         Plantoir.Core.Assist.ScheduledPublishWatcher.RecordsChanged += () =>
         {
+            Plantoir.Core.Assist.TaskScheduling.ReadInTheBackground();   // the deploy that ran is no longer to come (#1164)
             try { Plantoir.Core.Assist.ScheduledPublishOutcome.NoteFinishedRunsOnTrail(); } catch { }
         };
         Plantoir.Core.Assist.ScheduledPublishWatcher.Start();

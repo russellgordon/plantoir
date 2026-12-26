@@ -426,13 +426,14 @@ public sealed partial class SidebarPane : UserControl
         InitializeComponent();
         _foldRuling = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
                                      () => { if (!_window.IsClosed) _window.ApplyMenuEnablement(); });
-        // Note the moments the teacher actually touches the tree (chevron
-        // clicks arrive with the event already handled, so listen to handled
-        // events too). Collapsed uses this to tell a real fold from a glitch.
+        // Which row each press and key was on, to tell a teacher's fold from
+        // WinUI's own (chevron presses arrive with the event already handled,
+        // so listen to handled events too).
         Tree.AddHandler(PointerPressedEvent,
-            new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => _fold.NoteAClick(DateTime.UtcNow)), true);
+            new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) => _fold.Pressed(RowHolding(args.OriginalSource))), true);
         Tree.AddHandler(KeyDownEvent,
-            new Microsoft.UI.Xaml.Input.KeyEventHandler((_, args) => _fold.NoteAKey(args.Key == Windows.System.VirtualKey.Left, DateTime.UtcNow)), true);
+            new Microsoft.UI.Xaml.Input.KeyEventHandler((_, args) => _fold.KeyPressed(RowHolding(args.OriginalSource),
+                isAKeyThatFolds: args.Key is Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Subtract)), true);
         Tree.Collapsed += Tree_Collapsed;
         Tree.Expanding += Tree_Expanding;
         // Loaded alone is not enough: in a window that opens on the folder picker
@@ -549,22 +550,21 @@ public sealed partial class SidebarPane : UserControl
     /// course folded "Courses & Clubs" the moment the wizard closed, and the
     /// collapse can land many frames after the rebuild, so no fixed-length
     /// re-assert after Refresh is reliable. Catching the collapse itself is:
-    /// if a row that asks to be open folds with no recent click or Left arrow
-    /// on the tree (<see cref="SidebarFold"/>), it was the glitch — reopen it.
+    /// if a row that asks to be open folds and no press or folding key on that
+    /// row did it (<see cref="SidebarFold"/>), it was the glitch — reopen it.
     /// </summary>
     private void Tree_Collapsed(TreeView sender, TreeViewCollapsedEventArgs args)
     {
         if (args.Item is not SidebarRow row) return;
-        // The chevron raises Collapsed BEFORE its own pointer event bubbles
-        // up to the tree (measured live: collapse, then the pointer 6 ms
-        // later) — so deciding user-vs-glitch NOW would call every real
-        // fold a glitch and reopen it. Defer one dispatcher pass; by then a
-        // real click's pointer has been seen, while the rebuild glitch
-        // (whose trigger is a dialog click that never routes through the
-        // tree) still shows no input.
+        // The chevron and the Left arrow raise Collapsed from inside their own
+        // event, BEFORE it bubbles up to the tree — so deciding user-vs-glitch
+        // NOW would call every real fold a glitch and reopen it. The fold is
+        // told here, the input that made it marks it as it reaches the tree,
+        // and it is judged in the dispatcher's next pass, after that event.
+        _fold.Folded(row);
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            if (_fold.IsTheTeachers(DateTime.UtcNow))
+            if (_fold.WasTheTeachers(row))
             {
                 // The teacher folded this on purpose: remember it (row 99).
                 row.IsExpanded = false;
@@ -578,6 +578,14 @@ public sealed partial class SidebarPane : UserControl
             if (Tree.ContainerFromItem(row) is TreeViewItem container && !container.IsExpanded)
                 container.IsExpanded = true;
         });
+    }
+
+    /// <summary>The row an input in the tree was on, its arrow included; null when it was on none.</summary>
+    private SidebarRow? RowHolding(object source)
+    {
+        for (var at = source as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+            if (at is TreeViewItem container) return Tree.ItemFromContainer(container) as SidebarRow;
+        return null;
     }
 
     public void Attach(MainWindow window)
@@ -1186,12 +1194,13 @@ public sealed partial class SidebarPane : UserControl
             // Re-read on EVERY pass, not only when the row is first created —
             // rows are reconciled, not recreated, so an existing row's clock
             // badge would otherwise stay stuck at whatever was true the
-            // moment this section was first shown, forever. Windows is asked
-            // rather than anything of ours being written down: the teacher
-            // can delete the task themselves, and a badge promising a deploy
-            // that will not happen is worse than no badge.
+            // moment this section was first shown, forever. From the list
+            // Windows gave last, never by asking here: that held the window for
+            // seconds (#1164). The list is read again off this thread at its
+            // own events (TaskScheduling.ReadInTheBackground), and the rows
+            // are drawn again when it comes back different.
             row.ScheduledDeploy = Workspace.WorkspacePath is { } scheduledIn
-                ? TaskScheduling.NextRun(scheduledIn, course.Code, number, asLastRead: _theFilterIsBeingTyped)
+                ? TaskScheduling.NextRunAsLastRead(scheduledIn, course.Code, number)
                 : null;
             // Re-read on every pass for the same reason as the clock above, and
             // read rather than remembered: the record is on disk, an overnight
@@ -1505,7 +1514,7 @@ public sealed partial class SidebarPane : UserControl
         // most teachers setting a 6:30 deploy know exactly what they want and
         // should not have to describe it in a sentence first.
         var scheduled = Workspace.WorkspacePath is { } scheduledIn
-            ? TaskScheduling.NextRun(scheduledIn, course.Code, number, asLastRead: _theFilterIsBeingTyped)
+            ? TaskScheduling.NextRunAsLastRead(scheduledIn, course.Code, number)
             : null;
         if (scheduled is { } when)
         {
@@ -1522,7 +1531,7 @@ public sealed partial class SidebarPane : UserControl
         else
         {
             var schedule = MenuItem("Schedule Deploy…", Glyphs.Clock,
-                                    Selecting(row, () => AskWhenToDeploy(course, number, existing: null)));
+                                    Selecting(row, () => AskWhenToDeploy(course, number, existing: SetForNow(course, number))));
             menu.Items.Add(schedule);
             NeedOnlyTheFolder(menu, schedule);
         }
@@ -1756,6 +1765,15 @@ public sealed partial class SidebarPane : UserControl
         }
         Refresh();   // the clock appears
     }
+
+    /// <summary>
+    /// When the section's deploy is set for, asked of Windows at a click on
+    /// Schedule Deploy: the menu was drawn from the list Windows gave last, and
+    /// a deploy set since must be shown, not silently replaced. Never asked
+    /// while rows or menus are drawn.
+    /// </summary>
+    private DateTime? SetForNow(Course course, int number) =>
+        Workspace.WorkspacePath is { } folder ? TaskScheduling.NextRun(folder, course.Code, number) : null;
 
     /// <summary>
     /// Take away a section's scheduled deploy, with no question first
@@ -3108,15 +3126,10 @@ public sealed partial class SidebarPane : UserControl
         if (args.NewValue is SidebarRow row && sender is TextBlock title) row.TitleIsCutShort = title.IsTextTrimmed;
     }
 
-    /// <summary>True while the rows are drawn for a letter in the Filter box: Windows is not asked again what is scheduled, which held the window for seconds (#1164).</summary>
-    private bool _theFilterIsBeingTyped;
-
     private void Filter_TextChanged(object sender, TextChangedEventArgs e)
     {
         Workspace.FilterText = FilterBox.Text;
-        _theFilterIsBeingTyped = true;
-        try { Refresh(); }
-        finally { _theFilterIsBeingTyped = false; }
+        Refresh();
     }
 
     // ---- Dialog launchers ------------------------------------------------

@@ -403,41 +403,42 @@ public static partial class TaskScheduling
     }
 
     /// <summary>
-    /// Every Plantoir scheduled deploy on this computer — any working folder.
-    /// One <c>schtasks /Query</c> for the lot, remembered for two seconds,
-    /// because the sidebar asks for each section as it draws.
+    /// Every Plantoir scheduled deploy on this computer, any working folder,
+    /// ASKED of Windows: one <c>schtasks /Query</c> for the lot, which can take
+    /// seconds, remembered for two so that one act asks once. For a click and
+    /// for work off the window's thread; what is drawn on the window's thread
+    /// reads <see cref="NextRunAsLastRead"/> (#1164).
     /// </summary>
-    /// <param name="asLastRead">
-    /// The remembered list, however old, and Windows is asked only when there
-    /// is none: for a letter typed in the sidebar's Filter box, which changes
-    /// no deploy, and which must not wait for Windows (#1164). What Plantoir
-    /// changes itself forgets the list (<see cref="ForgetTheList"/>).
-    /// </param>
-    public static IReadOnlyList<ScheduledTask> All(bool asLastRead = false)
+    public static IReadOnlyList<ScheduledTask> All()
     {
-        int changesBefore;
         lock (ListGate)
         {
-            if (_list is { } fresh && (asLastRead || DateTime.UtcNow - _listTakenAt < TimeSpan.FromSeconds(2))) return fresh;
-            changesBefore = _listChanges;
+            if (_list is { } fresh && DateTime.UtcNow - _listTakenAt < TimeSpan.FromSeconds(2)) return fresh;
         }
+        return AskWindows();
+    }
+
+    private static IReadOnlyList<ScheduledTask> AskWindows()
+    {
+        int changesBefore;
+        lock (ListGate) changesBefore = _listChanges;
 
         var found = new List<ScheduledTask>();
         var (exitCode, output) = Run(["/Query", "/FO", "CSV", "/NH"]);
-        if (exitCode == 0)
+        // Windows gave no list: nothing was learned, so what was known stays.
+        if (exitCode != 0) return found;
+        foreach (string line in output.Split('\n'))
         {
-            foreach (string line in output.Split('\n'))
-            {
-                var fields = CsvFields(line.Trim());
-                if (fields.Count < 2) continue;
-                string name = fields[0].TrimStart('\\');
-                if (!name.StartsWith(NamePrefix, StringComparison.Ordinal)) continue;
-                if (found.Any(task => task.Name == name)) continue;
-                DateTime? nextRun = DateTime.TryParse(fields[1], out var when) ? when : null;
-                if (Describe(name, nextRun) is { } task) found.Add(task);
-            }
+            var fields = CsvFields(line.Trim());
+            if (fields.Count < 2) continue;
+            string name = fields[0].TrimStart('\\');
+            if (!name.StartsWith(NamePrefix, StringComparison.Ordinal)) continue;
+            if (found.Any(task => task.Name == name)) continue;
+            DateTime? nextRun = DateTime.TryParse(fields[1], out var when) ? when : null;
+            if (Describe(name, nextRun) is { } task) found.Add(task);
         }
 
+        bool isDifferent = false;
         lock (ListGate)
         {
             // A deploy set or cancelled on another thread while Windows was
@@ -445,27 +446,80 @@ public static partial class TaskScheduling
             // not remembered.
             if (_listChanges == changesBefore)
             {
+                isDifferent = !_listLastRead.SequenceEqual(found);
                 _list = found;
+                _listLastRead = found;
                 _listTakenAt = DateTime.UtcNow;
             }
         }
+        if (isDifferent) ListChanged?.Invoke();
         return found;
     }
 
+    /// <summary>Guards every field below: they are read on the window's thread and written on any. A list, once stored, is never altered.</summary>
     private static readonly object ListGate = new();
     private static List<ScheduledTask>? _list;
     private static DateTime _listTakenAt;
 
+    /// <summary>The list Windows gave last, however old; unlike <see cref="_list"/>, never forgotten.</summary>
+    private static List<ScheduledTask> _listLastRead = [];
+
     /// <summary>How many times the list has been forgotten.</summary>
     private static int _listChanges;
 
-    /// <summary>The remembered list as it is once its two seconds are over, without waiting for them.</summary>
-    internal static void MakeTheListOldForTests()
+    private static bool _isReadingInTheBackground;
+    private static bool _readOnceMore;
+
+    /// <summary>
+    /// Windows gave a list that differs from the one before. Raised on the
+    /// thread that asked; every listener hops to its own.
+    /// </summary>
+    public static event Action? ListChanged;
+
+    /// <summary>
+    /// Asks Windows for the list off the calling thread, at the events that can
+    /// have changed it: a deploy set, removed or run, the app coming to the
+    /// front, a folder read. One reading at a time; asked for during one, it is
+    /// made once more after it. <see cref="ListChanged"/> says when the
+    /// list is different.
+    /// </summary>
+    public static void ReadInTheBackground()
     {
-        lock (ListGate) _listTakenAt = DateTime.MinValue;
+        lock (ListGate)
+        {
+            if (_isReadingInTheBackground)
+            {
+                _readOnceMore = true;
+                return;
+            }
+            _isReadingInTheBackground = true;
+        }
+        _ = Task.Run(ReadUntilNothingMoreIsAsked);
     }
 
-    /// <summary>Forget the remembered list — after anything that changes it.</summary>
+    private static void ReadUntilNothingMoreIsAsked()
+    {
+        while (true)
+        {
+            // A listener's fault must not stop the readings after it.
+            try { AskWindows(); }
+            catch (Exception) { }
+            lock (ListGate)
+            {
+                if (!_readOnceMore)
+                {
+                    _isReadingInTheBackground = false;
+                    return;
+                }
+                _readOnceMore = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Forget the remembered list, after anything that changes it; where
+    /// something draws from the list, it is read again in the background.
+    /// </summary>
     public static void ForgetTheList()
     {
         lock (ListGate)
@@ -473,6 +527,7 @@ public static partial class TaskScheduling
             _list = null;
             _listChanges++;
         }
+        if (ListChanged is not null) ReadInTheBackground();
     }
 
     /// <summary>
@@ -480,10 +535,12 @@ public static partial class TaskScheduling
     /// same course code in last year's working folder is a different alarm
     /// (<c>scheduledDeployCancellation.scopedToOneWorkingFolder</c>).
     /// </summary>
-    public static IReadOnlyList<ScheduledTask> InFolder(string workingFolder, bool asLastRead = false)
+    public static IReadOnlyList<ScheduledTask> InFolder(string workingFolder) => InFolder(workingFolder, All());
+
+    private static IReadOnlyList<ScheduledTask> InFolder(string workingFolder, IReadOnlyList<ScheduledTask> list)
     {
         string mine = FolderContainers.FolderIdentifier(workingFolder);
-        return All(asLastRead).Where(task => task.WorkingFolder is { } folder
+        return list.Where(task => task.WorkingFolder is { } folder
                                    && FolderContainers.FolderIdentifier(folder) == mine).ToList();
     }
 
@@ -492,15 +549,30 @@ public static partial class TaskScheduling
     /// compared upper-cased — the form a task set before #309 keeps it in.
     /// When a new and an old one both stand, the new one answers.
     /// </summary>
-    public static ScheduledTask? For(string workingFolder, string courseCode, int section, bool asLastRead = false) =>
-        InFolder(workingFolder, asLastRead)
+    public static ScheduledTask? For(string workingFolder, string courseCode, int section) =>
+        For(workingFolder, courseCode, section, All());
+
+    private static ScheduledTask? For(string workingFolder, string courseCode, int section, IReadOnlyList<ScheduledTask> list) =>
+        InFolder(workingFolder, list)
             .Where(task => SameCode(task.CourseCode, courseCode) && task.Section == section)
             .OrderBy(task => task.HasTheOldName)
             .FirstOrDefault();
 
     /// <summary>When this folder's deploy of a section will run, or null if none is set.</summary>
-    public static DateTime? NextRun(string workingFolder, string courseCode, int section, bool asLastRead = false) =>
-        For(workingFolder, courseCode, section, asLastRead)?.NextRun;
+    public static DateTime? NextRun(string workingFolder, string courseCode, int section) =>
+        For(workingFolder, courseCode, section)?.NextRun;
+
+    /// <summary>
+    /// <see cref="NextRun"/> from the list Windows gave last, however old, and
+    /// null while it has given none. NEVER asks Windows, so rows and menus may
+    /// be drawn from it on the window's thread (#1164).
+    /// </summary>
+    public static DateTime? NextRunAsLastRead(string workingFolder, string courseCode, int section)
+    {
+        List<ScheduledTask> list;
+        lock (ListGate) list = _listLastRead;
+        return list.Count == 0 ? null : For(workingFolder, courseCode, section, list)?.NextRun;
+    }
 
     internal static bool SameCode(string a, string b) =>
         string.Equals(a.ToUpperInvariant(), b.ToUpperInvariant(), StringComparison.Ordinal);
@@ -1497,7 +1569,12 @@ public static partial class TaskScheduling
     internal static Func<IReadOnlyList<string>, (int ExitCode, string Output)>? SchtasksForTests
     {
         get => _schtasksForTests;
-        set { _schtasksForTests = value; ForgetTheList(); }
+        set
+        {
+            _schtasksForTests = value;
+            lock (ListGate) _listLastRead = [];   // another scheduler's list
+            ForgetTheList();
+        }
     }
 
     private static Func<IReadOnlyList<string>, (int ExitCode, string Output)>? _schtasksForTests;
