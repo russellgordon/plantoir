@@ -54,12 +54,25 @@ internal sealed class DeleteAnOldWebsiteDialog : IOldWebsiteDialogs
     public async Task<OldWebsite?> WhichAsync(IReadOnlyList<OldWebsite> websites, OldWebsite? chosen)
     {
         PageListTable? table = null;
+        bool byReturn = false;
         ContentDialogResult? answer = await ShowAsync(() =>
         {
             table = TheTable(websites, chosen);
-            return TheList(table);
+            ContentDialog dialog = TheList(table);
+            // Delete Website is the default button (the contract's defaultButton), but a
+            // list with the keyboard in it keeps Return for itself: it is pressed from here,
+            // and only while it can be pressed.
+            table.List.PreviewKeyDown += (_, args) =>
+            {
+                if (args.Key != Windows.System.VirtualKey.Enter || !dialog.IsPrimaryButtonEnabled) return;
+                args.Handled = true;
+                byReturn = true;
+                dialog.Hide();
+            };
+            return dialog;
         });
-        if (answer != ContentDialogResult.Primary || table is null || table.List.SelectedIndex < 0) return null;
+        bool goesAhead = byReturn || answer == ContentDialogResult.Primary;
+        if (!goesAhead || table is null || table.List.SelectedIndex < 0) return null;
         return websites[table.List.SelectedIndex];
     }
 
