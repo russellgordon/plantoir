@@ -83,8 +83,10 @@
                 <FontIcon Glyph="&#xE897;" FontSize="14" />
                 <TextBlock Text="Waiting for your answer…" />
             </StackPanel>
-            <TextBlock x:Name="LaunchProblemText" Visibility="Collapsed" TextWrapping="Wrap"
-                       Foreground="{ThemeResource StatusBlockingBrush}" />
+            <Grid x:Name="LaunchProblemRow">
+                <TextBlock x:Name="LaunchProblemText" Visibility="Collapsed" TextWrapping="Wrap"
+                           Foreground="{ThemeResource StatusBlockingBrush}" />
+            </Grid>
             <Grid x:Name="RunningActionsRow" Visibility="Collapsed" Margin="0,4,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

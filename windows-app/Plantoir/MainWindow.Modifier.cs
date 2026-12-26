@@ -33,8 +33,8 @@ namespace Plantoir;
 /// still raised Click. <b>Since #1088 the menus have them</b>, and by WinUI's
 /// source (KeyboardInputProcessor.cpp) the release of Alt that shows the
 /// letters is taken before any KeyUp is raised, so the title is read again
-/// when the letters appear or go (<c>IsDisplayModeEnabledChanged</c>). NOT YET
-/// MEASURED: PreviewStartPageUiTests must stay green with the letters. The press itself never
+/// when the letters appear or go (<c>IsDisplayModeEnabledChanged</c>). Measured
+/// with the letters in (25 December): PreviewStartPageUiTests stays green. The press itself never
 /// trusts this state: the click reads the keyboard again (<see cref="KeyIsDown"/>), and that is the
 /// authority.</para>
 /// </remarks>

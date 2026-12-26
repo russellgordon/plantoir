@@ -60,7 +60,7 @@ public sealed partial class TaskProgressView : UserControl
     public TaskProgressView()
     {
         InitializeComponent();
-        StatusColour.PutItsMarkBefore(LaunchProblemText);
+        StatusColour.PutItsMarkBefore(LaunchProblemRow, LaunchProblemText);
         StatusColour.FollowTheTheme(this, ColourTheOutcome);
         // #889: the note under a finished folder deploy (renderNote), and the
         // button beside the folder button, in the contract's words.

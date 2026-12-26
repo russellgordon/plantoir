@@ -530,7 +530,7 @@ public sealed partial class AssistWindow : Window
             {
                 note.Text.Text = "The download didn’t finish. Check the network and try opening this window again.";
                 StatusColour.Wear(note.Text, StatusKind.Blocking);
-                StatusColour.PutItsMarkBefore(note.Text);
+                StatusColour.PutItsMarkBefore(note.Row, note.Text);
                 return;
             }
             note.Text.Text = "The assistant is downloaded.";
@@ -1143,7 +1143,7 @@ public sealed partial class AssistWindow : Window
     }
 
     /// <summary>A turn that carries a progress bar as well as words.</summary>
-    private sealed record Reporting(TextBlock Text, ProgressBar Bar);
+    private sealed record Reporting(Grid Row, TextBlock Text, ProgressBar Bar);
 
     /// <summary>
     /// Say something that will take a while, with a bar under it.
@@ -1170,8 +1170,10 @@ public sealed partial class AssistWindow : Window
             Margin = new Thickness(0, 8, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        AddCard(speaker, body, bar);
-        return new Reporting(body, bar);
+        // The grid is there for the red circle, should it fail.
+        var row = new Grid { Children = { body } };
+        AddCard(speaker, row, bar);
+        return new Reporting(row, body, bar);
     }
 
     private void ShowApproval(string question)

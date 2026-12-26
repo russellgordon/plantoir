@@ -164,7 +164,7 @@ public sealed class StatusColourTests
     {
         string window = Source("AssistWindow.xaml.cs");
         Assert.Contains("StatusColour.Wear(body, StatusKind.Blocking);\n        AddCard(\"Assistant\", StatusColour.WithItsMark(body));", window);
-        Assert.Contains("StatusColour.Wear(note.Text, StatusKind.Blocking);\n                StatusColour.PutItsMarkBefore(note.Text);", window);
+        Assert.Contains("StatusColour.Wear(note.Text, StatusKind.Blocking);\n                StatusColour.PutItsMarkBefore(note.Row, note.Text);", window);
         foreach (string failed in new[]
         {
             "\"Nothing was put back: \" + problem.Message", "stopped.Message", "\"Nothing was put back: \" + error.Message",
@@ -256,12 +256,16 @@ public sealed class StatusColourTests
         {
             ("AssistantSettingsPane.cs", "StatusColour.WithItsMark(failure)"),
             ("CourseSettingsView.xaml.cs", "StatusColour.WithItsMark(howITeachProblem)"),
-            ("CourseSettingsView.xaml.cs", "StatusColour.PutItsMarkBefore(NotWrittenText);"),
+            ("CourseSettingsView.xaml.cs", "StatusColour.PutItsMarkBefore(NotWrittenRow, NotWrittenText);"),
             ("SidebarPane.Reference.cs", "StatusColour.WithItsMark(trouble)"),
-            ("TaskProgressView.xaml.cs", "StatusColour.PutItsMarkBefore(LaunchProblemText);"),
-            ("WorkspacePickerView.xaml.cs", "StatusColour.PutItsMarkBefore(ProblemText);"),
+            ("TaskProgressView.xaml.cs", "StatusColour.PutItsMarkBefore(LaunchProblemRow, LaunchProblemText);"),
+            ("WorkspacePickerView.xaml.cs", "StatusColour.PutItsMarkBefore(ProblemRow, ProblemText);"),
         })
             Assert.Contains(marked, Source(file));
+        // A line's Parent is null until its page is on screen: asking for it as a page was made ended Plantoir as it opened.
+        Assert.DoesNotContain(".Parent;", helper);
+        foreach (var (page, line) in new[] { ("CourseSettingsView.xaml", "NotWritten"), ("TaskProgressView.xaml", "LaunchProblem"), ("WorkspacePickerView.xaml", "Problem") })
+            Assert.Matches($"<Grid x:Name=\"{line}Row\">\\s*<TextBlock x:Name=\"{line}Text\"[^>]*/>\\s*</Grid>", Source(page));
     }
 
     // ---- Functions ---------------------------------------------------------------------

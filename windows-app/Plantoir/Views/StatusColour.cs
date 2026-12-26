@@ -132,26 +132,31 @@ public static class StatusColour
     /// </summary>
     public static Grid WithItsMark(TextBlock line)
     {
-        var row = new Grid { ColumnSpacing = 8, HorizontalAlignment = line.HorizontalAlignment, Visibility = line.Visibility };
+        var row = new Grid();
+        row.Children.Add(line);
+        PutItsMarkBefore(row, line);
+        return row;
+    }
+
+    /// <summary>
+    /// The same for a line already on a page: <paramref name="row"/> is the
+    /// grid it stands in alone. The caller names the grid, because
+    /// <paramref name="line"/>'s own <c>Parent</c> is null until the page is on
+    /// screen, and this is called as the page is made.
+    /// </summary>
+    public static void PutItsMarkBefore(Grid row, TextBlock line)
+    {
+        row.ColumnSpacing = 8;
+        row.HorizontalAlignment = line.HorizontalAlignment;
+        row.Visibility = line.Visibility;
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid mark = RefusedEntry.Mark(MarkSize);
         mark.VerticalAlignment = VerticalAlignment.Top;
         mark.Margin = new Thickness(0, 2, 0, 0);
         Grid.SetColumn(line, 1);
-        row.Children.Add(mark);
-        row.Children.Add(line);
+        row.Children.Insert(0, mark);
         line.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => row.Visibility = line.Visibility);
-        return row;
-    }
-
-    /// <summary>The same for a line already on a page: the row takes the line's place.</summary>
-    public static void PutItsMarkBefore(TextBlock line)
-    {
-        var panel = (Panel)line.Parent;
-        int at = panel.Children.IndexOf(line);
-        panel.Children.RemoveAt(at);
-        panel.Children.Insert(at, WithItsMark(line));
     }
 
     /// <summary>
