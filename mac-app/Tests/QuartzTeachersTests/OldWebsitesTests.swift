@@ -48,6 +48,7 @@ nonisolated final class StandInOldWebsiteHost: OldWebsiteHost, Sendable {
 /// The websites a class left behind at Roll Over, and deleting one (#723,
 /// ruling 244.1): `shared-rules.json` → `fullCloudflareAccount`, driven
 /// against `OldWebsites`.
+@MainActor
 final class OldWebsitesTests: XCTestCase {
 
     // MARK: - Helpers

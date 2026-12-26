@@ -5,6 +5,7 @@ import XCTest
 /// The message that Cloudflare has no room, the list of old websites and the
 /// question before one is deleted (#723, rulings 103 and 244.1):
 /// `shared-rules.json` → `fullCloudflareAccount`.
+@MainActor
 final class DeleteAnOldWebsiteTests: XCTestCase {
 
     // MARK: - Helpers
