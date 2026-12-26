@@ -637,6 +637,12 @@ public static class ActivityTrail
         /// address the site answers at now — the address can change.
         /// </summary>
         CloudflareProjectMadeAgain,
+        /// <summary>
+        /// A teacher deleted a website a class left behind at Roll Over, or
+        /// Cloudflare did not delete it (#723): its address and which, and why
+        /// not. Never the account, the token or Cloudflare's own words.
+        /// </summary>
+        OldWebsiteDeleted,
 
         /// <summary>
         /// A build left course files off its site because no page students can
@@ -1269,6 +1275,7 @@ public static class ActivityTrail
         Event.PreviewCouldNotStart => "preview could not start",
         Event.RunCouldNotBeLaunched => "run could not be launched",
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
+        Event.OldWebsiteDeleted => "old website deleted",
         Event.SiteLeavesOffFilesNoPublishedPageUses => "site leaves off files no published page uses",
         Event.FolderCouldNotBeOpenedForABuild => "folder could not be opened for a build",
         Event.CloudflareTokenEndDateLearned => "Cloudflare token end date learned",
