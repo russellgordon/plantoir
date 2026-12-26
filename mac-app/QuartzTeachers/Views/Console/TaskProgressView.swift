@@ -97,6 +97,10 @@ struct TaskProgressView: View {
     /// Cloudflare has no room for another website.
     let fullCloudflareAccount: FullCloudflareAccountPanel?
 
+    /// The section's deploy `runner` is a leg of; nil for every other task.
+    /// Its ending is not drawn until this whole deploy has ended (#1148).
+    let deployRun: SectionDeployRun?
+
     @State var isShowingDetails: Bool = false
     @State var isShowingWhyTakingLong: Bool = false
 
@@ -120,7 +124,8 @@ struct TaskProgressView: View {
         reportsRenderNoteHeight: ((CGFloat) -> Void)? = nil,
         openFolderInBrowser: ((URL) -> Void)? = nil,
         taskForBuilderTrouble: BuilderTrouble.Task = .other,
-        fullCloudflareAccount: FullCloudflareAccountPanel? = nil
+        fullCloudflareAccount: FullCloudflareAccountPanel? = nil,
+        deployRun: SectionDeployRun? = nil
     ) {
         self.runner = runner
         self.title = title
@@ -140,6 +145,7 @@ struct TaskProgressView: View {
         self.openFolderInBrowser = openFolderInBrowser
         self.taskForBuilderTrouble = taskForBuilderTrouble
         self.fullCloudflareAccount = fullCloudflareAccount
+        self.deployRun = deployRun
         _isShowingDetails = State(initialValue: showingDetailsForTesting)
     }
 
@@ -211,9 +217,21 @@ struct TaskProgressView: View {
         return StopQuestion.deploy
     }
 
-    /// Whether the task is still under way, as the header reads it.
+    /// Whether the task's launcher is still under way, so there is something
+    /// for Cancel to stop.
     var runIsUnderWay: Bool {
         return runner.isRunning || runner.isBetweenPhases
+    }
+
+    /// Whether the panel draws the task as working rather than how it ended.
+    /// A deploy goes on after its last launcher: its Undo step is still to
+    /// make, which takes a while for a large site. Until the deploy has ended
+    /// Deploy is greyed, and a "Done" drawn then stood beside it (#1148).
+    var showsAsWorking: Bool {
+        if let deployRun, deployRun.isBusy {
+            return true
+        }
+        return runIsUnderWay
     }
 
     /// Whether the Cancel button is showing.
@@ -415,7 +433,8 @@ struct TaskProgressView: View {
                     // still running so the console keeps showing progress
                     // rather than flashing "Done" for a leg with a script
                     // still queued up on it. See `ScriptRunner.isBetweenPhases`.
-                    if runner.isRunning || runner.isBetweenPhases {
+                    // A deploy's own ending is later still: `showsAsWorking`.
+                    if showsAsWorking {
                         HStack(spacing: 8) {
                             Text(title)
                                 .font(.headline)
@@ -465,7 +484,9 @@ struct TaskProgressView: View {
 
                             Spacer()
 
-                            if cancelIsShowing {
+                            // Nothing is left to stop once the launcher has
+                            // ended, though the deploy has not (#1148).
+                            if cancelIsShowing && runIsUnderWay {
                                 // The visible button holds Escape and
                                 // Command-Period itself (#988), and lets go
                                 // of them whenever something else has a use

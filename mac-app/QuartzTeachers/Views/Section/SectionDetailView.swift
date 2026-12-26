@@ -652,7 +652,7 @@ struct SectionDetailView: View {
         courseCode: String,
         sectionNumber: Int
     ) -> Bool {
-        if run.isPreparing || run.runner.isRunning {
+        if run.isBusy {
             return true
         }
         guard let folderPath else {
@@ -1926,7 +1926,8 @@ struct SectionDetailView: View {
                                 openTheFolderADeployNamed(sectionFolder)
                             },
                             taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber),
-                            fullCloudflareAccount: fullCloudflareAccountPanel
+                            fullCloudflareAccount: fullCloudflareAccountPanel,
+                            deployRun: deployRun
                         )
                     }
                 }
@@ -1984,7 +1985,7 @@ struct SectionDetailView: View {
     var deployProgressTitle: String {
         return SectionDetailView.deployProgressTitle(
             sectionName: sectionName,
-            isRunning: deployRunner.isRunning,
+            isRunning: deployRun.isBusy,
             legCount: deployRunner.legs.count,
             currentDestinationDescription: deployRunner.currentLeg.map { leg in
                 DeployCommand.destinationDescription(for: leg.destination)
@@ -2822,12 +2823,15 @@ struct SectionDetailView: View {
             )
             return AssistSiteWorkResult.builtElsewhere(course: course)
         }
+        run.holdsTheSection = true
         defer {
             CourseActivity.endPublish(
                 folderPath: workspaceURL.path,
                 courseCode: course.code,
                 sectionNumber: sectionNumber
             )
+            // With the claim, so "Done" and Deploy come back together (#1148).
+            run.holdsTheSection = false
         }
 
         // Claim the console for the deploy panel before touching the preview

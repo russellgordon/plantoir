@@ -195,6 +195,21 @@ final class UndoDeployStepTests: XCTestCase {
         )
     }
 
+    /// The section window's deploy panel, as it shows `run`.
+    func panel(for run: SectionDeployRun) -> TaskProgressView {
+        return TaskProgressView(
+            runner: run.runner.activeRunner, title: "Deploying", stopQuestion: .deploy, deployRun: run
+        )
+    }
+
+    /// Whether the section window's Deploy button can be pressed.
+    func deployCanBePressed(for run: SectionDeployRun) -> Bool {
+        return SectionDetailView.deployIsAvailable(
+            run: run, folderPath: root.path, courseCode: "ICS3U", sectionNumber: 1,
+            isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true
+        )
+    }
+
     /// The steps on the working folder's own list, closed applied, oldest
     /// first.
     func steps() throws -> [UndoStep] {
@@ -253,6 +268,89 @@ final class UndoDeployStepTests: XCTestCase {
     }
 
     // MARK: - Tests
+
+    /// #1148: while the deploy's Undo step is made, after its last launcher,
+    /// Deploy is still greyed, so the panel does not yet say how it ended;
+    /// the moment it says so, Deploy can be pressed.
+    func testDoneIsShownOnlyOnceDeployCanBePressedAgain() async throws {
+        let run: SectionDeployRun = SectionDeployRun()
+        let published: Course = try course()
+        let workingFolder: URL = root
+        let destinations: [CourseConfiguration.DeployDestination] = [netlify, folder]
+        try tell("netlify", "line", UndoDeployStepTests.netlifyLine)
+        var hasEnded: Bool = false
+        let deploying: Task<Void, Never> = Task { @MainActor in
+            await run.runner.run(
+                course: published,
+                sectionNumber: 1,
+                destinations: destinations,
+                cloudflareAccountID: "acct",
+                workingDirectory: workingFolder,
+                buildReason: nil
+            )
+            hasEnded = true
+        }
+        // Looks between every two pieces of the deploy's work on this actor,
+        // as the window does when it draws.
+        var looksWhileTheStepWasMade: Int = 0
+        while !hasEnded {
+            if run.runner.isRunning, let lastLeg = run.runner.legs.last, lastLeg.isFinished {
+                looksWhileTheStepWasMade += 1
+                XCTAssertFalse(deployCanBePressed(for: run))
+                XCTAssertTrue(
+                    panel(for: run).showsAsWorking,
+                    "the panel said how the deploy ended while Deploy was still greyed for it"
+                )
+                XCTAssertFalse(panel(for: run).runIsUnderWay, "nothing is left for Cancel to stop")
+            }
+            await Task.yield()
+        }
+        await deploying.value
+
+        XCTAssertGreaterThan(looksWhileTheStepWasMade, 0, "the test never looked while the step was made")
+        XCTAssertEqual(run.runner.activeRunner.lastExitCode, 0)
+        XCTAssertFalse(panel(for: run).showsAsWorking, "a deploy that has ended is drawn as working")
+        XCTAssertTrue(deployCanBePressed(for: run))
+        XCTAssertEqual(try steps().count, 1)
+    }
+
+    /// #1148: the same for what `deployAndWait` does after the run, until it
+    /// gives the section back: the panel and the button read one answer.
+    func testDoneAndDeployComeBackTogetherWhenTheSectionIsGivenBack() {
+        let run: SectionDeployRun = SectionDeployRun()
+        run.runner.legs = [MultiDestinationDeployRunner.Leg(destination: netlify)]
+        run.runner.activeRunner.lastExitCode = 0
+        run.holdsTheSection = true
+        XCTAssertTrue(panel(for: run).showsAsWorking)
+        XCTAssertFalse(deployCanBePressed(for: run))
+
+        run.holdsTheSection = false
+        XCTAssertFalse(panel(for: run).showsAsWorking)
+        XCTAssertTrue(deployCanBePressed(for: run))
+    }
+
+    /// #1148, the views' half, read from the source: the panel draws by
+    /// `showsAsWorking`, the section window gives it the section's deploy,
+    /// and the deploy gives the section and its claim back together.
+    func testTheSectionWindowsPanelReadsTheDeploysOwnEnding() throws {
+        let panelSource: String = try String(
+            contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Console/TaskProgressView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(panelSource.contains("if showsAsWorking {"))
+        XCTAssertTrue(panelSource.contains("if cancelIsShowing && runIsUnderWay {"))
+        let windowSource: String = try String(
+            contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Section/SectionDetailView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(windowSource.contains("deployRun: deployRun\n"))
+        let claims: Range<String.Index> = try XCTUnwrap(windowSource.range(of: "run.holdsTheSection = true\n        defer {"))
+        let afterTheClaim: Substring = windowSource[claims.upperBound...]
+        let endOfTheDefer: Range<Substring.Index> = try XCTUnwrap(afterTheClaim.range(of: "\n        }\n"))
+        let givesBack: Substring = afterTheClaim[..<endOfTheDefer.lowerBound]
+        XCTAssertTrue(givesBack.contains("CourseActivity.endPublish("))
+        XCTAssertTrue(givesBack.contains("run.holdsTheSection = false"))
+    }
 
     /// (1) One Netlify leg: one step, one website op with before and after
     /// from the line, the fragment as a made file, the stamp.
