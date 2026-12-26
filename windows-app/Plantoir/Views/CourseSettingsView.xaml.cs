@@ -72,7 +72,7 @@ public sealed partial class CourseSettingsView : UserControl
     public CourseSettingsView(MainWindow window, Course course, int? section = null)
     {
         InitializeComponent();
-        StatusColour.PutItsMarkBefore(NotWrittenText);
+        StatusColour.PutItsMarkBefore(NotWrittenRow, NotWrittenText);
         _window = window;
         _course = course;
         if (section is { } chosen) _chosenSection.Choose(chosen);
