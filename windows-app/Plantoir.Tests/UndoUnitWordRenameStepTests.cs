@@ -263,7 +263,9 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         UnitWordRenamePlan plan = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
 
         UnitWordRenameProblem refused;
-        using (new FileStream(RecordFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        // The holder lets others write and replace the file but not read it: were the read's refusal ignored,
+        // the write that follows would go through, and this test would see the record written over.
+        using (new FileStream(RecordFile, FileMode.Open, FileAccess.Read, FileShare.Write | FileShare.Delete))
         using (HeldFiles.PausingWith(_ => { }))
             refused = Assert.Throws<UnitWordRenameProblem>(() => UnitWordRenamer.Rename(plan, course, CoursesFolder, list, list.Door()));
 
