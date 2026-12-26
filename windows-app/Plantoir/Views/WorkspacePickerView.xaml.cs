@@ -18,7 +18,7 @@ public sealed partial class WorkspacePickerView : UserControl
     public WorkspacePickerView()
     {
         InitializeComponent();
-        StatusColour.PutItsMarkBefore(ProblemText);
+        StatusColour.PutItsMarkBefore(ProblemRow, ProblemText);
     }
 
     public void Attach(MainWindow window) => _window = window;
