@@ -108,10 +108,9 @@ public sealed class AddSectionDialog : ContentDialog
         string? refused = waits is null ? SectionAdder.EntryProblem(entry, existing, _course.Code) : null;
         _numberEntry.Show(refused);
         RefusedEntry.Say(_refusal, refused);
-        _warningSlot.Text = waits ?? " ";
+        StatusColour.Say(_warningSlot, waits ?? " ", StatusKind.Blocking);
         // One slot in height, whichever of the two speaks: the sheet never jumps.
         _warningSlot.Visibility = refused is null ? Visibility.Visible : Visibility.Collapsed;
-        _warningSlot.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
         DialogButtons.EnablePrimary(this, waits is null && SectionAdder.EntryIsAddable(entry, existing));
     }
 
@@ -126,7 +125,7 @@ public sealed class AddSectionDialog : ContentDialog
         }
         catch (SectionAdder.SectionAddException error)
         {
-            _warningSlot.Text = error.Message;
+            StatusColour.Say(_warningSlot, error.Message, StatusKind.Blocking);
             _warningSlot.Visibility = Visibility.Visible;
             args.Cancel = true;   // stay open: a chance to correct
         }

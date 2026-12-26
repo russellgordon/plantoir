@@ -1,0 +1,140 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// The form a course's Curriculum connections take, and the shipped text
+/// Plantoir writes in that form (GitHub issue #1070).
+///
+/// The cases are `contracts/shared-rules.json` →
+/// `curriculumRules.connectionForms`, which setup runs too
+/// (`scripts/test_folded_curriculum_connection.py` and
+/// `scripts/test_new_course_connections_folded.py`). A folder added in Course
+/// Settings is `course-management.json` → `foldersAddedLater.foldedCases`
+/// (`CourseManagementContractTests`) and `FolderScaffoldTests`.
+@MainActor
+final class CurriculumConnectionFormTests: XCTestCase {
+
+    // MARK: - Functions
+
+    /// `curriculumRules.connectionForms`, read from the repository.
+    private func connectionForms() throws -> [String: Any] {
+        let url: URL = FolderIdentityTests.repositoryRoot().appendingPathComponent("contracts/shared-rules.json")
+        let all: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any]
+        )
+        let rules: [String: Any] = try XCTUnwrap(all["curriculumRules"] as? [String: Any])
+        return try XCTUnwrap(rules["connectionForms"] as? [String: Any])
+    }
+
+    /// The form a course's settings give, with `stored` under the setting's
+    /// key, or with no key at all when `stored` is nil.
+    private func form(stored: Any?) -> CurriculumConnectionForm {
+        var values: [String: Any] = ["course_code": "ICS3U"]
+        if let stored {
+            values["curriculum_connections"] = stored
+        }
+        return CourseConfiguration(values: values, lastSavedData: Data()).curriculumConnections
+    }
+
+    /// The page with its connection folded and its markers gone, as a page
+    /// Plantoir has written. A page with no markers is given them first: only
+    /// a shipped page is ever folded this way, and it always has them.
+    private func foldedAndWritten(_ page: String) -> String {
+        var marked: String = page
+        if !page.contains(FolderScaffold.curriculumBlockStart) {
+            marked = FolderScaffold.curriculumBlockStart + "\n" + page
+                + FolderScaffold.curriculumBlockEnd + "\n"
+        }
+        let folded: String = CurriculumConnectionForm.folded.applied(toShippedPage: marked)
+        return FolderScaffold.removingCurriculumMarkers(from: folded, keepingContent: true)
+    }
+
+    // MARK: - The setting
+
+    func testTheSettingIsReadAsTheContractSays() throws {
+        let setting: [String: Any] = try XCTUnwrap(try connectionForms()["setting"] as? [String: Any])
+        XCTAssertEqual(setting["key"] as? String, "curriculum_connections")
+
+        var knownValues: [String] = []
+        for known in CurriculumConnectionForm.allCases {
+            knownValues.append(known.rawValue)
+        }
+        let contractValues: [String] = try XCTUnwrap(setting["values"] as? [String])
+        XCTAssertEqual(knownValues, contractValues)
+        for value in contractValues {
+            XCTAssertEqual(form(stored: value).rawValue, value)
+        }
+
+        let absentMeans: String = try XCTUnwrap(setting["absentMeans"] as? String)
+        XCTAssertEqual(form(stored: nil).rawValue, absentMeans)
+        XCTAssertEqual(form(stored: "a word from a newer Plantoir").rawValue, absentMeans)
+        XCTAssertEqual(form(stored: true).rawValue, absentMeans)
+        XCTAssertEqual(form(stored: NSNull()).rawValue, absentMeans)
+    }
+
+    // MARK: - The two texts
+
+    /// Every page of `mapCases`, and the two texts themselves: the page
+    /// written listed in full is the contract's listed text, and the same
+    /// page folded is the contract's box, to the byte.
+    func testEveryMapCaseIsWrittenInBothForms() throws {
+        let forms: [String: Any] = try connectionForms()
+        var cases: [[String: Any]] = try XCTUnwrap(forms["mapCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 6, "mapCases has shrunk")
+        cases.append([
+            "name": "the two texts of the rule",
+            "listedInFull": try XCTUnwrap(forms["listedInFull"] as? String),
+            "foldedIntoABox": try XCTUnwrap(forms["foldedIntoABox"] as? String),
+        ])
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let listed: String = try XCTUnwrap(testCase["listedInFull"] as? String)
+            let folded: String = try XCTUnwrap(testCase["foldedIntoABox"] as? String)
+
+            XCTAssertEqual(CurriculumConnectionForm.listed.applied(toShippedPage: listed), listed, name)
+            XCTAssertEqual(
+                foldedAndWritten(listed),
+                FolderScaffold.removingCurriculumMarkers(from: folded, keepingContent: true),
+                name
+            )
+        }
+    }
+
+    // MARK: - A shipped page
+
+    /// Every `turnCases` row, which setup's `fold_curriculum_connections`
+    /// runs too, and folding twice gives the same page as folding once.
+    func testEveryTurnCase() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try connectionForms()["turnCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7, "turnCases has shrunk")
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let text: String = try XCTUnwrap(testCase["text"] as? String)
+            let expected: String = try XCTUnwrap(testCase["folded"] as? String)
+
+            let folded: String = CurriculumConnectionForm.folded.applied(toShippedPage: text)
+            XCTAssertEqual(folded, expected, name)
+            XCTAssertEqual(CurriculumConnectionForm.folded.applied(toShippedPage: folded), expected, name)
+            XCTAssertEqual(CurriculumConnectionForm.listed.applied(toShippedPage: text), text, name)
+        }
+    }
+
+    /// Every `installCases` row, which setup's `strip_curriculum_blocks` runs
+    /// too: an empty line takes a marker's place where the marker was all
+    /// that kept a box apart from the words beside it.
+    func testEveryInstallCase() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try connectionForms()["installCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 5, "installCases has shrunk")
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let text: String = try XCTUnwrap(testCase["text"] as? String)
+            XCTAssertEqual(
+                FolderScaffold.removingCurriculumMarkers(from: text, keepingContent: true),
+                testCase["withCurriculum"] as? String, name
+            )
+            XCTAssertEqual(
+                FolderScaffold.removingCurriculumMarkers(from: text, keepingContent: false),
+                testCase["withoutCurriculum"] as? String, name
+            )
+        }
+    }
+}

@@ -162,6 +162,8 @@ public class QuestionDialogScanTests
         Assert.Contains("DialogButtons.AskWithNoDefault(dialog);", dialog);
         Assert.DoesNotContain("Critical", dialog);   // nothing red
         Assert.DoesNotContain("DefaultButton", dialog);
+        // At Windows' larger text sizes a long label wraps, so the values keep their room.
+        Assert.Matches(@"TextWrapping = TextWrapping\.Wrap,\s*MaxWidth = WidestLabel,", dialog);
     }
 
     private static string Helper() => File.ReadAllText(Path.Combine(AppFolder, "Views", "DialogButtons.cs")).Replace("\r\n", "\n");

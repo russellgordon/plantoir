@@ -49,7 +49,9 @@ final class FolderScaffoldTests: XCTestCase {
     }
 
     /// A two-section course with a curriculum folder holding `curriculumPages`.
-    private func makeCourse(curriculumPages: [String]) throws -> Course {
+    /// `connections` is what its settings record as `curriculum_connections`;
+    /// nil records nothing, as a course from before #1070.
+    private func makeCourse(curriculumPages: [String], connections: String? = nil) throws -> Course {
         let root: URL = try XCTUnwrap(rootURL)
         let courseURL: URL = root.appendingPathComponent("courses").appendingPathComponent("ICS3U")
         let fileManager: FileManager = FileManager.default
@@ -63,7 +65,7 @@ final class FolderScaffoldTests: XCTestCase {
                 to: courseURL.appendingPathComponent("Curriculum").appendingPathComponent(page)
             )
         }
-        let configuration: [String: Any] = [
+        var configuration: [String: Any] = [
             "course_code": "ICS3U",
             "course_name": "Introduction to Computer Science",
             "section_numbers": [1, 2],
@@ -74,6 +76,9 @@ final class FolderScaffoldTests: XCTestCase {
             "curriculum_folders": ["Curriculum"],
             "include_curriculum_coverage": true,
         ]
+        if let connections {
+            configuration["curriculum_connections"] = connections
+        }
         let data: Data = try JSONSerialization.data(withJSONObject: configuration, options: [.prettyPrinted])
         try data.write(to: courseURL.appendingPathComponent("course_config.json"))
         let loaded: CourseConfiguration = try CourseConfiguration(
@@ -147,6 +152,42 @@ final class FolderScaffoldTests: XCTestCase {
             .appendingPathComponent("Readings").appendingPathComponent("_DUPLICATE ME.md")))
         XCTAssertFalse(template.contains("Curriculum connection"), template)
         XCTAssertFalse(template.contains("[[A1.1]]"), template)
+    }
+
+    // MARK: - The form of the course's Curriculum connections
+
+    /// #1070: the page to duplicate is in the form the course's settings
+    /// name, in a shared folder and in a per-section one, so every page made
+    /// from it matches the rest of the course.
+    func testThePageToDuplicateIsInTheCoursesForm() throws {
+        let heading: String = "\n## Curriculum connection\n"
+        let box: String = "\n> [!INFO]- Curriculum connection\n>\n"
+        let expectations: [(connections: String?, holds: String, lacks: String)] = [
+            (nil, heading, box),
+            ("listed", heading, box),
+            ("folded", box, heading),
+        ]
+        for expectation in expectations {
+            if let rootURL {
+                try? FileManager.default.removeItem(at: rootURL)
+            }
+            let course: Course = try makeCourse(
+                curriculumPages: ["A1.1.md"], connections: expectation.connections
+            )
+            let view: CourseSettingsView = CourseSettingsView(course: course)
+
+            _ = view.noticeAfterFolderChange("Labs", change: .added, scope: .shared)
+            _ = view.noticeAfterFolderChange("Exit Tickets", change: .added, scope: .perSection)
+
+            for folder in ["Labs", "section1/Exit Tickets", "section2/Exit Tickets"] {
+                let said: String = "\(folder), curriculum_connections: \(expectation.connections ?? "absent")"
+                let template: String = try XCTUnwrap(text(at: course.directoryURL
+                    .appendingPathComponent(folder).appendingPathComponent("_DUPLICATE ME.md")), said)
+                XCTAssertTrue(template.contains(expectation.holds), said + "\n" + template)
+                XCTAssertFalse(template.contains(expectation.lacks), said + "\n" + template)
+                XCTAssertTrue(template.contains("![[A1.1]]"), said)
+            }
+        }
     }
 
     // MARK: - A per-section folder

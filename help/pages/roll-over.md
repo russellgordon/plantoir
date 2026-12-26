@@ -31,6 +31,7 @@ keywords:
 - same address
 - old website
 - custom domain
+- disk full
 - last year's website
 description: Roll Over moves a section's classes onto its new class dates and settles which website address the new class uses.
 ---
@@ -174,13 +175,17 @@ When a new address needs a short word, the assistant asks you for it. Until it h
 - **The class dates {{sheet}} opens first.** The section has no dates on file. Give the dates, and Roll Over carries on.
 
 {{mac}}
-- **An alert says the section was not rolled over.** Nothing was changed, and the sheet stays open behind the alert. The alert names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The alert then ends:
+- **An alert says the section was not rolled over.** Nothing was changed, and the sheet stays open behind the alert. When the disk is full, it says:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.mac}}
+  For any other reason, the alert names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The alert then ends:
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to close the sheet and leave the section as it was.
 {{/mac}}
 
 {{windows}}
-- **The dialog says the section was not rolled over.** Nothing was changed. The dialog names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The dialog then ends:
+- **The dialog says the section was not rolled over.** Nothing was changed. When the disk is full, it says:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.windows}}
+  For any other reason, the dialog names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The dialog then ends:
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to leave the section as it was.
 {{/windows}}

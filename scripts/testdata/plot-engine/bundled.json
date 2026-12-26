@@ -1,0 +1,360 @@
+{
+ "note": "What is inside vega.min.js and vega-lite.min.js, for scripts/test_plot_engine.py. `packages`: every npm package whose code esbuild's metafile shows in a bundle of vega's own index.js, with delaunator and robust-predicates, which d3-delaunay's file already holds. Versions as npm resolves them on `read`: the file itself carries what was newest when it was published. `copied`: code those packages took from elsewhere, found by reading every comment in vega.js, in Vega-Lite's unminified index.js and in each bundled module that names a source or a licence. Read again, both lists, whenever the vega pin moves. Vega-Lite's file bundles no package: every one of the 181 files its source map names is its own src/, two of whose functions were adapted from elsewhere.",
+ "read": "2026-12-25",
+ "vega": "6.4.4",
+ "vegaLite": "6.5.0",
+ "packages": [
+  {
+   "name": "d3-array",
+   "version": "3.2.5",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-color",
+   "version": "3.1.1",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-delaunay",
+   "version": "6.0.6",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-dispatch",
+   "version": "3.0.2",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-dsv",
+   "version": "3.0.2",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-ease",
+   "version": "3.0.2",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "d3-force",
+   "version": "3.0.1",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-format",
+   "version": "3.1.3",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-geo",
+   "version": "3.1.2",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-geo-projection",
+   "version": "4.0.1",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-hierarchy",
+   "version": "3.1.3",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-interpolate",
+   "version": "3.0.2",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-path",
+   "version": "3.1.1",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-quadtree",
+   "version": "3.0.2",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-scale",
+   "version": "4.0.3",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-scale-chromatic",
+   "version": "3.1.1",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-shape",
+   "version": "3.2.1",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-time",
+   "version": "3.1.1",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-time-format",
+   "version": "4.1.1",
+   "licence": "ISC"
+  },
+  {
+   "name": "d3-timer",
+   "version": "3.0.2",
+   "licence": "ISC"
+  },
+  {
+   "name": "delaunator",
+   "version": "5.1.0",
+   "licence": "ISC"
+  },
+  {
+   "name": "internmap",
+   "version": "2.0.3",
+   "licence": "ISC"
+  },
+  {
+   "name": "robust-predicates",
+   "version": "3.0.3",
+   "licence": "Unlicense"
+  },
+  {
+   "name": "topojson-client",
+   "version": "3.1.0",
+   "licence": "ISC"
+  },
+  {
+   "name": "vega",
+   "version": "6.4.4",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-canvas",
+   "version": "2.0.0",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-crossfilter",
+   "version": "5.1.6",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-dataflow",
+   "version": "6.1.6",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-encode",
+   "version": "5.2.4",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-event-selector",
+   "version": "4.0.0",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-expression",
+   "version": "6.2.4",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-force",
+   "version": "5.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-format",
+   "version": "2.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-functions",
+   "version": "6.2.4",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-geo",
+   "version": "5.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-hierarchy",
+   "version": "5.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-label",
+   "version": "2.1.6",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-loader",
+   "version": "5.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-parser",
+   "version": "7.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-projection",
+   "version": "2.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-regression",
+   "version": "2.1.6",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-runtime",
+   "version": "7.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-scale",
+   "version": "8.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-scenegraph",
+   "version": "5.3.3",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-selections",
+   "version": "6.1.7",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-statistics",
+   "version": "2.0.1",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-time",
+   "version": "3.3.3",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-transforms",
+   "version": "5.2.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-util",
+   "version": "2.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-view",
+   "version": "6.2.3",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-view-transforms",
+   "version": "5.2.4",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-voronoi",
+   "version": "5.1.5",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "vega-wordcloud",
+   "version": "5.1.5",
+   "licence": "BSD-3-Clause"
+  }
+ ],
+ "copied": [
+  {
+   "name": "Esprima",
+   "inside": "vega-expression",
+   "licence": "BSD-2-Clause"
+  },
+  {
+   "name": "d3-cloud",
+   "inside": "vega-wordcloud",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "science.js",
+   "inside": "vega-statistics",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "d3-regression",
+   "inside": "vega-statistics",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "shapefile",
+   "inside": "vega-geo",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "d3-contour",
+   "inside": "vega-geo",
+   "licence": "ISC"
+  },
+  {
+   "name": "quickselect",
+   "inside": "d3-array",
+   "licence": "ISC"
+  },
+  {
+   "name": "time-grain-detector",
+   "inside": "vega-time",
+   "licence": "ISC"
+  },
+  {
+   "name": "regression-js",
+   "inside": "vega-statistics",
+   "licence": "MIT"
+  },
+  {
+   "name": "hashlru",
+   "inside": "vega-util",
+   "licence": "MIT"
+  },
+  {
+   "name": "fast-deep-equal",
+   "inside": "vega-lite",
+   "licence": "MIT"
+  },
+  {
+   "name": "fast-json-stable-stringify",
+   "inside": "vega-lite",
+   "licence": "MIT"
+  },
+  {
+   "name": "GeographicLib",
+   "inside": "d3-geo",
+   "licence": "MIT"
+  },
+  {
+   "name": "Apache Commons Math",
+   "inside": "vega-statistics",
+   "licence": "Apache-2.0"
+  },
+  {
+   "name": "ColorBrewer",
+   "inside": "d3-scale-chromatic",
+   "licence": "Apache-2.0"
+  },
+  {
+   "name": "DOMPurify",
+   "inside": "vega-loader",
+   "licence": "Apache-2.0"
+  },
+  {
+   "name": "Inkscape",
+   "inside": "vega-scenegraph",
+   "licence": "Not established"
+  }
+ ]
+}

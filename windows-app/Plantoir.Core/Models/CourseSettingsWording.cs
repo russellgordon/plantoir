@@ -28,9 +28,10 @@ public static class CourseSettingsWording
     // ScheduledDeployLatenessSettingTests.
 
     public const string MayRunLateTitle = "How late a scheduled deploy may still run";
+    /// <summary><c>settingCaptionOnWindows</c> (ruling 223.16): the Mac's caption is its own, because a Mac runs a missed deploy when it wakes.</summary>
     public const string MayRunLateCaption =
         "A scheduled deploy runs at the time you chose. If this " + MachineWord.Name + " was off or asleep then, " +
-        "the deploy runs when it next wakes, unless more time than this has passed. " +
+        "the deploy runs the next time the " + MachineWord.Name + " is on and you are signed in, unless more time than this has passed. " +
         "After that, Plantoir cancels the scheduled deploy.";
 
     /// <summary>What one of <see cref="CourseConfiguration.OfferedMayRunLateDays"/> is called: "1 week" for 7.</summary>

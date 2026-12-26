@@ -15,7 +15,11 @@ public sealed partial class WorkspacePickerView : UserControl
 {
     private MainWindow _window = null!;
 
-    public WorkspacePickerView() => InitializeComponent();
+    public WorkspacePickerView()
+    {
+        InitializeComponent();
+        StatusColour.PutItsMarkBefore(ProblemRow, ProblemText);
+    }
 
     public void Attach(MainWindow window) => _window = window;
 

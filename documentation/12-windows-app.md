@@ -1666,7 +1666,8 @@ The task is registered from XML (`TaskScheduling.TaskXml`) so that it carries
 four settings the command-line switches cannot set: it may start on battery
 (`DisallowStartIfOnBatteries` false), is not stopped by going onto battery
 (`StopIfGoingOnBatteries` false), starts as soon as possible after a missed
-start (`StartWhenAvailable` true), and — since #470 — QUEUES a start that
+start (`StartWhenAvailable` true, which holds after a switched-off PC only
+because the trigger has an `EndBoundary`, a year on: #1179), and — since #470 — QUEUES a start that
 comes while the earlier run still works (`MultipleInstancesPolicy` `Queue`;
 it was `IgnoreNew`, which refused that start and lost the deploy). The
 measurements and what was rejected are in 07 → "Set again while the run
@@ -1871,7 +1872,12 @@ destination (#668)", and the rules are `contracts/app-rules.json` →
 - **Schedule a deploy** (`SidebarPane.AskWhenToDeploy`) adds
   `netlifyScheduleNote` (`netlifyScheduleNote`) when the SAVED settings deploy
   to Netlify, primary or additional, absent key included
-  (`PublishingDestinations.ScheduleNote`).
+  (`PublishingDestinations.ScheduleNote`). What it says of the deploy is six
+  rows (`ScheduledDeploy.DialogRows`, ruling 222.11), in the one part that
+  scrolls (`scheduleDeployFacts`), under the day, the time, the reason and
+  this note. Its title names the section (`ScheduledDeploy.DialogTitle`, ruling
+  223.15), which no row does. Should the facts have given all they can, as with
+  Windows' largest text in the smallest window, the whole of it scrolls.
 - **The Deploy button's refusal** (`SectionDetailView.DeployAsync`, the one
   path the button and the in-app assistant share) keeps its title, "This
   section can't be deployed yet" (the mac's alert is "Cannot Deploy Yet"),
@@ -7520,6 +7526,51 @@ ten characters of `created` as written; `cannotTell` visibility is not offered;
 a front page that is a reparse point or read-only, or a course kept for
 reference, is not asked about.
 
+### A front page a change could not write is put right later (#1175, the mac's)
+
+The rule is `class-planning.json` → `sectionIndexPointer.whenItCannotFollow.afterDone`
+(rulings 227.5, 230.1 and 230.2); the mac's half is in
+[09](09-mac-app.md), "A front page a change could not write is put right later".
+A front page left refused is changed at the section's next preview or deploy,
+with nothing said, so that a teacher who cleared Read-only after pressing Done
+does not have to ask for the change again.
+
+- **The record.** `FrontPageLeftBehind` keeps the class the front page still
+  showed in `.publish_state/section<N>.front-page-left-behind.json`. It is
+  written by the sheets at Done, Escape or the window closing
+  (`SectionVerbDialog.LeaveTheFrontPage`, `StartOfYearDialog`), and by an
+  assistant's refusal as it is said (`AssistWorkspace.Remember`), because an
+  assistant has no Done. It never makes a course folder that has gone.
+- **The change.** `AssistWorkspace.ChangeTheFrontPageLeftBehind` writes only
+  while the front page still shows the class it was refused with; another class
+  there is the teacher's own choice, and the record goes. The class to show is
+  decided again by the rule. Refused again, it is tried the time after. Every
+  error is caught: nothing here may stop the preview or deploy that follows.
+- **Who calls it, before anything is built.** The section's page
+  (`AFrontPageLeftBehindIsChangedAsync`): at Preview, before the question about
+  today's class; at Deploy, after the question about later classes and any hide,
+  and before `BuildFreshness.WhyRebuild`; and at a preview somebody asked for by
+  another way (Rebuild Preview, Preview Again, an assistant inside Plantoir). An
+  outside assistant's `Deploy` and `RebuildPreview`, once they hold the section.
+  `ScheduledRun`, once it is sure to deploy. A preview Plantoir starts by itself
+  after a change does not look, nor does Make the Map.
+- **Undo.** It makes no step on the Edit menu's list. Undo of the change it was
+  refused after forgets the record
+  (`UndoSectionFrontPage.ForgetWhatWasLeftBehind`), and once the front page has
+  been put right, that Undo takes it back by the rule. Cancel at Deploy forgets
+  nothing, since nothing was remembered of that hide. An outside assistant's own
+  "undo that" keeps a separate list (`UndoHistory`): there the change joins the
+  newest entry, and only when that entry is about the same section.
+- **The trail** has "changed a front page left behind", with the two classes.
+
+Rejected: keeping it in the app's preferences, since an outside assistant is
+another process and a scheduled deploy has no window, and both must read it; and
+writing over whatever class is there, which would undo the teacher's own choice.
+
+Tests: `FrontPageLeftBehindTests` (the nine cases in
+`EveryCaseEndsAsTheContractSays`; the order in the windows, read from source, in
+`TheWindowsDoItInThisOrder`; `OnlyAPreviewSomebodyAskedForLooks`).
+
 ## Bundle 8: test hygiene, backups, the toast, accelerators, updates (2026-10-01)
 
 Windows-only pieces of the parity run, on `issue/bundle8-windows-ui`. Each
@@ -10522,7 +10573,35 @@ reason, as Ctrl+Alt was for #488's keys.
 
 ### Alt
 
-MEASURED (same probe): Alt alone, with no `AccessKey` anywhere in the app,
+**Since #1088 the menu bar has access keys, so what follows was measured
+before them and is OWED again** (`PreviewStartPageUiTests`,
+`MenuAccessKeyUiTests`). Read in WinUI's source on 2026-12-24
+(`KeyboardInputProcessor.cpp`, `InputInterceptor.h`, `ModeContainer.cpp`,
+`ScopeTree.h`), not measured:
+
+- Alt going DOWN still arrives as a `KeyDown`. The letters show when Alt is
+  let go with no other key pressed since, not while it is held, and that release is taken
+  before any `KeyUp` is raised. So the window also re-reads the keyboard on
+  `AccessKeyManager.IsDisplayModeEnabledChanged`, raised by that same release.
+- A pointer press does not count as another key, so WinUI would also show the
+  letters after an Alt+click on Preview. The window remembers a click made with
+  Alt held and ends the mode when the letters come on from it.
+- Letters are looked for in the page behind an open dialog too, and a title
+  that has one opens its menu whatever a handler says. So the seven titles have
+  no letter while a dialog is open (`TheLettersGiveWayToTheDialog`): taken as
+  the keyboard goes into it, given back when its popup closes.
+- Alt+C pressed together runs the title and leaves no letters live, unless the
+  title is an access key SCOPE; so each title is one, and each submenu, whose
+  items would otherwise be counted among those of the menu it is in.
+- A greyed or hidden item's letter is not pressed, and letters appear or go as
+  an item is greyed or freed while its menu is open.
+- Ctrl+Alt (AltGr) and Alt with an arrow key are left to the app.
+
+The letters are `MenuAccessKeys` (Core), worked out from the words: no letter
+is typed at an item, and one that an item could not keep while its words change
+is not used. A new item needs a line there; without it, the window cannot be built.
+
+MEASURED (same probe), before #1088: Alt alone, with no `AccessKey` anywhere in the app,
 arrives as `VirtualKey.Menu` KeyDown/KeyUp (unhandled), never raises
 `AccessKeyManager.IsDisplayModeEnabledChanged` (no KeyTips), sends no
 `WM_SYSCOMMAND`/`SC_KEYMENU` to any of the window's HWNDs, and swallows
@@ -11274,6 +11353,8 @@ phase that mirrors the Dockerfile's `/opt/vendor` into `runtime\vendor`:
 | `pagedjs\` | Paged.js 0.4.3's `paged.min.js` + `LICENSE.md` (#454) | the tarball's SHA-256, then the file's (`fileSha256`) and its 502,617 bytes |
 | `pagedjs\fonts\` | Latin Modern's six OTFs + `LICENSE-Latin-Modern.txt` (#499) | the `.deb`'s SHA-256, then each font against `latinModern.files` |
 | `function-plot\` | function-plot 1.25.4's `function-plot.js` + `LICENSE` | the tarball's SHA-256, then the file's and its 202,953 bytes |
+| `mermaid\` | Mermaid 11.4.0's `mermaid.min.js` + `LICENSE` (#566, 2026-12-25; a runtime without it stops the app's build until `fetch-runtime.ps1` is run again) | the tarball's SHA-256, then the file's and its 2,571,838 bytes |
+| `vega\` | Vega 6.4.4's `vega.min.js`, Vega-Lite 6.5.0's `vega-lite.min.js`, `LICENSE-vega`, `LICENSE-vega-lite` and `NOTICES-vega.txt` (#1093, 2026-12-25; run at build time only, never in a site; a runtime without them stops the app's build until `fetch-runtime.ps1` is run again) | each tarball's SHA-256, then each file's and its bytes (528,249 and 257,954), then one small plot drawn with the runtime's own node |
 | `pyodide\` | Pyodide 314.0.7's five runtime files + `README.txt` naming MPL-2.0 (#455, #568) | the tarball's SHA-256 and its 6,757,104 bytes, then each file against `pyodide.files` — "Runnable code (#455)" below |
 | `tikz-engine\` | node-tikzjax 1.0.5 from `support\figures\package-lock.json` (`npm ci --omit=dev`) | `npm ls node-tikzjax@1.0.5`, then the three `tex\*.gz` against `nodeTikzjax.files` |
 
@@ -13238,6 +13319,21 @@ need quoting (`'Tis the Season`). A teacher on Windows can never meet the
 colon case for a folder; a course NAME with a colon is the case that matters
 here, and it is a title, not a path.
 
+**A connection that is kept is in the course's own form (#1070).**
+`CourseConfiguration.CurriculumConnections` reads `curriculum_connections`
+(absent, or a value this app does not know, is listed in full). Course
+Settings' write asks it of the settings that same step writes
+(`CourseConfiguration.MakeOneChange`), and
+`CurriculumConnectionForms.AppliedToAShippedPage` folds each marked connection
+into a box before `RemovingCurriculumMarkers` takes the markers off, in setup's
+order. It is for text Plantoir ships, which has markers to say where a
+connection ends; a teacher's own page has none, so this is not the Course
+Settings rewrite. `RemovingCurriculumMarkers` puts an empty line where a marker
+was all that kept a box apart from the words beside it. Tests:
+`CurriculumConnectionFormTests` (`mapCases`, `turnCases`, `installCases`, the
+setting, and both kinds of folder through the real write) and
+`FolderScaffoldContractTests.EveryFolderAddedLaterInAFoldedCourseCase`.
+
 **Testing.** `FolderScaffoldContractTests` (all 7 `foldersAddedLater.cases`
 as bytes, the 15 `titleQuoting.cases`, the 6 `frontPages` cases twice each
 through the real `SectionAdder.AddSection`, every skeleton template against
@@ -13386,7 +13482,8 @@ and once in the search index. The build's `quartz.config.ts` says
 It printed **`OK: 2 of 2 diagrams drawn, 0 requests blocked by the policy,
 under the policy _headers carries`** (3.8 s).
 
-The site does not carry its own Mermaid. The only Mermaid address in the
+(Since #566, 2026-12-25, the site carries its own Mermaid; what follows is how
+it was.) The site did not carry its own Mermaid. The only Mermaid address in the
 built files is Quartz v4.5.0's
 `https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs`,
 and the policy's `script-src` now names `https://cdnjs.cloudflare.com`. That
@@ -16875,6 +16972,27 @@ what was read and what is still to be measured on a Windows machine.
 - **The greeting:** `SidebarPane.UnitPlansToMention` hands the plans, read at
   the click, to both Revise doors.
 
+### The bar over a plan is greyed while the folder's drive is away (#1068)
+
+While the working folder's drive is not connected, every command that needs the
+folder is greyed (ruling 225.5; `shared-rules.json` →
+`subjectMenus.whileTheFolderIsAway`), as `WorkingFolderDrive` last found it. The
+five controls over a plan are one group in that rule (`planningBar`, ruling
+228.1): the list of units, Back, Forward, Reload and Open in Browser go grey
+together and come back together, because a plan is read from that drive. All five
+are set in one place, `PlanningTabView.ShowWhatTheButtonsCanDo`. Back and Forward
+come back only where there is a page to go to.
+
+The plan being read stays, and the list goes on naming its unit. `LookAgain` reads
+nothing meanwhile: a folder that is not there would say that the course has no
+plans. A unit pressed in a list still open as the drive went changes nothing
+(`Choose`). A preview's Back, Forward, Reload and Open in Browser stay live, since
+a preview is not read from that drive. Rejected: greying Reload and Open in
+Browser alone, as first built, which left three controls that led to a page that
+could not be read.
+
+Tests: `WorkingFolderDriveTests.TheWholeBarOverAPlanFollowsTheDrive`.
+
 ## Sharing unit plans (#709): what Windows owes
 
 **Written since (#824, 2026-12-24):** all of it but the plans leg of
@@ -17047,7 +17165,8 @@ would stop every Windows build).
 
 Course Settings, at the end of Deploying, has the mac's
 `ScheduledDeployLatenessPicker`: a combo box of `theSetting.offered` in
-`wording.settingChoices`' words, its caption under it. It sets
+`wording.settingChoices`' words, its caption under it. The caption is Windows'
+own (`settingCaptionOnWindows`, ruling 223.16). It sets
 `CourseConfiguration.ScheduledDeployMayRunLateDays`, written at once by the
 page's autosave, so it is one Save Course Settings step for Edit > Undo.
 Nothing greys it, as on the mac. The New Course window does not have it: a
@@ -19657,6 +19776,34 @@ A whole unit or the pages ticked or named, published or hidden, Get Ready, Dupli
 - **Still the old sentence:** Links to Hidden Pages, Class Dates, the curriculum mentions, page dates, and Roll Over.
 
 Notes: `windows-app/notes/1068-b2c-only-partly-done-win.md`, `1068-left-part-way-windows.md`, `1068-another-programs-version-is-said-win.md`.
+
+### A rename that was stopped says why, with Try Again (#1031, the mac's)
+
+The rule and the words are `course-management.json` → `renameCourseThatStopped`
+(rulings 227.6 and 227.7). `CourseRenamer` throws `CourseRenameStopped`, which
+carries the cause as data: another change, a full disk, in use, or any other. It
+replaced one opening sentence followed by the system's own message, which told a
+teacher neither the cause nor the cure. What differs from the mac:
+
+- **In use, where the mac has locked.** Windows answers "access denied" both for
+  want of permission and for a folder with something open in it. So without
+  Windows' own "in use", the course's folder is looked in for an open file or an
+  open folder (`ReferenceReplacer.OpenFilesIn`, `AFolderIsOpenIn`); nothing found
+  is any other cause.
+- **Try Again starts from the start** (`SidebarPane.OpenRenameCourseDialog`) with
+  the code typed, so everything that can stand in a rename's way, Obsidian
+  included, is asked about again. Refused at the click, for a unit word still
+  being renamed, no code is typed yet: Try Again then opens the Rename dialog, or
+  says the same again.
+- **The message comes once Obsidian's vaults are open again**, so Try Again finds
+  Obsidian as the teacher had it.
+- The refusals that trying again would not help (a code that cannot be used, a
+  course that is previewing or deploying, an assistant's session, a folder of the
+  course being renamed) keep their own words and OK.
+
+Rejected: telling the cause from the error's words, which change with Windows'
+language. Tests: `CourseRenameStoppedTests`, `RefusedForAnotherChangeTests`; in a
+real window, `RenameCourseStoppedUiTests`.
 
 ### While a folder is renamed, the app refuses its course's other work at the click (#899, W8b pieces 19a1 and 19a2)
 

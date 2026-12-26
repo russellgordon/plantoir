@@ -29,7 +29,7 @@ public class HelpMenuWordsTests
         ["plantoirQuitPlantoir", "reviseWithSetUpAnAssistant", "sectionReviseWithSetUpAnAssistant"];
 
     /// <summary>What a title written as a name in the source says.</summary>
-    private static readonly Dictionary<string, string> NamedTitles = new()
+    internal static readonly Dictionary<string, string> NamedTitles = new()
     {
         ["UpdateWording.MenuItem"] = UpdateWording.MenuItem,
         ["CopyPageWording.Templates[\"menuItem\"]"] = CopyPageWording.Templates["menuItem"],

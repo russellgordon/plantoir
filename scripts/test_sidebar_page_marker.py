@@ -17,7 +17,7 @@ added there is checked here too. The browser check
 figure off the built site for the one scheme the example course uses.
 
 It also holds the stylesheet to its promise that the current page's colour
-and a link's hover colour are Quartz's, unchanged: no rule in it may style a
+and a link's hover colour are set elsewhere (#1195, test_scheme_colours.py): no rule in it may style a
 link, :hover or .active. A rule's SUBJECT is what it styles - the last
 compound of its selector - so `li:has(> a)` styles the li and is allowed,
 and `li > a` styles the link and is not. Comments are taken out first, since

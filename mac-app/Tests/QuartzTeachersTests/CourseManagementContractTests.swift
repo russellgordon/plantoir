@@ -285,11 +285,25 @@ final class CourseManagementContractTests: XCTestCase {
     /// bundle that carried a different template than the contract names
     /// would fail here as well as in `FolderScaffoldTests`.
     func testEveryFolderAddedLaterCase() throws {
+        try checkFoldersAddedLater(listedUnder: "cases", atLeast: 7, connections: .listed)
+    }
+
+    /// The same click in a course whose Curriculum connections are folded
+    /// into a box (#1070): `foldedCases`, the template in the course's form.
+    func testEveryFolderAddedLaterInAFoldedCourseCase() throws {
+        try checkFoldersAddedLater(listedUnder: "foldedCases", atLeast: 4, connections: .folded)
+    }
+
+    /// Runs one list of `foldersAddedLater` for a course whose Curriculum
+    /// connections take the form `connections`.
+    private func checkFoldersAddedLater(
+        listedUnder listName: String, atLeast fewest: Int, connections: CurriculumConnectionForm
+    ) throws {
         let section: [String: Any] = try CourseManagementContractTests.section("foldersAddedLater")
         let created: String = try XCTUnwrap(section["created"] as? String)
         let template: String = try XCTUnwrap(FolderScaffold.bundledTemplate(), "the bundle carries no template")
-        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 7, "foldersAddedLater has shrunk")
+        let cases: [[String: Any]] = try XCTUnwrap(section[listName] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, fewest, "foldersAddedLater.\(listName) has shrunk")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let folder: String = try XCTUnwrap(testCase["folder"] as? String)
@@ -304,6 +318,7 @@ final class CourseManagementContractTests: XCTestCase {
                 scope: scope,
                 sectionNumbers: sections,
                 curriculumPageNames: curriculumPages,
+                connections: connections,
                 created: created,
                 template: template
             )

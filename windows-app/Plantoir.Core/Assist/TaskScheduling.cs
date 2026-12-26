@@ -77,16 +77,24 @@ public static partial class TaskScheduling
     /// (two runs of one task at once, the second waiting ten minutes on the
     /// first's leases) and refusing the re-set with a sentence.
     /// documentation/07-deployment.md → "Set again while the run works (#409)".
+    ///
+    /// <para><c>EndBoundary</c> is what makes <c>StartWhenAvailable</c> hold
+    /// (#1179): Microsoft documents that a task set to run once is NOT started
+    /// after the PC was switched off across its moment unless its trigger has
+    /// an end. The end is <see cref="EndOfTheTrigger"/>. The schema fixes the
+    /// order: start, end, enabled.</para>
     /// </remarks>
     internal static string TaskXml(string runner, string taskName, DateTime when, string token = "")
     {
         static string X(string v) => System.Security.SecurityElement.Escape(v);
         string user = $"{Environment.UserDomainName}\\{Environment.UserName}";
-        string start = when.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        static string Moment(DateTime moment) => moment.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        string start = Moment(when);
+        string end = Moment(EndOfTheTrigger(when));
         return $"""
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-              <Triggers><TimeTrigger><StartBoundary>{start}</StartBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
+              <Triggers><TimeTrigger><StartBoundary>{start}</StartBoundary><EndBoundary>{end}</EndBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
               <Principals><Principal id="Author"><UserId>{X(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
               <Settings>
                 <MultipleInstancesPolicy>Queue</MultipleInstancesPolicy>
@@ -100,6 +108,15 @@ public static partial class TaskScheduling
             </Task>
             """;
     }
+
+    /// <summary>
+    /// When the task's trigger ends: a year after the deploy's moment. It is
+    /// NOT the course's lateness window, nor near the longest one offered. A
+    /// deploy that is too late must still START, because the run is what
+    /// cancels it and tells the teacher; Windows never starts a trigger that
+    /// has ended. The course's window can also change after the task is set.
+    /// </summary>
+    internal static DateTime EndOfTheTrigger(DateTime when) => when.AddYears(1);
 
     /// <summary>What the task passes Plantoir to say "run this scheduled deploy now".</summary>
     public const string RunArgument = "--run-scheduled-deploy";

@@ -2590,13 +2590,15 @@ def _check_quizzes(content_root: Path, output_dir: Path) -> tuple:
     return checked["problems"], checked.get("places") or {}
 
 
-def _prepare_figures(content_root: Path, output_dir: Path, course_dir: Path, full_rebuild: bool) -> dict:
+def _prepare_figures(content_root: Path, output_dir: Path, course_dir: Path, full_rebuild: bool,
+                     section_dir: Path, excluded_items: dict) -> dict:
     """
     Diagrams and graphs (#485 E1; scripts/figures.py): every ```tikz drawn and
-    every ```functionplot checked on the pages students can see, by the gate's
-    own visibility rule, with the cache kept beside the course's built sites
-    (outside the teacher's folder, and kept when the website builder is
-    remade). Never stops a build: if this cannot run, the fences stay plain
+    every ```functionplot checked on the pages students can see, and every
+    ```plot (#1093) worked out and drawn, by the gate's own visibility rule,
+    with the cache kept beside the course's built sites (outside the
+    teacher's folder, and kept when the website builder is remade). A plot's
+    CSV file may be in a folder left off the website (`excluded_items`). Never stops a build: if this cannot run, the fences stay plain
     code on the site and the build says so in one line.
     """
     try:
@@ -2605,7 +2607,10 @@ def _prepare_figures(content_root: Path, output_dir: Path, course_dir: Path, ful
             lambda page: _place_in_the_course(page, content_root),
             _vault_source_of, skip=_is_media_name)
         cache_root = toolchain_paths.merged_output_root(course_dir) / figures.CACHE_FOLDER
-        return figures.prepare(pages, output_dir, cache_root, full_rebuild=full_rebuild)
+        return figures.prepare(pages, output_dir, cache_root, full_rebuild=full_rebuild,
+                               content_root=content_root,
+                               off_the_website=[(section_dir, excluded_items.get("per_section") or []),
+                                                (course_dir, excluded_items.get("shared") or [])])
     except Exception as error:
         print(f"⚠️ Could not prepare the diagrams and graphs: {error}")
         shutil.rmtree(output_dir / "quartz" / figures.WORKSPACE, ignore_errors=True)
@@ -2738,6 +2743,29 @@ def _count_runner_pages(content_root: Path) -> dict:
         for engine in page_features.runner_engines_on_page(post.get("codeRunner"), page["text"]):
             counts[engine] = counts.get(engine, 0) + 1
     return counts
+
+
+def _count_mermaid_pages(content_root: Path) -> dict:
+    """
+    How many pages students can see hold a Mermaid diagram (#566;
+    page_features.has_a_mermaid_diagram), as the gate's counts: the same pages
+    figures.py reads, by the build's own visibility rule. If the pages cannot
+    be looked through at all the site carries the engine, because a missing
+    one shows every diagram as its text.
+    """
+    try:
+        pages = figures.pages_students_see(
+            content_root, _is_draft,
+            lambda page: _place_in_the_course(page, content_root),
+            lambda page: None, skip=_is_media_name, must_contain="")
+    except Exception as error:
+        print(f"⚠️ Could not look for diagrams: {error}")
+        return {MERMAID_ENGINE: 1}
+    count = 0
+    for page in pages:
+        if page_features.has_a_mermaid_diagram(page["text"]):
+            count += 1
+    return {MERMAID_ENGINE: count}
 
 
 def _prepare_runnable_swift(content_root: Path, output_dir: Path, course_dir: Path) -> dict:
@@ -6874,6 +6902,96 @@ def patch_font_variable_stacks(theme_ts_path: Path):
     print("✅ Patched theme.ts so font stacks quote one family at a time")
 
 
+# ---- Mermaid served by the site itself (#566) --------------------------------
+#
+# Quartz v4.5.0's mermaid.inline.ts imports Mermaid 11.4.0 from
+# cdnjs.cloudflare.com on every page with a diagram, so a class site's diagrams
+# depended on another website. The same version now sits beside the other
+# engines (/opt/vendor/mermaid, one file and its licence) and rides their gate:
+# page_features.install_gated_assets copies it into quartz/static/mermaid only
+# while a page students can see has a diagram. ONE classic script rather than
+# the package's 64 modules: a module sent as anything but JavaScript is refused,
+# and a school's own web server may not know the .mjs ending.
+# documentation/06 -> "C2".
+MERMAID_LOCAL_MARKER = "PLANTOIR-MERMAID-LOCAL"
+MERMAID_ENGINE = "mermaid"
+
+# Quartz v4.5.0's own lines, exactly; anything else is said and left alone.
+_MERMAID_CDN_STATE = "let mermaidImport = undefined\n"
+_MERMAID_CDN_IMPORT = """  mermaidImport ||= await import(
+    // @ts-ignore
+    "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"
+  )
+  const mermaid = mermaidImport.default
+"""
+_MERMAID_ESCAPE_IMPORT = 'import { registerEscapeHandler, removeAllChildren } from "./util"\n'
+
+_MERMAID_LOCAL_IMPORTS = _MERMAID_ESCAPE_IMPORT + (
+    'import { getFullSlug, joinSegments, pathToRoot } from "../../util/path"\n')
+_MERMAID_LOCAL_STATE = """// PLANTOIR-MERMAID-LOCAL (#566): the site's own copy of the engine
+// (page_features.GATED_ASSETS), found from the page's own place in the site so
+// a site served under a folder finds it. Loaded once and kept across the
+// site's page changes; a load that failed is tried again on the next page.
+let mermaidLoading: Promise<any> | null = null
+function loadMermaid(): Promise<any> {
+  if (mermaidLoading !== null) return mermaidLoading
+  mermaidLoading = new Promise((resolve, reject) => {
+    const script = document.createElement("script")
+    script.src = joinSegments(pathToRoot(getFullSlug(window)), "static/mermaid/mermaid.min.js")
+    script.setAttribute("spa-preserve", "")
+    script.addEventListener("load", () => resolve((window as any).mermaid), { once: true })
+    script.addEventListener(
+      "error",
+      () => {
+        script.remove()
+        mermaidLoading = null
+        reject(new Error("The site's own copy of Mermaid did not load: " + script.src))
+      },
+      { once: true },
+    )
+    document.head.appendChild(script)
+  })
+  return mermaidLoading
+}
+"""
+_MERMAID_LOCAL_IMPORT = "  const mermaid = await loadMermaid()\n"
+
+
+def patch_mermaid_local(mermaid_ts_path, printer=print) -> bool:
+    """
+    Load Mermaid from the site's own copy instead of cdnjs.cloudflare.com
+    (#566). Idempotent (its own marker), and independent of the three patches
+    below, which edit other lines of the file. Answers whether the file
+    changed; a file of another shape is said once and left alone.
+    """
+    path = Path(mermaid_ts_path)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        printer(f"⚠️ Could not serve Mermaid from the site: mermaid.inline.ts could not be read ({error})")
+        return False
+    if MERMAID_LOCAL_MARKER in text:
+        return False
+    replacements = [
+        (_MERMAID_ESCAPE_IMPORT, _MERMAID_LOCAL_IMPORTS),
+        (_MERMAID_CDN_STATE, _MERMAID_LOCAL_STATE),
+        (_MERMAID_CDN_IMPORT, _MERMAID_LOCAL_IMPORT),
+    ]
+    for old, _ in replacements:
+        if text.count(old) != 1:
+            printer("⚠️ Could not serve Mermaid from the site: mermaid.inline.ts has changed shape; left unchanged.")
+            return False
+    for old, new in replacements:
+        text = text.replace(old, new, 1)
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as error:
+        printer(f"⚠️ Could not serve Mermaid from the site: {error}")
+        return False
+    printer("✅ Patched mermaid.inline.ts to load Mermaid from the site itself")
+    return True
+
+
 def patch_mermaid_font_wait(mermaid_ts_path: Path):
     """
     Make mermaid wait for the code font before it measures anything.
@@ -7258,6 +7376,119 @@ def append_coverage_styles(base_scss_path: Path):
 
 
 COVERAGE_STYLES_MARKER = "/* === curriculum coverage map === */"
+
+
+WORD_COLOURS_START = "/* === the colours of words (#1195) === */"
+WORD_COLOURS_END = "/* === end of the colours of words === */"
+
+# The band is as wide as the list, as the drawing the owner chose is; the name
+# stays where it was, level with its neighbours, because the band's own room at
+# the left is taken back by the margin. Not at the top level of the list, where
+# the list's edge would cut the band off. `!important` answers `a:hover`'s.
+WORD_COLOUR_RULES = """/* The link pointed at, by the mouse or by the keyboard. */
+a:hover,
+a:focus-visible {
+  color: var(--pl-pointed-at) !important;
+}
+/* These are drawn faded at rest; faded, the colour would not read. */
+.explorer .explorer-content ul li > a:hover,
+.explorer .explorer-content ul li > a:focus-visible,
+.toc .toc-content ul > li > a:hover,
+.toc .toc-content ul > li > a:focus-visible {
+  opacity: 1;
+}
+/* The date line under a page's title. The other small grey words are in
+   support/quartz/components/styles; lines keep --gray. */
+.content-meta {
+  color: var(--pl-grey-words);
+}
+/* Words Quartz fades by opacity, which no colour can make up for: the date in
+   a list of pages, a heading of the page's contents that is not in view, and
+   the footer. A real colour, at full strength. */
+li.section-li > .section > .meta,
+.toc .toc-content ul > li > a:not(.in-view),
+footer {
+  opacity: 1;
+  color: var(--pl-grey-words);
+}
+/* The heading in view, told from the others by its strength alone. */
+.toc .toc-content ul > li > a.in-view {
+  opacity: 1;
+}
+footer p,
+footer ul,
+footer ol,
+footer li {
+  color: var(--pl-grey-words);
+}
+footer a {
+  color: var(--pl-footer-link);
+}
+/* A picture there is as it was. */
+footer img {
+  opacity: 0.7;
+}
+/* Tags, on their tinted pill. */
+a.internal.tag-link {
+  color: var(--pl-tag);
+}
+a.internal.tag-link:hover,
+a.internal.tag-link:focus-visible {
+  color: var(--pl-tag-pointed-at) !important;
+}
+.search .result-card .match-tag {
+  color: var(--pl-tag-matched) !important;
+}
+.search .result-card .tags p:not(.match-tag) {
+  color: var(--pl-tag-in-results) !important;
+}
+/* The page you are on, in the list at the side. */
+.explorer .explorer-content ul li > a.active,
+.explorer .explorer-content ul li > a.active:hover,
+.explorer .explorer-content ul li > a.active:focus-visible {
+  color: var(--pl-current-page) !important;
+}
+.explorer .explorer-content ul li > a.active {
+  display: block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background-color: var(--pl-current-page-band);
+}
+.explorer .explorer-content .folder-outer > ul > li > a.active {
+  margin-left: -6px;
+}
+"""
+
+
+def word_colour_stylesheet(colours: dict) -> str:
+    """The rules above and the colours they wear, for one scheme's
+    {lightMode, darkMode} (#1195, rulings 239.2 and 239.3; scheme_colours.word_colours)."""
+    lines = [WORD_COLOURS_START]
+    for selector, look in ((":root", "lightMode"), (':root[saved-theme="dark"]', "darkMode")):
+        lines.append(selector + " {")
+        for name, value in scheme_colours.word_colours(colours.get(look) or {}).items():
+            if isinstance(value, str) and re.fullmatch(r"[#(),.%\w\s-]+", value):
+                lines.append(f"  --pl-{name}: {value};")
+        lines.append("}")
+    return "\n".join(lines) + "\n" + WORD_COLOUR_RULES + WORD_COLOURS_END + "\n"
+
+
+def append_word_colour_styles(base_scss_path: Path, colours: dict):
+    """Writes `word_colour_stylesheet` into the site's base.scss, in place of
+    the one an earlier build wrote, so a scheme changed since is followed.
+    Called before `append_coverage_styles`, whose block stays last."""
+    if not base_scss_path.exists():
+        return
+    text = base_scss_path.read_text(encoding="utf-8")
+    if WORD_COLOURS_START in text and WORD_COLOURS_END in text:
+        before, rest = text.split(WORD_COLOURS_START, 1)
+        after = rest.split(WORD_COLOURS_END, 1)[1]
+        text = before.rstrip() + "\n" + after
+    if COVERAGE_STYLES_MARKER in text:
+        text = text[:text.index(COVERAGE_STYLES_MARKER)]
+    text = text.rstrip() + "\n\n" + word_colour_stylesheet(colours)
+    base_scss_path.write_text(text, encoding="utf-8")
+    print("✅ Wrote the colours of words into base.scss")
 
 
 def coverage_stylesheet() -> str:
@@ -12263,10 +12494,12 @@ def build_section_site(
     head_tsx = output_dir / "quartz" / "components" / "Head.tsx"
     patch_google_font_href(theme_ts, head_tsx)
     patch_font_variable_stacks(theme_ts)
+    append_word_colour_styles(base_scss, coverage_tab_scheme_colours(config, section_number))
     append_coverage_styles(output_dir / "quartz" / "styles" / "base.scss")
     latex_ts = output_dir / "quartz" / "plugins" / "transformers" / "latex.ts"
     patch_katex_mhchem(latex_ts)
     patch_katex_local(latex_ts)
+    patch_mermaid_local(mermaid_ts)
     patch_mermaid_font_wait(mermaid_ts)
     patch_mermaid_pie_title_fit(mermaid_ts)
     patch_mermaid_pie_colours(mermaid_ts)
@@ -12448,7 +12681,8 @@ def build_section_site(
     # Diagrams and graphs (#485 E1), ALWAYS: drawn and checked here, before
     # the checks, so a figure that cannot be drawn is said where every folder
     # problem is said.
-    figures_here = _prepare_figures(content_root, output_dir, course_dir, full_rebuild)
+    figures_here = _prepare_figures(content_root, output_dir, course_dir, full_rebuild,
+                                    section_dir, config.get("excluded_items") or {})
     # GeoGebra sketches (#578), ALWAYS, for the same reason.
     geogebra_here = _prepare_geogebra(content_root, output_dir, course_dir, full_rebuild)
     # PhET simulations (#674), ALWAYS. The one pass here that can STOP a
@@ -12736,6 +12970,8 @@ def build_section_site(
     gated_counts.update(figures_here["counts"])
     gated_counts.update(geogebra_here["counts"])
     gated_counts.update(runner_pages_here)
+    # Mermaid (#566): only a site with a diagram students can see carries it.
+    gated_counts.update(_count_mermaid_pages(content_root))
     gated_outcome = page_features.install_gated_assets(output_dir, gated_counts)
     carried_runner_engines = set()
     for engine in runner_pages_here:

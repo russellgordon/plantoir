@@ -8,7 +8,7 @@
 // On a deployed site (--base) the rule is the one the owner set on
 // 2026-11-13, "no request leaves the site's own host", so each of them is an
 // EXPECTED FAILURE: printed, counted, never a pass and never a failure. #566
-// moves the fonts and Mermaid onto the site; then a listed host that no page
+// moves the fonts onto the site as it moved Mermaid; then a listed host that no page
 // asks for any more is a FAILURE that says to take it off the list, so the
 // list shrinks with the fix and the gate tightens on its own.
 //
@@ -43,7 +43,7 @@ export function stoppedFailing(listed, seen) {
 // Each listed host is pinned to the pages that may ask it and the paths it
 // may be asked for (rendered_rows.json -> thirdPartyHostsToday.pinned; 597b
 // review finding 2): a listed host asked from another page, or for another
-// path (cdnjs for a second library, say), is a stranger, on this Mac and on
+// path, is a stranger, on this Mac and on
 // a deployed site alike. `asks` is every { host, path } one page asked.
 export function outsidePins(asks, pins, pageName) {
   const outside = []

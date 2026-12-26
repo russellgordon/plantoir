@@ -128,7 +128,7 @@ public static class PlanTableLayout
     /// <summary>
     /// The height left for the ONE part of a dialog that scrolls, when the
     /// rest of it (<paramref name="taken"/>, spacing included) must stay on
-    /// screen: Schedule a deploy's words, and the class dates' form.
+    /// screen: Schedule a deploy's facts, and the class dates' form.
     /// </summary>
     public static double LeftToScroll(double windowHeight, double taken) =>
         Math.Max(FewestToScroll, MostTall(Math.Min(windowHeight, DialogMaxHeight)) - taken);

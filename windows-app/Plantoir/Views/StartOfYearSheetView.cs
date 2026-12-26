@@ -51,11 +51,10 @@ internal static class StartOfYearSheetView
         // ---- Above the table: the warnings first, then the intro.
         var above = new StackPanel { Spacing = 8 };
         var warnings = new StackPanel { Spacing = 8 };
-        Brush? caution = Application.Current.Resources.TryGetValue("SystemFillColorCautionBrush", out var c) ? c as Brush : null;
         for (int i = 0; i < sheet.Warnings.Count; i++)
         {
             var warning = Words(sheet.Warnings[i], $"startOfYearWarning{i}");
-            if (caution is not null) warning.Foreground = caution;
+            StatusColour.Say(warning, sheet.Warnings[i], StatusKind.Warning);
             warnings.Children.Add(warning);
         }
         if (sheet.Warnings.Count > 0) above.Children.Add(warnings);

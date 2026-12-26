@@ -209,7 +209,9 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     public bool MarkIsARing => SectionRowMarks.IsWork(Mark);
     public Visibility MarkRingVisibility => MarkIsARing ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MarkGlassesVisibility => Mark == SectionRowMark.PreviewOpen ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public bool MarkIsAWarning => MarkGlyph == Glyphs.Warning;
+    public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 && !MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MarkWarningVisibility => MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The marks that are glyphs of the icon font; the ring and the glasses are drawn beside it.</summary>
     public string MarkGlyph => Mark switch
@@ -258,6 +260,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         Raise(nameof(MarkIsARing));
         Raise(nameof(MarkRingVisibility));
         Raise(nameof(MarkGlyphVisibility));
+        Raise(nameof(MarkWarningVisibility));
         Raise(nameof(MarkGlassesVisibility));
         Raise(nameof(MarkWords));
         Raise(nameof(MarkTooltip));
@@ -1574,6 +1577,9 @@ public sealed partial class SidebarPane : UserControl
     /// </summary>
     public void OpenScheduleSheetForCapture(Course course, int section) => AskWhenToDeploy(course, section, null);
 
+    /// <summary>A warning's triangle is drawn on a row: the one orange (<see cref="StatusColour.WearOnARow"/>).</summary>
+    private void WarningTriangle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((FontIcon)sender);
+
     /// <summary>
     /// Ask when to deploy, and set it — both for a brand-new schedule and
     /// for changing an existing one, since <see cref="TaskScheduling.Schedule"/>
@@ -1627,29 +1633,15 @@ public sealed partial class SidebarPane : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
-                "SystemFillColorCautionBrush"],
         };
         // The mac's order: the day and the time first, then why it cannot be
-        // scheduled, then what it costs, then the words, which scroll. A
-        // ContentDialog cuts off what does not fit, so only the words may give way.
-        var words = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 12, 0) };
-        words.Children.Add(new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            // Names EVERY destination (#400); nothing about unpublished classes.
-            Text = ScheduledDeploy.DialogOpening(course, number),
-        });
-        // #547: its own line, never glued into DialogOpening — that is "the
-        // first sentence" #400 and SharedRuleContractTests read.
-        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.OnBatterySleepsSooner });
-        // What the mac's sheet says too: what becomes of it on a PC asleep then, and what goes out.
-        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays, course.Configuration.ClassNoun) });
-        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });
-        // Tab reaches the words, so the arrow keys can scroll them.
-        var wordsScroller = new ScrollViewer { Content = words, IsTabStop = true };
-        AutomationProperties.SetAutomationId(wordsScroller, "scheduleDeployWords");
-        AutomationProperties.SetName(wordsScroller, ScheduledDeploy.DialogOpening(course, number));
+        // scheduled, then what it costs, then the facts, which scroll. A
+        // ContentDialog cuts off what does not fit, so only the facts may give way.
+        Border facts = FactsQuestionDialog.TheFacts(ScheduledDeploy.DialogRows(course.Configuration), "scheduleDeploy");
+        facts.Margin = new Thickness(0, 0, 12, 0);   // clear of the scroll bar
+        // Tab reaches the facts, so the arrow keys can scroll them.
+        var factsScroller = new ScrollViewer { Content = facts, IsTabStop = true };
+        AutomationProperties.SetAutomationId(factsScroller, "scheduleDeployFacts");
 
         AutomationProperties.SetAutomationId(time, "scheduleDeployTime");
         AutomationProperties.SetAutomationId(warning, "scheduleDeployWarning");
@@ -1669,17 +1661,21 @@ public sealed partial class SidebarPane : UserControl
             AutomationProperties.SetAutomationId(note, "netlifyScheduleNote");
             body.Children.Add(note);
         }
-        body.Children.Add(wordsScroller);
+        body.Children.Add(factsScroller);
 
         var dialog = new ContentDialog
         {
-            Title = "Schedule a deploy",
-            Content = body,
+            Title = ScheduledDeploy.DialogTitle(course.Code, number),
+            // Scrolls whole only when the facts have given all they can, as with
+            // Windows' largest text in the smallest window: nothing is out of reach.
+            Content = new ScrollViewer { Content = body },
             PrimaryButtonText = "Schedule",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
-        DialogScroller.KeepTheRestOnScreen(dialog, body, wordsScroller);
+        // Named as the dialog is: each row is read out itself, label and value.
+        AutomationProperties.SetName(factsScroller, (string)dialog.Title);
+        DialogScroller.KeepTheRestOnScreen(dialog, body, factsScroller);
 
         // Checked as they choose, not after they commit — and the SAME check
         // the assistant makes, so neither door is the lenient one.
@@ -1696,8 +1692,8 @@ public sealed partial class SidebarPane : UserControl
                                TaskScheduling.MomentItWouldReplace(here, course.Code, number, at, DateTime.Now) is { } was
                 ? AssistWording.ScheduleReplaces(was.ToString("dddd d MMMM, h:mm tt"))
                 : null;
-            warning.Text = problem ?? replaces ?? "";
-            warning.Visibility = problem is null && replaces is null ? Visibility.Collapsed : Visibility.Visible;
+            // Why it cannot be scheduled stops the teacher; what it replaces does not.
+            StatusColour.SayOrHide(warning, problem ?? replaces, problem is null ? StatusKind.Warning : StatusKind.Blocking);
             DialogButtons.EnablePrimary(dialog, problem is null);
 
         }

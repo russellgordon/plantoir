@@ -72,6 +72,7 @@ public sealed partial class CourseSettingsView : UserControl
     public CourseSettingsView(MainWindow window, Course course, int? section = null)
     {
         InitializeComponent();
+        StatusColour.PutItsMarkBefore(NotWrittenRow, NotWrittenText);
         _window = window;
         _course = course;
         if (section is { } chosen) _chosenSection.Choose(chosen);
@@ -899,13 +900,17 @@ public sealed partial class CourseSettingsView : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
         };
+        StatusColour.Wear(problem, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(problem, "renameUnitWordFailure");
 
         var body = new StackPanel { Spacing = 10 };
         if (interruptedTarget is not null)
-            body.Children.Add(new TextBlock { Text = UnitWordRenameWording.InterruptedRename(oldWord, interruptedTarget), TextWrapping = TextWrapping.Wrap });
+        {
+            var interrupted = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            StatusColour.Say(interrupted, UnitWordRenameWording.InterruptedRename(oldWord, interruptedTarget), StatusKind.Warning);
+            body.Children.Add(interrupted);
+        }
         body.Children.Add(entry);
         body.Children.Add(planRows);
         body.Children.Add(problem);
@@ -1113,18 +1118,16 @@ public sealed partial class CourseSettingsView : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
         };
+        StatusColour.Wear(problem, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(problem, "renameFailure");
 
         var body = new StackPanel { Spacing = 10 };
         if (interruptedTarget is not null)
         {
-            body.Children.Add(new TextBlock
-            {
-                Text = SpecialNames.RenameInterrupted.Replace("{old}", oldName).Replace("{new}", interruptedTarget),
-                TextWrapping = TextWrapping.Wrap,
-            });
+            var interrupted = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            StatusColour.Say(interrupted, SpecialNames.RenameInterrupted.Replace("{old}", oldName).Replace("{new}", interruptedTarget), StatusKind.Warning);
+            body.Children.Add(interrupted);
         }
         body.Children.Add(entry);
         body.Children.Add(explanation);
@@ -1695,13 +1698,11 @@ public sealed partial class CourseSettingsView : UserControl
         var howITeachRow = FormBuilders.LabeledRow(HowITeachSettingsRow.RowLabel, new StackPanel());
         var howITeachButton = new Button { Content = HowITeachSettingsRow.ButtonFor(_course.DirectoryPath) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(howITeachButton, "howITeachButton");
-        var howITeachProblem = FormBuilders.WarningCaption("");
-        howITeachProblem.Visibility = Visibility.Collapsed;
+        var howITeachProblem = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         howITeachButton.Click += (_, _) => _window.WhenTheFolderIsThere(() =>
         {
             var (outcome, page, problem) = HowITeachSettingsRow.Press(_course.DirectoryPath, _course.Code);
-            howITeachProblem.Text = problem ?? "";
-            howITeachProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+            StatusColour.SayOrHide(howITeachProblem, problem, StatusKind.Blocking);
             howITeachButton.Content = HowITeachSettingsRow.ButtonFor(_course.DirectoryPath);
             // Through the window's route and its closing question (#1003): a
             // course Obsidian has never seen is added only once the teacher
@@ -1714,7 +1715,7 @@ public sealed partial class CourseSettingsView : UserControl
         howITeachRow.Children.RemoveAt(1);
         howITeachRow.Children.Add(howITeachButton);
         howITeachRow.Children.Add(FormBuilders.ExampleCaption(HowITeachSettingsRow.Caption));
-        howITeachRow.Children.Add(howITeachProblem);
+        howITeachRow.Children.Add(StatusColour.WithItsMark(howITeachProblem));
         Form.Children.Add(howITeachRow);
 
         // -------- Curriculum folders (#345, specialNames.curriculumFoldersOffer) --------
@@ -2125,12 +2126,11 @@ public sealed partial class CourseSettingsView : UserControl
             NameInItsBox(), _course.Code, Config.ShowsGradeInTitle(section));
         if (warning is not null)
         {
-            slot.Text = warning;
-            slot.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            StatusColour.Say(slot, warning, StatusKind.Warning);
         }
         else
         {
-            slot.Text = "e.g. \"Grade 12\" before the course name — applied the next time this section builds";
+            StatusColour.Say(slot, "e.g. \"Grade 12\" before the course name — applied the next time this section builds", null);
             slot.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
         }
     }

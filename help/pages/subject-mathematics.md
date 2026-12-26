@@ -74,7 +74,7 @@ alt: The page Similar Triangles Practice printed as a handout, with its question
 - **Diagrams drawn from text, tables and coloured boxes.** Each of the six has a page named What This Site Can Do, in its Style folder, which shows them with examples from Mathematics. See [Diagrams drawn from text](page:diagrams-from-text) and [Tables, boxes and footnotes](page:tables-boxes-footnotes).
 
 {{assistant}}
-- **Curriculum expectations and a map of them.** Each of the six has a Curriculum folder with a page for every expectation. Its lesson pages show the expectations they address, under the heading Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
+- **Curriculum expectations and a map of them.** Each of the six has a Curriculum folder with a page for every expectation. Its lesson pages show the expectations they address, in a part named Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
 {{/assistant}}
 
 ## Folders made for the subject

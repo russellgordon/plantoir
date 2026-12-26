@@ -73,14 +73,13 @@ public static class FormBuilders
         Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
     };
 
-    /// <summary>Orange: worth a second look, but the control still does what it says.</summary>
-    public static TextBlock WarningCaption(string text) => new()
+    /// <summary>Orange, after its triangle: worth a second look, but the control still does what it says.</summary>
+    public static TextBlock WarningCaption(string text)
     {
-        Text = text,
-        FontSize = 12,
-        TextWrapping = TextWrapping.Wrap,
-        Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
-    };
+        var caption = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        StatusColour.Say(caption, text, StatusKind.Warning);
+        return caption;
+    }
 
     /// <summary>Rendered previews sit in a recessed rounded box — illustrations, not settings.</summary>
     public static Border SampleBox(UIElement content) => new()

@@ -142,7 +142,7 @@ a.plantoir-print-pdf:hover,
   margin: 0 0 0.2rem;
   padding: 0 0.6rem 0.3rem;
   max-width: 16rem;
-  color: var(--gray);
+  color: var(--pl-grey-words);
   font-size: 0.8rem;
   line-height: 1.3;
 }
@@ -152,7 +152,7 @@ a.plantoir-print-pdf:hover,
 }
 
 .plantoir-print-status:not(:empty) {
-  color: var(--gray);
+  color: var(--pl-grey-words);
   font-size: 0.85rem;
 }
 

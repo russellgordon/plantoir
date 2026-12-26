@@ -177,7 +177,18 @@ prototypes are worth recording:
    placeholder and **also stripped the "Curriculum connection" block out of
    all seven `_DUPLICATE ME.md` template pages** — that one flag does two
    jobs, the second being `strip_curriculum_blocks` /
-   `unlink_curriculum_references` on every other page.
+   `unlink_curriculum_references` on every other page. (A block folded into a
+   box, #1070, is stripped the same way; where a marker was all that kept the
+   box apart from the words beside it, an empty line takes its place.)
+
+**A new course's connections start folded into a box (#1070, ruling 138).**
+The ready-made and starting pages are kept listed in full, one form for about
+2,900 connections, and `fold_curriculum_connections` turns each as it is
+installed; the linters refuse a connection in any shape it could not turn. New
+means the course has no Markdown page of its own when setup starts, NOT that it
+has no `course_config.json`: both apps write that file before setup runs. The
+answer is recorded as `curriculum_connections`; an existing course records
+nothing. The Example Course is copied as it is, listed in full.
 
 **Measured after**, same harness: ICS4U 61 curriculum pages (47 specific,
 12 overall) and 106 `.md` in the course, MCMPR11 59 British Columbia
@@ -522,7 +533,9 @@ skeleton templates are that one file, and a test pins it), with its date
 filled in, its keys split per section in a shared folder (held back in every
 one), and its "Curriculum connection" kept, pointed at the course's first
 specific expectation when it has no A1.1, or taken out when the course's
-primary curriculum folder holds no specific expectation. A per-section folder
+primary curriculum folder holds no specific expectation. A kept
+connection is in the form the course's `curriculum_connections` names (#1070).
+A per-section folder
 gets a template in every section too, though this step never writes one there.
 Pages go only into a folder the click has just made, never into one that was
 already there, and never over a file.

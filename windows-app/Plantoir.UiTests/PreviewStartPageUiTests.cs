@@ -62,14 +62,14 @@ public class PreviewStartPageUiTests
         }
     }
 
-    private static string? Remembered(DrivenApp app)
+    internal static string? Remembered(DrivenApp app, string code = Code)
     {
         string path = Path.Combine(app.StateDirectory, "last-viewed-pages.json");
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var pages = JsonNode.Parse(new StreamReader(stream).ReadToEnd())!["pages"]!.AsArray();
-            return pages.FirstOrDefault(p => p!["course"]!.ToString() == Code && p["section"]!.GetValue<int>() == 1)?["path"]?.ToString();
+            return pages.FirstOrDefault(p => p!["course"]!.ToString() == code && p["section"]!.GetValue<int>() == 1)?["path"]?.ToString();
         }
         catch { return null; }
     }

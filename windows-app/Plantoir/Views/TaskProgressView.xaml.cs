@@ -60,6 +60,8 @@ public sealed partial class TaskProgressView : UserControl
     public TaskProgressView()
     {
         InitializeComponent();
+        StatusColour.PutItsMarkBefore(LaunchProblemRow, LaunchProblemText);
+        StatusColour.FollowTheTheme(this, ColourTheOutcome);
         // #889: the note under a finished folder deploy (renderNote), and the
         // button beside the folder button, in the contract's words.
         FolderResultRenderNote.Text = DeployedFolderWording.RenderNote;
@@ -258,7 +260,8 @@ public sealed partial class TaskProgressView : UserControl
         OutcomeIcon.Visibility = Visibility.Collapsed;
         OutcomeMark.Visibility = Visibility.Collapsed;
         PhaseText.Text = "Preparing to deploy…";
-        PhaseText.Foreground = Secondary();
+        _outcomeColour = Secondary;
+        ColourTheOutcome();
         Bar.IsIndeterminate = true;
         Bar.Visibility = Visibility.Visible;
         MilestoneText.Visibility = Visibility.Collapsed;
@@ -372,9 +375,9 @@ public sealed partial class TaskProgressView : UserControl
                 var outcome = multi.CurrentOutcome;
                 // The run's own mark too: a cancel between two destinations
                 // reaches no leg's runner (#1009's second review).
-                if (_runner.WasCancelled || multi.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Caution(), $"{_title} was cancelled.");
-                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary(), null);
-                else if (outcome.AllSucceeded) Outcome("Done", Glyphs.CheckMark, Success(), null);
+                if (_runner.WasCancelled || multi.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
+                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary, null);
+                else if (outcome.AllSucceeded) Outcome("Done", Glyphs.CheckMark, Success, null);
                 else if (outcome.AnySucceeded)
                 {
                     var failedNames = outcome.FailedDestinations.Select(DeployCommand.DestinationDescription).ToList();
@@ -390,12 +393,12 @@ public sealed partial class TaskProgressView : UserControl
             else
             {
                 // An ending the teacher asked for is not a fault.
-                if (_runner.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Caution(), $"{_title} was cancelled.");
-                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary(), null);
+                if (_runner.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
+                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary, null);
                 // Another program's deploy ended a serving preview (#436): the
                 // teacher asked for that deploy, so it is not a fault.
-                else if (_runner.WasClosedForADeploy) Outcome(ScriptRunner.ClosedForADeployOutcome, Glyphs.Stop, Secondary(), null);
-                else if (exitCode == 0) Outcome("Done", Glyphs.CheckMark, Success(), null);
+                else if (_runner.WasClosedForADeploy) Outcome(ScriptRunner.ClosedForADeployOutcome, Glyphs.Stop, Secondary, null);
+                else if (exitCode == 0) Outcome("Done", Glyphs.CheckMark, Success, null);
                 else OutcomeWentWrong("Something went wrong", _runner.FailureExplanation);
 
                 DestinationLinks.Visibility = Visibility.Collapsed;
@@ -560,30 +563,40 @@ public sealed partial class TaskProgressView : UserControl
             ConsoleScroll.ChangeView(null, ConsoleScroll.ScrollableHeight, null, disableAnimation: true));
     }
 
-    private void Outcome(string label, string glyph, Brush brush, string? detail)
+    private void Outcome(string label, string glyph, Func<Brush> colour, string? detail)
     {
         OutcomeIcon.Glyph = glyph;
-        OutcomeIcon.Foreground = brush;
         OutcomeIcon.Visibility = Visibility.Visible;
         OutcomeMark.Visibility = Visibility.Collapsed;
         PhaseText.Text = label;
-        PhaseText.Foreground = brush;
+        _outcomeColour = colour;
+        ColourTheOutcome();
         OutcomeDetail.Text = detail ?? "";
         OutcomeDetail.Visibility = detail is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 222.8). Made afresh each time, as the words' colour is read afresh, so a failure after a change from light to dark has both in the new colours.</summary>
+    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 222.8).</summary>
     private void OutcomeWentWrong(string label, string? detail)
     {
-        Outcome(label, "", Critical(), detail);
+        Outcome(label, "", Critical, detail);
         OutcomeIcon.Visibility = Visibility.Collapsed;
         OutcomeMark.Children.Clear();
         OutcomeMark.Children.Add(RefusedEntry.Mark(OutcomeIcon.FontSize));
         OutcomeMark.Visibility = Visibility.Visible;
     }
 
-    private Brush Caution() => (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-    private Brush Critical() => (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+    /// <summary>The colour of the outcome on screen: asked for again as the theme changes.</summary>
+    private Func<Brush>? _outcomeColour;
+
+    private void ColourTheOutcome()
+    {
+        if (_outcomeColour is null) return;
+        OutcomeIcon.Foreground = PhaseText.Foreground = _outcomeColour();
+    }
+
+    /// <summary>"Cancelled" is a state and no problem, so it is in the ordinary text colour (the mac's #1005).</summary>
+    private Brush Primary() => (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+    private Brush Critical() => StatusColour.Blocking();
     private Brush Success() => (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"];
     private Brush Secondary() => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 

@@ -159,6 +159,38 @@ final class ObsidianFigureAddOnsTests: XCTestCase {
         }
     }
 
+    /// A `plot` block is read where the build reads it
+    /// (`plotFences.fences.cases`), and no add-on is offered for it: the
+    /// website draws it, and no Obsidian add-on does (#1093).
+    func testAPlotNeedsNoAddOn() throws {
+        let plotFences: [String: Any] = try SharedRulesContractTests.section("plotFences")
+        let fences: [String: Any] = try XCTUnwrap(plotFences["fences"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(fences["cases"] as? [[String: Any]])
+        var pagesWithAPlot: Int = 0
+        for (index, testCase) in cases.enumerated() {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let page: String = try XCTUnwrap(testCase["page"] as? String)
+            var expected: [Int] = []
+            for found in try XCTUnwrap(testCase["found"] as? [[String: Any]]) {
+                expected.append(try XCTUnwrap(found["line"] as? Int))
+            }
+            var got: [Int] = []
+            for block in FigureFenceScan.blocks(in: page) where !block.nested && block.lang == "plot" {
+                got.append(block.line)
+            }
+            XCTAssertEqual(got, expected, name)
+            if expected.isEmpty {
+                continue
+            }
+            pagesWithAPlot += 1
+            let courseURL: URL = rootURL.appendingPathComponent("plots-\(index)/MDM4U")
+            try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
+            try Data(page.utf8).write(to: courseURL.appendingPathComponent("Survey.md"))
+            XCTAssertEqual(neededIDs(inCourseAt: courseURL), [], name)
+        }
+        XCTAssertGreaterThanOrEqual(pagesWithAPlot, 4)
+    }
+
     func testWhichPagesCases() throws {
         let whichPages: [String: Any] = try XCTUnwrap(try ObsidianFigureAddOnsTests.rules()["whichPages"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(whichPages["cases"] as? [[String: Any]])

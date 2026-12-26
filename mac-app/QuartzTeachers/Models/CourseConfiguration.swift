@@ -1119,6 +1119,16 @@ class CourseConfiguration {
         return true
     }
 
+    /// Which form this course's Curriculum connections take (#1070), so what
+    /// Plantoir writes into the course is in the same form as its pages. A
+    /// new course has it recorded by setup; absent, or a value this app does
+    /// not know, is listed in full. `contracts/shared-rules.json` →
+    /// `curriculumRules.connectionForms.setting`.
+    var curriculumConnections: CurriculumConnectionForm {
+        let stored: String = stringValue(forKey: "curriculum_connections")
+        return CurriculumConnectionForm(rawValue: stored) ?? .listed
+    }
+
     /// A stored value read as the build's Python reads one with `bool(...)`:
     /// false, zero, an empty string or list, and null are false; anything
     /// else is true.

@@ -282,6 +282,47 @@ RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
  && python3 /tmp/geogebra_engine.py adapt /tmp/ggb.zip /opt/vendor/geogebra \
  && rm -f /tmp/ggb.zip /tmp/geogebra_engine.py
 
+# Mermaid 11.4.0 (#566): what draws a page's ```mermaid diagrams in the
+# student's browser, the version Quartz v4.5.0 used to import from
+# cdnjs.cloudflare.com on every page with one. Into /opt/vendor beside the
+# other engines, under the same gate: a section's site carries it
+# (static/mermaid, 2,571,838 bytes) only while a page students can see has a
+# diagram. The package's one-file build, not its 64 modules: a school's own web
+# server may not send a .mjs file as JavaScript. Fetched by exact version and
+# checked against the tarball's SHA-256; contracts/toolchain.json -> pins ->
+# mermaid carries the why. Quartz's own node_modules has no mermaid. MIT; the
+# licence travels beside the file. Late, its own layer, so a teacher who has
+# built before does not download the layers above again.
+RUN curl -fsSL -o /tmp/mermaid.tgz https://registry.npmjs.org/mermaid/-/mermaid-11.4.0.tgz \
+ && echo "26f7d5d5498cd889b32f911349b3772d517d99cb7c021f6a9cadca0d19f20e12  /tmp/mermaid.tgz" | sha256sum -c - \
+ && mkdir -p /tmp/mermaid /opt/vendor/mermaid \
+ && tar -xzf /tmp/mermaid.tgz -C /tmp/mermaid package/dist/mermaid.min.js package/LICENSE \
+ && cp /tmp/mermaid/package/dist/mermaid.min.js /tmp/mermaid/package/LICENSE /opt/vendor/mermaid/ \
+ && rm -rf /tmp/mermaid /tmp/mermaid.tgz
+
+# Vega 6.4.4 and Vega-Lite 6.5.0 (#1093): what draws a page's statistical plots
+# while the site is made, so a student's browser is sent a finished drawing and
+# never the engine. One minified file of each (786,203 bytes together), not the
+# npm packages with everything under them (23 MB): the two files need nothing
+# else, no browser and no canvas. Fetched by exact version and checked against
+# each tarball's SHA-256; contracts/toolchain.json -> pins -> vega and vegaLite
+# carry the why. NEVER copied into a site. BSD-3-Clause, each licence beside the
+# files under its own name. Late, its own layer, as Mermaid's is.
+RUN curl -fsSL -o /tmp/vega.tgz https://registry.npmjs.org/vega/-/vega-6.4.4.tgz \
+ && echo "bbe28283fb69db5380f45d6273570ae1ebfaf4fd6a792213743151697b53d62e  /tmp/vega.tgz" | sha256sum -c - \
+ && curl -fsSL -o /tmp/vega-lite.tgz https://registry.npmjs.org/vega-lite/-/vega-lite-6.5.0.tgz \
+ && echo "811230a6bfd2cdbfc359d0c38f624a90df86657b7f251b67be88bcc4eee32b7f  /tmp/vega-lite.tgz" | sha256sum -c - \
+ && mkdir -p /tmp/vega /tmp/vega-lite /opt/vendor/vega \
+ && tar -xzf /tmp/vega.tgz -C /tmp/vega package/build/vega.min.js package/LICENSE \
+ && tar -xzf /tmp/vega-lite.tgz -C /tmp/vega-lite package/build/vega-lite.min.js package/LICENSE \
+ && cp /tmp/vega/package/build/vega.min.js /opt/vendor/vega/vega.min.js \
+ && cp /tmp/vega/package/LICENSE /opt/vendor/vega/LICENSE-vega \
+ && cp /tmp/vega-lite/package/build/vega-lite.min.js /opt/vendor/vega/vega-lite.min.js \
+ && cp /tmp/vega-lite/package/LICENSE /opt/vendor/vega/LICENSE-vega-lite \
+ && rm -rf /tmp/vega /tmp/vega-lite /tmp/vega.tgz /tmp/vega-lite.tgz
+# The notices of the code inside the two files, which carry none themselves.
+COPY support/figures/NOTICES-vega.txt /opt/vendor/vega/NOTICES-vega.txt
+
 # Cloudflare's own deploy CLI, used by deploy.py for the Pages destination,
 # PINNED EXACTLY at the newest 4.x on 2026-10-31 (#699): the exact pin keeps
 # the image reproducible and stops an upstream CLI change from breaking
@@ -359,6 +400,16 @@ COPY scripts/figures.py /opt/scripts/figures.py
 # each sketch's file, and gates the engine the site carries. Imported by
 # build_site.py by bare name.
 COPY scripts/geogebra.py /opt/scripts/geogebra.py
+# Statistical plots (#1093): reads the ```plot blocks and does their arithmetic.
+# Imports geogebra.py and figures.py by bare name.
+COPY scripts/plots.py /opt/scripts/plots.py
+# And the description of each picture, which plantoir-figures.mjs draws.
+COPY scripts/plot_drawing.py /opt/scripts/plot_drawing.py
+# And the pass over the pages, with its one guard round each plot, called by
+# figures.py.
+COPY scripts/plot_pages.py /opt/scripts/plot_pages.py
+# And what is said of a plot: why one was not drawn, and its description.
+COPY scripts/plot_words.py /opt/scripts/plot_words.py
 # PhET simulations (#674), and the folder every file a page downloads the
 # first time it uses it is kept in (keptDownloads).
 COPY scripts/kept_downloads.py /opt/scripts/kept_downloads.py

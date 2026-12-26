@@ -553,7 +553,7 @@ policy built from what is really there:
 ```
 # Plantoir: keeps Netlify's own ad badge off. Rewritten on every deploy; edit the lines outside this block, not these.
 /*
-  Content-Security-Policy: script-src 'self' 'unsafe-eval' 'sha256-…' 'sha256-…' … https://cdnjs.cloudflare.com;
+  Content-Security-Policy: script-src 'self' 'unsafe-eval' 'sha256-…' 'sha256-…' …;
 ```
 
 Only `script-src` is set, never `default-src` — nothing else about a page
@@ -603,10 +603,14 @@ linked KaTeX's copy-tex script from there on every page. Since every site
 serves KaTeX itself (06 → C2-26), that script is `'self'` and the host falls
 out of the list by itself — `write_netlify_headers_file` builds the list
 from the scripts the built pages really name. verify-deploy.sh checks a
-published Netlify page's CSP no longer names jsdelivr; since #594 it does
-name `https://cdnjs.cloudflare.com`, for Mermaid, below.)
+published Netlify page's CSP no longer names jsdelivr. From #594 to #566 it
+named `https://cdnjs.cloudflare.com`, for Mermaid, below; the site now carries
+that too, so a site without scripts of the teacher's own names no host.)
 
-**Code a page's scripts LOAD is a script source too (#594, v1.8.2).** From
+**Code a page's scripts LOAD is a script source too (#594, v1.8.2).**
+(Since #566, 2026-12-25, diagrams are drawn by the site's own Mermaid, 06 →
+C2-41, so the case this was found on is gone; the rule stays for a teacher's
+own scripts.) From
 the day this policy was written (2026-08-21) until 2026-10-19, every Mermaid
 diagram on every Netlify site showed as its source text (`graph TD …`)
 instead of a drawn diagram, and nothing failed at deploy time. Quartz draws
@@ -677,10 +681,9 @@ request to be refused by the policy. `verify.sh` clones the fixture site,
 runs the publish's two `_headers` writers on the clone in `deploy.py`'s
 order (#583's isolation block, then this one) and checks the Printable
 Fixture's diagram. On the old module it reads `0 of 2 diagrams drawn`, the
-mermaid import `blocked=csp`; on the new, `2 of 2`. The engine comes from
-cdnjs, so with cdnjs out of reach the check prints `SKIPPED: no network`
-and exits 3, and `verify.sh` lists a `⏭️  SKIP` — never a pass — without
-failing the run (its `skip` verb, added for this).
+mermaid import `blocked=csp`; on the new, `2 of 2`. Since #566 the engine
+is the site's own file: the check gives the browser no way to any other host,
+requires the engine to have come from the site, and is never a skip.
 
 **Quartz's page-view counter: REMOVED, not allowed (#594).** The same
 probe found one more `blocked=csp` request on every Netlify page, before
@@ -825,10 +828,10 @@ student sees `couldNotLoad` after the watchdog, not a broken page. A site
 OPENED AS FILES runs none of its scripts (measured, Safari and Chrome), so
 runnable blocks show as plain code there.
 
-**Still third-party, deliberately out of #494's scope:** Quartz's Mermaid
-(`cdnjs.cloudflare.com`, and its `preconnect` — allowed by the Netlify
-policy since #594, above), Google Fonts (a site's own font choice), and
-plausible — removed from every build since #594, above. A separate toolchain issue owns them.
+**Still third-party:** Google Fonts (a site's own font choice), which #566's
+next piece moves onto the site. Mermaid and its `preconnect` moved with
+#566's first piece (06 → C2-41), and plausible was removed from every build
+by #594, above.
 
 **The block is marked and REPLACED, never appended again (#462).** Lines
 somebody else put in `_headers` are kept, and until 2026-10-08 the function
@@ -1225,6 +1228,27 @@ never on its words, and the deploy prints the ruled lines, which
 Cloudflare's community forum; no refusal has been seen, and none is to be made
 by filling a real account. If the code is another, the teacher sees Cloudflare's
 own words, as before.
+
+**Deleting old projects, and why Plantoir does not offer to (#723).** Only the
+teacher makes room, at Cloudflare: in the dashboard, **Workers & Pages**, the
+project, then **Settings** ▸ **General** ▸ **Delete project** (Cloudflare's own
+steps, <https://developers.cloudflare.com/pages/get-started/git-integration/>,
+read 2026-12-25, not followed on a real account). A project with a custom
+domain has that domain's CNAME record deleted first, or the domain goes on
+pointing at nothing. Plantoir names a project for its course, section and year
+(`suggest_pages_name`). The year is that of its first deploy, so an earlier year
+does not mean that it is no longer used: a class that runs past December, and a
+section rolled over onto the same address, keep the name. Plantoir
+does not offer to delete one. A deleted website's address stops working for every
+student who saved it, and Undo cannot bring it back; and Plantoir cannot tell a
+website nobody needs from one last year's students still read. The only projects
+it deletes are its own to take back: a new website, when the teacher undoes the
+Roll Over that led to it and chooses to delete it, and a unit plan's share. The
+start of the year was looked at too: neither Get Ready for the Start of the Year
+nor Roll Over says anything of the cap. Neither makes a project (a new address is
+made at the next deploy), and since accounts differ Plantoir could not say how much
+room is left. The refusal at that deploy says what to do, and the section can
+be deployed again once there is room.
 
 **What the teacher is told.** No figures in the app — the hosts change them;
 the dated figures are here and on plantoir.app's deploying page. The one
@@ -3368,28 +3392,27 @@ section "Rendered in Chrome and in Safari's engine, on every host":
 
 **No request leaves the site's own host, on a deployed site.** On this Mac
 the own-host row allows `thirdPartyHostsToday` (Google's fonts stylesheet
-and faces, cdnjs for Mermaid), a subset, because verify.sh judges the build
+and faces), a subset, because verify.sh judges the build
 (plan review M3). On a deployed site (`--base`) the owner's rule holds: each
 of those hosts is an **EXPECTED FAILURE**, an `EXPECTED:` line by host and
 engine with the pages that asked it, counted in the checker's DONE line and
 in the Result block, never a pass and never a failure; any other host is a
 failure, as before. **Each listed host is pinned to the pages that may ask
 it and the paths it may be asked for** (`thirdPartyHostsToday.pinned`: the
-two Google hosts on every page, `/css2` and `/s/`; cdnjs on Diagrams and
-Handout, `/ajax/libs/mermaid/11.4.0/`), on this Mac and on a deployed site
-alike, so cdnjs asked for another library, or from another page, is a
-stranger (597b review finding 2: matching by host alone let both through;
+two Google hosts on every page, `/css2` and `/s/`), on this Mac and on a
+deployed site alike, so a listed host asked for another file, or from another
+page, is a stranger (597b review finding 2: matching by host alone let both through;
 proved by the gated sabotage "own host off its pin", red in both engines).
 On a deployed site a pinned page that ran without asking its host is a
 FAILURE too ("an expected failure that moved"; proved with Handout's
 diagram taken out of a copy, both engines), and `verify-deploy.sh`
 compares each host's EXPECTED count with the pinned number
-(`expectedLinesPerEngine`, 3, so 6 a host), failing a total that moved
+(`expectedLinesPerEngine`, 2, so 4 a host), failing a total that moved
 without the pin. The clean-page row's EXPECTED lines (Netlify's badge,
 `refusedByDesign`) are not in that count; they have their own, page by page. A listed host that no page asked for in an engine's
 whole run is a FAILURE ("an expected failure that stopped … take it off
-`thirdPartyHostsToday`"), so when #566 moves Mermaid and then the fonts onto
-the site, the list has to shrink with it and the gate tightens without
+`thirdPartyHostsToday`"), so when #566 moves the fonts onto
+the site, as it moved Mermaid on 2026-12-25, the list has to shrink with it and the gate tightens without
 anyone remembering to. The two judgements are pure functions in
 `browser-checks/lib/expected_failures.mjs`, with a node test the self-test
 runs. Measured on the fixture site served as a deployed site
@@ -3397,14 +3420,14 @@ runs. Measured on the fixture site served as a deployed site
 Handout), both Google hosts on 11 of 11, so 6 expected failures a host, 12
 a run; with the diagrams taken out of a copy, the run failed both engines
 with "no page asked cdnjs.cloudflare.com any more"; with a picture from
-example.com on the Quiz page, both engines failed by name. The expected
-failures as they stand today:
+example.com on the Quiz page, both engines failed by name. (Those numbers are
+from before Mermaid moved: a site now makes 4 expected failures a host.) The
+expected failures as they stand today:
 
 | Host | Pages that ask it | Why | Removed by |
 |---|---|---|---|
 | `fonts.googleapis.com` | every page | the theme's fonts stylesheet | #566 (fonts from the site) |
 | `fonts.gstatic.com` | every page | the faces that stylesheet names | #566 |
-| `cdnjs.cloudflare.com` | Diagrams, Handout | Quartz's Mermaid engine, imported when a page has a diagram | #566 (Mermaid from the site) |
 
 **What the first real run showed, and the five corrections (2026-11-13).**
 The first credentialed `--first-publish` run of this section went red on 13
@@ -3809,8 +3832,8 @@ instead of the list, and with a skip read as a pass, the matching cases fail
 (the counts are in the closing note).
 
 **The Simulation page on a deployed site (#674).** The fixture pages are
-`rendered_rows.json` → `pages`, so since #674 there are twelve, the
-Simulation page among them, and the `phet` row runs on every host the
+`rendered_rows.json` → `pages`, so since #1093 there are thirteen, the
+Simulation page (#674) and the Plots page among them, and the `phet` row runs on every host the
 section renders (it names no `hosts`). verify-deploy.sh plants no PhET copy:
 the section's build downloads the simulation from PhET the way a teacher's
 first build does, so a run with PhET unreachable stops at that build
@@ -6359,7 +6382,8 @@ result. Since 2026-09-30 (bundle 3, #400) both lists are gone —
 `UnpublishedClassesIn` and `UnpublishedClassesSentence` deleted with their
 pins, no product caller being left — and every surface names every destination:
 `ScheduledDeploy.EveryDestination` (the sheet's words) for `Describe()`, the
-dialog's opening (`ScheduledDeploy.DialogOpening`) and the MCP result, and
+dialog's opening (its row Goes to since ruling 222.11,
+`ScheduledDeploy.DialogRows`) and the MCP result, and
 `DeployCommand.EveryDestinationByType` (the card's words) for the assistant's
 card and `list_courses` (#404). `planOpening.cases` and
 `listCoursesLine.cases` run through all of them
@@ -6402,7 +6426,7 @@ idle-slept", which on battery comes sooner. So:
 battery-allowed (`DisallowStartIfOnBatteries=false`,
 `StopIfGoingOnBatteries=false`, `TaskScheduling.cs`), so the line was untrue
 there too. It was in FIVE places, not the four the issue first named: the
-sidebar dialog's opening sentence (`ScheduledDeploy.DialogOpening`), the bullet
+sidebar dialog's opening sentence, the bullet
 in `ScheduledDeploy.Describe()` (what `plan_scheduled_deploy` returns), the
 in-app assistant's card (`AssistAgent`), the `schedule_deploy` answer
 (`PlantoirTools.ScheduleDeploy`) and the outside assistant's instructions
@@ -6414,12 +6438,13 @@ mac's "on and awake then, with the lid open." through one constant,
   so Windows has its own: `ScheduledDeploy.OnBatterySleepsSooner`, "On battery,
   a PC goes to sleep sooner, so be sure to keep it awake until then." (Russell,
   2026-10-16; on battery a PC's power plan, and Modern Standby, sleep it
-  sooner, and a sleeping PC does not deploy.) It sits where the mac's does: on
-  its own line after the list in `Describe()`, and as the dialog's own text
-  block straight after the opening sentence. It is a separate block, never
-  glued into `DialogOpening`, because #400 and
-  `SharedRuleContractTests.EveryPlanOpeningNamesEveryDestinationInTheSavedOrder`
-  read that as "the first sentence". It is **not** on the card or in the
+  sooner, and a sleeping PC does not deploy.) It sits on
+  its own line after the list in `Describe()`. It is **not** in the dialog,
+  whose paragraphs became six rows with ruling 222.11 (2026-12-24;
+  `scheduledDeployRefusals.dialogRowsOnWindows`, `ScheduledDeploy.DialogRows`,
+  drawn by `FactsQuestionDialog.TheFacts`): the row Until then says "Leave this
+  PC on and awake, plugged in, with the lid open", which is advice, and the
+  task still runs on battery. Nor is it on the card or in the
   answer, matching the mac, where that was Russell's call.
 - **No contract entry.** No contract holds any of these sentences on either
   platform, so there is no `specialNames.platformWording` entry either: that
@@ -6435,13 +6460,14 @@ mac's "on and awake then, with the lid open." through one constant,
   descriptions, not instructions.
 - **Pinned:** `ScheduledDeployTests.ItSaysWhatMustBeTrueOfTheComputer` (no
   "plugged in"; the battery line present as a whole line),
-  `ScheduledDeployTests.TheDialogNeverAsksForACable`, and
+  `ScheduledDeployTests.TheDialogSaysItsFactsInRowsAndNoParagraph` (the dialog's
+  rows, since ruling 222.11), and
   `AssistantReadsSettingsAtTheCallTests.TheCardTheAnswerAndTheInstructionsNeverAskForACable`
   (no cable in the card, the answer or the instructions; no battery line on the
   card or in the answer). It is in that class, not `ScheduledDeployTests`,
   because the answer needs the `FakeScheduler` of the `SharedActivityState`
-  collection. The opt-in `MenuBarUiTests` also checks that the dialog RENDERS
-  the battery line.
+  collection. The opt-in `MenuBarUiTests` also checks that the dialog
+  RENDERS its rows and not the battery line.
 - **Still to do:** `site/img/schedule-windows-{light,dark}.png` still show the
   old sentence. A later piece of the v1.7.2 release retakes them. Windows' "If
   it is asleep at that time, nothing happens and the site stays as it is." in
@@ -6639,6 +6665,25 @@ registered is not treated as missed. Two earlier simulations (before the fix)
 agreed. A start missed while the PC was ASLEEP is measured since 2026-10-31 —
 the next paragraph; one missed while it was switched OFF is still not.
 
+**A PC switched off across the moment (#1179): the trigger has an end.** Until
+v2.0.0 the task had `StartWhenAvailable` true and no `<EndBoundary>`. Microsoft
+says that setting does nothing for such a task: it "applies only to time-based
+tasks with an end boundary or time-based tasks that are set to repeat
+infinitely" ([StartWhenAvailable](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-startwhenavailable)),
+and a task set to run once does not run after a reboot unless it has an expiry
+date ([KB 2437520](https://learn.microsoft.com/en-us/troubleshoot/windows-server/system-management-components/scheduled-task-not-run-upon-reboot-machine-off)).
+So `TaskXml` now writes one, a year after the moment
+(`TaskScheduling.EndOfTheTrigger`). REJECTED: an end at the course's lateness
+window, or at the longest one offered (two weeks). The run itself is what
+cancels a deploy that is too late and tells the teacher; Windows never starts a
+trigger that has ended, so nobody would be told. A deploy set by v1.6.0 to
+v1.9.3 keeps its old task until it is set again. Pinned by
+`TaskDefinitionTests.SchedulingRegistersATaskThatIsStillStartedAfterThePcWasSwitchedOff`
+and, read back from the real Task Scheduler,
+`TheRegisteredTaskKeepsTheFourSettingsAndCarriesItsToken`. Documented, not yet
+measured: the rehearsal and the trial are in
+`windows-app/notes/222-d-schedule-a-deploy-in-rows.md`.
+
 **A sleep across the moment, measured (#554).** The machine: Lenovo
 20QES70500, Intel i5-8365U, Windows 11 Pro 26200, on mains; `powercfg /a` lists
 Modern Standby (S0 Low Power Idle) and Hibernate, no S3. The installed
@@ -6670,11 +6715,13 @@ So **"If it is asleep at that time, nothing happens" was untrue.** A moment
 missed while the PC slept ran when it next woke, inside the window (the
 default week), and the run SURVIVED a second hibernation mid-build and finished
 on the wake after — 42 min 49 s after T in all. `Describe()` now says so:
-"Plantoir does not wake the computer up. If it is asleep at that time, Windows
-runs the deploy when the computer next wakes instead — which could be well after
-the class it was meant for. If that is more than {window} after the time you
-chose, Plantoir cancels the deploy and the site stays as it is." — the mac's
-own shape (its `plan_scheduled_deploy` line), with the course's own window
+"Plantoir does not wake the computer up. If it is off or asleep at that time,
+Windows deploys the next time the PC is on and you are signed in. If that is
+more than {window} late, the deploy is cancelled, and the site stays as it is."
+(ruling 223.16 of 2026-12-24, #1179; before it the sentence said "when the
+computer next wakes instead", which is not what happens to a PC that was
+switched off). Course Settings' caption, Help and the dialog's rows say the
+same thing. The course's own window is
 named in the setting's words (`ScheduledDeploy.WindowInWords`, pinned against
 `scheduledDeployCancellation.wording.settingChoices` by
 `ScheduledDeployTests.TheWindowIsSaidInTheSettingsOwnWords`; Windows offers no
@@ -6698,7 +6745,10 @@ What this does and does not show:
   across the moment (screen off, no hibernation) was not isolated; the run
   did make progress during the 2 min 20 s of Modern Standby after the timer
   wake, so a task can run in it.
-- **Switched off** across the moment: not measured.
+- **Switched off** across the moment: not measured. By Microsoft's description
+  the task of that day would not have run (see "A PC switched off across the
+  moment" above). Here the task started the same second the PC woke, which looks
+  like the ordinary timer firing late, not a missed start being caught up.
 - **Woken OUTSIDE the window: not measurable here today.** The shortest window
   is a day, so the run's `tooLateToRun` path after a real sleep would need the
   PC asleep for over 24 hours. The decision itself is pure code

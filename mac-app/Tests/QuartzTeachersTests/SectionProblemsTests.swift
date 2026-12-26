@@ -305,6 +305,89 @@ final class SectionProblemsTests: XCTestCase {
         XCTAssertEqual(SectionProblemsRecord.kind(ofID: "mediaFolderMissing"), "mediaFolderMissing")
     }
 
+    /// Every mistake a plot can have (`plotFences.errors.reasons`, each with
+    /// the sentence the contract says of its own sample) goes from the record
+    /// the build writes to the table's row: the Kind word, the page, and the
+    /// item with its line, whole and as written (#1093, ruling 236.5).
+    func testEveryPlotMistakeIsTheRowTheContractSays() throws {
+        let kindName: String = "figuresCouldNotBeDrawn"
+        let page: String = "Unit 3/Box Plots"
+        var label: String = ""
+        for kind in try XCTUnwrap(try section()["kinds"] as? [[String: Any]]) {
+            if kind["kind"] as? String == kindName {
+                label = try XCTUnwrap(kind["label"] as? String)
+            }
+        }
+        XCTAssertFalse(label.isEmpty)
+        let siteHealth: [String: Any] = try SharedRulesContractTests.section("siteHealth")
+        var foundCheck: [String: Any]? = nil
+        for candidate in try XCTUnwrap(siteHealth["checks"] as? [[String: Any]]) {
+            if candidate["name"] as? String == kindName {
+                foundCheck = candidate
+            }
+        }
+        let check: [String: Any] = try XCTUnwrap(foundCheck)
+        let figureLine: String = try XCTUnwrap(check["figureLine"] as? String)
+        let checkSentence: String = try XCTUnwrap(check["sentence"] as? String)
+        let plotWord: String = try XCTUnwrap((check["kinds"] as? [String: String])?["statplot"])
+        let sentence: String = checkSentence
+            .replacingOccurrences(of: "{page}", with: page)
+            .replacingOccurrences(of: "{course}", with: "MPM2D")
+            .replacingOccurrences(of: "{section}", with: "1")
+
+        // The rows, as the build writes them into the record.
+        var items: [String] = []
+        var rows: [[String: Any]] = []
+        let plotFences: [String: Any] = try SharedRulesContractTests.section("plotFences")
+        let errors: [String: Any] = try XCTUnwrap(plotFences["errors"] as? [String: Any])
+        for reason in try XCTUnwrap(errors["reasons"] as? [[String: Any]]) {
+            let reasonName: String = try XCTUnwrap(reason["reason"] as? String)
+            for wording in try XCTUnwrap(reason["words"] as? [[String: Any]]) {
+                guard let says = wording["says"] as? String else {
+                    XCTAssertNotNil(wording["awaits"], "\(reasonName) has no sentence, and nothing says why")
+                    continue
+                }
+                let item: String = figureLine
+                    .replacingOccurrences(of: "{page}", with: page)
+                    .replacingOccurrences(of: "{kind}", with: plotWord)
+                    .replacingOccurrences(of: "{block}", with: "1")
+                    .replacingOccurrences(of: "{line}", with: "14")
+                    .replacingOccurrences(of: "{reason}", with: says)
+                items.append(item)
+                rows.append([
+                    "id": "\(kindName)|\(page)|statplot|k\(items.count)", "kind": kindName, "page": page,
+                    "reason": reasonName, "item": item, "sentence": sentence, "detail": "d",
+                    "fixable": false, "prompt": "p", "from": "build",
+                ])
+            }
+        }
+        XCTAssertGreaterThanOrEqual(items.count, 30)
+        let written: [String: Any] = [
+            "version": 1, "course": "MPM2D", "section": 1, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
+            "occasion": "preview", "rows": rows,
+        ]
+        let data: Data = try JSONSerialization.data(withJSONObject: written)
+        let read: SectionProblemsRecord = try XCTUnwrap(SectionProblemsRecord.parse(data))
+        let (workingFolder, course): (URL, Course) = try makeCourse(sections: [1])
+        let table: ProblemsTableView = ProblemsTableView(
+            course: course, sectionNumber: 1, folder: workingFolder, record: read, others: [],
+            repair: { (_: SiteHealthFinding) in }
+        )
+
+        // What the table shows of each.
+        var shown: [String: ProblemsTableRow] = [:]
+        for tableRow in table.tableRows {
+            shown[tableRow.problem] = tableRow
+        }
+        XCTAssertEqual(table.tableRows.count, items.count)
+        for item in items {
+            let tableRow: ProblemsTableRow = try XCTUnwrap(shown[item], item)
+            XCTAssertEqual(tableRow.kindLabel, label, item)
+            XCTAssertEqual(tableRow.page, page, item)
+            XCTAssertTrue(tableRow.help.hasPrefix(sentence), item)
+        }
+    }
+
     // MARK: - The store
 
     /// Read through the course's `.merged_output` link, under `SectionRuns`'
@@ -534,7 +617,7 @@ final class SectionProblemsTests: XCTestCase {
      "rows": [
       {"id": "figuresCouldNotBeDrawn|Unit 1/Graphs|tikz|k1", "kind": "figuresCouldNotBeDrawn", "page": "Unit 1/Graphs",
        "reason": "undefinedCommand", "item": "“Unit 1/Graphs”, diagram 2, line 14: \\\\foo isn't a command LaTeX knows here",
-       "sentence": "A diagram or graph on “Unit 1/Graphs” in MPM2D Section 1 could not be drawn.", "detail": "d",
+       "sentence": "A diagram, graph or plot on “Unit 1/Graphs” in MPM2D Section 1 could not be drawn.", "detail": "d",
        "fixable": false, "prompt": "p", "from": "build", "firstSeen": "2026-11-01T13:00:00Z", "lastSeen": "2026-11-01T13:00:00Z"},
       {"id": "filesTooLargeForCloudflare|Media/talk.mp4", "kind": "filesTooLargeForCloudflare", "page": "",
        "reason": "", "item": "Media/talk.mp4 (40.0 MB)", "sentence": "s", "detail": "d", "fixable": false, "prompt": "p",

@@ -55,6 +55,11 @@ GRAPH_ENGINE = "function-plot"
 # 5,445 files) - which is why it is not called `tikz`, the name of the site's
 # fonts folder: one slip into GATED_ASSETS would otherwise ship it (review S8).
 TIKZ_ENGINE = "tikz-engine"
+# What draws statistical plots (#1093), Vega and Vega-Lite's folder under
+# VENDOR_DIR. NEVER copied into a site either.
+PLOT_ENGINE = "vega"
+# What a plot's job is called: in the helper, the cache and a problem.
+PLOT_JOB = "statplot"
 FONTS_FOLDER = "tikz"
 WORKSPACE = "plantoir-figures"
 CACHE_FOLDER = ".figure-cache"
@@ -199,7 +204,9 @@ def describe_plot(plot: dict, said: dict) -> str:
 def engine_files(support_dir=None, vendor_dir=None) -> list:
     """What changes a drawing or a check when it changes (review S3): the
     lockfile (node-tikzjax and everything under it, svgo and jsdom among
-    them), the helper, the rules it shares with the site, and function-plot."""
+    them), the helper, the rules it shares with the site, function-plot, and
+    what draws statistical plots (#1093). plots.py and plot_drawing.py are not
+    here: a plot is kept by its whole description (plot_drawing.job)."""
     support = Path(support_dir) if support_dir is not None else toolchain_paths.SUPPORT_DIR
     vendor = Path(vendor_dir) if vendor_dir is not None else toolchain_paths.VENDOR_DIR
     return [
@@ -207,6 +214,9 @@ def engine_files(support_dir=None, vendor_dir=None) -> list:
         support / "figures" / "plantoir-figures.mjs",
         support / "quartz" / "plugins" / "transformers" / "figureRules.js",
         vendor / GRAPH_ENGINE / "function-plot.js",
+        support / "figures" / "plot-engine.mjs",
+        vendor / PLOT_ENGINE / "vega.min.js",
+        vendor / PLOT_ENGINE / "vega-lite.min.js",
     ]
 
 
@@ -433,6 +443,8 @@ def helper_command(output_dir) -> list:
         "--function-plot", str(toolchain_paths.VENDOR_DIR / GRAPH_ENGINE / "function-plot.js"),
         "--rules", str(Path(output_dir) / "quartz" / "plugins" / "transformers" / "figureRules.js"),
         "--quartz", str(toolchain_paths.QUARTZ_DIR),
+        "--plot-engine", str(toolchain_paths.VENDOR_DIR / PLOT_ENGINE),
+        "--toolchain", str(contracts.contracts_dir() / "toolchain.json"),
     ]
 
 
@@ -675,6 +687,9 @@ def pages_students_see(content_root, is_hidden, place_of, source_of, skip=None, 
 # ---- The words a teacher reads -------------------------------------------------
 
 def reason_sentence(problem: dict, said: dict) -> str:
+    if problem.get("engine") == PLOT_JOB:
+        # By its reason's name while the owner has given no sentence (#1093).
+        return problem["sentence"] or problem["reason"]
     # With nothing said, a reason never reads "()" (#718 review M1): the
     # one function the folder problem uses too.
     return site_health.figure_reason_words(problem, said["reasons"], said.get("reasonsWithoutDetail"),
@@ -684,7 +699,8 @@ def reason_sentence(problem: dict, said: dict) -> str:
 def error_line(problem: dict, said: dict, kind="error") -> str:
     """The line an assistant reads in the build's output (issue #485 §7.5):
     `plantoir: error: Units/Similar Triangles.md: tikz block 2, line 14: ...`."""
-    where = f"{problem['page']}.md: {problem['engine']} block {problem['block']}"
+    fence = "plot" if problem["engine"] == PLOT_JOB else problem["engine"]
+    where = f"{problem['page']}.md: {fence} block {problem['block']}"
     if problem.get("line") is not None:
         where += f", line {problem['line']}"
     elif problem.get("blockLine") is not None:
@@ -696,7 +712,8 @@ def error_line(problem: dict, said: dict, kind="error") -> str:
 
 def prepare(pages: list, output_dir, cache_root, full_rebuild=False, command=None,
             vendor_dir=None, support_dir=None, printer=print,
-            job_seconds=JOB_SECONDS, start_seconds=START_SECONDS) -> dict:
+            job_seconds=JOB_SECONDS, start_seconds=START_SECONDS, content_root=None,
+            off_the_website=()) -> dict:
     """
     Every figure on the pages students can see, drawn or checked, cached, and
     handed to the site.
@@ -707,7 +724,13 @@ def prepare(pages: list, output_dir, cache_root, full_rebuild=False, command=Non
     rule. Answers {"counts": {"function-plot": pages with a graph that can be
     drawn}, "fonts": [...], "problems": [...], "drawn": n, "fromBefore": n,
     "figures": n}.
+
+    Statistical plots (#1093) go the same way, through the same helper, cache
+    and clock (plot_pages.py). `content_root` is where a plot's CSV file is
+    looked for: the build's copy of the course, by default the output's own;
+    `off_the_website` is what that copy lacks (plots.find_file).
     """
+    import plot_pages  # here, not at the top: plots.py imports this module
     said = words()
     found = []
     for page in pages:
@@ -719,10 +742,11 @@ def prepare(pages: list, output_dir, cache_root, full_rebuild=False, command=Non
             figure["place"] = page["place"]
             figure["fileLine"] = _file_line_of(figure, source_figures)
             found.append(figure)
+    plotted = plot_pages.find(pages)
 
     outcome = {"counts": {GRAPH_ENGINE: 0}, "fonts": [], "problems": [], "notes": [],
-               "drawn": 0, "fromBefore": 0, "figures": len(found)}
-    if not found:
+               "drawn": 0, "fromBefore": 0, "figures": len(found) + len(plotted)}
+    if not found and not plotted:
         _write_workspace(output_dir, None, {})
         install_fonts(output_dir, [], vendor_dir=vendor_dir, printer=printer)
         return outcome
@@ -747,12 +771,27 @@ def prepare(pages: list, output_dir, cache_root, full_rebuild=False, command=Non
         seen.add(handle)
         jobs.append({"id": len(jobs) + 1, "engine": figure["engine"], "key": figure["key"],
                      "body": figure["body"]})
+    for plot in plotted:
+        plot_pages.work_out(plot, Path(output_dir) / "content" if content_root is None else content_root,
+                            off_the_website)
+        if plot["job"] is None:
+            continue
+        handle = (PLOT_JOB, plot["job"]["key"])
+        if handle in answers or handle in seen:
+            continue
+        cached = cache.get(*handle)
+        if cached is not None and (plot_pages.is_a_drawing(cached) or cached.get("reason")):
+            answers[handle] = cached
+            continue
+        seen.add(handle)
+        jobs.append(dict(plot["job"], id=len(jobs) + 1))
     if jobs:
         results = run_jobs(jobs, command if command is not None else helper_command(output_dir),
                            job_seconds=job_seconds, start_seconds=start_seconds, printer=printer)
         for job in jobs:
             answer = results.get(job["id"]) or {"ok": False, "reason": "engineMissing"}
-            answer = _kept_answer(job["engine"], answer)
+            answer = plot_pages.kept_answer(answer) if job["engine"] == PLOT_JOB \
+                else _kept_answer(job["engine"], answer)
             answers[(job["engine"], job["key"])] = answer
             if answer.get("reason") not in NOT_CACHED:
                 cache.put(job["engine"], job["key"], answer)
@@ -792,14 +831,22 @@ def prepare(pages: list, output_dir, cache_root, full_rebuild=False, command=Non
                     problems, key=lambda problem: problem.get("blockLine") or 0)[0]))
         manifest["figures"][engine][figure["key"]] = entry
 
+    if plotted:
+        handed_over, drawings, problems = plot_pages.hand_over(plotted, answers)
+        manifest.update(handed_over)
+        svgs.update(drawings)
+        for plot, problem in problems:
+            outcome["problems"].append(_located(plot, problem))
+
     _write_workspace(output_dir, manifest, svgs)
     outcome["fonts"] = install_fonts(output_dir, sorted(fonts), vendor_dir=vendor_dir, printer=printer)
     outcome["counts"][GRAPH_ENGINE] = len(pages_with_a_graph)
 
     diagrams = sum(1 for figure in found if figure["engine"] == "tikz")
     graphs = len(found) - diagrams
-    printer(f"📐 Drew {outcome['drawn']} diagram{'s' if outcome['drawn'] != 1 else ''} "
-            f"({outcome['fromBefore']} from before); {diagrams} diagram(s) and {graphs} graph(s) on the site.")
+    if found:
+        printer(f"📐 Drew {outcome['drawn']} diagram{'s' if outcome['drawn'] != 1 else ''} "
+                f"({outcome['fromBefore']} from before); {diagrams} diagram(s) and {graphs} graph(s) on the site.")
     for note in outcome["notes"]:
         printer(error_line(note, said, kind="note"))
     for problem in outcome["problems"]:
@@ -841,6 +888,8 @@ def _file_line_of(figure: dict, source_figures: list):
 def _located(figure: dict, problem: dict) -> dict:
     """A problem with its page, block and line in the teacher's file."""
     block_line = problem.get("blockLine")
+    if figure["engine"] == PLOT_JOB:
+        block_line = problem.get("line")
     if block_line is None and problem.get("texLine") is not None:
         _, came_from = tidy_lines(figure["body"])
         index = int(problem["texLine"]) - 1
@@ -851,7 +900,7 @@ def _located(figure: dict, problem: dict) -> dict:
         line = figure["fileLine"] + (block_line if block_line is not None else 0)
         if block_line is None:
             line = figure["fileLine"]
-    return {
+    located = {
         "page": figure["place"],
         "engine": figure["engine"],
         # The fence's own key (#717): what a row of the section's Problems
@@ -865,8 +914,22 @@ def _located(figure: dict, problem: dict) -> dict:
         "name": problem.get("name"),
         "said": problem.get("said"),
     }
+    if figure["engine"] == PLOT_JOB:
+        # Its finished words (plot_words.py), what was typed, its row in a CSV
+        # file, and the line of plotFences.ruledNotBuilt the plot waits for.
+        located["sentence"] = problem["sentence"]
+        located["value"] = problem.get("value")
+        located["fileRow"] = problem.get("fileRow")
+        located["waitsFor"] = problem.get("waitsFor")
+    return located
 
 
 def health_finding_facts(outcome: dict) -> list:
-    """The `figure_problems` fact for site_health: one entry per figure."""
-    return list(outcome.get("problems") or [])
+    """The `figure_problems` fact for site_health: one entry per figure. A
+    plot's is left out while the owner has given no sentence for it (#1093), so no
+    row on the Problems tab ever says something nobody wrote."""
+    facts = []
+    for problem in outcome.get("problems") or []:
+        if problem["engine"] != PLOT_JOB or problem["sentence"] is not None:
+            facts.append(problem)
+    return facts
