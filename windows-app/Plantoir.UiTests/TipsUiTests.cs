@@ -89,6 +89,7 @@ public class TipsUiTests
         for (var at = app.Window.Automation.FocusedElement(); at is not null; at = walker.GetParent(at))
             Assert.NotEqual("tip-" + tip.Id, at.Properties.AutomationId.ValueOrDefault);
 
+        TopOf(app, tip);   // WinUI undoes a close made during its opening animation
         Assert.Single(CloseButtons(app)).AsButton().Invoke();
         WaitUntilGone(app, tip);
         WaitForTheLine(app, TipTrail.Closed(tip, withItsButton: false));
@@ -109,6 +110,7 @@ public class TipsUiTests
         WaitForTip(app, tip);
         Assert.NotEmpty(app.Window.FindAllDescendants(cf => cf.ByName(tip.Spoken)));
 
+        TopOf(app, tip);   // as for the close button
         CopyAPageEscapeUiTests.Front(app);
         CloseButtons(app)[0].Focus();
         FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
