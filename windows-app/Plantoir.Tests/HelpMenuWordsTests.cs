@@ -22,11 +22,11 @@ public class HelpMenuWordsTests
 
     /// <summary>
     /// The entries Windows has no menu item for: Plantoir has no Quit item on
-    /// Windows, and Set Up an Assistant… is #903's. An item that is built
+    /// Windows. An item that is built
     /// leaves this list and gets its path in the same commit.
     /// </summary>
     private static readonly string[] NotOnWindows =
-        ["plantoirQuitPlantoir", "reviseWithSetUpAnAssistant", "sectionReviseWithSetUpAnAssistant"];
+        ["plantoirQuitPlantoir"];
 
     /// <summary>What a title written as a name in the source says.</summary>
     private static readonly Dictionary<string, string> NamedTitles = new()
@@ -105,8 +105,10 @@ public class HelpMenuWordsTests
     private static void AddReviseWith(Dictionary<string, string?> paths, string submenu, string menus)
     {
         Assert.Contains("LocalAssistantMenuItemTitle = \"Local AI Assistant…\";", menus);
+        Assert.Contains("Add(sub.Items, AssistantSetUpWording.MenuItem, prefix + \"ReviseWithSetUpAnAssistant\", null, run: SetUpAnAssistant);", menus);
         paths[submenu] = null;
-        foreach (string title in new[] { ClaudeCodeLauncher.MenuItemTitle, CodexLauncher.MenuItemTitle, CopilotLauncher.MenuItemTitle, "Local AI Assistant…" })
+        foreach (string title in new[] { ClaudeCodeLauncher.MenuItemTitle, CodexLauncher.MenuItemTitle, CopilotLauncher.MenuItemTitle, "Local AI Assistant…",
+                                            Plantoir.Core.Models.SetUp.AssistantSetUpWording.MenuItem })
             paths[submenu + Separator + title] = null;
     }
 

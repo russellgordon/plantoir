@@ -22,7 +22,7 @@ public class SharedStateScanTests
     /// <summary>The writes with no lock in sight, by file, and why each is safe.</summary>
     private static readonly Dictionary<string, (int Count, string Why)> Allowed = new(StringComparer.Ordinal)
     {
-        ["Plantoir/App.xaml.cs"] = (12, "the interface thread's own: the app's windows, its launch and its quit; the settings and the updater are set as it launches"),
+        ["Plantoir/App.xaml.cs"] = (13, "the interface thread's own: the app's windows, its launch and its quit; the settings and the updater are set as it launches"),
         ["Plantoir/MainWindow.xaml.cs"] = (2, "the interface thread's own"),
         ["Plantoir/Services/BackupSpaceNews.cs"] = (4, "the interface thread's own: the news is taken there"),
         ["Plantoir/Services/CourseNameCatalogs.cs"] = (2, "the interface thread's own; the same list whoever reads it first"),

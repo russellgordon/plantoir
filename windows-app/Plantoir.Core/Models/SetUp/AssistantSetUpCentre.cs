@@ -13,7 +13,7 @@ public sealed record SetUpTrailLine(string Event, string Text);
 /// unasked. Safe from any thread; <see cref="Changed"/> comes on whichever
 /// thread made the change, never under the lock.
 /// </summary>
-public sealed class AssistantSetUpCentre
+public sealed class AssistantSetUpCentre : IAssistantSetUps
 {
     /// <summary>The signed-in question gets this, not a set-up's half hour.</summary>
     private static readonly TimeSpan LongestQuestion = TimeSpan.FromSeconds(30);

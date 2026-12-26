@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Models;
 using Plantoir.Services;
@@ -301,7 +302,7 @@ public sealed partial class SidebarPane
                 if (anyShown) between = separator;
                 continue;
             }
-            bool shown = item.IsEnabled && (item is not MenuFlyoutSubItem sub || LeaveOutWhatCannotBeUsed(sub.Items));
+            bool shown = item.IsEnabled && (item is not MenuFlyoutSubItem sub || LeaveOutWhatCannotBeUsed(sub.Items) && HoldsMoreThanSetUp(sub));
             item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
             if (!shown) continue;
             if (between is not null) between.Visibility = Visibility.Visible;
@@ -312,6 +313,15 @@ public sealed partial class SidebarPane
             foreach (var item in items) item.Visibility = item is MenuFlyoutSeparator ? Visibility.Collapsed : Visibility.Visible;
         return anyShown;
     }
+
+    /// <summary>Revise With is left out when every assistant here must wait (<see cref="Plantoir.Core.Models.SetUp.AssistantSetUpPane.ReviseWithIsOffered"/>); any other submenu stays.</summary>
+    private static bool HoldsMoreThanSetUp(MenuFlyoutSubItem sub)
+    {
+        var others = sub.Items.OfType<MenuFlyoutItem>().Where(item => AutomationProperties.GetAutomationId(item) != SetUpAnAssistantInARow).ToList();
+        return Plantoir.Core.Models.SetUp.AssistantSetUpPane.ReviseWithIsOffered(others.Count, others.Count(item => item.IsEnabled));
+    }
+
+    private const string SetUpAnAssistantInARow = "rowReviseWithSetUpAnAssistant";
 
     /// <summary>
     /// A row menu's state, read when the menu OPENS (row 104's staleness

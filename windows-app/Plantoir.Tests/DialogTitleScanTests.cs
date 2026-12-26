@@ -53,6 +53,7 @@ public class DialogTitleScanTests
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,
         ["Views/ObsidianWorld.cs"] = 5,   // the add-ons offer and the reopen question (#581); the closing question (#1003), the wait and the alert (#1008)
+        ["Views/OtherAssistantsSettingsPane.cs"] = 1,   // #903: the confirmation before a set-up, its title the contract's, its words under FormBuilders.DialogExplanation (Remove's question is FactsQuestionDialog's)
         ["Views/PlanningTabView.cs"] = 1,   // #801, #820: one alert, for Plan a Unit's refusal and its door, and for Open in Browser
         ["Views/PicturesMissingDialog.cs"] = 1,   // #912 night 3w: a restore that could not find some pictures, its title a plain string, its message the alert's own words (no explanation under the title)
         ["Views/PlanShareBarView.cs"] = 1,   // #824: the course that is busy, its title the contract's, its words under FormBuilders.DialogExplanation (Stop Sharing's question is FactsQuestionDialog's)
