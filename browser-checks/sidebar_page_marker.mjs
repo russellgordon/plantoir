@@ -545,12 +545,13 @@ async function connect(chunk) {
   // 5. What is SEEN of the words, opacity counted: a colour that is right and
   // then faded would still be too faint.
   const darkFooterAndDates = async (mode, { dates = false } = {}) => {
-    const wanted = [{ name: "the footer's words", selector: "footer p", share: 0.7 }]
-    if (dates) wanted.push({ name: "a date in the list of pages", selector: "li.section-li > .section > .meta", share: 0.6 })
+    const wanted = [{ name: "the footer's words", selector: "footer, footer *:not(a, a *)", share: 0.7 }]
+    if (dates) wanted.push({ name: "a date in the list of pages", selector: "li.section-li > .section > .meta, li.section-li > .section > .meta *", share: 0.6 })
     for (const { name, selector, share } of wanted) {
       const found = await evaluate(`(() => {
         const m = window.__plMarker
-        const words = [...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.textContent.trim())
+        const saysSomething = (one) => [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+        const words = [...document.querySelectorAll(${JSON.stringify(selector)})].find(saysSomething)
         if (!words) return null
         const ground = m.channels(m.backdrop(words))
         const over = (colour, alpha) => m.channels(colour).slice(0, 3).map((value, i) => value * alpha + ground[i] * (1 - alpha))
@@ -562,7 +563,7 @@ async function connect(chunk) {
       if (!found) { problems.push(`${mode}: ${name} could not be found`); continue }
       report[`${mode}: ${name}`] = +found.seen.toFixed(2)
       // Rounding to whole colours moves the ratio by a few hundredths.
-      if (found.seen < found.quartz - 0.1) problems.push(`${mode}: ${name} is ${found.seen.toFixed(2)}:1 on the page, fainter than the ${found.quartz.toFixed(2)}:1 Quartz draws`)
+      if (found.seen < found.quartz - 0.1) problems.push(`${mode}: ${name}: ${found.seen.toFixed(2)}:1 on the page, fainter than the ${found.quartz.toFixed(2)}:1 Quartz draws`)
     }
   }
 
