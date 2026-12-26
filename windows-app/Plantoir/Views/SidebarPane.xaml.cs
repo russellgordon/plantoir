@@ -416,7 +416,7 @@ public sealed partial class SidebarPane : UserControl
     /// </summary>
     private bool _aDeleteIsUnderWay;
     private WorkspaceViewModel Workspace => _window.Workspace;
-    private DateTime _lastTreeInteraction = DateTime.MinValue;
+    private readonly SidebarFold _fold = new();
 
     /// <summary>The menus and − ruled again after a fold: one ruling for the many rows a cleared filter opens (#1164).</summary>
     private readonly RedrawOnce _foldRuling;
@@ -430,9 +430,9 @@ public sealed partial class SidebarPane : UserControl
         // clicks arrive with the event already handled, so listen to handled
         // events too). Collapsed uses this to tell a real fold from a glitch.
         Tree.AddHandler(PointerPressedEvent,
-            new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => _lastTreeInteraction = DateTime.UtcNow), true);
+            new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => _fold.NoteAClick(DateTime.UtcNow)), true);
         Tree.AddHandler(KeyDownEvent,
-            new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => _lastTreeInteraction = DateTime.UtcNow), true);
+            new Microsoft.UI.Xaml.Input.KeyEventHandler((_, args) => _fold.NoteAKey(args.Key == Windows.System.VirtualKey.Left, DateTime.UtcNow)), true);
         Tree.Collapsed += Tree_Collapsed;
         Tree.Expanding += Tree_Expanding;
         // Loaded alone is not enough: in a window that opens on the folder picker
@@ -549,8 +549,8 @@ public sealed partial class SidebarPane : UserControl
     /// course folded "Courses & Clubs" the moment the wizard closed, and the
     /// collapse can land many frames after the rebuild, so no fixed-length
     /// re-assert after Refresh is reliable. Catching the collapse itself is:
-    /// if a row that asks to be open folds with no recent pointer or key input
-    /// on the tree, it was the glitch — reopen it.
+    /// if a row that asks to be open folds with no recent click or Left arrow
+    /// on the tree (<see cref="SidebarFold"/>), it was the glitch — reopen it.
     /// </summary>
     private void Tree_Collapsed(TreeView sender, TreeViewCollapsedEventArgs args)
     {
@@ -564,7 +564,7 @@ public sealed partial class SidebarPane : UserControl
         // tree) still shows no input.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            if ((DateTime.UtcNow - _lastTreeInteraction).TotalMilliseconds < 1000)
+            if (_fold.IsTheTeachers(DateTime.UtcNow))
             {
                 // The teacher folded this on purpose: remember it (row 99).
                 row.IsExpanded = false;
