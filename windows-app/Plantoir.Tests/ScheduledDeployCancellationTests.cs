@@ -295,6 +295,36 @@ public class ScheduledDeployCancellationTests : IDisposable
         finally { TaskScheduling.SchtasksForTests = scheduler; }
     }
 
+    /// <summary>
+    /// A letter typed in the Filter box reads the list Windows gave last,
+    /// however old (#1164); a list forgotten since is asked for again.
+    /// </summary>
+    [Fact]
+    public void TheListAsLastReadAsksWindowsOnlyWhenThereIsNone()
+    {
+        var scheduler = TaskScheduling.SchtasksForTests!;
+        int asked = 0;
+        try
+        {
+            TaskScheduling.SchtasksForTests = arguments =>
+            {
+                asked++;
+                return scheduler(arguments);
+            };
+            var read = TaskScheduling.All(asLastRead: true);
+            Assert.Equal(1, asked);
+            TaskScheduling.MakeTheListOldForTests();
+            Assert.Same(read, TaskScheduling.All(asLastRead: true));
+            Assert.Equal(1, asked);
+            TaskScheduling.All();
+            Assert.Equal(2, asked);
+            TaskScheduling.ForgetTheList();
+            TaskScheduling.All(asLastRead: true);
+            Assert.Equal(3, asked);
+        }
+        finally { TaskScheduling.SchtasksForTests = scheduler; }
+    }
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

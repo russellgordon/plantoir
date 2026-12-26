@@ -407,12 +407,18 @@ public static partial class TaskScheduling
     /// One <c>schtasks /Query</c> for the lot, remembered for two seconds,
     /// because the sidebar asks for each section as it draws.
     /// </summary>
-    public static IReadOnlyList<ScheduledTask> All()
+    /// <param name="asLastRead">
+    /// The remembered list, however old, and Windows is asked only when there
+    /// is none: for a letter typed in the sidebar's Filter box, which changes
+    /// no deploy, and which must not wait for Windows (#1164). What Plantoir
+    /// changes itself forgets the list (<see cref="ForgetTheList"/>).
+    /// </param>
+    public static IReadOnlyList<ScheduledTask> All(bool asLastRead = false)
     {
         int changesBefore;
         lock (ListGate)
         {
-            if (_list is { } fresh && DateTime.UtcNow - _listTakenAt < TimeSpan.FromSeconds(2)) return fresh;
+            if (_list is { } fresh && (asLastRead || DateTime.UtcNow - _listTakenAt < TimeSpan.FromSeconds(2))) return fresh;
             changesBefore = _listChanges;
         }
 
@@ -453,6 +459,12 @@ public static partial class TaskScheduling
     /// <summary>How many times the list has been forgotten.</summary>
     private static int _listChanges;
 
+    /// <summary>The remembered list as it is once its two seconds are over, without waiting for them.</summary>
+    internal static void MakeTheListOldForTests()
+    {
+        lock (ListGate) _listTakenAt = DateTime.MinValue;
+    }
+
     /// <summary>Forget the remembered list — after anything that changes it.</summary>
     public static void ForgetTheList()
     {
@@ -468,10 +480,10 @@ public static partial class TaskScheduling
     /// same course code in last year's working folder is a different alarm
     /// (<c>scheduledDeployCancellation.scopedToOneWorkingFolder</c>).
     /// </summary>
-    public static IReadOnlyList<ScheduledTask> InFolder(string workingFolder)
+    public static IReadOnlyList<ScheduledTask> InFolder(string workingFolder, bool asLastRead = false)
     {
         string mine = FolderContainers.FolderIdentifier(workingFolder);
-        return All().Where(task => task.WorkingFolder is { } folder
+        return All(asLastRead).Where(task => task.WorkingFolder is { } folder
                                    && FolderContainers.FolderIdentifier(folder) == mine).ToList();
     }
 
@@ -480,15 +492,15 @@ public static partial class TaskScheduling
     /// compared upper-cased — the form a task set before #309 keeps it in.
     /// When a new and an old one both stand, the new one answers.
     /// </summary>
-    public static ScheduledTask? For(string workingFolder, string courseCode, int section) =>
-        InFolder(workingFolder)
+    public static ScheduledTask? For(string workingFolder, string courseCode, int section, bool asLastRead = false) =>
+        InFolder(workingFolder, asLastRead)
             .Where(task => SameCode(task.CourseCode, courseCode) && task.Section == section)
             .OrderBy(task => task.HasTheOldName)
             .FirstOrDefault();
 
     /// <summary>When this folder's deploy of a section will run, or null if none is set.</summary>
-    public static DateTime? NextRun(string workingFolder, string courseCode, int section) =>
-        For(workingFolder, courseCode, section)?.NextRun;
+    public static DateTime? NextRun(string workingFolder, string courseCode, int section, bool asLastRead = false) =>
+        For(workingFolder, courseCode, section, asLastRead)?.NextRun;
 
     internal static bool SameCode(string a, string b) =>
         string.Equals(a.ToUpperInvariant(), b.ToUpperInvariant(), StringComparison.Ordinal);

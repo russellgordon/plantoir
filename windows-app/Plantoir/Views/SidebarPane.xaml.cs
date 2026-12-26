@@ -1191,7 +1191,7 @@ public sealed partial class SidebarPane : UserControl
             // can delete the task themselves, and a badge promising a deploy
             // that will not happen is worse than no badge.
             row.ScheduledDeploy = Workspace.WorkspacePath is { } scheduledIn
-                ? TaskScheduling.NextRun(scheduledIn, course.Code, number)
+                ? TaskScheduling.NextRun(scheduledIn, course.Code, number, asLastRead: _theFilterIsBeingTyped)
                 : null;
             // Re-read on every pass for the same reason as the clock above, and
             // read rather than remembered: the record is on disk, an overnight
@@ -1505,7 +1505,7 @@ public sealed partial class SidebarPane : UserControl
         // most teachers setting a 6:30 deploy know exactly what they want and
         // should not have to describe it in a sentence first.
         var scheduled = Workspace.WorkspacePath is { } scheduledIn
-            ? TaskScheduling.NextRun(scheduledIn, course.Code, number)
+            ? TaskScheduling.NextRun(scheduledIn, course.Code, number, asLastRead: _theFilterIsBeingTyped)
             : null;
         if (scheduled is { } when)
         {
@@ -3108,10 +3108,15 @@ public sealed partial class SidebarPane : UserControl
         if (args.NewValue is SidebarRow row && sender is TextBlock title) row.TitleIsCutShort = title.IsTextTrimmed;
     }
 
+    /// <summary>True while the rows are drawn for a letter in the Filter box: Windows is not asked again what is scheduled, which held the window for seconds (#1164).</summary>
+    private bool _theFilterIsBeingTyped;
+
     private void Filter_TextChanged(object sender, TextChangedEventArgs e)
     {
         Workspace.FilterText = FilterBox.Text;
-        Refresh();
+        _theFilterIsBeingTyped = true;
+        try { Refresh(); }
+        finally { _theFilterIsBeingTyped = false; }
     }
 
     // ---- Dialog launchers ------------------------------------------------
