@@ -55,7 +55,10 @@ public class OtherAssistantsSettingsUiTests : IDisposable
     private static AutomationElement OpenFromReviseWith(DrivenApp app)
     {
         app.SelectCourse(Code);
-        EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+        // Opened through its own pattern: a real click puts the pointer on it first, which
+        // opens it by itself, and the press may then close it again (VM B, 2026-12-26).
+        AutomationElement revise = MenuBar.Open(app, "Course", "courseReviseWith")["courseReviseWith"];
+        revise.Patterns.ExpandCollapse.Pattern.Expand();
         var item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithSetUpAnAssistant")), Patience).Result;
         Assert.True(item is not null, "Revise With has no Set Up an Assistant…");
         Assert.Equal(AssistantSetUpWording.MenuItem, item!.Name);
