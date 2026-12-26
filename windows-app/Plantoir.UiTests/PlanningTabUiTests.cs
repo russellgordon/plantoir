@@ -330,6 +330,39 @@ public class PlanningTabUiTests
     });
 
     /// <summary>
+    /// With nothing pressed, the sharing controls stay for as long as the plan
+    /// shows. They were once seen to leave the accessibility tree after about
+    /// 67 seconds, so this watches for two minutes. If one goes, the message
+    /// says what UI Automation finds at the place where it was: the control
+    /// itself means it is still drawn and only the walk through the tree misses
+    /// it; anything else means the bar has really gone.
+    /// </summary>
+    [UiFact]
+    public void TheSharingControlsStayWhileThePlanShows() => WithAnAssistant(() =>
+    {
+        using var app = new DrivenApp(WriteTheCourses);
+        ShowPlanning(app, Code, "planShareBar");
+        string[] controls = { "planShareProtect", "planShareAnswerKeys", "planShareButton" };
+        var places = new Dictionary<string, System.Drawing.Rectangle>();
+        foreach (string id in controls) places[id] = app.Find(id, id).BoundingRectangle;
+        var plan = app.Find("planningWebView", "the plan").BoundingRectangle;
+
+        var watched = System.Diagnostics.Stopwatch.StartNew();
+        while (watched.Elapsed < TimeSpan.FromMinutes(2))
+        {
+            foreach (string id in controls)
+            {
+                if (app.FindOrNull(id, TimeSpan.FromSeconds(5)) is not null) continue;
+                System.Drawing.Rectangle place = places[id];
+                var middle = new System.Drawing.Point(place.X + place.Width / 2, place.Y + place.Height / 2);
+                string there = app.Window.Automation.FromPoint(middle)?.Properties.AutomationId.ValueOrDefault ?? "nothing";
+                Assert.Fail($"{id} left the tree after {watched.Elapsed.TotalSeconds:0} s; at its place there is \"{there}\"; "
+                            + $"the plan was {plan} and is {app.FindOrNull("planningWebView")?.BoundingRectangle}");
+            }
+        }
+    });
+
+    /// <summary>
     /// The page on screen, and not the list's, is what the browser is handed. A
     /// driven run writes what it would have opened and starts no browser.
     /// </summary>

@@ -143,6 +143,24 @@ public class CoursePageTabsTests
     }
 
     /// <summary>
+    /// A look that goes wrong, as it reads or as it draws, leaves the bar's
+    /// rows as they were: new ones are whole before they take the old ones'
+    /// place, and nothing ever empties the ones on screen.
+    /// </summary>
+    [Fact]
+    public void ALookThatGoesWrongLeavesTheShareBarsRows()
+    {
+        Assert.DoesNotContain("_rows.Children.Clear()", ShareBar);
+        Assert.Contains("        _rows = NoRowsYet();\n        try\n        {\n            AddTheRows();\n        }\n"
+                        + "        catch\n        {\n            _rows = onScreen;\n            throw;\n        }\n"
+                        + "        _scroller.Content = _rows;\n", ShareBar);
+        // Every look, whoever asks for it, comes through the one place that catches.
+        Assert.Contains("        try\n        {\n            ReadThenDraw();\n        }\n        catch (Exception problem)\n", ShareBar);
+        Assert.Equal(2, ShareBar.Split("ReadThenDraw()").Length - 1);
+        Assert.Contains("            _befores = PlanShareBefore.All(_course.DirectoryPath);\n            _markers = markers;", ShareBar);
+    }
+
+    /// <summary>
     /// Nothing in the bar or the empty tab is laid out by a panel that lets
     /// what does not fit run out of it (#838): what a teacher sees is
     /// <c>PlanningTabUiTests</c>', the arithmetic <see cref="WrappedRowTests"/>'.

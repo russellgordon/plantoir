@@ -35,7 +35,10 @@ public sealed class PlanShareBarView : UserControl
     private readonly Course _course;
     private readonly string _folder;
     private PlanShareRunner _share = new();
-    private readonly StackPanel _rows = new() { Spacing = 8 };
+    private readonly ScrollViewer _scroller;
+
+    /// <summary>The rows on screen; while <see cref="Draw"/> is at work, the ones being made.</summary>
+    private StackPanel _rows = NoRowsYet();
 
     private IReadOnlyList<PlanShareMarker> _markers = Array.Empty<PlanShareMarker>();
     private IReadOnlyDictionary<int, PlanShareBefore> _befores = new Dictionary<int, PlanShareBefore>();
@@ -74,14 +77,14 @@ public sealed class PlanShareBarView : UserControl
         _course = course;
         _folder = workingFolder;
         // The scroll bar is laid 16 over the content's edge, so that much is left for it.
-        var scroller = new ScrollViewer
+        _scroller = new ScrollViewer
         {
             Content = _rows, Padding = new Thickness(16, 8, 16, 8),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
         // On the scroller: a UserControl has no automation peer, so an id on it never reaches the tree.
-        AutomationProperties.SetAutomationId(scroller, "planShareBar");
-        _frame = new Border { BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Themed("DividerStrokeColorDefaultBrush"), Child = scroller };
+        AutomationProperties.SetAutomationId(_scroller, "planShareBar");
+        _frame = new Border { BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Themed("DividerStrokeColorDefaultBrush"), Child = _scroller };
         Content = _frame;
         Loaded += (_, _) =>
         {
@@ -151,18 +154,36 @@ public sealed class PlanShareBarView : UserControl
 
     private void FilesChanged() => DispatcherQueue.TryEnqueue(ReadTheFiles);
 
+    /// <summary>
+    /// Every look comes through here, on the window's thread. One that goes
+    /// wrong, as it reads or as it draws, leaves the rows that are there; the
+    /// next look tries again.
+    /// </summary>
     private void ReadTheFiles()
+    {
+        try
+        {
+            ReadThenDraw();
+        }
+        catch (Exception problem)
+        {
+            App.LogDiagnostic($"Share bar for {_course.Code}: a look went wrong, and its rows stay as they were: {problem}");
+        }
+    }
+
+    private void ReadThenDraw()
     {
         // A folder that is not there says nothing about its shares: they stay as last read.
         if (!WorkingFolderDrive.IsAway(_folder))
         {
-            _markers = PlanSharing.Markers(_course.DirectoryPath);
+            IReadOnlyList<PlanShareMarker> markers = PlanSharing.Markers(_course.DirectoryPath);
             _befores = PlanShareBefore.All(_course.DirectoryPath);
+            _markers = markers;   // both or neither
         }
         string says = WhatItSays();
         if (says == _drawn) return;
-        // A drawing that throws leaves some rows out: forgotten first, so that
-        // the next look draws them all again.
+        // Forgotten first, so that after a drawing that throws the next look
+        // draws again.
         _drawn = null;
         Draw();
         _drawn = says;
@@ -182,9 +203,27 @@ public sealed class PlanShareBarView : UserControl
 
     // ---- Drawing -----------------------------------------------------------
 
+    private static StackPanel NoRowsYet() => new() { Spacing = 8 };
+
+    /// <summary>The new rows are all made before they take the old ones' place, so the bar is never without its controls.</summary>
     private void Draw()
     {
-        _rows.Children.Clear();
+        StackPanel onScreen = _rows;
+        _rows = NoRowsYet();
+        try
+        {
+            AddTheRows();
+        }
+        catch
+        {
+            _rows = onScreen;
+            throw;
+        }
+        _scroller.Content = _rows;
+    }
+
+    private void AddTheRows()
+    {
         int thisYear = ThisYear;
         if (IsNotPutBack(thisYear)) AddNotPutBack(thisYear, Current);
         else if (Current is { } marker) AddShared(marker);
