@@ -351,6 +351,26 @@ class WordsThatWereFaded(unittest.TestCase):
         self.assertEqual(rule_of(sheet, "footer img"), ["opacity: 0.7;"])
 
 
+class TheHeadingInView(unittest.TestCase):
+    """Every heading of the page's contents has the same weight, so only
+    strength tells the one in view from the others (#1195)."""
+
+    LEAST_APART = 2.0
+
+    def test_in_every_look_it_stands_apart_from_a_heading_at_rest(self):
+        found = rule_of(a_stylesheet(), ".toc .toc-content ul > li > a.in-view")
+        # Quartz draws it in `dark` at .75 unless a rule here says otherwise.
+        opacity = float(re.search(r"opacity: ([\d.]+);", found[0]).group(1)) if found else 0.75
+        apart = []
+        for scheme_id, _, mode, _, _ in looks():
+            scheme, made = site_colours(scheme_id, mode)
+            in_view = over(scheme["dark"], opacity, scheme["light"])
+            apart.append((round(ratio(in_view, made["--pl-grey-words"]), 2), f"{scheme_id} {mode}"))
+        close = [look for look in apart if look[0] < self.LEAST_APART]
+        self.assertEqual(close, [], f"{len(close)} looks; the closest is {min(apart)}")
+        print("the heading in view, the closest look:", min(apart))
+
+
 class TagsOnTheirPill(unittest.TestCase):
     """A tag sits on a tinted pill, so its words are measured there (#1195)."""
 

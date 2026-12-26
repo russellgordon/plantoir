@@ -5933,8 +5933,10 @@ heading of the page's contents that is not in view (.35, 1.96) and the footer
 (.7, its links 2.65). All are at full strength in a real colour:
 `--pl-grey-words`, and for the footer's links `--pl-footer-link`, which is
 `secondary` as faint as .7 made it, moved only where that does not read (53
-looks). Pictures in the footer stay at .7. The heading in view keeps Quartz's
-.75 of `--dark` (5.45 at least), so it still stands out from the others.
+looks). Pictures in the footer stay at .7. The heading in view is `--dark`
+at full strength, not Quartz's .75: the others are stronger than they were, and
+at .75 it was only 1.21 to 1 from them in Vintage Sepia. It is now at least 2
+to 1 from them in every look, which the test holds.
 
 **Tags** sit on a tinted pill, `highlight` over what is under it, and are
 measured there: `--pl-tag` (27 looks change), `--pl-tag-pointed-at` (36), and

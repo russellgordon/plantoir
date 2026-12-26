@@ -7293,6 +7293,10 @@ footer {
   opacity: 1;
   color: var(--pl-grey-words);
 }
+/* The heading in view, told from the others by its strength alone. */
+.toc .toc-content ul > li > a.in-view {
+  opacity: 1;
+}
 footer p,
 footer ul,
 footer ol,
