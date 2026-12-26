@@ -325,6 +325,19 @@ final class PreviewAddressTests: XCTestCase {
         XCTAssertFalse(text.contains("still working"))
     }
 
+    /// #1148: a deploy whose launcher has ended is still making its Undo step.
+    @MainActor
+    func testATaskThatGoesOnAfterItsLauncherKeepsCounting() {
+        let runner: ScriptRunner = ScriptRunner()
+        runner.milestones = TaskMilestones.deployToFolder
+        runner.isRunning = false
+        let now: Date = Date()
+        runner.lastOutputAt = now.addingTimeInterval(-8)
+        let text: String = runner.milestoneText(asOf: now, taskGoesOn: true)
+        XCTAssertTrue(text.hasSuffix("still working… (8s)"), "got: \(text)")
+        XCTAssertFalse(runner.milestoneText(asOf: now, taskGoesOn: false).contains("still working"))
+    }
+
     @MainActor
     func testAFinishedTaskShowsNoTimerHoweverQuiet() {
         let runner: ScriptRunner = ScriptRunner()

@@ -676,6 +676,12 @@ that finished while the teacher was on section 2 showed "Done" on return.
   `deployAndWait`'s awaits. Re-keying there would leave the first folder's run
   "preparing" until quit and drive the second folder's runner (plan review,
   H1). `run.isPreparing` is cleared by a `defer` on every return.
+- `isBusy` is the one answer to "has this section's deploy finished?" (#1148).
+  Deploy is greyed by it and the panel holds back "Done" by it
+  (`TaskProgressView.showsAsWorking`), so the two change together. It stays
+  true past the last launcher, while the deploy's Undo step is made and until
+  `deployAndWait` gives back its claim (`holdsTheSection`); Cancel is gone by
+  then, since nothing is left to stop.
 - What a deploy found is read from its record: `deployAndWait` calls
   `run.noteEnded()`, and whichever view shows the section reads again in
   `.onChange(of: deployRun.endings)` or on appearing (`takeWhatTheDeployLeft`).

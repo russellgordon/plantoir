@@ -1774,7 +1774,10 @@ class ScriptRunner {
     /// gone quiet for a few seconds — long npm installs are the usual
     /// culprit — a live "still working… (Ns)" timer counts up so the
     /// step never looks frozen. Mirrors the Windows app's behaviour.
-    func milestoneText(asOf now: Date) -> String {
+    ///
+    /// `taskGoesOn`: the task is still working though its launcher has ended,
+    /// as a deploy is while its Undo step is made (#1148). It counts then too.
+    func milestoneText(asOf now: Date, taskGoesOn: Bool = false) -> String {
         // What a launcher is waiting for names itself, with the wait's own
         // counter, in place of "still working…" (#378, decision 3).
         if isRunning && !waitingSentence.isEmpty, let since = waitingSince {
@@ -1785,7 +1788,7 @@ class ScriptRunner {
             return "\(currentMilestoneLabel) \(stepDetail)"
         }
         let quietSeconds: Int = Int(now.timeIntervalSince(lastOutputAt))
-        if isRunning && quietSeconds >= 4 {
+        if (isRunning || taskGoesOn) && quietSeconds >= 4 {
             return "\(currentMilestoneLabel) still working… (\(quietSeconds)s)"
         }
         return currentMilestoneLabel

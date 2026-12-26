@@ -332,7 +332,7 @@ struct SectionDetailView: View {
     }
 
     var isBusy: Bool {
-        return previewRunner.isRunning || deployRunner.isRunning
+        return previewRunner.isRunning || deployRun.isBusy
     }
 
     /// This section's deploy, as the app holds it for the life of the app
@@ -652,7 +652,7 @@ struct SectionDetailView: View {
         courseCode: String,
         sectionNumber: Int
     ) -> Bool {
-        if run.isPreparing || run.runner.isRunning {
+        if run.isBusy {
             return true
         }
         guard let folderPath else {
@@ -1455,7 +1455,7 @@ struct SectionDetailView: View {
                 showAnythingWaiting()
                 return
             }
-            if deployRunner.isRunning || isPreparingDeploy || somebodyElseIsPublishing {
+            if deployRun.isBusy || somebodyElseIsPublishing {
                 // Say so. Every other gated control here disables itself or
                 // shows a refusal; swallowing the press is the silence this
                 // whole feature exists to remove, arriving in the button meant
@@ -1811,7 +1811,7 @@ struct SectionDetailView: View {
         return SectionDetailView.frontPageMayBeAskedAbout(
             isKeptForReference: course.isKeptForReference,
             isBeingCopied: workspace.isBeingCopied(course.code),
-            isBusy: isBusy || isPreparingDeploy,
+            isBusy: isBusy,
             sectionIsDeploying: sectionIsDeploying,
             anotherProgramIsBuilding: anotherProgramIsBuilding
         )
@@ -1926,7 +1926,8 @@ struct SectionDetailView: View {
                                 openTheFolderADeployNamed(sectionFolder)
                             },
                             taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber),
-                            fullCloudflareAccount: fullCloudflareAccountPanel
+                            fullCloudflareAccount: fullCloudflareAccountPanel,
+                            deployRun: deployRun
                         )
                     }
                 }
@@ -1984,7 +1985,7 @@ struct SectionDetailView: View {
     var deployProgressTitle: String {
         return SectionDetailView.deployProgressTitle(
             sectionName: sectionName,
-            isRunning: deployRunner.isRunning,
+            isRunning: deployRun.isBusy,
             legCount: deployRunner.legs.count,
             currentDestinationDescription: deployRunner.currentLeg.map { leg in
                 DeployCommand.destinationDescription(for: leg.destination)
@@ -2822,12 +2823,15 @@ struct SectionDetailView: View {
             )
             return AssistSiteWorkResult.builtElsewhere(course: course)
         }
+        run.holdsTheSection = true
         defer {
             CourseActivity.endPublish(
                 folderPath: workspaceURL.path,
                 courseCode: course.code,
                 sectionNumber: sectionNumber
             )
+            // With the claim, so "Done" and Deploy come back together (#1148).
+            run.holdsTheSection = false
         }
 
         // Claim the console for the deploy panel before touching the preview
@@ -2931,6 +2935,8 @@ struct SectionDetailView: View {
             // de-headlining it was the intent, discarding it was not.
             // Through the run (#706): the view that pressed Deploy may have
             // gone, and whichever view shows the section takes them.
+            // Nothing awaited from here to the return: the view takes this
+            // ending only once the section is given back (#1148).
             run.noteEnded()
             return buildAnswer
         }
@@ -2940,6 +2946,8 @@ struct SectionDetailView: View {
         // folder warning. Taken from the FIRST leg: every destination publishes
         // the same built site, so a second leg only repeats the findings.
         // Handed over through the run, as above (#706).
+        // Nothing awaited from here to the return: the view takes this
+        // ending only once the section is given back (#1148).
         run.noteEnded()
 
         return MultiDestinationDeployRunner.result(
