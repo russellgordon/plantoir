@@ -228,10 +228,11 @@ final class SectionVerbs {
 
     /// Cancel at Deploy over a front page that could not follow (ruling
     /// 227.2): every page the hide hid is published as it was. When they
-    /// cannot be, the Undo list and everything else stay as they are.
+    /// cannot be, the Undo list and everything else stay as they are. True when
+    /// they were.
     func takeBackTheHideAtDeploy(
         _ hide: AssistToolOutcome.HideMade, courseCode: String, sectionNumber: Int
-    ) async {
+    ) async -> Bool {
         let isTakenBack: Bool = await UndoTakenBack.takeBack(
             hide.step, folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber
         )
@@ -244,6 +245,7 @@ final class SectionVerbs {
         if hide.previewWasStopped {
             toolRunner.startThePreviewStoppedAtDeploy(courseCode: courseCode, sectionNumber: sectionNumber)
         }
+        return isTakenBack
     }
 
     /// How the front page followed Get Ready, whose sheet runs apart from

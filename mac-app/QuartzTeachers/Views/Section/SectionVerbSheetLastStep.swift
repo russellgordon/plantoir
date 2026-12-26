@@ -113,6 +113,9 @@ extension SectionVerbSheetModel {
         // both to say, the front page is first.
         anotherProgramToSayNext = outcome.anotherProgramChanged
         if let behind = outcome.frontPageStillShows {
+            if !sheetHasGone {
+                behind.noteThatItIsSaid()
+            }
             stoppedChange = StoppedChange(behind)
         } else {
             sayWhatAnotherProgramChanged()
@@ -147,6 +150,9 @@ extension SectionVerbSheetModel {
         }
         stage = .finished
         if let stillBehind = tried.stillBehind {
+            if !sheetHasGone {
+                stillBehind.noteThatItIsSaid()
+            }
             stoppedChange = StoppedChange(stillBehind)
         } else {
             sayWhatAnotherProgramChanged()

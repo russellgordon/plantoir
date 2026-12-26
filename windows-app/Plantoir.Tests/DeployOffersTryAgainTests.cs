@@ -601,6 +601,74 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Contains(offered.Offered, each => each.Seq == before);
     }
 
+    // ---- Functions: the trail after Cancel (ruling 240.3) ---------------------------------
+
+    /// <summary>Every case of <c>unticked classes after Cancel at Deploy</c>, word for word.</summary>
+    [Fact]
+    public void EveryCaseOfTheLineAfterCancel()
+    {
+        JsonNode entry = ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray()
+            .Single(each => each!["event"]!.ToString() == ActivityTrail.KeyFor(ActivityTrail.Event.UntickedClassesAfterCancel))!;
+        JsonArray cases = entry["cases"]!.AsArray();
+        Assert.Equal(9, cases.Count);
+        foreach (JsonNode? each in cases)
+        {
+            var hidden = new List<string>();
+            foreach (JsonNode? place in each!["stillHidden"]!.AsArray()) hidden.Add(place!.ToString());
+            var unticked = new List<ClassesDatedLater.Page>();
+            var pagesNow = new List<ClassesDatedLater.Page>();
+            foreach (JsonNode? place in each["unticked"]!.AsArray())
+            {
+                var page = new ClassesDatedLater.Page(place!.ToString(), "a title", new DateOnly(2026, 9, 14), true);
+                unticked.Add(page);
+                pagesNow.Add(page with { Visible = !hidden.Contains(page.Place) });
+            }
+            Assert.Equal(each["expect"]!.ToString(), ClassesDatedLater.AfterCancelLine(
+                unticked, ClassesDatedLater.StillHidden(unticked, pagesNow), each["isTakenBack"]!.GetValue<bool>(),
+                ClassPageSchemes.NounReading(each["noun"]?.ToString())));
+        }
+    }
+
+    /// <summary>
+    /// The window's own two calls, on real pages: published again, how many;
+    /// refused under a later change that published one of them, the other alone is
+    /// still hidden. MUST FAIL with the publishing
+    /// said whatever came of it, or with the pages not read again.
+    /// </summary>
+    [Fact]
+    public async Task CancelSaysOnTheTrailWhatBecameOfTheClasses()
+    {
+        await using SectionVerbs verbs = Verbs(TheWorkspace());
+        Course course = new Course(Code, CourseFolder, CourseConfiguration.Load(Path.Combine(CourseFolder, "course_config.json")));
+        IReadOnlyList<ClassesDatedLater.Page> unticked = [.. ClassesDatedLater.ClassPages(course, 1).Where(page => TwoOfThree.Contains(page.Place))];
+        Assert.Equal(2, unticked.Count);
+        string published = File.ReadAllText(PageOf(1));
+
+        long step = Assert.IsType<long>((await HideAtDeploy(verbs, TwoOfThree, tryingAgain: null))?.StepMade);
+        ClassesDatedLater.NoteAfterCancel(UndoTakenBack.TakeBackTheHide(Folder, Code, 1, step) is null, unticked, course, 1);
+        Assert.Equal(["after Cancel at Deploy, published 2 classes again"], LinesAfterCancel());
+
+        step = Assert.IsType<long>((await HideAtDeploy(verbs, TwoOfThree, tryingAgain: null))?.StepMade);
+        var since = new UndoActionStep(new UndoStepMaker("sheet", "savePage"), Folder, Code, 1, undo: TheList);
+        since.Write(PageOf(1), published);
+        since.Make();
+        ClassesDatedLater.NoteAfterCancel(UndoTakenBack.TakeBackTheHide(Folder, Code, 1, step) is null, unticked, course, 1);
+        Assert.Equal([1, 3], PublishedDays());
+        Assert.Equal("after Cancel at Deploy, could not publish 1 class again, so it is still hidden: " + TwoOfThree[1], LinesAfterCancel().Last());
+        Assert.Equal(2, LinesAfterCancel().Count);
+    }
+
+    private List<string> LinesAfterCancel()
+    {
+        var lines = new List<string>();
+        foreach (string line in File.ReadAllLines(Trail))
+        {
+            int start = line.IndexOf("after Cancel at Deploy", StringComparison.Ordinal);
+            if (start >= 0) lines.Add(line[start..]);
+        }
+        return lines;
+    }
+
     /// <summary>
     /// A front page that cannot be read has not followed (the review's H1): Try
     /// Again while another program lets nobody read it asks again, with the
@@ -803,9 +871,9 @@ public sealed class DeployOffersTryAgainTests : IDisposable
     /// <summary>
     /// The class is published again by hand while the front page's message is
     /// up. The front page showing it is then right, so Try Again has nothing to
-    /// change, and the class is found when it is looked for again: nothing is
-    /// deployed, and the pages stay as they are. The window looks again there
-    /// (<see cref="TheWindowKeepsNothingUntilTheDeployGoesOn"/>). MUST FAIL
+    /// change, and the class is found when it is looked for again, which
+    /// <see cref="AClassSeenAgainIsSaidAndTryAgainHidesIt"/> asks about. Its
+    /// Cancel leaves the pages as they are. MUST FAIL
     /// with the hide taken back over what was done since.
     /// </summary>
     [Fact]
@@ -818,8 +886,8 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         var hid = new ClassesDatedLater.HideAtDeploy(await HideAtDeploy(verbs, [dayThree.Place], tryingAgain: null), false);
         FrontPageStillShows behind = Assert.IsType<FrontPageStillShows>(hid.Answer!.FrontPageStillShows);
         Course course = Assert.Single(Workspace.DiscoverCourses(Folder));
-        string? Line() => ClassesDatedLater.LineWhenTheHideFailed("Deploy", 1, [dayThree], hid.WasDone, ClassesDatedLater.ClassPages(course, 1));
-        Assert.Null(Line());
+        int Seen() => ClassesDatedLater.StillSeen([dayThree], ClassesDatedLater.ClassPages(course, 1));
+        Assert.Equal(0, Seen());
 
         Assert.True(await ClassesDatedLater.TheFrontPageFollows(new FrontPageAtDeploy(behind),
             _ =>
@@ -828,7 +896,7 @@ public sealed class DeployOffersTryAgainTests : IDisposable
                 return Task.FromResult(true);
             },
             async still => (await verbs.TryTheFrontPageAgain(still, "Section ▸ Hide Pages…", previewFollows: false)).StillBehind));
-        Assert.NotNull(Line());
+        Assert.Equal(1, Seen());
 
         int takenBack = 0;
         var waits = new DeployThatWaits(() => { });
@@ -837,6 +905,118 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         waits.Cancel();
         Assert.Equal(0, takenBack);
         Assert.False(waits.GoesOn());
+    }
+
+    // ---- Functions: a class seen again, and which message comes first ------------------------
+
+    /// <summary>Every case of <c>seenAgain</c>, with Try Again first. MUST FAIL with the title of all of them for only some.</summary>
+    [Fact]
+    public void EveryCaseOfSeenAgainHasItsTitle()
+    {
+        JsonNode rule = ContractLoader.LoadJson("shared-rules.json")["classesDatedLater"]!["seenAgain"]!;
+        Assert.Equal(["tryAgainButton", "cancelButton"], rule["buttonOrder"]!["windows"]!.AsArray().Select(name => name!.ToString()));
+        var section = new List<ClassesDatedLater.Page>();
+        foreach (string title in new[] { "Unit 3, Day 1", "Unit 3, Day 2", "Unit 3, Day 3", "Unit 4, Day 1" }) section.Add(APage(title));
+        JsonArray cases = rule["cases"]!.AsArray();
+        Assert.Equal(7, cases.Count);
+        foreach (JsonNode? each in cases)
+        {
+            var unticked = new List<ClassesDatedLater.Page>();
+            foreach (JsonNode? title in each!["unticked"]!.AsArray()) unticked.Add(APage(title!.ToString()));
+            FactsQuestion asked = ClassesDatedLater.AskWhenSeenAgain(unticked, each["seen"]!.AsArray().Count, section,
+                new ClassPageNaming("Unit", ClassPageScheme.UnitDay), "Unit", ClassPageSchemes.NounReading(each["noun"]?.ToString()));
+            Assert.Equal((each["expect"]!.ToString(), "", "Try Again", "Cancel"), (asked.Title, asked.Message, asked.Action, asked.Cancel));
+            Assert.Empty(asked.Rows);
+        }
+
+        static ClassesDatedLater.Page APage(string title) => new("section1/All Classes/" + title, title, new DateOnly(2026, 9, 14), true);
+    }
+
+    /// <summary>
+    /// A class published again while the front page's message is up: asked
+    /// about, and Try Again hides it once more and goes on; Cancel deploys
+    /// nothing and leaves the page as it is. MUST FAIL with the hide's own
+    /// words shown and no Try Again.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AClassSeenAgainIsSaidAndTryAgainHidesIt(bool triesAgain)
+    {
+        TheFrontPageShows(day: 3, isReadOnly: true);
+        string published = File.ReadAllText(PageOf(3));
+        await using SectionVerbs verbs = Verbs(TheWorkspace());
+        var said = new List<string>();
+        AfterTheHide next = await HideAndSay(verbs, said, asTheFrontPageIsAsked: () => File.WriteAllText(PageOf(3), published), triesAgain);
+        Assert.Equal(["frontPage", "Unit 1, Day 3 was not hidden."], said);
+        Assert.Equal(triesAgain ? AfterTheHide.HidesAgain : AfterTheHide.IsCancelled, next);
+        Assert.Equal([1, 2, 3], PublishedDays());
+        if (!triesAgain) return;
+
+        said.Clear();
+        Assert.Equal(AfterTheHide.GoesOn, await HideAndSay(verbs, said, asTheFrontPageIsAsked: () => { }, triesAgain));
+        Assert.Empty(said);
+        Assert.Equal([1, 2], PublishedDays());
+    }
+
+    /// <summary>Every case of <c>messagesInOrder</c>, on real pages, each said once. MUST FAIL with the front page first.</summary>
+    [Fact]
+    public async Task EveryCaseOfMessagesInOrder()
+    {
+        JsonArray cases = ContractLoader.LoadJson("shared-rules.json")["classesDatedLater"]!["messagesInOrder"]!["cases"]!.AsArray();
+        Assert.Equal(3, cases.Count);
+        string published = File.ReadAllText(PageOf(3));
+        foreach (JsonNode? each in cases)
+        {
+            if (File.Exists(FrontPage)) File.SetAttributes(FrontPage, FileAttributes.Normal);
+            File.WriteAllText(PageOf(3), published);
+            TheFrontPageShows(day: 3, isReadOnly: each!["frontPageIsLocked"]!.GetValue<bool>());
+            bool isRaced = each["anotherProgramSavedThePage"]!.GetValue<bool>();
+            // The other program's version is hidden too, so nothing is seen again.
+            using EverythingStaysInUse? door = !isRaced ? null : new(fileInUseAtSwap: null, putBackFailsAt: 0, everythingStaysInUse: false,
+                anotherProgramSaves: (index, page) =>
+                {
+                    if (index != 0) return;
+                    using var inPlace = new FileStream(page, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                    inPlace.Seek(0, SeekOrigin.End);
+                    inPlace.Write("\nSaved in Obsidian.\n"u8);
+                });
+            await using SectionVerbs verbs = Verbs(TheWorkspace(door));
+            var said = new List<string>();
+            Assert.Equal(AfterTheHide.GoesOn, await HideAndSay(verbs, said, asTheFrontPageIsAsked: () => { }, triesAgain: false));
+            Assert.Equal(each["says"]!.AsArray().Select(message => message!.ToString()), said);
+            Assert.Equal([1, 2], PublishedDays());
+        }
+    }
+
+    /// <summary>Unit 1, Day 3 hidden, and everything said after it, in turn; the front page can be written once it has been asked about.</summary>
+    private async Task<AfterTheHide> HideAndSay(SectionVerbs verbs, List<string> said, Action asTheFrontPageIsAsked, bool triesAgain)
+    {
+        ClassesDatedLater.Page dayThree = new("section1/All Classes/Unit 1, Day 3", "Unit 1, Day 3", new DateOnly(2026, 9, 12), true);
+        Course course = Assert.Single(Workspace.DiscoverCourses(Folder));
+        string? before = await SectionVerbs.TheFrontPageBeforeTheHide(Folder, Code, 1);
+        var hid = new ClassesDatedLater.HideAtDeploy(await HideAtDeploy(verbs, [dayThree.Place], tryingAgain: null), false);
+        return await ClassesDatedLater.WhatComesAfterTheHide(hid, new MessagesAtDeploy(
+            _ => { said.Add("anotherProgram"); return Task.CompletedTask; },
+            () => ClassesDatedLater.StillSeen([dayThree], ClassesDatedLater.ClassPages(course, 1)),
+            seen =>
+            {
+                said.Add(ClassesDatedLater.AskWhenSeenAgain([dayThree], seen, ClassesDatedLater.ClassPages(course, 1),
+                                                            course.Configuration.Naming, course.Configuration.UnitWord, course.Configuration.ClassNoun).Title);
+                return Task.FromResult(triesAgain);
+            },
+            () => { said.Add("the hide's own words"); return Task.CompletedTask; },
+            async () => await ClassesDatedLater.TheFrontPageFollows(
+                await ClassesDatedLater.TheFrontPageAfterTheHide(hid, count => SectionVerbs.TheFrontPageAfterTheHide(Folder, Code, 1, count, before),
+                                                                 () => Task.FromResult(WhereTheFolderIs.Here)),
+                _ =>
+                {
+                    said.Add("frontPage");
+                    File.SetAttributes(FrontPage, FileAttributes.Normal);
+                    asTheFrontPageIsAsked();
+                    return Task.FromResult(true);
+                },
+                async still => (await verbs.TryTheFrontPageAgain(still, "Section ▸ Hide Pages…", previewFollows: false)).StillBehind)));
     }
 
     // ---- Functions: answered once ------------------------------------------------------------
@@ -945,26 +1125,34 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         string question = TheQuestion();
         int hide = question.IndexOf("await ClassesDatedLater.HideUntilAnswered(", StringComparison.Ordinal);
         int cancelled = question.IndexOf("if (hid.Cancelled) return LaterClassesAnswer.Cancelled;", StringComparison.Ordinal);
-        int stillVisible = question.IndexOf("ClassesDatedLater.LineWhenTheHideFailed(", StringComparison.Ordinal);
-        int frontPage = question.IndexOf("await ClassesDatedLater.TheFrontPageFollows(frontPage,", StringComparison.Ordinal);
+        int after = question.IndexOf("next = await ClassesDatedLater.WhatComesAfterTheHide(hid, new MessagesAtDeploy(", StringComparison.Ordinal);
+        int stops = question.IndexOf("if (next == AfterTheHide.IsCancelled) return LaterClassesAnswer.Cancelled;", StringComparison.Ordinal);
         int goesOn = question.IndexOf("if (!waits.GoesOn()) return LaterClassesAnswer.Cancelled;", StringComparison.Ordinal);
         int keep = question.IndexOf("LaterClassesKept.KeepAtDeploy(", StringComparison.Ordinal);
-        Assert.True(hide > 0 && cancelled > hide && stillVisible > cancelled && frontPage > stillVisible && goesOn > frontPage && keep > goesOn,
-                    $"hide {hide}, cancelled {cancelled}, still visible {stillVisible}, front page {frontPage}, goes on {goesOn}, keep {keep}");
+        Assert.True(hide > 0 && cancelled > hide && after > cancelled && stops > after && goesOn > stops && keep > goesOn,
+                    $"hide {hide}, cancelled {cancelled}, after {after}, stops {stops}, goes on {goesOn}, keep {keep}");
+        // Try Again on a class seen again hides them all once more.
+        Assert.Contains("while (next == AfterTheHide.HidesAgain);", question[after..stops]);
+        string seenAgain = question[question.IndexOf("Task<bool> AsksAboutThoseSeenAgainAsync(int seen)", StringComparison.Ordinal)..goesOn];
+        Assert.InRange(seenAgain.IndexOf("waits.LeavesTheHide();", StringComparison.Ordinal), 1,
+                       seenAgain.IndexOf("return HideStoppedAtDeployDialog.AskInTurn(_window, ShowsThisSection, ClassesDatedLater.AskWhenSeenAgain(", StringComparison.Ordinal));
+        string frontPage = question[question.IndexOf("async Task<bool> TheFrontPageFollowsAsync(", StringComparison.Ordinal)..];
         Assert.Contains("tryingAgain => _window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places, tryingAgain),", question[hide..cancelled]);
         Assert.Contains("stopped => HideStoppedAtDeployDialog.AskInTurn(_window, ShowsThisSection, stopped), AsksForTheFolderAsync,", question[hide..cancelled]);
         Assert.Contains("left => _window.ShowTheHideLeftPartWay(_course, _sectionNumber, title, places, left));", question[hide..cancelled]);
         // Read before the hide; and looked at now unless the hide itself said something of it, after a Finish too.
         int before = question.IndexOf("await SectionVerbs.TheFrontPageBeforeTheHide(folder, _course.Code, _sectionNumber);", StringComparison.Ordinal);
         Assert.True(before > 0 && before < hide, $"before {before}, hide {hide}");
-        Assert.Contains("await ClassesDatedLater.TheFrontPageAfterTheHide(hid,", question[stillVisible..frontPage]);
-        Assert.Contains("count => SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, count, frontPageBefore), AsksForTheFolderAsync);", question[stillVisible..frontPage]);
-        Assert.Contains("if (!frontPage.HasFollowed)", question[stillVisible..frontPage]);
-        // Looked at before the front page's message and again after it (the review's W-M3).
-        Assert.Contains("if (await AClassCanStillBeSeenAsync()) return LaterClassesAnswer.Cancelled;", question[stillVisible..frontPage]);
-        Assert.Contains("if (await AClassCanStillBeSeenAsync()) return LaterClassesAnswer.Cancelled;", question[frontPage..goesOn]);
-        Assert.Contains("waits.LeavesTheHide();\n                    waits.Cancel();", question[stillVisible..frontPage]);
-        Assert.Contains("waits.TakesBackTheHide(() => isTakenBack = MainWindow.TakeBackTheHide(folder, code, section, step));", question[stillVisible..frontPage]);
+        Assert.Contains("() => TheFrontPageFollowsAsync(hid, frontPageBefore, hiding)", question[after..stops]);
+        Assert.Contains("await ClassesDatedLater.TheFrontPageAfterTheHide(hid,", frontPage);
+        Assert.Contains("count => SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, count, before), AsksForTheFolderAsync);", frontPage);
+        Assert.Contains("if (frontPage.HasFollowed) return true;", frontPage);
+        Assert.Contains("waits.LeavesTheHide();\n                    waits.Cancel();", question[stops..goesOn]);
+        int takesBack = frontPage.IndexOf("waits.TakesBackTheHide(() =>", StringComparison.Ordinal);
+        // The hide first, and then its line on the trail (ruling 240.3).
+        Assert.Contains("isTakenBack = MainWindow.TakeBackTheHide(folder, course.Code, section, step);\n"
+            + "                    ClassesDatedLater.NoteAfterCancel(isTakenBack, unticked, course, section);", frontPage);
+        Assert.InRange(takesBack, 1, frontPage.IndexOf("await ClassesDatedLater.TheFrontPageFollows(frontPage,", StringComparison.Ordinal));
         Assert.DoesNotContain("LaterClassesAnswer.GoAhead", question[..keep]);
     }
 
@@ -1047,7 +1235,11 @@ public sealed class DeployOffersTryAgainTests : IDisposable
     {
         string dialog = AppSource("Views", "HideStoppedAtDeployDialog.cs");
         Assert.Contains("window.AsksToTryAgain(showsTheSection, () => Make(stopped));", dialog);
-        Assert.Contains("window.AsksToTryAgain(showsTheSection, () => Make(behind));", AppSource("Views", "FrontPageStillShowsDialog.cs"));
+        // The front page's message goes the same way; its line on the trail is written at its turn, just before it is made.
+        string frontPage = AppSource("Views", "FrontPageStillShowsDialog.cs").Replace("\r\n", "\n");
+        string asksInTurn = frontPage[frontPage.IndexOf("    internal static Task<bool> AskInTurn(", StringComparison.Ordinal)..];
+        Assert.Contains("FrontPageStillShows behind) =>\n        window.AsksToTryAgain(showsTheSection, () =>\n        {\n", asksInTurn);
+        Assert.Contains("            return Make(behind);\n        });\n", asksInTurn);
         string window = AppSource("MainWindow.Verbs.cs");
         Assert.Contains("await UnlessItCloses(DialogGate.ShowInTurnAsync(() =>", window);
         Assert.Contains("}, Root, () => !IsClosed), null);", window);

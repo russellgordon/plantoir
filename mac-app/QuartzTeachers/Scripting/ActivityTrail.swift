@@ -1698,6 +1698,10 @@ nonisolated enum ActivityTrail {
         /// deploy with nothing said (#1175): the class it shows now and the
         /// one it was refused with, as file names.
         case changedAFrontPageLeftBehind = "changed a front page left behind"
+        /// A change moved the section's pages, the front page could not
+        /// follow, and that was said (#1175): the class it still shows, as a
+        /// file name.
+        case frontPageStillShowsAnotherClass = "front page still shows another class"
         /// A remembered timetable holding a date that cannot be a class date
         /// was read as nothing remembered (#377, from Windows #144): the
         /// course, the section and that date. Without it, a problem report
@@ -1733,6 +1737,11 @@ nonisolated enum ActivityTrail {
         /// and places only.
         /// "Why did my class disappear from the site?" is answered here.
         case laterClassesAsked = "asked about classes dated after the next class"
+        /// Cancel at Deploy took back the hide of the classes unticked there
+        /// (#1068, ruling 240.3): how many were published again, or how many
+        /// could not be, and their PLACES. Without it the trail says that
+        /// they were hidden and never what became of them.
+        case untickedClassesAfterCancel = "unticked classes after Cancel at Deploy"
         /// A deploy went out with classes dated after the next class and
         /// nobody to ask — a scheduled deploy (#475): their PLACES, at most
         /// ten, then "and N more". The deploy is not held up; this is the

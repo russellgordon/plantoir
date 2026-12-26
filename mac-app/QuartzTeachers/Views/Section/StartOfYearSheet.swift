@@ -72,6 +72,9 @@ final class StartOfYearSheetModel {
     /// The last stop, for the alert over the sheet; nil once tried again.
     private(set) var stoppedChange: StoppedChange?
 
+    /// The sheet is no longer on its window: nobody reads what it says.
+    private var sheetHasGone: Bool = false
+
     /// The window's commands, which remember a front page left behind.
     /// Asked when Go or Try Again has ended, never while the sheet is drawn:
     /// the first asking makes them.
@@ -294,6 +297,9 @@ final class StartOfYearSheetModel {
     private func say(_ behind: FrontPageStillShows?) {
         windowsVerbs()?.rememberTheFrontPage(leftBehind: behind, forSection: sectionNumber, in: course)
         if let behind {
+            if !sheetHasGone {
+                behind.noteThatItIsSaid()
+            }
             stoppedChange = StoppedChange(behind)
         } else {
             FrontPageLeftBehind.forgetUnlessStillBehind(forSection: sectionNumber, in: course)
@@ -313,6 +319,7 @@ final class StartOfYearSheetModel {
     /// The sheet has gone with its message up: a front page left behind is
     /// remembered as at Done.
     func theSheetWentAway() {
+        sheetHasGone = true
         if stoppedChange?.frontPage != nil {
             letGoOfTheStop()
         }

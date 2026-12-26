@@ -121,6 +121,35 @@ class RealContractDirectoryTests(unittest.TestCase):
             with self.subTest(contract=path.name):
                 self.assertIsInstance(contracts.load(path.name), (dict, list))
 
+    def test_the_lines_after_cancel_at_deploy_are_the_entrys_own(self):
+        """
+        Each case of the record's line after Cancel at Deploy (#1068, ruling
+        240.3) is one of the entry's two lines, filled in.
+        """
+        entry = None
+        for row in contracts.section("shared-rules.json", "activityTrail", "mustRecord"):
+            if row["event"] == "unticked classes after Cancel at Deploy":
+                entry = row
+        self.assertIsNotNone(entry, "the event is not in the contract")
+        self.assertTrue(entry["cases"])
+        for case in entry["cases"]:
+            with self.subTest(expect=case["expect"]):
+                noun = case.get("noun", "class")
+                several = {"class": "classes", "meeting": "meetings"}[noun]
+                hidden = case["stillHidden"]
+                line = entry["line"] if case["isTakenBack"] else entry["lineStillHidden"]
+                count = len(case["unticked"]) if case["isTakenBack"] else len(hidden)
+                places = "; ".join(hidden[:10])
+                if len(hidden) > 10:
+                    places += f"; and {len(hidden) - 10} more"
+                filled = (
+                    line.replace("{course}/{section} · ", "")
+                    .replace("{N}", f"{count} {noun if count == 1 else several}")
+                    .replace("{it is|they are}", "it is" if count == 1 else "they are")
+                    .replace("{places}", places)
+                )
+                self.assertEqual(filled, case["expect"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

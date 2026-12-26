@@ -172,6 +172,13 @@ struct StoppedChange: Identifiable, Equatable {
 
     // MARK: - Functions
 
+    /// At Deploy, classes the teacher unticked can be seen again after Finish
+    /// or Try Again (`classesDatedLater.seenAgain`): the title alone, with
+    /// Cancel and Try Again (rulings 226.1 and 225.10).
+    static func classesCanBeSeenAgain(title: String) -> StoppedChange {
+        return StoppedChange(title: title, paragraphs: [])
+    }
+
     /// A course or a club not renamed because of another change, or of its
     /// folder itself (rulings 227.6 and 227.7).
     static func courseNotRenamed(because stopped: CourseRenameStopped) -> StoppedChange {

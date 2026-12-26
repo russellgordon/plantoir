@@ -1793,6 +1793,7 @@ internal sealed class SectionVerbDialog
             LeaveTheFrontPage();
             return;
         }
+        behind.NoteThatItIsSaid();
         var body = FactsQuestionDialog.Body(behind.AsQuestion, "sectionVerbFrontPage", reportsAProblem: true);
         body.MinWidth = 420;
         SetContent(body);

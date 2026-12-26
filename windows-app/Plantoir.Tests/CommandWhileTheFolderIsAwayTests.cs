@@ -315,15 +315,17 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void DeployStopsWhenTheBackupOrTheSavingStoppedTheHide(bool atTheBackup)
+    public async Task DeployStopsWhenTheBackupOrTheSavingStoppedTheHide(bool atTheBackup)
     {
         AssistToolAnswer plain = AssistToolAnswer.Same("Not done.");
         AssistToolAnswer hid = atTheBackup
             ? plain with { BackupStopped = new BackupStopped("Title", "Sentence", []) }
             : plain with { SaveStopped = new SaveThatStopped("Title", null) };
-        var asked = new ClassesDatedLater.Page[] { new(Place(1), "Unit 1, Day 1", new DateOnly(2026, 9, 8), true) };
-        Assert.NotNull(ClassesDatedLater.LineWhenTheHideFailed("Deploy", 1, asked, ClassesDatedLater.TheHideWasDone(hid), []));
-        Assert.Null(ClassesDatedLater.LineWhenTheHideFailed("Deploy", 1, asked, ClassesDatedLater.TheHideWasDone(plain), []));
+        // No class can be seen, as in a folder that has gone.
+        Task<AfterTheHide> After(AssistToolAnswer answer) => ClassesDatedLater.WhatComesAfterTheHide(new(answer, false), new MessagesAtDeploy(
+            _ => Task.CompletedTask, () => 0, _ => Task.FromResult(true), () => Task.CompletedTask, () => Task.FromResult(true)));
+        Assert.Equal(AfterTheHide.IsCancelled, await After(hid));
+        Assert.Equal(AfterTheHide.GoesOn, await After(plain));
     }
 
     /// <summary>

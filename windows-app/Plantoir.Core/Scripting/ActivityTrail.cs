@@ -34,6 +34,9 @@ public static class ActivityTrail
 
         /// <summary>A front page a change was refused, changed at the section's next preview or deploy with nothing said on screen (#1175, rulings 227.5, 230.1 and 230.2). File names only.</summary>
         ChangedAFrontPageLeftBehind,
+
+        /// <summary>A change moved the section's pages, the front page could not follow, and that was said (#1175). File names only.</summary>
+        FrontPageStillShowsAnotherClass,
         SettingsCouldNotBeSaved,
         TaskStarted,
         TaskFinished,
@@ -854,6 +857,13 @@ public static class ActivityTrail
         /// </summary>
         LaterClassesAsked,
         /// <summary>
+        /// Cancel at Deploy took back the hide of the classes unticked there
+        /// (#1068, ruling 240.3): how many were published again, or how many
+        /// could not be, and their PLACES. Without it the trail says that they
+        /// were hidden and never what became of them.
+        /// </summary>
+        UntickedClassesAfterCancel,
+        /// <summary>
         /// A scheduled deploy went out with classes dated after the next class
         /// (#475): nobody is awake to ask, so it goes as it is, and this
         /// records the PLACES (at most ten, then how many more). Written only
@@ -1199,6 +1209,7 @@ public static class ActivityTrail
         Event.PutTodaysClassOnTheFrontPage => "put today's class on the front page",
         Event.LeftTheFrontPageAsItWas => "left the front page as it was",
         Event.ChangedAFrontPageLeftBehind => "changed a front page left behind",
+        Event.FrontPageStillShowsAnotherClass => "front page still shows another class",
         Event.SettingsCouldNotBeSaved => "settings could not be saved",
         Event.TaskStarted => "task started",
         Event.TaskFinished => "task finished",
@@ -1360,6 +1371,7 @@ public static class ActivityTrail
         Event.RanFromAMenu => "ran from a menu",
         Event.SectionMenuBackedUpACourse => "section menu backed up a course",
         Event.LaterClassesAsked => "asked about classes dated after the next class",
+        Event.UntickedClassesAfterCancel => "unticked classes after Cancel at Deploy",
         Event.LaterClassesWentOut => "deployed with classes dated after the next class",
         Event.LaterClassesHeldADeployBack => "a deploy was held back for classes dated after the next class",
         Event.CloudflareAccountIdChangedInSettings => "Cloudflare account ID changed in Settings",

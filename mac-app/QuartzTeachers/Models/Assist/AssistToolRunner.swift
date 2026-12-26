@@ -2478,9 +2478,17 @@ final class AssistToolRunner {
             said.anotherProgramChanged = outcome.anotherProgramChanged
             return said
         }
+        let said: String = toldToAnAssistant(behind)
         return AssistToolOutcome.wrote(
-            outcome.summary + "\n\n" + behind.asSentences, detail: outcome.detail + "\n\n" + behind.asSentences
+            outcome.summary + "\n\n" + said, detail: outcome.detail + "\n\n" + said
         )
+    }
+
+    /// What an assistant says of a front page left behind, with its line on
+    /// the activity trail.
+    private func toldToAnAssistant(_ behind: FrontPageStillShows) -> String {
+        behind.noteThatItIsSaid()
+        return behind.asSentences
     }
 
     /// A front page refused is remembered with the class it still shows, and
@@ -2620,7 +2628,8 @@ final class AssistToolRunner {
                 behind.isAllThatWasLeft = true
                 return saying(behind, after: done)
             }
-            return AssistToolOutcome.wrote(behind.asSentences, detail: behind.asSentences)
+            let said: String = toldToAnAssistant(behind)
+            return AssistToolOutcome.wrote(said, detail: said)
         }
     }
 
@@ -6394,7 +6403,7 @@ final class AssistToolRunner {
                         return saying(behind, after: AssistToolOutcome.wrote(said, detail: detail))
                     }
                     return AssistToolRunner.saying(
-                        behind.asSentences, afterTheWebsite: websiteForTheTeacher, forTheModel: aboutTheWebsite
+                        toldToAnAssistant(behind), afterTheWebsite: websiteForTheTeacher, forTheModel: aboutTheWebsite
                     )
                 }
             }
