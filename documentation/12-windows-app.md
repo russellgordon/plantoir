@@ -10649,6 +10649,17 @@ MEASURED event orders (WebView2 runtime 155.0.4283.45, SDK 1.0.3179.45):
 | A 404 | IsSuccess false, status 404; ContentLoading IsErrorPage false |
 | A dead port | ContentLoading IsErrorPage true, status 0; Source names the dead address |
 
+So a followed link raises no `NavigationCompleted`: Back and Forward are judged
+again on `HistoryChanged` (#1206; `OnPreviewHistoryChanged`), as the mac does by
+observing `canGoBack` and `canGoForward`.
+Before that, Back was lit only by luck. The preview's server prints a line for
+each page it sends and every line draws the toolbar again, so Back lit when that
+line came after the move and stayed grey when it came before. A link to a heading
+of the same page asks the server for nothing, and never lit it: that link is what
+`BackIsLitByALinkThatAsksTheServerForNothing` clicks. The pane makes a new browser
+after its browser process has died, so each browser is watched as it comes
+(`_watchedBrowser`), not only the first.
+
 So an app load ends at the `ContentLoading` of the NavigationId CAPTURED from
 the first `NavigationStarting` after the request — never "the next id", which
 pushState consumes — with that id's `NavigationCompleted` as the backstop for
