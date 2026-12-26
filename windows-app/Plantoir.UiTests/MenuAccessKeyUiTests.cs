@@ -228,6 +228,11 @@ public class MenuAccessKeyUiTests
                 frontPage: $"---\ntitle: {code}\n---\n# Front\n\n{marker}\n\n[[{page}|Lesson Marker]]\n");
             EndToEnd.WritePage(Path.Combine(dir, "Concepts", "Lesson-Marker.md"), "title: Lesson Marker\npublish: true", "The lesson.");
         });
+        // Where the teacher is, as the app itself hears it. Not Open in Browser's
+        // status: that says what the pane last LOADED, and a Quartz page follows
+        // its own links, Back and Forward without loading anything.
+        bool IsAt(string where) => Retry.WhileFalse(() => PreviewStartPageUiTests.Remembered(app, code) == where, TimeSpan.FromSeconds(15)).Result;
+        string Where() => PreviewStartPageUiTests.Remembered(app, code) is { } at ? $"\"/{at}\"" : "no page followed yet";
         string Loaded() => app.Find("openInBrowserButton", "Open in Browser").Properties.ItemStatus.ValueOrDefault ?? "";
         app.SelectSection(code, 1);
         app.WillServe(code, 1);
@@ -240,14 +245,14 @@ public class MenuAccessKeyUiTests
         link!.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
         app.BringToFront();
         app.ClickMiddleOf(link);
-        Assert.True(Retry.WhileFalse(() => Loaded().Contains("/" + page), Patience).Result, $"the link left the pane at \"{Loaded()}\"");
+        Assert.True(IsAt(page), $"the link left the pane at {Where()}");
 
         // The keyboard out of the page first: with it there, no key of the app arrives.
         app.Find("previewButton", "the Stop Preview button").Focus();
         Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.LEFT);
-        Assert.True(Retry.WhileFalse(() => !Loaded().Contains("/" + page), Patience).Result, "Alt+Left did not go back");
+        Assert.True(IsAt(""), $"Alt+Left did not go back to the front page: {Where()}");
         app.Find("previewButton", "the Stop Preview button").Focus();
         Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.RIGHT);
-        Assert.True(Retry.WhileFalse(() => Loaded().Contains("/" + page), Patience).Result, "Alt+Right did not go forward");
+        Assert.True(IsAt(page), $"Alt+Right did not go forward: {Where()}");
     }
 }
