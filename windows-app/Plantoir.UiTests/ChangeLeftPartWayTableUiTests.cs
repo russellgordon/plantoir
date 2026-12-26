@@ -302,6 +302,8 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
                          (Button(app, "PrimaryButton").Name, Button(app, "CloseButton").Name));
             Button(app, "CloseButton").AsButton().Invoke();
             WaitFor(app, "sectionVerbResult");
+            // The answer has the command's own title again, for Narrator as well.
+            Until(() => app.OpenDialog() is { } answer && answer.Name != title, "the answer is still named after the message before it");
             Button(app, "CloseButton").AsButton().Invoke();
             Until(() => app.OpenDialog() is null, "Done left the dialog up");
         }
