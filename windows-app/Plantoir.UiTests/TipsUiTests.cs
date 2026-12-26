@@ -257,7 +257,7 @@ public class TipsUiTests
                     "the switch never reached the file");
         int[] tabBefore = app.Find("courseTabPlanning", "the Planning tab").Properties.RuntimeId.Value;
 
-        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        EndToEnd.PressEditItemOnceLit(app, "editUndo", "Undo");   // the file is written before the step is finished
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("courseTabPlanning") is { } tab && tab.Properties.RuntimeId.ValueOrDefault is { } id && !id.SequenceEqual(tabBefore), Patience).Result,
                     "the page was never made anew");
 
