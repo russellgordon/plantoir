@@ -18,7 +18,7 @@ public sealed record SetUpFetched(byte[]? Script, string Refusal)
 /// <summary>How the download of a maker's archive ended.</summary>
 /// <param name="Refusal">Why it is not there, or empty when it is.</param>
 /// <param name="TookTooLong">It was still coming when the longest time was up.</param>
-public readonly record struct SetUpDownload(string Refusal = "", bool TookTooLong = false);
+public sealed record SetUpDownload(string Refusal = "", bool TookTooLong = false);
 
 /// <summary>One program to run with no window: its whole environment, and nothing inherited.</summary>
 public sealed record SetUpCommand(string Program, IReadOnlyList<string> Arguments,
