@@ -238,7 +238,8 @@ public sealed class SetUpRunner
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.Move(unpacked, path, overwrite: false);
+            // It is new here, so a virus scanner may have it open.
+            HeldFiles.WhileHeld(() => File.Move(unpacked, path, overwrite: false), unpacked);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
