@@ -173,11 +173,24 @@ public sealed class PlanningTabView : UserControl
         rows.Children.Add(PlanArea);
         rows.Children.Add(_instead);
         rows.Children.Add(ShareBarSlot);
+        rows.GotFocus += (_, focus) => BringIntoSight(focus.OriginalSource as Control);
         Content = rows;
 
         Loaded += (_, _) => IsInTheWindow();
         SizeChanged += (_, args) => ShareBarSlot.MaxHeight = PlanningTab.ShareBarAtMost(args.NewSize.Height);
         ActualThemeChanged += (_, _) => FollowTheTheme();
+    }
+
+    /// <summary>
+    /// What takes the keyboard comes into sight (#838, #1203): the share bar and
+    /// the empty tab scroll at a large text size, and WinUI was measured not to
+    /// scroll to a control that assistive technology had put the keyboard on. Not
+    /// for a press, which must not move what is under the pointer.
+    /// </summary>
+    private static void BringIntoSight(Control? control)
+    {
+        if (control is null or WebView2 || control.FocusState == FocusState.Pointer) return;
+        control.StartBringIntoView();
     }
 
     // ---- Building -----------------------------------------------------------

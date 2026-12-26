@@ -588,8 +588,8 @@ public class PlanningTabUiTests
         foreach (var words in app.Find(area, area).FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)))
             Assert.True(words.BoundingRectangle.IsEmpty || words.BoundingRectangle.Right <= room.Right + 1, $"\"{words.Name}\" {words.BoundingRectangle} runs out of {room}");
 
-        // Tab away and back: the Tab key brings a control into sight, and UI Automation's own Focus was
-        // measured not to. Its box, once it is in sight and has stopped moving.
+        // Given the keyboard as assistive technology gives it, then left and come back to with the Tab key.
+        // Its box, once it is in sight and has stopped moving.
         System.Drawing.Rectangle InSight(string id, System.Drawing.Rectangle inside)
         {
             bool HasTheKeyboard() => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault;
