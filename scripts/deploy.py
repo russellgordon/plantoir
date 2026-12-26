@@ -767,6 +767,14 @@ ACCOUNT_FULL_ADVICE = (
     "On Cloudflare, delete a website you no longer need, such as one from an earlier year. "
     "Its address will stop working.",
 )
+# A section's deploy only: its message has a button that deletes one from
+# Plantoir (ruling 244.1; shared-rules.json -> fullCloudflareAccount), so it
+# does not send the teacher to Cloudflare. Sharing unit plans has no such
+# button and keeps the advice above.
+ACCOUNT_FULL_ADVICE_FOR_A_DEPLOY = (
+    "Delete a website you no longer need, such as one from an earlier year. "
+    "Its address will stop working.",
+)
 
 
 class CloudflareAccountFull(RuntimeError):
@@ -1148,7 +1156,7 @@ def stop_for_a_full_account(error: Exception, course_code: str, section: str) ->
     print(f" Cloudflare said: {error}")
     print(f"❌ {course_code} Section {section} was not deployed. {ACCOUNT_FULL_SENTENCE} "
           "Each section uses one every year.")
-    for line in ACCOUNT_FULL_ADVICE:
+    for line in ACCOUNT_FULL_ADVICE_FOR_A_DEPLOY:
         print(f"   {line}")
     print("   Then choose Deploy again.")
     sys.exit(1)

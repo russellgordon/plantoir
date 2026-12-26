@@ -346,6 +346,9 @@ public partial class App : Application
         // #1076: every Preview holds once its lease is taken, until this file exists, then ends.
         string previewRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--preview-holds-its-lease-for-tests");
         if (previewRelease.Length > 0) Views.SectionDetailView.PreviewHoldsItsLeaseForTestsUntil = previewRelease;
+        // #723: an old website's deleting is answered by this file, and Cloudflare is never asked.
+        string oldWebsiteAnswers = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--old-websites-answer-from-for-tests");
+        if (oldWebsiteAnswers.Length > 0) Views.DeleteAnOldWebsiteDialog.AnswersFromForTests = oldWebsiteAnswers;
 #endif
         bool feedForTests = testFeed.Length > 0 && testKey.Length > 0;
         if (feedForTests) LogDiagnostic($"update feed for tests: {testFeed}");

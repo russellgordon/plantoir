@@ -320,6 +320,16 @@ public static class FailureExplainer
         return paragraphs.Count == 0 ? null : string.Join("\n\n", paragraphs);
     }
 
+    /// <summary>
+    /// Whether a section's deploy failed because Cloudflare had no room for
+    /// its website, and <see cref="Explanation"/> says so: when the message
+    /// with its three buttons is shown (<c>shared-rules.json</c> →
+    /// <c>fullCloudflareAccount.message</c>). Not for sharing unit plans,
+    /// whose own line has no "was not deployed".
+    /// </summary>
+    public static bool CloudflareAccountIsFull(string output) =>
+        CloudflareAccountFullExplanation(output) is { } full && Explanation(output) == full;
+
     /// <remarks>
     /// Matches "Netlify API error 429" (what deploy.py prints for Netlify's
     /// refusal) or "rate limit" — NOT a bare "429" (#482). The sentence names

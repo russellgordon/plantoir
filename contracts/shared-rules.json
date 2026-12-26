@@ -975,6 +975,12 @@
         "why": "Found 2026-09-30, when verify-deploy.sh went red on every Cloudflare leg: a section's saved project had been deleted in Cloudflare's dashboard, wrangler (always run with CI set) wanted to ask whether to create it, could not, and every publish of that section failed. deploy.py now makes the project again under the same name (documentation/07-deployment.md -> 'wrangler is never left a question to ask'), and that is a changed thing a teacher can see weeks later without knowing why: the address can change (a remade project may be given a different .pages.dev address), a custom domain the teacher had attached went with the deleted project and is not re-attached, and the project's past deployments are gone. 'My class site's address changed', 'my own domain stopped working' and 'my old versions vanished' are the reports, and the console that said so is long gone by then. The address is carried because it is the fact that changed; the account is not, because 'not in this account' is also what a teacher who switched the section to a different Cloudflare account sees, and the account ID is not a thing to put in a report. Both platforms run the same deploy.py, so this carries no appliesOn."
       },
       {
+        "event": "old website deleted",
+        "carries": "the course and the section whose Roll Over left the website behind, the website's address, and whether it was deleted; when it was not, why, as the kind of error 'undid or redid a change' names (no token, no account, did not answer, the host answered {status}). Never the account ID, never the token, never Cloudflare's own words.",
+        "line": "{course}/{section} · the old website {address} was {deleted | not deleted ({why})} on Cloudflare, asked for from the message that the account has no room",
+        "why": "#723, ruling 244.1. A deleted website cannot be got back and Undo does not name it, so 'last year's website is gone' is answerable only from this line. Written once for each Delete Website pressed in the question, Try Again included."
+      },
+      {
         "carries": "where the preview was for (course and section), and which of five happened: a STOPPED workspace's address was being used by something else, so the workspace was set up again on free addresses BEFORE it started; the address a running workspace was about to announce was held by another account on this Mac or by macOS itself, so the workspace was set up again once; the address was STILL held after that, so the preview stopped before building; the check was NOT made, because the run was pointed at an engine other than the one Plantoir sets up; or (#835) a preview that is no longer running had left its claim on this preview's address inside the website builder, and the claim was taken over (launcherLineWhenALeftClaimIsTakenOver). The first four carry the address in question (a number on this Mac, never a path or a name); the fifth carries the other preview's course and section and no address, because the claim is on the builder's own address, which a report cannot use",
         "event": "preview address held by another account",
         "launcherLineWhenALeftClaimIsTakenOver": "{course}/{section} · a preview of {other} that is no longer running had left its claim on this preview's address, so the claim was taken over",
@@ -5919,6 +5925,234 @@
         "why": "The archiver's own tests build an ICS3U fixture - a course a teacher plausibly has - and set no override for where agents live, so a cancel inside it with the real launchctl as its default would boot out and delete a real ICS3U schedule on the machine running the suite. Putting it in the sidebar view was rejected too, for the opposite reason: nothing in the suite constructs that view, so the wiring could not be pinned and a later edit that dropped the call would leave the suite green."
       }
     ]
+  },
+  "fullCloudflareAccount": {
+    "note": "GitHub #723, rulings 103 and 244 (Russell, 2026-12-23 and 2026-12-25; page twenty-seven, choices 1b and 2b). What Plantoir shows when Cloudflare refuses a deploy because the account has no room for another website, the list from which a teacher deletes a website a class left behind at Roll Over, and the row in Roll Over's last step when the account is nearly full. From that message only: no menu command and no Settings entry opens the list. Every sentence is the page's, letter for letter.",
+    "recognisedBy": {
+      "cloudflareCode": 8000027,
+      "proven": false,
+      "note": "scripts/deploy.py reads the code (CF_ACCOUNT_FULL_CODE) and prints the lines of app-rules.json -> failureExplanations, whose first line the apps recognise. The code is known from the titles of Cloudflare's community forum only; no real refusal has been seen. With another code the teacher sees Cloudflare's own words and none of this."
+    },
+    "message": {
+      "note": "Shown in the deploy panel in place of its heading and its outcome mark, with no sign beside the title (ruling 221.3); the paragraphs under it are failureExplanations', in the ordinary text colour, then the buttons. Only for a section's deploy that ended with this refusal. Sharing unit plans has a message of its own and none of these buttons.",
+      "title": "Cloudflare has no room for another website.",
+      "openCloudflareButton": "Open Cloudflare",
+      "openCloudflareAddress": "https://dash.cloudflare.com/?to=/:account/workers-and-pages",
+      "openCloudflareAddressWhy": "The address Cloudflare's own Pages documentation links its Workers & Pages list with, read 2026-12-25; :account is Cloudflare's own spelling and is sent as it is.",
+      "deleteAnOldWebsiteButton": "Delete an Old Website…",
+      "doneButton": "Done",
+      "buttons": ["openCloudflareButton", "deleteAnOldWebsiteButton", "doneButton"],
+      "defaultButton": "doneButton",
+      "deleteAnOldWebsiteIsGreyedWhen": "the list below would be empty",
+      "doneDoes": "Takes the panel away, as before any deploy. It changes nothing else."
+    },
+    "list": {
+      "title": "Delete an Old Website",
+      "question": "Which website do you no longer need?",
+      "columns": {"class": "Class", "address": "Address", "rolledOver": "Rolled over"},
+      "classValue": "{course} Section {section}",
+      "cancelButton": "Cancel",
+      "deleteButton": "Delete Website",
+      "defaultButton": "deleteButton",
+      "nothingChosenAtFirst": "No row is chosen when it opens, and deleteButton is greyed until one is.",
+      "rule": "Built from the records on this computer, never from Cloudflare: every .cloudflare_sites/section<N>.previous-<stamp>.json (file-formats.json -> firstDeployMarkers.releasedWhenASectionRollsOver, with its .2, .3 and on) of every course in this working folder that is not kept for reference, read as JSON with a name. Left out: one whose name is in ANY section's own record, section<N>.json, in the working folder, because a class deploys there now. A name in several kept records is one row, from the newest. The address is the record's subdomain, or its name and .pages.dev when it has none. Rolled over is the stamp's day.",
+      "referenceCopiesAreLeftOutWhy": "Making a copy for reference sets the copy's record aside under the same kind of name, on the day of the copy: no class was rolled over then.",
+      "order": "The oldest roll over first, by the stamp's day and time; then by course code, then by section.",
+      "dateShown": "d MMM yyyy",
+      "cases": [
+        {
+          "why": "The page's own drawing: four left behind, the website the class deploys to now left out.",
+          "records": [
+            {
+              "course": "ICS3U",
+              "section": 1,
+              "record": "section1.json",
+              "name": "ics3u-s1-2026-quillfeather",
+              "subdomain": "ics3u-s1-2026-quillfeather.pages.dev"
+            },
+            {
+              "course": "ICS3U",
+              "section": 1,
+              "record": "section1.previous-2026-08-25_101500.json",
+              "name": "ics3u-s1-2025-quillfeather",
+              "subdomain": "ics3u-s1-2025-quillfeather.pages.dev"
+            },
+            {
+              "course": "ICS3U",
+              "section": 1,
+              "record": "section1.previous-2025-08-27_091000.json",
+              "name": "ics3u-s1-2024-quillfeather",
+              "subdomain": "ics3u-s1-2024-quillfeather.pages.dev"
+            },
+            {
+              "course": "ICS3U",
+              "section": 2,
+              "record": "section2.previous-2025-08-27_091400.json",
+              "name": "ics3u-s2-2024-quillfeather",
+              "subdomain": "ics3u-s2-2024-quillfeather.pages.dev"
+            },
+            {
+              "course": "ICS4U",
+              "section": 1,
+              "record": "section1.previous-2025-08-28_140000.json",
+              "name": "ics4u-s1-2024-quillfeather",
+              "subdomain": "ics4u-s1-2024-quillfeather.pages.dev"
+            }
+          ],
+          "rows": [
+            ["ICS3U Section 1", "ics3u-s1-2024-quillfeather.pages.dev", "27 Aug 2025"],
+            ["ICS3U Section 2", "ics3u-s2-2024-quillfeather.pages.dev", "27 Aug 2025"],
+            ["ICS4U Section 1", "ics4u-s1-2024-quillfeather.pages.dev", "28 Aug 2025"],
+            ["ICS3U Section 1", "ics3u-s1-2025-quillfeather.pages.dev", "25 Aug 2026"]
+          ]
+        },
+        {
+          "why": "Nothing was ever rolled over to a new address: no row, and the message's button is greyed.",
+          "records": [
+            {
+              "course": "ICS3U",
+              "section": 1,
+              "record": "section1.json",
+              "name": "ics3u-s1-2026-quillfeather",
+              "subdomain": "ics3u-s1-2026-quillfeather.pages.dev"
+            }
+          ],
+          "rows": []
+        },
+        {
+          "why": "A class deploys to the website a kept record names: never offered, whichever section it is.",
+          "records": [
+            {
+              "course": "ICS3U",
+              "section": 1,
+              "record": "section1.previous-2026-08-25_101500.json",
+              "name": "ics3u-s1-2025-quillfeather",
+              "subdomain": "ics3u-s1-2025-quillfeather.pages.dev"
+            },
+            {
+              "course": "ICS3U",
+              "section": 2,
+              "record": "section2.json",
+              "name": "ics3u-s1-2025-quillfeather",
+              "subdomain": "ics3u-s1-2025-quillfeather.pages.dev"
+            }
+          ],
+          "rows": []
+        },
+        {
+          "why": "One website in two kept records: one row, from the newest.",
+          "records": [
+            {
+              "course": "ICS3U",
+              "section": 1,
+              "record": "section1.previous-2025-08-27_091000.json",
+              "name": "ics3u-s1-2024-quillfeather",
+              "subdomain": "ics3u-s1-2024-quillfeather.pages.dev"
+            },
+            {
+              "course": "ICS3U",
+              "section": 1,
+              "record": "section1.previous-2026-08-25_101500.json",
+              "name": "ics3u-s1-2024-quillfeather",
+              "subdomain": "ics3u-s1-2024-quillfeather.pages.dev"
+            }
+          ],
+          "rows": [["ICS3U Section 1", "ics3u-s1-2024-quillfeather.pages.dev", "25 Aug 2026"]]
+        },
+        {
+          "why": "The name was on disk already, so the record took .2; and it has no subdomain.",
+          "records": [{"course": "AP CALC", "section": 1, "record": "section1.previous-2026-08-25_101500.2.json", "name": "ap-calc-s1-2025-quillfeather"}],
+          "rows": [["AP CALC Section 1", "ap-calc-s1-2025-quillfeather.pages.dev", "25 Aug 2026"]]
+        },
+        {
+          "why": "A copy kept for reference has a record set aside on the day of the copy: not a roll over, no row.",
+          "records": [
+            {
+              "course": "ICS3U 2025",
+              "section": 1,
+              "record": "section1.previous-2026-06-30_153000.json",
+              "name": "ics3u-s1-2025-quillfeather",
+              "subdomain": "ics3u-s1-2025-quillfeather.pages.dev",
+              "reference": true
+            }
+          ],
+          "rows": []
+        },
+        {
+          "why": "The same moment in two courses: by course code, then by section.",
+          "records": [
+            {
+              "course": "ICS4U",
+              "section": 1,
+              "record": "section1.previous-2026-08-25_101500.json",
+              "name": "ics4u-s1-2025-quillfeather",
+              "subdomain": "ics4u-s1-2025-quillfeather.pages.dev"
+            },
+            {
+              "course": "ICS3U",
+              "section": 2,
+              "record": "section2.previous-2026-08-25_101500.json",
+              "name": "ics3u-s2-2025-quillfeather",
+              "subdomain": "ics3u-s2-2025-quillfeather.pages.dev"
+            },
+            {
+              "course": "ICS3U",
+              "section": 1,
+              "record": "section1.previous-2026-08-25_101500.json",
+              "name": "ics3u-s1-2025-quillfeather",
+              "subdomain": "ics3u-s1-2025-quillfeather.pages.dev"
+            }
+          ],
+          "rows": [
+            ["ICS3U Section 1", "ics3u-s1-2025-quillfeather.pages.dev", "25 Aug 2026"],
+            ["ICS3U Section 2", "ics3u-s2-2025-quillfeather.pages.dev", "25 Aug 2026"],
+            ["ICS4U Section 1", "ics4u-s1-2025-quillfeather.pages.dev", "25 Aug 2026"]
+          ]
+        }
+      ]
+    },
+    "confirmation": {
+      "title": "Delete the old website of {course} Section {section}?",
+      "addressLabel": "Address",
+      "message": "Links students have saved to it will stop working, and Undo can't bring it back.",
+      "cancelButton": "Cancel",
+      "deleteButton": "Delete Website",
+      "defaultButton": null,
+      "note": "No button is the default, so Return does nothing; Escape is Cancel. deleteButton is not red: the teacher chose to delete (Apple, Alerts, Buttons). The address stands in a row between the title and the message. It is the house's question with facts (Mac FactsQuestionSheet, Windows FactsQuestionDialog), not a system alert, so problemMessages has no row for it."
+    },
+    "whenDeleted": "Once Cloudflare says the website is deleted (a 2xx whose body does not say success is false), or that it has none of that name (404), the kept records that name it are removed, so it leaves the list, and one line goes to the activity record. Nothing is shown: the message stays, and the teacher presses Deploy again. It is not a step and Undo never names it. An Undo of that Roll Over afterwards finds the kept record gone and leaves the website records as they are, as it does any record changed since.",
+    "whenItFails": {
+      "wordsOwed": "Not ruled: page twenty-seven draws no failure, so the alert's title, message and buttons are the owner's to give. Until they are here NO alert is built and no words are borrowed for it. They come with a row oldWebsiteWasNotDeleted, last in problemMessages.messages, whose says is fullCloudflareAccount.whenItFails.title.",
+      "rule": "A website that was not deleted keeps its kept record and its row: the list stays open with it, and nothing new is shown. The activity record says why. Not deleted is any answer but a 2xx or a 404, no answer, no token or no account; and a 2xx whose body says success is false, since Cloudflare can report a failure inside a 200."
+    },
+    "rollOverRow": {
+      "label": "Cloudflare",
+      "value": "Your account has {websites} websites. It may not have room for another. You can delete an old one on Cloudflare",
+      "leastWebsites": 90,
+      "note": "One more row in Roll Over's last step, after subjectMenus.rollOverSheet.lastStep's rows. leastWebsites is the only place the number is written. The value has no singular: it is never shown for fewer than leastWebsites.",
+      "rule": "Shown when the account has leastWebsites websites or more and this roll over leads to a new one on Cloudflare: the call carries \"new\", as it does too for a section with no website yet, whose first deploy makes one, and the course deploys to Cloudflare (primary or additional). The number is result_info.total_count of Cloudflare's list of Pages projects. It is asked for when the sheet opens, with the saved token and account, off the main thread; the sheet never waits for it, and the row joins the last step when the answer comes. No token, no account, no answer, a refusal or an answer without the number: no row, and nothing is said.",
+      "neverInThePlan": "The row is not in the plan's rows, so Try Again's comparison never sees it. An assistant's card does not have it.",
+      "cases": [
+        {"why": "The page's own drawing.", "websites": 96, "startsANewWebsite": true, "deploysToCloudflare": true, "shown": true},
+        {"why": "Exactly the number.", "websites": 90, "startsANewWebsite": true, "deploysToCloudflare": true, "shown": true},
+        {"why": "One fewer.", "websites": 89, "startsANewWebsite": true, "deploysToCloudflare": true, "shown": false},
+        {
+          "why": "No answer: no network, no token, or no number in the answer.",
+          "websites": null,
+          "startsANewWebsite": true,
+          "deploysToCloudflare": true,
+          "shown": false
+        },
+        {
+          "why": "The same address is kept, so no new website is made.",
+          "websites": 96,
+          "startsANewWebsite": false,
+          "deploysToCloudflare": true,
+          "shown": false
+        },
+        {"why": "The course does not deploy to Cloudflare.", "websites": 96, "startsANewWebsite": true, "deploysToCloudflare": false, "shown": false}
+      ]
+    }
   },
   "scheduledDeployRefusals": {
     "alsoSaid": {

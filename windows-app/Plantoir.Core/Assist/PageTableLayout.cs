@@ -91,6 +91,9 @@ public static class PageTableLayout
     /// <summary>The second column, wide enough for "Published" with Windows' text at 200%.</summary>
     public const double ListSecondColumn = 112;
 
+    /// <summary>The Class column of the old websites (#723), wide enough for "AP CALC Section 1"; Address takes the rest.</summary>
+    public const double OldWebsiteClass = 150;
+
     /// <summary>
     /// The most the list is tall in a window: <see cref="MostListHeight"/>, or
     /// less when the window is too short, so that the dialog's buttons stay on it.
