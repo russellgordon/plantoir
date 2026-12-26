@@ -7002,6 +7002,22 @@ read it with Plantoir closed. The rule is `PlanInTheBrowser.pageToOpen`
   made from the unit's title, the teacher's own words. A refusal writes
   nothing: the button already says why.
 
+**The bar over a plan is greyed while the folder's drive is away (#1068).** While
+the working folder's drive is not connected, every command that needs the folder
+is greyed (ruling 225.5; `shared-rules.json` →
+`subjectMenus.whileTheFolderIsAway`), as `WorkspaceModel.folderIsAway` last found
+it. The five controls over a plan are one group in that rule (`planningBar`,
+ruling 228.1): the list of units, Back, Forward, Reload and Open in Browser go grey
+together and come back together, because a plan is read from that drive. Back and
+Forward come back only where there is a page to go to. The plan being read stays,
+and `lookAgain` reads nothing meanwhile: a folder that is not there would say that
+the course has no plans. A preview's own Back, Forward, Reload and Open in Browser
+stay live, since a preview is not read from that drive. Rejected: greying Reload
+and Open in Browser alone, as first built. A Mac hardly ever shows any of this,
+because it refuses a working folder outside the home folder (#290); it is built so
+that the two apps agree. Tests:
+`WorkingFolderDriveAwayTests.testTheWholeBarOverAPlanWaitsForTheDrive`.
+
 The web view's three guards (above) do not travel with the page: the browser
 shows it as it shows any local file. That is acceptable because the page is
 the teacher's own plan, opened by the teacher, and the template's pages
@@ -11346,6 +11362,33 @@ changes focus behaviour for a case no teacher reaches). The two
 equivalent: both are jobs on the main queue at the same point (the old test
 still failed 2/2 with the Task version). `Task.immediate` would run inline and
 lose to the detail pane; do not reach for it.
+
+### A rename that was stopped says why, with Try Again (#1031)
+
+The rule and the words are `contracts/course-management.json` →
+`renameCourseThatStopped` (rulings 227.6 and 227.7). `CourseRenameStopped` carries
+what stopped the rename as data: another change, a full disk, a locked folder, or
+any other. It replaced one opening sentence followed by the system's own message,
+which told a teacher neither the cause nor the cure.
+
+- **How the cause is told:** by the system's error and by the folder as it now is,
+  never by the error's words. A full disk is most often met at the Undo list,
+  which is written before the folder moves. Locked is said only when the course's
+  OWN folder is locked; a locked `courses` folder is any other cause.
+- **Try Again** (`WorkspaceModel.tryTheRenameAgain`) calls `rename(_:to:)` from the
+  start with the name typed, so a preview, an assistant's session and Obsidian are
+  all looked at again. A rename refused because the course's unit word is being
+  renamed has the same words and buttons.
+- **After Obsidian was closed for the rename**, its vaults open again before the
+  message is set (`renameClosingObsidian`), so Try Again finds Obsidian as the
+  teacher had it.
+- The refusals that trying again would not help (a code that cannot be used, a
+  course that is previewing or deploying, an assistant's session) keep their own
+  words and OK.
+
+Plantoir never unlocks the folder. Windows has "in use" where the Mac has "locked"
+([12](12-windows-app.md), under the same heading). Tests:
+`CourseRenameStoppedTests`.
 
 ## "Did you mean ICS2O, with the letter O?": a slip in the code box (#1019)
 

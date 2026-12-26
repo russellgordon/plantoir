@@ -7520,6 +7520,51 @@ ten characters of `created` as written; `cannotTell` visibility is not offered;
 a front page that is a reparse point or read-only, or a course kept for
 reference, is not asked about.
 
+### A front page a change could not write is put right later (#1175, the mac's)
+
+The rule is `class-planning.json` → `sectionIndexPointer.whenItCannotFollow.afterDone`
+(rulings 227.5, 230.1 and 230.2); the mac's half is in
+[09](09-mac-app.md), "A front page a change could not write is put right later".
+A front page left refused is changed at the section's next preview or deploy,
+with nothing said, so that a teacher who cleared Read-only after pressing Done
+does not have to ask for the change again.
+
+- **The record.** `FrontPageLeftBehind` keeps the class the front page still
+  showed in `.publish_state/section<N>.front-page-left-behind.json`. It is
+  written by the sheets at Done, Escape or the window closing
+  (`SectionVerbDialog.LeaveTheFrontPage`, `StartOfYearDialog`), and by an
+  assistant's refusal as it is said (`AssistWorkspace.Remember`), because an
+  assistant has no Done. It never makes a course folder that has gone.
+- **The change.** `AssistWorkspace.ChangeTheFrontPageLeftBehind` writes only
+  while the front page still shows the class it was refused with; another class
+  there is the teacher's own choice, and the record goes. The class to show is
+  decided again by the rule. Refused again, it is tried the time after. Every
+  error is caught: nothing here may stop the preview or deploy that follows.
+- **Who calls it, before anything is built.** The section's page
+  (`AFrontPageLeftBehindIsChangedAsync`): at Preview, before the question about
+  today's class; at Deploy, after the question about later classes and any hide,
+  and before `BuildFreshness.WhyRebuild`; and at a preview somebody asked for by
+  another way (Rebuild Preview, Preview Again, an assistant inside Plantoir). An
+  outside assistant's `Deploy` and `RebuildPreview`, once they hold the section.
+  `ScheduledRun`, once it is sure to deploy. A preview Plantoir starts by itself
+  after a change does not look, nor does Make the Map.
+- **Undo.** It makes no step on the Edit menu's list. Undo of the change it was
+  refused after forgets the record
+  (`UndoSectionFrontPage.ForgetWhatWasLeftBehind`), and once the front page has
+  been put right, that Undo takes it back by the rule. Cancel at Deploy forgets
+  nothing, since nothing was remembered of that hide. An outside assistant's own
+  "undo that" keeps a separate list (`UndoHistory`): there the change joins the
+  newest entry, and only when that entry is about the same section.
+- **The trail** has "changed a front page left behind", with the two classes.
+
+Rejected: keeping it in the app's preferences, since an outside assistant is
+another process and a scheduled deploy has no window, and both must read it; and
+writing over whatever class is there, which would undo the teacher's own choice.
+
+Tests: `FrontPageLeftBehindTests` (the nine cases in
+`EveryCaseEndsAsTheContractSays`; the order in the windows, read from source, in
+`TheWindowsDoItInThisOrder`; `OnlyAPreviewSomebodyAskedForLooks`).
+
 ## Bundle 8: test hygiene, backups, the toast, accelerators, updates (2026-10-01)
 
 Windows-only pieces of the parity run, on `issue/bundle8-windows-ui`. Each
@@ -16875,6 +16920,27 @@ what was read and what is still to be measured on a Windows machine.
 - **The greeting:** `SidebarPane.UnitPlansToMention` hands the plans, read at
   the click, to both Revise doors.
 
+### The bar over a plan is greyed while the folder's drive is away (#1068)
+
+While the working folder's drive is not connected, every command that needs the
+folder is greyed (ruling 225.5; `shared-rules.json` →
+`subjectMenus.whileTheFolderIsAway`), as `WorkingFolderDrive` last found it. The
+five controls over a plan are one group in that rule (`planningBar`, ruling
+228.1): the list of units, Back, Forward, Reload and Open in Browser go grey
+together and come back together, because a plan is read from that drive. All five
+are set in one place, `PlanningTabView.ShowWhatTheButtonsCanDo`. Back and Forward
+come back only where there is a page to go to.
+
+The plan being read stays, and the list goes on naming its unit. `LookAgain` reads
+nothing meanwhile: a folder that is not there would say that the course has no
+plans. A unit pressed in a list still open as the drive went changes nothing
+(`Choose`). A preview's Back, Forward, Reload and Open in Browser stay live, since
+a preview is not read from that drive. Rejected: greying Reload and Open in
+Browser alone, as first built, which left three controls that led to a page that
+could not be read.
+
+Tests: `WorkingFolderDriveTests.TheWholeBarOverAPlanFollowsTheDrive`.
+
 ## Sharing unit plans (#709): what Windows owes
 
 **Written since (#824, 2026-12-24):** all of it but the plans leg of
@@ -19657,6 +19723,34 @@ A whole unit or the pages ticked or named, published or hidden, Get Ready, Dupli
 - **Still the old sentence:** Links to Hidden Pages, Class Dates, the curriculum mentions, page dates, and Roll Over.
 
 Notes: `windows-app/notes/1068-b2c-only-partly-done-win.md`, `1068-left-part-way-windows.md`, `1068-another-programs-version-is-said-win.md`.
+
+### A rename that was stopped says why, with Try Again (#1031, the mac's)
+
+The rule and the words are `course-management.json` → `renameCourseThatStopped`
+(rulings 227.6 and 227.7). `CourseRenamer` throws `CourseRenameStopped`, which
+carries the cause as data: another change, a full disk, in use, or any other. It
+replaced one opening sentence followed by the system's own message, which told a
+teacher neither the cause nor the cure. What differs from the mac:
+
+- **In use, where the mac has locked.** Windows answers "access denied" both for
+  want of permission and for a folder with something open in it. So without
+  Windows' own "in use", the course's folder is looked in for an open file or an
+  open folder (`ReferenceReplacer.OpenFilesIn`, `AFolderIsOpenIn`); nothing found
+  is any other cause.
+- **Try Again starts from the start** (`SidebarPane.OpenRenameCourseDialog`) with
+  the code typed, so everything that can stand in a rename's way, Obsidian
+  included, is asked about again. Refused at the click, for a unit word still
+  being renamed, no code is typed yet: Try Again then opens the Rename dialog, or
+  says the same again.
+- **The message comes once Obsidian's vaults are open again**, so Try Again finds
+  Obsidian as the teacher had it.
+- The refusals that trying again would not help (a code that cannot be used, a
+  course that is previewing or deploying, an assistant's session, a folder of the
+  course being renamed) keep their own words and OK.
+
+Rejected: telling the cause from the error's words, which change with Windows'
+language. Tests: `CourseRenameStoppedTests`, `RefusedForAnotherChangeTests`; in a
+real window, `RenameCourseStoppedUiTests`.
 
 ### While a folder is renamed, the app refuses its course's other work at the click (#899, W8b pieces 19a1 and 19a2)
 

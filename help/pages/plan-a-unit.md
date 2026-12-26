@@ -78,4 +78,8 @@ Plantoir holds the course while the assistant's session is open. [Revise a cours
 - **The tab is titled {{control:planningTabUnitPlansCannotBeShownTitle}}.** Plantoir could not get ready to show unit plans. Quit Plantoir and open it again, which may be enough.
 - **{{control:planningTabOpenInBrowserButton}} does not open the page.** When the page has gone from the plan, Plantoir says:
   {{say:shared-rules#unitPlanning.tab.words.openInBrowserPageIsGone}}
+{{windows}}
+- **Everything in the bar above the plan is greyed.** The drive that holds your working folder is not connected. The plan you were reading stays on the screen. Connect the drive, and the bar can be used again. See [Choose or change the working folder](page:working-folder).
+{{/windows}}
+
 - **Plantoir says the course is already being revised.** A session is already open on the course. Finish that session, then press the button again.
