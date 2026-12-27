@@ -25,8 +25,12 @@ Rejected: Left. Beside the File menu, at the window's left edge, the screen's ed
 
 Proven in Windows VM A, 27 December: on the tests' own commit, 9805124cf, both window tests fail ("K is drawn at 409, and its row, Keep a Copy for Reference…, is 423 to 452"; B and W too with a section selected). On bd9c2bef5 `MenuAccessKeyUiTests` passes, 11 of 11; `MenuAccessKeysTests` 17, `HelpMenuWordsTests` 1, `HarnessSourceRuleTests` 7. Looked at as well: every menu, dark and light, and the Course menu with a section and with a course selected; each letter is at the right-hand end of its own row.
 
-View had no row to look at (all three are greyed with no preview running), nor had Edit in the pictures. Move to Group's numbers go through the same code as Open Recent's and were not opened.
+In the pictures View and Edit have no letters, since every row is greyed. Move to Group's numbers go through the same code as Open Recent's and were not opened.
+
+The 11 of 11 is a run of the whole window class at bd9c2bef5, started by hand in VM A at 00:44. Its summary, kept here because `1088-letters-1.proof.txt` holds only the unit classes and the three rows: `Dark Total tests: 11 Passed: 11 00:55`.
+
+**Changed after that run, at the review, and neither compiled nor run since:** `EveryLetterIsDrawnOnItsOwnRow` and `EveryLetterIsDrawnOnItsOwnRowWithACourseSelected`, through the helper they share, `EachRowHasItsLetter` (was `EachLiveRowHasItsLetter`). It now also asks that the letter starts at or past its row's right-hand end, within a row's height of it; that a greyed row shows no letter, so View, all grey, is checked too; and that some row was looked at. Owed: `MenuAccessKeyUiTests` with the tree's window classes, and row 3 of `guest/1088-letters-mustfail.json`. No product code changed.
 
 ## Help
 
-`help/pages/right-click-menus.md`, a `{{windows}}` run beside the Mac's line on the Control key. The words are not a ruling's: they were proposed by the tester who saw each step in the window (night E, 26 December), with "of the menu bar" added here, because this page is about another menu. For the reviewer.
+`help/pages/right-click-menus.md`, a `{{windows}}` run beside the Mac's line on the Control key. The words are not a ruling's: they were proposed by the tester who saw each step in the window (night E, 26 December), with "of the menu bar" added here, because this page is about another menu. For the reviewer, who asked for two more: a greyed item has no letter, and no letters show after a click in the preview. The second was asked for as "If you have just clicked in the preview"; Help refuses "just", so it reads "If you last clicked in the preview". It rests on the key table in `documentation/12-windows-app.md` (with the keyboard in the page, no key of the app arrives); Alt itself was not tried there.
