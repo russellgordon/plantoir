@@ -411,6 +411,7 @@ struct CopyPageSheet: View {
     @ViewBuilder
     var buttons: some View {
         HStack {
+            DialogHelpButton(.copyAPage)
             Spacer()
             if stage == .finished {
                 Button(CopyPageWording.copyAnother) {

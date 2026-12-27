@@ -99,6 +99,7 @@ struct ReferenceGroupNameSheet: View {
             }
 
             HStack {
+                DialogHelpButton(.referenceGroups)
                 Spacer()
                 Button("Cancel", role: .cancel) {
                     dismiss()

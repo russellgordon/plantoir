@@ -69,6 +69,7 @@ struct PlanShareFilesStep: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             HStack {
+                DialogHelpButton(.sharePlan)
                 Button("Cancel", role: .cancel) {
                     cancel()
                 }

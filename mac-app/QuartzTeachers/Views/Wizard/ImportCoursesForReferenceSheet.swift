@@ -406,6 +406,7 @@ struct ImportCoursesForReferenceSheet: View {
                     .foregroundStyle(.secondary)
             }
             HStack {
+                DialogHelpButton(.importForReference)
                 Spacer()
                 Button("Cancel", role: .cancel) {
                     dismiss()
@@ -421,6 +422,7 @@ struct ImportCoursesForReferenceSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("importRefusal")
             HStack {
+                DialogHelpButton(.importForReference)
                 Spacer()
                 // The one button of an informational stage: OK, the default
                 // (Alerts: "In informational alerts only, you can use 'OK'
@@ -487,6 +489,7 @@ struct ImportCoursesForReferenceSheet: View {
             }
 
             HStack {
+                DialogHelpButton(.importForReference)
                 Spacer()
                 Button("Cancel", role: .cancel) {
                     dismiss()
@@ -643,6 +646,7 @@ struct ImportCoursesForReferenceSheet: View {
             }
 
             HStack {
+                DialogHelpButton(.importForReference)
                 Spacer()
                 Button("Stop", role: .cancel) {
                     run?.cancel()
@@ -703,6 +707,7 @@ struct ImportCoursesForReferenceSheet: View {
             .fixedSize(horizontal: false, vertical: true)
 
             HStack {
+                DialogHelpButton(.importForReference)
                 Spacer()
                 Button("Done") {
                     dismiss()

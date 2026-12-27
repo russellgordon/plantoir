@@ -143,6 +143,7 @@ struct KeepACopyForReferenceSheet: View {
             .fixedSize(horizontal: false, vertical: true)
 
             HStack {
+                DialogHelpButton(.keepForReference)
                 Spacer()
                 Button("Cancel", role: .cancel) {
                     dismiss()

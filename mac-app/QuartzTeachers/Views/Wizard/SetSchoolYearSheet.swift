@@ -89,6 +89,7 @@ struct SetSchoolYearSheet: View {
             }
 
             HStack {
+                DialogHelpButton(.schoolYear)
                 Spacer()
                 // While the year waits for the Undo list, Cancel and Escape
                 // do nothing, as in Add Section: the change is handed over.

@@ -3,7 +3,7 @@ import SwiftUI
 /// The round Help button of one pane of Plantoir ▸ Settings, at the pane's
 /// lower right (#886, rulings 274.2 and 271). It opens the Help page about
 /// that pane (`SettingsPane.helpPage`), through the same `HelpLink` and
-/// `PlantoirHelpPage` as a sheet's Help button (`CredentialRequestSheet`).
+/// `PlantoirHelpPage` as a sheet's Help button (`DialogHelpButton`).
 ///
 /// HIG, Buttons ▸ Help buttons: "Settings window or pane: Lower-left or
 /// lower-right corner"; "Include no more than one help button per window."

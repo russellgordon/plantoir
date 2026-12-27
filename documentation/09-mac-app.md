@@ -9798,6 +9798,24 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   `SheetTitleScanTests` lists them and censuses every `.sheet(` in the app
   against the list, so a new sheet arrives looked at. Titles stay in
   sentence case (Russell: no).
+- **Every sheet Help has a page about has one Help button** (#886).
+  `DialogHelpButton(_:)` is the round "?" (`HelpLink`, then
+  `PlantoirHelpPage.open`), the first thing in the sheet's row of buttons: at
+  the lower left, level with them. HIG, Buttons ▸ Help buttons: "Dialog with
+  dismissal buttons (like OK and Cancel)": "Lower corner, opposite to the
+  dismissal buttons and vertically aligned with them". Where Cancel is at the
+  left itself (Roll Over, the New Course wizard, Share Unit Plans) Help comes
+  before it. A question whose buttons fill the row (`FactsQuestionSheet`) has
+  Help before them, and they share what is left. All Backups is a pane of the
+  window with nothing to dismiss: Help is at its lower left, level with
+  Delete. Which page is `DialogHelpPage`, held both ways by
+  `DialogHelpButtonTests` to the "sheet:" lines of `help/outline.json`, the
+  list the Windows app reads too: a sheet named there with no button fails.
+  Add Section's reason for waiting is above the row, since the sheet is 320
+  points wide. Rejected: the button given by `sheetTitle`, which cannot put it
+  level with a row each sheet draws for itself. A system alert is not one of
+  these: SwiftUI's `.alert` cannot carry a Help button, and an `NSAlert` does
+  it through `showsHelp`.
 - **One name per command.** The rows' Revise items sit in a **Revise With ▸**
   submenu titled as the menu bar's (Claude…, Codex…, Local AI Assistant…;
   Russell: yes, at the cost of one level); **Rename** (no ellipsis — it edits

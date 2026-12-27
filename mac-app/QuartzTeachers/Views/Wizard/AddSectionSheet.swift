@@ -144,16 +144,18 @@ struct AddSectionSheet: View {
                 .frame(minHeight: 26, alignment: .topLeading)
                 .accessibilityIdentifier("addSectionWarning")
 
+            // Why Add Section waits, above the row: with Help in the row too
+            // the sheet has no room for a sentence beside the button.
+            if let whyAddWaits {
+                Text(whyAddWaits)
+                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("addSectionWaits")
+            }
+
             HStack {
-                // Said beside the button it explains, as Course Settings
-                // says why Save waits.
-                if let whyAddWaits {
-                    Text(whyAddWaits)
-                        .foregroundStyle(.secondary)
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("addSectionWaits")
-                }
+                DialogHelpButton(.addSection)
                 Spacer()
                 // While the add waits for the Undo list, Cancel and Escape
                 // do nothing, as they did when the window waited: the change

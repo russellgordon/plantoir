@@ -1,0 +1,181 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+  "find": "                DialogHelpButton(.addSection)\n",
+  "replace": "",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachHelpButtonLeadsItsSheetsRowOfButtons",
+   "testASheetWithCancelAndAnActionHasHelpAtItsLowerLeft"
+  ],
+  "breaks": "Add Section has no Help button"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift",
+  "find": "                DialogHelpButton(.classDates)\n                Spacer()\n",
+  "replace": "                Spacer()\n                DialogHelpButton(.classDates)\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachHelpButtonLeadsItsSheetsRowOfButtons",
+   "testASheetWithOneButtonHasHelpAtItsLowerLeft"
+  ],
+  "breaks": "Help is at the right, beside OK"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionVerbSheet.swift",
+  "find": "                    DialogHelpButton(model.kind.helpPage)\n                    buttons\n",
+  "replace": "                    buttons\n                    DialogHelpButton(model.kind.helpPage)\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachHelpButtonLeadsItsSheetsRowOfButtons",
+   "testACommandsSheetHasHelpAtItsLowerLeftAtEveryStep",
+   "testHelpComesBeforeACancelAtTheLeft"
+  ],
+  "breaks": "a command's Help button is after its buttons"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Views/Helpers/DialogHelpButton.swift",
+  "find": "            pagesAskedFor.ids.append(page.rawValue)\n",
+  "replace": "            pagesAskedFor.ids.append(\"quick-start\")\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testASheetWithCancelAndAnActionHasHelpAtItsLowerLeft",
+   "testASheetWithOneButtonHasHelpAtItsLowerLeft",
+   "testACommandsSheetHasHelpAtItsLowerLeftAtEveryStep",
+   "testHelpComesBeforeACancelAtTheLeft",
+   "testAQuestionsButtonsMakeRoomForHelp"
+  ],
+  "breaks": "every button opens one page"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/Helpers/FactsQuestionSheet.swift",
+  "find": "            helpPage: sheet.helpPage,\n",
+  "replace": "",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testTheQuestionAboutATakenNameKeepsItsPageWhenItIsAsked"
+  ],
+  "breaks": "the question loses its page as it is presented"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/ReplaceReferenceCourseAlert.swift",
+  "find": "                    helpPage: .replaceReferenceCourse,\n",
+  "replace": "",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testTheQuestionAboutATakenNameKeepsItsPageWhenItIsAsked"
+  ],
+  "breaks": "the question about a taken name is given no page"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployTokenRows.swift",
+  "find": "                    helpPage: .deployTokens,\n",
+  "replace": "",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testChangeTokenHandsInItsOwnPage"
+  ],
+  "breaks": "Change Token opens the page about connecting"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Views/Console/CredentialRequestSheet.swift",
+  "find": "        return helpPage ?? DialogHelpPage.forCredential(named: request.name)\n",
+  "replace": "        return helpPage\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachDeployQuestionOpensItsOwnPage",
+   "testASheetWithCancelAndAnActionHasHelpAtItsLowerLeft"
+  ],
+  "breaks": "a question a deploy asks has no Help button"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/DialogHelpPage.swift",
+  "find": "        case \"teacherSurname\", \"siteName\", \"siteNameConflict\":\n            return .siteAddress\n",
+  "replace": "        case \"teacherSurname\", \"siteName\", \"siteNameConflict\":\n            return .cloudflare\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachDeployQuestionOpensItsOwnPage"
+  ],
+  "breaks": "the site's name opens the page about Cloudflare"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/DialogHelpPage.swift",
+  "find": "        case .publishClass:\n            return .publishClassForDate\n",
+  "replace": "        case .publishClass:\n            return .publishPages\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachCommandOpensItsOwnPage"
+  ],
+  "breaks": "Publish Class for a Date opens the page about Publish Pages"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/DialogHelpPage.swift",
+  "find": "    case reDate = \"redate\"\n",
+  "replace": "    case reDate = \"re-date\"\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEverySheetTheOutlineNamesHasItsHelpButton",
+   "testEveryPageAButtonOpensIsWritten"
+  ],
+  "breaks": "a button opens a page that is not there"
+ },
+ {
+  "row": 12,
+  "file": "help/outline.json",
+  "find": "\"sheet: ScheduleDeploySheet\"",
+  "replace": "\"sheet: ScheduleDeploySheet\", \"sheet: ANewSheet\"",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEverySheetTheOutlineNamesHasItsHelpButton"
+  ],
+  "breaks": "the outline names a sheet that has no button"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift",
+  "find": "                DialogHelpButton(.backups)\n",
+  "replace": "",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachHelpButtonLeadsItsSheetsRowOfButtons"
+  ],
+  "breaks": "All Backups has no Help button"
+ }
+]
