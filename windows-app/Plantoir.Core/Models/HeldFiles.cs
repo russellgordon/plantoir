@@ -37,7 +37,7 @@ public static class HeldFiles
     public static readonly IReadOnlyList<int> Pauses = [50, 100, 200, 400];
 
     /// <summary>The pause the app uses: the thread waits that many milliseconds.</summary>
-    public static readonly Action<int> Sleep = milliseconds => Thread.Sleep(milliseconds);
+    public static readonly Action<int> Sleep = milliseconds => Thread.Sleep(milliseconds);   // timed: the pace of tries at a file another program holds
 
     private static readonly AsyncLocal<Action<int>?> PauseInThisFlow = new();
 

@@ -112,7 +112,7 @@ public class LinksChecklistUiTests
     private const string LeftPart = "linksChecklistLeftPartWay";
 
     private static void Until(Func<bool> holds, string otherwise) =>
-        Assert.True(Retry.WhileFalse(holds, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
+        Assert.True(Retry.WhileFalse(holds, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
 
     private static AutomationElement Button(DrivenApp app, string id) =>
         MenuBar.Dialog(app, "the links checklist").FindFirstDescendant(cf => cf.ByAutomationId(id))

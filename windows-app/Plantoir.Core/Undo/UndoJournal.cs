@@ -815,7 +815,7 @@ internal sealed class UndoJournal
             catch (IOException exception) when ((exception.HResult & 0xFFFF) is 32 or 33)
             {
                 if (Environment.TickCount64 >= deadline) return null;
-                Thread.Sleep(20);
+                Thread.Sleep(20);   // timed: the pace of tries at a list another program holds
             }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
@@ -912,7 +912,7 @@ internal sealed class UndoJournal
             catch (IOException exception) when ((exception.HResult & 0xFFFF) is 32 or 33)
             {
                 if (Environment.TickCount64 >= deadline) { cannotRead = true; return null; }
-                Thread.Sleep(20);
+                Thread.Sleep(20);   // timed: the pace of tries at a list another program holds
             }
             catch (IOException) { cannotRead = true; return null; }
             catch (UnauthorizedAccessException) { cannotRead = true; return null; }

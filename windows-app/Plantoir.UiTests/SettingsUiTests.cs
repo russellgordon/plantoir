@@ -155,19 +155,19 @@ public class PlantoirHelpUiTests
     // MARK: - Functions
 
     private static AutomationElement Part(AutomationElement help, string id) =>
-        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the Help window has no {id}");
 
     internal static void IsAt(AutomationElement help, string ending)
     {
         string at = "";
         Assert.True(Retry.WhileFalse(() => (at = Part(help, "helpBack").Properties.ItemStatus.ValueOrDefault ?? "").EndsWith(ending, StringComparison.Ordinal),
-                                     TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"Help is at \"{at}\", not at {ending}");
     }
 
     private static void SaysOnTheTrail(DrivenApp app, string line) =>
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"the trail never said \"{line}\"");
 
     /// <summary>The contents page, a search, Back and Forward; no browser is asked for anything.</summary>

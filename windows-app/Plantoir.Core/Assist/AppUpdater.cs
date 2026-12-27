@@ -170,7 +170,7 @@ public sealed class AppUpdater : IDisposable
         // passed since the last daily check (kept in settings), so a laptop that
         // sleeps at night and is never relaunched still checks once a day.
         // A process-time timer of 86400 s drifted by every hour spent asleep.
-        _daily = new Timer(_ => { if (DailyCheckIsDue(DateTime.UtcNow)) _ = DailyCheckAsync(); }, null,
+        _daily = new Timer(_ => { if (DailyCheckIsDue(DateTime.UtcNow)) _ = DailyCheckAsync(); }, null,   // timed: the daily check falling due
                            FirstLook, HourlyLook);
     }
 
@@ -373,7 +373,7 @@ public sealed class AppUpdater : IDisposable
                     $"{UpdateWording.HeldTitle.Replace("{work}", work)} ({PreparedVersion} waiting)");
                 await _prompts.ShowHeldAsync(work, onceInstalling: false);
             }
-            await Task.Delay(LookAgainEvery);
+            await Task.Delay(LookAgainEvery);   // timed: other programs' work, known only by their lease files
             await InstallWhenFreeAsync(askedAgain: true);
             return;
         }

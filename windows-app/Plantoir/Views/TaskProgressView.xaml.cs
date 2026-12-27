@@ -74,7 +74,7 @@ public sealed partial class TaskProgressView : UserControl
         Titled(FullAccountDoneButton, FullCloudflareAccountWording.DoneButton);
         // Re-renders once a second while a task runs, so the "still working…"
         // timer keeps moving even when the script itself is momentarily quiet.
-        _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };   // timed: the seconds counted on screen
         _tick.Tick += (_, _) =>
         {
             bool isWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun);

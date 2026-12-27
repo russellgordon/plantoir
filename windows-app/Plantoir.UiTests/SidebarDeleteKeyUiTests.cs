@@ -83,12 +83,12 @@ public class SidebarDeleteKeyUiTests
             string pressedOn = Path.Combine(app.WorkspacePath, "courses", "ICS3U"), other = Path.Combine(app.WorkspacePath, "courses", OtherCourse);
             string arrived = Path.Combine(app.StateDirectory, "accelerators-arrived.txt");
             bool TheWindowIsOn(string course) => Retry.WhileFalse(() => MainWindowTitleUiTests.TitleBar(app) == course,
-                                                                  TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200)).Result;
+                                                                  DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
 
             app.SelectCourse("ICS3U");
             Assert.True(TheWindowIsOn("ICS3U"), "ICS3U was never the window's course");
             PressDelete(app);
-            Assert.True(Retry.WhileFalse(() => DeleteArrived(arrived), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+            Assert.True(Retry.WhileFalse(() => DeleteArrived(arrived), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                         "Delete never reached the sidebar");
             app.ClickMiddleOf(app.Find("sidebar-" + OtherCourse, "the other course's row"));
             Assert.True(TheWindowIsOn(OtherCourse), "the other course was never the window's");
@@ -96,7 +96,7 @@ public class SidebarDeleteKeyUiTests
 
             File.WriteAllText(release, "");
             Assert.True(Retry.WhileFalse(() => !Directory.Exists(pressedOn) || !Directory.Exists(other),
-                                         TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result, "no course went once the disk had answered");
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result, "no course went once the disk had answered");
             Assert.True(Directory.Exists(other), "the course selected when the disk answered went, not the one Delete was pressed on");
             Assert.False(Directory.Exists(pressedOn), "the course Delete was pressed on is still there");
         }
@@ -138,7 +138,7 @@ public class SidebarDeleteKeyUiTests
         var rowInTheList = app.Find("sidebar-ICS3U-2025", "the course row the filter leaves");
         rowInTheList.Focus();
         Assert.True(Retry.WhileFalse(() => rowInTheList.Properties.HasKeyboardFocus.ValueOrDefault,
-                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "the list never had the keyboard");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "the list never had the keyboard");
         PressDelete(app);
         // A press in the list is answered by the time the filter's next letter is: nothing was removed by it.
         filter.Patterns.Value.Pattern.SetValue("U-2025");
@@ -183,7 +183,7 @@ public class SidebarDeleteKeyUiTests
     {
         using var app = new DrivenApp(ReferenceCourseUiTests.WriteCourses);
         bool MinusBecomes(bool enabled) => Retry.WhileFalse(() => app.Find("removeSelectedButton", "the − button").IsEnabled == enabled,
-                                                            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+                                                            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         app.SelectSection("ICS3U", 1);
         Assert.True(MinusBecomes(true), "− is grey on a section in the list");
         var filter = app.Find("courseFilterField", "the sidebar's filter");
@@ -209,9 +209,9 @@ public class SidebarDeleteKeyUiTests
         using var app = new DrivenApp(ReferenceCourseUiTests.WriteCourses);
         AutomationElement Group() => Retry.WhileNull(
             () => app.Window.FindFirstDescendant(cf => cf.ByName("Courses & Clubs").And(cf.ByControlType(ControlType.TreeItem))),
-            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result ?? throw new InvalidOperationException("no Courses & Clubs heading");
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result ?? throw new InvalidOperationException("no Courses & Clubs heading");
         bool RowIsThere(bool there) => Retry.WhileFalse(() => app.FindOrNull("sidebar-ICS3U", TimeSpan.Zero) is not null == there,
-                                                        TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+                                                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         void StaysFolded(string how)
         {
             Assert.True(RowIsThere(false), how + " did not fold the group");
@@ -221,7 +221,7 @@ public class SidebarDeleteKeyUiTests
             {
                 filter.Patterns.Value.Pattern.SetValue(typed);
                 Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-ICS3U-2025", TimeSpan.Zero) is not null,
-                                             TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, app.HasExited ? "Plantoir closed by itself" : "the reference course's row is gone");
+                                             DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, app.HasExited ? "Plantoir closed by itself" : "the reference course's row is gone");
             }
             Assert.True(app.FindOrNull("sidebar-ICS3U", TimeSpan.FromSeconds(1)) is null, how + ": the group the teacher folded was opened again");
         }
@@ -239,7 +239,7 @@ public class SidebarDeleteKeyUiTests
         Assert.True(RowIsThere(true), "the Right arrow did not open the group");
         // Opened, the group gives the keyboard to the selected course's row; then it is the heading's again.
         bool HasTheKeyboard(Func<AutomationElement> element) => Retry.WhileFalse(() => element().Properties.HasKeyboardFocus.ValueOrDefault,
-                                                                                TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result;
+                                                                                DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result;
         Assert.True(HasTheKeyboard(() => app.Find("sidebar-ICS3U", "the course's row")), "the selected course's row did not take the keyboard");
         Group().Focus();
         Assert.True(HasTheKeyboard(Group), "the heading did not take the keyboard");

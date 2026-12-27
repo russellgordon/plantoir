@@ -16,7 +16,7 @@ namespace Plantoir.UiTests;
 public class OtherAssistantsSettingsUiTests : IDisposable
 {
     private const string Code = "OAS3U";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly AssistantSetUpAgent Claude = AssistantSetUp.Claude;
 
     private readonly string _folder = Directory.CreateTempSubdirectory("plantoir-pretend-set-ups-").FullName;

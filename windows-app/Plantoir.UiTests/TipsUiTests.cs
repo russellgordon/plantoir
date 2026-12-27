@@ -16,7 +16,7 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class TipsUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly string[] AskingForTips = [TipRules.ShowTipsArgument];
 
     private static Tip TipOf(string id) => TipRules.All.Single(tip => tip.Id == id);

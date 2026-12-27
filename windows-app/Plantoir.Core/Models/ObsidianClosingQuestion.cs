@@ -249,6 +249,6 @@ public static class ProgramsGone
     private static async Task EndOfAsync(System.Diagnostics.Process program, CancellationToken stop)
     {
         try { await program.WaitForExitAsync(stop); }
-        catch (System.ComponentModel.Win32Exception) { await Task.Delay(Timeout.Infinite, stop); }
+        catch (System.ComponentModel.Win32Exception) { await Task.Delay(Timeout.Infinite, stop); }   // timed: no time at all: it ends only when it is told to stop
     }
 }

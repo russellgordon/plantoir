@@ -297,16 +297,39 @@ public sealed class DrivenApp : IDisposable
     /// stays so: for something that must NOT happen, a box flipped a second time,
     /// say. Nothing announces what does not happen, so this is a time, and the
     /// one place it is chosen. A shorter one would prove less, never fail wrongly.
+    /// A look the tree did not answer says nothing either way: the watch goes on
+    /// until one after that second is answered.
     /// </summary>
     public static void StaysSo(Func<bool> isSo, string otherwise)
     {
+        var watched = Stopwatch.StartNew();
         string lastError = "";
-        bool changed = Retry.WhileFalse(() =>
+        bool changed = false;
+        bool isOver = Retry.WhileFalse(() =>
         {
-            try { lastError = ""; return !isSo(); }
+            try { changed = !isSo(); lastError = ""; }
             catch (Exception error) { lastError = " (the last look failed: " + error.Message + ")"; return false; }
-        }, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(50)).Result;
-        if (changed || lastError.Length > 0) throw new InvalidOperationException(otherwise + lastError);
+            return changed || watched.Elapsed >= TimeSpan.FromSeconds(1);
+        }, LongEnough, TimeSpan.FromMilliseconds(50)).Result;
+        if (changed || !isOver) throw new InvalidOperationException(otherwise + lastError);
+    }
+
+    /// <summary>
+    /// A size or a place once it is at rest: the first that two looks in a row
+    /// agree on. What is read while a dialog opens or a window is resized is not
+    /// where it ends.
+    /// </summary>
+    public static int AtRest(Func<int> read, string describedAs)
+    {
+        int? last = null;
+        Until(() =>
+        {
+            int now = read();
+            bool isAtRest = now > 0 && now == last;
+            last = now;
+            return isAtRest;
+        }, $"{describedAs} never came to rest");
+        return last!.Value;
     }
 
     /// <summary>Gives an element the keyboard, and waits until it has it.</summary>

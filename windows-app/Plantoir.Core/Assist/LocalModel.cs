@@ -431,7 +431,7 @@ public sealed class LocalModel : IChatModel, IDisposable
                     return true;
                 }
 
-                await Task.Delay(500, cancellation).ConfigureAwait(false);
+                await Task.Delay(500, cancellation).ConfigureAwait(false);   // timed: a server asked over HTTP, which says nothing when it is ready; thirty seconds at most
             }
             return false;
         }

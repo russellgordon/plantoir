@@ -72,7 +72,7 @@ public sealed class PlanShareLaterTries
     }
 
     /// <summary>The genuine interval between two rounds, which waits for nothing.</summary>
-    private static Task RestBetweenRounds(CancellationToken closed) => Task.Delay(TimeSpan.FromMinutes(EveryMinutes), closed);
+    private static Task RestBetweenRounds(CancellationToken closed) => Task.Delay(TimeSpan.FromMinutes(EveryMinutes), closed);   // timed: the ruled pace between rounds of tries
 
     /// <summary>
     /// One round over a folder's courses, after any other has ended. A try that

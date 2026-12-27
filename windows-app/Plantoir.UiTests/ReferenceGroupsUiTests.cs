@@ -343,7 +343,7 @@ public class ReferenceGroupsUiTests
 
         AutomationElement restore = Retry.WhileNull(
             () => app.Window.FindFirstDescendant(cf => cf.ByName("Restore").And(cf.ByControlType(ControlType.Button))),
-            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
             ?? throw new Xunit.Sdk.XunitException("the group's page has no Restore");
         Assert.True(app.Window.FindFirstDescendant(cf => cf.ByName("Delete Archive").And(cf.ByControlType(ControlType.Button))) is null,
             "the group's page offers Delete Archive");

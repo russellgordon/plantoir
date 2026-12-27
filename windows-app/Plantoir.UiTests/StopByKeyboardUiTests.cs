@@ -81,7 +81,11 @@ public class StopByKeyboardUiTests
     private void AssertStillDeploying(DrivenApp app, string after)
     {
         Thread.Sleep(1500);
-        Assert.True(CancelShows(app) && Phase(app) != "Cancelled", $"{after} stopped the deploy (phase \"{Phase(app)}\")");
+        // Then asked until it is answered: on a busy computer a look may not be, and no answer is not "stopped".
+        string phase = "";
+        bool isAnswered = Retry.WhileFalse(() => (phase = Phase(app)) == "Cancelled" || (phase.Length > 0 && CancelShows(app)),
+                                           DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
+        Assert.True(isAnswered && phase != "Cancelled", $"{after} stopped the deploy (phase \"{phase}\")");
     }
 
     private static void AssertCancelled(DrivenApp app, string after) =>

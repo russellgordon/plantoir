@@ -149,7 +149,7 @@ public static class ObsidianProcesses
         bool nudged = false;
         while (clock.ElapsedMilliseconds < 5000)
         {
-            await Task.Delay(100);
+            await Task.Delay(100);   // timed: another program's windows, whose going nothing announces; five seconds at most
             if (!IsRunning) return;
             if (!nudged && (clock.ElapsedMilliseconds > 1500 || !Windows().Any(w => w.Visible)))
             {
@@ -168,7 +168,7 @@ public static class ObsidianProcesses
         while (clock.ElapsedMilliseconds < milliseconds)
         {
             if (IsRunning) return true;
-            await Task.Delay(150);
+            await Task.Delay(150);   // timed: another program's window, whose coming nothing announces; the caller's bound
         }
         return IsRunning;
     }

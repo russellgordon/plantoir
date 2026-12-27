@@ -24,7 +24,7 @@ public sealed class FolderDriveAwayUiTests : IDisposable
     // MARK: - Stored properties
 
     private const string Code = "AWY3U";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly string[] FileNeedsTheFolder = { "fileNewCourse", "fileReloadCourses" };
     private static readonly string[] FileStays = { "fileOpenWorkingFolder", "fileOpenRecent" };
     private static readonly string[] OverAPlan = { "planningUnitPopup", "planningBack", "planningForward", "planningReload", "planningOpenInBrowser" };

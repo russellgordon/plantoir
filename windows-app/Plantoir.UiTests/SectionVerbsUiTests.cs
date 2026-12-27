@@ -266,7 +266,7 @@ public class SectionVerbsUiTests
         MenuBar.CloseDialog(app);
         Assert.True(File.Exists(Page(app, "Unit 2, Day 1")), "Try Again did not add the class in a new unit");
         // The app deletes it once the call has ended.
-        Assert.True(Retry.WhileFalse(() => !File.Exists(first), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => !File.Exists(first), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "the copy the new one took the place of was left");
         Assert.Single(Copies());
     }

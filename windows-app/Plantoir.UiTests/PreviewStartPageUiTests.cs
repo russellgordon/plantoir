@@ -314,7 +314,7 @@ public class PreviewStartPageUiTests
         TheLink(app, "Lesson Marker").Patterns.Invoke.Pattern.Invoke();
         Assert.True(Retry.WhileFalse(() => app.Find("previewBackButton", "Back").IsEnabled, TimeSpan.FromSeconds(5)).Result,
                     "Back stayed grey after a link in the new browser");
-        Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, TimeSpan.FromSeconds(15)).Result,
+        Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, DrivenApp.LongEnough).Result,
                     $"the click in the new browser was not remembered; the store holds {Remembered(app) ?? "nothing"}");
     }
 

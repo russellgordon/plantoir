@@ -407,12 +407,18 @@ public class PageTablesUiTests
                             TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50)).Result is not null)
             Picture(app, publishing ? "655-publish-working" : "655-hide-working");
         WaitFor(app, "sectionVerbPlanTable", "the plan's table");
-        Thread.Sleep(600);
+        DrivenApp.Until(() => Boxes(app).Any(box => box.Stage == "Plan"), "the app never logged the plan's box");
+        DrivenApp.AtRest(() => Boxes(app).Count, "the plan's box");
         Picture(app, publishing ? "655-publish-plan" : "655-hide-plan");
         var go = MenuBar.Dialog(app, "the plan").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!;
         go.AsButton().Invoke();
         var result = WaitFor(app, "sectionVerbResult", "the answer");
-        Thread.Sleep(800);
+        // Fitted, as the app logs it: the first box after the answer comes can still be the plan's size.
+        DrivenApp.Until(() =>
+        {
+            var logged = Boxes(app);
+            return logged[^1].Stage == "Result" && logged[^1].Height < logged.Last(box => box.Stage == "Plan").Height - 32;
+        }, "the dialog was never fitted to its answer");
         Picture(app, publishing ? "655-publish-answer" : "655-hide-answer");
 
         var boxes = Boxes(app);
@@ -453,21 +459,21 @@ public class PageTablesUiTests
         using var app = new DrivenApp(WriteCourse);
         var window = app.Window;
         window.Patterns.Transform.Pattern.Resize(900, window.BoundingRectangle.Height);
-        Thread.Sleep(800);
+        DrivenApp.AtRest(() => window.BoundingRectangle.Width, "the narrow window");
         OpenThePicker(app);
         var dialog = MenuBar.Dialog(app, "Publish Pages…");
         dialog.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.CheckBox))
               .First(element => element.Name == "Unit 1, Day 1").AsCheckBox().Toggle();
         dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
         var table = WaitFor(app, "sectionVerbPlanTable", "the plan's table");
-        int narrowTable = table.BoundingRectangle.Width;
+        int narrowTable = DrivenApp.AtRest(() => table.BoundingRectangle.Width, "the plan's table");
         int narrowWindow = window.BoundingRectangle.Width;
 
         window.Patterns.Transform.Pattern.Resize(narrowWindow + 400, window.BoundingRectangle.Height);
         Assert.True(Retry.WhileFalse(() => table.BoundingRectangle.Width > narrowTable, DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result,
                     $"the window widened ({narrowWindow} -> {window.BoundingRectangle.Width}) and the table stayed {narrowTable} wide");
-        int wideTable = table.BoundingRectangle.Width;
+        int wideTable = DrivenApp.AtRest(() => table.BoundingRectangle.Width, "the wider table");
         Note($"MEASURED width: window {narrowWindow} -> {window.BoundingRectangle.Width}; table {narrowTable} -> {wideTable}");
         Assert.True(wideTable - narrowTable <= 300 * 2 + 4, "the dialog grew past its cap");   // pixels or epx, at up to 200%
         try

@@ -53,7 +53,7 @@ public static class ClipboardCopy
             }
             tryNumber += 1;
             // The ruled, intentional pace between tries (round 7 Q7), not a wait for a race.
-            await Task.Delay(GapBetweenTries);
+            await Task.Delay(GapBetweenTries);   // timed: the ruled pace of tries at a clipboard another program holds
         }
     }
 }

@@ -389,7 +389,7 @@ public sealed partial class AssistWindow : Window
                 }
                 try
                 {
-                    await Task.Delay(EngineWatchInterval, _closing.Token);
+                    await Task.Delay(EngineWatchInterval, _closing.Token);   // timed: a sparse sample of the engine's log, not a wait for anything
                 }
                 catch (OperationCanceledException)
                 {
@@ -1118,7 +1118,7 @@ public sealed partial class AssistWindow : Window
         TranscriptScroller.ChangeView(null, TranscriptScroller.ScrollableHeight, null);
 
         int step = 0;
-        _tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };   // timed: the thinking dots' own animation
         _tick.Tick += (_, _) =>
         {
             step++;

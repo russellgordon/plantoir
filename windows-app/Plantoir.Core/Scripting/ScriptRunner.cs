@@ -630,7 +630,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             _flushScheduled = true;
         }
         if (schedule)
-            Task.Delay(150).ContinueWith(_ => Post(FlushBufferedOutput));
+            Task.Delay(150).ContinueWith(_ => Post(FlushBufferedOutput));   // timed: how often the console is redrawn
     }
 
     private void FlushBufferedOutput()
@@ -720,7 +720,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         _promptCheck?.Cancel();
         var check = new CancellationTokenSource();
         _promptCheck = check;
-        Task.Delay(3000, check.Token).ContinueWith(t =>
+        Task.Delay(3000, check.Token).ContinueWith(t =>   // timed: the silence that makes a line a question
         {
             if (t.IsCanceled) return;
             Post(() =>
@@ -807,7 +807,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             // The script and its console have gone already: there is nobody to
             // interrupt, and ExitWatch ends the run (#1100).
         }
-        return Task.Delay(ControlCGrace).ContinueWith(_ =>
+        return Task.Delay(ControlCGrace).ContinueWith(_ =>   // timed: Control-C's grace before the run is ended
         {
             if (TheFallbackStillOwnsTheRun(cancelledRun))
             {
@@ -868,7 +868,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         if (!ended.IsCompleted)
         {
             using var deadline = new CancellationTokenSource();
-            Task bound = Task.Delay(Math.Max(0, timeoutMs), deadline.Token);
+            Task bound = Task.Delay(Math.Max(0, timeoutMs), deadline.Token);   // timed: only the bound; the run's own end ends the wait
             await Task.WhenAny(ended, bound);
             deadline.Cancel();
         }
@@ -1486,7 +1486,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             if (_changed.Task.IsCompleted) return true;
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             TimeSpan wait = bound is { } limit ? (limit < TimeSpan.Zero ? TimeSpan.Zero : limit) : Timeout.InfiniteTimeSpan;
-            Task clock = Task.Delay(wait, stop.Token);
+            Task clock = Task.Delay(wait, stop.Token);   // timed: only the bound; the change waited for ends the wait
             await Task.WhenAny(_changed.Task, clock).ConfigureAwait(true);
             stop.Cancel();   // the clock's timer goes with the wait
             return _changed.Task.IsCompleted;

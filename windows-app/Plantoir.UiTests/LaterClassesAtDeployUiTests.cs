@@ -110,6 +110,9 @@ public class LaterClassesAtDeployUiTests
         Press(app, "CloseButton");
         DrivenApp.Until(() => MenuBar.Trail(app).Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — {flagged} flagged, cancelled"),
                         "the trail never said that Deploy was cancelled");
+        // Gone from the screen, not only answered: until then its rows are still there to be
+        // found, and a second Deploy would be looked at through the first one's question.
+        DrivenApp.Until(() => app.OpenDialog() is null, "the question stayed up after Cancel");
         DrivenApp.Until(() => app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy was not offered again after Cancel");
         Assert.Equal(buildsBefore, BuildsStarted());
         Assert.DoesNotContain($"started deploy.ps1 {Code} 1", MenuBar.Trail(app));

@@ -993,7 +993,7 @@ public static partial class CourseArchiver
         bool NameIsTaken(string path) => File.Exists(path) || File.Exists(Path.Combine(heldPlace, Path.GetFileName(path)));
         for (int attempt = 0; NameIsTaken(archivePath) && attempt < 3; attempt++)
         {
-            Thread.Sleep(1000 - DateTime.Now.Millisecond + 10);
+            Thread.Sleep(1000 - DateTime.Now.Millisecond + 10);   // timed: the next second, so that two backups never share a name
             archivePath = Path.Combine(backupsDir, TimestampedName(prefix, DateTime.Now, suffix));
         }
 

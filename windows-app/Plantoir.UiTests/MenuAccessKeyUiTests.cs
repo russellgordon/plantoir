@@ -19,7 +19,7 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class MenuAccessKeyUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     /// <summary>Alt held, the letter pressed, Alt let go: one press, as Alt+F is typed.</summary>
     private static void AltAnd(char letter)
@@ -325,7 +325,7 @@ public class MenuAccessKeyUiTests
         // Where the teacher is, as the app itself hears it. Not Open in Browser's
         // status: that says what the pane last LOADED, and a Quartz page follows
         // its own links, Back and Forward without loading anything.
-        bool IsAt(string where) => Retry.WhileFalse(() => PreviewStartPageUiTests.Remembered(app, code) == where, TimeSpan.FromSeconds(15)).Result;
+        bool IsAt(string where) => Retry.WhileFalse(() => PreviewStartPageUiTests.Remembered(app, code) == where, DrivenApp.LongEnough).Result;
         string Where() => PreviewStartPageUiTests.Remembered(app, code) is { } at ? $"\"/{at}\"" : "no page followed yet";
         string Loaded() => app.Find("openInBrowserButton", "Open in Browser").Properties.ItemStatus.ValueOrDefault ?? "";
         app.SelectSection(code, 1);

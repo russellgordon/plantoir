@@ -145,7 +145,7 @@ public class AcceleratorUnderDialogUiTests
             string mainClass = app.Window.Properties.ClassName.Value;
             return app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId).And(cf.ByClassName(mainClass)))
                 .Select(top => top.Properties.NativeWindowHandle.Value).ToList();
-        }), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result;
+        }), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
         return found ?? throw new Xunit.Sdk.XunitException("UI Automation never said which windows Plantoir has");
     }
 

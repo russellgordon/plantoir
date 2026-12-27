@@ -18,7 +18,7 @@ public class DialogHelpUiTests
     // MARK: - Functions
 
     private static AutomationElement Part(AutomationElement dialog, string id) =>
-        Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+        Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the dialog has no {id}");
 
     /// <summary>Class Dates, on its own page and not on Help's contents, which is what F1 opens with no dialog up.</summary>
@@ -108,7 +108,7 @@ public class DialogHelpUiTests
     /// <summary>Help is the window in front, and stays there while the dialog's next step comes.</summary>
     private static void HelpStaysInFrontAs(DrivenApp app, string release, string step)
     {
-        Assert.True(Retry.WhileFalse(() => !app.IsInFront, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "Help did not come in front");
+        Assert.True(Retry.WhileFalse(() => !app.IsInFront, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "Help did not come in front");
         File.WriteAllText(release, "");
         WaitFor(app, step);
         Assert.False(Retry.WhileFalse(() => app.IsInFront, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(100)).Result,
@@ -158,7 +158,7 @@ public class DialogHelpUiTests
 
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.RETURN);
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "back in Plantoir, Enter did not press Done");
     });
 
@@ -176,7 +176,7 @@ public class DialogHelpUiTests
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(VirtualKeyShort.RETURN);
 
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Enter at the answer did not press Done");
     }
 }

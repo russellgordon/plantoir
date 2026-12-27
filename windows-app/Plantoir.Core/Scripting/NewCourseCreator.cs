@@ -440,7 +440,7 @@ public sealed class NewCourseCreator
             double quiet = Math.Max(0, (DateTime.UtcNow - Runner.LastOutputAt).TotalMilliseconds);
             if (quiet < SettleMilliseconds)
             {
-                await Task.WhenAny(news.Comes, Task.Delay(TimeSpan.FromMilliseconds(SettleMilliseconds - quiet)));
+                await Task.WhenAny(news.Comes, Task.Delay(TimeSpan.FromMilliseconds(SettleMilliseconds - quiet)));   // timed: the measured quiet that makes a line a prompt; new output ends it
                 continue;
             }
             // This version is now settled; mark it handled either way so a

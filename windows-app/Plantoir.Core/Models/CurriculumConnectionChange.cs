@@ -139,7 +139,7 @@ internal static class CurriculumConnectionChange
                 leftPartWay = partWay;
             }
             catch (ChangeOutsideUndoNotPutBackException earlier) when (earlier.Refusal is { } refusal && MayPass(refusal) && ThereIsTime()) { }
-            Thread.Sleep(patience.Between);
+            Thread.Sleep(patience.Between);   // timed: the pace of tries at a page another program holds
         }
     }
 

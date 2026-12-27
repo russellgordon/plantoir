@@ -225,7 +225,7 @@ public static class ScheduledRun
     public sealed class World
     {
         public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.Now;
-        public Action<TimeSpan> Sleep { get; init; } = Thread.Sleep;
+        public Action<TimeSpan> Sleep { get; init; } = Thread.Sleep;   // timed: the pace of looks at a lease another program holds
         public Func<string> CloudflareAccountID { get; init; } = () => AppSettings.Load().CloudflareAccountId;
         /// <summary>Runs the written wrapper and answers its exit code.</summary>
         public Func<string, int> RunWrapper { get; init; } = RunWrapperForReal;

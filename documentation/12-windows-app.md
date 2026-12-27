@@ -319,7 +319,17 @@ window's content is `Loaded`, then wait for the folder to be ready.
 `DrivenApp.Until` for what it is about to check, up to `DrivenApp.LongEnough`
 (60 s, reached only when the thing never comes), never for a fixed pause.
 `WindowTestsWaitOnTheThingTests` counts the pauses that are left, file by file,
-and the counts only go down. No one test starts the app more than twice: a
+and the counts only go down.
+
+**A timed wait in the app says why it is a time (#1126, #1022).** It carries
+`// timed: ` and its reason at the end of its line, and
+`AppWaitsOnTheThingTests` fails for one with none. A reason is one of three:
+the time is itself what is wanted (a ruled delay, an animation); it is only
+the bound of a wait that an event ends; or it is the pace of looks at another
+program, which announces nothing. Rejected: a count for each file, as for the
+window tests, since it would not say which wait is meant to stay, or why.
+
+No one window test starts the app more than twice: a
 test still going at the runner's limit is stopped as hung.
 
 **One line for a window's one dialog (#1022, #1126).** WinUI shows one
@@ -332,7 +342,8 @@ whose view or window has gone, is not shown. Refused with no dialog up, it is
 tried once more when the window has done what it already had to do, and is then
 the caller's to say. In the line: the guidance question, the quit question, a
 script's question, the report after a repair, the dialog of a share of unit
-plans, the Section menu's dialog (it holds the answer to a change just made). A window that closes empties its line. A script's question refused
+plans, the Section menu's dialog (it holds the answer to a change just made). A window
+that closes empties its line. A script's question refused
 with no dialog up is asked again at the panel's next one-second tick, since
 nothing announces when it can be shown. The refusal of Preview Again is read
 again at its turn. The quit question reads the work under way again when its

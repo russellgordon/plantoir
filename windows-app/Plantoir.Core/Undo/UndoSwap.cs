@@ -1506,7 +1506,7 @@ internal static class UndoSwap
             if (error == 0) return 0;
             if (error is not (5 or 32 or 33)) return error;
             if (error == 5 && Classify(5, onto) == UndoRefusalKind.CouldNotWrite) return error;
-            Thread.Sleep(RenameRetryPause);
+            Thread.Sleep(RenameRetryPause);   // timed: the pace of tries at a file another program holds
         }
         return error;
     }
@@ -1550,7 +1550,7 @@ internal static class UndoSwap
         {
             error = ExclusiveRename(from, onto, isFolder);
             if (error != 32) return error;
-            Thread.Sleep(RenameRetryPause);
+            Thread.Sleep(RenameRetryPause);   // timed: the pace of tries at a file another program holds
         }
         return error;
     }

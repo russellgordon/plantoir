@@ -684,7 +684,7 @@ public sealed partial class MainWindow : Window
         // Still copying, and the delay not yet run out: look again when it has.
         if (state == ToolchainReadiness.State.Copying && !pastTheDelay && _shownAt is { } since)
         {
-            _bannerTimer ??= DispatcherQueue.CreateTimer();
+            _bannerTimer ??= DispatcherQueue.CreateTimer();   // timed: the ruled delay before the getting-ready banner shows
             _bannerTimer.IsRepeating = false;
             _bannerTimer.Interval = ToolchainReadiness.BannerDelay - (DateTime.UtcNow - since) + TimeSpan.FromMilliseconds(50);
             _bannerTimer.Tick -= BannerDelayRanOut;
