@@ -164,8 +164,7 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
     private func isLive(_ identifier: String, in host: TableHost) -> Bool? {
         host.window.title = windowTitle
         host.window.subtitle = ""
-        let found: [AccessibilityTree.Element] = AccessibilityTree(ofWindowTitled: windowTitle).elements(identifiedAs: identifier)
-        guard let control = found.first else {
+        guard let control = AccessibilityTree.firstElement(identifiedAs: identifier, inWindowTitled: windowTitle) else {
             return nil
         }
         return control.enabled == "1"
@@ -188,6 +187,14 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         drives.set(root.path, away: false)
         workspace.lookAtTheFoldersDrive()
         XCTAssertTrue(runUntil { !workspace.folderIsAway })
+    }
+
+    /// True once the plan's web view has opened `name` and kept it among the
+    /// pages Back and Forward go to. Its address alone says less: it changes
+    /// as the page is asked for, and a page left before it opens is not kept.
+    private func hasOpened(_ name: String, in controller: PlanWebController) -> Bool {
+        let openPage: URL? = controller.webView.backForwardList.currentItem?.url
+        return openPage?.lastPathComponent == name && !controller.webView.isLoading
     }
 
     private func situation(of workspace: WorkspaceModel) -> SubjectMenuRules.Situation {
@@ -614,14 +621,15 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
         defer {
             host.close()
         }
-        XCTAssertTrue(runUntil { model.controller?.currentPage?.lastPathComponent == "index.html" }, "the plan never opened")
-        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        XCTAssertTrue(runUntil { model.controller != nil }, "the plan never opened")
         let controller: PlanWebController = try XCTUnwrap(model.controller)
+        XCTAssertTrue(runUntil { hasOpened("index.html", in: controller) }, "the plan never opened")
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
 
         // Two pages on and one back, so that Back and Forward both have a page to go to.
         for name in ["second.html", "third.html"] {
             controller.show(page: planning.appendingPathComponent(name, isDirectory: false), planningFolder: planning)
-            XCTAssertTrue(runUntil { controller.currentPage?.lastPathComponent == name && !controller.webView.isLoading })
+            XCTAssertTrue(runUntil { hasOpened(name, in: controller) }, "\(name) never opened")
         }
         controller.goBack()
         XCTAssertTrue(runUntil { controller.canGoBack && controller.canGoForward }, "there is nowhere to go back or forward to")
