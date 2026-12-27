@@ -37616,6 +37616,94 @@
       "The stop's first line after a fault in the pass itself (notReady) is followed by the same `Not downloaded yet:` in the apps' sentence (stop.explained), though the copy may be kept and only the site's own files could not be written."
     ]
   },
+  "pastedFrames": {
+    "rule": "#1207 and #1205, Russell's rulings of 2026-12-26: Plantoir ships nothing that shows adverts, and a built site depends on nothing outside itself whenever possible. An <iframe> a page pastes from GeoGebra or PhET (`providers`: that host, or any host under it) is never published. In the BUILD's copy of the page, before the figure, sketch and simulation passes read it, scripts/pasted_frames.py puts the provider's own block in the frame's place: a ```geogebra block whose material_id: is the sketch the address names, or a ```phet block whose sim: is the simulation it names. From there geogebraFences and phetFences hold unchanged: the site's own copy, the attribution, fetched once and kept, a Problems row for a sketch or simulation that cannot be shown, and phetFences.stop. The teacher's file is not changed. An address that names no sketch or simulation is given to the block whole, which says so on the Problems tab.",
+    "carried": "title= becomes alt:. From an old geogebra.org address, /stb/true becomes toolbar: true and /ai/true algebra: true. From a PhET address, the language in the file's name (_fr.html) or ?locale=, and ?screens=. The frame's width and height are not carried: a sketch and a simulation each keep their own shape.",
+    "placing": "The block has an empty line before and after it, stays in the callout or list item the frame was in, and splits a line that had words around the frame. A frame in code, in a %% note or in an HTML comment is not a frame. A problem names the frame's own line in the teacher's file.",
+    "others": "A frame from any other website is published as pasted: the teacher's choice (ruling 253.3), with no list of allowed websites and no Problems row.",
+    "providers": {
+      "geogebra": "geogebra.org",
+      "phet": "phet.colorado.edu"
+    },
+    "note": "`becomes` is the build's copy of the page, whole; null when the page is left as it is. Run by scripts/test_pasted_frames.py.",
+    "cases": [
+      {
+        "name": "GeoGebra's frame on a line of its own",
+        "page": "Intro.\n\n<iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe>\n\nAfter.\n",
+        "becomes": "Intro.\n\n\n```geogebra\nmaterial_id: ju3f2kbg\nalt: Slope Angle Conjecture\n```\n\n\nAfter.\n"
+      },
+      {
+        "name": "PhET's frame on a line of its own",
+        "page": "Intro.\n\n<iframe src=\"https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_en.html\" width=\"800\" height=\"600\" allowfullscreen></iframe>\n\nAfter.\n",
+        "becomes": "Intro.\n\n\n```phet\nsim: ph-scale\nlocale: en\n```\n\n\nAfter.\n"
+      },
+      {
+        "name": "words before and after it on its line",
+        "page": "Try this: <iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe> Then stop.\n",
+        "becomes": "Try this:\n\n```geogebra\nmaterial_id: ju3f2kbg\nalt: Slope Angle Conjecture\n```\n\nThen stop.\n"
+      },
+      {
+        "name": "in a paragraph of its own tags",
+        "page": "<p align=\"center\"><iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe></p>\n",
+        "becomes": "<p align=\"center\">\n\n```geogebra\nmaterial_id: ju3f2kbg\nalt: Slope Angle Conjecture\n```\n\n</p>\n"
+      },
+      {
+        "name": "inside a <div>, indented",
+        "page": "<div>\n    <iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe>\n</div>\n",
+        "becomes": "<div>\n\n```geogebra\nmaterial_id: ju3f2kbg\nalt: Slope Angle Conjecture\n```\n\n</div>\n"
+      },
+      {
+        "name": "in a callout",
+        "page": "> [!note] Try it\n> <iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe>\n> After.\n",
+        "becomes": "> [!note] Try it\n>\n> ```geogebra\n> material_id: ju3f2kbg\n> alt: Slope Angle Conjecture\n> ```\n>\n> After.\n"
+      },
+      {
+        "name": "in a list item",
+        "page": "- Drag a corner.\n\n  <iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe>\n- Next.\n",
+        "becomes": "- Drag a corner.\n\n\n  ```geogebra\n  material_id: ju3f2kbg\n  alt: Slope Angle Conjecture\n  ```\n\n- Next.\n"
+      },
+      {
+        "name": "a list item that is the frame",
+        "page": "- <iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe>\n- Next.\n",
+        "becomes": "- ```geogebra\n  material_id: ju3f2kbg\n  alt: Slope Angle Conjecture\n  ```\n\n- Next.\n"
+      },
+      {
+        "name": "the old address, with its toolbar",
+        "page": "<iframe scrolling=\"no\" src=\"https://www.geogebra.org/material/iframe/id/ju3f2kbg/width/700/height/400/border/888888/stb/true/ai/false\"></iframe>\n",
+        "becomes": "\n```geogebra\nmaterial_id: ju3f2kbg\ntoolbar: true\n```\n\n"
+      },
+      {
+        "name": "a PhET frame in French, on one screen",
+        "page": "<iframe src='https://phet.colorado.edu/sims/html/gas-properties/latest/gas-properties_all.html?locale=fr&amp;screens=1'></iframe>\n",
+        "becomes": "\n```phet\nsim: gas-properties\nlocale: fr\nscreens: 1\n```\n\n"
+      },
+      {
+        "name": "a GeoGebra address that names no sketch",
+        "page": "<iframe src=\"https://www.geogebra.org/calculator\"></iframe>\n",
+        "becomes": "\n```geogebra\nmaterial_id: https://www.geogebra.org/calculator\n```\n\n"
+      },
+      {
+        "name": "two on one page",
+        "page": "<iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe>\n\n<iframe src=\"https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_en.html\" width=\"800\" height=\"600\" allowfullscreen></iframe>\n",
+        "becomes": "\n```geogebra\nmaterial_id: ju3f2kbg\nalt: Slope Angle Conjecture\n```\n\n\n\n```phet\nsim: ph-scale\nlocale: en\n```\n\n"
+      },
+      {
+        "name": "another website's frame is the teacher's choice",
+        "page": "<iframe src=\"https://www.desmos.com/calculator/abc\"></iframe>\n",
+        "becomes": null
+      },
+      {
+        "name": "a frame shown as code",
+        "page": "```html\n<iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe>\n```\n",
+        "becomes": null
+      },
+      {
+        "name": "a frame commented out",
+        "page": "<!-- <iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe> -->\n\n%% <iframe src=\"https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_en.html\" width=\"800\" height=\"600\" allowfullscreen></iframe> %%\n",
+        "becomes": null
+      }
+    ]
+  },
   "phetFences": {
     "rule": "#674 (v2.0.0). A ```phet fence (or ~~~phet) on a page students can see becomes a card with the simulation's picture, its title, the teacher's description and a button; a tap opens the simulation in place, from the class site's OWN copy, and a student's browser asks PhET nothing. Python prepares and Quartz places, as for geogebraFences: scripts/phet.py reads every fence on the pages students can see (by the gate's own visibility rule), finds the simulation among the copies kept on this computer or downloads it from PhET now (keptDownloads; ruling: downloaded only when a page uses it, and kept), writes it into the site at static/phet/<sim>/ and hands the site's transformer (support/quartz/plugins/transformers/plantoirPhet.ts) a manifest in quartz/plantoir-phet/; the loader (support/quartz/components/scripts/phet.inline.ts) makes the frame only when a student taps. A fence that cannot be shown stays the code block it was and is a folder problem (siteHealth -> phetSimulationsNotReady); a simulation that is not kept and cannot be downloaded STOPS the build (stop). Measured 2026-11-13: documentation/05-build-pipeline.md -> PhET simulations: what the build does; documentation/06-quartz-customizations.md -> S.",
     "fences": {
@@ -38305,10 +38393,6 @@
       "siteUrl": "https://phet.colorado.edu",
       "termsUrl": "https://phet.colorado.edu/en/licensing"
     },
-    "pastedFrames": {
-      "rule": "A page that pastes PhET's own frame (an iframe from phet.colorado.edu, which the page-authoring guidance used to teach) keeps working unchanged - it is the teacher's own HTML - and the build says on a `plantoir: note:` line that it reports to PhET and Google from every student's browser, and that a phet block shows the site's own copy instead (pastedPhetFrame). REJECTED: rewriting the frame (the teacher's HTML), or adding yotta=false to it (it would still load from PhET).",
-      "pattern": "<iframe\\b[^>]*\\bsrc\\s*=\\s*[\"']?\\s*https?://phet\\.colorado\\.edu/"
-    },
     "isolation": "static/phet is one of codeRunnerBlocks.isolation.engineFolders: a page isolated for live input (COOP and COEP) opens a same-origin frame only when the frame's document carries COEP too. Measured 2026-11-13 in both engines: with no header on the simulation's file the frame never opened (WebKit: Refused to display ... because of Cross-Origin-Embedder-Policy); with it, it opened in 601 to 644 ms and asked nothing off the site. The card itself is a picture and a button, so it never stops a page from being isolated (notLive).",
     "words": {
       "note": "English, as data: the site's words appear on a page students read; the reasons in the teacher's folder problem and on the `plantoir:` lines an assistant reads. No word names the machinery (CLAUDE.md rule 1). {size} is site.size filled; {megabytes} the simulation's size as a browser downloads it (gzipped), one decimal; {title} the simulation's title in the page's language; {name} a setting's name; {value} what it was given; {sim} a simulation's name; {near} up to three close names, joined with commas; {language} a language as PhET writes it; {count} a number. The loader's own bound is 60 s, after which couldNotLoad is said.",
@@ -38330,8 +38414,7 @@
         "localeNotUnderstood": "locale: needs a language, such as fr or fr-CA, not “{value}”",
         "missingAlt": "it has no alt: line, so the card describes it only by its title",
         "unknownSetting": "{name} isn't a setting of a phet block, so it was left out",
-        "notInThisLanguage": "{sim} has no version in {language} yet, so it shows in English",
-        "pastedPhetFrame": "this page shows a PhET simulation in a frame from phet.colorado.edu, which reports to PhET and Google from every student's browser - a phet block shows the class website's own copy instead"
+        "notInThisLanguage": "{sim} has no version in {language} yet, so it shows in English"
       }
     },
     "knownLimits": [
