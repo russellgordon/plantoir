@@ -135,7 +135,10 @@ Filename: "{app}\Plantoir.exe"; Description: "{cm:LaunchProgram,Plantoir}"; Flag
 ; /RELAUNCH=1, so "Install and Reopen" is true of a /VERYSILENT install that
 ; skipifsilent above would otherwise never reopen. The at-quit install does not
 ; pass it, and nothing else does.
-Filename: "{app}\Plantoir.exe"; Flags: nowait; Check: WantsRelaunch
+; This entry runs BEFORE ssPostInstall, so the installing marker is taken away
+; here, before Plantoir starts: its look for a deploy that came due during the
+; copy must not meet it (#781).
+Filename: "{app}\Plantoir.exe"; Flags: nowait; Check: WantsRelaunch; BeforeInstall: RunningWorkInstallingEnds
 
 [Code]
 // Terminate background helper processes before updating files. CloseApplications
@@ -229,9 +232,11 @@ end;
 // it before copying, and only an update that FINISHES writes it (ssPostInstall),
 // so a refused or failed update can never make a later hand install read as
 // the updater's. In the state folder, where the app looks, never under {app}.
-// ssPostInstall runs before the [Run] entry that reopens Plantoir, so the
-// relaunched copy finds it; were that order ever reversed, the line would say
-// "by hand" and the next launch would discard the marker with no line at all.
+// ssPostInstall runs AFTER the [Run] entry that reopens Plantoir (Inno Setup's
+// "Installation Order" and its source), so the relaunched copy finds this only
+// because it takes longer to look than setup takes to write it. If it ever
+// looked first, the line would say "by hand" and the next launch would discard
+// the marker with no line at all.
 function UpdatedByItselfMarker: String;
 begin
   Result := AddBackslash(RunningWorkStateFolder) + 'installed-by-its-own-updater.txt';

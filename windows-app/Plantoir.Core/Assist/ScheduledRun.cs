@@ -517,7 +517,7 @@ public static class ScheduledRun
     /// — another program's work on the course, a copy of the folder's tools
     /// (#477), or both — and, for a copy, which program.
     /// </summary>
-    /// <summary>The line when the run met an installer replacing Plantoir (#700), and stood down at once.</summary>
+    /// <summary>The line when the run met an installer replacing Plantoir (#700), and stopped at once, its deploy left for later (#781).</summary>
     internal static string InstallStoodDownLine(int installer) =>
         $"did not run: a new version of Plantoir was being installed (process {installer}), so it stood down at once and left the site as it was";
 

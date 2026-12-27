@@ -16410,7 +16410,9 @@ markers since #781, so a redirected copy finds its own.
 it, during the three to five minutes `[Files]` takes, is not seen by the
 installer. A scheduled deploy firing then is the likely one. At `ssInstall`,
 after its last look, the installer writes `installing.<its pid>` in the state
-folder, and removes it at `ssPostInstall` and in `DeinitializeSetup` (so a
+folder, and removes it just before it reopens Plantoir (`BeforeInstall` on that
+`[Run]` entry, which Inno runs ahead of `ssPostInstall`, so the reopened copy
+never meets it, #781), at `ssPostInstall` and in `DeinitializeSetup` (so a
 failed or cancelled install cannot leave it). **A scheduled run that finds a
 live one stands down AT ONCE** — `Program.Main` asks before it loads anything
 a run does not need (no notification is posted, since that loads more of the
@@ -16571,7 +16573,7 @@ compared byte for byte at the end of each round:
 | W, hand-run wizard, a preview serving | **FAIL** on that candidate: the false box above, 0.2 s after the ending. Closed by the 5 s grace; the harness's `hand-preview` case reproduces it (its must-fail) and passes with the fix. Not re-measured on a real installer |
 | D, Install and Reopen with a preview open | **0**, 135.7 s; 1.9.0 quit in 1.8 s and ended its own preview, so no serving node outlived it; 1.9.3 reopened on the folder |
 | E1, a 1.9.0 scheduled run firing as the copy starts | **5**, 9.9 s, a broken install (runtime folders empty): KNOWN, 1.9.0 → 1.9.3 is not protected (above); the release notes' line stays |
-| E2, a 1.9.3 scheduled run firing during the copy | **0**, 151.1 s; it stood down at once; setup met `WinRT.Runtime.dll` in use once (1 s retry). The stood-down run is lost: job and task gone, the section reads "could not run as set" |
+| E2, a 1.9.3 scheduled run firing during the copy | **0**, 151.1 s; it stood down at once; setup met `WinRT.Runtime.dll` in use once (1 s retry). The stood-down run is lost: job and task gone, the section reads "could not run as set" (1.9.3's code; its deploy is kept since #781) |
 | X, a Cloudflare (wrangler) deploy mid-install | **0**, 164 s; wrangler's node waited for; the deploy completed and the live site served it |
 | #764 items 5 to 7 | pass: the refresh removes the old bytecode before any preview; preview then deploy from 1.9.3; a task registered under 1.9.0 deployed after the upgrade |
 

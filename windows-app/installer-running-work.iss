@@ -968,10 +968,12 @@ begin
   SaveStringToFile(AddBackslash(RunningWorkStateFolder) + RwLastCopyBeganMarker, '{#AppVersion}' + #13#10, False);
 end;
 
-// At ssPostInstall and in DeinitializeSetup, so a failed or cancelled install
+// Before the [Run] entry that reopens Plantoir (which comes ahead of
+// ssPostInstall), at ssPostInstall and in DeinitializeSetup, so the reopened
+// Plantoir never meets it and a failed or cancelled install
 // cannot leave it (a marker left by a killed setup is stale: its process is
 // gone, and the reader deletes it). The time the copy ended is written only
-// when one had begun: DeinitializeSetup runs for every install.
+// when one had begun and not yet ended: the calls after the first do nothing.
 procedure RunningWorkInstallingEnds;
 begin
   if FileExists(RwInstallingMarker) then

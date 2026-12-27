@@ -271,10 +271,14 @@ in Settings before it quits — written BEFORE the install, so a refused or
 failed one would still read as the updater's, and it helps only from the
 version that writes it. Pinned by `AppUpdatesContractTests.TheUpdatersMarkerSpeaksOnlyForTheVersionItInstalled`
 and `.TheInstallerLeavesTheMarkerOnlyAfterAFinishedUpdate` (which reads
-installer.iss). **Unproven until the first real update** (1.4.2 → 1.4.3 on
-this PC): that Inno runs `ssPostInstall` before the `[Run]` entry that
-reopens the app (its documented order; were it ever the other way round, the
-line would say "by hand" and the next launch would discard the marker).
+installer.iss). **The order it depends on, corrected 2026-12-27 (#781):** Inno
+runs the `[Run]` entry that reopens the app BEFORE `ssPostInstall` (its help,
+"Installation Order", and `TMainForm.Install` in its source:
+`PerformInstall`, `ProcessRunEntries`, `SetStep(ssPostInstall)`); this page
+said the opposite. The entry is `nowait`, so setup goes on at once and the file
+is normally there before the reopened app looks, but nothing ensures it: if the
+app looked first, the line would say "by hand" and the next launch would
+discard the marker. Not yet mended.
 
 **The offer carries every newer release's notes** (#428 item 2,
 `appUpdates.notes.cumulative`). The feed keeps one item per release, each

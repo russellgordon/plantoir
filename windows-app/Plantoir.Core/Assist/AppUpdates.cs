@@ -224,7 +224,8 @@ public static class AppUpdates
     /// <summary>
     /// <c>installing.&lt;pid&gt;</c> in the state folder: written by the
     /// installer at ssInstall, once its last look found nothing running, and
-    /// deleted at ssPostInstall and in DeinitializeSetup. A scheduled run that
+    /// deleted before it reopens Plantoir, at ssPostInstall and in
+    /// DeinitializeSetup. A scheduled run that
     /// starts while it is there stops AT ONCE and leaves its deploy for later
     /// (<see cref="ScheduledRun"/>): waiting would hold Plantoir.exe while the
     /// installer replaces it.
