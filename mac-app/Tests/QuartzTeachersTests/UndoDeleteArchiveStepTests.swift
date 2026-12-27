@@ -140,11 +140,12 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
         let model: WorkspaceModel = openModel()
         let item: ArchivedItem = try archive(in: model)
         model.deleteArchive(item)
-        XCTAssertEqual(model.archiveDeleteForGoodRequest, item)
+        XCTAssertEqual(model.archiveDeleteForGoodRequest, ArchivesToDeleteForGood(items: [item], groupName: ""))
+        XCTAssertEqual(model.archiveDeleteForGoodRequest?.name, UndoDeleteArchiveStepTests.archiveName)
         XCTAssertNil(model.backupProblem, "the question, not a failure")
         XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path))
 
-        model.deleteArchiveForGood(item)
+        model.deleteArchivesForGood(ArchivesToDeleteForGood(items: [item], groupName: ""))
         XCTAssertFalse(FileManager.default.fileExists(atPath: zip.path))
         XCTAssertFalse(FileManager.default.fileExists(
             atPath: trashFolder.appendingPathComponent(UndoDeleteArchiveStepTests.archiveName).path
@@ -186,7 +187,7 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
     func testTheNoTrashDeleteSaysDeleted() throws {
         _ = try makeArchive()
         let model: WorkspaceModel = openModel()
-        model.deleteArchiveForGood(try archive(in: model))
+        model.deleteArchivesForGood(ArchivesToDeleteForGood(items: [try archive(in: model)], groupName: ""))
         XCTAssertEqual(
             archiveTrailLines(),
             ["deleted the archive of ICS3U Section 2: \(UndoDeleteArchiveStepTests.archiveName)"]
@@ -235,6 +236,7 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
         for source in [sidebar, window, menus] {
             XCTAssertFalse(source.contains("Delete Archive\u{2026}"))
         }
-        XCTAssertTrue(menus.contains("item(\"Delete Archive\", .deleteArchive, enabled)"))
+        XCTAssertTrue(menus.contains("item(deleteArchiveTitle, .deleteArchive, enabled)"))
+        XCTAssertEqual(BackupDeleteWording.deleteArchivesCommand(count: 1), "Delete Archive")
     }
 }

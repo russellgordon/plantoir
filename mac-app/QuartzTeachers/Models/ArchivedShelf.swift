@@ -32,6 +32,35 @@ struct ArchivedGroup: Identifiable, Equatable {
     var subtitle: String {
         return items.first?.subtitle ?? ""
     }
+
+    /// The command that deletes the group: "Delete 3 Archives".
+    var deleteCommand: String {
+        return BackupDeleteWording.deleteArchivesCommand(count: items.count)
+    }
+}
+
+/// What the question a drive with no Trash asks is about: one archive, or
+/// several of one group in Archived (#1002, ruling 269.2).
+struct ArchivesToDeleteForGood: Equatable {
+
+    // MARK: - Stored properties
+
+    /// Never empty.
+    let items: [ArchivedItem]
+
+    /// The group's name; "" for an archive deleted by itself.
+    let groupName: String
+
+    // MARK: - Computed properties
+
+    /// What the question names: the file when it is one, and the group when
+    /// it is several, as the Finder names a folder.
+    var name: String {
+        if items.count == 1 {
+            return items[0].fileURL.lastPathComponent
+        }
+        return groupName
+    }
 }
 
 /// What Archived shows, from the top: the groups Remove Group took there,

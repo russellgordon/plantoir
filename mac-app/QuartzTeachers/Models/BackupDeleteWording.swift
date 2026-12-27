@@ -20,6 +20,24 @@ nonisolated enum BackupDeleteWording {
         return "Are you sure you want to delete \u{201C}\(fileName)\u{201D}?"
     }
 
+    /// The command that deletes one archive, or a whole group in Archived,
+    /// naming the number (ruling 269.2; `deleteArchive.title` and
+    /// `.titleSeveral`).
+    static func deleteArchivesCommand(count: Int) -> String {
+        if count == 1 {
+            return "Delete Archive"
+        }
+        return "Delete \(count) Archives"
+    }
+
+    /// The alert's sentence for a group's archives that are still there.
+    static func archivesNotDeleted(count: Int, reason: String) -> String {
+        if count == 1 {
+            return "1 archive could not be deleted: \(reason)"
+        }
+        return "\(count) archives could not be deleted: \(reason)"
+    }
+
     /// Why an item was not moved when its step could not be written down,
     /// another change was being saved, or it could not be read just now:
     /// all three say the same (Russell, round 11, 2026-12-13: "Users don't

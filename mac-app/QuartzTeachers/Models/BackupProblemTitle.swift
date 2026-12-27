@@ -13,6 +13,9 @@ enum BackupProblemTitle {
 
     static let deletingArchive: String = "Could not delete the archive"
 
+    /// For a group in Archived that holds several (#1002).
+    static let deletingArchives: String = "Could not delete the archives"
+
     // MARK: - Functions
 
     static func backingUp(_ courseCode: String) -> String {

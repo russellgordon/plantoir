@@ -556,8 +556,9 @@ class WorkspaceModel {
     /// oldest first. Each stays until the teacher dismisses it.
     var turnedOffDeployBanners: [TurnedOffDeployBanner] = []
 
-    /// The archive a drive with no Trash asks about (#899 U5c).
-    var archiveDeleteForGoodRequest: ArchivedItem?
+    /// The archive, or the group's archives, a drive with no Trash asks
+    /// about (#899 U5c, #1002).
+    var archiveDeleteForGoodRequest: ArchivesToDeleteForGood?
 
     /// Why a restore could not go ahead, shown as an alert.
     var restoreProblem: String?
@@ -4719,15 +4720,47 @@ class WorkspaceModel {
             trashingEach: paths, draft: draft, in: nil,
             trashing: UndoTrashLocation.forThisProcess
         )
-        for path in each.moved {
+        let went: PathsToTheTrash = WorkspaceModel.whatWentToTheTrash(
+            each, asked: paths, under: root, thing: "backup", command: WorkspaceModel.deleteBackupsCommand(count:)
+        )
+        for path in went.moved {
             if let item = itemOfPath[path] {
                 result.moved.append(item)
             }
         }
-        for failure in each.failed {
+        for failure in went.failed {
             if let item = itemOfPath[failure.path] {
                 result.failed.append((item: item, error: failure.error))
             }
+        }
+        return result
+    }
+
+    /// What one step of several files to the Trash did, by each file's path
+    /// in the working folder.
+    struct PathsToTheTrash {
+
+        // MARK: - Stored properties
+
+        var moved: [String] = []
+
+        /// Each one still at its place, or already gone from it, with why.
+        var failed: [(path: String, error: Error)] = []
+    }
+
+    /// Reads what `each` says of the files `asked` for, with why each one not
+    /// moved was not: the one rule for several backups and for a group's
+    /// archives. `thing` is "backup" or "archive"; `command` is the command's
+    /// title for a number of them.
+    static func whatWentToTheTrash(
+        _ each: UndoTrashEachOutcome, asked paths: [String], under root: URL, thing: String, command: (Int) -> String
+    ) -> PathsToTheTrash {
+        var result: PathsToTheTrash = PathsToTheTrash()
+        for path in each.moved {
+            result.moved.append(path)
+        }
+        for failure in each.failed {
+            result.failed.append((path: failure.path, error: failure.error))
         }
         // How many stay where they were, so the sentence follows the count
         // (Russell, round 11): every refused one still at its place, and
@@ -4739,38 +4772,34 @@ class WorkspaceModel {
             }
             notMovedCount += 1
         }
-        if WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "backup", count: 1, action: "") != nil {
+        if WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: thing, count: 1, action: "") != nil {
             for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
                 notMovedCount += 1
             }
         }
-        let action: String = WorkspaceModel.deleteBackupsCommand(count: notMovedCount)
+        let action: String = command(notMovedCount)
         for refused in each.refused {
-            if let item = itemOfPath[refused.path] {
-                let reason: String = WorkspaceModel.whyNotMoved(
-                    refusal: refused.refusal, thing: "backup", count: notMovedCount, action: action
-                )
-                result.failed.append((item: item, error: NotMovedToTheTrash(reason: reason)))
-            }
+            let reason: String = WorkspaceModel.whyNotMoved(
+                refusal: refused.refusal, thing: thing, count: notMovedCount, action: action
+            )
+            result.failed.append((path: refused.path, error: NotMovedToTheTrash(reason: reason)))
         }
         // A step that could not be recorded put back what it moved: every
-        // backup it would have held is reported as not deleted, with why and
+        // file it would have held is reported as not deleted, with why and
         // how to recover. One left in the Trash without a step is gone from
         // the list, as a delete.
         switch each.outcome {
         case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .theListIsBusy:
             let reason: String = WorkspaceModel.whyNotMoved(
-                outcome: each.outcome, thing: "backup", count: notMovedCount, action: action
+                outcome: each.outcome, thing: thing, count: notMovedCount, action: action
             ) ?? ""
             for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
-                if let item = itemOfPath[path] {
-                    result.failed.append((item: item, error: NotMovedToTheTrash(reason: reason)))
-                }
+                result.failed.append((path: path, error: NotMovedToTheTrash(reason: reason)))
             }
         case .inTheTrashWithoutAStep:
             for path in paths where !WorkspaceModel.contains(path, in: each.failed, each.refused) {
-                if let item = itemOfPath[path], !FileManager.default.fileExists(atPath: item.fileURL.path) {
-                    result.moved.append(item)
+                if !FileManager.default.fileExists(atPath: UndoPlacePath.join(root: root.path, relative: path)) {
+                    result.moved.append(path)
                 }
             }
         default:
@@ -5351,12 +5380,12 @@ class WorkspaceModel {
     /// Undo step (#899 U5c, action `deleteArchive`, one `trash` op), with
     /// nothing asked, and Undo brings it back (Russell's round 6 Q2). Only
     /// a drive with no Trash asks, in the Finder's words, and Delete there
-    /// removes it for good with no step (`deleteArchiveForGood`). Any other
+    /// removes it for good with no step (`deleteArchivesForGood`). Any other
     /// failure is today's alert, nothing asked. An archive is never a small
     /// backup (its name ends in its stamp), so no pictures are held.
     func deleteArchive(_ item: ArchivedItem) {
         archiveDeleteForGoodRequest = nil
-        let action: String = "Delete Archive"
+        let action: String = BackupDeleteWording.deleteArchivesCommand(count: 1)
         guard let root = workspaceURL?.standardizedFileURL,
               let path = UndoFolderPlaces.relativePath(of: item.fileURL, under: root) else {
             showArchiveProblem(CocoaError(.fileNoSuchFile).localizedDescription)
@@ -5382,7 +5411,7 @@ class WorkspaceModel {
             // A drive with no Trash is asked about, in the Finder's words
             // (round 6 Q2); nothing else is.
             if WorkspaceModel.isNoTrashOnThatDrive(failure.error) {
-                archiveDeleteForGoodRequest = item
+                archiveDeleteForGoodRequest = ArchivesToDeleteForGood(items: [item], groupName: "")
                 return
             }
             if reloadIfTheArchiveIsGone(item) {
@@ -5410,30 +5439,45 @@ class WorkspaceModel {
         if FileManager.default.fileExists(atPath: item.fileURL.path) {
             return
         }
-        finishArchiveDeletion(item, deletedForGood: false)
+        finishArchiveDeletion([item], deletedForGood: false)
     }
 
-    /// Deletes an archive for good, with no Undo step (#899 U5c): only after
+    /// Deletes archives for good, with no Undo step (#899 U5c): only after
     /// the teacher chose Delete in the question a drive with no Trash asks.
-    func deleteArchiveForGood(_ item: ArchivedItem) {
+    /// One that cannot be deleted never stops the rest of its group.
+    func deleteArchivesForGood(_ asked: ArchivesToDeleteForGood) {
         archiveDeleteForGoodRequest = nil
-        do {
-            try FileManager.default.removeItem(at: item.fileURL)
-        } catch {
-            showArchiveProblem(error.localizedDescription)
-            return
+        var deleted: [ArchivedItem] = []
+        var reasons: [String] = []
+        for item in asked.items {
+            do {
+                try FileManager.default.removeItem(at: item.fileURL)
+                deleted.append(item)
+            } catch {
+                reasons.append(error.localizedDescription)
+            }
         }
-        finishArchiveDeletion(item, deletedForGood: true)
+        if asked.items.count == 1, let reason = reasons.first {
+            showArchiveProblem(reason)
+        } else {
+            showArchivesProblem(reasons)
+        }
+        if !deleted.isEmpty {
+            finishArchiveDeletion(deleted, deletedForGood: true)
+        }
     }
 
-    /// What every delete of an archive does after the file went: the trail
-    /// line, the selection let go, one reload.
-    private func finishArchiveDeletion(_ item: ArchivedItem, deletedForGood: Bool) {
-        ActivityTrail.note(.archiveDeleted, WorkspaceModel.trailLine(forArchive: item, deletedForGood: deletedForGood))
-        if selection == SidebarSelection.archived(item.id) {
-            selection = nil
+    /// What every delete of archives does after the files went: a trail line
+    /// for each, the selection let go, one reload.
+    func finishArchiveDeletion(_ items: [ArchivedItem], deletedForGood: Bool) {
+        for item in items {
+            ActivityTrail.note(.archiveDeleted, WorkspaceModel.trailLine(forArchive: item, deletedForGood: deletedForGood))
+            if selection == SidebarSelection.archived(item.id) {
+                selection = nil
+            }
         }
         reloadCourses()
+        letGoOfAnArchivedGroupThatIsGone()
     }
 
     /// An archive already gone from the disk (deleted in the Finder)
@@ -5447,6 +5491,7 @@ class WorkspaceModel {
             selection = nil
         }
         reloadCourses()
+        letGoOfAnArchivedGroupThatIsGone()
         return true
     }
 
@@ -5454,6 +5499,17 @@ class WorkspaceModel {
     private func showArchiveProblem(_ reason: String) {
         backupProblemTitle = BackupProblemTitle.deletingArchive
         backupProblem = reason
+    }
+
+    /// The alert for the archives of a group that could not be deleted, one
+    /// reason for each: how many, and the first one's reason, as Delete
+    /// Backup says it of several. Nothing is said of none.
+    func showArchivesProblem(_ reasons: [String]) {
+        guard let first = reasons.first else {
+            return
+        }
+        backupProblemTitle = BackupProblemTitle.deletingArchives
+        backupProblem = BackupDeleteWording.archivesNotDeleted(count: reasons.count, reason: first)
     }
 
     /// The trail's line for a deleted archive: which course or section, and

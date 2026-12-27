@@ -13844,14 +13844,25 @@ front, and once more at the press.
 **Archived shows the group, and Restore brings it back (#1002 c, rulings 23
 and 79).** `ArchivedShelf.rows` arranges `archivedItems` by `archivedGroups`: a
 group is told by its id, stands where its newest archive would, and holds the
-courses still in Archived. The group's row has one command, Restore, on its
-page, in its right-click menu and as File ▸ Restore from Archive
+courses still in Archived. The group's row has Restore on its page, in its right-click menu and as File ▸ Restore from Archive
 (`WorkspaceModel.restoreArchivedGroup`). `CourseRestorer.restoreGroup` unpacks
 and checks every archive first, off the main actor, then makes ONE step with no
 course: per course what the restore of one course plans, then the shelf's file
 as one change (`ReferenceShelfStore.planGroupArrival`). A failure on any
 archive leaves all of them in Archived. Restore of a course INSIDE the group
 still brings that course alone back, to its school year.
+
+**An archived group is deleted whole (#1002, ruling 269.2).** Delete 2 Archives,
+on the group's page, in its right-click menu, as the Course menu's Delete
+Archive (titled with the number while a group is selected) and by the Delete
+key, runs `WorkspaceModel.deleteArchivedGroup`: nothing is asked, and every
+archive goes to the Trash as ONE `deleteArchive` step, a `trash` op for each.
+Undo needs nothing more to bring the group back, because `archivedGroups` is
+not written. What went and what did not is read by
+`WorkspaceModel.whatWentToTheTrash`, Delete Backup's own rule for several. A
+drive with no Trash asks once, naming the group (`ArchivesToDeleteForGood`). A
+group of one is Delete Archive on that archive. Rejected: a step for each
+archive, which would take one Undo each to bring back one press.
 
 **An archived course opens to show its sections (#1002 d, ruling 79).** They
 come back only with their course, so a section's row can be selected and has no
@@ -25945,7 +25956,7 @@ Delete Backup (one backup, or several from All Backups) asks nothing: `Workspace
 
 ### U5c: Delete Archive moves the archive to the Trash
 
-Delete Archive asks nothing: `WorkspaceModel.deleteArchive` moves the archive to the Trash through U5b's door (`JournaledWrite.perform(trashingEach:)` with one path), ONE step (action `deleteArchive`, one `trash` op), so Undo brings it back while it is still in the Trash. An archive is never a small backup (its name ends in its stamp, so `SharedMediaStore.isSmallBackupName` never holds), so no pictures are held. Only a call that fails with Cocoa's `NSFeatureUnsupportedError` (a drive with no Trash) asks, in U5b's Finder words with the archive's file name (`contracts/course-management.json` -> `deleteArchive`, round 6 Q2), with a plain Delete; Delete then removes it for good with no step (`deleteArchiveForGood`). Any other failure is today's alert ("Could not delete the archive"), with U5b's round-11 `notMoved` sentences for the archive ("Another change was still being saved, so the archive was left where it was. Try Delete Archive again in a moment.", or the Trash-cannot-take-it sentence) when the archive was not moved. The confirmation and its three for-good messages are gone, and with them `archiveDeleteRequest` and `archiveStanding`, which had no other reader. Titles lose their ellipsis (Course menu, sidebar context menu, the pane's button; HIG, Menus). A new trail event, `archive deleted`, says "moved the archive of ICS3U Section 2 to the Trash: <file name>" or, after the no-Trash question, "deleted the archive of ...". Undo and Redo refresh: as U5b, the Archived list re-reads at U7's menu (For U7).
+Delete Archive asks nothing: `WorkspaceModel.deleteArchive` moves the archive to the Trash through U5b's door (`JournaledWrite.perform(trashingEach:)` with one path), ONE step (action `deleteArchive`, one `trash` op), so Undo brings it back while it is still in the Trash. An archive is never a small backup (its name ends in its stamp, so `SharedMediaStore.isSmallBackupName` never holds), so no pictures are held. Only a call that fails with Cocoa's `NSFeatureUnsupportedError` (a drive with no Trash) asks, in U5b's Finder words with the archive's file name (`contracts/course-management.json` -> `deleteArchive`, round 6 Q2), with a plain Delete; Delete then removes it for good with no step (`deleteArchivesForGood`). Any other failure is today's alert ("Could not delete the archive"), with U5b's round-11 `notMoved` sentences for the archive ("Another change was still being saved, so the archive was left where it was. Try Delete Archive again in a moment.", or the Trash-cannot-take-it sentence) when the archive was not moved. The confirmation and its three for-good messages are gone, and with them `archiveDeleteRequest` and `archiveStanding`, which had no other reader. Titles lose their ellipsis (Course menu, sidebar context menu, the pane's button; HIG, Menus). A new trail event, `archive deleted`, says "moved the archive of ICS3U Section 2 to the Trash: <file name>" or, after the no-Trash question, "deleted the archive of ...". Undo and Redo refresh: as U5b, the Archived list re-reads at U7's menu (For U7).
 
 ### U4d-11: no writer waits for U4
 

@@ -1,0 +1,168 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedGroupActions.swift",
+  "find": "            trashingEach: paths, draft: draft, in: nil,",
+  "replace": "            trashingEach: [paths[0]], draft: draft, in: nil,",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheGroupGoesInOneStepAndUndoAndRedoMoveAllOfIt",
+   "testADriveWithNoTrashAsksOnceWithTheGroupsName"
+  ],
+  "breaks": "only the first archive of the group goes"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedGroupActions.swift",
+  "find": "        if archivedGroup(withIdentifier: identifier) == nil {\n            selection = nil\n        }",
+  "replace": "        _ = identifier",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheGroupGoesInOneStepAndUndoAndRedoMoveAllOfIt",
+   "testADriveWithNoTrashAsksOnceWithTheGroupsName",
+   "testAGroupOfOneIsTheDeleteOfThatArchive"
+  ],
+  "breaks": "the window stays on a group that is gone and says a course was not found"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedGroupActions.swift",
+  "find": "            if WorkspaceModel.isNoTrashOnThatDrive(failure.error) {",
+  "replace": "            if WorkspaceModel.isNoTrashOnThatDrive(failure.error) && group.items.isEmpty {",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testADriveWithNoTrashAsksOnceWithTheGroupsName"
+  ],
+  "breaks": "a drive with no Trash is an alert and not the question"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
+  "find": "        return groupName\n",
+  "replace": "        return items[0].fileURL.lastPathComponent\n",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testADriveWithNoTrashAsksOnceWithTheGroupsName"
+  ],
+  "breaks": "the question names one file when Delete removes several"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedGroupActions.swift",
+  "find": "            showArchivesProblem(reasons)\n",
+  "replace": "            showArchivesProblem([])\n",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testOneThatCannotBeMovedStaysInTheGroupAndIsSaid",
+   "testAStepThatCannotBeWrittenDownLeavesTheGroupAndSaysHowToRecover"
+  ],
+  "breaks": "an archive that stays is not said"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+  "find": "        let action: String = command(notMovedCount)",
+  "replace": "        let action: String = command(1)",
+  "classes": [
+   "DeleteArchivedGroupTests",
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": [
+   "testAStepThatCannotBeWrittenDownLeavesTheGroupAndSaysHowToRecover",
+   "testThreeBackupsNotMovedSayTheBackupsAndDeleteThreeBackups"
+  ],
+  "breaks": "the sentence names a command that cannot be chosen; the shared rule serves backups too"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/SubjectMenuRules.swift",
+  "find": "        if situation.row == .archived || situation.row == .archivedGroup {\n            enabled.insert(.deleteArchive)",
+  "replace": "        if situation.row == .archived {\n            enabled.insert(.deleteArchive)",
+  "classes": [
+   "DeleteArchivedGroupTests",
+   "SubjectMenuRulesTests"
+  ],
+  "mustFail": [
+   "testDeleteIsLiveWhileRestoreWaits"
+  ],
+  "breaks": "Course > Delete Archive is grey on a group; the contract's two archivedGroup rows go red too"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/SubjectMenuRules.swift",
+  "find": "        case .archived, .archivedGroup:\n            return .deleteArchive",
+  "replace": "        case .archivedGroup:\n            return nil\n        case .archived:\n            return .deleteArchive",
+  "classes": [
+   "SidebarDeleteKeyTests"
+  ],
+  "mustFail": [
+   "testEveryRowAsksForTheItemTheContractNames"
+  ],
+  "breaks": "the Delete key does nothing on a group"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/App/SubjectMenus.swift",
+  "find": "            return group.deleteCommand\n",
+  "replace": "            return BackupDeleteWording.deleteArchivesCommand(count: group.items.isEmpty ? 0 : 1)\n",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheCourseMenuNamesTheNumberAndRunsTheGroupsDelete"
+  ],
+  "breaks": "the Course menu does not name the number"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "                        Button(group.deleteCommand, systemImage: \"trash\", role: .destructive) {",
+  "replace": "                        Button(\"Delete Archive\", systemImage: \"trash\", role: .destructive) {",
+  "classes": [
+   "DeleteArchivedGroupTests",
+   "RestoreGroupTests"
+  ],
+  "mustFail": [
+   "testTheRealRowsMenuDeletesTheGroupAndAsksNothing",
+   "testTheRealRowHoldsItsCoursesAndItsMenuRestoresThem"
+  ],
+  "breaks": "the row's menu does not name the number"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Views/MainWindowView.swift",
+  "find": "                    Button(group.deleteCommand) {",
+  "replace": "                    Button(\"Delete Archive\") {",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheGroupsPageHasBothButtons"
+  ],
+  "breaks": "the page does not name the number"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "        return \"Delete \\(count) Archives\"",
+  "replace": "        return \"Delete Archives\"",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheWordsAreTheContracts",
+   "testTheGroupGoesInOneStepAndUndoAndRedoMoveAllOfIt"
+  ],
+  "breaks": "the command does not name the number"
+ }
+]

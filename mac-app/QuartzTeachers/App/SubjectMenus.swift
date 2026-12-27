@@ -34,6 +34,15 @@ struct CourseMenu: Commands {
         )
     }
 
+    /// Delete Archive, naming the number while a group in Archived is
+    /// selected (#1002, ruling 269.2).
+    var deleteArchiveTitle: String {
+        if let group = workspace?.selectedArchivedGroup {
+            return group.deleteCommand
+        }
+        return BackupDeleteWording.deleteArchivesCommand(count: 1)
+    }
+
     // MARK: - Body
 
     var body: some Commands {
@@ -109,7 +118,7 @@ struct CourseMenu: Commands {
 
             // Destructive items last, behind a divider (#457 item 4).
             item("Delete Backup", .deleteBackup, enabled)
-            item("Delete Archive", .deleteArchive, enabled)
+            item(deleteArchiveTitle, .deleteArchive, enabled)
             item("Remove Course", .removeCourse, enabled)
         }
     }
