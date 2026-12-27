@@ -4819,6 +4819,9 @@ def _replace_the_page_safely(source: Path, original: str, rewritten: str,
     to and renamed over THAT file, so the link stays a link with the same
     target. The course dating lock is still found from the page's own place.
     """
+    # Before the hidden file below, which moves the folder's own time (#811).
+    if _what_this_build_wrote is not None:
+        _what_this_build_wrote.before_writing(source)
     page_itself = Path(os.path.realpath(source))
     folder = page_itself.parent
     try:
@@ -4842,6 +4845,8 @@ def _replace_the_page_safely(source: Path, original: str, rewritten: str,
                 temporary.unlink()
                 return False
             os.replace(temporary, page_itself)
+        if _what_this_build_wrote is not None:
+            _what_this_build_wrote.after_writing(source, original, rewritten)
         return True
     except Exception:
         try:
@@ -5800,6 +5805,15 @@ def _record_page_change(report: dict, course_dir: Path, page: Path, data: bytes,
     if place is None:
         return False
     pending = report.setdefault("pending", {})
+    # The app writes it later, from this report; it is the build's all the
+    # same, and the map's record says so (#811).
+    if _what_this_build_wrote is not None:
+        if place in pending:
+            before = pending[place]["text"]
+        else:
+            before = data.decode("utf-8")
+        _what_this_build_wrote.before_writing(page)
+        _what_this_build_wrote.after_writing(page, before, text)
     if place in pending:
         pending[place]["text"] = text
     else:
@@ -9043,6 +9057,95 @@ def _names_at_the_top(course_dir: Path) -> list | None:
     return sorted(names)
 
 
+class WhatTheBuildWrote:
+    """
+    The pages of the course this build writes itself, or reports for the app
+    to write, after its start (#811), for the Coverage tab's record
+    (`writtenByTheBuild`): the excluded-folder notes, the front page's title
+    quotes and the dates. Without it a map just made said that pages had
+    changed since. shared-rules.json -> coverageTab.tab.whatTheBuildWrote.
+
+    A page is named with the SHA-256 of what the build leaves in it, so a
+    later change by anybody else is still told. Its folder is named with the
+    names in it at the start, because putting a page in place moves the
+    folder's own time. Both only when their own times say they were as the
+    build's start found them: a page saved since is not the build's.
+    """
+
+    def __init__(self, course_dir: Path, started_ns: int):
+        self.course_dir = Path(course_dir)
+        self.started_ns = started_ns
+        self.pages = {}  # path below the course -> SHA-256 of what is left there
+        self.folders = {}  # path below the course -> the names, or None: not known
+        self.changed_by_others = set()
+
+    def _is_as_the_start_found_it(self, entry: Path) -> bool:
+        """The later of its two times, as every reader of the course asks."""
+        try:
+            status = os.stat(entry)
+        except OSError:
+            return False
+        return max(status.st_mtime_ns, status.st_ctime_ns) <= self.started_ns
+
+    def before_writing(self, page: Path) -> None:
+        """Asked BEFORE the page, or a temporary file beside it, is written."""
+        place = _changed_page_place(self.course_dir, page)
+        if place is None:
+            return
+        if place not in self.pages and not self._is_as_the_start_found_it(Path(page)):
+            self.changed_by_others.add(place)
+        if "/" not in place:
+            return  # the top of the course: topNames
+        folder = place.rsplit("/", 1)[0]
+        if folder not in self.folders:
+            # The names first, then the time: a time not moved says the names
+            # are the start's.
+            names = _names_at_the_top(Path(page).parent)
+            if not self._is_as_the_start_found_it(Path(page).parent):
+                names = None
+            self.folders[folder] = names
+
+    def after_writing(self, page: Path, before: str, left: str) -> None:
+        """The page held `before` and holds `left`, or will once the app has
+        written the report."""
+        place = _changed_page_place(self.course_dir, page)
+        if place is None or place in self.changed_by_others:
+            return
+        if place in self.pages and self.pages[place] != self._digest(before):
+            # Somebody wrote between two of this build's own writes.
+            self.changed_by_others.add(place)
+            del self.pages[place]
+            return
+        self.pages[place] = self._digest(left)
+
+    @staticmethod
+    def _digest(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    def for_the_record(self) -> dict:
+        folders = {}
+        for folder, names in self.folders.items():
+            if names is not None:
+                folders[folder] = names
+        return {"pages": dict(self.pages), "folders": folders}
+
+
+# This build's own, made as it starts; None when nothing is kept (a caller
+# that is not a build, or a build that could not note its start).
+_what_this_build_wrote = None
+
+
+def _start_noting_what_this_build_writes(host_output_dir: Path, course_dir: Path) -> None:
+    """Right after `_mark_build_starting`, whose marker is the start."""
+    global _what_this_build_wrote
+    _what_this_build_wrote = None
+    try:
+        started_ns = os.stat(Path(host_output_dir) / BUILD_STARTED_PENDING).st_mtime_ns
+    except OSError:
+        return
+    _what_this_build_wrote = WhatTheBuildWrote(course_dir, started_ns)
+
+
 def _mark_build_finished(host_output_dir: Path) -> None:
     """The site on the host is now this build's: its start time becomes the
     site's, and so does the toolchain that built it (#746). A rename keeps the
@@ -11929,6 +12032,9 @@ def write_coverage_tab(host_output_dir: Path, content_root: Path, course_dir: Pa
             "overallWithoutAssessedWork": len(standing["unevaluated"]),
             "pages": one_map["pages"],
         })
+    written_by_the_build = None
+    if _what_this_build_wrote is not None:
+        written_by_the_build = _what_this_build_wrote.for_the_record()
     record = {
         "version": COVERAGE_TAB_RECORD_VERSION,
         "course": course_code,
@@ -11938,6 +12044,7 @@ def write_coverage_tab(host_output_dir: Path, content_root: Path, course_dir: Pa
         "startedAt": started_at,
         "topNames": _this_build_top_names,
         "madeWith": settings_the_map_is_made_from(config, content_root, coverage_plan, class_folders),
+        "writtenByTheBuild": written_by_the_build,
         "occasion": occasion,
         "siteMapSwitchedOn": bool(site_map_on),
         "page": page_name,
@@ -12409,6 +12516,8 @@ def build_section_site(
     # map's record still names (#811).
     global _this_build_top_names
     _this_build_top_names = _names_at_the_top(course_dir)
+    # Before the preflight, the first to write a page of the course (#811).
+    _start_noting_what_this_build_writes(host_output_dir, course_dir)
     global _this_build_toolchain
     _this_build_toolchain = toolchain_paths.current_toolchain_id()
     # This build's id (#379): printed with the links-checklist offer and
@@ -12921,23 +13030,6 @@ def build_section_site(
         output_dir / "quartz" / "components" / "Backlinks.tsx", content_root,
         coverage_plan)
 
-    # === The map Plantoir shows on the section's Coverage tab (#793) ==========
-    # ALWAYS, and whatever coverage_wanted says (Russell's ruling, 2026-11-12):
-    # the setting decides what students see, not the teacher's planning view.
-    # After the How I Teach sweep, the #246 hiding and the clearing of a site
-    # this build cannot replace; BEFORE the problems record below, so by the
-    # PLANTOIR_PROBLEMS: line the map step has run. Not that it succeeded:
-    # the map is this build's only when about.json's buildId is this build's
-    # (coverageTab.mapOfThisBuild). Beside the site, never in content/ or
-    # public/. Never fails the build.
-    make_the_coverage_tab(
-        host_output_dir, content_root, course_dir, course_code,
-        displayed_course_code(config, course_code), section_number,
-        _this_build_id, "deploy" if build_only else "preview", coverage_plan,
-        class_folders_here, graded_folders_here, graded_was_configured_here,
-        taught_here, config, coverage_wanted)
-    # ==========================================================================
-
     # === Post-pass — sync 'created' timestamps for non-class pages =============
     print("\n📆 Post-processing: syncing 'created' for non-class pages (sidebar, Key Links, Curriculum)...")
     if first_class_dt is None:
@@ -12973,6 +13065,25 @@ def build_section_site(
     if page_changes is not None:
         print_the_build_changes(page_changes, report_preflight_changes)
     # ===========================================================================
+
+    # === The map Plantoir shows on the section's Coverage tab (#793) ==========
+    # ALWAYS, and whatever coverage_wanted says (Russell's ruling, 2026-11-12):
+    # the setting decides what students see, not the teacher's planning view.
+    # After the How I Teach sweep, the #246 hiding and the clearing of a site
+    # this build cannot replace; BEFORE the problems record below, so by the
+    # PLANTOIR_PROBLEMS: line the map step has run. Not that it succeeded:
+    # the map is this build's only when about.json's buildId is this build's
+    # (coverageTab.mapOfThisBuild). After the date passes and the report, the
+    # last to write a page of the course, so the record names every page this
+    # build wrote (#811); a date changes nothing the map counts. Beside the site, never in content/ or
+    # public/. Never fails the build.
+    make_the_coverage_tab(
+        host_output_dir, content_root, course_dir, course_code,
+        displayed_course_code(config, course_code), section_number,
+        _this_build_id, "deploy" if build_only else "preview", coverage_plan,
+        class_folders_here, graded_folders_here, graded_was_configured_here,
+        taught_here, config, coverage_wanted)
+    # ==========================================================================
 
     # === #379: the links checklist ==============================================
     # AFTER the class and curriculum date passes, so a page a class links directly already carries

@@ -460,9 +460,11 @@ final class SectionCoverage {
         }
         let topNames: [String]? = record.topNames
         let madeWith: CoverageMapMadeWith? = record.madeWith
+        let writtenByTheBuild: PagesTheBuildWrote? = record.writtenByTheBuild
         Task.detached(priority: .utility) {
             let reason: BuildFreshness.RebuildReason? = BuildFreshness.changedSince(
-                reference: startedAt, courseFolder: courseFolder, now: Date(), topNames: topNames
+                reference: startedAt, courseFolder: courseFolder, now: Date(), topNames: topNames,
+                writtenByTheBuild: writtenByTheBuild
             )
             let changed: CoverageChange = SectionCoverage.change(
                 for: reason, madeWith: madeWith, courseFolder: courseFolder

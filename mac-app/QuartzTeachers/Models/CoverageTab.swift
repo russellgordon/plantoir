@@ -125,6 +125,10 @@ nonisolated struct CoverageTabRecord: Equatable, Sendable {
     /// one of them has changed (#811); nil when the record does not say.
     let madeWith: CoverageMapMadeWith?
 
+    /// The pages that build wrote itself after it started, which are no
+    /// change to its map (#811); nil when the record does not say.
+    let writtenByTheBuild: PagesTheBuildWrote?
+
     /// The page's file name in the folder, or nil when there is no map.
     let page: String?
 
@@ -182,6 +186,7 @@ nonisolated struct CoverageTabRecord: Equatable, Sendable {
             // All or nothing: a list holding anything but text is no list.
             topNames: object["topNames"] as? [String],
             madeWith: CoverageMapMadeWith.parse(object["madeWith"]),
+            writtenByTheBuild: PagesTheBuildWrote.parse(object["writtenByTheBuild"]),
             page: object["page"] as? String,
             siteMapSwitchedOn: (object["siteMapSwitchedOn"] as? Bool) ?? true,
             hiddenPagesCounted: (object["hiddenPagesCounted"] as? Int) ?? 0,

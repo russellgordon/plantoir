@@ -213,7 +213,8 @@ public sealed class SectionCoverage
     {
         if (reading.State == CoverageTab.MapState.None) return CoverageChange.None;
         if (reading.Record?.StartedAtUtc is not { } started) return CoverageChange.Unknown;
-        CoverageChange aboutPages = BuildFreshness.ChangedSince(courseFolder, started, DateTime.UtcNow, reading.Record.TopNames) switch
+        CoverageChange aboutPages = BuildFreshness.ChangedSince(courseFolder, started, DateTime.UtcNow, reading.Record.TopNames,
+                                                                reading.Record.WrittenByTheBuild) switch
         {
             BuildFreshness.ReasonClock => CoverageChange.Clock,
             BuildFreshness.ReasonPages => CoverageChange.Pages,

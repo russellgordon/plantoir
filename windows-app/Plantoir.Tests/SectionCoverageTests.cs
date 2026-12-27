@@ -56,7 +56,8 @@ public sealed class SectionCoverageTests : IDisposable
     // ---- What the cases need ---------------------------------------------------
 
     /// <summary>A build of section 1 starting (<c>.build-id</c>) and, when asked, writing its map and record.</summary>
-    private void Build(string id, bool withMap, DateTime? startedUtc = null, string[]? topNames = null, JsonNode? madeWith = null)
+    private void Build(string id, bool withMap, DateTime? startedUtc = null, string[]? topNames = null, JsonNode? madeWith = null,
+                       JsonNode? writtenByTheBuild = null)
     {
         string section = BuildOutputLocation.ForSection(_builds, Code, 1);
         string folder = CoverageTab.FolderFor(_builds, Code, 1);
@@ -79,6 +80,7 @@ public sealed class SectionCoverageTests : IDisposable
             record["topNames"] = names;
         }
         if (madeWith is not null) record["madeWith"] = madeWith.DeepClone();
+        if (writtenByTheBuild is not null) record["writtenByTheBuild"] = writtenByTheBuild.DeepClone();
         File.WriteAllText(Path.Combine(folder, CoverageTab.RecordName), record.ToJsonString());
     }
 
@@ -557,6 +559,74 @@ public sealed class SectionCoverageTests : IDisposable
         File.WriteAllText(Path.Combine(concepts, "Fractions.md"), "A page, changed.");
         Assert.Equal(CoverageChange.Pages, await Asked());
     }
+
+    // ---- The pages the build itself wrote (#811) --------------------------------------
+
+    private static JsonArray WhatTheBuildWroteCases => CoverageTabTests.Tab()["whatTheBuildWrote"]!["cases"]!.AsArray();
+
+    public static IEnumerable<object[]> WhatTheBuildWroteCaseNames() =>
+        WhatTheBuildWroteCases.Select(c => new object[] { c!["name"]!.ToString() });
+
+    /// <summary>
+    /// Every case of <c>coverageTab.tab.whatTheBuildWrote</c>, as the tab meets
+    /// it: everything on the disk is newer than the map, and only what the record
+    /// says the build left is no change. A deploy, which is given no record, goes
+    /// on asking every page's time.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(WhatTheBuildWroteCaseNames))]
+    public async Task APageTheBuildWroteIsNoChangeWhileItHoldsWhatTheBuildLeft(string name)
+    {
+        var testCase = WhatTheBuildWroteCases.Single(c => c!["name"]!.ToString() == name)!;
+        foreach (var (place, text) in testCase["onDisk"]!.AsObject())
+        {
+            string page = Path.Combine(_course.DirectoryPath, place.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+            File.WriteAllText(page, text!.GetValue<string>());
+        }
+        string[] topNames = Directory.EnumerateFileSystemEntries(_course.DirectoryPath).Select(path => Path.GetFileName(path)).ToArray();
+        DateTime started = DateTime.UtcNow.AddHours(-1);
+
+        var store = new SectionCoverage();
+        Build("b1", withMap: true, started, topNames, writtenByTheBuild: testCase["writtenByTheBuild"]);
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(testCase["changed"]!.GetValue<bool>() ? "pages" : "none", CoverageTabTests.Written(store.EntryOf(_key).Changed));
+        Assert.Equal(BuildFreshness.ReasonPages, BuildFreshness.ChangedSince(_course.DirectoryPath, started, DateTime.UtcNow));
+    }
+
+    /// <summary>
+    /// A page moved in keeps its old dates on Windows, and the folder's own time,
+    /// which would tell it, is not asked: the names tell it.
+    /// </summary>
+    [Fact]
+    public async Task APageMovedIntoAFolderTheBuildWroteInIsAChange()
+    {
+        string concepts = Path.Combine(_course.DirectoryPath, "Concepts");
+        Directory.CreateDirectory(concepts);
+        File.WriteAllText(Path.Combine(concepts, "index.md"), "What we use.");
+        string outside = Path.Combine(_root, "Decimals.md");
+        File.WriteAllText(outside, "A page.");
+        File.SetCreationTimeUtc(outside, DateTime.UtcNow.AddHours(-2));
+        File.SetLastWriteTimeUtc(outside, DateTime.UtcNow.AddHours(-2));
+        DateTheCourseTwoHoursAgo();
+        var written = new JsonObject
+        {
+            ["pages"] = new JsonObject(),
+            ["folders"] = new JsonObject { ["Concepts"] = new JsonArray(JsonValue.Create("index.md")) },
+        };
+        var store = new SectionCoverage();
+        Build("b1", withMap: true, DateTime.UtcNow.AddHours(-1), topNames: ["Concepts", "course_config.json"], writtenByTheBuild: written);
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(CoverageChange.None, store.EntryOf(_key).Changed);
+
+        File.Move(outside, Path.Combine(concepts, "Decimals.md"));
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(CoverageChange.Pages, store.EntryOf(_key).Changed);
+    }
+
+    [Fact]
+    public void TheCasesOfWhatTheBuildWroteHaveNotShrunk() =>
+        Assert.True(WhatTheBuildWroteCases.Count >= 12, $"whatTheBuildWrote shrank to {WhatTheBuildWroteCases.Count}");
 
     // ---- The settings the map is made from (#811, ruling 269.6) ---------------------
 

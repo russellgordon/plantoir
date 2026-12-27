@@ -2266,6 +2266,20 @@ to the settings after its start, and the line is about pages. A deploy is not
 told apart this way: it builds once more than it need, which is the safe
 direction.
 
+**The pages the build wrote itself** (`writtenByTheBuild`, #811). A build
+writes pages of the course after its start, or the app does from its report:
+the note in a folder taken out of the website or put back, the quotes round a
+front page's title, and the dates pages take from their classes. Each made a map
+just made say that pages had changed. The build therefore names those pages in
+the record, with the SHA-256 of what it left in them, and the names in the
+folders they are in, because putting a page in place moves its folder's time
+(`WhatTheBuildWrote`). A reader passes over a page that still holds those bytes,
+so a teacher's own change to it is still told. A page saved while the build ran
+is not named. The map is made after the date passes for this reason: by then
+every page the build writes is known. `coverageTab.tab.whatTheBuildWrote` is the
+rule and the cases. Rejected: allowing a few seconds, and putting a page's old
+time back.
+
 **The settings the map is made from** (`madeWith`, #811, ruling 269.6). A few
 settings do change the map: the folders ticked under Marks, the curriculum
 folders, the folder that holds class pages, and what is taken out of the

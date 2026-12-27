@@ -1130,6 +1130,11 @@ wait (`alertsWait`) until the teacher leaves it; the one exception is
 settings do not list), which are input the build needs and are asked over the
 tab (Russell, 2026-11-13). The mac's `preview.sh` asks neither.
 
+The pages the build wrote itself are no change, as on the mac (doc 09): the
+record's `writtenByTheBuild` (`Models/PagesTheBuildWrote.cs`) is handed to
+`BuildFreshness.ChangedSince`. The names kept for a folder matter more here: a
+page moved into it keeps its old dates on Windows, and only the names tell it.
+
 A setting the map is made from that has changed since is told as on the mac
 (doc 09; ruling 269.6): `CoverageMapMadeWith` (`Models/CoverageMapSettings.cs`)
 holds the record's `madeWith` against `course_config.json` on the disk, in the

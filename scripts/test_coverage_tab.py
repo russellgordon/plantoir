@@ -1061,6 +1061,247 @@ class TheSettingsTheMapIsMadeFrom(unittest.TestCase):
             self.assertIn(key, rule["readButNotCompared"])
 
 
+# === A map just made says nothing has changed (#811) ==========================
+
+SETTINGS_FILES = ("course_config.json", "course_config.backup.json")
+
+
+def pages_have_changed(course_dir: Path, record: dict) -> bool:
+    """What both apps' walk answers for this record (shared-rules.json ->
+    coverageTab.tab.freshness and whatTheBuildWrote): the mac's
+    BuildFreshness.changedSince and its Windows twin."""
+    started = record["startedNs"]
+    wrote = record.get("writtenByTheBuild") or {"pages": {}, "folders": {}}
+
+    def visible_names(folder: Path) -> list:
+        names = []
+        for name in os.listdir(folder):
+            if not name.startswith("."):
+                names.append(name)
+        return sorted(names)
+
+    now = set(visible_names(course_dir)) - set(SETTINGS_FILES)
+    if now != set(record["topNames"]) - set(SETTINGS_FILES):
+        return True
+    pending = [course_dir]
+    while pending:
+        folder = pending.pop()
+        for name in visible_names(folder):
+            if folder == course_dir and name in SETTINGS_FILES:
+                continue
+            entry = folder / name
+            place = entry.relative_to(course_dir).as_posix()
+            if entry.is_dir():
+                pending.append(entry)
+                if place in wrote["folders"]:
+                    if visible_names(entry) != sorted(wrote["folders"][place]):
+                        return True
+                    continue
+            status = os.stat(entry)
+            if max(status.st_mtime_ns, status.st_ctime_ns) <= started:
+                continue
+            if place in wrote["pages"]:
+                if hashlib.sha256(entry.read_bytes()).hexdigest() == wrote["pages"][place]:
+                    continue
+            return True
+    return False
+
+
+class AMapJustMadeSaysNothingChanged(unittest.TestCase):
+    """#811: straight after a build makes the map, nothing is out of date,
+    whatever the build itself wrote: the note in a folder taken out (or put
+    back), the front page's title quotes and the dates. By both routes: the
+    build writes the pages, or the app writes them from the build's report."""
+
+    CLASS_DATE = "2026-09-24T07:00:00.000+0000"
+    OLD_DATE = "2026-09-02T08:00:00.000+0000"
+
+    def setUp(self):
+        use_the_repository_contracts()
+
+    def a_course(self, temp: str) -> Path:
+        course = Path(temp) / "courses" / "TEST"
+        write(course / "Concepts" / "index.md", "---\ntitle: Concepts\n---\nWhat we use.\n")
+        write(course / "Concepts" / "Fractions.md", "---\ntitle: Fractions\n---\nA page.\n")
+        write(course / "Unit 1" / "Lesson 3.md",
+              f"---\ntitle: Lesson 3\ncreatedSection1: {self.OLD_DATE}\n---\nLesson.\n")
+        section = course / "section1"
+        write(section / "index.md", f"---\ntitle: Physics: Mechanics, Section 1\ncreated: {self.OLD_DATE}\n"
+                                    "publish: true\n---\n\n![[Unit 1, Day 3]]\n")
+        write(section / "All Classes" / "Unit 1, Day 3.md",
+              f"---\ntitle: Unit 1, Day 3\npublish: true\ncreated: {self.CLASS_DATE}\n---\n[[Lesson 3]]\n")
+        write(section / "Labs" / "index.md", "---\ntitle: Labs\n---\nOur labs.\n")
+        return course
+
+    def save_the_settings(self, course: Path, taken_out: dict):
+        write(course / "course_config.json", json.dumps({
+            "course_code": "TEST", "course_name": "Physics: Mechanics", "section_numbers": [1],
+            "excluded_items": taken_out}))
+
+    def after_the_start(self, page: Path, text: str, started: int):
+        """A teacher's Save after the build's start, by the disk's own clock."""
+        write(page, text)
+        while os.stat(page).st_mtime_ns <= started:
+            write(page, text)
+
+    def build(self, course: Path, reports: bool, during=None):
+        """The steps of `build_section_site` that touch the course, in its
+        order, and its map. Returns the record and what the build reports."""
+        root = course.parent.parent
+        host = root / "builds" / "TEST" / "section1"
+        content = root / "content"
+        if content.exists():
+            shutil.rmtree(content)
+        content.mkdir()
+        report = {} if reports else None
+        with redirect_stdout(io.StringIO()):
+            build_site._mark_build_starting(host)
+            started = os.stat(host / build_site.BUILD_STARTED_PENDING).st_mtime_ns
+            build_site._this_build_top_names = build_site._names_at_the_top(course)
+            build_site._start_noting_what_this_build_writes(host, course)
+            config_file = course / "course_config.json"
+            settings = build_site.preflight_the_build_settings(
+                course, course / "section1", config_file,
+                build_site.BuildSettings.read_from(config_file), report_changes=report)
+            build_site.forget_vault_sources(course)
+            build_site.forget_unreadable_pages()
+            build_site.copy_the_section_front_page(course, course / "section1", content, settings.config,
+                                                   1, False, "TEST", False, page_changes=report)
+            for page in sorted(course.glob("Unit 1/*.md")) + sorted(course.glob("Concepts/*.md")):
+                copy = content / page.relative_to(course)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(page, copy)
+                build_site.remember_vault_source(copy, page, False)
+                build_site.process_frontmatter(copy, 1)
+            build_site.copy_the_per_section_folders(course / "section1", content, ["All Classes", "Labs"], 1)
+            if during is not None:
+                during(started)
+            build_site._date_pages_from_their_classes(content, 1, write_back=True, page_changes=report)
+            record = build_site.write_coverage_tab(
+                host, content, course, "TEST", "TEST", 1, BUILD_ID, "preview", [], ["All Classes"], [],
+                False, set(), settings.config, True, schemes=schemes())
+        return record, report
+
+    def the_app_writes(self, course: Path, report: dict):
+        """The app's own step: each page of the report, by a rename."""
+        for page in build_site._pages_the_build_changes(report):
+            read = (course / page["path"]).read_bytes()
+            self.assertEqual(hashlib.sha256(read).hexdigest(), page["readSha"], page["path"])
+            left = read[:page["from"]] + page["insert"].encode("utf-8") + read[page["from"] + page["remove"]:]
+            beside = (course / page["path"]).with_name(".being-written")
+            beside.write_bytes(left)
+            os.replace(beside, course / page["path"])
+
+    def tearDown(self):
+        build_site._this_build_top_names = None
+        build_site._what_this_build_wrote = None
+        build_site.forget_vault_sources()
+
+    def test_a_folder_taken_out_and_put_back(self):
+        """The note goes in, or comes out, after the map's start."""
+        for reports in (False, True):
+            with self.subTest(the_app_writes=reports), tempfile.TemporaryDirectory() as temp:
+                course = self.a_course(temp)
+                for taken_out in ({"shared": ["Concepts"], "per_section": ["Labs"]}, {}):
+                    self.save_the_settings(course, taken_out)
+                    before = (course / "Concepts" / "index.md").read_bytes()
+                    record, report = self.build(course, reports)
+                    if reports:
+                        self.assertFalse(pages_have_changed(course, record), "before the app has written")
+                        self.the_app_writes(course, report)
+                    self.assertNotEqual((course / "Concepts" / "index.md").read_bytes(), before,
+                                        "the build changed no page, so this proves nothing")
+                    self.assertFalse(pages_have_changed(course, record), f"taken out: {taken_out}")
+
+    def test_every_other_page_a_build_writes(self):
+        """The front page's title quotes and date, and a lesson's date."""
+        for reports in (False, True):
+            with self.subTest(the_app_writes=reports), tempfile.TemporaryDirectory() as temp:
+                course = self.a_course(temp)
+                self.save_the_settings(course, {})
+                record, report = self.build(course, reports)
+                if reports:
+                    self.the_app_writes(course, report)
+                front = (course / "section1" / "index.md").read_text(encoding="utf-8")
+                self.assertIn('title: "Physics', front)
+                self.assertIn(self.CLASS_DATE, front)
+                self.assertIn(self.CLASS_DATE, (course / "Unit 1" / "Lesson 3.md").read_text(encoding="utf-8"))
+                self.assertFalse(pages_have_changed(course, record))
+
+    def test_what_a_teacher_changes_after_the_map_is_still_told(self):
+        def edited(course):
+            write(course / "Concepts" / "index.md", "---\ntitle: Concepts\n---\nWritten again.\n")
+
+        def beside_it(course):
+            write(course / "Concepts" / "Decimals.md", "A new page.")
+
+        def deleted(course):
+            (course / "Concepts" / "Fractions.md").unlink()
+
+        def another_page(course):
+            write(course / "Concepts" / "Fractions.md", "Edited.")
+
+        for change in (edited, beside_it, deleted, another_page):
+            for reports in (False, True):
+                with self.subTest(the_app_writes=reports), tempfile.TemporaryDirectory() as temp:
+                    course = self.a_course(temp)
+                    with self.subTest(change.__name__):
+                        self.save_the_settings(course, {"shared": ["Concepts"], "per_section": []})
+                        record, report = self.build(course, reports)
+                        if reports:
+                            self.the_app_writes(course, report)
+                        change(course)
+                        self.assertTrue(pages_have_changed(course, record))
+
+    def test_a_page_saved_during_the_build_is_not_the_builds(self):
+        """The build dates a page the teacher has just saved: the map was made
+        from the page as it was before that Save, so it is still told."""
+        for reports in (False, True):
+            with self.subTest(the_app_writes=reports), tempfile.TemporaryDirectory() as temp:
+                course = self.a_course(temp)
+                self.save_the_settings(course, {})
+                lesson = course / "Unit 1" / "Lesson 3.md"
+
+                def a_save(started):
+                    self.after_the_start(lesson, f"---\ntitle: Lesson 3\ncreatedSection1: {self.OLD_DATE}\n---\n"
+                                                 "Lesson, and [[Fractions]].\n", started)
+
+                record, report = self.build(course, reports, during=a_save)
+                if reports:
+                    self.the_app_writes(course, report)
+                self.assertIn(self.CLASS_DATE, lesson.read_text(encoding="utf-8"), "the build did not date it")
+                self.assertTrue(pages_have_changed(course, record))
+
+
+    def test_every_case(self):
+        """The contract's cases, by the rule as this file reads it."""
+        rule = coverage_tab_contract()["tab"]["whatTheBuildWrote"]
+        self.assertGreaterEqual(len(rule["cases"]), 12)
+        for case in rule["cases"]:
+            with self.subTest(case["name"]), tempfile.TemporaryDirectory() as temp:
+                course = Path(temp) / "TEST"
+                for place, text in case["onDisk"].items():
+                    write(course / place, text)
+                record = {"startedNs": os.stat(course).st_mtime_ns - 3_600_000_000_000,
+                          "topNames": build_site._names_at_the_top(course),
+                          "writtenByTheBuild": case["writtenByTheBuild"]}
+                self.assertEqual(pages_have_changed(course, record), case["changed"])
+
+    def test_the_build_starts_noting_before_it_writes_and_records_after(self):
+        """The one place a build could go round the note: a page written
+        before it, or after the map's record."""
+        source = Path(build_site.__file__).read_text(encoding="utf-8")
+        start = source.index("def build_section_site(")
+        body = source[start:source.index("\ndef ", start + 1)]
+        noting = body.index("    _start_noting_what_this_build_writes(host_output_dir, course_dir)\n")
+        the_map = body.index("    make_the_coverage_tab(\n")
+        self.assertLess(body.index("    _mark_build_starting(host_output_dir)\n"), noting)
+        for writer in ("preflight_the_build_settings(", "copy_the_section_front_page(",
+                       "_date_pages_from_their_classes(", "print_the_build_changes("):
+            self.assertLess(noting, body.index(writer), writer)
+            self.assertLess(body.rindex(writer), the_map, writer)
+
+
 class TwoMaps(unittest.TestCase):
 
     def setUp(self):

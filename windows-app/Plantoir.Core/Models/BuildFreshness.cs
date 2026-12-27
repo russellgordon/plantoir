@@ -96,11 +96,12 @@ public static class BuildFreshness
     /// The names at the top of the course at <paramref name="referenceUtc"/>,
     /// when the reader kept them: see <see cref="SomethingInTheCourseIsNewer"/>.
     /// </param>
+    /// <param name="writtenByTheBuild">The pages that build wrote itself since, from the same record; null for every deploy.</param>
     public static string? ChangedSince(string courseDirectory, DateTime referenceUtc, DateTime nowUtc,
-                                       IReadOnlyCollection<string>? topNames = null)
+                                       IReadOnlyCollection<string>? topNames = null, PagesTheBuildWrote? writtenByTheBuild = null)
     {
         if (referenceUtc > nowUtc) return ReasonClock;
-        if (SomethingInTheCourseIsNewer(courseDirectory, referenceUtc, topNames)) return ReasonPages;
+        if (SomethingInTheCourseIsNewer(courseDirectory, referenceUtc, topNames, writtenByTheBuild)) return ReasonPages;
         return null;
     }
 
@@ -151,8 +152,15 @@ public static class BuildFreshness
     /// there now. And the settings (<see cref="SettingsFiles"/>) are passed
     /// over: a build that finds a new folder adds it to them.
     /// </param>
+    /// <param name="writtenByTheBuild">
+    /// The pages the build itself wrote after the reference, or null (every
+    /// deploy). One that still holds what the build left is passed over, and a
+    /// folder whose names were kept is asked by them, never by its own time,
+    /// which a page put in place moves (<c>coverageTab.tab.whatTheBuildWrote</c>).
+    /// </param>
     internal static bool SomethingInTheCourseIsNewer(string courseDirectory, DateTime referenceUtc,
-                                                     IReadOnlyCollection<string>? topNames = null)
+                                                     IReadOnlyCollection<string>? topNames = null,
+                                                     PagesTheBuildWrote? writtenByTheBuild = null)
     {
         // The names not met yet; one met that is not here is new at the top.
         HashSet<string>? namesStillToMeet = null;
@@ -188,11 +196,12 @@ public static class BuildFreshness
         }
 
         var walked = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(root).TrimEnd('\\') };
-        var pending = new Stack<(string Folder, int Depth)>();
-        pending.Push((root, 0));
+        // Place: the folder's path below the course, with "/"; "" for the course.
+        var pending = new Stack<(string Folder, int Depth, string Place)>();
+        pending.Push((root, 0, ""));
         while (pending.Count > 0)
         {
-            var (folder, depth) = pending.Pop();
+            var (folder, depth, folderPlace) = pending.Pop();
             IEnumerable<FileSystemInfo> entries;
             // A folder that cannot be LISTED counts as changed (#799's review, L2):
             // nobody can say what is in it, and passing it over would deploy the
@@ -200,11 +209,17 @@ public static class BuildFreshness
             // reader's (#870).
             try { entries = new DirectoryInfo(folder).EnumerateFileSystemInfos("*", EveryEntry); }
             catch { return true; }
+            // The names kept for this folder and not met yet, when the build wrote in it.
+            HashSet<string>? keptNamesToMeet = null;
+            if (writtenByTheBuild is not null && writtenByTheBuild.Folders.TryGetValue(folderPlace, out var keptNames))
+                keptNamesToMeet = new HashSet<string>(keptNames, StringComparer.Ordinal);
             try
             {
                 foreach (var entry in entries)
                 {
                     if (entry.Name.StartsWith('.')) continue;
+                    if (keptNamesToMeet is not null && !keptNamesToMeet.Remove(entry.Name)) return true;
+                    string place = folderPlace.Length == 0 ? entry.Name : folderPlace + "/" + entry.Name;
                     if (depth == 0 && namesStillToMeet is not null)
                     {
                         if (SettingsFiles.Contains(entry.Name)) continue;
@@ -213,7 +228,9 @@ public static class BuildFreshness
                     try
                     {
                         entry.Refresh();
-                        if (LaterOf(entry) > referenceUtc) return true;
+                        bool askedByItsNames = entry is DirectoryInfo && writtenByTheBuild?.Folders.ContainsKey(place) == true;
+                        if (!askedByItsNames && LaterOf(entry) > referenceUtc
+                            && writtenByTheBuild?.StillHoldsWhatTheBuildLeft(place, entry.FullName) != true) return true;
                     }
                     catch { continue; }
                     if (entry is not DirectoryInfo directory) continue;
@@ -232,7 +249,7 @@ public static class BuildFreshness
                         if (!Directory.Exists(leadsTo)) continue;
                         if (!walked.Add(leadsTo)) continue;
                     }
-                    pending.Push((directory.FullName, depth + 1));
+                    pending.Push((directory.FullName, depth + 1, place));
                 }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
@@ -243,6 +260,7 @@ public static class BuildFreshness
             }
             // The top of the course is walked first: a name not met there has gone.
             if (depth == 0 && namesStillToMeet is { Count: > 0 }) return true;
+            if (keptNamesToMeet is { Count: > 0 }) return true;
         }
         return false;
     }

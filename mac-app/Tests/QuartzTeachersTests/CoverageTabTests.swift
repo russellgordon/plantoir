@@ -583,9 +583,12 @@ final class CoverageTabTests: XCTestCase {
     /// What the tab says has changed, once the walk for a new map is back.
     private func changeSaid(
         ofMap id: String, startedNs: Int64, topNames: [String]?, madeWith: [String: Any]? = nil,
-        folder: URL, course: Course
+        writtenByTheBuild: Any? = nil, folder: URL, course: Course
     ) async throws -> CoverageChange {
-        try build(id, course: course, withMap: true, startedNs: startedNs, topNames: topNames, madeWith: madeWith)
+        try build(
+            id, course: course, withMap: true, startedNs: startedNs, topNames: topNames, madeWith: madeWith,
+            writtenByTheBuild: writtenByTheBuild
+        )
         let store: SectionCoverage = SectionCoverage.shared
         store.reload(folder: folder, course: course, sectionNumber: 1)
         let key: String = store.key(folder: folder, course: course, sectionNumber: 1)
@@ -812,6 +815,61 @@ final class CoverageTabTests: XCTestCase {
         XCTAssertEqual(whenAPageToo, .pages, "only the line about pages is said")
     }
 
+    // MARK: - The pages the build itself wrote (#811)
+
+    /// Every case of `coverageTab.tab.whatTheBuildWrote`, as the tab meets
+    /// it: everything on the disk is newer than the map, and only what the
+    /// record says the build left is no change.
+    func testEveryCaseOfWhatTheBuildWrote() async throws {
+        let rule: [String: Any] = try XCTUnwrap(try CoverageTabTests.tab()["whatTheBuildWrote"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 12)
+        for (number, testCase) in cases.enumerated() {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let made: (folder: URL, course: Course) = try fixtureCourse()
+            let courseFolder: URL = made.course.directoryURL
+            // Only the case's pages: the fixture's own go.
+            for entryName in try namesAtTheTop(of: made.course) {
+                if !BuildFreshness.settingsFileNames.contains(entryName) {
+                    try FileManager.default.removeItem(at: courseFolder.appendingPathComponent(entryName))
+                }
+            }
+            for (place, text) in try XCTUnwrap(testCase["onDisk"] as? [String: String], name) {
+                let page: URL = courseFolder.appendingPathComponent(place)
+                try FileManager.default.createDirectory(
+                    at: page.deletingLastPathComponent(), withIntermediateDirectories: true
+                )
+                try Data(text.utf8).write(to: page)
+            }
+            let anHourAgo: Int64 = Int64(Date().addingTimeInterval(-3600).timeIntervalSince1970 * 1_000_000_000)
+            let changed: CoverageChange = try await changeSaid(
+                ofMap: "case\(number)", startedNs: anHourAgo, topNames: try namesAtTheTop(of: made.course),
+                writtenByTheBuild: testCase["writtenByTheBuild"], folder: made.folder, course: made.course
+            )
+            let isAChange: Bool = try XCTUnwrap(testCase["changed"] as? Bool, name)
+            XCTAssertEqual(changed, isAChange ? CoverageChange.pages : CoverageChange.none, name)
+        }
+    }
+
+    /// A deploy goes on asking every page's time: it is given no record.
+    func testADeployStillAsksAPageTheBuildWrote() throws {
+        let course: URL = rootURL.appendingPathComponent("deploy", isDirectory: true)
+        let concepts: URL = course.appendingPathComponent("Concepts", isDirectory: true)
+        try FileManager.default.createDirectory(at: concepts, withIntermediateDirectories: true)
+        try Data().write(to: concepts.appendingPathComponent("index.md"))
+        let written: PagesTheBuildWrote = PagesTheBuildWrote(
+            // The SHA-256 of nothing.
+            pages: ["Concepts/index.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
+            folders: ["Concepts": ["index.md"]]
+        )
+        let now: Date = Date()
+        let before: Date = now.addingTimeInterval(-3600)
+        XCTAssertNil(BuildFreshness.changedSince(
+            reference: before, courseFolder: course, now: now, topNames: ["Concepts"], writtenByTheBuild: written
+        ))
+        XCTAssertEqual(BuildFreshness.changedSince(reference: before, courseFolder: course, now: now), .pages)
+    }
+
     // MARK: - The refresh, across the events that drive it
 
     /// A course in the fixture workspace, with its section 1's built output
@@ -835,7 +893,7 @@ final class CoverageTabTests: XCTestCase {
     /// names at the top of the course were kept.
     private func build(
         _ id: String, course: Course, withMap: Bool, startedNs: Int64? = nil, topNames: [String]? = nil,
-        madeWith: [String: Any]? = nil
+        madeWith: [String: Any]? = nil, writtenByTheBuild: Any? = nil
     ) throws {
         let output: URL = CoverageTab.sectionOutput(courseFolder: course.directoryURL, sectionNumber: 1)
         try Data((id + "\n").utf8).write(to: output.appendingPathComponent(CoverageTab.buildIdName))
@@ -854,6 +912,9 @@ final class CoverageTabTests: XCTestCase {
         }
         if let madeWith {
             record["madeWith"] = madeWith
+        }
+        if let writtenByTheBuild {
+            record["writtenByTheBuild"] = writtenByTheBuild
         }
         try JSONSerialization.data(withJSONObject: record).write(to: folder.appendingPathComponent(CoverageTab.recordName))
     }

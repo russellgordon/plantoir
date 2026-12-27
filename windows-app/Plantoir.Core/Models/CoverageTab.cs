@@ -85,6 +85,12 @@ public sealed record CoverageTabRecord
     /// </summary>
     public CoverageMapMadeWith? MadeWith { get; private init; }
 
+    /// <summary>
+    /// The pages that build wrote itself after it started, which are no change
+    /// to its map (#811); null when the record does not say.
+    /// </summary>
+    public PagesTheBuildWrote? WrittenByTheBuild { get; private init; }
+
     /// <summary>The page's file name in the folder, or null when there is no map.</summary>
     public string? Page { get; private init; }
 
@@ -126,6 +132,7 @@ public sealed record CoverageTabRecord
                             && started.TryGetInt64(out long nanoseconds) ? nanoseconds : null,
                 TopNames = NamesIn(root, "topNames"),
                 MadeWith = CoverageMapMadeWith.In(root),
+                WrittenByTheBuild = PagesTheBuildWrote.In(root),
                 Page = TextIn(root, "page"),
                 Maps = maps,
             };

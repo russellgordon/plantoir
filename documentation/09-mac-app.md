@@ -2389,6 +2389,13 @@ neither file is a page.
 Names compare as Swift strings, so an accent spelled two ways in Unicode is one
 name, as it is to the Mac's disk.
 
+The pages the build wrote itself are no change either (#811): the record's
+`writtenByTheBuild` (`PagesTheBuildWrote`) names each with the SHA-256 of what
+the build left in it, and the walk passes over one that still holds that. A
+folder it names is asked by the names in it, not by its own time.
+`coverageTab.tab.whatTheBuildWrote` is the rule; a deploy is given no record
+and asks every page's time.
+
 A setting the map is made from is told by comparison, never by a time (#811,
 ruling 269.6). When no page has changed, the same walk reads
 `course_config.json` from the disk and asks `CoverageMapMadeWith.hasChanged`,
