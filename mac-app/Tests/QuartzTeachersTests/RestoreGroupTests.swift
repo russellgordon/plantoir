@@ -360,6 +360,11 @@ final class RestoreGroupTests: XCTestCase {
         let window: NSWindow = try XCTUnwrap(workspace.window)
         try await removal.removeTheGroup(in: workspace)
         workspace.isShowingArchived = true
+        // The window is every test's: what is opened here is folded again.
+        defer {
+            workspace.expandedArchivedGroups = []
+            workspace.expandedArchivedCourses = []
+        }
         let group: ArchivedGroup = try archivedGroup(in: workspace)
         let course: ArchivedItem = try XCTUnwrap(group.items.first)
         let rows: ReferenceGroupRowTests = ReferenceGroupRowTests()
