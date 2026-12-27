@@ -148,10 +148,12 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
             if (Runner.LaunchProblem is { } problem) return problem;
             if (_whyItWasRefused is { } refused) return refused;
             string output = Runner.Transcript.RecentText(8000);
+            // Before the network: a share that got this far did reach Cloudflare.
+            if (output.Contains(PlanSharingWording.NotProtectedYet, StringComparison.Ordinal)) return PlanSharingWording.NotProtectedYet;
             if (PlanShareReport.SaysCloudflareWasOutOfReach(output)) return PlanSharingWording.CouldNotReachCloudflare;
             if (Ending == PlanShareEnding.PutBack && IsAShare) return PlanSharingWording.PutBackAfterStopping;
-            return output.Contains(PlanSharingWording.NotProtectedYet, StringComparison.Ordinal)
-                ? PlanSharingWording.NotProtectedYet : Runner.FailureExplanation;
+            return Runner.FailureExplanation
+                ?? (output.Contains(PlanSharingWording.StopFailed, StringComparison.Ordinal) ? PlanSharingWording.StopFailed : null);
         }
     }
 
