@@ -410,7 +410,8 @@ public sealed class InstallerRunningWorkTests
         // [Run] comes before ssPostInstall, so the entry that reopens Plantoir
         // ends the copy first: the reopened copy's look for a missed deploy
         // must not start a run that still meets the marker.
-        Assert.Matches(@"(?m)^Filename: ""\{app\}\\Plantoir\.exe""; Flags: nowait; Check: WantsRelaunch; BeforeInstall: RunningWorkInstallingEnds\s*$", Installer);
+        Assert.Matches(@"(?m)^Filename: ""\{app\}\\Plantoir\.exe""; Flags: nowait; Check: WantsRelaunch; BeforeInstall: BeforeReopeningPlantoir\s*$", Installer);
+        Assert.Contains("RunningWorkInstallingEnds;", Body(Installer, "procedure BeforeReopeningPlantoir;"));
         // Neither is taken for a live installer's marker.
         Assert.False(AppUpdates.LastCopyBeganMarker.StartsWith(AppUpdates.InstallingMarkerPrefix, StringComparison.Ordinal));
         Assert.False(AppUpdates.LastCopyEndedMarker.StartsWith(AppUpdates.InstallingMarkerPrefix, StringComparison.Ordinal));

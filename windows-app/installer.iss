@@ -135,10 +135,9 @@ Filename: "{app}\Plantoir.exe"; Description: "{cm:LaunchProgram,Plantoir}"; Flag
 ; /RELAUNCH=1, so "Install and Reopen" is true of a /VERYSILENT install that
 ; skipifsilent above would otherwise never reopen. The at-quit install does not
 ; pass it, and nothing else does.
-; This entry runs BEFORE ssPostInstall, so the installing marker is taken away
-; here, before Plantoir starts: its look for a deploy that came due during the
-; copy must not meet it (#781).
-Filename: "{app}\Plantoir.exe"; Flags: nowait; Check: WantsRelaunch; BeforeInstall: RunningWorkInstallingEnds
+; This entry runs BEFORE ssPostInstall, so what the reopened Plantoir looks for
+; as it starts is put right here, before it starts (BeforeReopeningPlantoir, #781).
+Filename: "{app}\Plantoir.exe"; Flags: nowait; Check: WantsRelaunch; BeforeInstall: BeforeReopeningPlantoir
 
 [Code]
 // Terminate background helper processes before updating files. CloseApplications
@@ -229,17 +228,32 @@ end;
 // The `app updated` trail line (#428 item 1): Plantoir writes "by its own
 // updater" only when this file names the version now running, and removes it at
 // every launch (AppUpdates.ConsumeUpdatedByItselfMarker). EVERY install deletes
-// it before copying, and only an update that FINISHES writes it (ssPostInstall),
+// it before copying, and only an update whose files are all in place writes it,
 // so a refused or failed update can never make a later hand install read as
 // the updater's. In the state folder, where the app looks, never under {app}.
-// ssPostInstall runs AFTER the [Run] entry that reopens Plantoir (Inno Setup's
-// "Installation Order" and its source), so the relaunched copy finds this only
-// because it takes longer to look than setup takes to write it. If it ever
-// looked first, the line would say "by hand" and the next launch would discard
-// the marker with no line at all.
+// Written ONCE: before the [Run] entry that reopens Plantoir, which Inno Setup
+// runs ahead of ssPostInstall, or, for an update at quit, which reopens
+// nothing, at ssPostInstall. Written at both, it would come back after the
+// reopened Plantoir had read and removed it.
 function UpdatedByItselfMarker: String;
 begin
   Result := AddBackslash(RunningWorkStateFolder) + 'installed-by-its-own-updater.txt';
+end;
+
+procedure WriteUpdatedByItselfMarker;
+begin
+  ForceDirectories(RunningWorkStateFolder);
+  SaveStringToFile(UpdatedByItselfMarker, '{#AppVersion}', False);
+end;
+
+// The reopening [Run] entry's BeforeInstall. The copy has ended: a scheduled
+// deploy that came due during it may run again, and the `app updated` line can
+// say who updated Plantoir.
+procedure BeforeReopeningPlantoir;
+begin
+  RunningWorkInstallingEnds;
+  if IsUpdate then
+    WriteUpdatedByItselfMarker;
 end;
 
 // contracts/toolchain.json, windowsNodeVcRuntime.agreeing (#1018): the record
@@ -289,11 +303,8 @@ begin
     ForceDirectories(ExpandConstant('{localappdata}\Plantoir'));
     SaveStringToFile(LicenceAgreedRecord, LicenceTermsVersion, False);
   end;
-  if (CurStep = ssPostInstall) and IsUpdate then
-  begin
-    ForceDirectories(RunningWorkStateFolder);
-    SaveStringToFile(UpdatedByItselfMarker, '{#AppVersion}', False);
-  end;
+  if (CurStep = ssPostInstall) and IsUpdate and (not WantsRelaunch) then
+    WriteUpdatedByItselfMarker;
 end;
 
 // #700: a failed or cancelled install must not leave the installing marker

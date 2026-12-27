@@ -481,8 +481,9 @@ public static class AppUpdates
     /// only from the version that writes it onward.</para>
     ///
     /// <para>Why a failed or refused install cannot make a later hand install
-    /// read as the updater's: (1) the installer writes it at <c>ssPostInstall</c>,
-    /// after every file is in place, so a refusal (<c>InitializeSetup</c>) or a
+    /// read as the updater's: (1) the installer writes it
+    /// after every file is in place (before it reopens Plantoir, or at
+    /// <c>ssPostInstall</c> when it reopens nothing), so a refusal (<c>InitializeSetup</c>) or a
     /// failed copy writes nothing; (2) EVERY install, hand-run or not, deletes
     /// it at <c>ssInstall</c> before copying, so it describes only the LAST
     /// install to finish; (3) the app believes it only when its version is the

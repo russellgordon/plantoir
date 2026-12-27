@@ -260,7 +260,7 @@ was INSTALLED, so 1.4.3 puts it right on its own: its installer, run with
 holding the version it installed, and the app reads AND removes it at every
 launch (`AppUpdates.ConsumeUpdatedByItselfMarker`). Why a refused or failed
 update cannot make a later hand install read as the updater's, in three
-parts: the file is written at `ssPostInstall`, after every file is in place,
+parts: the file is written after every file is in place (when, below),
 so a refusal (`InitializeSetup`) or a failed copy writes nothing; EVERY
 install, hand-run or not, deletes it at `ssInstall`, so it describes only
 the last install to finish; and the app believes it only when it names the
@@ -271,14 +271,14 @@ in Settings before it quits — written BEFORE the install, so a refused or
 failed one would still read as the updater's, and it helps only from the
 version that writes it. Pinned by `AppUpdatesContractTests.TheUpdatersMarkerSpeaksOnlyForTheVersionItInstalled`
 and `.TheInstallerLeavesTheMarkerOnlyAfterAFinishedUpdate` (which reads
-installer.iss). **The order it depends on, corrected 2026-12-27 (#781):** Inno
-runs the `[Run]` entry that reopens the app BEFORE `ssPostInstall` (its help,
-"Installation Order", and `TMainForm.Install` in its source:
-`PerformInstall`, `ProcessRunEntries`, `SetStep(ssPostInstall)`); this page
-said the opposite. The entry is `nowait`, so setup goes on at once and the file
-is normally there before the reopened app looks, but nothing ensures it: if the
-app looked first, the line would say "by hand" and the next launch would
-discard the marker. Not yet mended.
+installer.iss). **When it is written, corrected 2026-12-27 (#781):** Inno runs
+the `[Run]` entry that reopens the app BEFORE `ssPostInstall` (its help,
+"Installation Order", and `TMainForm.Install` in its source: `PerformInstall`,
+`ProcessRunEntries`, `SetStep(ssPostInstall)`); this page said the opposite, and
+the file was in time only because the app starts slowly. So it is written by
+that entry's `BeforeInstall` (`BeforeReopeningPlantoir`), and at
+`ssPostInstall` only when nothing is reopened, an update at quit. Never both: a
+second write would put the file back after the reopened app had removed it.
 
 **The offer carries every newer release's notes** (#428 item 2,
 `appUpdates.notes.cumulative`). The feed keeps one item per release, each

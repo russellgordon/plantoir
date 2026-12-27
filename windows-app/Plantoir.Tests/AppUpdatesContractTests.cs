@@ -309,8 +309,10 @@ public class AppUpdatesContractTests
 
     /// <summary>
     /// The installer half of the marker: every install deletes it before
-    /// copying, and only an update that finished writes it, with the version
-    /// it installed, where the app looks.
+    /// copying, and only an update whose files are in place writes it, with the
+    /// version it installed, where the app looks: once, before the reopened
+    /// Plantoir can look (Inno Setup runs [Run] ahead of ssPostInstall), or at
+    /// ssPostInstall when nothing is reopened (#781).
     /// </summary>
     [Fact]
     public void TheInstallerLeavesTheMarkerOnlyAfterAFinishedUpdate()
@@ -323,7 +325,12 @@ public class AppUpdatesContractTests
         int delete = code.IndexOf("DeleteFile(UpdatedByItselfMarker)", StringComparison.Ordinal);
         int taskkill = code.IndexOf("if not IsUpdate then", StringComparison.Ordinal);
         Assert.True(install >= 0 && delete > install && delete < taskkill, "every install deletes the marker at ssInstall, outside the update-only branch");
-        Assert.Contains("(CurStep = ssPostInstall) and IsUpdate", code);
-        Assert.Matches(new System.Text.RegularExpressions.Regex(@"ForceDirectories\(RunningWorkStateFolder\);\s+SaveStringToFile\(UpdatedByItselfMarker, '\{#AppVersion\}'"), code);
+        Assert.Matches(@"if \(CurStep = ssPostInstall\) and IsUpdate and \(not WantsRelaunch\) then\s+WriteUpdatedByItselfMarker;", code);
+        Assert.Matches(@"(?m)^Filename: ""\{app\}\\Plantoir\.exe""; Flags: nowait; Check: WantsRelaunch; BeforeInstall: BeforeReopeningPlantoir\s*$", iss);
+        Assert.Matches(@"procedure BeforeReopeningPlantoir;\s+begin\s+RunningWorkInstallingEnds;\s+if IsUpdate then\s+WriteUpdatedByItselfMarker;\s+end;", iss);
+        Assert.Matches(@"procedure WriteUpdatedByItselfMarker;\s+begin\s+ForceDirectories\(RunningWorkStateFolder\);\s+SaveStringToFile\(UpdatedByItselfMarker, '\{#AppVersion\}', False\);\s+end;", iss);
+        // Those two calls and no other: a second write would outlive the reopened Plantoir's reading of it.
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(iss, @"(?m)^\s+WriteUpdatedByItselfMarker;").Count);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(iss, @"SaveStringToFile\(UpdatedByItselfMarker"));
     }
 }
