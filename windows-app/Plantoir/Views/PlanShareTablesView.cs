@@ -122,7 +122,7 @@ public sealed class PlanShareTablesView : UserControl
         AutomationProperties.SetName(units, PlanShareTableWording.UnitPopup);
         AutomationProperties.SetAutomationId(units, "planShareUnitPopup");
         units.Items.Add(new ComboBoxItem { Content = PlanShareTableWording.AllUnits });
-        foreach (string unit in _tables.Units) units.Items.Add(new ComboBoxItem { Content = PlanShareTables.UnitShown(unit), Tag = unit });
+        foreach (string name in _tables.Units) units.Items.Add(new ComboBoxItem { Content = PlanShareTables.UnitShown(name), Tag = name });
         units.SelectedItem = units.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (string?)item.Tag == _tables.Unit);
         units.SelectionChanged += (_, _) => { _tables.Unit = (units.SelectedItem as ComboBoxItem)?.Tag as string; Draw(); };
 
