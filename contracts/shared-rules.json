@@ -8513,6 +8513,208 @@
           "Comparing the copy lists: see readButNotCompared.shared_folders."
         ]
       },
+      "whatTheBuildWrote": {
+        "note": "#811. A build writes pages of the course itself after its map has started, or the app does from the build's report (--report-preflight-changes): the note in the index.md of a folder taken out of the website, taken away again when the folder is put back; the quotes round a front page's title (buildRepairs.frontPageTitleQuoted); and the dates pages take from their classes. None of them is a change to the map just made, so the record says which pages they are and what they hold.",
+        "rule": "The record's writtenByTheBuild (file-formats.json -> coverageTabMap.keys.writtenByTheBuild) names each page the build wrote or reported, with the SHA-256 of the bytes it leaves there, and, for each folder below the top of the course that holds such a page, the names in it when the build started. In the walk of freshness, two things then differ. A page it names, met later than the map's start, is passed over when its bytes still have that SHA-256, and is pages otherwise, one that cannot be read included. A folder it names is never asked its OWN time, because putting a page in place moves it: the names in it now, hidden ones (a leading dot) left out, are compared as written with the names kept, and any difference is pages; everything in it is still walked. Paths are below the course folder, with /. The names at the top of the course are topNames, as before. A record with no writtenByTheBuild, null, or one not of this form is asked as if there were none. Like topNames this is the tab's question alone: a deploy asks every page's time. This takes the place of the last sentence of freshness, about a first build after a class date moves: that build's own dates are no change either.",
+        "whatTheBuildLeavesOut": "A page saved after the build started and before the build wrote it (its later time, of changed and modified, is after startedNs, or it no longer holds what the build last left there) is not named, so it is still told: the map may have been made from it as it was before. A folder whose own time had already moved after the start when the build first came to write in it is not named, and its time is asked.",
+        "howToRunACase": "onDisk is every page of a course made now, below its folder; the record's start is an hour ago, so everything on the disk is newer than the map, and its topNames are the names at the top of onDisk. changed is whether the tab's answer about pages is pages (true) or none (false). The course's settings may be there too: they are passed over.",
+        "cases": [
+          {
+            "name": "the page is as the build left it",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": false
+          },
+          {
+            "name": "the page has been changed since",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\nMore.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a page the build did not write is in the same folder and is new to it",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n",
+              "Concepts/Decimals.md": "A page.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a page has gone from the same folder",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "Fractions.md",
+                  "index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a page the build did not write, known to the folder, is newer than the start",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n",
+              "Concepts/Fractions.md": "A page.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "Fractions.md",
+                  "index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a hidden entry is new in the folder",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n",
+              "Concepts/.hidden.md": "Not a page.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": false
+          },
+          {
+            "name": "a folder whose names were not kept is asked its own time",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {}
+            },
+            "changed": true
+          },
+          {
+            "name": "a page at the top of the course, whose names are topNames",
+            "onDisk": {
+              "Key Links.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Key Links.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {}
+            },
+            "changed": false
+          },
+          {
+            "name": "a page further down, every folder above it known",
+            "onDisk": {
+              "section1/Labs/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "section1/Labs/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "section1": [
+                  "Labs"
+                ],
+                "section1/Labs": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": false
+          },
+          {
+            "name": "the names are compared as written",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "Index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "the build wrote nothing",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {},
+              "folders": {}
+            },
+            "changed": true
+          },
+          {
+            "name": "a record that does not say",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": null,
+            "changed": true
+          }
+        ],
+        "rejected": [
+          "Allowing a few seconds after the start: it hides a real change made in them.",
+          "Giving a page its old time back: it hides the write from a deploy's own question and from a service that copies the folder.",
+          "Leaving a page out by its path alone: a teacher's change to it after the map would never be told."
+        ]
+      },
       "stateCases": [
         {
           "name": "this build's map, nothing changed since",
