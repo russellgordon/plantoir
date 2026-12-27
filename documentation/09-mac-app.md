@@ -1187,7 +1187,8 @@ scheduled deploy draws in the same place: the same triangle when Plantoir did
 not start the deploy, the red circle when it failed (ruling 278.2, "One kind of
 problem, one mark" below). When both apply it is still one glyph, the stopped
 deploy's, and its help and accessibility label say each sentence that applies
-(`warningTooltip`). Since #1089 a row shows one mark at a time, so the clock
+(`warningTooltip`); the stopped deploy's sentence says whether it failed or was
+not started (ruling 279, `sidebarRowMarks.words`). Since #1089 a row shows one mark at a time, so the clock
 gives way to it (next paragraph).
 Identifier `problemsBadge-<COURSE>-section<N>`, or
 `stoppedPublishBadge-<COURSE>-section<N>` when the stopped deploy applies, so

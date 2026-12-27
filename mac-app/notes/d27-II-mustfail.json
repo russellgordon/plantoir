@@ -206,5 +206,35 @@
    "testAChangeLeftPartWayWearsTheTriangle"
   ],
   "breaks": "278.5: a change left part way has no mark"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "return failed ? SectionRowMarkWording.deployFailed : SectionRowMarkWording.deployNotStarted",
+  "replace": "return SectionRowMarkWording.deployNotStarted",
+  "classes": [
+   "ScheduledDeployTests",
+   "SectionRowMarkTests"
+  ],
+  "mustFail": [
+   "testTheWarningBesideASectionSaysWhatItMeans",
+   "testTheStoppedDeploysTwoMarksAreTheContracts"
+  ],
+  "breaks": "ruling 279: a deploy that failed is said not to have been started"
+ },
+ {
+  "row": 18,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "return failed ? SectionRowMarkWording.deployFailed : SectionRowMarkWording.deployNotStarted",
+  "replace": "return SectionRowMarkWording.deployFailed",
+  "classes": [
+   "ScheduledDeployTests",
+   "SectionRowMarkTests"
+  ],
+  "mustFail": [
+   "testTheWarningBesideASectionSaysWhatItMeans",
+   "testTheStoppedDeploysTwoMarksAreTheContracts"
+  ],
+  "breaks": "ruling 279: a deploy that was never started is said to have failed"
  }
 ]

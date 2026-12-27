@@ -1022,20 +1022,15 @@ struct SidebarView: View {
     /// What the mark of a stopped deploy beside a section means, said in full on hover
     /// — and the same sentence again for anyone listening rather than looking.
     ///
-    /// One sentence for all three ways a scheduled publish can stop: from the
-    /// sidebar they mean the same thing to a teacher, which is that the site
-    /// is not what they think it is. WHICH way it stopped, and when, is in the
-    /// section itself, which is where the sentence sends them.
+    /// Two sentences, one for each of the mark's two shapes (ruling 279): the
+    /// deploy failed, or it was never started. More than that, and when, is in
+    /// the section itself, which is where the sentence sends them.
     ///
     /// It names no date deliberately. The badge can stand for days if nobody
     /// dismisses it, and a hover that said "on Tuesday" would have to be right
     /// about WHICH Tuesday; the section's own notice carries the date in full.
-    ///
-    /// `failed` is whether the deploy failed or was never started, which the
-    /// mark's shape tells (ruling 278.2). One sentence serves both.
     static func stoppedPublishTooltip(failed: Bool) -> String {
-        return "A deploy that was set to happen on its own did not get through. "
-             + "Open this section to see what happened."
+        return failed ? SectionRowMarkWording.deployFailed : SectionRowMarkWording.deployNotStarted
     }
 
     /// The one warning's identifier (#772, matching Windows' #734). The
