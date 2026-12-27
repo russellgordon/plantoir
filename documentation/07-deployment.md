@@ -6433,9 +6433,10 @@ sidebar dialog's opening sentence, the bullet
 in `ScheduledDeploy.Describe()` (what `plan_scheduled_deploy` returns), the
 in-app assistant's card (`AssistAgent`), the `schedule_deploy` answer
 (`PlantoirTools.ScheduleDeploy`) and the outside assistant's instructions
-(`McpInstructions.Text`). All five now drop it; the card and the answer say the
+(`McpInstructions.Text`). All five now drop it; the card and the answer said the
 mac's "on and awake then, with the lid open." through one constant,
-`ScheduledDeploy.AwakeThenWithTheLidOpen`.
+`ScheduledDeploy.AwakeThenWithTheLidOpen`, which since ruling 257.2 (#1179) goes
+on "and you signed in."
 
 - **The battery line in Windows' own words.** The mac's sentence says "a Mac",
   so Windows has its own: `ScheduledDeploy.OnBatterySleepsSooner`, "On battery,
@@ -6445,13 +6446,15 @@ mac's "on and awake then, with the lid open." through one constant,
   its own line after the list in `Describe()`. It is **not** in the dialog,
   whose paragraphs became six rows with ruling 222.11 (2026-12-24;
   `scheduledDeployRefusals.dialogRowsOnWindows`, `ScheduledDeploy.DialogRows`,
-  drawn by `FactsQuestionDialog.TheFacts`): the row Until then says "Leave this
-  PC on and awake, plugged in, with the lid open", which is advice, and the
-  task still runs on battery. Nor is it on the card or in the
+  drawn by `FactsQuestionDialog.TheFacts`): the row Until then says "Stay signed
+  in, and leave this PC on and awake, plugged in, with the lid open" (signed in
+  since ruling 257.2, #1179), which is advice, and the task still runs on
+  battery. Nor is it on the card or in the
   answer, matching the mac, where that was Russell's call.
-- **No contract entry.** No contract holds any of these sentences on either
-  platform, so there is no `specialNames.platformWording` entry either: that
-  rule covers sentences stored IN `contracts/` that name the computer. If this
+- **The battery line has no contract entry.** No contract holds it on either
+  platform (what asks a PC's teacher to stay signed in is in
+  `scheduledDeployRefusals.staySignedInOnWindows` since #1179), so there is no
+  `specialNames.platformWording` entry either: that rule covers sentences stored IN `contracts/` that name the computer. If this
   one is ever lifted into a contract, it is written once as "On battery, a
   {machine} goes to sleep sooner…", which "a PC" and "a Mac" fill with no
   rewording.
@@ -6664,7 +6667,9 @@ locale date format is guessed). `TaskDefinitionTests` schedules through
 **Measured** (this PC, on mains, flag read back true, 2026-09-30 20:07–20:22):
 a task registered with its start two minutes already past did NOT run within
 15 minutes (Last Result 267011) — a start already past when the task was
-registered is not treated as missed. Two earlier simulations (before the fix)
+registered is not treated as missed. That task had no repetition; the task has
+been tried again every five minutes since #1179, and this was not measured
+again (Plantoir registers no moment already past). Two earlier simulations (before the fix)
 agreed. A start missed while the PC was ASLEEP is measured since 2026-10-31 —
 the next paragraph; one missed while it was switched OFF is still not.
 
@@ -6683,9 +6688,49 @@ trigger that has ended, so nobody would be told. A deploy set by v1.6.0 to
 v1.9.3 keeps its old task until it is set again. Pinned by
 `TaskDefinitionTests.SchedulingRegistersATaskThatIsStillStartedAfterThePcWasSwitchedOff`
 and, read back from the real Task Scheduler,
-`TheRegisteredTaskKeepsTheFourSettingsAndCarriesItsToken`. Documented, not yet
-measured: the rehearsal and the trial are in
-`windows-app/notes/222-d-schedule-a-deploy-in-rows.md`.
+`TheRegisteredTaskKeepsTheFourSettingsAndCarriesItsToken`.
+
+**Nobody signed in at the moment (#1179, ruling 257.3).** Tried in a Windows 11
+VM on 2026-12-26, with the end boundary in place, each case once:
+
+| the PC | the deploy |
+|---|---|
+| off across the time, signed in as soon as it was on | went out 9 min 15 s after the sign-in |
+| off across the time, signed in 20 minutes after it was on | Windows tried once, 8 minutes after it was on, found nobody signed in (Task Scheduler event 332), and not again in the next 62 minutes |
+| on but signed out at the time, signed in 15 minutes later | tried once, at the time itself, and not again in 62 minutes; it went out after a restart with an immediate sign-in |
+
+So `StartWhenAvailable` buys ONE try. The dialog promises "the next time the PC
+is on and you are signed in", and the change makes that true
+(`shared-rules.json` → `scheduledDeployCancellation.missedOnWindows`):
+
+- **The start is tried again every five minutes** from its moment on
+  (`<Repetition>` in the same `TimeTrigger`, `TaskScheduling.TryAgainEvery`),
+  with no duration, so until the trigger's end a year on. A try with nobody
+  signed in does nothing; the first after the sign-in runs the deploy.
+- **The job runs once only.** The run removes its task when it ends, and a
+  start queued meanwhile goes with it. Two guards, since a task left standing is
+  now started again: a task Windows will not remove loses its job file, so later
+  starts find nothing to do; and a run writes a mark beside the job
+  (`<task>.begun`, holding the job's token) just before it deploys, so a run cut
+  short part way is not begun again. The mark is not IN the job: the teacher may
+  set the section again at that instant, and writing the job would undo that.
+- **When Plantoir opens** it asks Windows to start (`schtasks /Run`) every
+  scheduled deploy whose time has passed and that has not begun
+  (`TaskScheduling.StartWhatWasMissed`), for a PC where the tries do not start,
+  and for a deploy set by an earlier version, whose task has no repetition. One
+  that came due while a new version was being installed goes out by the same door
+  (#781, `documentation/12-windows-app.md`). The
+  trail says so (`missed scheduled deploy started`).
+- **The clock never shows a try.** Past the moment, Task Scheduler's Next Run
+  Time is the next try, so `TaskScheduling.Describe` gives no next run then.
+
+REJECTED: a second trigger at sign-in (`LogonTrigger`). Whether an ordinary
+account may register one was never established, a school may refuse it, and a
+refused trigger refuses the whole task; the repetition asks for nothing the
+timed start did not already have. NOT YET TRIED on Windows (written with no
+machine): that Task Scheduler does try again after event 332, and that it keeps
+the repetition as written. The trial is in
+`windows-app/notes/1179-missed-deploy-at-sign-in.md`.
 
 **A sleep across the moment, measured (#554).** The machine: Lenovo
 20QES70500, Intel i5-8365U, Windows 11 Pro 26200, on mains; `powercfg /a` lists

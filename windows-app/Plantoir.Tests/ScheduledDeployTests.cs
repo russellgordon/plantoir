@@ -87,6 +87,24 @@ public sealed class ScheduledDeployTests : IDisposable
         Assert.Contains("Title = ScheduledDeploy.DialogTitle(course.Code, number),", TheDialogsSource());
     }
 
+    /// <summary>Every place that says what the PC needs also says to stay signed in, in the contract's words (#1179, ruling 257.2).</summary>
+    [Fact]
+    public void EveryPlaceThatSaysWhatThePCNeedsSaysToStaySignedIn()
+    {
+        var refusals = ContractLoader.LoadJson("shared-rules.json")["scheduledDeployRefusals"]!;
+        var words = refusals["staySignedInOnWindows"]!;
+        Assert.Equal(words["clockBesideASection"]!.ToString(), ScheduledDeploy.WhatTheClockSaysItNeeds);
+        Assert.Equal(words["assistantAsksAndAnswers"]!.ToString(), ScheduledDeploy.AwakeThenWithTheLidOpen);
+        Assert.Equal(words["assistantPlanList"]!.AsArray().Select(need => need!.ToString()), ScheduledDeploy.WhatThePlanSaysItNeeds);
+
+        string[] plan = Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow).Describe().Split('\n');
+        Assert.Equal(ScheduledDeploy.WhatThePlanSaysItNeeds.Select(need => "  • " + need), plan.Where(line => line.StartsWith("  • ", StringComparison.Ordinal)));
+
+        Assert.Contains("the teacher signed in", Plantoir.Mcp.McpInstructions.Text);
+        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        Assert.Contains("\"Right-click to cancel. \" + Plantoir.Core.Assist.ScheduledDeploy.WhatTheClockSaysItNeeds", sidebar);
+    }
+
     /// <summary>The source of the sidebar's dialog, from its signature to its end.</summary>
     private static string TheDialogsSource()
     {

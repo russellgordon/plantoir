@@ -270,9 +270,8 @@ public sealed class ScheduledDeploy
     /// (<see cref="Models.CourseConfiguration.ScheduledDeployMayRunLateDays"/>,
     /// <c>scheduledDeployCancellation.theSetting</c>). <see cref="Describe"/>
     /// names it because a missed moment is NOT a deploy that never happens
-    /// (#554, measured 2026-10-31): the task's <c>StartWhenAvailable</c> runs
-    /// it the next time the PC is on and the teacher is signed in, and only this
-    /// window stops a late one.
+    /// (#554, #1179): the task is tried again until the teacher is signed in
+    /// (<see cref="TaskScheduling.TaskXml"/>), and only this window stops a late one.
     /// </summary>
     public int MayRunLateDays { get; init; } = Models.CourseConfiguration.DefaultMayRunLateDays;
 
@@ -307,14 +306,30 @@ public sealed class ScheduledDeploy
 
     /// <summary>
     /// What the in-app assistant's card and the <c>schedule_deploy</c> answer
-    /// say has to be true of the computer at the moment — the mac's
-    /// <c>AssistToolRunner.awakeThenWithTheLidOpen</c>, word for word. Before
+    /// say has to be true of the computer at the moment
+    /// (<c>scheduledDeployRefusals.staySignedInOnWindows.assistantAsksAndAnswers</c>):
+    /// the mac's <c>AssistToolRunner.awakeThenWithTheLidOpen</c> and, on a PC,
+    /// signed in (ruling 257.2), since Windows starts the task only then. Before
     /// #547 both also said "plugged in if it is a laptop", which was untrue:
     /// the task is registered to run on battery (<c>TaskScheduling</c>:
     /// <c>DisallowStartIfOnBatteries=false</c>), and a scheduled deploy needs
     /// the computer AWAKE, not on mains (the mac's #521, Russell 2026-10-13).
     /// </summary>
-    public const string AwakeThenWithTheLidOpen = "on and awake then, with the lid open.";
+    public const string AwakeThenWithTheLidOpen = "on and awake then, with the lid open and you signed in.";
+
+    /// <summary>
+    /// What the clock beside a section says the PC needs, when the pointer
+    /// rests on it (<c>staySignedInOnWindows.clockBesideASection</c>, ruling 257.2).
+    /// </summary>
+    public const string WhatTheClockSaysItNeeds = "This computer must be on and awake, with you signed in.";
+
+    /// <summary>The plan's list of what must be true of the PC (<c>staySignedInOnWindows.assistantPlanList</c>).</summary>
+    public static IReadOnlyList<string> WhatThePlanSaysItNeeds { get; } =
+    [
+        "switched on, and awake — not asleep, shut down, or hibernating",
+        "signed in to your own account",
+        "with the lid open, if closing it puts it to sleep",
+    ];
 
     /// <summary>
     /// The one thing about a battery worth saying (#547, following the mac's
@@ -353,7 +368,7 @@ public sealed class ScheduledDeploy
     [
         new("Goes to", EveryDestination(configuration)),
         new("Includes", "Everything you write before then"),
-        new("Until then", "Leave this PC on and awake, plugged in, with the lid open"),
+        new("Until then", "Stay signed in, and leave this PC on and awake, plugged in, with the lid open"),
         new("If it is off or asleep", "Windows deploys the next time the PC is on and you are signed in"),
         new($"If that is over {WindowInWords(configuration.ScheduledDeployMayRunLateDays)} late", "The deploy is cancelled, and the site stays as it is"),
         new("If the build fails", "Nothing is deployed, and the site stays as it is"),
@@ -382,19 +397,18 @@ public sealed class ScheduledDeploy
     /// <summary>The same in the course's own noun (#1031): the meeting form is the TEACHER's copy only.</summary>
     public string Describe(ClassNoun noun)
     {
-        var lines = new List<string>
-        {
+        List<string> lines =
+        [
             $"Deploy {CourseCode} Section {SectionNumber} to {Destination} at " +
             $"{When:dddd d MMMM, h:mm tt}.",
             "",
             "For this to happen, at that moment this computer must be:",
-            "  • switched on, and awake — not asleep, shut down, or hibernating",
-            "  • with the lid open, if closing it puts it to sleep",
+            .. WhatThePlanSaysItNeeds.Select(need => "  • " + need),
             "",
             OnBatterySleepsSooner,
             "",
             "Plantoir does not wake the computer up. " + WhenAsleepAtThatTime(MayRunLateDays),
-        };
+        ];
 
         // The only class check left (#400): the classes the caller NAMED, each
         // said as published or not — the mac's plan_scheduled_deploy lines, so

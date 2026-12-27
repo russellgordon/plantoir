@@ -220,6 +220,16 @@ public partial class App : Application
         };
         Plantoir.Core.Assist.ScheduledPublishWatcher.Start();
 
+        // A deploy whose time passed and that Windows has not started by itself
+        // goes out now (#1179, ruling 257.3). Off the window's thread: it asks
+        // Task Scheduler, which can take seconds. Once per launch, and after
+        // --state-dir, so a test run finds no job of the teacher's.
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            try { Plantoir.Core.Assist.TaskScheduling.StartWhatWasMissed(DateTimeOffset.Now); }
+            catch (Exception ex) { LogDiagnostic($"Starting a missed scheduled deploy failed: {ex}"); }
+        });
+
         try
         {
             Settings = AppSettings.Load();

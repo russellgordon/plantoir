@@ -129,6 +129,13 @@ public static class ScheduledPublishOutcome
         /// dropped.
         /// </summary>
         EarlierDeployStillWorking,
+
+        /// <summary>
+        /// Too late as <see cref="TooLateToRun"/>, but its moment came while a
+        /// new version of Plantoir was being installed (#781, ruling 220.10).
+        /// Windows only: scheduledPublishStopped.onlyOnWindows.
+        /// </summary>
+        NewVersionWasBeingInstalled,
     }
 
     /// <summary>
@@ -244,6 +251,7 @@ public static class ScheduledPublishOutcome
         Kind.CourseWasBusy => "course-was-busy",
         Kind.CouldNotRunAsSetNow => "could-not-run-as-set-now",
         Kind.EarlierDeployStillWorking => "earlier-deploy-still-working",
+        Kind.NewVersionWasBeingInstalled => "new-version-was-being-installed",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -258,6 +266,7 @@ public static class ScheduledPublishOutcome
         "course-was-busy" => Kind.CourseWasBusy,
         "could-not-run-as-set-now" => Kind.CouldNotRunAsSetNow,
         "earlier-deploy-still-working" => Kind.EarlierDeployStillWorking,
+        "new-version-was-being-installed" => Kind.NewVersionWasBeingInstalled,
         _ => null,
     };
 
@@ -704,6 +713,8 @@ public static class ScheduledPublishOutcome
             $"turned off: it could not deploy the way the course is set now — {result.Destination}",
         Kind.EarlierDeployStillWorking =>
             "turned off: this section's earlier deploy was still working after thirty minutes, so it stood down",
+        Kind.NewVersionWasBeingInstalled =>
+            "did not run: a new version of Plantoir was being installed at that time, so the site was left as it was",
         _ => throw new ArgumentOutOfRangeException(nameof(result)),
     };
 
@@ -773,6 +784,11 @@ public static class ScheduledPublishOutcome
                 "deploy leaves it rather than deploy it twice at once. Deploy it yourself when that has finished, " +
                 "or schedule another from the section’s menu.",
 
+            Kind.NewVersionWasBeingInstalled =>
+                $"{courseCode} Section {sectionNumber} was set to deploy on its own, but a new version of Plantoir was " +
+                "being installed at that time, so Plantoir left the site as it was. Deploy it yourself when you’re " +
+                "ready, or schedule another from the section’s menu.",
+
             _ => throw new ArgumentOutOfRangeException(nameof(result)),
         };
 
@@ -815,6 +831,7 @@ public static class ScheduledPublishOutcome
         Kind.CourseWasBusy => "courseWasBusy",
         Kind.CouldNotRunAsSetNow => "couldNotRunAsSetNow",
         Kind.EarlierDeployStillWorking => "earlierDeployStillWorking",
+        Kind.NewVersionWasBeingInstalled => "newVersionWasBeingInstalled",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -835,7 +852,8 @@ public static class ScheduledPublishOutcome
             ActivityTrail.Event.ScheduledPublishFinished,
         // A run that stood down leaves the same event a removal does: the
         // teacher's alarm is gone, and the reason is what differs (#239).
-        Kind.TooLateToRun or Kind.CourseWasBusy or Kind.CouldNotRunAsSetNow or Kind.EarlierDeployStillWorking =>
+        Kind.TooLateToRun or Kind.CourseWasBusy or Kind.CouldNotRunAsSetNow or Kind.EarlierDeployStillWorking or
+            Kind.NewVersionWasBeingInstalled =>
             ActivityTrail.Event.ScheduledDeployTurnedOff,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };

@@ -175,7 +175,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
 
     private string SetForLaterWords => ScheduledDeploy is { } when
         ? $"Deploying automatically at {when:h:mm tt} on {when:dddd d MMMM}. " +
-          "Right-click to cancel. This computer must be on and awake."
+          "Right-click to cancel. " + Plantoir.Core.Assist.ScheduledDeploy.WhatTheClockSaysItNeeds
         : "";
 
     private SectionRowFacts _happening = SectionRowFacts.Nothing;
@@ -1688,6 +1688,16 @@ public sealed partial class SidebarPane : UserControl
             ClockIdentifier = "12HourClock",
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
+        // WinUI's template stops the box inside a TimePicker (FlyoutButton) at
+        // 456 wide, short of the day above it; the two line up (ruling 257.2).
+        // Apple's HIG, Layout: "People assume that aligned items are related to
+        // each other". Set on the box itself: the template reads its 456 as a
+        // StaticResource, which a resource set on this picker does not change.
+        time.Loaded += (_, _) =>
+        {
+            time.ApplyTemplate();
+            if (RefusedEntry.Part<Button>(time, "FlyoutButton") is { } box) box.MaxWidth = double.PositiveInfinity;
+        };
         var warning = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
@@ -1702,6 +1712,7 @@ public sealed partial class SidebarPane : UserControl
         var factsScroller = new ScrollViewer { Content = facts, IsTabStop = true };
         AutomationProperties.SetAutomationId(factsScroller, "scheduleDeployFacts");
 
+        AutomationProperties.SetAutomationId(day, "scheduleDeployDay");
         AutomationProperties.SetAutomationId(time, "scheduleDeployTime");
         AutomationProperties.SetAutomationId(warning, "scheduleDeployWarning");
         var body = new StackPanel { Spacing = 12 };

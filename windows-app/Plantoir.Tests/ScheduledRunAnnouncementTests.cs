@@ -101,8 +101,7 @@ public class ScheduledRunAnnouncementTests : IDisposable
     public void TheContractsAnnouncingCases()
     {
         var notification = ContractLoader.LoadJson("shared-rules.json")["scheduledPublishStopped"]!["notification"]!;
-        var kindKeys = ((JsonObject)ContractLoader.LoadJson("shared-rules.json")["scheduledPublishStopped"]!["kinds"]!)
-            .Select(pair => pair.Key).ToList();
+        var kindKeys = ScheduledPublishOutcomeTests.BothPlaces("kinds").Keys.ToList();
         var kinds = Enum.GetValues<ScheduledPublishOutcome.Kind>()
             .ToDictionary(ScheduledPublishOutcome.ContractKey);
         Assert.Equal(kindKeys.OrderBy(k => k), kinds.Keys.OrderBy(k => k));   // every kind the contract names, and no other
@@ -213,6 +212,35 @@ public class ScheduledRunAnnouncementTests : IDisposable
         Assert.Equal(ScheduledRun.Ending.StoodDown, ending);
         Assert.False(File.Exists(TaskScheduling.JobPath(name)));
         Assert.Equal(Expected(folder, ScheduledPublishOutcome.Kind.TooLateToRun), Assert.Single(toasts.Posts).Sentence);
+    }
+
+    /// <summary>One too late whose time came during an install (#781): the notification says that, not that the PC was asleep.</summary>
+    [Fact]
+    public void ADeployTooLateAfterAnInstallIsAnnouncedAsThat()
+    {
+        string folder = Folder();
+        string name = _scheduler.AddNew(folder, "ICS3U", 1, DateTimeOffset.Now.AddDays(-8), "Netlify");
+        var toasts = new FakeToasts();
+
+        ScheduledRunAnnouncement.RunAndAnnounce(TaskScheduling.JobPath(name), toasts,
+            new ScheduledRun.World { Installing = () => null, WasBeingInstalledAt = _ => true, OutcomeDirectory = Outcomes });
+
+        Assert.Equal(Expected(folder, ScheduledPublishOutcome.Kind.NewVersionWasBeingInstalled), Assert.Single(toasts.Posts).Sentence);
+    }
+
+    /// <summary>A deploy left for later by an install (#781) is not news yet.</summary>
+    [Fact]
+    public void ADeployLeftForLaterByAnInstallIsNotAnnounced()
+    {
+        string folder = Folder();
+        string name = _scheduler.AddNew(folder, "ICS3U", 1, DateTimeOffset.Now, "Netlify");
+        var toasts = new FakeToasts();
+
+        var ending = ScheduledRunAnnouncement.RunAndAnnounce(TaskScheduling.JobPath(name), toasts,
+            new ScheduledRun.World { Installing = () => 777, OutcomeDirectory = Outcomes });
+
+        Assert.Equal(ScheduledRun.Ending.LeftForLater, ending);
+        Assert.Empty(toasts.Posts);
     }
 
     [Fact]

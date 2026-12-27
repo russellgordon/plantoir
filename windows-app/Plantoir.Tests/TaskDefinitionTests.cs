@@ -110,6 +110,11 @@ public class TaskDefinitionTests : IDisposable
             var (_, back) = Schtasks("/Query", "/TN", name, "/XML");
             HasTheFourSettings(back);
             EndsLongAfterTheLongestLateness(back);
+            // #1179: and is tried again from its moment on, with no end but the trigger's.
+            var again = System.Text.RegularExpressions.Regex.Match(back, @"<Repetition>(.*?)</Repetition>", System.Text.RegularExpressions.RegexOptions.Singleline);
+            Assert.True(again.Success, "Windows kept no repetition: " + back);
+            Assert.Contains($"<Interval>{TaskScheduling.TryAgainEvery}</Interval>", again.Value);
+            Assert.DoesNotContain("<Duration>", again.Value);
             string token = ScheduledRun.ReadJob(TaskScheduling.JobPath(name))!.Token;
             Assert.Contains($"{TaskScheduling.TokenArgument} {token}", back);
         }

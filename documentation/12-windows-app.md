@@ -1670,7 +1670,9 @@ four settings the command-line switches cannot set: it may start on battery
 (`DisallowStartIfOnBatteries` false), is not stopped by going onto battery
 (`StopIfGoingOnBatteries` false), starts as soon as possible after a missed
 start (`StartWhenAvailable` true, which holds after a switched-off PC only
-because the trigger has an `EndBoundary`, a year on: #1179), and — since #470 — QUEUES a start that
+because the trigger has an `EndBoundary`, a year on: #1179; its start is also
+tried again every five minutes, so a deploy missed with nobody signed in goes
+out after the next sign-in, once: 07 → "Nobody signed in at the moment"), and — since #470 — QUEUES a start that
 comes while the earlier run still works (`MultipleInstancesPolicy` `Queue`;
 it was `IgnoreNew`, which refused that start and lost the deploy). The
 measurements and what was rejected are in 07 → "Set again while the run
@@ -7949,7 +7951,9 @@ writes the contract's `trailSays` line — told, turned off
 (`AppNotificationManager.Default.Setting` disabled for the app, the user or by
 policy), or could not be sent (a post that throws or returns id 0). Which
 endings announce: `Deployed` (the wrapper's record: succeeded, did not finish,
-needed an answer) and `StoodDown`. `NoLongerStands` announces nothing — the
+needed an answer) and `StoodDown`. `LeftForLater` (an install was under
+way, #781) announces nothing, since that deploy has still to go out.
+`NoLongerStands` announces nothing — the
 teacher cancelled or set it again, this run wrote no record, and the record
 lying there is an older run's news — and nor does a record older than the run
 (less two seconds), so a wrapper that wrote nothing never replays last week's
@@ -16409,17 +16413,22 @@ markers since #781, so a redirected copy finds its own.
 it, during the three to five minutes `[Files]` takes, is not seen by the
 installer. A scheduled deploy firing then is the likely one. At `ssInstall`,
 after its last look, the installer writes `installing.<its pid>` in the state
-folder, and removes it at `ssPostInstall` and in `DeinitializeSetup` (so a
+folder, and removes it just before it reopens Plantoir (`BeforeInstall` on that
+`[Run]` entry, which Inno runs ahead of `ssPostInstall`, so the reopened copy
+never meets it, #781), at `ssPostInstall` and in `DeinitializeSetup` (so a
 failed or cancelled install cannot leave it). **A scheduled run that finds a
 live one stands down AT ONCE** — `Program.Main` asks before it loads anything
 a run does not need (no notification is posted, since that loads more of the
-files being replaced), and `ScheduledRun.Execute` checks it first: the run is
-recorded and turned off the way every stood-down run is
-(`CouldNotRunAsSetNow`, the contract's own `wrapperCouldNotBeWritten`
-sentence, so the section's band says it did not run and to deploy it or
-schedule another), and the trail says "did not run: a new version of
+files being replaced), and `ScheduledRun.Execute` checks it first. The trail
+says "did not run: a new version of
 Plantoir was being installed (process P), so it stood down at once and left
-the site as it was". It does NOT wait. The first build of this piece waited,
+the site as it was". **The deploy is not lost** (#781 item 3, ruling 220.10):
+until then such a run was turned off like any other; now its task and job stay
+(`Ending.LeftForLater`), nothing is recorded for the section or announced, and
+it goes out by #1179's own door: `TaskScheduling.StartWhatWasMissed` when
+Plantoir next opens, or the task's next five-minute try after the install. No
+second mechanism was built. The start that follows applies the course's
+lateness window as for any missed deploy. It does NOT wait. The first build of this piece waited,
 and the third review found the fault in that: while the run lives it holds
 `Plantoir.exe`'s own image, so when `[Files]` reached that file the copy
 failed "in use", the silent install aborted, and the rollback after
@@ -16448,8 +16457,16 @@ morning the teacher updates. So the 1.9.3 release notes keep ONE "before you
 update" line: let a scheduled deploy that is about to run finish first.
 
 **It helps only if the `Plantoir.exe` that starts is whole:** one started
-while `[Files]` is replacing it may fail to start at all, and the task records
-nothing, which nothing here prevents; and a launcher typed by hand at that
+while `[Files]` is replacing it may fail to start at all. Its task stands, so
+that deploy goes out later in the same way (#781). For one that is by then too
+late, the installer writes `last-copy-began.txt` and `last-copy-ended.txt` in
+the state folder (the files' own times are the record; the end is written for a
+failed install too), and the run, finding its set time between them
+(`AppUpdates.WasBeingInstalledAt`), records `NewVersionWasBeingInstalled` in
+place of `TooLateToRun`: the section, the notification and the trail then say
+that a new version was being installed at that time, not that the PC was asleep
+(`shared-rules.json` → `scheduledPublishStopped.onlyOnWindows`, a kind the mac
+does not have). And a launcher typed by hand at that
 moment still runs a half-copied runtime. Pausing Plantoir's scheduled tasks
 for the install was rejected (plan, 2026-11-11): a task the installer
 disabled stays disabled if setup dies part way, which is worse than one
@@ -16559,7 +16576,7 @@ compared byte for byte at the end of each round:
 | W, hand-run wizard, a preview serving | **FAIL** on that candidate: the false box above, 0.2 s after the ending. Closed by the 5 s grace; the harness's `hand-preview` case reproduces it (its must-fail) and passes with the fix. Not re-measured on a real installer |
 | D, Install and Reopen with a preview open | **0**, 135.7 s; 1.9.0 quit in 1.8 s and ended its own preview, so no serving node outlived it; 1.9.3 reopened on the folder |
 | E1, a 1.9.0 scheduled run firing as the copy starts | **5**, 9.9 s, a broken install (runtime folders empty): KNOWN, 1.9.0 → 1.9.3 is not protected (above); the release notes' line stays |
-| E2, a 1.9.3 scheduled run firing during the copy | **0**, 151.1 s; it stood down at once; setup met `WinRT.Runtime.dll` in use once (1 s retry). The stood-down run is lost: job and task gone, the section reads "could not run as set" |
+| E2, a 1.9.3 scheduled run firing during the copy | **0**, 151.1 s; it stood down at once; setup met `WinRT.Runtime.dll` in use once (1 s retry). The stood-down run is lost: job and task gone, the section reads "could not run as set" (1.9.3's code; its deploy is kept since #781) |
 | X, a Cloudflare (wrangler) deploy mid-install | **0**, 164 s; wrangler's node waited for; the deploy completed and the live site served it |
 | #764 items 5 to 7 | pass: the refresh removes the old bytecode before any preview; preview then deploy from 1.9.3; a task registered under 1.9.0 deployed after the upgrade |
 
