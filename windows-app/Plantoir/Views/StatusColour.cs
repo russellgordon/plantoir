@@ -202,22 +202,21 @@ public static class StatusColour
     };
 
     /// <summary>
-    /// <see cref="RefusedEntry.Mark"/> as one shape, because an InfoBar takes a
+    /// <see cref="RefusedEntry.Mark"/> as one picture, because an InfoBar takes a
     /// sign of one colour: the exclamation mark is cut out of the circle, and
     /// the bar shows through it. Its proportions are measured from a picture of
-    /// that mark. The circle fills the box, because InfoBar sizes a sign by its shape.
+    /// that mark. Only the picture's shape is used; the colour is the brush's.
     /// </summary>
-    private static IconSource RedCircle()
+    /// <remarks>
+    /// Not a <c>PathIconSource</c>, whose shape can belong to one icon only: an
+    /// InfoBar makes an icon as its sign is set and another as it is first drawn,
+    /// and the second one throws, so no section could be opened
+    /// (microsoft-ui-xaml #827).
+    /// </remarks>
+    private static IconSource RedCircle() => new BitmapIconSource
     {
-        const double middle = BarSignSize / 2;
-        var circleWithoutItsMark = new GeometryGroup { FillRule = FillRule.EvenOdd };
-        circleWithoutItsMark.Children.Add(new EllipseGeometry { Center = new Windows.Foundation.Point(middle, middle), RadiusX = middle, RadiusY = middle });
-        circleWithoutItsMark.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(middle - 0.6, 4.8, 1.2, 3.85) });
-        circleWithoutItsMark.Children.Add(new EllipseGeometry { Center = new Windows.Foundation.Point(middle, 10.95), RadiusX = 0.82, RadiusY = 0.82 });
-        return new PathIconSource
-        {
-            Data = circleWithoutItsMark,
-            Foreground = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconBackground"],
-        };
-    }
+        UriSource = new Uri("ms-appx:///Assets/BarRedCircle.png"),
+        ShowAsMonochrome = true,
+        Foreground = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconBackground"],
+    };
 }

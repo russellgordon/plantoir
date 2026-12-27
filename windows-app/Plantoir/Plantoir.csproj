@@ -41,6 +41,7 @@
          the About panel's image. -->
     <Content Include="Assets\Plantoir.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\PlantoirIcon.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\BarRedCircle.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
