@@ -17278,9 +17278,12 @@ anchor). One window for the app, brought forward when asked again.
   it: the pages name their two style sheets and two classic scripts by plain
   names beside them, and the search index is a script, not a fetched file. A
   `file:` address is handed on without a `?`, so after a search it is the
-  contents page. A search, or asking again, tries once more. The trail's line
-  and the new teacher's tip are written when it is known what happened, never
-  where Help is asked for.
+  contents page. A search, or asking again, tries once more. "Cannot be shown"
+  is a view that could not be made, and also a page that did not load: the
+  outcome is the view's `NavigationCompleted` for the load the app began (by
+  its id; a load dropped for a newer one is no outcome). The trail's line and
+  the new teacher's tip are written there, never where Help is asked for:
+  `Navigate` only begins a load, and does not throw for a page that is missing.
 
 Rejected: mapping the folder to a host (`SetVirtualHostNameToFolderMapping`),
 which serves without the app's own check of each file; a Contents button, since
@@ -17288,7 +17291,8 @@ every page's first line links to the contents.
 Tests: `HelpBookTests`, `HelpWindowWiringTests`, `HelpInTheGuardedViewTests`
 (the real web view, through `Plantoir.GuardProbe`), `PlantoirHelpUiTests`,
 `HelpCannotBeShownTests`, `HelpCannotBeShownUiTests` (WebView2 sent to an empty
-folder by its own variable, so it really cannot be made).
+folder by its own variable, so it really cannot be made) and
+`HelpPageMissingUiTests`, beside it (the installed page moved away).
 
 ### 886e: the dialogs' Help buttons, and F1 in a dialog (D9c)
 
