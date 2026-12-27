@@ -4,10 +4,10 @@
  "look": "Type \"Helvetica Neue\", Helvetica, Arial, sans-serif for titles (bold) and text; monospace for code only; no display face, no web font. LIGHT: --paper #FCFDFB, --paper-deep #F1F5EF, --card #FFFFFF, --rule #D9E2D6, --ink #1E2721, --ink-soft #566259, --green #1F7A3A, --green-deep #0F4A27; neutral light shadows. DARK: the site's dark values today except the two greens, which are Fern: --green-deep #7FB069, --green #9CC788. Pictures follow the reader's appearance; annotations red #d0312d in both.",
  "voice": "Documentation, not marketing: one task a page, steps in order, what you see after each, what to do when it goes wrong. Written by Fable from an Opus fact sheet; reviewed adversarially for accuracy, clarity, simple language and tone.",
  "anchorRule": "One anchor a page, written <a name=\"<anchor>\"></a> before the title; the file is <anchor>.html; a Help button opens a PAGE, never a place inside one (measured 2026-11-13: every anchor on a page resolves to its first).",
- "pageCount": 105,
- "sceneCount": 200,
- "pictureFilesMac": 388,
- "readingTimeTotalMinutes": 272,
+ "pageCount": 106,
+ "sceneCount": 201,
+ "pictureFilesMac": 390,
+ "readingTimeTotalMinutes": 277,
  "landingPage": {
   "indexed": false,
   "why": "The contents page (index.html) is built from this file and is not indexed (robots: anchors). The director decides which other pages are purely informational and sets their `indexed` to false."
@@ -2654,6 +2654,46 @@
      "sceneIds": [
       "figures-1",
       "figures-2"
+     ],
+     "indexed": true
+    },
+    {
+     "anchor": "statistical-plots",
+     "title": "Statistical plots",
+     "question": "How do I put a histogram, a box plot or another statistical plot on a page?",
+     "about": "The plot block (#1093): ten kinds of plot from typed data or a CSV file.",
+     "steps": [
+      "Type a plot block with its type and settings",
+      "Type the data under three dashes, or name a CSV file and its column",
+      "Preview; a plot with a mistake is not drawn, and is named on the Problems tab"
+     ],
+     "pictures": [
+      {
+       "shows": "A plot block beside the histogram it draws",
+       "labels": [
+        "What you type",
+        "What students see"
+       ],
+       "scene": "statistical-plots-1"
+      }
+     ],
+     "scenes": 1,
+     "readMinutes": 5,
+     "notes": "Opened by the tip Show a statistical plot (#1194), for a data management course.",
+     "id": "statistical-plots",
+     "section": "What a page can show",
+     "status": "new",
+     "factSheets": [],
+     "batch": "W3",
+     "waitsOn": [],
+     "revisitAfter": [],
+     "opensFrom": [
+      "tip: Show a statistical plot"
+     ],
+     "assistant": false,
+     "needsPictures": true,
+     "sceneIds": [
+      "statistical-plots-1"
      ],
      "indexed": true
     },

@@ -98,7 +98,7 @@ For a pie chart:
 - Keep the title short. A long title is fitted in, not cut off, but a short one leaves the pie larger.
 - Do not choose colours. The website colours the slices from the section's colour scheme.
 
-A graph of a function, a geometry figure or a circuit is not this kind of diagram. See [Diagrams and graphs](page:figures).
+A graph of a function, a geometry figure or a circuit is not this kind of diagram. See [Diagrams and graphs](page:figures). For a histogram, a box plot or another plot of data, see [Statistical plots](page:statistical-plots).
 
 ## What students see
 

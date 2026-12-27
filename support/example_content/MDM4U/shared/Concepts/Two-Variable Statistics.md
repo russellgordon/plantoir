@@ -38,6 +38,30 @@ it is not harmless — a perfect parabola can produce a correlation
 coefficient near zero while your eye can see the relationship from
 across the room. Look at the plot first. Always.
 
+Here are eight students, the hours each spent studying for a test, and
+the mark each one earned:
+
+```plot
+type: scatter
+title: Hours of study and test marks
+xLabel: Hours of study
+yLabel: Mark
+line: best fit
+---
+1, 52
+2, 58
+3, 57
+4, 65
+5, 68
+6, 72
+7, 70
+8, 79
+```
+
+Take the questions in order. The points rise to the right, so the
+direction is positive. They follow a line, not a curve. They stay close
+to that line, so the pattern is strong.
+
 ## The correlation coefficient
 
 The **correlation coefficient** $r$ measures how well the data fits a
@@ -79,11 +103,31 @@ A **residual** is what the model missed for one data point:
 
 $$\text{residual} = y - \hat{y}$$
 
-Positive means the point sits above the line, negative below. For a
-set of study-hours-and-marks data with $\hat{y} = 3.54x + 49.2$, a
+Positive means the point sits above the line, negative below. For the
+eight students above, technology reports $\hat{y} = 3.54x + 49.2$, so a
 student who studied 7 hours and scored 70 has
 $\hat{y} = 73.98$ and a residual of about $-3.98$ — four marks below
-what the model expected. Scan the residuals and two things show up
+what the model expected. A **residual plot** shows that gap for every
+student at once, with the line itself laid flat at zero:
+
+```plot
+type: residuals
+title: What the line missed
+xLabel: Hours of study
+yLabel: Residual (marks)
+---
+1, 52
+2, 58
+3, 57
+4, 65
+5, 68
+6, 72
+7, 70
+8, 79
+```
+
+The point at 7 hours is the lowest one, about four marks below zero, and
+the points show no curve. Scan any residual plot and two things show up
 immediately: individual points that do not belong to the pattern, and
 a curved pattern in the residuals themselves, which means a line was
 the wrong model from the start.

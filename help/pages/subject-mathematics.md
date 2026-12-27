@@ -26,6 +26,8 @@ keywords:
 - equations
 - GeoGebra
 - graphs
+- statistics
+- statistical plots
 description: What Plantoir's ready-made Mathematics courses show on their pages, where to see each thing, and the Help page that says how to do it.
 ---
 This page lists what a Mathematics website made with Plantoir can show. Each item names a page of a ready-made Mathematics course where you can see it, and the Help page that says how it is done.
@@ -63,6 +65,8 @@ alt: The GeoGebra sketch on the page The Slope-Angle Conjecture, open on the cla
 
 {{picture:subject-mathematics-2}}
 alt: The graph of two parabolas on the page Transformations of Parabolas, on the class website.
+
+- **Statistical plots.** MDM4U's page Two-Variable Statistics, in Concepts, shows a scatter plot with its line of best fit, and a residual plot of the same points. See [Statistical plots](page:statistical-plots).
 
 - **A handout that prints, with its answers on a page of their own.** MPM2D's page Similar Triangles Practice, in Exercises, has seven questions, each with its answer folded under it. See [A handout that prints](page:printing).
 
