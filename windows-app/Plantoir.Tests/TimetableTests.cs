@@ -1028,6 +1028,29 @@ public class ReDateTests : IDisposable
     }
 
     /// <summary>
+    /// #1031: Windows' own refusal, and a rollover stopped by it whose older
+    /// website record could not go back, keep both copies apart too.
+    /// </summary>
+    [Fact]
+    public void ARolloverStoppedByItsDatesKeepsTheTeachersWordApart()
+    {
+        var denied = new IOException("Access to the path is denied.", unchecked((int)0x80070005));
+        var unread = new ClassDatesNotReadException(denied, ClassNoun.Meeting);
+        string forTheTeacher = OnWindows("classDatesNotReadWindowsSaidForAMeeting").Replace("{reason}", HeldFiles.SystemWords(denied));
+        string forTheModel = OnWindows("classDatesNotReadWindowsSaid").Replace("{reason}", HeldFiles.SystemWords(denied));
+        AssistWorkspace workspace = Open();
+
+        var stopped = workspace.RefusalForARolloverThatStopped(unread, PartWayWhat.TheSectionsClassDates, "ICS3U", 1, null, []);
+        Assert.Equal("Nothing was changed: " + forTheTeacher, stopped.ForTheTeacher);
+        Assert.Equal("Nothing was changed: " + forTheModel, stopped.Message);
+
+        var stillMoved = new AssistWorkspace.RolloverStoppedAfterARecordMovedException(unread.Message, unread);
+        var moved = workspace.RefusalForARolloverThatStopped(stillMoved, PartWayWhat.TheSectionsClassDates, "ICS3U", 1, null, []);
+        Assert.Equal(RolloverStillMovedWording.DidNotHappen("ICS3U", 1, forTheTeacher), moved.ForTheTeacher);
+        Assert.Equal(RolloverStillMovedWording.DidNotHappen("ICS3U", 1, forTheModel), moved.Message);
+    }
+
+    /// <summary>
     /// A timetable Windows refuses to read (not held by another program)
     /// says Windows' own words after the curly apostrophe (W7b2-9 review 1,
     /// LOW 3; the house typography, W7b2-6 review 1 L1).

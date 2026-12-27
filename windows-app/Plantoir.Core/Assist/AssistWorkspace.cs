@@ -786,7 +786,8 @@ public sealed partial class AssistWorkspace
             throw new AssistRefusal(AssistWording.OpenEndedPublishRefused(DateText.Iso(openFrom)));
         if (onOrAfter is { } from && before is { } until && until <= from)
             throw new AssistRefusal(
-                $"No class can be on or after {DateText.Iso(from)} and also before {DateText.Iso(until)}.");
+                AssistWording.NoClassBetweenTheseDays(DateText.Iso(from), DateText.Iso(until), ClassNoun.Class),
+                AssistWording.NoClassBetweenTheseDays(DateText.Iso(from), DateText.Iso(until), course.Configuration.ClassNoun));
 
         bool isDraft = draft;
         bool isPublish = !draft;
@@ -3702,7 +3703,9 @@ public sealed partial class AssistWorkspace
     {
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn, courseCode, section);
         if (said is RolloverStoppedAfterARecordMovedException moved)
-            return new AssistRefusal(RolloverStillMovedWording.DidNotHappen(courseCode, section, moved.Message));
+            return new AssistRefusal(RolloverStillMovedWording.DidNotHappen(courseCode, section, moved.Message),
+                moved.InnerException is ClassDatesNotReadException unread
+                    ? RolloverStillMovedWording.DidNotHappen(courseCode, section, unread.ForTheTeacher) : null);
         RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages, _folder);
         // Before the record of published pages: a full disk is said wherever it filled (rulings 222.1 and 222.15).
         if (SaveThatStopped.WhatToDoAndAskAgain(said, _folder) is { } whatToDo)
@@ -4314,7 +4317,7 @@ public sealed partial class AssistWorkspace
                         // file the teacher never sees is said as the section's
                         // class dates, never as .NET's sentence with its hidden
                         // path (#899 W7b1 review 3, LOW 1).
-                        throw new IOException(TimetableMemory.WhyTheClassDatesCouldNotBeRead(error), error);
+                        throw new ClassDatesNotReadException(error, course.Configuration.ClassNoun);
                     }
                 }
                 step.KeepsTheFrontPageTrue(section, SectionIndex.PathFor(course, section));

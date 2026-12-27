@@ -251,7 +251,7 @@ public sealed partial class AssistWorkspace
     /// </summary>
     internal AssistRefusal RefusalForAStepThatStopped(Exception error, string what, int section)
     {
-        if (error is not UndoStepLeftPartWayException) return new AssistRefusal(NothingWasChanged(error));
+        if (error is not UndoStepLeftPartWayException) return RefusalWithNothingChanged(error);
         NoteAChangeWithNoUndoEntry();
         return new AssistRefusal(StoppedPartWay(what, error, section));
     }
@@ -259,7 +259,7 @@ public sealed partial class AssistWorkspace
     /// <summary>The same for words that name classes: the model's the class form, the teacher's in the course's own noun (#1031).</summary>
     internal AssistRefusal RefusalForAStepThatStopped(Exception error, PartWayWhat what, ClassNoun noun, int section)
     {
-        if (error is not UndoStepLeftPartWayException) return new AssistRefusal(NothingWasChanged(error));
+        if (error is not UndoStepLeftPartWayException) return RefusalWithNothingChanged(error);
         NoteAChangeWithNoUndoEntry();
         return PartWayRefusal(what, error, noun, section);
     }
@@ -290,7 +290,14 @@ public sealed partial class AssistWorkspace
     internal AssistRefusal RefusalForAChangeThatStopped(Exception error, SaveThatStopped.Change change, Course course) =>
         RefusalForASaveThatStopped(error, change, course)
         ?? RefusalForAChangeLeftPartWay(error, change, course.Configuration.ClassNoun)
-        ?? new AssistRefusal(NothingWasChanged(error));
+        ?? RefusalWithNothingChanged(error);
+
+    /// <summary>
+    /// "Nothing was changed" and why: the same words to the teacher and the
+    /// model, except where the reason names class dates (#1031).
+    /// </summary>
+    private static AssistRefusal RefusalWithNothingChanged(Exception error) =>
+        new(NothingWasChanged(error), error is ClassDatesNotReadException unread ? NothingWasChanged(unread.ForTheTeacher) : null);
 
     /// <summary>The refusal naming the page in the way, or null when what stopped it is anything else.</summary>
     private AssistRefusal? RefusalForASaveThatStopped(Exception error, SaveThatStopped.Change change, Course course)
