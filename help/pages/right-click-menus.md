@@ -152,19 +152,19 @@ A group you made has a menu too, for renaming and removing it. A group for a sch
 
 The item that restores cannot be used while a folder of its course is being renamed or a copy of that course is being saved. An archived row's also waits while that course is being previewed, deployed or restored, and while an Undo or a Redo is running. A section you removed has none while its course is not in {{control:sidebarCoursesAndClubsGroup}}.
 
-For a group under {{control:sidebarArchived}}, {{control:sidebarArchivedRestoreMenuItem}} waits while any one of its courses could not be restored.
+{{assistant}}
+An archived row's item waits as well while Claude Code, Codex or GitHub Copilot, opened through Plantoir, is revising that course.
+{{/assistant}}
+
+For a group under {{control:sidebarArchived}}, {{control:sidebarArchivedRestoreMenuItem}} waits until every course in it can be restored.
 
 {{mac}}
-While it waits, a right-click on the group opens no menu.
+While it waits, the item is not in the group's menu.
 {{/mac}}
 
 {{windows}}
 While it waits, the item stays in the group's menu, greyed.
 {{/windows}}
-
-{{assistant}}
-An archived row's item waits as well while Claude Code, Codex or GitHub Copilot, opened through Plantoir, is revising that course.
-{{/assistant}}
 
 {{mac}}
 The menu of a backup, and of an archived course or section, also holds {{control:showInFinder}}. It shows the backup or the archive in the Finder.

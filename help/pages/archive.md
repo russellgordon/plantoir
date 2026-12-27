@@ -6,6 +6,7 @@ covers:
 - mac-app/QuartzTeachers/Models/CourseArchiver.swift
 - mac-app/QuartzTeachers/Models/ArchivedShelf.swift
 - mac-app/QuartzTeachers/Models/ArchivedGroupActions.swift
+- mac-app/QuartzTeachers/Models/ArchivedCourseSections.swift
 - mac-app/QuartzTeachers/Models/SubjectMenuRules.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
@@ -93,8 +94,8 @@ To go back to that version straight away, choose {{menu:editUndo}}. Later, for a
 
 ## If it does not work
 
-- **{{menu:restoreFromArchive}} is greyed.** Select the row of a course, section or group you removed first. Or wait until a rename, a preview, a deploy, a copy or a restore of that course has finished. It waits for a running Undo or Redo too.
-- **Restore is greyed for a group.** Plantoir is still working on one of its courses. Wait until that has finished. Restore is greyed too if a newer version of Plantoir last arranged the groups in {{control:referenceCourses}}.
+- **{{menu:restoreFromArchive}} is greyed.** First select the row of a course, section or group you removed. If it is still greyed, wait until a rename, a preview, a deploy, a copy or a restore of that course has finished. It waits for a running Undo or Redo too.
+- **Restore is greyed for a group.** Plantoir is still working on one of its courses. Wait until that has finished.
 - **A section inside an archived course cannot be restored.** It comes back only with its course. Select the course's row and restore the course.
 - **A course you teach has the same code as the archived one.** Restore still works for a course you teach. The archived copy comes back, and the course that was in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}. Nothing is written over.
 - **The archived section's number is in use in its course.** Restore still works. The archived section comes back, and the section that was there moves to {{control:sidebarArchived}}. The two have changed places.
