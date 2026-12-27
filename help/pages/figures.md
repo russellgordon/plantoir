@@ -103,3 +103,5 @@ The section's {{control:problemsTab}} tab names the page and gives the reason in
 Obsidian by itself shows both blocks as text. Two add-ons draw them there: see [See diagrams and graphs in Obsidian too](page:obsidian-addons).
 
 Flow charts and other diagrams written as Mermaid are a different kind of block. See [Diagrams drawn from text](page:diagrams-from-text).
+
+A histogram, a box plot or another plot of data is a different kind of block too. See [Statistical plots](page:statistical-plots), which also gives the sentence students see when a plot cannot be drawn.

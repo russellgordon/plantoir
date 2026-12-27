@@ -200,10 +200,11 @@ columns of short words. If anything would still be cut off, the page refuses
 to print and says so plainly rather than printing a handout with something
 missing - the teacher can then try the other orientation.
 
-Graphs (` ```functionplot `) and TikZ diagrams (` ```tikz `) print too, in
-black on white, whole, and each graph at the bounds the page gives it,
-whatever a student zoomed to on screen; how to write them is in the
-`plantoir-math-graphs` skill.
+Graphs (` ```functionplot `), TikZ diagrams (` ```tikz `) and statistical
+plots (` ```plot `) print too, in black on white, whole, and each graph at
+the bounds the page gives it, whatever a student zoomed to on screen. A
+plot's numbers, under its Data line on screen, do not print. How to write all
+three is in the `plantoir-math-graphs` skill.
 
 Runnable code blocks (` ```python run ` on a page with `codeRunner: true`)
 print as code and nothing else - no buttons, input box or output: the

@@ -25,7 +25,7 @@ here:
 | The request mentions | Read |
 |---|---|
 | a worksheet, handout, practice set, answer key, "students will print", or handing out an existing PDF | `plantoir-printing` |
-| a graph of a function, a geometry figure, similar triangles, a number line, a probability tree, a circuit, anything "plotted" or "drawn", a GeoGebra sketch or a slider | `plantoir-math-graphs` |
+| a graph of a function, a geometry figure, similar triangles, a number line, a probability tree, a circuit, anything "plotted" or "drawn", a statistical plot of data (a histogram, box plot, scatter plot, bar chart), a GeoGebra sketch or a slider | `plantoir-math-graphs` |
 | a quiz, a 5-question check, practice questions students check themselves, an exit ticket, multiple choice, fill in the blank | `plantoir-quizzes` |
 | "make this example runnable", a Python or Swift program students run in the browser, "try it yourself" | `plantoir-runnable-code` |
 
@@ -212,8 +212,10 @@ pie title How a class period is spent
     "Check-in" : 5
 ```
 
-A graph of a function, a geometry figure, a number line or a circuit is NOT
-a Mermaid diagram: read `plantoir-math-graphs`.
+A graph of a function, a statistical plot, a geometry figure, a number line
+or a circuit is NOT a Mermaid diagram: read `plantoir-math-graphs`. A
+histogram, box plot, scatter plot or bar chart of data is a ` ```plot `
+block, section 11 there.
 
 ## 7. Tables
 

@@ -1,13 +1,13 @@
 ---
 name: plantoir-math-graphs
-description: Use when a Plantoir course page needs a graph of a function, a parabola or line, a linear system, a geometry or similar-triangles diagram, a number line, a probability tree, a circuit, or any drawn figure - anything that would be "graph", "plot", "sketch", "diagram", "TikZ", "triangle", "tree diagram" or "circuit" - and a GeoGebra sketch students drag, a slider, or a .ggb file. Says when to use an interactive functionplot graph, a static TikZ diagram and a GeoGebra sketch, gives complete patterns to paste (parabola with its parent, two lines meeting, labelled similar triangles, a number line, the finite-difference scaffold), how far a graph is drawn and when it has arrowheads (an abstract relation or one in context), the limits, what to avoid, and how a figure that cannot be drawn shows up.
+description: Use when a Plantoir course page needs a graph of a function, a parabola or line, a linear system, a geometry or similar-triangles diagram, a number line, a probability tree, a circuit, or any drawn figure - anything that would be "graph", "plot", "sketch", "diagram", "TikZ", "triangle", "tree diagram" or "circuit" - a GeoGebra sketch students drag, a slider, or a .ggb file - and a statistical plot of data: a histogram, box plot, scatter plot, line of best fit, dot plot, stem-and-leaf plot, normal curve or bar chart. Says when to use a functionplot graph, a TikZ diagram, a GeoGebra sketch and a plot block, gives complete patterns to paste (parabola with its parent, two lines meeting, labelled similar triangles, a number line, the finite-difference scaffold), how far a graph is drawn and when it has arrowheads (an abstract relation or one in context), the limits, what to avoid, and how a figure that cannot be drawn shows up.
 ---
 
 # Graphs and diagrams on a Plantoir page
 
 This working folder holds courses for Plantoir, which turns each course
 (`courses/<CODE>/`, an Obsidian vault of Markdown pages) into a class
-website. A page can carry three kinds of figure, each written as a
+website. A page can carry four kinds of figure, each written as a
 fenced block of plain text in the page itself - never a picture file, an
 embed, Desmos, a geogebra.org link or iframe, or an image from another
 website:
@@ -23,6 +23,10 @@ website:
   points that move: from a `.ggb` file, from GeoGebra commands, or from
   geogebra.org. The class website serves GeoGebra itself; the sketch opens
   when a student taps it, and prints as a picture of it (section 10).
+- ` ```plot ` - a **statistical plot of data**: a histogram, box plots, a
+  scatter plot and seven more. You type the numbers, or name a column of a
+  CSV file; Plantoir does the counting and the arithmetic and draws it when
+  the site is built (section 11).
 
 This file is managed by Plantoir and is replaced when Plantoir updates; do
 not edit it.
@@ -40,11 +44,18 @@ not edit it.
 | A circuit (`circuitikz`), a molecule (`chemfig`), a commutative diagram (`tikz-cd`) | `tikz` | |
 | Points or a shape students DRAG, a slider, "what changes and what stays the same" | `geogebra` | the only one students can change |
 | A sketch the teacher already made in GeoGebra, or found on geogebra.org | `geogebra` with `file:` or `material_id:` | used as it is |
+| A plot of DATA: a histogram, frequency polygon, box plots, a scatter plot, a line of best fit, residuals, a dot plot, a stem-and-leaf plot, a bar chart | `plot` | Plantoir counts, finds the quartiles and fits the line |
+| A normal curve with a part shaded, a probability histogram | `plot` | |
 | A flowchart or a timeline | Mermaid (` ```mermaid `) | not a maths figure |
 
 A GeoGebra sketch costs a student a tap and about 3 to 5 MB the first
 time; use one when moving something IS the lesson, and a functionplot
-graph or a TikZ diagram when looking is enough.
+graph, a TikZ diagram or a plot when looking is enough.
+
+**Never draw a plot of data in TikZ or `pgfplots`**, and never work out its
+bars, quartiles or line of best fit yourself: a `plot` block does it from
+the numbers. `plot` draws no function and no equation; that is
+`functionplot`.
 
 **Not possible in functionplot or TikZ** - points students drag, a
 slider, a graph a student can type into, an animation: those are a
@@ -387,7 +398,7 @@ At the top level, inside a callout (folded or not - every line starting
 `> `, e.g. a worked solution in `> [!answer]- Answers`), or in a list
 item, indented under it or opened on the item's own line (`1. ```tikz`)
 with the following lines indented to match. The language word is exactly
-`tikz`, `functionplot` or `geogebra`, lowercase.
+`tikz`, `functionplot`, `geogebra` or `plot`, lowercase.
 
 A graph is not something a student can tick. When a page's graphs come with
 success criteria, write those as a checklist under a success-criteria
@@ -411,8 +422,8 @@ heading, and the site counts them on the student's **My Progress** page
 ## 7. How a problem shows up
 
 Ask the teacher to preview the section in Plantoir. A figure that cannot be
-drawn shows students one line - "This diagram couldn't be drawn." or "This
-graph couldn't be drawn." - and Plantoir tells the teacher which page,
+drawn shows students one line - "This diagram couldn't be drawn.", "This
+graph couldn't be drawn." or "This plot couldn’t be drawn." - and Plantoir tells the teacher which page,
 which figure and which line. The build's output carries a line per problem
 for you:
 
@@ -424,7 +435,7 @@ plantoir: note: Unit 2/Trees.md: tikz block 1, line 5: it has no “% alt:” fi
 
 "tikz block 2" is the page's second tikz fence; the line is the line in the
 page's file. Fix that line and preview again; figures already drawn are
-remembered, so it is quick.
+remembered, so it is quick. What a `plot` block's lines say is in section 11.
 
 ## 8. Avoid
 
@@ -439,7 +450,8 @@ remembered, so it is quick.
   has no arrowheads; a `domain` that runs past the grid's edge (the
   arrowheads are clipped off); arrowheads on a graph that models a context
   (section 4).
-- A picture, screenshot or embed of a graph that a fence can draw.
+- A picture, screenshot or embed of a graph that a fence can draw - a
+  spreadsheet's chart included, which a `plot` block draws from its data.
 - Promising interactivity functionplot does not have (sliders, points) -
   that is a GeoGebra sketch.
 - A geogebra.org `<iframe>` or link: a ` ```geogebra ` block with
@@ -455,6 +467,7 @@ remembered, so it is quick.
 - **Never install, download or edit anything under `.obsidian` yourself** —
   not an add-on, not `community-plugins.json`, not a setting. Adding
   add-ons is the teacher's choice, not yours.
+- A `plot` block always shows as text in Obsidian: no add-on draws it.
 - The functionplot add-on is no longer in Obsidian's own Browse list, so do
   not tell the teacher to search for it there.
 - If the teacher says Obsidian shows a fence as text: the add-on is missing
@@ -538,3 +551,270 @@ preview says which page, which block and which line:
 plantoir: error: Unit 4/Slope.md: geogebra block 1, line 3: Slope.ggb isn't beside the page, in the course folder or in Media (a renamed file or a copied page keeps the old name here - put the .ggb in Media, or change the file: line)
 plantoir: note: Unit 4/Slope.md: geogebra block 2: it has no alt: line, so a screen reader only says “A GeoGebra sketch.”
 ```
+
+## 11. Statistical plots
+
+````
+```plot
+type: histogram
+title: Getting to school
+xLabel: Minutes
+yLabel: Students
+interval: 10
+---
+12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
+```
+````
+
+The settings come first, one `name: value` per line in any order; then a
+line of three dashes; then the data. `type:` is the one setting every plot
+needs. **There is no `---` line before the settings** (a `functionplot`
+block has one; this block does not).
+
+### Which kind, and how its data is typed
+
+| Plot | `type:` | Under the dashes |
+|---|---|---|
+| Histogram | `histogram` | numbers with commas between them, on one line or several |
+| Frequency polygon | `histogram`, with `polygon: yes` | the same |
+| Dot plot | `dotplot` | the same |
+| Stem-and-leaf plot | `stemleaf` | the same, none below 0 |
+| Box plots | `boxplot` | one line per box: `Bus: 12, 15, 17` (a single box needs no name) |
+| Scatter plot | `scatter` | one line per point, across then up: `2, 58` |
+| Residual plot | `residuals` | the SAME points as the scatter plot, not the residuals |
+| Bar chart | `bar` | one line per bar: `Bus: 11` |
+| Bar chart of two groups or more | `bar`, with `bars:` | one line per group, a number for each bar |
+| Probability histogram | `probability` | one line per value: `1: 1/2` or `1: 0.5` |
+| Normal curve | `normal` | nothing, and no dashes |
+
+Numbers are digits only: no units, no per cent sign, and no comma for
+thousands (`1200`, never `1,200`, which is read as two numbers). A fraction
+works only as a probability.
+
+### Settings
+
+For every kind: `title`, `xLabel`, `yLabel`, `data: hide` (below) and `alt`.
+For one kind:
+
+| Setting | For | What it does |
+|---|---|---|
+| `interval: 10` | histogram | how wide each bar is; left out, Plantoir picks a round width |
+| `polygon: yes` | histogram | a frequency polygon in place of the bars |
+| `line: best fit` | scatter | draws the line of best fit; its equation is not written |
+| `outliers: no` | boxplot | runs the whiskers to the lowest and highest values |
+| `unit: minutes` | stemleaf | the word at the end of the key |
+| `bars: Bus, Walk, Car` | bar | names the bars in each group, at most 6 |
+| `stacked: yes` | bar, with groups | each group is one bar that reaches 100 per cent |
+| `mean: 32` and `standard deviation: 10.2` | normal | both needed; never `sd:` |
+| `shade: 24 to 38` | normal | or `below 24`, or `above 38` |
+
+A setting that is misspelt, or belongs to another kind, stops the plot: no
+setting is left out quietly.
+
+### Patterns
+
+Box plots, one above the other on one axis:
+
+````
+```plot
+type: boxplot
+title: Ways to school
+xLabel: Minutes
+---
+Bus: 12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
+Walking: 4, 6, 7, 9, 10, 12, 12, 15, 18
+```
+````
+
+A scatter plot with its line of best fit, and what the line missed:
+
+````
+```plot
+type: scatter
+title: Study and marks
+xLabel: Hours of study
+yLabel: Mark
+line: best fit
+---
+1, 52
+2, 58
+3, 59
+5, 68
+7, 70
+9, 83
+```
+
+```plot
+type: residuals
+title: What the line missed
+xLabel: Hours of study
+yLabel: Residual
+---
+1, 52
+2, 58
+3, 59
+5, 68
+7, 70
+9, 83
+```
+````
+
+A frequency polygon, a dot plot and a stem-and-leaf plot:
+
+````
+```plot
+type: histogram
+title: Getting to school
+xLabel: Minutes
+yLabel: Students
+interval: 10
+polygon: yes
+---
+12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
+```
+
+```plot
+type: dotplot
+title: Friday’s quiz
+xLabel: Quiz mark out of 10
+---
+5, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9, 9, 10
+```
+
+```plot
+type: stemleaf
+title: Minutes to school
+unit: minutes
+---
+12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
+```
+````
+
+A bar chart, then two groups side by side. Type counts, not percentages:
+`stacked: yes` under `bars:` turns each group's counts into percentages.
+
+````
+```plot
+type: bar
+title: How we travel
+yLabel: Students
+---
+Bus: 11
+Walk: 9
+Car: 5
+```
+
+```plot
+type: bar
+title: How two grades travel
+yLabel: Students
+bars: Bus, Walk, Car
+---
+Grade 9: 11, 9, 5
+Grade 12: 6, 4, 10
+```
+````
+
+A probability histogram, and a normal curve:
+
+````
+```plot
+type: probability
+title: Heads in two flips
+xLabel: Heads
+yLabel: Probability
+---
+0: 1/4
+1: 1/2
+2: 1/4
+```
+
+```plot
+type: normal
+title: Seedlings
+xLabel: Height of a seedling (cm)
+mean: 32
+standard deviation: 10.2
+shade: 24 to 38
+```
+````
+
+### How Plantoir works them out
+
+Say the same in the page's text, or a student's answer will not match:
+
+- **Histogram.** Bars start at multiples of the interval. A number on an
+  edge goes in the bar that starts there: 20 is in the bar from 20 to 30.
+- **Quartiles.** With an odd count the median is left out of both halves.
+- **Outliers.** A value more than 1.5 times the interquartile range outside
+  the box is drawn as a point, and the whiskers stop at the lowest and
+  highest values that are not outliers. For a class that runs whiskers to
+  the least and greatest values (the ready-made Grade 9 course does), write
+  `outliers: no`.
+- **Stem-and-leaf.** The leaf is the last digit, and a key is drawn under
+  the plot.
+
+### The numbers under a plot, and what gives an answer away
+
+Under every plot with data the site puts a line, **Data**, closed until a
+student opens it: the numbers as typed, never the median, the quartiles, the
+counts or the equation. It does not print.
+
+- **Write `data: hide` when the plot itself is the question** and the numbers
+  would answer it ("estimate the median from this histogram"). The page's
+  own text must not list them either.
+- **`alt:` is read to a student who cannot see the plot**, in place of
+  Plantoir's own description, which gives the kind, the title, the labels,
+  and how many values with the lowest and highest, or the names of the bars
+  (with `data: hide`, the kind, the title and what is written along the
+  axes). Leave `alt` out, or write one
+  that says more without answering the question.
+- **Residuals:** the Data line under a residual plot shows the points typed,
+  not the residuals.
+
+### From a CSV file
+
+````text
+```plot
+type: histogram
+file: Commute Survey.csv
+column: Minutes
+xLabel: Minutes
+yLabel: Students
+interval: 10
+```
+````
+
+- `file:` names a CSV file beside the page or in `Media`, or gives its path
+  from the course folder. There are no dashes and no typed data. A
+  spreadsheet (`.xlsx`, `.numbers`) must be saved as CSV first.
+- The other lines name columns by the words in the file's top row, spelt the
+  same: `column:`; `xColumn:` and `yColumn:` for `scatter` and `residuals`;
+  and `groupColumn:` for `boxplot` (a box for each word in that column) and
+  `bar`.
+- For a bar chart `column:` is a column of words, and Plantoir counts them.
+  With `groupColumn:` there is a group for each word in that column, side by
+  side, or `stacked: yes`.
+- A probability histogram and a normal curve are never from a file.
+- An empty cell leaves that row out. A word in a column of numbers stops the
+  plot.
+- Only the columns named are used, and students can read them under the plot.
+  **Never name a column that holds students' names.** The file itself is not
+  on the website unless a page links to it.
+- `file:` is plain text, not a link: a renamed file needs its line changed.
+
+### When a plot is not drawn
+
+Plantoir never draws part of a plot or guesses. Students see one sentence
+in its place, and the build says the page, the block, the line and what to
+do:
+
+```
+plantoir: error: Unit 3/Commuting.md: plot block 1, line 14: “fifteen” isn’t a number - write it in digits, with no unit
+```
+
+Fix that line and preview again.
+
+**Not possible:** a circle graph (use Mermaid's `pie`), a line graph over
+time, a map, a plot students drag or change (a GeoGebra sketch), Vega-Lite,
+Python or R in the block, colours of your own.
