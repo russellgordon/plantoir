@@ -2445,9 +2445,12 @@ refused handshake, a 5xx, or a 404 without `X-Plantoir-Share`) the proof goes
 on, every 2 s, until the project is 150 s old by Cloudflare's `created_on`,
 the age `watchedAddresses.aNewProject` already waits for. Any other answer
 ends it once the 60 s are up, and a website already that old gets the 60 s
-alone. The log of that run does not say what the address answered, so the
-150 s is the age measured for a new project's copies, not for its main
-address. Rejected: a longer wait for every share, which would keep a teacher
+alone. A question to Cloudflare's API that fails is waited out in the same
+way. The cause is inferred: the log of that run does not say what the address
+answered, and the 150 s is the age measured for a new project's copies, not
+for its main address. A proof that fails now prints what its last look met
+(`PLANTOIR_PLAN_PROOF: ICS3U page noAnswer 150s`), for the log alone: every
+`PLANTOIR_` line is kept out of the teacher's console. Rejected: a longer wait for every share, which would keep a teacher
 waiting for nothing whenever something else answers.
 
 ### Older deployments are deleted
