@@ -131,7 +131,7 @@ public class AssistantSetUpPaneTests
             AssistantSetUpConfirmation words = AssistantSetUpPane.ConfirmationFor(agent);
             Assert.Equal((Said("confirmTitle"), Said("confirmBody"), Said("confirmPlansLink")), (words.Title, words.Body, words.PlansLink));
             Assert.Equal(agent.PlansPage, words.PlansPage);
-            Assert.Equal(agent.Key == "copilot" ? "https://plantoir.app/help/windows/github-education.html" : null, words.EducationPage?.AbsoluteUri);
+            Assert.Equal(agent.Key == "copilot" ? "github-education" : null, words.EducationPage);
         }
         Assert.Equal(SetUp["helpAnchor"]!.ToString(), AssistantSetUp.HelpAnchor);
     }

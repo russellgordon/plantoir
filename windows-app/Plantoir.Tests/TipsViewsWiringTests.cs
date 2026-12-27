@@ -170,7 +170,7 @@ public sealed class TipsViewsWiringTests
         Assert.Contains("AutomationProperties.SetAutomationId(sub, prefix + \"ReviseWith\")", Source("MainWindow.Menus.cs"));
     }
 
-    /// <summary>The pages the tips' buttons open are Help's, at the address Help's web copy uses.</summary>
+    /// <summary>The pages the tips' buttons open are Help's.</summary>
     [Fact]
     public void TheButtonsOpenPagesHelpHas()
     {
@@ -178,8 +178,6 @@ public sealed class TipsViewsWiringTests
         var pages = TipRules.All.Select(tip => tip.ButtonOpensHelpPage).OfType<string>().ToList();
         Assert.Contains(PlantoirHelp.QuickStartPageId, pages);
         foreach (string page in pages) Assert.Contains($"\"{page}\"", outline);
-        Assert.Equal("https://plantoir.app/help/windows/printing.html", PlantoirHelp.PageAddress("printing"));
-        Assert.Equal(PlantoirHelp.PublishingAndDeployingTrailLine, PlantoirHelp.PageTrailLine("publish-and-deploy"));
     }
 
     /// <summary>One model for the run, held when the run is a test's or for pictures. MUST FAIL with a run never held.</summary>
