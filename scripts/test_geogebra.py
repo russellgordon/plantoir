@@ -862,7 +862,12 @@ class SecondTapTextPinTests(unittest.TestCase):
         # Never with a sketch open: its engine would go with the frame.
         guarded = load[load.index("if (again && open.size === 0) {"):]
         self.assertIn("if (engineReady()) {\n      startAfresh()", guarded)
-        self.assertIn('"renderGGBElement"', self.function("startAfresh"))
+        afresh = self.function("startAfresh")
+        self.assertIn('"renderGGBElement"', afresh)
+        # The site loads this script as a module, so in strict mode, where
+        # deleting a name GeoGebra declared with `var` throws and ends the tap.
+        self.assertIn("names[name] = undefined", afresh)
+        self.assertNotIn("delete names", afresh)
         self.assertIn("anew(place(part))", self.function("askForPartsAnew"))
 
     def test_a_stylesheet_has_come_only_when_its_load_event_says_so(self):

@@ -4573,14 +4573,20 @@ three files, the sketch's own, three stylesheets and part 15).
 - **An engine that arrived and opened nothing is started afresh**
   (`startAfresh`). Once running it asks for five stylesheets and several parts
   of itself, each once, and waits for ever for one that does not come. So its
-  frame and its names go, and the next engine asks for its parts again. Never
+  frame and its names go, and the next engine asks for its parts again. The
+  names are set to `undefined`, never deleted: `postscript.js` is a module, so
+  strict, and deleting one GeoGebra declared with `var` (`GGBApplet`) throws,
+  which ended the tap at once with `couldNotLoad`. Loaded as a plain script the
+  deletion fails silently and every sketch opens (measured both ways), so a
+  hand-made page must load it as a module too. Never
   with a sketch open on the page: its engine would go too, and one that opened
   shows that everything has come. Only the parts the engine asks its starter
   the place of (15, and 3 for a 3D sketch) get an address of their own
   (`askForPartsAnew`); it asks for 5 to 10 by itself, at the plain address.
   Chrome can hold such a request for 20 s behind one never answered: measured
-  with two sketches tapped at once, whose next tap then opened in 20.5 s; with
-  one sketch, 0.3 to 0.5 s.
+  with two sketches tapped at once, and with one sketch when the browser has a
+  copy of the part from an earlier visit, whose next tap then opened in 20.2 to
+  20.5 s; with one sketch and no copy, 0.3 to 0.5 s.
 - **A stylesheet has come only when its `load` event says so**
   (`styleCame`). Chrome gives a link that was refused, or whose connection was
   dropped, a `sheet` all the same, and GeoGebra draws without it: the applet
@@ -4608,13 +4614,15 @@ three files, the sketch's own, three stylesheets and part 15).
 - **The check** is `browser-checks/geogebra_second_tap.mjs`, apart from
   `geogebra_applet.mjs` because it needs a server that spoils requests and a
   first tap whose 60 s is shortened. The last tap has the page's whole limit.
-  61 cases, 22 of them in the gate (about 2 minutes); the rest run with
+  62 cases, 22 of them in the gate (about 2 minutes); the rest run with
   `PLANTOIR_SECOND_TAP_ALL=1`, for a change to this loader or to the pinned
   GeoGebra (about 5). They are: each file refused and never answered, a stylesheet's connection
   dropped, all five stylesheets spoiled together, answers that come between the taps or after the second, a second
   tap with everything still refused, a page change between the taps. In every
   one it reads that each of the five stylesheets is in force, by a rule of its
-  own that an unspoiled open showed, and that they are in the same order.
+  own that an unspoiled open showed, and that they are in the same order. A
+  request to another site fails it, except a font file the theme's own
+  stylesheet asks for when the page changes.
 
 **While it opens (#756).** The tap's words are said inside the sketch's own
 card, where the student tapped: `words.site.loading` ("Opening the sketch…")
