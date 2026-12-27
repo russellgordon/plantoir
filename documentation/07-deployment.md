@@ -6433,9 +6433,10 @@ sidebar dialog's opening sentence, the bullet
 in `ScheduledDeploy.Describe()` (what `plan_scheduled_deploy` returns), the
 in-app assistant's card (`AssistAgent`), the `schedule_deploy` answer
 (`PlantoirTools.ScheduleDeploy`) and the outside assistant's instructions
-(`McpInstructions.Text`). All five now drop it; the card and the answer say the
+(`McpInstructions.Text`). All five now drop it; the card and the answer said the
 mac's "on and awake then, with the lid open." through one constant,
-`ScheduledDeploy.AwakeThenWithTheLidOpen`.
+`ScheduledDeploy.AwakeThenWithTheLidOpen`, which since ruling 257.2 (#1179) goes
+on "and you signed in."
 
 - **The battery line in Windows' own words.** The mac's sentence says "a Mac",
   so Windows has its own: `ScheduledDeploy.OnBatterySleepsSooner`, "On battery,
@@ -6450,9 +6451,10 @@ mac's "on and awake then, with the lid open." through one constant,
   since ruling 257.2, #1179), which is advice, and the task still runs on
   battery. Nor is it on the card or in the
   answer, matching the mac, where that was Russell's call.
-- **No contract entry.** No contract holds any of these sentences on either
-  platform, so there is no `specialNames.platformWording` entry either: that
-  rule covers sentences stored IN `contracts/` that name the computer. If this
+- **The battery line has no contract entry.** No contract holds it on either
+  platform (what asks a PC's teacher to stay signed in is in
+  `scheduledDeployRefusals.staySignedInOnWindows` since #1179), so there is no
+  `specialNames.platformWording` entry either: that rule covers sentences stored IN `contracts/` that name the computer. If this
   one is ever lifted into a contract, it is written once as "On battery, a
   {machine} goes to sleep sooner…", which "a PC" and "a Mac" fill with no
   rewording.
@@ -6665,7 +6667,9 @@ locale date format is guessed). `TaskDefinitionTests` schedules through
 **Measured** (this PC, on mains, flag read back true, 2026-09-30 20:07–20:22):
 a task registered with its start two minutes already past did NOT run within
 15 minutes (Last Result 267011) — a start already past when the task was
-registered is not treated as missed. Two earlier simulations (before the fix)
+registered is not treated as missed. That task had no repetition; the task has
+been tried again every five minutes since #1179, and this was not measured
+again (Plantoir registers no moment already past). Two earlier simulations (before the fix)
 agreed. A start missed while the PC was ASLEEP is measured since 2026-10-31 —
 the next paragraph; one missed while it was switched OFF is still not.
 

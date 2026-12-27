@@ -32,6 +32,7 @@ keywords:
 - switched off
 - shut down
 description: Schedule Deploy sets a section to deploy on its own at a date and time, as long as this {{machine}} is on and awake then.
+descriptionOnWindows: Schedule Deploy deploys a section on its own at a date and time, if this {{machine}} is on and awake and you are signed in.
 ---
 {{mac}}
 A scheduled deploy sends a section's website at a date and time you choose, without you pressing Deploy. This {{machine}} must be switched on and awake at that time.

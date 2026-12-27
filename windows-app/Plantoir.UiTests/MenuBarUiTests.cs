@@ -134,6 +134,34 @@ public class MenuBarReachUiTests
         Assert.DoesNotContain(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, said);
         MenuBar.CloseDialog(app);
     }
+
+    /// <summary>
+    /// Schedule Deploy's time starts and ends where the day above it does (ruling
+    /// 257.2). The box is measured, not the picker round it: the picker is as wide
+    /// as the day even when WinUI holds its box to 456.
+    /// </summary>
+    [UiFact]
+    public void TheTimeToDeployLinesUpWithTheDay()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        app.SelectSection("ICS3U", 1);
+        EndToEnd.PressMenuBarItem(app, "Section", "sectionScheduleDeploy");
+        var schedule = MenuBar.Dialog(app, "Section > Schedule Deploy…");
+        var day = Part(schedule, "scheduleDeployDay");
+        var time = Part(Part(schedule, "scheduleDeployTime"), "FlyoutButton");
+
+        // One pixel either way: each edge is rounded to a whole pixel by itself.
+        bool linesUp = Retry.WhileFalse(() => Math.Abs(day.BoundingRectangle.Left - time.BoundingRectangle.Left) <= 1
+                                              && Math.Abs(day.BoundingRectangle.Right - time.BoundingRectangle.Right) <= 1
+                                              && time.BoundingRectangle.Width > 0,
+                                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+        Assert.True(linesUp, $"the time ({time.BoundingRectangle}) does not line up with the day ({day.BoundingRectangle})");
+        MenuBar.CloseDialog(app);
+
+        static AutomationElement Part(AutomationElement under, string automationId) =>
+            Retry.WhileNull(() => under.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), TimeSpan.FromSeconds(10)).Result
+            ?? throw new Xunit.Sdk.XunitException($"the Schedule Deploy dialog has no {automationId}");
+    }
 }
 
 /// <summary>

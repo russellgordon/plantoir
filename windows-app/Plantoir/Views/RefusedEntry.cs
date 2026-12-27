@@ -206,7 +206,8 @@ public sealed class RefusedEntry : Grid
         _typedIn.Padding = wanted;
     }
 
-    private static T? Part<T>(DependencyObject parent, string? name) where T : FrameworkElement
+    /// <summary>The first part of a drawn control of this kind, and of this name when one is given; null when there is none.</summary>
+    internal static T? Part<T>(DependencyObject parent, string? name) where T : FrameworkElement
     {
         for (int at = 0; at < VisualTreeHelper.GetChildrenCount(parent); at++)
         {

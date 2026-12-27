@@ -82,8 +82,7 @@ public static partial class TaskScheduling
     /// <para><c>EndBoundary</c> is what makes <c>StartWhenAvailable</c> hold
     /// (#1179): Microsoft documents that a task set to run once is NOT started
     /// after the PC was switched off across its moment unless its trigger has
-    /// an end. The end is <see cref="EndOfTheTrigger"/>. The schema fixes the
-    /// order: start, end, enabled.</para>
+    /// an end. The end is <see cref="EndOfTheTrigger"/>.</para>
     ///
     /// <para><c>Repetition</c> is what makes a deploy missed because nobody was
     /// signed in go out after the next sign-in (#1179, ruling 257.3). Tried in a
@@ -92,10 +91,14 @@ public static partial class TaskScheduling
     /// (event 332) the deploy waited until the PC was next restarted. No
     /// <c>Duration</c>: Microsoft documents that the pattern then repeats
     /// indefinitely, here until <c>EndBoundary</c>. The job still runs once: the
-    /// run removes the task it was started by. Its place, before the start, is
-    /// where Task Scheduler writes it itself. Rejected: a second trigger at
+    /// run removes the task it was started by. Rejected: a second trigger at
     /// sign-in (<c>LogonTrigger</c>), which some PCs may not let a teacher
     /// register; one refused trigger refuses the whole task.</para>
+    ///
+    /// <para>The order inside the trigger: Microsoft's own pages do not agree on
+    /// one. That Task Scheduler takes this one is what
+    /// <c>TaskDefinitionTests.TheRegisteredTaskKeepsTheFourSettingsAndCarriesItsToken</c>
+    /// checks, against the real one.</para>
     /// </remarks>
     internal static string TaskXml(string runner, string taskName, DateTime when, string token = "")
     {

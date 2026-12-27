@@ -627,7 +627,7 @@
         "event": "missed scheduled deploy started",
         "carries": "the course and the section, and when the deploy had been set for",
         "line": "{course}/{section} · asked Windows to start the deploy set for {when}, because its time had passed when Plantoir opened",
-        "why": "#1179, ruling 257.3. A site that changes a minute after Plantoir opens looks like something the teacher did. This says it was the deploy they had set, and that Windows had not started it by itself.",
+        "why": "#1179, ruling 257.3. A site that changes a minute after Plantoir opens looks like something the teacher did. This says it was the deploy they had set, which Windows had not started by itself or had not yet begun to deploy.",
         "appliesOn": ["windows"],
         "appliesOnWhy": "PERMANENT: scheduledDeployCancellation.missedOnWindows."
       },

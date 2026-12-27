@@ -105,11 +105,6 @@ public sealed class ScheduledDeployTests : IDisposable
         Assert.Contains("\"Right-click to cancel. \" + Plantoir.Core.Assist.ScheduledDeploy.WhatTheClockSaysItNeeds", sidebar);
     }
 
-    /// <summary>The time is as wide as the day above it (ruling 257.2): WinUI's own greatest width for it is taken off.</summary>
-    [Fact]
-    public void TheTimeLinesUpWithTheDay() =>
-        Assert.Contains("time.Resources[\"TimePickerThemeMaxWidth\"] = double.PositiveInfinity;", TheDialogsSource());
-
     /// <summary>The source of the sidebar's dialog, from its signature to its end.</summary>
     private static string TheDialogsSource()
     {
