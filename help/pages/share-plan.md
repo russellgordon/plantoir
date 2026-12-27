@@ -3,8 +3,10 @@ id: share-plan
 checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/Planning/PlanShareBar.swift
-- mac-app/QuartzTeachers/Views/Planning/PlanShareListsSheet.swift
-- mac-app/QuartzTeachers/Views/Planning/PlanShareConsoleSheet.swift
+- mac-app/QuartzTeachers/Views/Planning/PlanShareSheet.swift
+- mac-app/QuartzTeachers/Views/Planning/PlanShareSteps.swift
+- mac-app/QuartzTeachers/Views/Planning/PlanShareFilesStep.swift
+- mac-app/QuartzTeachers/App/PlanShareCommands.swift
 - mac-app/QuartzTeachers/Views/Console/TaskCancelButton.swift
 - mac-app/QuartzTeachers/Models/StopQuestion.swift
 - mac-app/QuartzTeachers/Views/Settings/StopQuestionSettingsSection.swift
@@ -53,23 +55,39 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 
 2. Decide who may open the plans. Turn on {{control:sharePlanProtect}} if colleagues should type a username and a password first. Without a password, answer keys are left out unless you turn on {{control:sharePlanIncludeAnswerKeys}}. With a password, answer keys start in the Shared table. Move any you want to keep back.
 3. Press {{control:sharePlanShareUnitPlans}}.
-4. Read the {{sheet}} titled {{control:sharePlanListsTitle}}. It holds two tables, Shared and Not shared, each with a count. Every share shows this {{sheet}}.
-5. Move any document that is in the wrong table. Select it, then press {{control:sharePlanDontShare}} or {{control:sharePlanMoveToShared}}, or drag it to the other table.
 
 {{mac}}
-6. Press {{control:sharePlanListsShareButton}}. Pressing Return chooses Cancel, not this button.
+4. One sheet shows the share from start to finish. When it asks {{control:sharePlanListsTitle}}, read its two tables, Shared and Not shared, each with a count. Every share shows them.
 {{/mac}}
 
 {{windows}}
-6. Press {{control:sharePlanListsShareButton}}. Pressing Enter chooses Cancel, not this button.
+4. One dialog shows the share from start to finish. When it asks {{control:sharePlanListsTitle}}, read its two tables, Shared and Not shared, each with a count. Every share shows them.
 {{/windows}}
 
-7. For a share with no password, read the warning that follows, titled {{control:sharePlanWarningTitle}}. Press {{control:sharePlanShareWithoutPassword}} to go on, or Cancel to go back to the tables.
-8. Wait while a {{sheet}} titled {{control:sharePlanConsoleTitle}} shows the progress, one step after another. When it is done, the share bar shows the address.
+5. Move any document that is in the wrong table. Select it, then press {{control:sharePlanDontShare}} or {{control:sharePlanMoveToShared}}, or drag it to the other table.
+
+{{mac}}
+6. Press {{control:sharePlanListsShareButton}}. For a share with no password the button is {{control:sharePlanListsContinueButton}}, because a question comes next.
+{{/mac}}
+
+{{windows}}
+6. Press {{control:sharePlanListsShareButton}}. For a share with no password the button is {{control:sharePlanListsContinueButton}}, because a question comes next. Pressing Enter chooses {{control:cancel}}, not this button.
+{{/windows}}
+
+{{mac}}
+7. For a share with no password, read the question that follows, {{control:sharePlanWarningTitle}} Press {{control:sharePlanShareWithoutPassword}} to go on, {{control:sharePlanBack}} to look at the tables again, or {{control:cancel}} to share nothing.
+8. Wait while the sheet shows the progress, one step after another. When it is done, the sheet and the share bar show the address.
+{{/mac}}
+
+{{windows}}
+7. For a share with no password, read the question that follows, {{control:sharePlanWarningTitle}} Press {{control:sharePlanShareWithoutPassword}} to go on, {{control:sharePlanBack}} to look at the tables again, or {{control:cancel}} to share nothing.
+8. Wait while the dialog shows the progress, one step after another. When it is done, the share bar shows the address.
+{{/windows}}
+
 9. Press {{control:sharePlanCopyLink}} and send the address to your colleague. For protected plans, send the username and the password as well.
 
 > [!note]
-> The first time you share protected plans, Plantoir asks for a username and then a password. The {{sheets}} are titled {{control:sharePlanUsernameTitle}} and {{control:sharePlanPasswordTitle}}. A username is 1 to 32 letters, digits, dots, dashes or underscores. A password is 8 to 64 characters. Keep a copy of the password somewhere safe, because Plantoir does not show it again. Choose ones made for your colleagues, not the password to your own accounts.
+> The first time you share protected plans, Plantoir asks for a username and then a password. It asks under {{control:sharePlanUsernameTitle}} and {{control:sharePlanPasswordTitle}}. A username is 1 to 32 letters, digits, dots, dashes or underscores. A password is 8 to 64 characters. Keep a copy of the password somewhere safe, because Plantoir does not show it again. Choose ones made for your colleagues, not the password to your own accounts.
 
 Plantoir keeps the username and password securely on this {{machine}}. There is one pair for each course, and it stays the same from one school year to the next.
 
@@ -83,6 +101,10 @@ The {{sheet}} says this of its tables:
 - Anything in a unit's {{control:sharePlanAnswerKeysFolder}} folder is an answer key, and its note says so. A file kept elsewhere whose name looks like an answer key is noted as one that may be.
 - To find a document, type in the {{control:sharePlanSearch}} field. The {{control:sharePlanUnitPopUp}} pop-up shows one unit or {{control:sharePlanAllUnits}}, and {{control:sharePlanAnswerKeysOnly}} shows the answer keys alone.
 - The plan's own pages, pictures, stylesheets and fonts always go, and are not listed.
+
+{{mac}}
+You can use the menus as well: {{menu:editFindFind}} goes to the search field, and {{menu:editMoveToShared}} and {{menu:editMoveToNotShared}} move the selected documents.
+{{/mac}}
 
 ## What the warning says
 

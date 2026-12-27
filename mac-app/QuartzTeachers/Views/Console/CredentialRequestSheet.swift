@@ -81,15 +81,6 @@ struct CredentialRequestSheet: View {
         return typed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// What is wrong with a unit plan's password as it is typed (#922).
-    /// Every other answer is judged by the launcher or the host.
-    var typedProblem: PlanPasswordCheck.Problem? {
-        if request.name != CredentialRequest.unitPlanPassword.name {
-            return nil
-        }
-        return PlanPasswordCheck.problem(in: answer)
-    }
-
     var canSend: Bool {
         return !isBusy && CredentialRequestSheet.canSend(answer, for: request)
     }
@@ -107,80 +98,14 @@ struct CredentialRequestSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if !request.steps.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(request.steps.enumerated()), id: \.offset) { pair in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(pair.offset + 1).")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                            Text(pair.element)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+            CredentialRequestForm(
+                request: request,
+                answer: $answer,
+                refusedAnswer: refusedAnswer,
+                onSubmit: {
+                    sendAnswer()
                 }
-            }
-
-            if let linkAddress = request.linkAddress, !request.linkTitle.isEmpty {
-                Link(destination: linkAddress) {
-                    Label(request.linkTitle, systemImage: "safari")
-                }
-                .accessibilityIdentifier("credentialLink")
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(request.fieldLabel)
-                    .font(.callout)
-                // The label above the field says what it is; the field's
-                // own placeholder says what to do, rather than repeating
-                // the label back.
-                if request.isSecret {
-                    SecureField(request.fieldPlaceholder, text: $answer)
-                        .borderedTextField()
-                        .refusedEntry(refusedAnswer)
-                        .labelsHidden()
-                        // Named by the label printed above it (#1012).
-                        .accessibilityLabel(Text(request.fieldLabel))
-                        .accessibilityIdentifier("credentialField")
-                        .overlay {
-                            // Marked at once when it cannot be used (#922);
-                            // the words below say why, so the colour is
-                            // never the only sign.
-                            if typedProblem != nil {
-                                RoundedRectangle(cornerRadius: 5)
-                                    .strokeBorder(StatusColour.blocking.color, lineWidth: 2)
-                                    .allowsHitTesting(false)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .onSubmit {
-                            sendAnswer()
-                        }
-                    if let typedProblem {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(PlanPasswordCheck.words(for: typedProblem), id: \.self) { (paragraph: String) in
-                                Text(paragraph)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .font(.callout)
-                        .foregroundStyle(StatusColour.blocking.style)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("credentialTypedProblem")
-                    }
-                } else {
-                    TextField(request.fieldPlaceholder, text: $answer)
-                        .borderedTextField()
-                        .refusedEntry(refusedAnswer)
-                        .labelsHidden()
-                        // Named by the label printed above it (#1012).
-                        .accessibilityLabel(Text(request.fieldLabel))
-                        .accessibilityIdentifier("credentialField")
-                        .onSubmit {
-                            sendAnswer()
-                        }
-                }
-            }
+            )
 
             if isBusy {
                 HStack(spacing: 8) {
@@ -250,6 +175,130 @@ struct CredentialRequestSheet: View {
         onSend(tidiedAnswer)
         if !keepsTheAnswer {
             answer = ""
+        }
+    }
+}
+
+/// What a credential's question holds, wherever it is asked: the steps to get
+/// one, the page that makes it, and the box. `CredentialRequestSheet` puts its
+/// title and buttons round it, and so does a step of the share's sheet
+/// (`PlanShareCredentialStep`, #992).
+struct CredentialRequestForm: View {
+
+    // MARK: - Stored properties
+
+    let request: CredentialRequest
+
+    @Binding var answer: String
+
+    /// Why the last answer was refused, for the box's mark; nil for none.
+    let refusedAnswer: String?
+
+    /// Whether the box takes the keys as the form appears. A sheet gives them
+    /// to its first box by itself; a step inside one has to ask.
+    var takesTheKeys: Bool = false
+
+    /// Return in the box.
+    let onSubmit: () -> Void
+
+    @FocusState var theBoxHasTheKeys: Bool
+
+    // MARK: - Computed properties
+
+    /// What is wrong with a unit plan's password as it is typed (#922).
+    /// Every other answer is judged by the launcher or the host.
+    var typedProblem: PlanPasswordCheck.Problem? {
+        if request.name != CredentialRequest.unitPlanPassword.name {
+            return nil
+        }
+        return PlanPasswordCheck.problem(in: answer)
+    }
+
+    // MARK: - Body
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if !request.steps.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(request.steps.enumerated()), id: \.offset) { pair in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(pair.offset + 1).")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                            Text(pair.element)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+
+            if let linkAddress = request.linkAddress, !request.linkTitle.isEmpty {
+                Link(destination: linkAddress) {
+                    Label(request.linkTitle, systemImage: "safari")
+                }
+                .accessibilityIdentifier("credentialLink")
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(request.fieldLabel)
+                    .font(.callout)
+                // The label above the field says what it is; the field's
+                // own placeholder says what to do, rather than repeating
+                // the label back.
+                if request.isSecret {
+                    SecureField(request.fieldPlaceholder, text: $answer)
+                        .borderedTextField()
+                        .refusedEntry(refusedAnswer)
+                        .labelsHidden()
+                        // Named by the label printed above it (#1012).
+                        .accessibilityLabel(Text(request.fieldLabel))
+                        .accessibilityIdentifier("credentialField")
+                        .overlay {
+                            // Marked at once when it cannot be used (#922);
+                            // the words below say why, so the colour is
+                            // never the only sign.
+                            if typedProblem != nil {
+                                RoundedRectangle(cornerRadius: 5)
+                                    .strokeBorder(StatusColour.blocking.color, lineWidth: 2)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .focused($theBoxHasTheKeys)
+                        .onSubmit {
+                            onSubmit()
+                        }
+                    if let typedProblem {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(PlanPasswordCheck.words(for: typedProblem), id: \.self) { (paragraph: String) in
+                                Text(paragraph)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .font(.callout)
+                        .foregroundStyle(StatusColour.blocking.style)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("credentialTypedProblem")
+                    }
+                } else {
+                    TextField(request.fieldPlaceholder, text: $answer)
+                        .borderedTextField()
+                        .refusedEntry(refusedAnswer)
+                        .labelsHidden()
+                        // Named by the label printed above it (#1012).
+                        .accessibilityLabel(Text(request.fieldLabel))
+                        .accessibilityIdentifier("credentialField")
+                        .focused($theBoxHasTheKeys)
+                        .onSubmit {
+                            onSubmit()
+                        }
+                }
+            }
+        }
+        .onAppear {
+            if takesTheKeys {
+                theBoxHasTheKeys = true
+            }
         }
     }
 }

@@ -283,8 +283,29 @@ public static partial class PlanSharing
         _ => false,
     };
 
+    /// <summary><c>oneSheet.titles</c>: the dialog's one title, by what was pressed, from the start to the end.</summary>
+    public static string SheetTitle(PlanShareChoice choice, int year) => (choice switch
+    {
+        PlanShareChoice.Stop => PlanSharingWording.StoppingSheetTitle,
+        PlanShareChoice.ChangePassword => PlanSharingWording.ChangingPasswordSheetTitle,
+        _ => PlanSharingWording.SharingSheetTitle,
+    }).Replace("{year}", YearLabel(year));
+
+    /// <summary><c>oneSheet.filesButton</c>: Share only when pressing it starts the share.</summary>
+    public static string FilesButton(bool passwordQuestionFollows) =>
+        passwordQuestionFollows ? PlanSharingWording.ListsContinueButton : PlanSharingWording.ListsShareButton;
+
+    /// <summary><c>oneSheet.failed.says</c>: what did not happen, by what was pressed.</summary>
+    public static string WhatDidNotHappen(PlanShareChoice choice, bool wasAlreadyShared) => choice switch
+    {
+        PlanShareChoice.Stop => PlanSharingWording.StillShared,
+        PlanShareChoice.ChangePassword => PlanSharingWording.PasswordNotChanged,
+        _ => wasAlreadyShared ? PlanSharingWording.NotSharedAgain : PlanSharingWording.NotShared,
+    };
+
     /// <summary>The lines under the dialog's title while a share runs or is put back (<c>stopPutsBack.steps</c>).</summary>
-    public static IReadOnlyList<string> StatusLines(IReadOnlyList<PlanShareStep> steps, bool isPuttingBack)
+    /// <param name="checksFirst">Whether it is a share's own run, which checks the plans until it says otherwise (<c>oneSheet.working</c>).</param>
+    public static IReadOnlyList<string> StatusLines(IReadOnlyList<PlanShareStep> steps, bool isPuttingBack, bool checksFirst = false)
     {
         if (isPuttingBack)
         {
@@ -294,7 +315,7 @@ public static partial class PlanSharing
         }
         if (steps.Contains(PlanShareStep.ClosingOlderCopy)) return new[] { PlanSharingWording.ClosingOlderCopy };
         if (steps.Contains(PlanShareStep.Sending)) return new[] { PlanSharingWording.SendingThePlans };
-        return Array.Empty<string>();
+        return checksFirst ? new[] { PlanSharingWording.CheckingThePlans } : Array.Empty<string>();
     }
 
     // MARK: - The questions

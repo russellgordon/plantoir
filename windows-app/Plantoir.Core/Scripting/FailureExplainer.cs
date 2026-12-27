@@ -389,8 +389,10 @@ public static class FailureExplainer
         "The Internet connection appears to be offline",
     };
 
+    internal static bool SaysThereIsNoConnection(string output) => ConnectionSigns.Any(output.Contains);
+
     private static string? ConnectionExplanation(string output) =>
-        ConnectionSigns.Any(output.Contains)
+        SaysThereIsNoConnection(output)
             ? "Your computer couldn't reach the internet. Check your connection, then try again."
             : null;
 

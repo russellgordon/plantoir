@@ -262,9 +262,10 @@ nonisolated extension PlanSharing {
         return Notice(title: PlanSharingWording.notPutBackTitle, lines: lines, tryAgain: nil, isCaution: true)
     }
 
-    /// The lines under the sheet's title while a share runs or is put back;
-    /// none before the lists are answered.
-    static func statusLines(steps: [PlanShareStep], isPuttingBack: Bool) -> [String] {
+    /// The lines under the sheet's title while a share runs or is put back:
+    /// "Checking the plans…" until a share says what it is doing; none then
+    /// for a Stop Sharing or a Change Password.
+    static func statusLines(steps: [PlanShareStep], isPuttingBack: Bool, isAShare: Bool) -> [String] {
         if isPuttingBack {
             var lines: [String] = [PlanSharingWording.puttingBack]
             if steps.contains(.newVersionWasLive) {
@@ -278,6 +279,6 @@ nonisolated extension PlanSharing {
         if steps.contains(.sending) {
             return [PlanSharingWording.sendingThePlans]
         }
-        return []
+        return isAShare ? [PlanSharingWording.checkingThePlans] : []
     }
 }

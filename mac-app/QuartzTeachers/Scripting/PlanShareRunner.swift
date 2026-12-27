@@ -56,6 +56,36 @@ final class PlanShareRunner {
     /// dialog: Share Again or Later.
     var isAskingAboutNewPassword: Bool = false
 
+    /// Whether the teacher went on from the files to "Share without a
+    /// password?" (#992). Back takes it away.
+    private(set) var isAtThePasswordQuestion: Bool = false
+
+    /// What the teacher has typed for the question the launcher is asking,
+    /// here and not in the step that draws it: a line of output takes the
+    /// step away for a moment.
+    var typedAnswer: String = ""
+
+    /// Which of the launcher's questions `typedAnswer` belongs to.
+    private var questionBeingAnswered: String = ""
+
+    /// The credentials given in this run, by name, never what they were.
+    private var answeredRequests: Set<String> = []
+
+    /// Whether the teacher's choices could not be written beside the marker,
+    /// so the share was declined rather than go without them.
+    private var choicesWereNotKept: Bool = false
+
+    /// Whether the last run ended with nothing for the sheet to say: it was
+    /// cancelled, or everything is as it was, and the sheet closes.
+    private var endedWithNothingToTell: Bool = false
+
+    /// Whether the year's plans were already shared as the run began.
+    private var wasSharedBefore: Bool = false
+
+    /// Whether the sheet is the size of the two tables: settled as a run
+    /// starts, and kept to its end.
+    private(set) var isTheSizeOfTheFiles: Bool = false
+
     /// Whether an earlier school year of the course is still shared, for
     /// the dialog's earlier-years row; set by the bar before each start.
     var earlierYearShared: Bool = false
@@ -66,6 +96,7 @@ final class PlanShareRunner {
     private var lastFolder: URL?
     private var lastIncludeAnswerKeys: Bool = false
     private var lastAccountID: String = ""
+    private var lastWarns: Bool = false
 
     /// Whether Plantoir started what runs by itself (`PlanShareLaterTries`):
     /// a quit neither asks about it nor waits for it (ruling 209.11).
@@ -91,27 +122,94 @@ final class PlanShareRunner {
 
     // MARK: - Computed properties
 
-    /// The console sheet's title.
-    var title: String {
-        if choice == .stop {
-            return "Stopping sharing the \(PlanSharing.yearLabel(year)) unit plans"
+    /// The sheet's one title, by what was pressed: the same from the start to
+    /// the end (unitPlanning.share.oneSheet.titles).
+    var sheetTitle: String {
+        var title: String = PlanSharingWording.sharingSheetTitle
+        switch CourseActivity.PlanWork.of(choice) {
+        case .sharing:
+            break
+        case .changingPassword:
+            title = PlanSharingWording.changingPasswordSheetTitle
+        case .stopping:
+            title = PlanSharingWording.stoppingSheetTitle
         }
-        // A Change Password saves a new password and sends nothing (#833),
-        // so its console is not called sharing (#863 review).
-        if choice == .changePassword {
-            return "Changing the password for the \(PlanSharing.yearLabel(year)) unit plans"
-        }
-        return "Sharing the \(PlanSharing.yearLabel(year)) unit plans"
+        return title.replacingOccurrences(of: "{year}", with: PlanSharing.yearLabel(year))
     }
 
-    /// The sheet's own title: the run's name when it ended with an address
-    /// still open (#1087, ruling 187), and what every run has otherwise.
-    var sheetTitle: String {
-        if runner.planStillOpenNotice == nil {
-            return PlanSharingWording.consoleSheetTitle
+    /// The step the sheet shows now.
+    var step: PlanShareSheetStep {
+        return PlanShareSheetStep.of(PlanShareSheetStep.Situation(
+            isUnderWay: runner.isRunning || isPuttingBack || owesAnEnd,
+            isPuttingBack: isPuttingBack,
+            isAwaitingInput: runner.isAwaitingInput,
+            asksAboutTheFiles: runner.isAskingAboutPlanShareLists,
+            asksForACredential: runner.pendingCredentialRequest != nil,
+            isAtThePasswordQuestion: isAtThePasswordQuestion,
+            asksAboutTheNewPassword: isAskingAboutNewPassword
+        ))
+    }
+
+    /// How the last run ended, for the sheet's last step.
+    var outcome: PlanShareOutcome {
+        if let couldNotStart {
+            // Nothing ran, and its own words say what did not happen.
+            return .failed(says: nil, why: couldNotStart)
         }
-        let title: String = choice == .stop ? PlanSharingWording.stoppingSheetTitle : PlanSharingWording.sharingSheetTitle
-        return title.replacingOccurrences(of: "{year}", with: PlanSharing.yearLabel(year))
+        if endedWithNothingToTell {
+            return .nothingToTell
+        }
+        if let launchProblem = runner.launchProblem {
+            return .failed(says: PlanShareOutcome.sentence(for: choice, wasShared: wasSharedBefore), why: launchProblem)
+        }
+        if choicesWereNotKept {
+            return .failed(says: PlanShareOutcome.sentence(for: choice, wasShared: wasSharedBefore), why: nil)
+        }
+        guard let exitCode = runner.lastExitCode else {
+            return .nothingToTell
+        }
+        if exitCode != 0 {
+            return PlanShareOutcome.failure(
+                choice: choice, wasShared: wasSharedBefore,
+                output: runner.transcript.recentText(maximumCharacters: 8000)
+            )
+        }
+        return .done
+    }
+
+    /// Whether the launcher listed what needs fixing in the plans, which only
+    /// the details hold.
+    var theDetailsListWhatToFix: Bool {
+        if case .failed(_, let why) = outcome, let why {
+            return why == PlanShareOutcome.thingsToFix(in: runner.transcript.recentText(maximumCharacters: 8000))
+        }
+        return false
+    }
+
+    /// The plans' address, once a share has succeeded.
+    var sharedAddress: String? {
+        guard isAShare, outcome == .done, runner.lastExitCode == 0, let course = lastCourse else {
+            return nil
+        }
+        for marker in PlanSharing.markers(courseDirectory: course.directoryURL) {
+            if marker.year == year {
+                return marker.address
+            }
+        }
+        return nil
+    }
+
+    /// What was wrong with the username or password just given, when the
+    /// launcher asks for it a second time: its own words.
+    var whyItAsksAgain: String? {
+        guard let request = runner.pendingCredentialRequest, answeredRequests.contains(request.name) else {
+            return nil
+        }
+        if request.name != CredentialRequest.unitPlanUsername.name && request.name != CredentialRequest.unitPlanPassword.name {
+            return nil
+        }
+        let words: String = runner.pendingQuestion.trimmingCharacters(in: CharacterSet(charactersIn: ": "))
+        return words + "."
     }
 
     var isPuttingBack: Bool {
@@ -162,7 +260,11 @@ final class PlanShareRunner {
 
     /// The lines under the sheet's title.
     var statusLines: [String] {
-        return PlanSharing.statusLines(steps: runner.planShareSteps, isPuttingBack: (isPuttingBack || theSharePutsBack) && !isPastTakingBack)
+        return PlanSharing.statusLines(
+            steps: runner.planShareSteps,
+            isPuttingBack: (isPuttingBack || theSharePutsBack) && !isPastTakingBack,
+            isAShare: isAShare && stopping == .no
+        )
     }
 
     /// Whether the new version is proved: the share is finished from here,
@@ -254,7 +356,8 @@ final class PlanShareRunner {
         includeAnswerKeys: Bool,
         year: Int,
         cloudflareAccountID: String,
-        warns: Bool = false
+        warns: Bool = false,
+        keeping keptPlaces: [String: PlanShareTable] = [:]
     ) {
         if runner.isRunning {
             return
@@ -263,12 +366,18 @@ final class PlanShareRunner {
         lastFolder = folder
         lastIncludeAnswerKeys = includeAnswerKeys
         lastAccountID = cloudflareAccountID
+        // Before the course is held: when another program has it, Try Again
+        // is for this, and not for what ran before it.
+        self.choice = choice
+        lastWarns = warns
         if !holdTheCourse(course, folder: folder, work: CourseActivity.PlanWork.of(choice), isALaterTry: false) {
             return
         }
         stopping = .no
-        self.choice = choice
         self.year = year
+        wasSharedBefore = PlanShareRunner.isShared(course: course, year: year)
+        forgetTheLastRun()
+        isTheSizeOfTheFiles = isAShare
         isShowingSheet = true
         let arguments: [String] = PlanSharing.arguments(
             courseCode: course.code,
@@ -281,6 +390,7 @@ final class PlanShareRunner {
         // and the public-address warning comes after them (#833).
         runner.planShareCourseDirectory = course.directoryURL
         runner.planShareWarns = warns
+        runner.planShareKeptPlaces = keptPlaces
         runner.planShareYear = year
         runner.run(scriptNamed: "deploy.sh", arguments: arguments, workingDirectory: folder)
         owesAnEnd = runner.isRunning
@@ -306,7 +416,7 @@ final class PlanShareRunner {
             // closes.
             runner.lastExitCode = nil
             releaseTheCourse()
-            isShowingSheet = false
+            closeWithNothingToTell()
             return
         }
         if stopping == .endingTheShare && runner.lastExitCode != 0 && !isLeftForTheNextOpening {
@@ -350,10 +460,19 @@ final class PlanShareRunner {
         startAgain(.shareAgain)
     }
 
+    /// Try Again after a failure: the same thing once more, in the same sheet,
+    /// with the options and the teacher's moves as they were.
+    func tryAgain() {
+        startAgain(
+            choice, warns: lastWarns, keeping: runner.planShareTables?.places ?? runner.planShareKeptPlaces
+        )
+    }
+
     /// Runs a choice for the course and year of the last run: Share Again
-    /// above, and Try Again on the sheet, which asks nothing a second time
-    /// (#1087, ruling 187).
-    func startAgain(_ choice: PlanSharing.Choice) {
+    /// and Try Again, which asks nothing a second time (#1087, ruling 187).
+    func startAgain(
+        _ choice: PlanSharing.Choice, warns: Bool = false, keeping keptPlaces: [String: PlanShareTable] = [:]
+    ) {
         guard let course = lastCourse, let folder = lastFolder else {
             return
         }
@@ -363,9 +482,138 @@ final class PlanShareRunner {
             choice: choice,
             includeAnswerKeys: lastIncludeAnswerKeys,
             year: year,
-            cloudflareAccountID: lastAccountID
+            cloudflareAccountID: lastAccountID,
+            warns: warns,
+            keeping: keptPlaces
         )
     }
+
+    // MARK: - Functions: the sheet's steps
+
+    /// Share or Continue on the files.
+    func goOnFromTheFiles() {
+        if runner.planShareWarns {
+            isAtThePasswordQuestion = true
+            return
+        }
+        shareTheFiles()
+    }
+
+    /// Back, on the password question: the tables are as they were left.
+    func goBackToTheFiles() {
+        isAtThePasswordQuestion = false
+    }
+
+    /// Answers yes, once the places the teacher settled are in the year's
+    /// marker (rememberedChoices). A marker that cannot be written is a no,
+    /// never a share that ignores the moves.
+    func shareTheFiles() {
+        guard step == .files || step == .passwordQuestion, let tables = runner.planShareTables else {
+            return
+        }
+        isAtThePasswordQuestion = false
+        if writeTheChoices(of: tables) {
+            runner.send(line: "y")
+        } else {
+            choicesWereNotKept = true
+            runner.send(line: "n")
+        }
+    }
+
+    /// Writes the tables' choices into the year's marker; false when there is
+    /// no course folder to write them in or the write failed.
+    func writeTheChoices(of tables: PlanShareTablesModel) -> Bool {
+        guard let courseDirectory = runner.planShareCourseDirectory, tables.lists.year > 0 else {
+            return false
+        }
+        let markerURL: URL = PlanSharing.markerURL(courseDirectory: courseDirectory, year: tables.lists.year)
+        let previous: [String: String] = PlanSharing.rememberedChoices(markerURL: markerURL)
+        return PlanSharing.writeChoices(tables.choicesToWrite(previous: previous), to: markerURL)
+    }
+
+    /// Begins the answer to the question the launcher asks now, unless it is
+    /// the one being answered already.
+    func beginTheAnswer() {
+        if !step.isAQuestionOfTheLauncher || questionBeingAnswered == runner.pendingQuestion {
+            return
+        }
+        questionBeingAnswered = runner.pendingQuestion
+        typedAnswer = runner.suggestedAnswer
+    }
+
+    /// Continue on a username, a password, a token or an Account ID, and Send
+    /// on any other question.
+    func sendTheAnswer(_ answer: String) {
+        if !step.isAQuestionOfTheLauncher {
+            return
+        }
+        if let request = runner.pendingCredentialRequest {
+            answeredRequests.insert(request.name)
+        }
+        typedAnswer = ""
+        questionBeingAnswered = ""
+        runner.send(line: answer)
+    }
+
+    /// Cancel and Escape while the launcher asks something: the whole share
+    /// ends and the sheet closes. Nothing has been sent, so nothing is asked.
+    func cancelAtAQuestion() {
+        let asked: PlanShareSheetStep = step
+        if !asked.isAQuestionOfTheLauncher {
+            return
+        }
+        closeWithNothingToTell()
+        typedAnswer = ""
+        if asked == .files || asked == .passwordQuestion {
+            isAtThePasswordQuestion = false
+            runner.send(line: "n")
+        } else {
+            runner.cancelPendingQuestion()
+        }
+    }
+
+    /// Done, Not Now, or the system closing the sheet at its last step.
+    func closeTheSheet() {
+        if couldNotStart != nil {
+            // Nothing ran, so an earlier run's ending is not drawn either.
+            endedWithNothingToTell = true
+        }
+        isShowingSheet = false
+        isAskingAboutNewPassword = false
+        couldNotStart = nil
+    }
+
+    /// Closes the sheet on a run that was cancelled or put back: it neither
+    /// draws nor says how that ended as it goes.
+    private func closeWithNothingToTell() {
+        endedWithNothingToTell = true
+        couldNotStart = nil
+        isShowingSheet = false
+    }
+
+    /// Whether the year's plans are shared now: an address, and neither a
+    /// share nor a Stop Sharing left part way.
+    static func isShared(course: Course, year: Int) -> Bool {
+        for marker in PlanSharing.markers(courseDirectory: course.directoryURL) {
+            if marker.year == year {
+                return marker.state != "sending" && marker.state != "stopping"
+            }
+        }
+        return false
+    }
+
+    private func forgetTheLastRun() {
+        couldNotStart = nil
+        isAtThePasswordQuestion = false
+        isAskingAboutNewPassword = false
+        choicesWereNotKept = false
+        endedWithNothingToTell = false
+        typedAnswer = ""
+        questionBeingAnswered = ""
+        answeredRequests = []
+    }
+
+    // MARK: - Functions: stopping and putting back
 
     /// Cancel, from the console, of a share, a Stop Sharing or a Change
     /// Password. It is ended where it runs, in the
@@ -465,6 +713,10 @@ final class PlanShareRunner {
         }
         let before: PlanShareBefore? = PlanShareBefore.read(courseDirectory: course.directoryURL, year: year)
         putsBackACancel = before?.wasCancelled ?? false
+        forgetTheLastRun()
+        if !isShowingSheet {
+            isTheSizeOfTheFiles = false
+        }
         isShowingSheet = showsTheSheet
         runner.planShareCourseDirectory = course.directoryURL
         runner.planShareYear = year
@@ -509,7 +761,7 @@ final class PlanShareRunner {
         // That run's ending is no longer anything to tell: without this the
         // sheet would say "Something went wrong" as it closes.
         runner.lastExitCode = nil
-        isShowingSheet = false
+        closeWithNothingToTell()
     }
 
     private func runThePuttingBack() {
@@ -544,7 +796,7 @@ final class PlanShareRunner {
             return
         }
         if runner.lastExitCode == 0 && !isPastTakingBack {
-            isShowingSheet = false
+            closeWithNothingToTell()
         }
     }
 

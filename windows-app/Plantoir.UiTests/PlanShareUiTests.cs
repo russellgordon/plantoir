@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.Text;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
 using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
@@ -116,6 +118,124 @@ public class PlanShareUiTests
         app.BringToFront();
         Assert.Equal(Address, app.Find("planShareAddress", "the address").Name);
         app.AssertAbsent("planShareButton", "Share Unit Plans, once shared");
+    });
+
+    // MARK: - One dialog from the press to the end
+
+    /// <summary>
+    /// A stand-in for <c>deploy.ps1</c> that lists two documents and asks about
+    /// them, writing each answer on a line of <c>answers.txt</c>. A no ends as
+    /// the real one does. A yes meets no network.
+    /// </summary>
+    private static void StandInThatAsks(string workingFolder)
+    {
+        int year = SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now));
+        string Listed(string name) => "Write-Host '" + PlanShareLists.DocumentMarker + " {\"place\": \"unit-1-cells/pdfs/" + name + "\", \"name\": \"" + name
+            + "\", \"unit\": \"unit-1-cells\", \"unitOrder\": 1, \"folder\": \"pdfs\", \"kind\": \"PDF\", \"answerKey\": null, \"movable\": true, \"start\": \"shared\"}'\r\n";
+        string launcher =
+            // Plantoir also asks it whether a token is saved, which is no share.
+            "if ($args -notcontains '--plans') { exit 1 }\r\n" +
+            "Write-Host '" + PlanShareLists.BeginMarker + " " + year + " protected:no tick:no ownFiles:3'\r\n" +
+            Listed("Cells.pdf") + Listed("Tissues.pdf") +
+            "Write-Host '" + PlanShareLists.EndMarker + "'\r\n" +
+            "$answer = Read-Host '" + PlanShareLists.Question + " [y/N]'\r\n" +
+            "Add-Content -LiteralPath \"$PSScriptRoot\\answers.txt\" -Value $answer\r\n" +
+            "if ($answer -ne 'y') { Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed'; exit 0 }\r\n" +
+            "Write-Host 'Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there.'\r\nexit 1\r\n";
+        File.WriteAllText(Path.Combine(workingFolder, "deploy.ps1"), launcher, new UTF8Encoding(true));
+    }
+
+    private static string SharingTitle => PlanSharing.SheetTitle(PlanShareChoice.ShareOpen, SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now)));
+
+    private static string[] Answers(DrivenApp app)
+    {
+        string path = Path.Combine(app.WorkspacePath, "answers.txt");
+        return File.Exists(path) ? File.ReadAllLines(path) : Array.Empty<string>();
+    }
+
+    /// <summary>The step that asks <paramref name="question"/>, under the dialog's one title.</summary>
+    private static AutomationElement StepAsking(DrivenApp app, string question)
+    {
+        AutomationElement? dialog = DialogSaying(app, question);
+        Assert.True(dialog is not null, $"the dialog never asked \"{question}\"");
+        Assert.Equal(SharingTitle, dialog!.Name);
+        return dialog;
+    }
+
+    private static AutomationElement ButtonOf(AutomationElement dialog, string part) =>
+        dialog.FindFirstDescendant(cf => cf.ByAutomationId(part)) ?? throw new Xunit.Sdk.XunitException("the dialog has no " + part);
+
+    private static AutomationElement RowOf(DrivenApp app, string table, string name) =>
+        Retry.WhileNull(() => app.Find(table, "the table").FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem))
+            .FirstOrDefault(row => row.Name.StartsWith(name, StringComparison.Ordinal)), Patience).Result
+        ?? throw new Xunit.Sdk.XunitException($"{name} is not in {table}");
+
+    /// <summary>Share Unit Plans, up to the tables with Cells.pdf moved to Not shared.</summary>
+    private static void ShareAsFarAsTheTables(DrivenApp app)
+    {
+        StandInThatAsks(app.WorkspacePath);
+        ShowTheBar(app);
+        app.Find("planShareButton", "Share Unit Plans").AsButton().Invoke();
+        StepAsking(app, PlanSharingWording.ListsSheetTitle);
+        RowOf(app, "planShareSharedTable", "Cells.pdf").Patterns.SelectionItem.Pattern.Select();
+        AutomationElement move = app.Find("planShareMoveToNotShared", "the move to Not shared");
+        Assert.Equal(PlanShareTableWording.MoveToNotShared, move.Name);
+        move.AsButton().Invoke();
+        RowOf(app, "planShareNotSharedTable", "Cells.pdf");
+    }
+
+    /// <summary><c>oneSheet</c>: Continue, Back to the tables as they were left, and Escape on the password question ends the whole share.</summary>
+    [UiFact]
+    public void EscapeOnThePasswordQuestionEndsTheShareAndBackDoesNot() => PlanningTabUiTests.WithAnAssistant(() =>
+    {
+        using var app = Launch("{\"documents\": {}}");
+        ShareAsFarAsTheTables(app);
+        RowOf(app, "planShareSharedTable", "Tissues.pdf").Patterns.SelectionItem.Pattern.Select();
+        AutomationElement next = ButtonOf(StepAsking(app, PlanSharingWording.ListsSheetTitle), "PrimaryButton");
+        Assert.Equal(PlanSharingWording.ListsContinueButton, next.Name);
+        next.AsButton().Invoke();
+
+        AutomationElement question = StepAsking(app, PlanSharingWording.CrawlerWarningTitle);
+        WindowPicture.IfAsked(app.Window, "992-b-share-without-a-password");
+        AutomationElement back = ButtonOf(question, "SecondaryButton");
+        Assert.Equal(PlanSharingWording.Back, back.Name);
+        back.AsButton().Invoke();
+
+        AutomationElement tables = StepAsking(app, PlanSharingWording.ListsSheetTitle);
+        RowOf(app, "planShareNotSharedTable", "Cells.pdf");
+        Assert.True(RowOf(app, "planShareSharedTable", "Tissues.pdf").Patterns.SelectionItem.Pattern.IsSelected.Value, "Back lost what was chosen");
+        Assert.Empty(Answers(app));
+        ButtonOf(tables, "PrimaryButton").AsButton().Invoke();
+
+        StepAsking(app, PlanSharingWording.CrawlerWarningTitle);
+        CopyAPageEscapeUiTests.Front(app);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Escape did not end the share");
+        Assert.Equal(new[] { "n" }, Answers(app));
+    });
+
+    /// <summary><c>oneSheet.failed</c>: what did not happen, why, and Try Again with the moves kept.</summary>
+    [UiFact]
+    public void AShareWithNoNetworkSaysSoAndTryAgainKeepsTheMoves() => PlanningTabUiTests.WithAnAssistant(() =>
+    {
+        using var app = Launch("{\"documents\": {}}");
+        ShareAsFarAsTheTables(app);
+        ButtonOf(StepAsking(app, PlanSharingWording.ListsSheetTitle), "PrimaryButton").AsButton().Invoke();
+        ButtonOf(StepAsking(app, PlanSharingWording.CrawlerWarningTitle), "PrimaryButton").AsButton().Invoke();
+
+        AutomationElement failed = StepAsking(app, PlanSharingWording.NotShared);
+        Assert.Contains(PlanSharingWording.CouldNotReachCloudflare, DrivenApp.TextsUnder(failed));
+        Assert.Equal(new[] { "y" }, Answers(app));
+        WindowPicture.IfAsked(app.Window, "992-b-share-that-failed");
+        AutomationElement again = ButtonOf(failed, "PrimaryButton");
+        Assert.Equal(PlanSharingWording.TryAgain, again.Name);
+        again.AsButton().Invoke();
+
+        AutomationElement tables = StepAsking(app, PlanSharingWording.ListsSheetTitle);
+        RowOf(app, "planShareNotSharedTable", "Cells.pdf");
+        ButtonOf(tables, "CloseButton").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Cancel did not end the share");
+        Assert.Equal(new[] { "y", "n" }, Answers(app));
     });
 
     // MARK: - Quitting

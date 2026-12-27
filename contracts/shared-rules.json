@@ -48957,7 +48957,7 @@
         ]
       },
       "wordsForTheTables": {
-        "rule": "#833: every sentence and label the two tables' sheet shows, by key; the app names each by key and its test compares them with these. The sheet's title is openShareLists.sheetTitle, its by-name sentence openShareLists.byName, its button openShareLists.shareButton, and Cancel is the default.",
+        "rule": "#833: every sentence and label the two tables' sheet shows, by key; the app names each by key and its test compares them with these. The step's question is openShareLists.sheetTitle, its by-name sentence openShareLists.byName, its button openShareLists.shareButton or openShareLists.continueButton (oneSheet). moveToNotShared and moveToShared name the same two commands everywhere they appear: the arrow buttons, a row's own menu, and on a Mac the Edit menu (oneSheet.moving; Russell, 2026-12-23, ruling 154, J1).",
         "sharedTable": "Shared ({count})",
         "notSharedTable": "Not shared ({count})",
         "countAll": "{n}",
@@ -48968,8 +48968,8 @@
         "columnKind": "Kind",
         "columnNote": "Note",
         "noUnit": "Not in a unit",
-        "moveToNotShared": "Don't Share",
-        "moveToShared": "Share",
+        "moveToNotShared": "Move to Not Shared",
+        "moveToShared": "Move to Shared",
         "moveToNotSharedHelp": "Move the selected documents to Not shared",
         "moveToSharedHelp": "Move the selected documents to Shared",
         "movedToNotShared": "{n} moved to Not shared.",
@@ -48988,7 +48988,7 @@
         "emptyTable": "(none)"
       },
       "openShareLists": {
-        "rule": "Named for #709's open share; since #833 (Russell, 2026-11-13, ruling 5) EVERY share asks, protected ones too. Before anything is sent, share_plan.py prints the plan's DOCUMENTS (documents) in two lists, `sharedHeading` (`sharedHeadingProtected` for a share with a password) and `leftOutHeading`, each by file place with where it starts (startingPlace, remembered choices applied), the `ownFilesLine` count of what always goes, `byName`, and asks `question` (`questionProtected`); the share goes only on y or yes. In the app the question is answered ONLY in a sheet of its own: the two tables (wordsForTheTables), read from the marker lines (`markers`), with drag and drop and the move buttons, the `byName` sentence, and Share or Cancel with Cancel the default and Escape Cancel too (#832); never the generic question alert and never behind Show Details. When the teacher presses Share the app writes the settled places into the marker (rememberedChoices) and only then answers y; share_plan.py re-reads them, refuses a list naming a file it would never share, and stages exactly the listed documents that settle in Shared, holding back any document that appeared after the lists were printed. Under --non-interactive nothing is asked: the remembered choices and the rule decide, the lists are printed with `nonInteractive`, and the share goes. A no, an empty answer, Cancel or no answer at all shares nothing: `declined`, the marker PLANTOIR_PLAN_REFUSED: <CODE+> notConfirmed, exit 0. No sentence anywhere says a share holds no answers.",
+        "rule": "Named for #709's open share; since #833 (Russell, 2026-11-13, ruling 5) EVERY share asks, protected ones too. Before anything is sent, share_plan.py prints the plan's DOCUMENTS (documents) in two lists, `sharedHeading` (`sharedHeadingProtected` for a share with a password) and `leftOutHeading`, each by file place with where it starts (startingPlace, remembered choices applied), the `ownFilesLine` count of what always goes, `byName`, and asks `question` (`questionProtected`); the share goes only on y or yes. In the app the question is answered ONLY in the share's own sheet (oneSheet): the two tables (wordsForTheTables), read from the marker lines (`markers`), with drag and drop and the move buttons, the `byName` sentence, Cancel, and `shareButton` or `continueButton` (oneSheet says which); Escape is Cancel, and no button that shares is the default; never the generic question alert and never behind Show Details. When the teacher shares the app writes the settled places into the marker (rememberedChoices) and only then answers y; share_plan.py re-reads them, refuses a list naming a file it would never share, and stages exactly the listed documents that settle in Shared, holding back any document that appeared after the lists were printed. Under --non-interactive nothing is asked: the remembered choices and the rule decide, the lists are printed with `nonInteractive`, and the share goes. A no, an empty answer, Cancel or no answer at all shares nothing: `declined`, the marker PLANTOIR_PLAN_REFUSED: <CODE+> notConfirmed, exit 0. No sentence anywhere says a share holds no answers.",
         "sharedHeading": "These files will be shared with anyone who has the address:",
         "sharedHeadingProtected": "These files will be shared with anyone who has the address and the password:",
         "leftOutHeading": "These files are left out:",
@@ -49019,7 +49019,8 @@
           "rule": "Each listed document is printed twice: once in the lists a person reads at a terminal, and once as a marker line, `document` followed by one space and a JSON object on one line (ASCII only, so a line break or an accent in a name is escaped) carrying `documentKeys`: its place in the plan, its name, its unit and the unit's place in the list of plans (unitOrder, from the order the plan's index.html links its units, then by name), its folder inside the unit, its kind, answerKey (folder, hint or null), whether it can be moved, and where it starts (shared or notShared). Between `begin`, which carries the year whose marker holds the choices, whether the share is protected, whether Include Answer Keys was ticked and the count of the plan's own files, and `end`. Each ends in a colon, so every reader's one rule for a machine line, PLANTOIR_ and capitals then a colon, keeps all three out of the console. The app reads only the marker lines; it never reads the console's own lines for the lists. Until #833 the lists were `shared` and `leftOut` lines carrying a place each; neither is printed now."
         },
         "sheetTitle": "Share these files?",
-        "shareButton": "Share"
+        "shareButton": "Share",
+        "continueButton": "Continue"
       },
       "stopPutsBack": {
         "rule": "A share ends in one of two states, fully shared or exactly as before it began, and Plantoir says so whenever it has not got there yet (#992, ruling 191). After Cancel, Quit or a power cut the launcher runs share_plan.py --put-back: it ends what is left of the share, takes this share's own copy back (Cloudflare's roll-back to the copy that was live, then the delete of the new one; or the delete of a project the share made), and puts the marker back byte for byte. It relies on nothing the stopped share did on its way out. A copy is this share's own only when it carries `Plantoir share <share id>`, so another computer's share is never taken back. `putBack` is said only for what was seen: Cloudflare's record as before for ten seconds with no new copy, and, when the new version had been live, the main address giving the version before at the end of a full minute, which three agreeing answers never end early (24 s of good answers came between bad ones). Otherwise notPutBack is said and the record stays for the next try. A share that fails before its point of no return is put back by the share itself. So is one never proved: a new version whose address does not give this share's own answers within proof's 60 s is taken back at once (Russell, 2026-12-23, ruling 204), the older copy never having been touched, and the Planning tab says words.putBackAfterStopping until the next share.",
@@ -49696,8 +49697,89 @@
           {"markers": {"2026": "open"}, "year": null}
         ]
       },
+      "oneSheet": {
+        "rule": "One sheet from the press to the end (Russell, #992, 2026-11-18, and page five, J1 and J2, 2026-12-23, ruling 154). At most one sheet is ever on the window. It changes in place, and which step it shows is worked out from the running share every time; what the teacher has typed, moved, searched for or selected is kept outside the step, so a line of output or a trip to the next step and Back loses nothing. A question of any kind is a step in it, never a sheet over it; only the alert that asks before stopping a share stands in front of it.",
+        "title": "The sheet's title is one of `titles`, by what was pressed, and stays the same from the start to the end. A step that asks something says its own question under it.",
+        "titles": [
+          {
+            "choices": [
+              "shareOpen",
+              "shareProtected",
+              "shareAgain",
+              "addPassword",
+              "removePassword"
+            ],
+            "title": "sharingSheetTitle"
+          },
+          {
+            "choices": [
+              "changePassword"
+            ],
+            "title": "changingPasswordSheetTitle"
+          },
+          {
+            "choices": [
+              "stop"
+            ],
+            "title": "stoppingSheetTitle"
+          }
+        ],
+        "working": "Until the share says what it is doing (stopPutsBack.steps), a share says words.checkingThePlans.",
+        "cancel": "Cancel, and Escape as Cancel, end the whole share on every step and close the sheet, the question about sharing without a password included. Nothing has been sent while a question is open, so those ask nothing first and nothing was shared.",
+        "back": "words.back is a button on the question about sharing without a password, and nowhere else. It returns to the tables with every move, the search, the unit and the selection as they were.",
+        "filesButton": "openShareLists.continueButton when the question about sharing without a password follows (warningCases); openShareLists.shareButton only when pressing it starts the share. Share is never the default button.",
+        "moving": {
+          "rule": "The two moves carry the names wordsForTheTables.moveToShared and moveToNotShared wherever they appear, and are grey when nothing they could move is selected. On a Mac they are also in the Edit menu, with their keys, and Find is Edit ▸ Find ▸ Find…; no other key moves a file. Windows chooses its own keys, from those Windows leaves free.",
+          "macKeys": {
+            "moveToShared": "Option-Command-Left Arrow",
+            "moveToNotShared": "Option-Command-Right Arrow",
+            "find": "Command-F"
+          }
+        },
+        "failed": {
+          "rule": "A run that fails says what did not happen (`says`, by what was pressed), then why, when Plantoir knows, then Show Details, Done (Escape) and words.tryAgain (the default). Try Again starts the same thing again in the same sheet with the teacher's choices kept: the options, and where each file was moved. words.couldNotReachCloudflare is the why when the computer could not reach it. `says` is left out when the share did reach the website and only its password could not be confirmed (refusals.notProtectedYet), because then it is not so. A sheet with words of its own keeps them: stillOpenSheet, a share that could not be put back (stopPutsBack), and the website builder's trouble.",
+          "says": [
+            {
+              "choices": [
+                "shareOpen",
+                "shareProtected",
+                "shareAgain",
+                "addPassword",
+                "removePassword"
+              ],
+              "alreadyShared": false,
+              "words": "notShared"
+            },
+            {
+              "choices": [
+                "shareOpen",
+                "shareProtected",
+                "shareAgain",
+                "addPassword",
+                "removePassword"
+              ],
+              "alreadyShared": true,
+              "words": "notSharedAgain"
+            },
+            {
+              "choices": [
+                "changePassword"
+              ],
+              "alreadyShared": true,
+              "words": "passwordNotChanged"
+            },
+            {
+              "choices": [
+                "stop"
+              ],
+              "alreadyShared": true,
+              "words": "stillShared"
+            }
+          ]
+        }
+      },
       "stillOpenSheet": {
-        "rule": "The share's sheet when a run ends with the outcome unconfirmed (PLANTOIR_PLAN_STOPPED) or the reason stillOpenWithoutPassword (PLANTOIR_PLAN_REFUSED): in place of \"Something went wrong\", the notice's title in bold with no symbol beside it (ruling 221.3, on both platforms; the planning bar's banner keeps its own), its message, then words.keepsChecking after a Stop Sharing and words.stillOpenAdvice after a password; Show Details; Done (Escape); Try Again (the default), which does what the notice's Try Again does, with no second question (Russell, 2026-12-23, ruling 187). The sheet's title is words.stoppingSheetTitle or words.sharingSheetTitle. Any other failure is as it was. When a look clears the notice (lookAgain) while the sheet is open, the sheet closes by itself, never saying what is no longer true; its Try Again is grey while a later try (stopPutsBack.laterTries) has the course."
+        "rule": "The share's sheet when a run ends with the outcome unconfirmed (PLANTOIR_PLAN_STOPPED) or the reason stillOpenWithoutPassword (PLANTOIR_PLAN_REFUSED): in place of \"Something went wrong\", the notice's title in bold with no symbol beside it (ruling 221.3, on both platforms; the planning bar's banner keeps its own), its message, then words.keepsChecking after a Stop Sharing and words.stillOpenAdvice after a password; Show Details; Done (Escape); Try Again (the default), which does what the notice's Try Again does, with no second question (Russell, 2026-12-23, ruling 187). The sheet's title is words.stoppingSheetTitle or words.sharingSheetTitle. Any other failure is oneSheet.failed. When a look clears the notice (lookAgain) while the sheet is open, the sheet closes by itself, never saying what is no longer true; its Try Again is grey while a later try (stopPutsBack.laterTries) has the course."
       },
       "stopCases": {
         "goneInARow": 3,
@@ -50201,7 +50283,7 @@
         "why": "Measured 2026-11-12 (S3): every deploy is also a deployment with an address of its own, and after an open share was re-shared protected, the OLD open deployment's own address still served the list of plans and a PDF with 200 and no password, while the main address answered 401. After its delete the old address answered 404 within 10 s (S4). The active production deployment cannot be deleted (400, 8000034)."
       },
       "warningSheet": {
-        "rule": "#834 (Russell, 2026-11-13: 'This dialog reads as a wall of text. Separate pertinent information from the message the app is trying to convey.'), applied by #833 to the public-address warning. A small sheet, not a plain alert: the title words.crawlerWarningTitle asks the question; one short sentence, words.crawlerWarningMessage; then labelled rows in the system's own form styling, each label and value its own key: crawlerRowLabel / crawlerRowValue; documentsRowLabel / documentsRowValue with the two tables' full counts; answerKeysRowLabel / answerKeysRowValue ONLY when an answer key of either kind sits in Shared (a row whose fact is missing is absent, never blank); passwordRowLabel / passwordRowValue. Then Cancel, which answers Escape, and words.shareAnyway, which takes no key; no button is the default, so Return does nothing (#973, Russell 2026-11-15, following Apple's Human Interface Guidelines). Closed any other way without an answer (Command-Period, or however the system ends the sheet), the question is answered Cancel, exactly once, and an answered question records nothing more when its sheet closes (#973, Russell 2026-11-16). Since #833 it comes AFTER the two tables, when the teacher presses Share there in a share warningCases says warns, because only then are the counts known; Cancel goes back to the tables, whose own Cancel shares nothing. VoiceOver reads the message, then each row as 'label, value'. The one-paragraph keys crawlerWarning and answerKeysClause are retired.",
+        "rule": "#834 (Russell, 2026-11-13: 'This dialog reads as a wall of text. Separate pertinent information from the message the app is trying to convey.'), applied by #833 to the public-address warning. A small sheet, not a plain alert: the title words.crawlerWarningTitle asks the question; one short sentence, words.crawlerWarningMessage; then labelled rows in the system's own form styling, each label and value its own key: crawlerRowLabel / crawlerRowValue; documentsRowLabel / documentsRowValue with the two tables' full counts; answerKeysRowLabel / answerKeysRowValue ONLY when an answer key of either kind sits in Shared (a row whose fact is missing is absent, never blank); passwordRowLabel / passwordRowValue. Then Cancel, which answers Escape, and words.shareAnyway, which takes no key; no button is the default, so Return does nothing (#973, Russell 2026-11-15, following Apple's Human Interface Guidelines). Closed any other way without an answer (Command-Period, or however the system ends the sheet), the question is answered Cancel, exactly once, and an answered question records nothing more when its sheet closes (#973, Russell 2026-11-16). Since #833 it comes AFTER the two tables, when the teacher presses Continue there in a share warningCases says warns, because only then are the counts known. It is a step of the share's one sheet (oneSheet), not a sheet over it: Cancel and Escape end the whole share, and Back returns to the tables as they were left (Russell, #992). VoiceOver reads the message, then each row as 'label, value'. The one-paragraph keys crawlerWarning and answerKeysClause are retired.",
         "cases": [
           {
             "name": "no key in Shared",
@@ -50613,7 +50695,7 @@
         "earlierYear": "{year}: {address}",
         "changePasswordNote": "A new password applies to this school year's plans once they are shared again; an earlier year keeps the password it was shared with.",
         "courseBusy": "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished.",
-        "consoleSheetTitle": "Sharing unit plans",
+        "checkingThePlans": "Checking the plans…",
         "sendingThePlans": "Sending the unit plans…",
         "puttingBack": "Putting the unit plans back as they were…",
         "puttingBackMinute": "Someone may still see the new version for up to a minute.",
@@ -50641,6 +50723,13 @@
         "courseRowMark": "The {year} unit plans may still be open. See the Planning tab.",
         "stoppingSheetTitle": "Stopping Sharing the {year} Unit Plans",
         "sharingSheetTitle": "Sharing the {year} Unit Plans",
+        "changingPasswordSheetTitle": "Changing the Password for the {year} Unit Plans",
+        "back": "Back",
+        "notShared": "The unit plans were not shared.",
+        "notSharedAgain": "The unit plans were not shared again. What you shared before is still there.",
+        "passwordNotChanged": "The password was not changed.",
+        "stillShared": "The unit plans are still shared.",
+        "couldNotReachCloudflare": "Plantoir could not reach Cloudflare. Check that this computer is online, then try again.",
         "tryAgain": "Try Again",
         "newPasswordSavedTitle": "Share the plans again with the new password?",
         "newPasswordSavedMessage": "The new password is not in use yet.",

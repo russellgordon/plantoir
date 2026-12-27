@@ -128,13 +128,44 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         Ending == PlanShareEnding.NothingChanged || Ending == PlanShareEnding.PutBack && !_endedWithoutACancel || _wasDeclined && Ending == PlanShareEnding.Finished || _isTold;
 
     /// <summary>
-    /// Why the run did not do its work, under "Something went wrong"; null when
-    /// nothing more can be said. A share that something else ended is as it was
-    /// before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
+    /// What a run that failed did not do (<c>oneSheet.failed.says</c>); null
+    /// for a share that did reach the website, whose failure is only in what
+    /// came after (<c>refusals.notProtectedYet</c>, or left to finish).
     /// </summary>
-    public string? WhyItFailed =>
-        Ending == PlanShareEnding.PutBack && IsAShare ? PlanSharingWording.PutBackAfterStopping
-        : Runner.LaunchProblem ?? Runner.FailureExplanation;
+    public string? WhatDidNotHappen =>
+        IsAShare && IsPastTakingBack ? null : PlanSharing.WhatDidNotHappen(Choice, _wasAlreadyShared);
+
+    /// <summary>
+    /// Why the run did not do its work, under <see cref="WhatDidNotHappen"/>;
+    /// null when nothing more can be said. A share that something else ended is
+    /// as it was before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
+    /// </summary>
+    public string? WhyItFailed
+    {
+        get
+        {
+            if (Runner.LaunchProblem is { } problem) return problem;
+            if (_whyItWasRefused is { } refused) return refused;
+            string output = Runner.Transcript.RecentText(8000);
+            if (PlanShareReport.SaysCloudflareWasOutOfReach(output)) return PlanSharingWording.CouldNotReachCloudflare;
+            if (Ending == PlanShareEnding.PutBack && IsAShare) return PlanSharingWording.PutBackAfterStopping;
+            return output.Contains(PlanSharingWording.NotProtectedYet, StringComparison.Ordinal)
+                ? PlanSharingWording.NotProtectedYet : Runner.FailureExplanation;
+        }
+    }
+
+    /// <summary>Whether the details are open from the start under a run that failed: they hold what the sentences do not.</summary>
+    public bool TheDetailsSayMore => _theOutputListsWhatToFix || WhyItFailed is null;
+
+    /// <summary>Whether this school year's plans were shared when the run was started; not so of a share or a Stop Sharing left unfinished.</summary>
+    private bool _wasAlreadyShared;
+
+    /// <summary>The last refusal the run said, in the contract's words; null when it said none that explains a failure.</summary>
+    private string? _whyItWasRefused;
+    private bool _theOutputListsWhatToFix;
+
+    /// <summary>The files chosen in the tables could not be written down, so the share was told no: a failure, not the teacher's answer.</summary>
+    private bool _choicesWereNotKept;
 
     private bool _saysAnAddressMayBeOpen;
     private bool _newPasswordWaits;
@@ -195,7 +226,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// <summary>What is being done, under the dialog's title (<c>stopPutsBack.steps</c>).</summary>
     public IReadOnlyList<string> StatusLines => PlanSharing.StatusLines(
         Steps, isPuttingBack: !IsPastTakingBack
-            && (Stopping is PlanShareStopping.EndingTheRun or PlanShareStopping.PuttingBack || _progress.ThisRunPutsBack));
+            && (Stopping is PlanShareStopping.EndingTheRun or PlanShareStopping.PuttingBack || _progress.ThisRunPutsBack),
+        checksFirst: IsAShare && !_isPuttingBack);
 
     /// <summary>
     /// Whether Plantoir started what runs by itself: a later try, which nobody
@@ -229,9 +261,16 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// </summary>
     private bool TheRunFinished => Runner.LastExitCode == 0 && (!_wasCancelled || _saidItFinished);
 
-    /// <summary>A Stop Sharing or a Change Password cancelled before the launcher had handed it over.</summary>
-    private bool NothingWasChanged =>
-        _wasCancelled && !IsAShare && !_progress.Steps.Contains(PlanShareStep.HandedOver) && !TheRecordIsThisRuns;
+    /// <summary>
+    /// A Stop Sharing or a Change Password cancelled before the launcher had
+    /// handed it over, or a share cancelled before it wrote its record, which
+    /// comes before anything it could change (<c>stopPutsBack.beforeFile</c>):
+    /// at the question for a token, a username or a password, say. A share that
+    /// met an earlier one's record is still put back.
+    /// </summary>
+    private bool NothingWasChanged => _wasCancelled && (IsAShare
+        ? Runner.ItsTreeHasGone && _recordAtTheStart is null && RecordText() is null && !_progress.Steps.Contains(PlanShareStep.Sending)
+        : !_progress.Steps.Contains(PlanShareStep.HandedOver) && !TheRecordIsThisRuns);
 
     /// <summary>A quit does not wait for a share to be finished, which can take over a minute.</summary>
     private bool IsLeftForTheNextOpening => _isForAQuit && PhaseInTheRecord == PlanSharePhase.Closing;
@@ -254,6 +293,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     public bool Start(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys)
     {
         if (!TakeTheCourse(work, choice, isALaterTry: false)) return false;
+        _wasAlreadyShared = PlanSharing.Markers(work.CourseFolder)
+            .Any(marker => marker.Year == work.Year && marker.Text("state") is not ("sending" or "stopping"));
         _putsBackACancel = false;
         return RunToTheEnd(() => StartTheLauncher(
             PlanSharing.Arguments(work.CourseCode, choice, includeAnswerKeys, work.Year, work.CloudflareAccountID), isAPuttingBack: false));
@@ -305,6 +346,17 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     {
         if (!Runner.IsRunning || CancelIsGrey) return;
         EndTheRun();
+    }
+
+    /// <summary>
+    /// No to the question about the files, because what was chosen in the
+    /// tables could not be written down: the run ends as a failure, since the
+    /// teacher had asked to share.
+    /// </summary>
+    public void DeclineBecauseTheChoicesWereNotKept()
+    {
+        _choicesWereNotKept = true;
+        Runner.SendLine("n");
     }
 
     /// <summary>
@@ -475,6 +527,9 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         _saysAnAddressMayBeOpen = false;
         _newPasswordWaits = false;
         _wasDeclined = false;
+        _whyItWasRefused = null;
+        _theOutputListsWhatToFix = false;
+        _choicesWereNotKept = false;
         Lists = null;
         _recordAtTheStart = RecordText();
         _progress = new PlanShareProgress(Choice, work.CourseFolder, work.Year) { IsPuttingBack = isAPuttingBack };
@@ -546,7 +601,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// <summary>The year's record decides, never the exit code alone: a launcher that could not start left everything as it was.</summary>
     private PlanShareEnding HowItEnded()
     {
-        if (!_isPuttingBack && TheRunFinished) return PlanShareEnding.Finished;
+        if (!_isPuttingBack && TheRunFinished)
+            return _choicesWereNotKept && _wasDeclined ? PlanShareEnding.Failed : PlanShareEnding.Finished;
         if (!_isPuttingBack && NothingWasChanged) return PlanShareEnding.NothingChanged;
         if (IsAShare)
         {
@@ -595,6 +651,11 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         if (PlanShareReport.SaysAnAddressMayBeOpen(line)) _saysAnAddressMayBeOpen = true;
         if (PlanShareReport.Words(PlanShareReport.PasswordSavedPrefix, line) is { Length: 3 } saved) _newPasswordWaits = saved[2] == "waiting";
         if (PlanShareReport.Words(PlanShareReport.RefusedPrefix, line) is { Length: 2 } refused) _wasDeclined = refused[1] == "notConfirmed";
+        if (PlanShareReport.IsARefusal(line))
+        {
+            _whyItWasRefused = PlanShareReport.WhyItWasRefused(line);
+            _theOutputListsWhatToFix = PlanShareReport.ListsWhatToFix(line);
+        }
         Lists = PlanShareLists.Read(line, Lists);
         if (!_progress.Note(line)) return;
         Notify(nameof(Steps));

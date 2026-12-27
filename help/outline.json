@@ -5192,11 +5192,7 @@
       "#863"
      ],
      "opensFrom": [
-      "sheet: PlanShareConsoleSheet",
-      "sheet: PlanShareListsSheet",
-      "sheet: FactsQuestionSheet (the public-address warning)",
-      "sheet: CredentialRequestSheet (unitPlanUsername)",
-      "sheet: CredentialRequestSheet (unitPlanPassword)"
+      "sheet: PlanShareSheet"
      ],
      "assistant": true,
      "needsPictures": true,

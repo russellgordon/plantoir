@@ -11,7 +11,7 @@ import Observation
 /// while a question is off, Cancel stops that task at once, as a preview's
 /// does. Alerts, https://developer.apple.com/design/human-interface-guidelines/alerts:
 /// the stopping button is the default, so Return stops (its key is written
-/// on the button in `TaskProgressView`, where the shortcut scan reads it).
+/// on the button in `StopQuestionAlert`, where the shortcut scan reads it).
 @Observable
 final class StopQuestionAsking {
 

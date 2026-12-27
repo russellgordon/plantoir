@@ -49,7 +49,7 @@ public static class PlanSharingWording
     public const string EarlierYear = "{year}: {address}";
     public const string ChangePasswordNote = "A new password applies to this school year's plans once they are shared again; an earlier year keeps the password it was shared with.";
     public const string CourseBusy = "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished.";
-    public const string ConsoleSheetTitle = "Sharing unit plans";
+    public const string CheckingThePlans = "Checking the plans…";
     public const string SendingThePlans = "Sending the unit plans…";
     public const string PuttingBack = "Putting the unit plans back as they were…";
     public const string PuttingBackMinute = "Someone may still see the new version for up to a minute.";
@@ -77,6 +77,13 @@ public static class PlanSharingWording
     public const string CourseRowMark = "The {year} unit plans may still be open. See the Planning tab.";
     public const string StoppingSheetTitle = "Stopping Sharing the {year} Unit Plans";
     public const string SharingSheetTitle = "Sharing the {year} Unit Plans";
+    public const string ChangingPasswordSheetTitle = "Changing the Password for the {year} Unit Plans";
+    public const string Back = "Back";
+    public const string NotShared = "The unit plans were not shared.";
+    public const string NotSharedAgain = "The unit plans were not shared again. What you shared before is still there.";
+    public const string PasswordNotChanged = "The password was not changed.";
+    public const string StillShared = "The unit plans are still shared.";
+    public const string CouldNotReachCloudflare = "Plantoir could not reach Cloudflare. Check that this computer is online, then try again.";
     public const string TryAgain = "Try Again";
     public const string NewPasswordSavedTitle = "Share the plans again with the new password?";
     public const string NewPasswordSavedMessage = "The new password is not in use yet.";
@@ -92,10 +99,22 @@ public static class PlanSharingWording
     /// <summary><c>refusals.oldCopyStillThere</c>, on the bar while the marker's oldCopies is above 0.</summary>
     public const string OldCopyStillThere = "These plans are shared as you asked, but an earlier copy could not be removed and may still open at its own address. Share Again to try once more.";
 
-    /// <summary><c>openShareLists</c>: the title, the by-name sentence and the button over the two tables.</summary>
+    /// <summary><c>refusals.notProtectedYet</c>: the one failure of a share that did reach the website.</summary>
+    public const string NotProtectedYet = "These plans were sent, but Plantoir could not confirm that the address asks for the password, so they are not shown as protected and may be open to anyone with the address. Share Again in a minute.";
+
+    /// <summary>The refusals a failed share says as its why (<c>refusals</c>, <c>refusalsOfOne</c>).</summary>
+    public const string CheckFound = "These plans were not shared, because {n} things in them need fixing first.";
+    public const string CheckFoundOne = "These plans were not shared, because 1 thing in them needs fixing first.";
+    public const string TooLarge = "These plans were not shared, because a file in them is larger than the 25 MB Cloudflare Pages takes.";
+    public const string NoPassword = "These plans were not shared, because no username and password were given for them.";
+    public const string ListNotShareable = "These plans were not shared, because the list of files to share named a file Plantoir cannot share.";
+    public const string StillSharing = "These unit plans are already being shared, so they cannot be shared again until that has finished.";
+
+    /// <summary><c>openShareLists</c>: the question, the by-name sentence and the two names of the button over the two tables.</summary>
     public const string ListsSheetTitle = "Share these files?";
     public const string ListsByName = "Both lists are by file name only. Plantoir has not read the files, so an answer written inside a page or a PDF is shared with it.";
     public const string ListsShareButton = "Share";
+    public const string ListsContinueButton = "Continue";
 }
 
 /// <summary>The words of the two tables of files (<c>unitPlanning.share.wordsForTheTables</c>), named the same way.</summary>
@@ -111,8 +130,8 @@ public static class PlanShareTableWording
     public const string ColumnKind = "Kind";
     public const string ColumnNote = "Note";
     public const string NoUnit = "Not in a unit";
-    public const string MoveToNotShared = "Don't Share";
-    public const string MoveToShared = "Share";
+    public const string MoveToNotShared = "Move to Not Shared";
+    public const string MoveToShared = "Move to Shared";
     public const string MoveToNotSharedHelp = "Move the selected documents to Not shared";
     public const string MoveToSharedHelp = "Move the selected documents to Shared";
     public const string MovedToNotShared = "{n} moved to Not shared.";

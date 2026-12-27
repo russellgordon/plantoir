@@ -2909,6 +2909,16 @@ app cannot record yet is held instead: `QuitKindsNotRecordedHere` (`shares`,
 source that fills `UnderWay`. The updater's own trail line keeps
 `WhatIsUnderWay` ("a deploy").
 
+**One dialog from the press to the end (#992, ruling 154, `unitPlanning.share.oneSheet`).**
+`PlanShareDialog` has one title for the whole run, by what was pressed
+(`PlanSharing.SheetTitle`), and each step's question stands under it. Over
+"Share without a password?" Cancel and Escape end the whole share, and Back is a
+button; the tables' view is kept meanwhile, so what was moved, searched for or
+selected is still there. A run that fails says what did not happen
+(`PlanShareRunner.WhatDidNotHappen`), why (`WhyItFailed`), and offers Try Again,
+which begins the new tables with the moves already made. A share that did reach
+the website is never said not to have been shared.
+
 **A share past taking back, a later try, and Cancel (#992, #1153, rulings
 209.11 to 209.13, 209.24I and 211.2, 2026-12-24).** Two or more kinds are a row
 each at every moment: a share past its point of no return says that Plantoir

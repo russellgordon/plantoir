@@ -61,18 +61,20 @@ final class StopQuestionTests: XCTestCase {
     func testTheQuestionsButtonsAndBoxAreTheModels() throws {
         let source: String = try String(contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Console/TaskProgressView.swift"), encoding: .utf8)
         let code: String = TextFieldStyleScanTests.codeWithoutComments(source)
-        XCTAssertTrue(code.contains("Button(questionShown.stopButton) {\n                                        chooseStop()"), "the stopping button reads the box")
+        let alert: String = TextFieldStyleScanTests.codeWithoutComments(try AccessibilityNamesTests.source("Views/Console/TaskPanelParts.swift"))
+        XCTAssertTrue(alert.contains("Button(question.stopButton) {\n                    stop()"), "the stopping button does what the panel says")
         XCTAssertTrue(code.contains("func chooseStop() {\n        asking.chooseStop()\n        stopTheTask()"), "Stop: the model, then the stop")
-        XCTAssertTrue(code.contains("Button(questionShown.cancelButton, role: .cancel) {\n                                        asking.chooseCancel()\n                                    }"), "the question's Cancel is the model's")
-        XCTAssertTrue(code.contains("isPresented: $asking.isAsking"), "the question shows while the model asks")
+        XCTAssertTrue(alert.contains("Button(question.cancelButton, role: .cancel) {\n                    asking.chooseCancel()\n                }"), "the question's Cancel is the model's")
+        XCTAssertTrue(alert.contains("isPresented: $asking.isAsking"), "the question shows while the model asks")
         XCTAssertEqual(code.components(separatedBy: "stopWasChosen(").count - 1, 0, "only the model remembers the box")
         // The Cancel button's modifiers run from its identifier to the end
         // of the `if cancelIsShowing` block: the question and its box are
         // both there, so the box is on the button and nowhere wider.
         let afterTheCancel: String = try XCTUnwrap(code.components(separatedBy: "accessibilityIdentifier: \"taskCancelButton\"").dropFirst().first)
         let buttonChain: String = try XCTUnwrap(afterTheCancel.components(separatedBy: "} else if let exitCode = runner.lastExitCode").first)
-        let onTheCancel: Bool = buttonChain.contains(".alert(questionShown.title") && buttonChain.contains(".dialogSuppressionToggle(StopQuestionSettingsWording.dontAskAgain, isSuppressed: $asking.dontAskAgain)")
-        XCTAssertEqual(code.components(separatedBy: ".dialogSuppressionToggle(").count - 1, 1, "one box in the panel")
+        let onTheCancel: Bool = buttonChain.contains(".stopQuestionAlert(asking, question: questionShown") && alert.contains(".dialogSuppressionToggle(StopQuestionSettingsWording.dontAskAgain, isSuppressed: $asking.dontAskAgain)")
+        XCTAssertFalse(code.contains(".dialogSuppressionToggle("), "no box on the panel as a whole")
+        XCTAssertEqual(alert.components(separatedBy: ".dialogSuppressionToggle(").count - 1, 1, "one box in the panel")
         XCTAssertTrue(onTheCancel, "the box is on the panel's Cancel, so it reaches only the stop question (#731)")
     }
 
@@ -165,11 +167,11 @@ final class StopQuestionTests: XCTestCase {
     /// `ProgressCancelKeysTests` (the gate runs it); this holds the buttons'
     /// keys in every suite.
     func testReturnsDefaultIsStop() throws {
-        let source: String = try String(contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Console/TaskProgressView.swift"), encoding: .utf8)
+        let source: String = try String(contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Console/TaskPanelParts.swift"), encoding: .utf8)
         let code: String = TextFieldStyleScanTests.codeWithoutComments(source)
-        let stopButton: String = "Button(questionShown.stopButton) {\n                                        chooseStop()\n                                    }\n                                    .keyboardShortcut(.defaultAction)"
+        let stopButton: String = "Button(question.stopButton) {\n                    stop()\n                }\n                .keyboardShortcut(.defaultAction)"
         XCTAssertTrue(code.contains(stopButton), "the stopping button is the default, so Return stops")
-        let cancelButton: String = "asking.chooseCancel()\n                                    }\n                                    .keyboardShortcut(.cancelAction)"
+        let cancelButton: String = "asking.chooseCancel()\n                }\n                .keyboardShortcut(.cancelAction)"
         XCTAssertTrue(code.contains(cancelButton), "the question's Cancel holds Escape and Command-Period")
         XCTAssertEqual(code.components(separatedBy: ".keyboardShortcut(.defaultAction)").count - 1, 1, "one default button in the panel's question")
     }

@@ -24,11 +24,6 @@ struct TaskProgressView: View {
     /// majority) never sets this and looks exactly as it always has.
     let hidesSiteLink: Bool
 
-    /// What a share of unit plans says when it ended with their address
-    /// still open, in place of "Something went wrong" (#1087, ruling 187);
-    /// nil for every other task and every other ending.
-    let stillOpenNotice: PlanSharing.Notice?
-
     /// Every leg of a multi-destination deploy, in order — used TWICE:
     /// rendered as `DeployDestinationLinks` in place of the single-leg link
     /// section (right where `hidesSiteLink` skips it), and passed through
@@ -38,18 +33,6 @@ struct TaskProgressView: View {
     /// destination, a preview), which looks exactly as it always has.
     let allLegs: [MultiDestinationDeployRunner.Leg]?
     let onCancel: (() -> Void)?
-
-    /// What a share of unit plans is doing, in words of its own, in place of
-    /// the phase beside the title (#992); empty for every other task.
-    let statusLines: [String]
-
-    /// Whether Cancel is shown grey: a share that can no longer be stopped,
-    /// or one being put back (#992).
-    let cancelIsGrey: Bool
-
-    /// What a stopped share says when it could not be put back, in place of
-    /// how the run ended (#992).
-    let notPutBackNotice: PlanSharing.Notice?
 
     /// True while this panel is the thing in front, so Escape and
     /// Command-Period press its Cancel (#988, the HIG review's D6).
@@ -67,9 +50,9 @@ struct TaskProgressView: View {
 
     /// The question stopping this task asks first, by click or by key
     /// (Russell's rulings on #988, 2026-11-19): "Stop the deploy?" for a
-    /// section's deploy, "Stop this share?" for a share of unit plans, each
-    /// because a task stopped part way can leave things partly done. `nil`
-    /// for a preview, which stops at once.
+    /// section's deploy, because a deploy stopped part way can leave things
+    /// partly done. `nil` for a preview, which stops at once. (A share of
+    /// unit plans asks its own, from `PlanShareSheet`.)
     let stopQuestion: StopQuestion?
 
     /// Where whether `stopQuestion` is still asked is read and remembered.
@@ -102,7 +85,6 @@ struct TaskProgressView: View {
     let deployRun: SectionDeployRun?
 
     @State var isShowingDetails: Bool = false
-    @State var isShowingWhyTakingLong: Bool = false
 
     // MARK: - Initializer
 
@@ -115,12 +97,8 @@ struct TaskProgressView: View {
         stopQuestion: StopQuestion? = nil,
         settings: AppSettings = AppSettings.shared,
         hidesSiteLink: Bool = false,
-        stillOpenNotice: PlanSharing.Notice? = nil,
         allLegs: [MultiDestinationDeployRunner.Leg]? = nil,
         onCancel: (() -> Void)? = nil,
-        statusLines: [String] = [],
-        cancelIsGrey: Bool = false,
-        notPutBackNotice: PlanSharing.Notice? = nil,
         reportsRenderNoteHeight: ((CGFloat) -> Void)? = nil,
         openFolderInBrowser: ((URL) -> Void)? = nil,
         taskForBuilderTrouble: BuilderTrouble.Task = .other,
@@ -135,12 +113,8 @@ struct TaskProgressView: View {
         self.settings = settings
         self._asking = State(initialValue: StopQuestionAsking(question: stopQuestion, settings: settings))
         self.hidesSiteLink = hidesSiteLink
-        self.stillOpenNotice = stillOpenNotice
         self.allLegs = allLegs
         self.onCancel = onCancel
-        self.statusLines = statusLines
-        self.cancelIsGrey = cancelIsGrey
-        self.notPutBackNotice = notPutBackNotice
         self.reportsRenderNoteHeight = reportsRenderNoteHeight
         self.openFolderInBrowser = openFolderInBrowser
         self.taskForBuilderTrouble = taskForBuilderTrouble
@@ -236,9 +210,6 @@ struct TaskProgressView: View {
 
     /// Whether the Cancel button is showing.
     var cancelIsShowing: Bool {
-        if canCancel && cancelIsGrey {
-            return true
-        }
         if !canCancel || runner.wasCancelled {
             return false
         }
@@ -254,7 +225,7 @@ struct TaskProgressView: View {
     var cancelKeysAreLive: Bool {
         return TaskProgressView.cancelHoldsTheKeys(
             takesTheCancelKeys: takesTheCancelKeys,
-            cancelIsShowing: cancelIsShowing && !cancelIsGrey,
+            cancelIsShowing: cancelIsShowing,
             runIsUnderWay: runIsUnderWay,
             isAskingToStop: asking.isAsking,
             windowIsKey: controlActiveState == .key
@@ -290,44 +261,18 @@ struct TaskProgressView: View {
         )
     }
 
-    /// Drives the open share's lists sheet (#709).
-    var awaitingPlanShareListsBinding: Binding<Bool> {
-        return Binding(
-            get: { TaskProgressView.questionSurface(for: runner) == .planShareLists },
-            set: { isPresented in
-                if !isPresented {
-                    runner.isAwaitingInput = false
-                }
-            }
-        )
-    }
-
-    /// Where a waiting question is answered. One answer per question, so the
-    /// open share's question can never reach the plain alert.
+    /// Where a waiting question is answered: one answer per question. A share
+    /// of unit plans never comes here; its sheet has a step for each of its
+    /// own (`PlanShareSheetStep`).
     enum QuestionSurface: Equatable {
         case none
         case plainQuestion
         case credential
-        case planShareLists
-    }
-
-    /// Writes the tables' choices into the year's marker; false when there
-    /// is no course folder to write them in or the write failed.
-    static func writeTheChoices(of model: PlanShareTablesModel, runner: ScriptRunner) -> Bool {
-        guard let course = runner.planShareCourseDirectory, model.lists.year > 0 else {
-            return false
-        }
-        let markerURL: URL = PlanSharing.markerURL(courseDirectory: course, year: model.lists.year)
-        let previous: [String: String] = PlanSharing.rememberedChoices(markerURL: markerURL)
-        return PlanSharing.writeChoices(model.choicesToWrite(previous: previous), to: markerURL)
     }
 
     static func questionSurface(for runner: ScriptRunner) -> QuestionSurface {
         if !runner.isAwaitingInput {
             return .none
-        }
-        if runner.isAskingAboutPlanShareLists {
-            return .planShareLists
         }
         if runner.pendingCredentialRequest != nil {
             return .credential
@@ -361,10 +306,9 @@ struct TaskProgressView: View {
         return true
     }
 
-    /// Cancel, clicked or pressed from the keyboard: once per run. A plan
-    /// share's cancel never sets `wasCancelled`, so without this the button
-    /// stayed live, and a held Escape repeating within one frame ran Cancel
-    /// three times (#988 review).
+    /// Cancel, clicked or pressed from the keyboard: once per run. Without
+    /// this a held Escape repeating within one frame ran Cancel three times
+    /// (#988 review).
     ///
     /// Nothing here asks what pressed the button: a key typed in a box never
     /// reaches it (`CancelKeyNSButton.performKeyEquivalent` refuses it when
@@ -372,7 +316,7 @@ struct TaskProgressView: View {
     /// task. (The fifth #988 review: reading `NSApp.currentEvent` here took
     /// a VoiceOver press after a typed key for that key.)
     func pressCancel() {
-        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelIsGrey && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
+        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
         asking.question = stopQuestion
         let stopsNow: Bool = asking.pressCancel(taskCanStillBeStopped: taskCanStillBeStopped)
         if stopsNow {
@@ -389,10 +333,10 @@ struct TaskProgressView: View {
     }
 
     /// Stops the task: what Cancel does for a preview, and what Stop Deploy
-    /// or Stop Share does in its question. Once per run, and never for a run that
+    /// does in its question. Once per run, and never for a run that
     /// has already ended while the question was open.
     func stopTheTask() {
-        if !runIsUnderWay || cancelIsGrey {
+        if !runIsUnderWay {
             return
         }
         if !cancelOnce.pressOnce(forRunStartedAt: runner.startedAt) {
@@ -417,15 +361,6 @@ struct TaskProgressView: View {
         refreshTracker.lastRefreshAt = date
     }
 
-    /// The accepted sheet of #1087 spells it as a button; everywhere else it
-    /// is as it was.
-    var detailsButtonTitle: String {
-        if stillOpenNotice != nil {
-            return isShowingDetails ? "Hide Details" : "Show Details"
-        }
-        return isShowingDetails ? "Hide details" : "Show details"
-    }
-
     // MARK: - Body
 
     var body: some View {
@@ -445,14 +380,9 @@ struct TaskProgressView: View {
                             Text(title)
                                 .font(.headline)
                             Spacer()
-                            if statusLines.isEmpty {
-                                Text(runner.milestones.isEmpty ? runner.friendlyPhase : runner.stepDescription)
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("taskPhaseLabel")
-                            }
-                        }
-                        if !statusLines.isEmpty {
-                            PlanShareStatusLines(lines: statusLines)
+                            Text(runner.milestones.isEmpty ? runner.friendlyPhase : runner.stepDescription)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("taskPhaseLabel")
                         }
                         if runner.milestones.isEmpty {
                             ProgressView()
@@ -474,18 +404,7 @@ struct TaskProgressView: View {
                                         .accessibilityIdentifier("taskMilestoneLabel")
                                 }
 
-                                Button {
-                                    isShowingWhyTakingLong.toggle()
-                                } label: {
-                                    Label("Why might this take a while?", systemImage: "questionmark.circle")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.plain)
-                                .popover(isPresented: $isShowingWhyTakingLong, arrowEdge: .bottom) {
-                                    WhyTakingLongView()
-                                }
-                                .accessibilityIdentifier("whyTakingLongButton")
+                                WhyTakingLongButton()
                             }
 
                             Spacer()
@@ -502,56 +421,20 @@ struct TaskProgressView: View {
                                     title: "Cancel",
                                     accessibilityIdentifier: "taskCancelButton",
                                     holdsTheCancelKeys: cancelKeysAreLive,
-                                    isEnabled: !cancelIsGrey,
                                     action: {
                                         pressCancel()
                                     }
                                 )
-                                // Stopping a deploy or a share asks first (Russell's rulings on
-                                // #988, 2026-11-19). Stop Deploy and Stop Share are plain buttons
-                                // and the default, so Return stops the task; Alerts: "Always place
-                                // the default button on the trailing side of a row or at the top
-                                // of a stack", and the destructive style is for "a destructive
-                                // action people didn't deliberately choose", which this is not.
-                                // The other button is Cancel ("Always use 'Cancel' to title a
-                                // button that cancels the alert's action"), with Escape and
-                                // Command-Period.
-                                .alert(questionShown.title, isPresented: $asking.isAsking) {
-                                    Button(questionShown.stopButton) {
-                                        chooseStop()
-                                    }
-                                    .keyboardShortcut(.defaultAction)
-                                    .accessibilityIdentifier(questionShown.stopButtonIdentifier)
-                                    // Cancel remembers nothing, the box included (ruling 3).
-                                    Button(questionShown.cancelButton, role: .cancel) {
-                                        asking.chooseCancel()
-                                    }
-                                    .keyboardShortcut(.cancelAction)
-                                    .accessibilityIdentifier(questionShown.cancelButtonIdentifier)
-                                } message: {
-                                    Text(questionShown.message)
-                                }
-                                .alertLook(.stopADeployOrShare)
-                                // "macOS alerts can add a suppression checkbox" (Alerts). On
-                                // this button, so it reaches this question and no other: a
-                                // suppression toggle applies to every dialog presented within
-                                // the view it is on (#731), and the panel's other questions are
-                                // presented from the panel as a whole.
-                                .dialogSuppressionToggle(StopQuestionSettingsWording.dontAskAgain, isSuppressed: $asking.dontAskAgain)
+                                .stopQuestionAlert(asking, question: questionShown, stop: {
+                                    chooseStop()
+                                })
                             }
-                        }
-                    } else if let notPutBackNotice {
-                        PlanNotPutBackSummary(notice: notPutBackNotice)
-                        if let builderTrouble {
-                            BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
                         }
                     } else if let builderTrouble {
                         BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
                         if hidesSiteLink, let allLegs {
                             DeployDestinationLinks(legs: allLegs, openFolderInBrowser: openFolderInBrowser)
                         }
-                    } else if let stillOpenNotice, runner.lastExitCode != nil {
-                        PlanStillOpenSummary(notice: stillOpenNotice)
                     } else if let fullCloudflareAccount, let paragraphs = fullCloudflareAccount.paragraphs(shown: runner) {
                         FullCloudflareAccountMessage(
                             paragraphs: paragraphs,
@@ -674,7 +557,7 @@ struct TaskProgressView: View {
                     }
 
                     // The task is stopping itself; say so while it does.
-                    if runner.wasCancelled && runner.isRunning && statusLines.isEmpty {
+                    if runner.wasCancelled && runner.isRunning {
                         // A state, not a problem (#994), in the primary label colour (#1005).
                         Label("Cancelling…", systemImage: "xmark.circle")
                             .foregroundStyle(.primary)
@@ -690,22 +573,10 @@ struct TaskProgressView: View {
 
             Divider()
 
-            Button {
-                isShowingDetails.toggle()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: isShowingDetails ? "chevron.down" : "chevron.right")
-                        .font(.caption)
-                    Text(detailsButtonTitle)
-                        .font(.callout)
-                }
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .accessibilityIdentifier("taskDetailsDisclosure")
+            TaskDetailsButton(
+                isShowingDetails: $isShowingDetails,
+                title: isShowingDetails ? "Hide details" : "Show details"
+            )
 
             if isShowingDetails {
                 // Fill the space below the pinned header — but declare a
@@ -763,34 +634,10 @@ struct TaskProgressView: View {
                 )
             }
         }
-        // The open share's question (#709): both lists in full, in a sheet
-        // of their own, and Cancel the default.
-        .sheet(isPresented: awaitingPlanShareListsBinding) {
-            PlanShareListsSheet(
-                lists: runner.planShareLists ?? PlanShareLists(),
-                warnsBeforeSharing: runner.planShareWarns,
-                onShare: { (model: PlanShareTablesModel) in
-                    // The places the teacher settled go into the year's
-                    // marker BEFORE the yes (rememberedChoices); a marker
-                    // that cannot be written is a no, never a share that
-                    // ignores the moves.
-                    runner.send(line: TaskProgressView.writeTheChoices(of: model, runner: runner) ? "y" : "n")
-                },
-                onCancel: {
-                    runner.send(line: "n")
-                }
-            )
-        }
         .onChange(of: runIsUnderWay) {
             // A deploy that ends while its question is open has nothing
             // left to stop: the question goes.
             if !runIsUnderWay {
-                asking.taskEnded()
-            }
-        }
-        .onChange(of: cancelIsGrey) {
-            // The share can no longer be stopped: an open question goes (#992).
-            if cancelIsGrey {
                 asking.taskEnded()
             }
         }
@@ -812,29 +659,5 @@ struct TaskProgressView: View {
                 }
             }
         }
-    }
-}
-
-/// What a share's sheet says when it ended with the plans' address still open
-/// (#1087, ruling 187): the notice's title in bold with no sign (ruling
-/// 221.3), then its sentences, a paragraph each.
-struct PlanStillOpenSummary: View {
-
-    // MARK: - Stored properties
-
-    let notice: PlanSharing.Notice
-
-    // MARK: - Body
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(notice.title)
-                .bold()
-            ForEach(notice.lines, id: \.self) { (line: String) in
-                Text(line)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("planStillOpenSummary")
     }
 }

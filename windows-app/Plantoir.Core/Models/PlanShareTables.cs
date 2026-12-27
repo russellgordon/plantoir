@@ -168,6 +168,22 @@ public sealed class PlanShareTables
         foreach (PlanShareDocument document in lists.Documents) _places[document.Place] = document.Start;
     }
 
+    /// <summary>
+    /// The tables of a Try Again (<c>oneSheet.failed</c>): what the teacher had
+    /// moved in <paramref name="earlier"/> is moved in these too. A share that
+    /// was put back took its choices out of the year's marker again.
+    /// </summary>
+    public PlanShareTables(PlanShareLists lists, PlanShareTables? earlier) : this(lists)
+    {
+        if (earlier is null) return;
+        foreach (PlanShareDocument moved in earlier.Lists.Documents)
+        {
+            PlanShareTable place = earlier.PlaceOf(moved);
+            if (place == moved.Start) continue;
+            if (lists.Documents.Any(document => document.Place == moved.Place && document.Movable)) _places[moved.Place] = place;
+        }
+    }
+
     // MARK: - Functions
 
     public PlanShareTable PlaceOf(PlanShareDocument document) => _places[document.Place];

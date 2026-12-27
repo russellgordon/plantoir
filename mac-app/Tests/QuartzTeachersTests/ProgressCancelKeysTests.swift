@@ -1167,16 +1167,17 @@ final class ProgressCancelKeysTests: XCTestCase {
     /// A plan share asks "Stop this share?", and its Cancel holds the stop
     /// keys as the deploy's does (Russell, 2026-11-19, ruling 1).
     func testAShareAsksAndItsCancelHoldsTheKeys() throws {
-        let source: String = try String(contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Planning/PlanShareConsoleSheet.swift"), encoding: .utf8)
-        var panels: Int = 0
-        for chain in SheetConventionScanTests.chains(of: "TaskProgressView(", in: source, file: "PlanShareConsoleSheet.swift") {
-            panels += 1
-            XCTAssertTrue(chain.arguments.contains("stopQuestion: planRunner.questionBeforeStopping"), "a share asks its own question, and nothing else does")
-            XCTAssertFalse(chain.arguments.contains("takesTheCancelKeys: false"), "the share's Cancel holds the keys")
+        let source: String = try String(contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Planning/PlanShareSteps.swift"), encoding: .utf8)
+        var cancels: Int = 0
+        for chain in SheetConventionScanTests.chains(of: "TaskCancelButton(", in: source, file: "PlanShareSteps.swift") {
+            cancels += 1
+            XCTAssertTrue(chain.arguments.contains("holdsTheCancelKeys: cancelKeysAreLive"), "the share's Cancel holds the keys")
+            XCTAssertTrue(chain.chain.contains(".stopQuestionAlert(asking, question: questionShown"), "its question is on it")
         }
-        XCTAssertEqual(panels, 1)
-        // The sheet goes on from a Change Password to Share Again: the panel
-        // asks by the work it shows as Cancel is pressed, not as it opened.
+        XCTAssertEqual(cancels, 1)
+        // The sheet goes on from a Change Password to Share Again: it asks by
+        // the work it shows as Cancel is pressed, not as it opened.
+        XCTAssertTrue(source.contains("asking.question = planRunner.questionBeforeStopping\n        if asking.pressCancel("))
         let panel: String = try String(contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Console/TaskProgressView.swift"), encoding: .utf8)
         XCTAssertTrue(panel.contains("asking.question = stopQuestion\n        let stopsNow: Bool = asking.pressCancel("))
     }

@@ -594,7 +594,7 @@ final class SectionProblemsTests: XCTestCase {
             }
             let text: String = try String(contentsOf: file, encoding: .utf8)
             toggles += text.components(separatedBy: ".dialogSuppressionToggle(").count - 1
-            if file.lastPathComponent == "TaskProgressView.swift" {
+            if file.lastPathComponent == "TaskPanelParts.swift" {
                 stopQuestionToggles += text.components(separatedBy: ".dialogSuppressionToggle(").count - 1
             }
         }
