@@ -697,6 +697,20 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         Assert.True(run >= 14, $"only {run} of the contract's lines were run");
     }
 
+    /// <summary>Greyed by its own press, and by nothing else: only then does the keyboard come back to it (#1215).</summary>
+    [Fact]
+    public async Task OnlyItsOwnPressIsAChangeBeingMade()
+    {
+        var written = new TaskCompletionSource();
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse(), () => written.Task);
+        using (UnderWay("preview")) Assert.False(choice.MayChoose || choice.IsBeingChanged);
+        Task<SaveThatStopped?> press = choice.ChooseAsync(CurriculumConnectionForm.Folded);
+        try { Assert.True(choice.IsBeingChanged && !choice.MayChoose); }
+        finally { written.SetResult(); }
+        Assert.Null(await press);
+        Assert.True(choice.MayChoose && !choice.IsBeingChanged);
+    }
+
     /// <summary>The same course, read again after it was kept for reference.</summary>
     private Course KeptForReference(Course course)
     {

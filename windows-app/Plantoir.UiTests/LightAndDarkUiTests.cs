@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.Tools;
 using Microsoft.Win32;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
@@ -11,7 +12,8 @@ namespace Plantoir.UiTests;
 /// <summary>
 /// #1029: the one orange follows the PC between light and dark while Plantoir
 /// is open, on the sidebar's warning triangle. The colours and who wears them
-/// are <c>StatusColourTests</c>.
+/// are <c>StatusColourTests</c>. And the signs in the bars, in light, dark and a
+/// contrast theme.
 /// </summary>
 [Collection("drives the real app")]
 public class LightAndDarkUiTests
@@ -20,9 +22,11 @@ public class LightAndDarkUiTests
     private const string ThemeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     private const string ThemeValue = "AppsUseLightTheme";
 
-    // App.xaml's StatusWarningBrush.
+    // App.xaml's StatusWarningBrush and StatusBlockingBrush.
     private static readonly Color OrangeInLight = ColorTranslator.FromHtml("#A84300");
     private static readonly Color OrangeInDark = ColorTranslator.FromHtml("#FF9230");
+    private static readonly Color RedInLight = ColorTranslator.FromHtml("#BF0019");
+    private static readonly Color RedInDark = ColorTranslator.FromHtml("#FF8587");
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr first, string second, uint flags, uint milliseconds, out IntPtr result);
@@ -92,6 +96,103 @@ public class LightAndDarkUiTests
             Assert.True(dark, $"after the change to dark: {now} pixels of the dark orange, {other} of the light one");
         }
         finally { Choose(before); }
+    }
+
+    // ---- The signs in the bars (ruling 257.4) --------------------------------
+
+    /// <summary>
+    /// A section with an orange bar and a red one: last night's scheduled
+    /// deploy did not go out, and no Account ID is saved, so Deploy is greyed.
+    /// The red bar's sign is the only red in the window.
+    /// </summary>
+    private static DrivenApp OnASectionWithBothBars()
+    {
+        var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Maths", new[] { "Concepts" },
+                                                               config => config["deploy_target"] = "cloudflare_pages"));
+        ScheduledPublishOutcome.Record(Path.Combine(app.StateDirectory, "scheduled", "unanswered"),
+            Code, 1, ScheduledPublishOutcome.Kind.DidNotFinish, "Cloudflare Pages", app.WorkspacePath);
+        app.SelectSection(Code, 1);
+        app.Find("scheduledPublishNotice", "the orange bar");
+        app.Find("deployAccountNeedNotice", "the red bar");
+        return app;
+    }
+
+    [ThemeFact]
+    public void ABarsSignChangesItsRedWithThePc()
+    {
+        object? before;
+        using (RegistryKey? settings = Registry.CurrentUser.OpenSubKey(ThemeKey)) before = settings?.GetValue(ThemeValue);
+        Choose(1);
+        try
+        {
+            using var app = OnASectionWithBothBars();
+            int now = 0, other = 0;
+            bool Wears(Color red, Color not) =>
+                Retry.WhileFalse(() => (now = WindowPicture.Pixels(app.Window, red)) > 0 & (other = WindowPicture.Pixels(app.Window, not)) == 0,
+                                 TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+
+            bool light = Wears(RedInLight, RedInDark);
+            WindowPicture.IfAsked(app.Window, "bars-in-light");
+            Assert.True(light, $"in light: {now} pixels of the light red, {other} of the dark one");
+
+            Choose(0);
+            bool dark = Wears(RedInDark, RedInLight);
+            WindowPicture.IfAsked(app.Window, "bars-in-dark");
+            Assert.True(dark, $"after the change to dark: {now} pixels of the dark red, {other} of the light one");
+        }
+        finally { Choose(before); }
+    }
+
+    /// <summary>With a contrast theme on, the signs are in the theme's own colours: none of Plantoir's four is in the window.</summary>
+    [ThemeFact]
+    public void InAContrastThemeTheBarsSignsAreInTheSystemsColours()
+    {
+        uint before = ContrastTheme.Flags();
+        ContrastTheme.Set(before | ContrastTheme.On);
+        try
+        {
+            using var app = OnASectionWithBothBars();
+            WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme");
+            foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
+                Assert.Equal(0, WindowPicture.Pixels(app.Window, own));
+        }
+        finally { ContrastTheme.Set(before); }
+    }
+}
+
+/// <summary>Turns the computer's contrast theme on and off, as Settings does.</summary>
+internal static class ContrastTheme
+{
+    /// <summary>HCF_HIGHCONTRASTON.</summary>
+    public const uint On = 1;
+
+    private const uint Read = 0x0042;    // SPI_GETHIGHCONTRAST
+    private const uint Write = 0x0043;   // SPI_SETHIGHCONTRAST
+    private const uint TellEveryWindow = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HighContrast { public uint Size; public uint Flags; public IntPtr Scheme; }
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint action, uint size, ref HighContrast contrast, uint tell);
+
+    public static uint Flags()
+    {
+        var contrast = new HighContrast { Size = (uint)Marshal.SizeOf<HighContrast>() };
+        Assert.True(SystemParametersInfo(Read, contrast.Size, ref contrast, 0), "the contrast theme could not be read");
+        return contrast.Flags;
+    }
+
+    public static void Set(uint flags)
+    {
+        IntPtr scheme = Marshal.StringToHGlobalUni("High Contrast Black");
+        try
+        {
+            var contrast = new HighContrast { Size = (uint)Marshal.SizeOf<HighContrast>(), Flags = flags, Scheme = scheme };
+            Assert.True(SystemParametersInfo(Write, contrast.Size, ref contrast, TellEveryWindow), "the contrast theme could not be set");
+        }
+        finally { Marshal.FreeHGlobal(scheme); }
     }
 }
 

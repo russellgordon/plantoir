@@ -27,6 +27,14 @@ internal sealed class CurriculumConnectionsSettingsView
 
     private readonly CurriculumConnectionsChoice _choice;
     private readonly RadioButtons _buttons;
+    private readonly Button _information = InformationButton();
+
+    /// <summary>The keyboard, while the buttons are greyed.</summary>
+    private readonly KeyboardWhileGreyed _keyboard = new();
+
+    /// <summary>The form pressed, until the page is told of it.</summary>
+    private CurriculumConnectionForm? _pressed;
+
     private readonly TextBlock _whyGreyed = FormBuilders.ExampleCaption("");
     private readonly Border _listed = new() { CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Top };
     private readonly Border _folded = new() { CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Top };
@@ -58,15 +66,14 @@ internal sealed class CurriculumConnectionsSettingsView
         _expectations = expectations;
 
         var label = new TextBlock { Text = CourseSettingsWording.ConnectionsLabel, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-        Root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { label, InformationButton() } });
+        Root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { label, _information } });
 
         _buttons = new RadioButtons { MaxColumns = Forms.Length };
         AutomationProperties.SetAutomationId(_buttons, "curriculumConnections");
         AutomationProperties.SetName(_buttons, CourseSettingsWording.ConnectionsLabel);
         foreach (CurriculumConnectionForm form in Forms)
         {
-            // Greyed by its own press, it keeps the keyboard for when the change ends.
-            var button = new RadioButton { Content = CourseSettingsWording.ConnectionsButton(form), AllowFocusWhenDisabled = true };
+            var button = new RadioButton { Content = CourseSettingsWording.ConnectionsButton(form) };
             AutomationProperties.SetAutomationId(button, form == CurriculumConnectionForm.Folded ? "curriculumConnections-folded" : "curriculumConnections-listed");
             _buttons.Items.Add(button);
         }
@@ -74,7 +81,19 @@ internal sealed class CurriculumConnectionsSettingsView
         // What this file chooses is always the form the choice has already, so only a press gives the other.
         _buttons.SelectionChanged += (_, _) =>
         {
-            if (_buttons.SelectedIndex >= 0 && Forms[_buttons.SelectedIndex] != _choice.Form) press(Forms[_buttons.SelectedIndex]);
+            if (_buttons.SelectedIndex < 0) return;
+            CurriculumConnectionForm chosen = Forms[_buttons.SelectedIndex];
+            _pressed = chosen == _choice.Form ? null : chosen;
+            if (_pressed is null) return;
+            // An arrow key chooses a button while the keyboard is still on its way to
+            // it (WinUI's RadioButtons), and it cannot be moved again until it is
+            // there. The press greys the buttons, so it waits for that.
+            _buttons.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_pressed is not { } form) return;
+                _pressed = null;
+                press(form);
+            });
         };
         Root.Children.Add(_buttons);
 
@@ -113,9 +132,14 @@ internal sealed class CurriculumConnectionsSettingsView
     /// <summary>The form, or whether another can be chosen, may have changed.</summary>
     public void Draw()
     {
-        _buttons.SelectedIndex = Array.IndexOf(Forms, _choice.Form);
+        _buttons.SelectedIndex = Array.IndexOf(Forms, _pressed ?? _choice.Form);
         bool mayChoose = _choice.MayChoose;
+        if (!mayChoose)
+        {
+            foreach (object item in _buttons.Items) _keyboard.MoveOff((RadioButton)item, _information, comesBack: _choice.IsBeingChanged);
+        }
         _buttons.IsEnabled = mayChoose;
+        if (mayChoose && _buttons.SelectedIndex >= 0) _keyboard.GiveBackTo((RadioButton)_buttons.Items[_buttons.SelectedIndex]);
         string? why = mayChoose ? null : _choice.WhyGreyed;
         _whyGreyed.Text = why ?? "";
         _whyGreyed.Visibility = why is null ? Visibility.Collapsed : Visibility.Visible;

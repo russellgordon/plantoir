@@ -1614,7 +1614,16 @@ public sealed class NewCourseDialog : ContentDialog
     private void RefreshCodeSuggestions()
     {
         string typed = _codeBox.Text.Trim();
-        if (typed.Length == 0) { _codeBox.ItemsSource = null; return; }
+        // Nothing is left to choose for a code already here, and the list lay over the
+        // sentence that says so and over the button that helps (#838, ruling 257.1).
+        // Its rows go too, since the box opens the list again whenever they change.
+        bool isRefusedAsTaken = !MakesAReferenceCourse && ReferenceCreation.IsTakenByACourseHere(typed, CourseFolderNamesHere);
+        if (typed.Length == 0 || isRefusedAsTaken)
+        {
+            _codeBox.ItemsSource = null;
+            _codeBox.IsSuggestionListOpen = false;
+            return;
+        }
 
         var province = CourseNameCatalogs.ForProvince(_province);
         _codeBox.ItemsSource = CourseCatalog.Matching(province, typed, CourseCatalog.SearchResultLimit)
