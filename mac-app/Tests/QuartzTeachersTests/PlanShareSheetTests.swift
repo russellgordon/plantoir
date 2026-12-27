@@ -132,6 +132,9 @@ final class PlanShareSheetTests: XCTestCase {
             cloudflareAccountID: "", warns: warns
         )
         XCTAssertTrue(planRunner.runner.isRunning, planRunner.runner.launchProblem ?? "")
+        // The bar settles the end of a run only when it has drawn that run,
+        // and a launcher here can end at once.
+        screen.window.layoutIfNeeded()
         screen.wait("the sheet comes up") { return screen.window.attachedSheet != nil }
         return (planRunner: planRunner, screen: screen)
     }
@@ -139,9 +142,15 @@ final class PlanShareSheetTests: XCTestCase {
     private func wait(
         for step: PlanShareSheetStep, of planRunner: PlanShareRunner, on screen: ScreenUnderTest, line: UInt = #line
     ) {
-        screen.wait("the step is \(step), and drawn", line: line) {
+        let isShowing: Bool = screen.wait("the step is \(step), and drawn", line: line) {
             return planRunner.step == step && isDrawn(controlOnlyOn(step), on: screen)
         }
+        if !isShowing {
+            XCTAssertEqual(planRunner.step, step, "the step it stayed at", line: line)
+        }
+        // VoiceOver is told of a step before the window's own views are laid
+        // out from it; until they are, a key goes to the step before.
+        screen.window.attachedSheet?.layoutIfNeeded()
     }
 
     /// A control that this step draws and no other step does.
