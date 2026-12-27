@@ -12652,6 +12652,21 @@ What Windows owed:
   sets for light and dark and leaves to the system in a contrast theme.
   `StatusColourTests` finds every InfoBar that can warn or stop and fails for one
   not given to it. In the deploy list a place that failed keeps its ✗ (223.14).
+- **One kind of problem, one mark, on both computers** (rulings 276 and 278,
+  `shared-rules.json` → `problemMarks`): the triangle warns, the red circle is a
+  more serious problem, the “i” is only good to know, and the shape tells, never
+  the colour alone. A deploy set for later that FAILED
+  (`ScheduledPublishOutcome.IsAFailure`) has the red circle, in the section's bar
+  and on its row in the list; one that Plantoir did not start keeps the triangle.
+  The list's circle is a `PathIcon` with the exclamation mark cut out: in a
+  contrast theme `StatusColour.WearOnARow` leaves both marks the row's own colour,
+  so they differ by shape alone. A saved token that does not work is red after its
+  circle (`DeployTokenPanel.SavedTokenIsRefused`); one that ends keeps the triangle.
+  The line that says a deploy, a preview or a new course ended badly is bold and in
+  the ordinary colour after the red circle (`TaskProgressView.OutcomeWentWrong`),
+  as the share's is. After Links to Hidden Pages each page left as it was is a line
+  of its own with the triangle (`LinksChecklistSaid.Warnings`). `ProblemMarksTests`
+  has a place for every kind the contract names, and fails for one it lacks.
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
   run against `myProgress.config.cases`. Course Settings writes them (#595,

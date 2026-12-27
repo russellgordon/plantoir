@@ -1175,13 +1175,16 @@ public sealed partial class SectionDetailView : UserControl
             return;
         }
 
-        // Green for the good news, orange for the two failures. The failures
-        // also get a warning beside their section in the list; a success does
+        // Green for the good news, the red circle for a deploy that failed, the
+        // triangle for one Plantoir did not start (ruling 278.2). The last two
+        // also get their mark beside their section in the list; a success does
         // not, because a badge on every section that published fine overnight
         // is a badge nobody reads by Wednesday (shared-rules.json,
         // scheduledPublishStopped.attention).
         bool wrong = ScheduledPublishOutcome.NeedsAttention(outcome.Outcome);
-        ScheduledPublishNotice.Severity = wrong ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
+        ScheduledPublishNotice.Severity = !wrong ? InfoBarSeverity.Success
+            : ScheduledPublishOutcome.IsAFailure(outcome.Outcome) ? InfoBarSeverity.Error
+            : InfoBarSeverity.Warning;
         ScheduledPublishNotice.Title = wrong
             ? "Your scheduled deploy did not go out"
             : "Your scheduled deploy went out";
@@ -1583,10 +1586,10 @@ public sealed partial class SectionDetailView : UserControl
             isAway = asked == WhereTheFolderIs.Away;
             if (isAway) return;
             if (LinksChecklistShowing.Offer(_course, _sectionNumber) is not { } offer) return;
-            string? said = LinksChecklistShowing.IsFresh(_course, _sectionNumber)
+            LinksChecklistSaid? said = LinksChecklistShowing.IsFresh(_course, _sectionNumber)
                 ? await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, LinksChecklistShowing.FromTheBand, sheet => ShowHealthDialogAsync(() => sheet))
-                : LinksChecklistWording.Fill(LinksChecklistWording.NeedsAPreviewFirst,
-                    new Dictionary<string, string> { ["course"] = _course.Code, ["section"] = _sectionNumber.ToString() });
+                : new LinksChecklistSaid(LinksChecklistWording.Fill(LinksChecklistWording.NeedsAPreviewFirst,
+                    new Dictionary<string, string> { ["course"] = _course.Code, ["section"] = _sectionNumber.ToString() }));
             if (said is not null) await SayAsync(said);
             _ = RefreshPublishedMarker();
         }
@@ -1713,12 +1716,12 @@ public sealed partial class SectionDetailView : UserControl
         };
     }
 
-    private async Task SayAsync(string sentence)
+    private async Task SayAsync(LinksChecklistSaid said)
     {
         await ShowHealthDialogAsync(() => new ContentDialog
         {
             Title = LinksChecklistWording.MenuItem.TrimEnd('…'),
-            Content = new TextBlock { Text = sentence, TextWrapping = TextWrapping.Wrap },
+            Content = LinksChecklistDialog.WhatWasSaid(said),
             CloseButtonText = "OK",
         });
     }

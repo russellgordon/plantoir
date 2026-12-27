@@ -123,6 +123,16 @@ public sealed class LinksChecklistSheet
     }
 }
 
+/// <summary>
+/// What is said once the links checklist has closed: the words, then a line for
+/// each thing left as it was, which wears the triangle (ruling 273.3; the mac's
+/// <c>LinksChecklistSheet</c>, its done step).
+/// </summary>
+public sealed record LinksChecklistSaid(string Words, IReadOnlyList<string> Warnings)
+{
+    public LinksChecklistSaid(string words) : this(words, Array.Empty<string>()) { }
+}
+
 /// <summary>What pressing Publish did — the sheet's reply, the trail line and the answered file read it.</summary>
 public sealed record LinksChecklistPublished(
     IReadOnlyList<string> Written,
@@ -149,21 +159,19 @@ public sealed record LinksChecklistPublished(
     /// (what was WRITTEN), each page changed since the sheet opened, and the
     /// pages the writer declined — named, never silently left hidden (#421).
     /// </summary>
-    public string Reply(LinksChecklistSheet sheet)
+    public LinksChecklistSaid Reply(LinksChecklistSheet sheet)
     {
-        var said = new List<string>
+        string published = LinksChecklistWording.Fill(LinksChecklistWording.Published, new Dictionary<string, string>
         {
-            LinksChecklistWording.Fill(LinksChecklistWording.Published, new Dictionary<string, string>
-            {
-                ["count"] = Written.Count.ToString(),
-                ["pages"] = LinksChecklistWording.Pages(Written.Count),
-            }),
-        };
+            ["count"] = Written.Count.ToString(),
+            ["pages"] = LinksChecklistWording.Pages(Written.Count),
+        });
+        var warnings = new List<string>();
         foreach (string changed in ChangedSince)
-            said.Add(LinksChecklistWording.Fill(LinksChecklistWording.PageChangedSince,
+            warnings.Add(LinksChecklistWording.Fill(LinksChecklistWording.PageChangedSince,
                 new Dictionary<string, string> { ["name"] = sheet.NameOf(changed) }));
-        if (DeclinedSentence is { } declined) said.Add(declined);
-        return string.Join(" ", said);
+        if (DeclinedSentence is { } declined) warnings.Add(declined);
+        return new LinksChecklistSaid(published, warnings);
     }
 }
 

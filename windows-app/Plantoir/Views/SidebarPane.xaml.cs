@@ -220,8 +220,12 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 && !MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MarkWarningVisibility => MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>The marks that are glyphs of the icon font; the ring and the glasses are drawn beside it.</summary>
-    public string MarkGlyph => Mark switch
+    /// <summary>A deploy set for later that failed: the red circle, drawn beside the glyphs, and no triangle (ruling 278.2).</summary>
+    public bool MarkIsAFailure => Mark == SectionRowMark.DeployStopped && StoppedDeployFailed;
+    public Visibility MarkFailureVisibility => MarkIsAFailure ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>The marks that are glyphs of the icon font; the ring, the glasses and the red circle are drawn beside it.</summary>
+    public string MarkGlyph => MarkIsAFailure ? "" : Mark switch
     {
         SectionRowMark.Deployed => Glyphs.CheckMark,
         SectionRowMark.DeployStopped or SectionRowMark.Problems => Glyphs.Warning,
@@ -268,6 +272,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         Raise(nameof(MarkRingVisibility));
         Raise(nameof(MarkGlyphVisibility));
         Raise(nameof(MarkWarningVisibility));
+        Raise(nameof(MarkFailureVisibility));
         Raise(nameof(MarkGlassesVisibility));
         Raise(nameof(MarkWords));
         Raise(nameof(MarkTooltip));
@@ -305,6 +310,25 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
             if (_publishStopped == value) return;
             _publishStopped = value;
             Raise(nameof(PublishStopped));
+            RaiseTheMark();
+        }
+    }
+
+    private bool _stoppedDeployFailed;
+    /// <summary>
+    /// Whether the deploy <see cref="PublishStopped"/> tells of failed, as
+    /// against one Plantoir did not start
+    /// (<see cref="ScheduledPublishOutcome.IsAFailure"/>): it chooses the
+    /// mark's shape. The mark's words are told again with it.
+    /// </summary>
+    public bool StoppedDeployFailed
+    {
+        get => _stoppedDeployFailed;
+        set
+        {
+            if (_stoppedDeployFailed == value) return;
+            _stoppedDeployFailed = value;
+            Raise(nameof(StoppedDeployFailed));
             RaiseTheMark();
         }
     }
@@ -1223,6 +1247,7 @@ public sealed partial class SidebarPane : UserControl
                 outcome is { } result && ScheduledPublishOutcome.NeedsAttention(result.Outcome)
                     ? result.When
                     : null;
+            row.StoppedDeployFailed = outcome is { } ended && ScheduledPublishOutcome.IsAFailure(ended.Outcome);
             // #734: the section's OWN Problems record has a row — from the
             // store's memory, never the disk; the store reads the files at the
             // moments one can have changed and says so (OnProblemsChanged).
@@ -1637,7 +1662,10 @@ public sealed partial class SidebarPane : UserControl
     public void OpenScheduleSheetForCapture(Course course, int section) => AskWhenToDeploy(course, section, null);
 
     /// <summary>A warning's triangle is drawn on a row: the one orange (<see cref="StatusColour.WearOnARow"/>).</summary>
-    private void WarningTriangle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((FontIcon)sender);
+    private void WarningTriangle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((FontIcon)sender, StatusKind.Warning);
+
+    /// <summary>A failed deploy's circle is drawn on a row: the one red, by the same rule.</summary>
+    private void FailureCircle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((PathIcon)sender, StatusKind.Blocking);
 
     /// <summary>
     /// Ask when to deploy, and set it — both for a brand-new schedule and
@@ -2858,10 +2886,10 @@ public sealed partial class SidebarPane : UserControl
             }
         }
         if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, section) is not { } offer) return;
-        string? said;
+        Plantoir.Core.Assist.LinksChecklistSaid? said;
         if (!Plantoir.Core.Assist.LinksChecklistShowing.IsFresh(course, section))
-            said = Plantoir.Core.Assist.LinksChecklistWording.Fill(Plantoir.Core.Assist.LinksChecklistWording.NeedsAPreviewFirst,
-                new Dictionary<string, string> { ["course"] = course.Code, ["section"] = section.ToString() });
+            said = new Plantoir.Core.Assist.LinksChecklistSaid(Plantoir.Core.Assist.LinksChecklistWording.Fill(Plantoir.Core.Assist.LinksChecklistWording.NeedsAPreviewFirst,
+                new Dictionary<string, string> { ["course"] = course.Code, ["section"] = section.ToString() }));
         else
             said = await LinksChecklistDialog.OfferAsync(folder, course, section, offer, Plantoir.Core.Assist.LinksChecklistShowing.FromTheMenu, ShowDialogSafelyAsync,
                                                          () => TheFolderMovedUnderThisConfirmation(folder));
@@ -2871,7 +2899,7 @@ public sealed partial class SidebarPane : UserControl
         await ShowDialogSafelyAsync(new ContentDialog
         {
             Title = Plantoir.Core.Assist.LinksChecklistWording.MenuItem.TrimEnd('\u2026'),
-            Content = new TextBlock { Text = said, TextWrapping = TextWrapping.Wrap },
+            Content = LinksChecklistDialog.WhatWasSaid(said),
             CloseButtonText = "OK",
         });
     }

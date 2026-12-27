@@ -28,6 +28,7 @@ public sealed class DeployTokenRows
     private readonly StackPanel _statusLine;
     private readonly ProgressRing _ring;
     private readonly FontIcon _tick;
+    private readonly Grid _refusedMark;
     private readonly TextBlock _status;
     private string _statusSaid = "";
     private bool _asking;
@@ -51,11 +52,12 @@ public sealed class DeployTokenRows
             Foreground = (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"],
         };
         AutomationProperties.SetAccessibilityView(_tick, AccessibilityView.Raw);
+        _refusedMark = RefusedEntry.Mark(14);
         _status = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 400, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(_status, _id + "TokenStatus");
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         _checkAgain = NewButton(DeployTokenWording.CheckAgainButton, "CheckTokenAgainButton", _panel.CheckAsync);
-        _statusLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _ring, _tick, _status, _checkAgain } };
+        _statusLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _ring, _tick, _refusedMark, _status, _checkAgain } };
 
         Root = new StackPanel
         {
@@ -106,7 +108,12 @@ public sealed class DeployTokenRows
         string words = _panel.StatusLine(now, TimeZoneInfo.Local);
         bool changed = _statusSaid != words;
         _statusSaid = words;
-        StatusColour.Say(_status, words, _panel.NeedsAttention(now, TimeZoneInfo.Local) ? StatusKind.Warning : null);
+        // Red after its circle for a token that does not work; the triangle for one that ends (ruling 278.1).
+        _refusedMark.Visibility = Shown(_panel.SavedTokenIsRefused);
+        StatusKind? trouble = _panel.SavedTokenIsRefused ? StatusKind.Blocking
+                            : _panel.SavedTokenEnds(now, TimeZoneInfo.Local) ? StatusKind.Warning
+                            : null;
+        StatusColour.Say(_status, words, trouble);
         _checkAgain.IsEnabled = !checking;
         if (changed && _status.IsLoaded)
             FrameworkElementAutomationPeer.CreatePeerForElement(_status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

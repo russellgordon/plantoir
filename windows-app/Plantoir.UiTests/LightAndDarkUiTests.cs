@@ -101,8 +101,8 @@ public class LightAndDarkUiTests
     // ---- The signs in the bars (ruling 257.4) --------------------------------
 
     /// <summary>
-    /// A section with an orange bar and a red one: last night's scheduled
-    /// deploy did not go out, and no Account ID is saved, so Deploy is greyed.
+    /// A section with an orange bar and a red one: Plantoir did not start last
+    /// night's scheduled deploy, and no Account ID is saved, so Deploy is greyed.
     /// The red bar's sign is the only red in the window.
     /// </summary>
     private static DrivenApp OnASectionWithBothBars()
@@ -110,7 +110,7 @@ public class LightAndDarkUiTests
         var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Maths", new[] { "Concepts" },
                                                                config => config["deploy_target"] = "cloudflare_pages"));
         ScheduledPublishOutcome.Record(Path.Combine(app.StateDirectory, "scheduled", "unanswered"),
-            Code, 1, ScheduledPublishOutcome.Kind.DidNotFinish, "Cloudflare Pages", app.WorkspacePath);
+            Code, 1, ScheduledPublishOutcome.Kind.TooLateToRun, "Cloudflare Pages", app.WorkspacePath);
         app.SelectSection(Code, 1);
         app.Find("scheduledPublishNotice", "the orange bar");
         app.Find("deployAccountNeedNotice", "the red bar");
@@ -141,6 +141,102 @@ public class LightAndDarkUiTests
             Assert.True(dark, $"after the change to dark: {now} pixels of the dark red, {other} of the light one");
         }
         finally { Choose(before); }
+    }
+
+    // ---- A deploy set for later that failed, in the list (ruling 278.2) ------
+
+    /// <summary>
+    /// Section 1's deploy set for later ended as <paramref name="ended"/> says,
+    /// and Section 2 is the one open, so the mark on Section 1's row is the only
+    /// warning or error in the window.
+    /// </summary>
+    private static DrivenApp WithAStoppedDeployInTheList(ScheduledPublishOutcome.Kind ended)
+    {
+        var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Maths", new[] { "Concepts" }, config =>
+        {
+            config["num_sections"] = 2;
+            config["section_numbers"] = new JsonArray(1, 2);
+            EndToEnd.PublishesTo(Path.GetTempPath())(config);   // no account is needed, so no red bar
+        }));
+        ScheduledPublishOutcome.Record(Path.Combine(app.StateDirectory, "scheduled", "unanswered"),
+            Code, 1, ended, "Netlify", app.WorkspacePath);
+        app.SelectSection(Code, 2);
+        // On the row, which Narrator reads, whether or not Windows lists a drawn
+        // icon by itself.
+        Assert.True(Retry.WhileFalse(() => SaysTheDeployStopped(app), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300), ignoreException: true).Result,
+                    "Section 1's row does not say that its deploy did not get through");
+        return app;
+    }
+
+    private static bool SaysTheDeployStopped(DrivenApp app) =>
+        app.Find($"sidebar-{Code}-section1", "Section 1's row").HelpText.StartsWith(
+            "A deploy that was set to happen on its own ", StringComparison.Ordinal);
+
+    [ThemeFact]
+    public void AFailedDeploysCircleInTheListChangesItsRedWithThePcAndIsNoTriangle()
+    {
+        object? before;
+        using (RegistryKey? settings = Registry.CurrentUser.OpenSubKey(ThemeKey)) before = settings?.GetValue(ThemeValue);
+        Choose(1);
+        try
+        {
+            using var app = WithAStoppedDeployInTheList(ScheduledPublishOutcome.Kind.DidNotFinish);
+            foreach (var (light, name, red, other) in new[] { (1, "light", RedInLight, RedInDark), (0, "dark", RedInDark, RedInLight) })
+            {
+                Choose(light);
+                bool wears = Retry.WhileFalse(() => WindowPicture.Pixels(app.Window, red) > 0 && WindowPicture.Pixels(app.Window, other) == 0,
+                                              TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+                WindowPicture.IfAsked(app.Window, "list-circle-in-" + name);
+                Assert.True(wears, $"in {name}: the circle is not in its red");
+                foreach (Color orange in new[] { OrangeInLight, OrangeInDark }) Assert.Equal(0, WindowPicture.Pixels(app.Window, orange));
+            }
+        }
+        finally { Choose(before); }
+    }
+
+    /// <summary>A deploy that Plantoir did not start keeps the triangle.</summary>
+    [ThemeFact]
+    public void ADeployThatWasNotStartedKeepsTheTriangleInTheList()
+    {
+        object? before;
+        using (RegistryKey? settings = Registry.CurrentUser.OpenSubKey(ThemeKey)) before = settings?.GetValue(ThemeValue);
+        Choose(1);
+        try
+        {
+            using var app = WithAStoppedDeployInTheList(ScheduledPublishOutcome.Kind.TooLateToRun);
+            Assert.True(Retry.WhileFalse(() => WindowPicture.Pixels(app.Window, OrangeInLight) > 0,
+                                         TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result, "the triangle is not in the list");
+            Assert.Equal(0, WindowPicture.Pixels(app.Window, RedInLight));
+        }
+        finally { Choose(before); }
+    }
+
+    /// <summary>
+    /// With a contrast theme on, the row's circle has none of Plantoir's four
+    /// colours, both while its row is selected and while it is not. That it is
+    /// there, and its shape, is for a person to see in the two pictures.
+    /// </summary>
+    [ThemeFact]
+    public void InAContrastThemeTheListsCircleHasTheRowsOwnColour()
+    {
+        uint before = ContrastTheme.Flags();
+        ContrastTheme.Set(before | ContrastTheme.On);
+        try
+        {
+            using var app = WithAStoppedDeployInTheList(ScheduledPublishOutcome.Kind.DidNotFinish);
+            void LooksRight(string name)
+            {
+                WindowPicture.IfAsked(app.Window, name);
+                Assert.True(SaysTheDeployStopped(app), "the row no longer says so");
+                foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
+                    Assert.Equal(0, WindowPicture.Pixels(app.Window, own));
+            }
+            LooksRight("list-circle-in-a-contrast-theme");
+            app.SelectSection(Code, 1);
+            app.Find("scheduledPublishNotice", "the section's bar");
+            LooksRight("list-circle-on-a-selected-row-in-a-contrast-theme");
+        }
+        finally { ContrastTheme.Set(before); }
     }
 
     /// <summary>With a contrast theme on, the signs are in the theme's own colours: none of Plantoir's four is in the window.</summary>

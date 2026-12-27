@@ -799,6 +799,20 @@ public static class ScheduledPublishOutcome
     public static bool NeedsAttention(Kind kind) => kind != Kind.Succeeded;
 
     /// <summary>
+    /// Whether the deploy began and FAILED (the red mark), as against one that
+    /// Plantoir did not start (the triangle): ruling 278.2,
+    /// <c>shared-rules.json</c> → <c>problemMarks.kinds</c>, by their
+    /// <c>outcomes</c>. A new kind has to be put on one side here.
+    /// </summary>
+    public static bool IsAFailure(Kind kind) => kind switch
+    {
+        Kind.DidNotFinish or Kind.BuildDidNotFinish or Kind.NeededAnAnswer or Kind.BuildNeededAnAnswer => true,
+        Kind.TooLateToRun or Kind.CourseWasBusy or Kind.CouldNotRunAsSetNow or Kind.EarlierDeployStillWorking => false,
+        Kind.Succeeded => false,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    /// <summary>
     /// Every kind's contract key, through one exhaustive switch — what the
     /// kinds test and the sentence test both walk (the mac's shape, recommended
     /// on #239): a new kind cannot be added without a key, and both tests reach
