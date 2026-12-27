@@ -73,8 +73,9 @@ public sealed class RefusedEntryTests
 
     /// <summary>
     /// Ruling 222.8: a task's outcome that went wrong wears the mark a refused
-    /// box wears, at each of the four places, and no plain cross in red. A
-    /// cancelled task is no problem and keeps its own cross.
+    /// box wears, in a section's window, and no plain cross in red. A cancelled
+    /// task is no problem and keeps its own cross. In a dialog the outcome has
+    /// no mark: <see cref="AnOutcomeInADialogHasNoMark"/>.
     /// </summary>
     [Fact]
     public void AnOutcomeThatWentWrongWearsTheSameMark()
@@ -85,7 +86,6 @@ public sealed class RefusedEntryTests
         Assert.Equal(1, panel.Split("RefusedEntry.Mark(").Length - 1);
         Assert.Contains("OutcomeWentWrong(\"Some destinations failed\",", panel);
         Assert.Equal(2, panel.Split("OutcomeWentWrong(\"Something went wrong\", _runner.FailureExplanation);").Length - 1);
-        Assert.Contains("else line.Children.Add(RefusedEntry.Mark(14));", share);
         // The mark goes wherever the glyph is put away or changed, and with it for the message that Cloudflare has no room (#723): four places.
         Assert.Equal(4, panel.Split("OutcomeMark.Visibility = Visibility.Collapsed;").Length - 1);
         Assert.DoesNotContain("Glyphs.Cancel, Critical", panel);
@@ -93,6 +93,32 @@ public sealed class RefusedEntryTests
         Assert.Equal(2, panel.Split("Outcome(\"Cancelled\", Glyphs.Cancel, Primary,").Length - 1);
         string notMarked = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["notMarked"]!.ToString();
         Assert.Contains("On Windows a status line has the same circle (ruling 222.8)", notMarked);
+    }
+
+    /// <summary>
+    /// Ruling 273.1: the line that says a finished dialog failed is the words
+    /// alone. New Course's dialog shows the same panel as a section's window, so
+    /// it tells the panel that it is in a dialog; the window does not.
+    /// </summary>
+    [Fact]
+    public void AnOutcomeInADialogHasNoMark()
+    {
+        string panel = Source("TaskProgressView.xaml.cs");
+        Assert.Contains("internal bool IsInADialog { get; init; }", panel);
+        // The glyph is put away in both; only a window goes on to draw the mark.
+        Assert.Matches(@"private void OutcomeWentWrong\(string label, string\? detail\)\s*\{\s*Outcome\(label, """", Critical, detail\);\s*OutcomeIcon\.Visibility = Visibility\.Collapsed;\s*if \(IsInADialog\) return;[^\n]*\s*OutcomeMark\.Children\.Clear\(\);", panel);
+        Assert.Contains("private readonly TaskProgressView _progress = new() { IsInADialog = true };", Source("NewCourseDialog.cs"));
+        // Every place that shows the panel: a new one is looked at first.
+        string[] inADialog = Directory.EnumerateFiles(ViewsFolder, "*.*", SearchOption.AllDirectories)
+            .Where(path => File.ReadAllText(path).Contains("IsInADialog = true", StringComparison.Ordinal))
+            .Select(path => Path.GetFileName(path)).ToArray();
+        Assert.Equal(new[] { "NewCourseDialog.cs" }, inADialog);
+        Assert.DoesNotContain("IsInADialog", Source("SectionDetailView.xaml"));
+        Assert.DoesNotContain("IsInADialog", Source("SectionDetailView.xaml.cs"));
+        // The unit plans' dialog.
+        Assert.DoesNotContain("RefusedEntry.Mark(", Source("PlanShareDialog.cs"));
+        string notMarked = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["notMarked"]!.ToString();
+        Assert.Contains("has NO sign before it, on both computers (ruling 273.1, which changes 221.16 and 222.8 for that line)", notMarked);
     }
 
     /// <summary>

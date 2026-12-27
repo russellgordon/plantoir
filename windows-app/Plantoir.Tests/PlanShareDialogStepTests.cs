@@ -191,6 +191,19 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("PlanSharingWording.TryAgain, \"Done\", PrimaryKind.TakesEnterWhenEnabled);", ended);
     }
 
+    /// <summary>Ruling 273.1: what did not happen is the words alone; only a run that worked has its tick before "Done".</summary>
+    [Fact]
+    public void AFailedShareHasNoMarkBeforeItsWords()
+    {
+        string ended = Method(AppSource("Views", "PlanShareDialog.cs"), "private void MakeEnded()");
+        Assert.Contains("content.Children.Add(isWell ? AfterItsTick(said) : said);", ended);
+        Assert.Contains("isStrong: outcome is not null);", ended);
+        Assert.DoesNotContain("Mark(", ended);
+        Assert.DoesNotContain("FontIcon", ended);
+        string tick = Method(AppSource("Views", "PlanShareDialog.cs"), "private static Grid AfterItsTick(TextBlock said)");
+        Assert.Contains("Glyph = Glyphs.CheckMark, FontSize = 14, Foreground = Themed(\"SystemFillColorSuccessBrush\")", tick);
+    }
+
     /// <summary><c>oneSheet.failed.noKnownCause</c>: what to do is drawn, a line each, only when there is no why, and read out with the rest.</summary>
     [Fact]
     public void AFailureWithNoKnownCauseSaysWhatToDo()

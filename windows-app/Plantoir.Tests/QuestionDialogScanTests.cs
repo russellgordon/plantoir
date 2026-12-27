@@ -569,14 +569,14 @@ public class QuestionDialogScanTests
     /// <summary>
     /// Every symbol and picture drawn in a dialog's own file, counted, so a
     /// new one arrives having been looked at: it is never before a sentence
-    /// that reports a problem. The outcome line of a run that has ended is not
-    /// such a message.
+    /// that reports a problem, the line that says a run failed included (ruling
+    /// 273.1).
     /// </summary>
     private static readonly Dictionary<string, int> SignsInDialogs = new()
     {
         ["Views/AboutDialog.cs"] = 1,           // Plantoir's icon, over its name
         ["Views/FactsQuestionDialog.cs"] = 1,   // the picture beside a question
-        ["Views/PlanShareDialog.cs"] = 3,       // the outcome line's tick, and its red mark (MakeEnded); the planning bar's banner
+        ["Views/PlanShareDialog.cs"] = 2,       // the tick of a run that worked (MakeEnded); the planning bar's banner
     };
 
     [Fact]

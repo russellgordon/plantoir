@@ -5,7 +5,8 @@ import XCTest
 /// The one red mark (rulings 221.2, 221.3 and 221.16): a sheet's sentence and
 /// a task's panel have no sign, and a row or a line has the red circle with an
 /// exclamation mark. The sign with a cross is nowhere. A place a deploy could
-/// not reach is the one row without the circle: it wears a cross (223.14).
+/// not reach is the one row without the circle: it wears a cross (223.14). The
+/// line that says a finished sheet failed has no mark at all (273.1).
 @MainActor
 final class OneRedMarkTests: XCTestCase {
 
@@ -112,10 +113,80 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertNil(addable.entryProblemKind)
     }
 
-    /// The outcome of a task keeps its mark.
-    func testAnOutcomeThatWentWrongWearsTheMark() throws {
-        let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
-        XCTAssertTrue(panel.contains("Label(\"Something went wrong\", systemImage: StatusColour.blocking.filledSymbolName)"))
+    /// A share that failed says so in words alone, with a reason, without
+    /// one, and when only the reason is said (ruling 273.1).
+    func testAShareThatFailedHasNoMark() throws {
+        let summaries: [(name: String, summary: PlanShareFailureSummary)] = [
+            ("a reason", PlanShareFailureSummary(says: PlanSharingWording.notShared, why: PlanSharingWording.tooLarge)),
+            ("no known cause", PlanShareFailureSummary(says: PlanSharingWording.notShared, why: nil)),
+            ("the reason alone", PlanShareFailureSummary(says: nil, why: PlanSharingWording.tooLarge)),
+        ]
+        for each in summaries {
+            XCTAssertEqual(try colouredPixels(in: AnyView(each.summary)), 0, each.name)
+        }
+        // A mark of any colour, a grey one too, would push the words along.
+        let alone: NSHostingView = NSHostingView(rootView: Text(PlanSharingWording.notShared).bold().fixedSize())
+        let drawn: NSHostingView = NSHostingView(
+            rootView: PlanShareFailureSummary(says: PlanSharingWording.notShared, why: "Why.").fixedSize()
+        )
+        XCTAssertEqual(drawn.fittingSize.width, alone.fittingSize.width, accuracy: 0.5, "something stands before the words")
+    }
+
+    /// "Something went wrong" is the words alone in a sheet (ruling 273.1),
+    /// and keeps its mark in a section's window.
+    func testSomethingWentWrongHasTheMarkInAWindowAndNotInASheet() throws {
+        let words: Text = Text("Something went wrong").foregroundStyle(StatusColour.blocking.style)
+        let inASheet: Data = try drawing(of: TaskWentWrongLine(isInASheet: true))
+        XCTAssertEqual(inASheet, try drawing(of: words), "a mark before the words in a sheet")
+        let inAWindow: Data = try drawing(of: TaskWentWrongLine(isInASheet: false))
+        XCTAssertEqual(
+            inAWindow,
+            try drawing(of: Label("Something went wrong", systemImage: "exclamationmark.circle.fill")
+                .foregroundStyle(StatusColour.blocking.style)),
+            "the mark in a window"
+        )
+        XCTAssertNotEqual(inASheet, inAWindow)
+    }
+
+    /// The panel hands on where it stands, and is in a window unless told.
+    func testThePanelDrawsTheMarkOnlyWhenItIsNotInASheet() throws {
+        let runner: ScriptRunner = ScriptRunner()
+        runner.lastExitCode = 1
+        let inASheet: Int = try colouredPixels(
+            in: AnyView(TaskProgressView(runner: runner, title: "Creating ICS3U", isInASheet: true))
+        )
+        let inAWindow: Int = try colouredPixels(
+            in: AnyView(TaskProgressView(runner: runner, title: "Creating ICS3U"))
+        )
+        XCTAssertGreaterThan(inASheet, 0, "the words are drawn")
+        XCTAssertGreaterThan(inAWindow, inASheet + 20, "the mark is drawn in a window alone")
+    }
+
+    /// Every place that shows the panel, and whether it says it is a sheet: a
+    /// new one is added here once it has been looked at.
+    func testOnlyNewCourseShowsThePanelInASheet() throws {
+        var inASheet: [String: Int] = [:]
+        var inAWindow: [String: Int] = [:]
+        for file in ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL()) {
+            let name: String = file.lastPathComponent
+            let source: String = try String(contentsOf: file, encoding: .utf8)
+            if !source.contains("TaskProgressView(") {
+                continue
+            }
+            for chain in SheetConventionScanTests.chains(of: "TaskProgressView(", in: source, file: name) {
+                if chain.arguments.contains("isInASheet: true") {
+                    inASheet[name, default: 0] += 1
+                } else {
+                    inAWindow[name, default: 0] += 1
+                }
+            }
+        }
+        XCTAssertEqual(inASheet, ["NewCourseWizardView.swift": 1])
+        XCTAssertEqual(inAWindow, ["SectionDetailView.swift": 2])
+    }
+
+    /// The line inside Show Details keeps its mark.
+    func testAFailureInTheDetailsWearsTheMark() throws {
         let console: String = try AccessibilityNamesTests.source("Views/Console/TaskConsoleView.swift")
         XCTAssertTrue(console.contains("Label(\"Failed (exit \\(exitCode))\", systemImage: StatusColour.blocking.filledSymbolName)"))
     }
@@ -211,6 +282,7 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertTrue(notMarked.contains("On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16)"), notMarked)
         XCTAssertTrue(notMarked.contains("the Mac draws no sign with a cross for one, with one exception"), notMarked)
         XCTAssertTrue(notMarked.contains("The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14)."), notMarked)
+        XCTAssertTrue(notMarked.contains("has NO sign before it, on both computers (ruling 273.1, which changes 221.16 and 222.8 for that line)"), notMarked)
     }
 
     /// The builder that could not start, a share not put back, and plans that
