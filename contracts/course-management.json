@@ -4853,8 +4853,34 @@
     },
     "severalOnADriveWithNoTrash": "Not ruled (Set aside, #899 U5b notes): each is named in the failure sentence and nothing is deleted."
   },
+  "deletingForGood": {
+    "rule": "The question asked before SEVERAL archives of a group in Archived go where Undo cannot bring them back (deleteArchive.rule, shared-rules.json -> referenceCourses.groups.archived.delete). The title names the number and the group. Under it are two short paragraphs: one of `reasons`, by why Undo cannot, then `then`. The buttons, their order on each computer, the plain Delete and Escape are deleteBackup.noTrashQuestion's, and there is no caution triangle (ruling 221.4). {count} is how many archives are asked about, {group} the group's name. When only one archive is asked about, deleteBackup.noTrashQuestion asks about it by its file name, unchanged; archives kept online only have deleteArchive's own questions, which give their reason already.",
+    "why": "Russell, 2026-12-27: ruling 274.3 (page thirty-one, 3a, the title), ruling 272 (\"the dialog should tell the user why undo is not available\") and ruling 277 (8a, the reason first, then what will happen), letter for letter. HIG, Alerts: \"As much as possible, describe what happened, the context in which it happened, and why.\"",
+    "severalArchives": {
+      "title": "Are you sure you want to delete the {count} archives in “{group}”?",
+      "then": "They will be deleted immediately."
+    },
+    "reasons": {
+      "driveHasNoTrash": {
+        "platform": "mac",
+        "when": "the trash call says that the drive has no Trash",
+        "severalArchives": "This drive has no Trash, so Undo can’t bring the archives back."
+      },
+      "driveDoesNotUseTheRecycleBin": {
+        "platform": "windows",
+        "when": "the drive holding the archives gives no size limit for its Recycle Bin: it keeps none, or it is turned off for the drive or by the school",
+        "severalArchives": "This drive does not use the Recycle Bin, so Undo can’t bring the archives back."
+      },
+      "tooBigForTheRecycleBin": {
+        "platform": "windows",
+        "when": "the drive's Recycle Bin has a size limit, and the archives do not fit in it",
+        "severalArchives": "The archives are too big for the Recycle Bin, so Undo can’t bring them back."
+      }
+    },
+    "oneArchiveAndOneBackup": "NOT RULED (277.1): the questions about one archive and about one backup stay as deleteBackup.noTrashQuestion has them. The three reasons are the same for them, so a wording for one is a key beside severalArchives in each reason and one beside severalArchives above."
+  },
   "deleteArchive": {
-    "rule": "Delete Archive asks nothing: the archive goes to the Trash at once, as ONE Undo step (action deleteArchive, one trash op), and Undo brings it back. Only when the trash call says the drive has no Trash is the teacher asked, in deleteBackup.noTrashQuestion's words with the archive's file name as {fileName}; Delete then removes it for good with no step, Cancel leaves it. Any other failure is the alert titled 'Could not delete the archive', with the reasons of deleteBackup.notMoved ({thing} is archive, the one form, {action} is Delete Archive) when the item was not moved, nothing asked. A GROUP in Archived is deleted whole by the same command (shared-rules.json -> referenceCourses.groups.archived.delete), named by titleSeveral with the number of archives in it; a group holding one archive is exactly the delete of that archive, its title and its question included.",
+    "rule": "Delete Archive asks nothing: the archive goes to the Trash at once, as ONE Undo step (action deleteArchive, one trash op), and Undo brings it back. Only when the trash call says the drive has no Trash is the teacher asked, in deleteBackup.noTrashQuestion's words with the archive's file name as {fileName}; Delete then removes it for good with no step, Cancel leaves it. Any other failure is the alert titled 'Could not delete the archive', with the reasons of deleteBackup.notMoved ({thing} is archive, the one form, {action} is Delete Archive) when the item was not moved, nothing asked. A GROUP in Archived is deleted whole by the same command (shared-rules.json -> referenceCourses.groups.archived.delete), named by titleSeveral with the number of archives in it; a group holding one archive is exactly the delete of that archive, its title and its question included. When several archives of a group cannot be brought back, the question is deletingForGood's (rulings 272, 274.3 and 277).",
     "why": "Russell's round 6 Q2 (2026-12-12): Delete Backup and Delete Archive like the Finder. The confirmation and its three for-good messages are gone (HIG, Alerts: \"Avoid displaying alerts for common, undoable actions, even when they're destructive.\").",
     "title": "Delete Archive",
     "titleSeveral": "Delete {count} Archives",
