@@ -238,10 +238,30 @@ public sealed class DrivenApp : IDisposable
         if (GetForegroundWindow() != window)
         {
             var title = new System.Text.StringBuilder(200);
-            GetWindowText(GetForegroundWindow(), title, title.Capacity);
+            IntPtr inTheWay = GetForegroundWindow();
+            GetWindowText(inTheWay, title, title.Capacity);
             throw new InvalidOperationException(
-                $"Plantoir could not be brought in front of \"{title}\", so a click or typed keys would go there instead.");
+                $"Plantoir could not be brought in front of \"{title}\", so a click or typed keys would go there instead. {WhoseWindow(inTheWay)}");
         }
+    }
+
+    /// <summary>
+    /// The program a window belongs to and the words in it: every Windows
+    /// notification's window is called "New notification", whoever sent it.
+    /// </summary>
+    private string WhoseWindow(IntPtr window)
+    {
+        string program = "a program that could not be read", words = "words that could not be read";
+        try
+        {
+            GetWindowThreadProcessId(window, out uint process);
+            using Process owner = Process.GetProcessById((int)process);
+            program = owner.ProcessName;
+        }
+        catch (Exception) { }   // it has gone, or there was no window in front
+        try { words = string.Join(" | ", TextsUnder(_automation.FromHandle(window))); }
+        catch (Exception) { }
+        return $"It is {program}'s, and says: {words}";
     }
     public string WorkspacePath { get; }
 

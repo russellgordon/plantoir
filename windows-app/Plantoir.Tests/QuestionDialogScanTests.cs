@@ -190,8 +190,12 @@ public class QuestionDialogScanTests
         string helper = Helper();
         Assert.Contains("dialog.DefaultButton = ContentDialogButton.None;", Method(helper, "public static void AskWithNoDefault("));
         Assert.DoesNotContain(".Opened +=", helper);
-        Assert.DoesNotContain(".Focus(", helper);
         string show = Method(helper, "public static async Task<ContentDialogResult> ShowAsync(");
+        Assert.DoesNotContain(".Focus(", show);
+        Assert.DoesNotContain("Focus", Method(helper, "public static void AskWithNoDefault("));
+        // The helper's one place that focuses is for a step after work, never a question's first focus (#886).
+        Assert.Equal(Regex.Matches(Method(helper, "private static void FocusInItsWindow("), @"\.Focus\(").Count,
+                     Regex.Matches(helper, @"\.Focus\(").Count);
         Assert.Contains("comesFromInsideTheDialog: IsInside(dialog, args.OldFocusedElement)", show);
         Assert.Contains("madeByThePersonsPointer: args.FocusState == FocusState.Pointer", show);
         Assert.Contains("Named(dialog, \"CloseButton\")", show);

@@ -67,6 +67,12 @@ public class DialogHelpUiTests
 
     private const string Code = "HELPKEYS";
 
+    /// <summary>
+    /// What says a dialog is up while it works: its other buttons are gone then,
+    /// and <see cref="DrivenApp.OpenDialog"/> knows a dialog by those.
+    /// </summary>
+    private const string DialogHelpButton = "dialogHelpButton";
+
     private static void WriteOneHiddenClass(string courses)
     {
         EndToEnd.WriteCourse(courses, Code, "Help Keys Course", new[] { "Concepts" });
@@ -130,7 +136,7 @@ public class DialogHelpUiTests
         Keyboard.Type(VirtualKeyShort.F1);
 
         PlantoirHelpUiTests.IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/publish-pages.html");
-        Assert.NotNull(app.OpenDialog());
+        WaitFor(app, DialogHelpButton);
         HelpStaysInFrontAs(app, release, "sectionVerbPlanTable");
         app.BringToFront();
         MenuBar.CloseDialog(app);
@@ -151,7 +157,7 @@ public class DialogHelpUiTests
         WaitFor(app, "sectionVerbAddClassWay-nextInThisUnit");
         Part(MenuBar.Dialog(app, "Add Class…"), "PrimaryButton").AsButton().Invoke();
         WaitFor(app, "sectionVerbWorking");
-        Part(MenuBar.Dialog(app, "Add Class…"), "dialogHelpButton").AsButton().Invoke();
+        WaitFor(app, DialogHelpButton).AsButton().Invoke();
         PlantoirHelpUiTests.IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/add-next-class.html");
 
         HelpStaysInFrontAs(app, release, "sectionVerbResult");
