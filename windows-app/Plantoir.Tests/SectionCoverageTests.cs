@@ -576,7 +576,7 @@ public sealed class SectionCoverageTests : IDisposable
     {
         Assert.Equal(new[] { "class_folder", "curriculum_folder", "curriculum_folders", "excluded_items", "graded_folders" },
                      SettingsRule["keys"]!.AsObject().Select(key => key.Key).OrderBy(key => key, StringComparer.Ordinal));
-        Assert.True(SettingsCaseNames().Count() >= 29, $"settingsTheMapIsMadeFrom shrank to {SettingsCaseNames().Count()}");
+        Assert.True(SettingsCaseNames().Count() >= 33, $"settingsTheMapIsMadeFrom shrank to {SettingsCaseNames().Count()}");
     }
 
     /// <summary>
