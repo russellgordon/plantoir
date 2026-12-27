@@ -338,7 +338,18 @@ public sealed partial class MainWindow
     {
         item.AccessKey = MenuAccessKeys.For(automationId);
         if (item is MenuFlyoutSubItem) item.IsAccessKeyScope = true;
+        DrawTheLetterBesideTheRow(item);
     }
+
+    /// <summary>
+    /// An item's letter is drawn at the right-hand end of its own row. Left to
+    /// choose, WinUI puts it wherever it covers nothing that can be used: not
+    /// on a field or a sidebar row behind the menu, but on the greyed row above
+    /// or below, where it reads as that row's letter (#1088: K, on Move to
+    /// Group). Read in WinUI's source, KeytipAutomaticPlacementAlgorithm.cpp.
+    /// </summary>
+    private static void DrawTheLetterBesideTheRow(MenuFlyoutItemBase item) =>
+        item.KeyTipPlacementMode = KeyTipPlacementMode.Right;
 
     /// <summary>
     /// The seven titles' access keys: Classes is L, and Meetings, in a club, is
@@ -881,6 +892,7 @@ public sealed partial class MainWindow
     private static void NumberTheName(MenuFlyoutItemBase item, int index)
     {
         if (MenuAccessKeys.ForAName(index) is { } number) item.AccessKey = number;
+        DrawTheLetterBesideTheRow(item);
     }
 
     /// <summary>The submenu from the one list: the folders, newest first, then Clear Menu.</summary>
