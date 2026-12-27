@@ -72,7 +72,7 @@ public static partial class CourseRestorer
             }
         }
         // Still held, so nothing else opens one before it is locked.
-        ReferenceCourseUpkeep.LockCoursesBroughtBack(workingFolder, comingBack.Select(one => one.FolderName).ToList(), UndoRecovery.ToTheActivityTrail);
+        ReferenceCourseUpkeep.LockCoursesBroughtBack(workingFolder, comingBack.Select(one => one.FolderName).ToList(), UndoTrail.ToTheActivityTrail);
         foreach (ComingBack one in comingBack)
         {
             UnitWordRenamer.ClearRenameRecord(Path.Combine(courses, one.FolderName));
