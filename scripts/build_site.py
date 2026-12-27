@@ -39,6 +39,7 @@ import page_features
 import figures
 import geogebra
 import kept_downloads
+import pasted_frames
 import phet
 import swift_blocks
 import section_problems
@@ -12720,6 +12721,11 @@ def build_section_site(
     # how many pages ask for the print layout. Before the checks, so a PDF
     # that could not be used is said where every folder problem is said.
     print_pages_here = _resolve_print_settings_of_pages(content_root, course_dir)
+    # A frame pasted from geogebra.org or phet.colorado.edu (#1207), ALWAYS:
+    # replaced in the build's copy by the block that shows the site's own
+    # copy, before any pass below reads the page's blocks. Not caught: a page
+    # that could not be written would publish GeoGebra's adverts.
+    pasted_frames.replace_in_the_builds_copy(content_root, skip=_is_media_name)
     # Diagrams and graphs (#485 E1), ALWAYS: drawn and checked here, before
     # the checks, so a figure that cannot be drawn is said where every folder
     # problem is said.

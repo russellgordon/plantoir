@@ -5212,7 +5212,7 @@ not judged, since the curve carries the meaning.
   `thirdPartyHostsToday` is recorded and then REFUSED by the router, so a
   sabotage's picture never leaves the Mac. A frame on another host counts as
   leaving the site on every page; only the Embeds page's frames on the embeds
-  row's `allowedFrames` (YouTube, Vimeo, geogebra.org, PhET), and what loads
+  row's `allowedFrames` (YouTube and Vimeo; geogebra.org and PhET until #1207), and what loads
   inside them, are a teacher's embeds (the first version let any frame on
   any page through, implementation review H1; measured: a frame from
   example.com on the Quiz page was green in both engines). The Embeds page is

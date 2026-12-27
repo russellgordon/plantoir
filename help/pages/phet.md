@@ -100,7 +100,7 @@ A simulation works in the question, above the choices, and in the explanation. I
 
 ## A page that already shows PhET's own frame
 
-A page with the frame that phet.colorado.edu offers for other websites keeps working. That frame reports to PhET and to Google from every student's browser. A `phet` block shows the class website's own copy instead, and reports to nobody.
+A page with the frame that phet.colorado.edu offers for other websites shows the class website's own copy of the simulation in its place, as a `phet` block does. Your page is not changed.
 
 ## If it does not work
 

@@ -57,7 +57,7 @@ material_id: https://www.geogebra.org/m/ID
 alt: A circle with a tangent line that students can move.
 ```
 
-Do not paste the frame that geogebra.org offers for other websites. Use `material_id:` instead.
+Use `material_id:` rather than the frame that geogebra.org offers for other websites. A page that already has that frame shows the class website's own copy of the sketch.
 
 ## From commands alone
 
