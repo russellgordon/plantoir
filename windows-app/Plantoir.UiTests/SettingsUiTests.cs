@@ -158,7 +158,7 @@ public class PlantoirHelpUiTests
         Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the Help window has no {id}");
 
-    private static void IsAt(AutomationElement help, string ending)
+    internal static void IsAt(AutomationElement help, string ending)
     {
         string at = "";
         Assert.True(Retry.WhileFalse(() => (at = Part(help, "helpBack").Properties.ItemStatus.ValueOrDefault ?? "").EndsWith(ending, StringComparison.Ordinal),
