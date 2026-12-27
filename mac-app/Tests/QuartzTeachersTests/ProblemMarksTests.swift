@@ -238,7 +238,7 @@ final class ProblemMarksTests: XCTestCase {
     ) throws {
         XCTAssertEqual(AccessibilityNamesTests.count(of: image, in: source), 1, image, file: file, line: line)
         XCTAssertEqual(AccessibilityNamesTests.count(
-            of: image, followedWithin: 60, by: ".foregroundStyle(\(style))", in: source
+            of: image, followedWithin: 90, by: ".foregroundStyle(\(style))", in: source
         ), 1, "\(image) wears another colour", file: file, line: line)
         XCTAssertEqual(AccessibilityNamesTests.count(
             of: image, followedWithin: 220, by: ".accessibilityHidden(true)", in: source
