@@ -1,0 +1,66 @@
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Tools;
+using Plantoir.Core.Models;
+using Xunit;
+
+namespace Plantoir.UiTests;
+
+/// <summary>
+/// Help on a PC whose web view cannot be made (#886, ruling 274.1), for real:
+/// Microsoft's own variable sends WebView2 to a folder with no browser in it.
+/// The Help window stays, says so, and its button hands the page to the browser.
+/// </summary>
+[Collection("drives the real app")]
+public sealed class HelpCannotBeShownUiTests : IDisposable
+{
+    // MARK: - Stored properties
+
+    private const string BrowserFolder = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER";
+
+    private readonly string _empty = Directory.CreateTempSubdirectory("plantoir-no-browser-").FullName;
+    private readonly string? _before = Environment.GetEnvironmentVariable(BrowserFolder);
+
+    // MARK: - Initializer
+
+    public HelpCannotBeShownUiTests() => Environment.SetEnvironmentVariable(BrowserFolder, _empty);
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable(BrowserFolder, _before);
+        try { Directory.Delete(_empty, recursive: true); } catch (IOException) { }
+    }
+
+    // MARK: - Functions
+
+    private static AutomationElement Part(AutomationElement help, string id) =>
+        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result
+        ?? throw new Xunit.Sdk.XunitException($"the Help window has no {id}");
+
+    [UiFact]
+    public void TheWindowStaysSaysSoAndOpensThePageInTheBrowser()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        EndToEnd.PressMenuBarItem(app, "Help", "helpPublishingAndDeploying");
+        AutomationElement help = app.FindTopLevel("helpSearch", "the Help window");
+
+        Assert.Equal(PlantoirHelp.CannotShowTitle, Part(help, "helpCannotShowTitle").Name);
+        Assert.Equal(PlantoirHelp.CannotShowDescription, Part(help, "helpCannotShowDescription").Name);
+        Assert.False(Part(help, "helpBack").IsEnabled);
+        Assert.False(Part(help, "helpForward").IsEnabled);
+        AutomationElement button = Part(help, "helpOpenInBrowser");
+        Assert.Equal(PlantoirHelp.OpenInBrowser, button.Name);
+        WindowPicture.IfAsked(help, "help-cannot-be-shown");
+
+        string page = PlantoirHelp.PublishingAndDeployingPageId;
+        Assert.Contains(PlantoirHelp.CouldNotShowTrailLineFor(page), MenuBar.Trail(app));
+        Assert.DoesNotContain(PlantoirHelp.TrailLineFor(page), MenuBar.Trail(app));
+
+        button.AsButton().Invoke();
+        string opened = Path.Combine(app.StateDirectory, WindowsDefaultBrowser.OpenedFileName);
+        Assert.True(Retry.WhileFalse(() => File.Exists(opened), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "no browser was asked");
+        Assert.EndsWith($"/Help/{page}.html", File.ReadAllText(opened).TrimEnd());
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(PlantoirHelp.InTheBrowserTrailLineFor(page, opened: true)),
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "the trail does not say the browser opened it");
+        Assert.NotNull(help.FindFirstDescendant(cf => cf.ByAutomationId("helpCannotShowTitle")));
+    }
+}
