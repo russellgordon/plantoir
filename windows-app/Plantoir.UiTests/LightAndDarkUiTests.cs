@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.Tools;
 using Microsoft.Win32;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
