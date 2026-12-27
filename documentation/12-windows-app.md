@@ -17305,7 +17305,7 @@ contents page) does not arrive under a dialog ("Accelerators under a dialog").
   control left, and holding the focus it keeps the keyboard in the dialog.
   So every step that follows work puts the focus on its own button where it
   sets its buttons (`DialogButtons.FocusTheAnswer`: section commands, Copy a
-  Page, New Course, Share Unit Plans), or Enter would open Help. A step with
+  Page, New Course, Share Unit Plans, Publish Linked Pages, Get Ready), or Enter would open Help. A step with
   a table leaves the focus to the table. REJECTED: Help as no tab stop while a
   dialog works, a control seen and enabled that the keyboard cannot reach.
   With another window in front, Help's above all, the focus waits for the

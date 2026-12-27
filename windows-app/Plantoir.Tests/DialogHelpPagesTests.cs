@@ -265,6 +265,17 @@ public class DialogHelpPagesTests
     [InlineData("CopyAPageDialog", "private async Task CopyNow()", "DialogButtons.FocusTheAnswer(_dialog);")]
     [InlineData("CopyAPageDialog", "private void ShowRefusal(string sentence)", "DialogButtons.FocusTheAnswer(_dialog);")]
     [InlineData("NewCourseDialog", "private void FinishProgress()", "DialogButtons.FocusTheAnswer(this);")]
+    [InlineData("LinksChecklistDialog", "private void ShowThatTheSaveStopped(", "DialogButtons.FocusTheAnswer(_dialog, goesAhead: true);")]
+    [InlineData("LinksChecklistDialog", "private void ShowThatTheBackupStopped(", "DialogButtons.FocusTheAnswer(_dialog, goesAhead: true);")]
+    [InlineData("LinksChecklistDialog", "private void ShowThatTheFolderIsAway(", "DialogButtons.FocusTheAnswer(_dialog, goesAhead: away.OffersTryAgain);")]
+    [InlineData("LinksChecklistDialog", "private void ShowThatItIsLeftPartWay(", "if (table is null) DialogButtons.FocusTheAnswer(_dialog, goesAhead: true);")]
+    [InlineData("LinksChecklistDialog", "private void ShowWhatAnotherProgramChanged(", "if (table is null) DialogButtons.FocusTheAnswer(_dialog, goesAhead: false);")]
+    [InlineData("StartOfYearDialog", "private static void ShowThatItIsLeftPartWay(", "DialogButtons.FocusTheAnswer(dialog, goesAhead: true);")]
+    [InlineData("StartOfYearDialog", "private static void ShowWhatAnotherProgramChanged(", "DialogButtons.FocusTheAnswer(dialog, goesAhead: false);")]
+    [InlineData("StartOfYearDialog", "private static void ShowThatTheSaveStopped(", "DialogButtons.FocusTheAnswer(dialog, goesAhead: true);")]
+    [InlineData("StartOfYearDialog", "private static void ShowThatTheBackupStopped(", "DialogButtons.FocusTheAnswer(dialog, goesAhead: true);")]
+    [InlineData("StartOfYearDialog", "private static void ShowThatTheFrontPageIsBehind(", "DialogButtons.FocusTheAnswer(dialog, goesAhead: true);")]
+    [InlineData("StartOfYearDialog", "private static void ShowThatTheFolderIsAway(", "DialogButtons.FocusTheAnswer(dialog, goesAhead: away.OffersTryAgain);")]
     public void EachAnswerPutsTheFocusOnItsOwnButton(string dialog, string step, string moves)
     {
         string source = Source($"Views/{dialog}.cs").Replace("\r\n", "\n");

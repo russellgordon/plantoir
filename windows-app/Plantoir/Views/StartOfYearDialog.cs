@@ -344,7 +344,7 @@ public static class StartOfYearDialog
         ChangeLeftPartWayDialog.SetTheButtons(dialog, left);
         // Enter goes to the focused button before the default, so the focus
         // is put on the default itself (it may have been on Cancel).
-        if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control finish) finish.Focus(FocusState.Programmatic);
+        DialogButtons.FocusTheAnswer(dialog, goesAhead: true);
     }
 
     private const string ToldIdentifier = "startOfYearAnotherProgram";
@@ -355,7 +355,7 @@ public static class StartOfYearDialog
         dialog.Content = AnotherProgramChangedAPageDialog.Body(kept, ToldIdentifier, out PageListTable? table);
         AnotherProgramChangedAPageDialog.SetTheButtons(dialog, kept);
         if (table is not null) AnotherProgramChangedAPageDialog.ReturnIsOk(table, dialog.Hide);
-        else if (DialogButtons.TemplatePart(dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
+        else DialogButtons.FocusTheAnswer(dialog, goesAhead: false);
     }
 
     /// <summary>
@@ -374,7 +374,7 @@ public static class StartOfYearDialog
         dialog.PrimaryButtonStyle = null;
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
-        if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+        DialogButtons.FocusTheAnswer(dialog, goesAhead: true);
     }
 
     /// <summary>
@@ -393,7 +393,7 @@ public static class StartOfYearDialog
         dialog.PrimaryButtonStyle = null;
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
-        if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+        DialogButtons.FocusTheAnswer(dialog, goesAhead: true);
     }
 
     /// <summary>
@@ -414,7 +414,7 @@ public static class StartOfYearDialog
         dialog.PrimaryButtonStyle = null;
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
-        if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+        DialogButtons.FocusTheAnswer(dialog, goesAhead: true);
     }
 
     /// <summary>
@@ -430,7 +430,7 @@ public static class StartOfYearDialog
         dialog.PrimaryButtonStyle = null;
         dialog.DefaultButton = ContentDialogButton.Primary;
         FolderAwayDialog.SetTheButtons(dialog, away);
-        if (DialogButtons.TemplatePart(dialog, away.OffersTryAgain ? "PrimaryButton" : "CloseButton") is Control first) first.Focus(FocusState.Programmatic);
+        DialogButtons.FocusTheAnswer(dialog, goesAhead: away.OffersTryAgain);
     }
 
     /// <summary>
