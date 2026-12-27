@@ -106,7 +106,12 @@ final class ArchivedCourseSectionsTests: XCTestCase {
         await workspace.readTheSectionsIfOpen(item)
         XCTAssertEqual(workspace.archivedSectionNumbers(of: item), [1, 2])
 
-        try Data("not a zip".utf8).write(to: item.fileURL)
+        // One that can be read and names another section, so a second read
+        // would show it.
+        let other: ArchivedItem = try zip(settings: ["section_numbers": [5]], named: "other")
+        let sectionsOfTheOther: [Int]? = await ArchivedCourseSections.sectionNumbers(of: other)
+        XCTAssertEqual(sectionsOfTheOther, [5])
+        try Data(contentsOf: other.fileURL).write(to: item.fileURL)
         workspace.setArchivedCourse(item, isOpen: false)
         workspace.setArchivedCourse(item, isOpen: true)
         await workspace.readTheSectionsIfOpen(item)
@@ -211,6 +216,49 @@ final class ArchivedCourseSectionsTests: XCTestCase {
         XCTAssertTrue(says(item.subtitle, in: sectionPage), sectionPage.described())
         XCTAssertEqual(sectionPage.elements(identifiedAs: "restoreArchivedButton").count, 0)
         XCTAssertEqual(sectionPage.elements(identifiedAs: "deleteArchivedButton").count, 0)
+    }
+
+    /// The window's real sidebar: a section archived on its own has no
+    /// triangle, and a course archived beside it has one.
+    func testASectionArchivedOnItsOwnHasNoTriangle() async throws {
+        try fixture.makeCourse(saying: "then", sections: [1, 2])
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "the interface is not on screen")
+        workspace.chooseWorkspace(at: fixture.root)
+        removeWhenTestEndsAfterTheWindowLetsGo(fixture.root)
+        let window: NSWindow = try XCTUnwrap(workspace.window)
+        try await fixture.remove(.section("ICS3U", 2), in: workspace)
+        workspace.isShowingArchived = true
+        XCTAssertEqual(workspace.archivedItems.first?.sectionNumber, 2)
+        let rows: ReferenceGroupRowTests = ReferenceGroupRowTests()
+        let list: NSOutlineView = try XCTUnwrap(ReferenceGroupRowTests.sidebar(in: window) as? NSOutlineView)
+        try await rows.until("the section's row is drawn") {
+            return self.archiveRows(in: list, of: window).count == 1
+        }
+        let sectionRow: Int = try XCTUnwrap(archiveRows(in: list, of: window).first)
+        XCTAssertFalse(list.isExpandable(list.item(atRow: sectionRow)), "a section archived on its own has a triangle")
+
+        try await fixture.remove(.course("ICS3U"), in: workspace)
+        try await rows.until("the course's row is drawn too, and it alone has a triangle") {
+            var withATriangle: Int = 0
+            let drawn: [Int] = self.archiveRows(in: list, of: window)
+            for row in drawn where list.isExpandable(list.item(atRow: row)) {
+                withATriangle += 1
+            }
+            return drawn.count == 2 && withATriangle == 1
+        }
+        workspace.selection = nil
+    }
+
+    /// The rows of archives, told by Delete Archive in their menus.
+    private func archiveRows(in list: NSOutlineView, of window: NSWindow) -> [Int] {
+        var found: [Int] = []
+        for row in 0..<list.numberOfRows {
+            if let menu = ReferenceGroupRowTests.menu(ofRow: row, in: list, of: window),
+               menu.indexOfItem(withTitle: "Delete Archive") >= 0 {
+                found.append(row)
+            }
+        }
+        return found
     }
 
     /// The window's real sidebar: the course's triangle opens it on its

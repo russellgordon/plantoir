@@ -351,6 +351,41 @@ final class RestoreGroupTests: XCTestCase {
         }
     }
 
+    /// A course INSIDE an archived group opens on its sections too (ruling
+    /// 79; `theCoursesRow`): group, course and section, as on the shelf.
+    func testACourseInTheGroupOpensOnItsSections() async throws {
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "the interface is not on screen")
+        workspace.chooseWorkspace(at: removal.root)
+        removeWhenTestEndsAfterTheWindowLetsGo(removal.root)
+        let window: NSWindow = try XCTUnwrap(workspace.window)
+        try await removal.removeTheGroup(in: workspace)
+        workspace.isShowingArchived = true
+        let group: ArchivedGroup = try archivedGroup(in: workspace)
+        let course: ArchivedItem = try XCTUnwrap(group.items.first)
+        let rows: ReferenceGroupRowTests = ReferenceGroupRowTests()
+        let list: NSOutlineView = try XCTUnwrap(ReferenceGroupRowTests.sidebar(in: window) as? NSOutlineView)
+        try await rows.until("the group's row is drawn") {
+            return ReferenceGroupRowTests.row(offering: "Restore", in: list, of: window) != nil
+        }
+        let index: Int = try XCTUnwrap(ReferenceGroupRowTests.row(offering: "Restore", in: list, of: window))
+        outlineOpens(list, row: index)
+        try await rows.until("the group opens on its two courses") {
+            return list.numberOfRows == index + 3
+        }
+
+        outlineOpens(list, row: index + 1)
+        try await rows.until("the course opens on its one section") {
+            return workspace.archivedCourseIsOpen(course) && list.numberOfRows == index + 4
+        }
+        XCTAssertEqual(workspace.archivedSectionNumbers(of: course), [1])
+        list.selectRowIndexes(IndexSet(integer: index + 2), byExtendingSelection: false)
+        try await rows.until("the section's row is selected") {
+            return workspace.selection == .archivedSection(course.id, 1)
+        }
+        XCTAssertTrue(workspace.selectedRowIsInTheList)
+        workspace.selection = nil
+    }
+
     private func outlineOpens(_ outline: NSOutlineView, row: Int) {
         outline.expandItem(outline.item(atRow: row))
     }
