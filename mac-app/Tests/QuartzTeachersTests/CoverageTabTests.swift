@@ -543,6 +543,124 @@ final class CoverageTabTests: XCTestCase {
         XCTAssertNil(BuildFreshness.changedSince(reference: now.addingTimeInterval(60), courseFolder: course, now: now.addingTimeInterval(120)))
     }
 
+    // MARK: - What counts as a change since the map (#811)
+
+    /// A course with one page at its top, and one waiting outside the course.
+    private func courseWithAPageAtItsTop() throws -> (folder: URL, course: Course) {
+        let made: (folder: URL, course: Course) = try fixtureCourse()
+        try Data("Hello.".utf8).write(to: made.course.directoryURL.appendingPathComponent("Welcome.md"))
+        try Data("Hello again.".utf8).write(to: made.folder.appendingPathComponent("Another page.md"))
+        return made
+    }
+
+    /// The names at the top of the course that the build writes down.
+    private func namesAtTheTop(of course: Course) throws -> [String] {
+        var names: [String] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: course.directoryURL.path) {
+            if !name.hasPrefix(".") {
+                names.append(name)
+            }
+        }
+        return names
+    }
+
+    /// The moment a build starts, as the build takes it: the modification
+    /// time of a file made now, so the filesystem's own clock is asked.
+    private func buildStartsNow(course: Course) throws -> Int64 {
+        let marker: URL = CoverageTab.sectionOutput(courseFolder: course.directoryURL, sectionNumber: 1)
+            .appendingPathComponent(".build-started.pending")
+        try? FileManager.default.removeItem(at: marker)
+        try Data().write(to: marker)
+        return Int64(try modificationDate(of: marker).timeIntervalSince1970 * 1_000_000_000)
+    }
+
+    private func modificationDate(of url: URL) throws -> Date {
+        let attributes: [FileAttributeKey: Any] = try FileManager.default.attributesOfItem(atPath: url.path)
+        return try XCTUnwrap(attributes[.modificationDate] as? Date)
+    }
+
+    /// What the tab says has changed, once the walk for a new map is back.
+    private func changeSaid(
+        ofMap id: String, startedNs: Int64, topNames: [String]?, folder: URL, course: Course
+    ) async throws -> CoverageChange {
+        try build(id, course: course, withMap: true, startedNs: startedNs, topNames: topNames)
+        let store: SectionCoverage = SectionCoverage.shared
+        store.reload(folder: folder, course: course, sectionNumber: 1)
+        let key: String = store.key(folder: folder, course: course, sectionNumber: 1)
+        let giveUpAt: Date = Date().addingTimeInterval(20)
+        while store.entry(key).changed == .notKnownYet && Date() < giveUpAt {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return store.entry(key).changed
+    }
+
+    /// #811: the build that made the map also made the course's first
+    /// `.publish_state`, after its start, which moves the course folder's own
+    /// time. No page changed, and the tab says nothing of the kind.
+    func testWhatPlantoirMakesBesideThePagesIsNoChange() async throws {
+        let made: (folder: URL, course: Course) = try courseWithAPageAtItsTop()
+        let names: [String] = try namesAtTheTop(of: made.course)
+        let startedNs: Int64 = try buildStartsNow(course: made.course)
+        let state: URL = made.course.directoryURL.appendingPathComponent(".publish_state", isDirectory: true)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: state.path), "the fixture has the folder already, so this proves nothing")
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: false)
+        try Data("{}".utf8).write(to: state.appendingPathComponent("section1.links-checklist.json"))
+        let started: Date = Date(timeIntervalSince1970: Double(startedNs) / 1_000_000_000)
+        XCTAssertGreaterThan(try modificationDate(of: made.course.directoryURL), started, "the folder's time did not move, so this proves nothing")
+
+        let said: CoverageChange = try await changeSaid(
+            ofMap: "b1", startedNs: startedNs, topNames: names, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(said, CoverageChange.none, "a map just made, and no page changed")
+    }
+
+    /// A record made before the names were kept is judged as it was.
+    func testAMapWithoutTheNamesAsksTheFoldersOwnTime() async throws {
+        let made: (folder: URL, course: Course) = try courseWithAPageAtItsTop()
+        let startedNs: Int64 = try buildStartsNow(course: made.course)
+        try FileManager.default.removeItem(at: made.course.directoryURL.appendingPathComponent("Welcome.md"))
+        let said: CoverageChange = try await changeSaid(
+            ofMap: "b1", startedNs: startedNs, topNames: nil, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(said, .pages)
+    }
+
+    /// What the course folder's own time was asked for is still told: a page
+    /// deleted, renamed, moved in or edited at the top of the course.
+    func testAPageChangedAtTheTopOfTheCourseIsAChange() async throws {
+        for how in ["deleted", "renamed", "moved in", "edited"] {
+            SectionCoverage.shared.reset()
+            let made: (folder: URL, course: Course) = try courseWithAPageAtItsTop()
+            let courseFolder: URL = made.course.directoryURL
+            let page: URL = courseFolder.appendingPathComponent("Welcome.md")
+            let names: [String] = try namesAtTheTop(of: made.course)
+            let startedNs: Int64 = try buildStartsNow(course: made.course)
+            let before: CoverageChange = try await changeSaid(
+                ofMap: "b1", startedNs: startedNs, topNames: names, folder: made.folder, course: made.course
+            )
+            XCTAssertEqual(before, CoverageChange.none, how)
+
+            switch how {
+            case "deleted":
+                try FileManager.default.removeItem(at: page)
+            case "renamed":
+                try FileManager.default.moveItem(at: page, to: courseFolder.appendingPathComponent("Start here.md"))
+            case "moved in":
+                try FileManager.default.moveItem(
+                    at: made.folder.appendingPathComponent("Another page.md"),
+                    to: courseFolder.appendingPathComponent("Another page.md")
+                )
+            default:
+                try Data("Hello, everyone.".utf8).write(to: page)
+            }
+            // The same start under a new id, so the walk is waited for.
+            let after: CoverageChange = try await changeSaid(
+                ofMap: "b2", startedNs: startedNs, topNames: names, folder: made.folder, course: made.course
+            )
+            XCTAssertEqual(after, .pages, how)
+        }
+    }
+
     // MARK: - The refresh, across the events that drive it
 
     /// A course in the fixture workspace, with its section 1's built output
@@ -561,8 +679,12 @@ final class CoverageTabTests: XCTestCase {
     }
 
     /// A build of section 1 starting (`.build-id`) and, when `withMap`,
-    /// writing its map and record.
-    private func build(_ id: String, course: Course, withMap: Bool) throws {
+    /// writing its map and record. The build started at `startedNs`, now when
+    /// it is not given; without `topNames` the record is one from before the
+    /// names at the top of the course were kept.
+    private func build(
+        _ id: String, course: Course, withMap: Bool, startedNs: Int64? = nil, topNames: [String]? = nil
+    ) throws {
         let output: URL = CoverageTab.sectionOutput(courseFolder: course.directoryURL, sectionNumber: 1)
         try Data((id + "\n").utf8).write(to: output.appendingPathComponent(CoverageTab.buildIdName))
         if !withMap {
@@ -570,10 +692,15 @@ final class CoverageTabTests: XCTestCase {
         }
         let folder: URL = output.appendingPathComponent(CoverageTab.folderName)
         try Data("<p>map</p>".utf8).write(to: folder.appendingPathComponent("map-\(id).html"))
-        try JSONSerialization.data(withJSONObject: [
-            "version": 1, "buildId": id, "page": "map-\(id).html", "startedNs": NSNumber(value: Int64(Date().timeIntervalSince1970 * 1_000_000_000)),
+        let started: Int64 = startedNs ?? Int64(Date().timeIntervalSince1970 * 1_000_000_000)
+        var record: [String: Any] = [
+            "version": 1, "buildId": id, "page": "map-\(id).html", "startedNs": NSNumber(value: started),
             "maps": [["title": "Curriculum Coverage", "folder": "Curriculum", "expectations": 3, "notYetAddressed": 1, "pages": [:]]],
-        ]).write(to: folder.appendingPathComponent(CoverageTab.recordName))
+        ]
+        if let topNames {
+            record["topNames"] = topNames
+        }
+        try JSONSerialization.data(withJSONObject: record).write(to: folder.appendingPathComponent(CoverageTab.recordName))
     }
 
     func testARefreshIsMadeAgainWhenItsBuildWritesItsMap() throws {
