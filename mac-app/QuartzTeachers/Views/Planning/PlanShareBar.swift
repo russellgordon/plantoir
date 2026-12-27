@@ -160,10 +160,12 @@ struct PlanShareBar: View {
         .sheet(isPresented: Binding(
             get: { planRunner.isShowingSheet },
             set: { (showing: Bool) in
-                planRunner.isShowingSheet = showing
+                if !showing {
+                    planRunner.closeTheSheet()
+                }
             }
         )) {
-            PlanShareConsoleSheet(planRunner: planRunner)
+            PlanShareSheet(planRunner: planRunner)
         }
         .factsQuestionSheet(item: $markerAwaitingStop) { (marker: PlanSharing.Marker) in
             FactsQuestionSheet(
@@ -181,7 +183,8 @@ struct PlanShareBar: View {
         .alert(
             PlanSharingWording.share,
             isPresented: Binding(
-                get: { planRunner.couldNotStart != nil },
+                // While the sheet is up, the sheet says it (Try Again).
+                get: { planRunner.couldNotStart != nil && !planRunner.isShowingSheet },
                 set: { (showing: Bool) in
                     if !showing {
                         planRunner.couldNotStart = nil
@@ -204,7 +207,7 @@ struct PlanShareBar: View {
     func notPutBackRow(year: Int, marker: PlanSharing.Marker?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if let marker {
-                addressRow(marker)
+                PlanShareAddressRow(address: marker.address)
             }
             PlanShareNoticeView(
                 // The tab says the same for every cause.
@@ -277,28 +280,10 @@ struct PlanShareBar: View {
         }
     }
 
-    /// The address, and Copy Link.
-    func addressRow(_ marker: PlanSharing.Marker) -> some View {
-        HStack(spacing: 8) {
-            if let address = URL(string: marker.address) {
-                Link(marker.address, destination: address)
-                    .accessibilityIdentifier("planShareAddress")
-            } else {
-                Text(marker.address)
-            }
-            Button(PlanSharingWording.copyLink) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(marker.address, forType: .string)
-            }
-            .accessibilityIdentifier("planShareCopyLink")
-            Spacer()
-        }
-    }
-
     /// Once shared this school year.
     func sharedRow(_ marker: PlanSharing.Marker) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            addressRow(marker)
+            PlanShareAddressRow(address: marker.address)
             statusLines(marker)
             putBackLine(year: marker.year)
             if let flood = PlanSharing.floodSentence(for: marker) {

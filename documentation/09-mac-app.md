@@ -735,7 +735,7 @@ that finished while the teacher was on section 2 showed "Done" on return.
   nothing the teacher has scrolled back to.
 - A deploy's question (the alert, and the credential sheet) on a run shared
   across windows is shown in EVERY window showing the section:
-  `TaskProgressView.swift` binds both to `runner.isAwaitingInput`
+  `TaskProgressView.swift` binds them to `runner.isAwaitingInput`
   (`awaitingInputBinding`, `awaitingCredentialBinding`, the `.sheet` at
   ~:370). Answering one clears `isAwaitingInput`, which closes the other, so
   nothing is sent twice. Know-only, read on Windows for #728 (2026-11-11):
@@ -1835,8 +1835,9 @@ given the work (`PlanShareStep.handedOver`) has changed nothing and its sheet
 just closes, and a Stop Sharing's Cancel is grey from the moment Cloudflare is
 told to delete, because nothing deleted can be put back. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
 from the section window, `PlanShareRunner.questionBeforeStopping` from
-`PlanShareConsoleSheet`, `nil` for a preview). It is read as Cancel is pressed,
-because the plans' sheet can go on from a Change Password to a share.
+`PlanShareWorkingStep`, which has a Cancel of its own, and `nil` for a preview).
+It is read as Cancel is pressed, because the plans' sheet can go on from a
+Change Password to a share.
 
 **"Don't ask again" on both questions, each its own setting** (rulings 2 and
 3). The box is `.dialogSuppressionToggle` on the panel's Cancel button itself,
@@ -21594,15 +21595,16 @@ this is the app's half.
 - **Before EVERY share (#833)** the launcher lists the plan's documents, each
   with where it starts, and asks. The app reads one JSON marker line per
   document (`PlanShareLists`, `PlanShareDocument`, kept out of the console)
-  and answers ONLY in `PlanShareListsSheet` (`TaskProgressView
-  .questionSurface`; fix review H1): two `NSTableView`s side by side
+  and answers ONLY in the files step, `PlanShareFilesStep`
+  (`PlanShareSheetStep.of`; fix review H1): two `NSTableView`s side by side
   (`PlanShareDocumentTable`), Shared and Not shared, each with Name, Unit,
   Folder, Kind and Note columns, the system's sort indicator (each table
   sorts on its own; by unit in the plan's order, then name, at first),
   alternating rows, type-to-select and multiple selection. **Moving a
   document**: drag one row or several to the other table (the whole table is
-  the drop target); the chevron buttons between the tables; ⌘→ and ⌘←; or
-  the context menu's Don't Share or Share, which shows the same keys. Every
+  the drop target); the chevron buttons between the tables; Edit ▸ Move
+  to Not Shared (⌥⌘→) and Edit ▸ Move to Shared (⌥⌘←); or the context menu's
+  item of the same name, which shows the same keys. Every
   move is said to VoiceOver (`PlanShareAnnouncer`, an announcement request).
   A file of a kind no share takes cannot be dragged or moved. An answer key
   in Shared in a share with no password carries a warning symbol and words
@@ -21610,8 +21612,10 @@ this is the app's half.
   (⌘F) filters both tables by name, unit and kind, with a Unit popup and
   Answer Keys Only (a popup for a choice of one, a checkbox for yes or no);
   the headers read "Shared (3 of 12)" while anything is hidden, and the
-  sentence by Share gives the full counts (`PlanShareTablesModel`). Cancel is
-  the default and Escape. On Share the app writes the settled places into
+  sentence by Share gives the full counts (`PlanShareTablesModel`). The
+  button is Continue, the default, when "Share without a password?" follows,
+  and Share, with no default, when pressing it starts the share. On either
+  yes the app writes the settled places into
   the year's marker (`PlanSharing.writeChoices`: a temporary file and
   rename(2), every other key kept) and only then answers y; a marker it
   cannot write is answered n.
@@ -21621,33 +21625,29 @@ this is the app's half.
   `PlanShareTablesTests.testDraggingSeveralRowsToTheOtherTableMovesThemAll`
   drives them against two real tables and a private pasteboard. SwiftUI's
   `Table` was rejected: multi-row drag between two tables could be proved
-  only by driving the window, which no gate allows. **Why the keys are
-  watched rather than hung on buttons:** `KeyEquivalentPlacementScanTests`
-  keeps character shortcuts off buttons in views (#457), so the search
-  field's coordinator watches its own window's key presses for ⌘F, ⌘→ and
-  ⌘← (passing ⌘→ and ⌘← through while the cursor is in a text field) and
-  removes the watcher with the field; the context menu shows the arrows so
-  the keys can be found. Not measured: the drag itself by hand, VoiceOver's
+  only by driving the window, which no gate allows. **No key is
+  watched** (#992): until then the search field watched its window's key
+  presses for ⌘F, ⌘→ and ⌘←, a hidden key catcher, and ⌘→ is the system's own
+  "end of the line". Not measured: the drag itself by hand, VoiceOver's
   reading, and the sheet's look; those are for the director's look at the
   window.
 - **A plan's password** is sent from the credential sheet exactly as typed
   (`CredentialRequestSheet.answerToSend`); every other answer is trimmed.
 - **The warning** is owed exactly when `PlanSharing.warns` says
-  (`warningCases`), and since #833 it comes AFTER the tables: their Share
-  opens #834's `FactsQuestionSheet` with `PlanSharing.warningQuestion` (the
-  title asks, one sentence, then the rows from `PlanSharing.warningRows`, the
-  answer-key row only when a key sits in Shared): Cancel answers Return and
-  Escape and goes back to the tables. The one-
-  paragraph `crawlerWarning` and `answerKeysClause` are retired. Cancel at
+  (`warningCases`), and since #833 it comes AFTER the tables: their
+  Continue goes on to a step, `PlanShareQuestionStep`, with the facts of `PlanSharing.warningQuestion` (the title asks, one sentence, then the rows from `PlanSharing.warningRows`, the
+  answer-key row only when a key sits in Shared): Cancel answers Escape and
+  ends the share, Back goes back to the tables, and no button is the default.
+  The one-paragraph `crawlerWarning` and `answerKeysClause` are retired. Cancel at
   the Stop Sharing question writes nothing and runs nothing.
 - **Change Password** (#833, `changePasswordCases`) runs `--change-password
   --password-only`: the console asks for the new password, nothing is
   shared, and when the run printed `PLANTOIR_PLAN_PASSWORD_SAVED: … waiting`
-  (`ScriptRunner.planPasswordSaved`) the console sheet asks
-  `PlanSharing.newPasswordQuestion` on the same `FactsQuestionSheet`, with
+  (`ScriptRunner.planPasswordSaved`) the same sheet asks
+  `PlanSharing.newPasswordQuestion` as its next step, with
   `goAheadIsTheDefault`: Share Again takes Return (Russell's choice; it goes
   through `PlanShareRunner.shareAgain`, the bar's own path, the tables first)
-  and Later takes Escape. `goAheadIsTheDefault` is false for every other
+  and Not Now takes Escape. `goAheadIsTheDefault` is false for every other
   question, where no button is the default, Return does nothing and Cancel
   takes Escape (#973).
   The bar shows `words.newPasswordNotInUse` while the marker says
@@ -21656,7 +21656,16 @@ this is the app's half.
   only place the fact is said.
 - **The run** is `PlanShareRunner`: `deploy.sh` with
   `PlanSharing.arguments` (`deployArguments.planShareCases`), through a
-  `ScriptRunner` in a sheet that shows the ordinary `TaskProgressView`, so
+  `ScriptRunner` in ONE sheet, `PlanShareSheet` (#992, `share.oneSheet`),
+  that changes in place through its steps. The step is
+  `PlanShareSheetStep.of`, worked out from the running launcher every time
+  and never stored; what the teacher types and moves is `PlanShareRunner`'s
+  and `ScriptRunner.planShareTables`', never a step's, because a line of
+  output takes a question away for a moment. Escape is Cancel on every step
+  and ends the whole share; Back is a button. No sheet or alert goes over it
+  except "Stop this share?". Find… and the two moves are Edit menu commands
+  (`PlanShareCommands`), acting on the files step in the window with the keys
+  (`PlanShareFilesInFront`) and grey otherwise. So
   the Cloudflare token and the plans' username and password are asked the way
   a section's deploy asks (`CredentialRequest.unitPlanUsername`,
   `unitPlanPassword`). No argument ever carries a username or a password.

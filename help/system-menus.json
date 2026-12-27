@@ -36,6 +36,24 @@
    "key": "\u21e7\u2318Z",
    "source": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
    "why": "#899 u7-14: with the one list live, CommandGroup(replacing: .undoRedo) puts the app's own item first in the Edit menu, titled for the step (\"Undo Publish Pages\") or for the focused field's typing; with the switch off it is the system's own item, which reads the same when nothing can be undone."
+  },
+  {
+   "path": "Edit \u25b8 Find \u25b8 Find\u2026",
+   "key": "\u2318F",
+   "source": "mac-app/QuartzTeachers/App/PlanShareCommands.swift",
+   "why": "#992: for the files of a share of unit plans, grey while they are not in front."
+  },
+  {
+   "path": "Edit \u25b8 Move to Shared",
+   "key": "\u2325\u2318\u2190",
+   "source": "mac-app/QuartzTeachers/App/PlanShareCommands.swift",
+   "why": "#992: for the files of a share of unit plans, grey while they are not in front."
+  },
+  {
+   "path": "Edit \u25b8 Move to Not Shared",
+   "key": "\u2325\u2318\u2192",
+   "source": "mac-app/QuartzTeachers/App/PlanShareCommands.swift",
+   "why": "#992: for the files of a share of unit plans, grey while they are not in front."
   }
  ]
 }

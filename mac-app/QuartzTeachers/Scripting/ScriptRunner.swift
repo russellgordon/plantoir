@@ -210,6 +210,15 @@ class ScriptRunner {
     var planShareLists: PlanShareLists?
     var isAskingAboutPlanShareLists: Bool = false
 
+    /// The two tables made from those lists as their question is asked
+    /// (#992): kept here, not in the step that draws them, so the teacher's
+    /// moves outlive the step.
+    var planShareTables: PlanShareTablesModel?
+
+    /// Where the teacher had moved each document in a share that failed, put
+    /// back into the tables of the share Try Again starts.
+    var planShareKeptPlaces: [String: PlanShareTable] = [:]
+
     /// Set by `PlanShareRunner` for a share of unit plans (#833): the
     /// course's folder, whose year's marker the tables' choices are written
     /// into before the question is answered, and whether Share must show the
@@ -842,6 +851,9 @@ class ScriptRunner {
                 self.suggestedAnswer = asked.suggestedAnswer
                 self.pendingCancelToken = asked.cancelToken
                 self.isAskingAboutPlanShareLists = PlanShareLists.isTheListsQuestion(asked.question)
+                if self.isAskingAboutPlanShareLists {
+                    self.readyThePlanShareTables()
+                }
                 self.pendingCredentialRequest = self.isAskingAboutPlanShareLists
                     ? nil : CredentialRequest.matching(asked.question)
                 if let request = self.pendingCredentialRequest {
@@ -854,6 +866,16 @@ class ScriptRunner {
                 self.isAwaitingInput = true
             }
         }
+    }
+
+    /// Makes the two tables, once a run, when the lists' question is asked.
+    func readyThePlanShareTables() {
+        if planShareTables != nil {
+            return
+        }
+        planShareTables = PlanShareTablesModel(
+            lists: planShareLists ?? PlanShareLists(), keeping: planShareKeptPlaces
+        )
     }
 
     /// A plain-language reason the task failed, when its output shows a
@@ -1030,6 +1052,7 @@ class ScriptRunner {
         hasAnnouncedServerStarted = false
         hasAnnouncedSiteLanded = false
         planShareLists = nil
+        planShareTables = nil
         isAskingAboutPlanShareLists = false
         planPasswordSaved = nil
         planStillOpenNotice = nil
