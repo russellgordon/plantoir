@@ -708,6 +708,31 @@ public sealed class PlanShareRunnerTests : IDisposable
         Assert.True(goAhead > question && decides > goAhead && goesThrough > decides && waits > goesThrough && othersWait > waits);
     }
 
+    /// <summary>
+    /// Quit Anyway goes on to the waits in the pass that asked. Until then it
+    /// closed the window and relied on the handler running again for them, and
+    /// <c>Close()</c> raises no <c>AppWindow.Closing</c>: Plantoir went at once.
+    /// <c>PlanShareUiTests.QuitAnywayPutsAShareBackBeforePlantoirGoes</c> is the
+    /// same in the real window.
+    /// </summary>
+    [Fact]
+    public void QuitAnywayGoesOnToTheWaitsWithoutClosingTheWindowFirst()
+    {
+        string window = UndoWriterScanTests.WithoutComments(File.ReadAllText(
+            Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs")), "Plantoir/MainWindow.xaml.cs");
+        string handler = window[window.IndexOf("private async void AskBeforeQuittingThroughWork(", StringComparison.Ordinal)..];
+        int confirmed = handler.IndexOf("_quitConfirmed = true;", StringComparison.Ordinal);
+        int goAhead = handler.IndexOf("pass.GoAhead();", StringComparison.Ordinal);
+        Assert.True(confirmed >= 0 && goAhead > confirmed);
+        const string noLongerAQuit = "if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); Close(); return; }";
+        string between = handler[confirmed..goAhead].Replace(noLongerAQuit, "");
+        Assert.Contains("closesTheWindowItself = true;", between);
+        Assert.DoesNotContain("Close()", between);
+        Assert.DoesNotContain("return", between);
+        // The question cancelled the system's close, so with nothing to wait for the pass closes the window.
+        Assert.Matches(@"pass\.TheCloseGoesThrough\(\);\s*if \(closesTheWindowItself\) Close\(\);\s*return;", handler);
+    }
+
     // MARK: - Later tries
 
     private Course TheCourse() => new(Code, _course, CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes("{}")));

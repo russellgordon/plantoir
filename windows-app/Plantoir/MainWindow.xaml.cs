@@ -884,6 +884,8 @@ public sealed partial class MainWindow : Window
             if (_waitingForShares) { args.Cancel = true; pass.NotAQuit(); return; }
             if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); return; }
 
+            // The question cancelled this close, so this pass closes the window.
+            bool closesTheWindowItself = false;
             if (!_quitConfirmed)
             {
                 // A copy being saved off the window's thread counts too (873-9d1f; the mac's activeCopies).
@@ -965,9 +967,12 @@ public sealed partial class MainWindow : Window
                         return;
                     }
                     _quitConfirmed = true;
-                    pass.HandOnToTheNextPass();
-                    Close();   // comes back through here, past the question, to the wait
-                    return;
+                    // Quit Anyway goes on to the waits below in this same pass (#992).
+                    // Close() raises no AppWindow.Closing, which is for the system's
+                    // own close alone, so it would skip every one of them.
+                    closesTheWindowItself = true;
+                    // A window opened while it asked: this close no longer quits.
+                    if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); Close(); return; }
                 }
             }
 
@@ -998,6 +1003,7 @@ public sealed partial class MainWindow : Window
             if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForSettings && !putsSharesBack)
             {
                 pass.TheCloseGoesThrough();
+                if (closesTheWindowItself) Close();
                 return;
             }
 
@@ -1063,7 +1069,8 @@ public sealed partial class MainWindow : Window
             }
             // A window opened while this one waited: this close no longer
             // quits, so the pass ends taking the quit back and the copies held
-            // back for it go ahead after all. Otherwise the next pass decides.
+            // back for it go ahead after all. Otherwise Plantoir goes: Close()
+            // raises no Closing, so nothing is asked or waited for again.
             if (App.ClosingThisQuits(this)) pass.HandOnToTheNextPass();
             Close();
         }
