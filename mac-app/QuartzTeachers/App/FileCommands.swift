@@ -53,9 +53,13 @@ struct FileCommands: Commands {
     }
 
     var enabled: Set<SubjectMenuRules.Item> {
-        return SubjectMenuRules.enabledItems(MenuSituation.assemble(
+        var situation: SubjectMenuRules.Situation = MenuSituation.assemble(
             workspace: workspace, sidebar: nil, site: nil, previewController: nil
-        ).withArchivedRow(archivedRow, waits: archivedRowWaits))
+        ).withArchivedRow(archivedRow, waits: archivedRowWaits)
+        if let workspace, workspace.selectedArchivedGroup != nil {
+            workspace.putTheSelectedArchivedGroup(into: &situation)
+        }
+        return SubjectMenuRules.enabledItems(situation)
     }
 
     // MARK: - Body
@@ -105,6 +109,10 @@ struct FileCommands: Commands {
                 MenuRoute.run(.restoreFromArchive, in: workspace?.window) {
                     if let item = workspace?.selectedArchivedItem {
                         workspace?.restore(item)
+                    } else if let workspace, let group = workspace.selectedArchivedGroup {
+                        Task { @MainActor in
+                            await workspace.restoreArchivedGroup(group)
+                        }
                     }
                 }
             }

@@ -243,7 +243,7 @@ struct MainWindowView: View {
                     if workspace.isASectionWithoutItsCourse(item) {
                         Text(RestoreWholeCourseWording.sectionNeedsItsCourse(course: item.courseCode))
                     } else {
-                        Text("\(item.subtitle). It is not part of your courses until you restore it.")
+                        Text(archivedDescription(item.subtitle))
                     }
                 } actions: {
                     Button("Restore") {
@@ -263,6 +263,28 @@ struct MainWindowView: View {
                     }
                     .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteArchivedButton")
+                }
+                .navigationTitle(noneSelectedTitle)
+            } else {
+                missingSelectionView
+            }
+        case .archivedGroup(let identifier):
+            if let group = workspace.archivedGroup(withIdentifier: identifier) {
+                // An archived course's page, with the group's name (#1002).
+                ContentUnavailableView {
+                    Label(group.title, systemImage: group.symbolName)
+                } description: {
+                    Text(archivedDescription(group.subtitle))
+                } actions: {
+                    Button("Restore") {
+                        workspace.whenTheFolderIsThere {
+                            Task { @MainActor in
+                                await workspace.restoreArchivedGroup(group)
+                            }
+                        }
+                    }
+                    .prominentButton(isEnabled: !workspace.restoreArchivedGroupWaits(group))
+                    .accessibilityIdentifier("restoreArchivedGroupButton")
                 }
                 .navigationTitle(noneSelectedTitle)
             } else {
@@ -353,6 +375,11 @@ struct MainWindowView: View {
     }
 
     // MARK: - Functions
+
+    /// The line under the name on the page of anything in Archived.
+    func archivedDescription(_ subtitle: String) -> String {
+        return "\(subtitle). It is not part of your courses until you restore it."
+    }
 
     func archivedItem(withIdentifier identifier: String) -> ArchivedItem? {
         for item in workspace.archivedItems {

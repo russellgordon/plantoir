@@ -38,6 +38,8 @@ nonisolated enum SubjectMenuRules {
         /// A group's own row on the Reference Courses shelf (#1014, Russell's
         /// ruling 210).
         case referenceGroup
+        /// A group's own row in Archived (#1002).
+        case archivedGroup
     }
 
     /// The kinds of group on the Reference Courses shelf, for the group
@@ -342,7 +344,8 @@ nonisolated enum SubjectMenuRules {
         }
         // On a backup or archived row, `structuralHold` is the row's course
         // under a Rename folder (#909): the restore waits for it.
-        if situation.row == .archived && !situation.structuralHold {
+        // A group in Archived waits while any course in it does (#1002).
+        if (situation.row == .archived || situation.row == .archivedGroup) && !situation.structuralHold {
             enabled.insert(.restoreFromArchive)
         }
 
@@ -665,7 +668,7 @@ nonisolated enum SubjectMenuRules {
             return .deleteArchive
         case .referenceGroup:
             return .removeGroup
-        case .allBackups, .none:
+        case .archivedGroup, .allBackups, .none:
             return nil
         }
     }
@@ -685,7 +688,7 @@ nonisolated enum SubjectMenuRules {
             return .removeSection
         case .referenceGroup:
             return .removeGroup
-        case .backup, .archived, .allBackups, .none:
+        case .backup, .archived, .archivedGroup, .allBackups, .none:
             return nil
         }
     }
@@ -706,7 +709,7 @@ nonisolated enum SubjectMenuRules {
                 return nil
             }
             return .renameGroup
-        case .section, .backup, .archived, .allBackups, .none:
+        case .section, .backup, .archived, .archivedGroup, .allBackups, .none:
             return nil
         }
     }

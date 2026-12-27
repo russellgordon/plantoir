@@ -271,50 +271,13 @@ struct SidebarView: View {
                     // "Locations" behaves: the chevron appears on hover, and
                     // the rows beneath read like any other sidebar row.
                     Section(isExpanded: $workspace.isShowingArchived) {
-                        ForEach(workspace.archivedItems) { item in
-                            Label(item.title, systemImage: item.symbolName)
-                                .help(item.subtitle)
-                                .tag(SidebarSelection.archived(item.id))
-                                .accessibilityIdentifier("archived-\(item.id)")
-                                .contextMenu {
-                                    // Nothing here can be used while the folder's drive is not
-                                    // connected (#1068, ruling 225.5).
-                                    if !workspace.folderIsAway {
-                                        // Left out, not dimmed, while it must wait (#1014).
-                                        if !workspace.restoreFromArchivedWaits(item) {
-                                            Button("Restore", systemImage: "arrow.uturn.backward") {
-                                                select(SidebarSelection.archived(item.id))
-                                                workspace.whenTheFolderIsThere {
-                                                    workspace.restore(item)
-                                                }
-                                            }
-                                        }
-                                        // A whole course only: a section's archive
-                                        // holds no course to read (#572).
-                                        if item.sectionNumber == nil {
-                                            Button(ReferenceImportWording.importForReferenceMenuItem, systemImage: "books.vertical") {
-                                                select(SidebarSelection.archived(item.id))
-                                                workspace.whenTheFolderIsThere {
-                                                    workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
-                                                }
-                                            }
-                                            .accessibilityIdentifier("importArchiveForReference-\(item.id)")
-                                        }
-                                        Button("Show in Finder", systemImage: "finder") {
-                                            select(SidebarSelection.archived(item.id))
-                                            workspace.whenTheFolderIsThere {
-                                                NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
-                                            }
-                                        }
-                                        Divider()
-                                        Button("Delete Archive", systemImage: "trash", role: .destructive) {
-                                            select(SidebarSelection.archived(item.id))
-                                            workspace.whenTheFolderIsThere {
-                                                workspace.deleteArchive(item)
-                                            }
-                                        }
-                                    }
-                                }
+                        ForEach(workspace.archivedRows) { row in
+                            switch row {
+                            case .item(let item):
+                                archivedItemRow(item)
+                            case .group(let group):
+                                archivedGroupRow(group)
+                            }
                         }
                     } header: {
                         Text("Archived")
@@ -1445,6 +1408,83 @@ struct SidebarView: View {
         }
     }
 
+    /// One archived course or section, on its own or inside its group.
+    func archivedItemRow(_ item: ArchivedItem) -> some View {
+        Label(item.title, systemImage: item.symbolName)
+            .help(item.subtitle)
+            .tag(SidebarSelection.archived(item.id))
+            .accessibilityIdentifier("archived-\(item.id)")
+            .contextMenu {
+                // Nothing here can be used while the folder's drive is not
+                // connected (#1068, ruling 225.5).
+                if !workspace.folderIsAway {
+                    // Left out, not dimmed, while it must wait (#1014).
+                    if !workspace.restoreFromArchivedWaits(item) {
+                        Button("Restore", systemImage: "arrow.uturn.backward") {
+                            select(SidebarSelection.archived(item.id))
+                            workspace.whenTheFolderIsThere {
+                                workspace.restore(item)
+                            }
+                        }
+                    }
+                    // A whole course only: a section's archive
+                    // holds no course to read (#572).
+                    if item.sectionNumber == nil {
+                        Button(ReferenceImportWording.importForReferenceMenuItem, systemImage: "books.vertical") {
+                            select(SidebarSelection.archived(item.id))
+                            workspace.whenTheFolderIsThere {
+                                workspace.referenceImportRequest = ReferenceImportRequest(folderURL: item.fileURL)
+                            }
+                        }
+                        .accessibilityIdentifier("importArchiveForReference-\(item.id)")
+                    }
+                    Button("Show in Finder", systemImage: "finder") {
+                        select(SidebarSelection.archived(item.id))
+                        workspace.whenTheFolderIsThere {
+                            NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
+                        }
+                    }
+                    Divider()
+                    Button("Delete Archive", systemImage: "trash", role: .destructive) {
+                        select(SidebarSelection.archived(item.id))
+                        workspace.whenTheFolderIsThere {
+                            workspace.deleteArchive(item)
+                        }
+                    }
+                }
+            }
+    }
+
+    /// A group in Archived, holding its courses as it does on the shelf
+    /// above (#1002, Russell's ruling 23). Its one command is Restore, which
+    /// is on its page and in the File menu too; left out here, not dimmed,
+    /// while it must wait (#1014).
+    func archivedGroupRow(_ group: ArchivedGroup) -> some View {
+        DisclosureGroup(isExpanded: archivedGroupFoldBinding(for: group.id)) {
+            ForEach(group.items) { item in
+                archivedItemRow(item)
+            }
+        } label: {
+            Label(group.title, systemImage: group.symbolName)
+                .help(group.subtitle)
+                .tag(SidebarSelection.archivedGroup(group.id))
+                .accessibilityIdentifier("archivedGroup-\(group.id)")
+                .contextMenu {
+                    if !workspace.restoreArchivedGroupWaits(group) {
+                        Button("Restore", systemImage: "arrow.uturn.backward") {
+                            select(SidebarSelection.archivedGroup(group.id))
+                            workspace.whenTheFolderIsThere {
+                                Task { @MainActor in
+                                    await workspace.restoreArchivedGroup(group)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("restoreArchivedGroup-\(group.id)")
+                    }
+                }
+        }
+    }
+
     /// A group row's own menu: Rename Group… on a made group and on the
     /// no-year group, Remove Group on a made group. A year group's name is
     /// its year, so it offers neither (Russell, 2026-11-12). Both are in the
@@ -1604,6 +1644,21 @@ struct SidebarView: View {
             get: { return workspace.isShowingReferenceCourses },
             set: { isOpen in
                 workspace.isShowingReferenceCourses = isOpen
+                WorkspaceModel.rememberOpenFolders()
+            }
+        )
+    }
+
+    /// The fold state of a group in Archived.
+    func archivedGroupFoldBinding(for identifier: String) -> Binding<Bool> {
+        return Binding(
+            get: { return workspace.expandedArchivedGroups.contains(identifier) },
+            set: { isOpen in
+                if isOpen {
+                    workspace.expandedArchivedGroups.insert(identifier)
+                } else {
+                    workspace.expandedArchivedGroups.remove(identifier)
+                }
                 WorkspaceModel.rememberOpenFolders()
             }
         )
@@ -2259,6 +2314,8 @@ struct SidebarView: View {
             situation.row = .allBackups
         case .referenceGroup:
             workspace.putTheSelectedGroup(into: &situation)
+        case .archivedGroup:
+            workspace.putTheSelectedArchivedGroup(into: &situation)
         case nil:
             situation.row = .none
         }

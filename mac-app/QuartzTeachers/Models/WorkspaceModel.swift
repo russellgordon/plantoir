@@ -400,6 +400,7 @@ class WorkspaceModel {
                     frame: frame,
                     expandedCourses: model.expandedCourseCodes.sorted(),
                     archivedExpanded: model.isShowingArchived,
+                    expandedArchivedGroups: model.expandedArchivedGroups.sorted(),
                     backupsExpanded: model.isShowingBackups,
                     referenceExpanded: model.isShowingReferenceCourses,
                     expandedReferenceYears: Array(model.expandedReferenceYears),
@@ -485,6 +486,9 @@ class WorkspaceModel {
     /// a restored window shows the same courses unfolded.
     var expandedCourseCodes: Set<String> = []
     var isShowingArchived: Bool = false
+
+    /// Which groups in Archived are folded open, by id (#1002).
+    var expandedArchivedGroups: Set<String> = []
 
     /// The window this model belongs to, once it is on screen. Used only
     /// to read the frame; never retained.
@@ -1163,6 +1167,8 @@ class WorkspaceModel {
             selectedCode = nil
         case .referenceGroup:
             // The group itself is selected, not a course in it (ruling 210).
+            selectedCode = nil
+        case .archivedGroup:
             selectedCode = nil
         case nil:
             selectedCode = nil
