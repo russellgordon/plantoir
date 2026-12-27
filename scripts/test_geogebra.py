@@ -823,6 +823,88 @@ class DialogClosingTextPinTests(unittest.TestCase):
             self.assertNotIn(f'box.addEventListener("{kind}"', unguarded)
 
 
+class SecondTapTextPinTests(unittest.TestCase):
+    """#818: after a tap that failed or ran out of time, the next one asks
+    again for whichever of GeoGebra's files has not come.
+
+    A TEXT PIN on the loader's source, like the classes beside it, and the
+    guard the Windows suite can run. What the loader does is proved in a real
+    browser by browser-checks/geogebra_second_tap.mjs, from verify.sh."""
+
+    LOADER = DialogClosingTextPinTests.LOADER
+    source = DialogClosingTextPinTests.source
+    function = DialogClosingTextPinTests.function
+
+    def test_a_tap_after_one_that_gave_up_asks_again(self):
+        text = self.source()
+        self.assertIn("  const again = gaveUp\n  gaveUp = false\n", text)
+        self.assertIn("loadGeoGebra(spec.root, again)", text)
+        load = self.function("loadDeploy")
+        self.assertIn("if (deploy !== null && !again) {", load,
+                      "a second tap waits for the first tap's request, which may never be answered (#818)")
+        self.assertIn("askAgain(FILES.deploy)", load)
+        self.assertIn("askAgain(FILES.starter.arrived() ? FILES.engine : FILES.starter)", load)
+
+    def test_running_out_of_time_is_what_makes_the_next_tap_ask_again(self):
+        text = self.source()
+        start = text.index("const timer = window.setTimeout(() => {\n    if (!settled && (again || !fetchingSketch)) {")
+        self.assertIn("gaveUp = true", text[start:text.index("}, GIVE_UP_MS)", start)])
+
+    def test_it_is_asked_at_an_address_of_its_own_and_the_later_one_never_runs(self):
+        again = self.function("askAgain")
+        self.assertIn("anew(last.src)", again)
+        self.assertIn("?again=${timesAsked}", self.function("anew"))
+        self.assertIn("retire(other)", again)
+        self.assertIn("adoptNode(script)", self.function("retire"))
+
+    def test_an_engine_that_came_but_opened_nothing_is_started_afresh(self):
+        load = self.function("loadGeoGebra")
+        # Never with a sketch open: its engine would go with the frame.
+        guarded = load[load.index("if (again && open.size === 0) {"):]
+        self.assertIn("if (engineReady()) {\n      startAfresh()", guarded)
+        self.assertIn('"renderGGBElement"', self.function("startAfresh"))
+        self.assertIn("anew(place(part))", self.function("askForPartsAnew"))
+
+    def test_a_stylesheet_has_come_only_when_its_load_event_says_so(self):
+        # Chrome gives a refused stylesheet a sheet all the same, so asking
+        # for the sheet left the sketch without its styles (review H1).
+        self.assertNotIn(".sheet", self.source())
+        self.assertIn('document.addEventListener("load", styleCame, true)', self.function("loadGeoGebra"))
+        self.assertIn("stylesCame.add(link)", self.function("styleCame"))
+        self.assertIn("came: stylesCame.has(link)", self.function("noteStyles"))
+        again = self.function("askForStylesAgain")
+        self.assertIn("anew(style.href)", again)
+        self.assertIn("earlier.onload = null", again)
+        # In its own place: a later stylesheet overrules an earlier one.
+        self.assertIn("document.head.insertBefore(again, next)", again)
+        # On every retry, not only when GeoGebra is started afresh.
+        self.assertIn("    }\n    if (!(await askForStylesAgain())) {", self.function("loadGeoGebra"))
+
+    def test_a_tap_that_gives_up_stops_waiting_for_its_own_file(self):
+        # Left open, the request can hold up the next tap's for 20 s.
+        self.assertIn("await fetch(url, { signal })", self.function("sketchAsBase64"))
+        text = self.source()
+        failed = text[text.index("  const failed = () => {"):]
+        self.assertIn("waiting.abort()", failed[:failed.index("if (!samePage())")])
+
+    def test_a_page_change_does_not_forget_the_stylesheets_that_never_came(self):
+        # Quartz takes GeoGebra's links out of <head> (review M2).
+        self.assertIn("pageChanges += 1\n    noteStyles()", self.source())
+
+    def test_a_second_tap_that_fails_leaves_the_asking_to_the_third(self):
+        # Its own sketch's file failing is no sign that GeoGebra came (M1).
+        text = self.source()
+        end = text[text.index("  } catch {\n    window.clearTimeout(timer)"):]
+        self.assertTrue(end.startswith(
+            "  } catch {\n    window.clearTimeout(timer)\n"
+            "    if (!settled && (again || !fetchingSketch)) {\n      gaveUp = true\n    }\n"))
+
+    def test_the_starter_outlives_the_sketchs_box(self):
+        keep = self.function("keepStarter")
+        self.assertIn("document.head.appendChild(starter)", keep)
+        self.assertIn("applet.inject(box.id)\n    keepStarter(box)", self.source())
+
+
 class ResetKeepsTheSketchTextPinTests(unittest.TestCase):
     """#792: GeoGebra's reset icon puts a sketch back to how it opened.
 

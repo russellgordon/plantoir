@@ -70,6 +70,14 @@ final class StateDirectoryUITests: XCTestCase {
             extraArguments: [RealWriteRecord.flag, recordURL.path]
         )
         let application: XCUIApplication = launch.application
+        // The app draws nothing until its recorder has heard from macOS or
+        // given up, so that is what is waited for, not a longer look for the
+        // row. It gives up by itself: the ceiling is for an app that is stuck.
+        let recorderHasAnswered: Bool = StateDirectoryUITests.waitUntil(seconds: 60) {
+            let soFar: RealWriteRecord = RealWriteRecord(text: (try? String(contentsOf: recordURL, encoding: .utf8)) ?? "")
+            return soFar.isWatching || soFar.isUnheard
+        }
+        XCTAssertTrue(recorderHasAnswered, "The app under test never began recording its own writes.")
         let courseRow: XCUIElement = application.outlines.staticTexts["EXC2O"]
         XCTAssertTrue(courseRow.waitForExistence(timeout: 20), "The fixture course never appeared.")
 
@@ -136,20 +144,20 @@ final class StateDirectoryUITests: XCTestCase {
         XCTAssertEqual(processes.count, 1, "The app under test was not found among the running processes.")
         application.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(
-            application.wait(for: .notRunning, timeout: 30),
+            application.wait(for: .notRunning, timeout: 90),
             "The app did not quit on ⌘Q, so its quit path was not exercised."
         )
         // `finished` is the last thing the process writes, after macOS may
-        // already call the app "not running": wait for the process to go.
+        // already call the app "not running": wait for the process to go. It
+        // may itself wait `RealWriteRecorder.longestWaitAtTheEnd`, 60 s.
         XCTAssertEqual(
-            LaunchProcesses.waitForExit(of: processes, until: Date().addingTimeInterval(30)), [],
-            "The app under test was still ending 30 seconds after it quit."
+            LaunchProcesses.waitForExit(of: processes, until: Date().addingTimeInterval(90)), [],
+            "The app under test was still ending 90 seconds after it quit."
         )
 
         // POSITIVE controls — what makes the negative half able to fail.
         let record: RealWriteRecord = RealWriteRecord(text: try String(contentsOf: recordURL, encoding: .utf8))
-        XCTAssertTrue(record.isWatching, "The app under test never began recording its own writes.")
-        XCTAssertFalse(record.stopsForNoKnownReason, "The record of the app's own writes stops before the app ended.")
+        XCTAssertNil(record.whyItShowsNothing)
         XCTAssertGreaterThanOrEqual(
             launch.trailLines().count, 1,
             "Nothing in the redirected trail at \(launch.trailURL.path): the app is not keeping its trail there."

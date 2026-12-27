@@ -20061,7 +20061,8 @@ never quits the teacher's copy, and runs whether or not it is open.
 Debug builds only) starts first thing in `PlantoirMain`, and only when a launch
 gives both `--state-dir` and `--ui-test-record-real-writes <file>`; any other
 launch makes none of it. It writes one line per thing this copy changes in the
-real home outside its state folder. macOS's file events mark a change made by
+real places a leak is judged in (`foldersWatched`: Plantoir's logs and
+Application Support, LaunchAgents and Preferences). macOS's file events mark a change made by
 the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
 2026-12-23, macOS 26.6:
 
@@ -20078,8 +20079,25 @@ the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
 The end is certain, not timed: the recorder finishes from `atexit`, after the
 whole quit path, by making an empty file in the state folder and waiting for
 that file's own event, which comes after every earlier one. Then it writes
-`finished`; without that line the test fails, unless macOS said it dropped
-events, when the marker's own may be among them and the test skips.
+`ended`, and `finished` when that event came.
+
+So is the start. A stream that has started does not yet hear. Measured
+2026-12-25 with other builds running and the file-events daemon at a full
+core: events came up to 15 s late, now and then the first writes after the
+start were lost with no notice, and one stream in a few heard nothing at all.
+So the recorder makes empty files in the state folder until macOS reports one,
+and only then writes `watching` and lets the app go on; the UI test waits for
+that line before it looks for the window. While nothing is heard, a further
+stream is made every 4 s beside the ones there, and the first to hear is kept.
+
+**Not heard is a failure; only events macOS SAYS it dropped (`missed`) are a
+skip.** With nothing heard in 20 s the record says `unheard`; with the last
+event not come in 60 s it has `ended` and no `finished`; an app that ended early
+has no `ended`, whatever else it missed. Each fails the test in its own words,
+because a fault in the recorder looks just the same
+(`RealWriteRecord.whyItShowsNothing`). In the unit suite
+`testAFreshRecorderHearsFromStartToEnd` fails when three fresh recorders hear
+nothing; the other tests there then skip.
 
 Once that event has come it looks again at the files still open and at every
 setting: a setting's notice is delivered on the main queue, so one changed on
@@ -20113,12 +20131,17 @@ sentence of its own. The comparison covers the trail, `runs`, `scheduled`,
 `assist`, `builds`, the agents and the settings; for `undo`, `tools`,
 `toolchain-index`, `set-up` and `models`, and for anything deeper than one level
 in the compared folders, the record is the only witness. It happens when a great
-deal is written in the home folder meanwhile, such as a build.
+deal is written there meanwhile. Until 2026-12-25 the recorder listened to the
+whole home folder, and a build anywhere in it was enough: that day the test
+skipped, run alone, while other work was being built on the same Mac.
 
 **What no run sees.** In those same uncompared places, a write by a child, or by
 a program macOS started for the app, is in neither the record nor the
 comparison, and passes. This test always starts a child, so it cannot skip for
 that. A `CFPreferences` change put back before the end is seen by neither.
+Both markers are in the state folder, so `watching` and `finished` show that the
+recorder hears there, not that it hears the real folders: a wrong home path, or
+a loss macOS does not report, would still read as a clean record.
 
 **A run beside an open Plantoir proves less than one alone.** In the compared
 places, a child's leak, a leaked setting and a leak by a program macOS started

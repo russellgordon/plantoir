@@ -4546,6 +4546,76 @@ browser opens no keyboard. A tap that has not opened a sketch in 60 s says
 from the site's own copy in `static/geogebra-sketches/` (05 → item 9), never
 from geogebra.org.
 
+**The next tap really tries again (#818).** `couldNotLoad` says "try again",
+and until #818 a second tap could not work after most first ones that failed.
+GeoGebra comes in three files, each asked for by the one before:
+`deployggb.js`, then `web3d.nocache.js` (the starter), then the engine itself
+in a hidden frame. The site's loader kept its first promise for
+`deployggb.js`, and `deployggb.js` asks for the starter once and then only
+waits. Measured on dev's loader (headless Chrome for Testing 155, the server
+spoiling the first request for one file, then answering every other): of the
+19 cases first tried ten never opened on the second tap, each waiting out the whole 60 s
+again: `deployggb.js` never answered; the starter refused, never answered, or
+answered late; the engine's file, a stylesheet it asks for or a part of itself
+it asks for, each refused or never answered. All now open, 0.1 to 0.6 s
+after the tap (8 s when the engine's file is slow). In WebKit 2359, by
+hand, all of them open too, with every stylesheet's rules there (14 faults: the
+three files, the sketch's own, three stylesheets and part 15).
+
+- **How.** A tap that runs out of time (or is refused `deployggb.js`) sets
+  `gaveUp`; the next tap takes it over, and hands it on if it ends before a
+  sketch has opened, even when what failed was only its own sketch's file. That tap finds the one file that has not arrived and asks for
+  it again beside the script already waiting (`askAgain`), at an address of
+  its own (`?again=1`), because a browser asked for the same address may share
+  the wait that went wrong. The first request is left to go on, whichever
+  arrives first is used, and the other is moved to a document that is never
+  shown (`retire`), where a browser does not run it.
+- **An engine that arrived and opened nothing is started afresh**
+  (`startAfresh`). Once running it asks for five stylesheets and several parts
+  of itself, each once, and waits for ever for one that does not come. So its
+  frame and its names go, and the next engine asks for its parts again. Never
+  with a sketch open on the page: its engine would go too, and one that opened
+  shows that everything has come. Only the parts the engine asks its starter
+  the place of (15, and 3 for a 3D sketch) get an address of their own
+  (`askForPartsAnew`); it asks for 5 to 10 by itself, at the plain address.
+  Chrome can hold such a request for 20 s behind one never answered: measured
+  with two sketches tapped at once, whose next tap then opened in 20.5 s; with
+  one sketch, 0.3 to 0.5 s.
+- **A stylesheet has come only when its `load` event says so**
+  (`styleCame`). Chrome gives a link that was refused, or whose connection was
+  dropped, a `sheet` all the same, and GeoGebra draws without it: the applet
+  out of its place without `simple-bundle.css`, the toolbar and the algebra
+  list out of order without `bundle.css`. Every retry asks anew for each that
+  has not come (`askForStylesAgain`), in its own place among the others, and
+  waits for it, since the engine does not wait for one it finds on the page.
+  Which have not come is noted when a
+  tap gives up and when the page changes, because Quartz then takes the links
+  out of `<head>`.
+- **A tap that gives up ends its request for the sketch's own file**
+  (`waiting.abort`). Left open, it holds up the next tap's request for the same
+  file for 20 s when the browser has a copy of it from an earlier visit
+  (Chrome's own wait: five runs of five; not without a copy).
+- **The starter goes to `<head>`** as soon as `deployggb.js` has put it in the
+  sketch's box (`keepStarter`). Clearing the box on a failure took it off the
+  page, and a starter that arrives while off the page looks for its engine
+  beside the page instead of beside itself.
+- **Rejected.** A longer wait (nothing was coming). Dropping the first request
+  at the second tap: on a connection that needs more than a minute for the
+  2.9 MB, every tap would start from nothing and none would finish. Starting
+  afresh every time: while the first engine's file is still on its way, it
+  then arrives and runs against the second start's loader, and the sketch did
+  not open (measured: the late and the slow cases).
+- **The check** is `browser-checks/geogebra_second_tap.mjs`, apart from
+  `geogebra_applet.mjs` because it needs a server that spoils requests and a
+  first tap whose 60 s is shortened. The last tap has the page's whole limit.
+  61 cases, 22 of them in the gate (about 2 minutes); the rest run with
+  `PLANTOIR_SECOND_TAP_ALL=1`, for a change to this loader or to the pinned
+  GeoGebra (about 5). They are: each file refused and never answered, a stylesheet's connection
+  dropped, all five stylesheets spoiled together, answers that come between the taps or after the second, a second
+  tap with everything still refused, a page change between the taps. In every
+  one it reads that each of the five stylesheets is in force, by a rule of its
+  own that an unspoiled open showed, and that they are in the same order.
+
 **While it opens (#756).** The tap's words are said inside the sketch's own
 card, where the student tapped: `words.site.loading` ("Opening the sketch…")
 with a small turning ring, and under it `words.site.loadingFirstTime`. Until
@@ -4620,7 +4690,14 @@ the figure went 435.58 → 829.17 → 433.58 px, a 393.6 px jump and back.
   waits 75 s, past the page's own 60 s `GIVE_UP_MS`; it once waited about 20 s
   after a press it never confirmed, and failed a gate now and then on a busy
   Mac with an empty message. With the refusal held back 25 s in a real Chrome
-  the old wait fails with that same line and this one passes. On dev's loader it
+  the old wait fails with that same line and this one passes. Since
+  2026-12-25 every wait for the page has that 75 s ceiling, and a drag one of
+  10 s (`DRAG_CEILING_MS`); the half-second pauses before requests are counted
+  stay, since they look for nothing. Before, opening a sketch
+  was waited for about 30 s, half the page's own limit, and a drag was read
+  0.1 s after the pointer let go. A sketch is now waited for until it opens
+  or the page says it could not, and a drag until the sketch shows it; the
+  must-fail drag, which must move nothing, is given the same 10 s. On dev's loader it
   fails twelve ways per phase, the 393.6 px jump among them. The box-under-card
   reading cannot fail in Chromium, which kept the ratio without the fix;
   the same reading in headless WebKit (outside the gate, Playwright) fails

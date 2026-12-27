@@ -13,6 +13,10 @@
 //   makes the applet from it (ggbBase64) with the web3d codebase, offline,
 //   in English, scaled down to the page (scaleContainerClass). Until it
 //   draws, the sketch's own box says it is on its way (#756, showOpening).
+// * A tap after one that ran out of time asks again for whichever of
+//   GeoGebra's files has not come (#818: askAgain, startAfresh and
+//   askForStylesAgain), so nothing the first tap left waiting can hold up
+//   the second.
 // * Quartz's page change (geogebraFences.spa): each applet is removed
 //   (api.remove) when the page changes, which also takes GeoGebra's own
 //   styles and libraries out of <head> - the next tap puts them back. What
@@ -72,6 +76,22 @@ const GIVE_UP_MS = 60000
 
 let deploy: Promise<boolean> | null = null
 let made = 0
+// True once a tap has given up on GeoGebra, not on its own sketch's file
+// (#818): the next tap asks again for what is missing, not only waits for it.
+let gaveUp = false
+// How many times a file has been asked for again, for an address of its own.
+let timesAsked = 0
+// Whether GeoGebra has been started afresh on this page (startAfresh).
+let startedAfresh = false
+// GeoGebra's stylesheets (its class for what it adds to <head>): the links
+// whose file came, and, by their ids and in GeoGebra's order, all it had asked
+// for when they were last looked at. Kept here, not read off the page when
+// wanted: a page change takes the links away, and a link whose file was
+// refused has a sheet all the same.
+type Style = { href: string; className: string; came: boolean }
+const STYLES = "link.ggw_resource"
+const stylesCame = new WeakSet<HTMLLinkElement>()
+const styles = new Map<string, Style>()
 // Counts Quartz's page changes. A sketch that finishes opening after the
 // page it was tapped on has gone marks nothing on the page now showing
 // (stage 2 review item 3): its figure may be gone, or a figure on the new
@@ -92,34 +112,242 @@ function address(root: string, path: string): string {
   return new URL(`${root.replace(/\/$/, "")}/${path}`, window.location.href).href
 }
 
-function loadDeploy(root: string): Promise<boolean> {
-  if (appletConstructor() !== null) {
+// GeoGebra's three files, each asked for by the one before (#818): deployggb.js,
+// then the starter it adds to the page, then the engine itself, in the frame
+// the starter makes. Each has arrived once what it makes is there: its load
+// event alone would not do, since a network's sign-in page loads too.
+const FILES = {
+  deploy: { arrived: () => appletConstructor() !== null, scripts: () => scriptsNamed(document, "deployggb.js") },
+  starter: { arrived: () => engineFrame() !== null, scripts: () => scriptsNamed(document, "web3d.nocache.js") },
+  engine: { arrived: () => engineReady(), scripts: () => scriptsNamed(engineFrame(), ".cache.js") },
+}
+type EngineFile = (typeof FILES)[keyof typeof FILES]
+
+function scriptsNamed(page: Document | null, name: string): HTMLScriptElement[] {
+  return page === null ? [] : Array.from(page.querySelectorAll<HTMLScriptElement>(`script[src*="${name}"]`))
+}
+
+// The page inside the hidden frame GeoGebra's starter puts its engine in.
+function engineFrame(): Document | null {
+  return document.querySelector<HTMLIFrameElement>("iframe#web3d")?.contentDocument ?? null
+}
+
+function engineReady(): boolean {
+  return typeof (window as unknown as { renderGGBElement?: unknown }).renderGGBElement === "function"
+}
+
+// The same file at an address of its own.
+function anew(url: string): string {
+  timesAsked += 1
+  return `${url.replace(/\?.*$/, "")}?again=${timesAsked}`
+}
+
+// Asks once more for a file that has not arrived, beside the script already
+// waiting for it (#818). deployggb.js asks for the other two once and then
+// only waits, so without this no later tap could open a sketch until the page
+// was reloaded.
+//
+// * At an address of its own (?again=1): asked for the same address, a
+//   browser may share the wait that went wrong instead of asking anew.
+// * The first request is left to go on. On a slow connection it may be nearly
+//   done (the engine is 2.9 MB compressed), and starting that over at every
+//   tap would never finish. Whichever arrives first is used.
+// * The other is then retired, so that no file runs twice.
+function askAgain(file: EngineFile): HTMLScriptElement | null {
+  const waiting = file.scripts()
+  const last = waiting[waiting.length - 1]
+  if (last === undefined) {
+    return null
+  }
+  const again = last.ownerDocument.createElement("script")
+  again.src = anew(last.src)
+  again.setAttribute("spa-preserve", "")
+  for (const script of [...waiting, again]) {
+    script.addEventListener("load", () => {
+      if (!file.arrived()) {
+        return
+      }
+      for (const other of file.scripts()) {
+        if (other !== script) {
+          retire(other)
+        }
+      }
+      if (file === FILES.starter) {
+        askForPartsAnew()
+      }
+    })
+  }
+  last.after(again)
+  return again
+}
+
+// Takes a script out of the page so that it never runs, even when its file
+// arrives later. Removing it is not enough: a browser still runs it, unless
+// it has moved to another document.
+function retire(script: HTMLScriptElement) {
+  script.remove()
+  document.implementation.createHTMLDocument("").adoptNode(script)
+}
+
+// Once GeoGebra has been started afresh, the parts the engine asks its starter
+// the place of are each asked for at an address of their own. That is the
+// first it waits for (15) and a 3D sketch's (3); the others it asks for by
+// itself, at their plain addresses. Asked for at the same address, a part that
+// has not been answered can hold up the next request for it for 20 s (Chrome's
+// own wait, measured), which still leaves the tap time to open its sketch.
+function askForPartsAnew() {
+  const starter = (window as unknown as { web3d?: { __startLoadingFragment?: (part: string) => string } }).web3d
+  const place = starter?.__startLoadingFragment
+  if (starter === undefined || place === undefined || !startedAfresh) {
+    return
+  }
+  starter.__startLoadingFragment = (part) => anew(place(part))
+}
+
+// Starts GeoGebra afresh when its engine arrived but never opened its sketch
+// (#818). As it starts it asks for five stylesheets and several parts of
+// itself, each once, and waits for ever for one that does not come. The
+// engine's own file is the browser's copy by now, so this is quick.
+//
+// Never with a sketch open on the page (loadGeoGebra): taking the engine's
+// frame away ends that sketch, and one that opened shows that everything the
+// engine asked for has come.
+function startAfresh() {
+  for (const script of [...FILES.deploy.scripts(), ...FILES.starter.scripts()]) {
+    retire(script)
+  }
+  const names = window as unknown as Record<string, unknown>
+  for (const name of ["GGBApplet", "web3d", "webSimple", "renderGGBElement", "renderGGBElementReady"]) {
+    delete names[name]
+  }
+  document.querySelector("iframe#web3d")?.remove()
+  deploy = null
+  startedAfresh = true
+}
+
+// A stylesheet of GeoGebra's has come: only its load event says so.
+function styleCame(event: Event) {
+  const link = event.target
+  if (link instanceof HTMLLinkElement && link.matches(STYLES)) {
+    stylesCame.add(link)
+    const noted = styles.get(link.id)
+    if (noted !== undefined) {
+      noted.came = true
+    }
+  }
+}
+
+// Takes note of the stylesheets on the page, and which of them have come.
+function noteStyles() {
+  for (const link of Array.from(document.head.querySelectorAll<HTMLLinkElement>(STYLES))) {
+    styles.set(link.id, { href: link.href, className: link.className, came: stylesCame.has(link) })
+  }
+}
+
+// Asks anew for every stylesheet that has not come, and answers whether they
+// all have now (#818). The engine finds them on the page by their ids and
+// does not wait for them itself, so the tap waits here. Each goes in its own
+// place among the others, since a later one overrules an earlier; so one that
+// came, but went with a page change, is put back too.
+function askForStylesAgain(): Promise<boolean> {
+  noteStyles()
+  const noted = Array.from(styles)
+  if (noted.every(([, style]) => style.came)) {
     return Promise.resolve(true)
   }
-  if (deploy !== null) {
+  const coming: Array<Promise<boolean>> = []
+  let next: HTMLElement | null = null
+  for (const [id, style] of noted.reverse()) {
+    const earlier = document.getElementById(id)
+    if (earlier !== null && style.came) {
+      next = earlier
+      continue
+    }
+    if (earlier !== null) {
+      // Should it still come, the engine that waited for it is not told: it
+      // would open the sketch that was given up on.
+      earlier.onload = null
+      earlier.remove()
+    }
+    const again = document.createElement("link")
+    again.id = id
+    again.className = style.className
+    again.rel = "stylesheet"
+    again.href = style.came ? style.href : anew(style.href)
+    coming.push(
+      new Promise((resolve) => {
+        again.addEventListener("load", () => resolve(true), { once: true })
+        again.addEventListener("error", () => resolve(false), { once: true })
+      }),
+    )
+    document.head.insertBefore(again, next)
+    next = again
+  }
+  return Promise.all(coming).then((came) => !came.includes(false))
+}
+
+// Loads GeoGebra for a tap. `again` is true when an earlier tap gave up on it.
+async function loadGeoGebra(root: string, again: boolean): Promise<boolean> {
+  // The same function each time, so it is only ever added once. A link's load
+  // event does not bubble, but it can be heard on its way down.
+  document.addEventListener("load", styleCame, true)
+  if (again && open.size === 0) {
+    if (engineReady()) {
+      startAfresh()
+    }
+    if (!(await askForStylesAgain())) {
+      return false
+    }
+  }
+  return await loadDeploy(root, again && !engineReady())
+}
+
+function loadDeploy(root: string, again: boolean): Promise<boolean> {
+  if (FILES.deploy.arrived()) {
+    if (again) {
+      askAgain(FILES.starter.arrived() ? FILES.engine : FILES.starter)
+    }
+    return Promise.resolve(true)
+  }
+  if (deploy !== null && !again) {
     return deploy
   }
-  deploy = new Promise((resolve) => {
-    const script = document.createElement("script")
+  let script = again ? askAgain(FILES.deploy) : null
+  if (script === null) {
+    script = document.createElement("script")
     script.src = address(root, DEPLOY)
     script.setAttribute("spa-preserve", "")
-    script.addEventListener("load", () => resolve(appletConstructor() !== null), { once: true })
-    script.addEventListener(
-      "error",
-      () => {
-        deploy = null
-        script.remove()
-        resolve(false)
-      },
-      { once: true },
-    )
     document.head.appendChild(script)
+  }
+  const asked = script
+  deploy = new Promise((resolve) => {
+    // The one just asked for, or one asked for before it that came first.
+    for (const each of FILES.deploy.scripts()) {
+      each.addEventListener("load", () => {
+        if (FILES.deploy.arrived() || each === asked) {
+          resolve(FILES.deploy.arrived())
+        }
+      })
+    }
+    asked.addEventListener("error", () => resolve(false), { once: true })
   })
   return deploy
 }
 
-async function sketchAsBase64(url: string): Promise<string> {
-  const answer = await fetch(url)
+// The starter deployggb.js has just put in the sketch's box, moved to <head>.
+// In the box it went with the box when the sketch was given up on; arriving
+// after that, it looked for its engine beside the page instead of beside
+// itself, and no sketch opened until a reload (#818).
+function keepStarter(box: HTMLElement) {
+  for (const starter of Array.from(box.querySelectorAll<HTMLScriptElement>("script"))) {
+    starter.setAttribute("spa-preserve", "")
+    starter.addEventListener("load", askForPartsAnew, { once: true })
+    document.head.appendChild(starter)
+  }
+}
+
+async function sketchAsBase64(url: string, signal: AbortSignal): Promise<string> {
+  const answer = await fetch(url, { signal })
   if (!answer.ok) {
     throw new Error(`the sketch answered ${answer.status}`)
   }
@@ -567,11 +795,17 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
   let opened = false
   // The applet as the latest load handed it over: a reset passes a new one.
   let current: Api | null = null
+  // The wait for the sketch's own file ends with the tap that asked for it
+  // (#818): left open, it holds up the next tap's request for the same address
+  // for 20 s when the browser has a copy from an earlier visit (Chrome's own
+  // wait, measured).
+  const waiting = new AbortController()
   const failed = () => {
     if (settled) {
       return
     }
     settled = true
+    waiting.abort()
     if (!samePage()) {
       return
     }
@@ -582,7 +816,21 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
     box.replaceChildren()
     say(figure, spec.couldNotLoad)
   }
-  const timer = window.setTimeout(failed, GIVE_UP_MS)
+  // True while only the sketch's own file is waited for, which each tap
+  // fetches for itself.
+  let fetchingSketch = false
+  // What an earlier tap gave up on is this one's to ask for again. If this one
+  // ends before GeoGebra has opened a sketch, for whatever reason, it is the
+  // next tap's.
+  const again = gaveUp
+  gaveUp = false
+  const timer = window.setTimeout(() => {
+    if (!settled && (again || !fetchingSketch)) {
+      gaveUp = true
+      noteStyles()
+    }
+    failed()
+  }, GIVE_UP_MS)
   // Runs the fence's lines and makes what they built the sketch's file
   // (keepAsStart), only ever from a construction the lines ran on from its
   // start to their end (#792 review M1). Should a reset come while they run
@@ -628,7 +876,7 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
     } catch {}
   }
   try {
-    if (!(await loadDeploy(spec.root))) {
+    if (!(await loadGeoGebra(spec.root, again))) {
       throw new Error("GeoGebra did not load")
     }
     const parameters: Record<string, unknown> = {
@@ -651,6 +899,8 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
       borderColor: null,
       useBrowserForJS: false,
       appletOnLoad: (api: Api) => {
+        // It came after all, if late, so nothing is asked for again (#818).
+        gaveUp = false
         // Called again each time the sketch's reset icon reloads the file
         // it was loaded with (#792): a sketch from a file, or one whose
         // lines keepAsStart has made its file. That is the same sketch, still
@@ -713,7 +963,9 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
     if (spec.sketch !== null) {
       // `sketch` is the file's address from the top of the site (the
       // transformer's slugifyFilePath), so it is joined to `root` here.
-      parameters.ggbBase64 = await sketchAsBase64(address(spec.root, spec.sketch))
+      fetchingSketch = true
+      parameters.ggbBase64 = await sketchAsBase64(address(spec.root, spec.sketch), waiting.signal)
+      fetchingSketch = false
     } else {
       parameters.perspective = spec.algebra ? "AG" : "G"
     }
@@ -729,8 +981,12 @@ async function openSketch(figure: HTMLElement, button: HTMLButtonElement) {
     const applet = new Applet(parameters, true)
     applet.setHTML5Codebase(address(spec.root, CODEBASE), true)
     applet.inject(box.id)
+    keepStarter(box)
   } catch {
     window.clearTimeout(timer)
+    if (!settled && (again || !fetchingSketch)) {
+      gaveUp = true
+    }
     failed()
   }
 }
@@ -793,6 +1049,7 @@ document.addEventListener("nav", () => {
   }
   window.addCleanup(() => {
     pageChanges += 1
+    noteStyles()
     for (const [figure, api] of open) {
       try {
         api.remove()

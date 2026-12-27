@@ -7204,7 +7204,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
     cat /tmp/verify_real_press.log
   fi
   if run_check node browser-checks/lib/test_refused_sketch.mjs >/tmp/verify_refused_sketch.log 2>&1; then
-    pass "the GeoGebra check's refused-file wait: words said 25 s and 60 s after the press heard, a press that missed made once more and said, a page silent past its own limit told from a press that never landed (browser-checks/lib/test_refused_sketch.mjs, #819)"
+    pass "the GeoGebra check's refused-file wait: words said 25 s and 60 s after the press heard, a sketch 45 s in opening and a drag shown 4 s late waited for, a press that missed made once more and said, a page silent past its own limit told from a press that never landed (browser-checks/lib/test_refused_sketch.mjs, #819)"
   else
     fail "the GeoGebra check's refused-file wait gives up too early, or cannot tell a press that missed from a silent page (browser-checks/lib/test_refused_sketch.mjs, #819)"
     cat /tmp/verify_refused_sketch.log
@@ -7216,6 +7216,13 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   else
     fail "GeoGebra sketches did not open under the Netlify policy, after a page change or cross-origin isolated, or were refused, left the site, were published twice, or once their lines had run were shaded over or would not take a drag, or did not come back as they opened after a press on the reset icon, or were left half built by keys pressed while their lines ran (browser-checks/geogebra_applet.mjs, #578, #755, #792), or did not say inside the box that they were opening, or moved the page while they opened (#756)"
     cat /tmp/verify_geogebra_applet.log
+  fi
+  # #818: a sketch whose first tap failed or ran out of time, tapped again.
+  if run_check node browser-checks/geogebra_second_tap.mjs "$PRINT_CHROME" "$GEOGEBRA_SITE" /Investigations/GeoGebra-Fixture.html /Discussions/GeoGebra-Second.html >/tmp/verify_geogebra_second_tap.log 2>&1; then
+    pass "a GeoGebra sketch that failed or ran out of time opens on the next tap, whichever of the files it needs was refused, never answered, late or slow, and one already open goes on working - $(grep '^OK: ' /tmp/verify_geogebra_second_tap.log | head -1 | sed 's/^OK: //') (#818, browser-checks/geogebra_second_tap.mjs)"
+  else
+    fail "a GeoGebra sketch that did not open does not open on the next tap, though the page says to try again (browser-checks/geogebra_second_tap.mjs, #818)"
+    cat /tmp/verify_geogebra_second_tap.log
   fi
   rm -rf "$GEOGEBRA_SITE"
   # #515: the sidebar's page dot, on the rows the browser draws.
