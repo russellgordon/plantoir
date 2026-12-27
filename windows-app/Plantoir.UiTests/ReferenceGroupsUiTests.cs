@@ -359,4 +359,50 @@ public class ReferenceGroupsUiTests
         Assert.True(Becomes(() => !Directory.Exists(course) && app.FindOrNull(archivedRow, TimeSpan.FromSeconds(1)) is not null, seconds: 60),
             "Undo did not put the group back in Archived");
     }
+
+    /// <summary>#1002 d, ruling 79: a course in Archived opens on the sections its zip holds; a section there has a page and no command.</summary>
+    [UiFact]
+    public void AnArchivedCourseOpensOnItsSectionsWhichHaveNoCommand()
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            WriteCourses(courses);
+            string archives = Path.Combine(courses, "_backups", "ICS3U");
+            Directory.CreateDirectory(archives);
+            using System.IO.Compression.ZipArchive zip = System.IO.Compression.ZipFile.Open(
+                Path.Combine(archives, "ICS3U_2026-08-10_101500.zip"), System.IO.Compression.ZipArchiveMode.Create);
+            using var settings = new StreamWriter(zip.CreateEntry("ICS3U/course_config.json").Open());
+            settings.Write("{\"course_code\": \"ICS3U\", \"num_sections\": 2, \"section_numbers\": [1, 2]}");
+        });
+        const string course = "archived-ICS3U", first = "archived-ICS3U-section1", second = "archived-ICS3U-section2";
+        AutomationElement archived = app.Find("archivedGroup", "Archived");
+        if (archived.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            archived.Patterns.ExpandCollapse.Pattern.Expand();
+        SelectTheRow(app, course, "the archived course");
+        Assert.True(app.FindOrNull(second, TimeSpan.Zero) is null, "the archived course is not folded");
+        // What the section's row is judged against: the course's own menu does open.
+        app.RightClickMiddleOf(app.Find(course, "the archived course"));
+        OpenItem(app, "Restore");
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Becomes(() => MenuItemNamed(app, "Restore") is null), "the course's menu did not close");
+
+        // Opened as a teacher does, never by the pattern's Expand, which opens a row with no chevron too:
+        // a row WinUI thinks has nothing under it is a leaf, and the Right arrow does nothing on it.
+        ExpandCollapseState StateOf(string row) => app.Find(row, row).Patterns.ExpandCollapse.Pattern.ExpandCollapseState.ValueOrDefault;
+        Assert.Equal(ExpandCollapseState.Collapsed, StateOf(course));
+        SelectTheRow(app, course, "the archived course");
+        Keyboard.Type(VirtualKeyShort.RIGHT);
+        Assert.True(Becomes(() => IsDrawnUnder(app, first, course) && IsDrawnUnder(app, second, first)), "the course does not open on its sections");
+
+        Assert.Equal(ExpandCollapseState.LeafNode, StateOf(second));
+
+        SelectTheRow(app, second, "the section in Archived");
+        Assert.True(Becomes(() => app.Window.FindFirstDescendant(cf => cf.ByName("ICS3U — Section 2").And(cf.ByControlType(ControlType.Text))) is not null),
+            "the section has no page");
+        foreach (string button in new[] { "Restore", "Delete Archive" })
+            Assert.True(app.Window.FindFirstDescendant(cf => cf.ByName(button).And(cf.ByControlType(ControlType.Button))) is null, "the section's page offers " + button);
+        Assert.False(app.Find("removeSelectedButton", "the − button").IsEnabled, "− is offered on a section in Archived");
+        app.RightClickMiddleOf(app.Find(second, "the section in Archived"));
+        Assert.False(Becomes(() => MenuItemNamed(app, "Restore") is not null, seconds: 2), "a section in Archived has a menu");
+    }
 }

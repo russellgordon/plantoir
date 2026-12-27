@@ -60,6 +60,14 @@ public static class ArchivedShelf
     public static Group? Named(SidebarSelection? selection, IEnumerable<Row> rows) =>
         selection is SidebarSelection.ArchivedGroup(var id) ? rows.OfType<Group>().FirstOrDefault(group => group.Id == id) : null;
 
+    /// <summary>Whether <paramref name="selection"/> is <paramref name="item"/>'s row, or a section's under it: what goes with the archive when it is deleted.</summary>
+    public static bool IsAtOrUnder(ArchivedItem item, SidebarSelection? selection) => selection switch
+    {
+        SidebarSelection.ArchivedEntry(var id) => id == item.Id,
+        SidebarSelection.ArchivedSection(var id, _) => id == item.Id,
+        _ => false,
+    };
+
     /// <summary>
     /// Whether Restore on a group is grey, at every door: while the groups
     /// cannot be changed, and while any one of its courses' own Restore waits.
@@ -69,15 +77,18 @@ public static class ArchivedShelf
 
     // ---- The fold --------------------------------------------------------------------
 
-    private const string FoldKeyStart = "|archived|group|";
+    private const string FoldKeyStart = "|archived|";
 
     /// <summary>The key a group's fold is remembered under, with the window's others.</summary>
-    public static string FoldKey(string groupId) => FoldKeyStart + groupId;
+    public static string FoldKey(string groupId) => FoldKeyStart + "group|" + groupId;
+
+    /// <summary>The key an archived course's fold is remembered under: its archive's file name (#1002 d).</summary>
+    public static string FoldKey(ArchivedItem course) => FoldKeyStart + "course|" + Path.GetFileName(course.FilePath);
 
     /// <summary>
     /// Whether a row that remembers its fold is open in a window with no fold
-    /// remembered yet: every row but a group in Archived, which is folded until
-    /// the teacher opens it.
+    /// remembered yet: every row but a group or a course in Archived, which
+    /// is folded until the teacher opens it.
     /// </summary>
     public static bool IsOpenUntilFolded(string foldKey) => !foldKey.StartsWith(FoldKeyStart, StringComparison.Ordinal);
 }

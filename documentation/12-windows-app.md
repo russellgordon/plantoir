@@ -20054,6 +20054,23 @@ and the reasons are `09-mac-app.md`'s. Here:
   `UndoStepLease.Of` reads the `createTree` ops of a step with no course as well
   as `removeTree`. A Redo locks the courses again.
 
+### An archived course opens on its sections (#1002 d, the mac's)
+
+Ruling 79, first half: `theCoursesRow` and `theSectionsRow` beside the rule above.
+
+- `ArchivedCourseSections` (Core), one for each window, reads
+  `<FOLDER>/course_config.json` out of the zip, off the UI thread and with
+  nothing unpacked, when `Tree_Expanding` says the course has opened. A window
+  that comes back with it open raises the same event. It is kept; a zip that
+  could not be read is tried at the next opening. Drawing the list never reads.
+- The chevron is there before anything is under the row: `HasUnrealizedChildren`
+  on the template's `TreeViewItem` is `SidebarRow.OpensOnRowsReadThen`. Without it
+  a row with no children cannot be opened. `ShowTheChevronOf` says it again for
+  each row drawn, since WinUI can leave the last row's chevron on a control it
+  uses again.
+- A section's row (`SidebarSelection.ArchivedSection`) has no menu and its page no
+  button. The fold is kept by the archive's file name, with the window's others.
+
 ## The deploy folder is chosen, never typed (#986 e, the mac's)
 
 The rule and its cases are the mac's (`contracts/app-rules.json` →

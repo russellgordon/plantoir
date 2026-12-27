@@ -22,6 +22,8 @@ public abstract record SidebarSelection
     public sealed record ReferenceGroup(string Id) : SidebarSelection;
     /// <summary>A group's own row in Archived (#1002), by the group's id.</summary>
     public sealed record ArchivedGroup(string Id) : SidebarSelection;
+    /// <summary>A section of an archived course (#1002 d), by its course's archive: it comes back only with the course.</summary>
+    public sealed record ArchivedSection(string ArchiveId, int Number) : SidebarSelection;
 
     /// <summary>The stored string form for per-window restore (row 99).</summary>
     public string Serialized => this switch
@@ -32,6 +34,7 @@ public abstract record SidebarSelection
         BackupEntry(var id) => WindowMemoryCodec.EncodeBackup(id),
         ReferenceGroup(var id) => WindowMemoryCodec.EncodeReferenceGroup(id),
         ArchivedGroup(var id) => WindowMemoryCodec.EncodeArchivedGroup(id),
+        ArchivedSection(var id, var number) => WindowMemoryCodec.EncodeArchivedSection(id, number),
         _ => "",
     };
 
@@ -45,6 +48,7 @@ public abstract record SidebarSelection
             { Kind: "backup" } d => new BackupEntry(d.Id),
             { Kind: "referenceGroup" } d => new ReferenceGroup(d.Id),
             { Kind: "archivedGroup" } d => new ArchivedGroup(d.Id),
+            { Kind: "archivedSection" } d => new ArchivedSection(d.Id, d.Section),
             _ => null,
         };
 }
