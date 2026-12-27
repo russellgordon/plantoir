@@ -22,16 +22,18 @@ public class ReferenceGroupsUiTests
 
     private static void WriteCourses(string courses)
     {
-        foreach (string code in new[] { "ICS3U", "MPM2D" })
-        {
-            string directory = Path.Combine(courses, code + "-2025");
-            Directory.CreateDirectory(Path.Combine(directory, "section1"));
-            File.WriteAllText(Path.Combine(directory, "section1", "index.md"), "# Section 1\n");
-            File.WriteAllText(Path.Combine(directory, "course_config.json"),
-                $"{{\"course_code\": \"{code}\", \"course_name\": \"{code}\", \"num_sections\": 1, \"section_numbers\": [1], " +
-                "\"shared_folders\": [], \"per_section_folders\": [], \"shared_files\": [], \"per_section_files\": [], " +
-                "\"kept_for_reference\": true, \"reference_school_year\": 2025}");
-        }
+        foreach (string code in new[] { "ICS3U", "MPM2D" }) WriteCourse(courses, code);
+    }
+
+    private static void WriteCourse(string courses, string code)
+    {
+        string directory = Path.Combine(courses, code + "-2025");
+        Directory.CreateDirectory(Path.Combine(directory, "section1"));
+        File.WriteAllText(Path.Combine(directory, "section1", "index.md"), "# Section 1\n");
+        File.WriteAllText(Path.Combine(directory, "course_config.json"),
+            $"{{\"course_code\": \"{code}\", \"course_name\": \"{code}\", \"num_sections\": 1, \"section_numbers\": [1], " +
+            "\"shared_folders\": [], \"per_section_folders\": [], \"shared_files\": [], \"per_section_files\": [], " +
+            "\"kept_for_reference\": true, \"reference_school_year\": 2025}");
     }
 
     private static bool Becomes(Func<bool> question, int seconds = 15) =>
@@ -345,8 +347,9 @@ public class ReferenceGroupsUiTests
             () => app.Window.FindFirstDescendant(cf => cf.ByName("Restore").And(cf.ByControlType(ControlType.Button))),
             TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
             ?? throw new Xunit.Sdk.XunitException("the group's page has no Restore");
-        Assert.True(app.Window.FindFirstDescendant(cf => cf.ByName("Delete Archive").And(cf.ByControlType(ControlType.Button))) is null,
-            "the group's page offers Delete Archive");
+        // A group of one course says it as that course's own page does (ruling 269.2).
+        Assert.True(app.Window.FindFirstDescendant(cf => cf.ByName("Delete Archive").And(cf.ByControlType(ControlType.Button))) is not null,
+            "the group's page has no Delete Archive");
         restore.AsButton().Invoke();
         Assert.True(Becomes(() => Directory.Exists(course) && (string?)Shelf(app)["placements"]?["ICS3U-2025"] == id, seconds: 60), "Restore did not bring the group back");
         Assert.Null(app.OpenDialog());
@@ -358,6 +361,62 @@ public class ReferenceGroupsUiTests
         Undo(app);
         Assert.True(Becomes(() => !Directory.Exists(course) && app.FindOrNull(archivedRow, TimeSpan.FromSeconds(1)) is not null, seconds: 60),
             "Undo did not put the group back in Archived");
+    }
+
+    /// <summary>
+    /// #1002, ruling 269.2: a group in Archived is deleted whole by each of its
+    /// doors (its page, the Delete key, its row's menu, the Course menu), named
+    /// with its number, with nothing asked and nothing left selected; and one
+    /// Undo brings the group back with both archives.
+    /// </summary>
+    [UiFact]
+    public void AGroupInArchivedIsDeletedWholeByEveryDoorAndOneUndoBringsItBack()
+    {
+        const string id = "g-0000a1c1", archivedRow = "archivedGroup-" + id, title = "Delete 2 Archives";
+        using var app = new DrivenApp(courses =>
+        {
+            WriteCourses(courses);
+            WriteCourse(courses, "ICS4U");   // stays, so nothing selected says "Select a Course or Section"
+            Directory.CreateDirectory(Path.Combine(courses, ".internal"));
+            File.WriteAllText(Path.Combine(courses, ".internal", "reference-shelf.json"),
+                $"{{\"version\": 1, \"groups\": [{{\"id\": \"{id}\", \"name\": \"From colleagues\"}}], \"placements\": {{\"ICS3U-2025\": \"{id}\", \"MPM2D-2025\": \"{id}\"}}}}");
+        });
+        string backups = Path.Combine(app.WorkspacePath, "courses", "_backups");
+        int Archives() => Directory.Exists(backups) ? Directory.GetFiles(backups, "*.zip", SearchOption.AllDirectories).Length : 0;
+        app.PressRowMenuItem("referenceGroup-" + id, Said("removeGroupMenuItem"));
+        Assert.True(Becomes(() => Archives() == 2, seconds: 60), "the two courses never went to Archived");
+        AutomationElement archived = app.Find("archivedGroup", "Archived");
+        if (archived.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            archived.Patterns.ExpandCollapse.Pattern.Expand();
+
+        AutomationElement? OnThePage(string name) => app.Window.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.Button)));
+        (string Door, Action Press)[] doors =
+        [
+            ("its page", () =>
+            {
+                Assert.True(Becomes(() => OnThePage(title) is not null && OnThePage("Restore") is not null), "the group's page has not both buttons");
+                OnThePage(title)!.AsButton().Invoke();
+            }),
+            ("the Delete key", () => Keyboard.Type(VirtualKeyShort.DELETE)),
+            ("its row's menu", () => app.PressRowMenuItem(archivedRow, title)),
+            ("the Course menu", () =>
+            {
+                AutomationElement item = MenuBar.Open(app, "Course", "courseDeleteArchive")["courseDeleteArchive"];
+                Assert.Equal(title, item.Name);
+                DrivenApp.PressMenuItem(item);
+            }),
+        ];
+        foreach ((string door, Action press) in doors)
+        {
+            SelectTheRow(app, archivedRow, "the group's row in Archived");
+            press();
+            Assert.True(Becomes(() => Archives() == 0 && app.FindOrNull(archivedRow, TimeSpan.Zero) is null, seconds: 60), door + " did not delete the whole group");
+            Assert.Null(app.OpenDialog());   // nothing is asked
+            Assert.True(Becomes(() => ShowsNothingSelected(app)), door + " left a page of a group that is gone");
+            EndToEnd.PressEditItemOnceLit(app, "editUndo", "Undo Delete Archive");
+            Assert.True(Becomes(() => Archives() == 2 && app.FindOrNull(archivedRow, TimeSpan.FromSeconds(1)) is not null, seconds: 60),
+                "one Undo did not bring the group back whole after " + door);
+        }
     }
 
     /// <summary>#1002 d, ruling 79: a course in Archived opens on the sections its zip holds; a section there has a page and no command.</summary>

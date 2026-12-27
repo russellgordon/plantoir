@@ -88,8 +88,8 @@ public sealed class WorkingFolderDriveTests
         Assert.Contains("Workspace.NoteBecameKey();\n                WorkingFolderDrive.LookAt(Workspace.WorkspacePath);", window);
         Assert.Contains("FolderDriveLookedAt();    // what is known of the new folder's drive already\n                LookAtTheFoldersDrive();", window);
         Assert.Contains("FolderIsAway = hasFolder && WorkingFolderDrive.IsAway(folder),", Source("MainWindow.Menus.cs"));
-        // The pages of a backup, an archive and a folder with no course.
-        Assert.Equal(2, window.Split("secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),").Length - 1);
+        // The pages of a backup, an archive, a group in Archived and a folder with no course.
+        Assert.Equal(3, window.Split("secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),").Length - 1);
         Assert.Contains("actionEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath));", window);
     }
 

@@ -11,6 +11,9 @@ public static class BackupProblemTitle
 {
     public const string DeletingArchive = "Could not delete the archive";
 
+    /// <summary>For a group in Archived that held several (#1002; <c>deleteArchive.couldNotDeleteSeveralTitle</c>).</summary>
+    public static string DeletingArchives => BackupDeleteWording.ForArchiveKey("couldNotDeleteSeveralTitle")!;
+
     public static string BackingUp(string courseCode) => $"Could not back up {courseCode}";
 
     public static string Restoring(string courseCode) => $"Could not restore {courseCode}";

@@ -211,7 +211,7 @@ public static class MenuAccessKeys
             new Line("courseShowInFileExplorer", "Show in File Explorer"),
             new Line("courseOpenInTerminal", "Open in Terminal"),
             new Line("courseDeleteBackup", "Delete Backup"),
-            new Line("courseDeleteArchive", "Delete Archive"),
+            new Line("courseDeleteArchive", BackupDeleteWording.DeleteArchivesCommand(1), BackupDeleteWording.DeleteArchivesCommand(2)),   // a group in Archived names its number
             new Line("courseRemoveCourse", "Remove Course"),
         }),
         // Beside the groups' numbers.

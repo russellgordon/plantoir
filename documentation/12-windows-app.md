@@ -20044,9 +20044,23 @@ and the reasons are `09-mac-app.md`'s. Here:
   The row is a TreeView parent with the shelf's folder picture, folded until it
   is opened, its fold kept with the window's others (`ArchivedShelf.FoldKey`;
   `IsOpenUntilFolded` is why a window with nothing remembered folds it).
-- **Restore is a group's one command**, on its menu, its page and File ▸ Restore
-  from Archive, all grey by `SidebarPane.RestoreOfAnArchivedGroupWaits`: while
-  any one course's own Restore waits, or the groups cannot be changed.
+- **Restore** is on its menu, its page and File ▸ Restore from Archive, and
+  waits by `SidebarPane.RestoreOfAnArchivedGroupWaits`: while any one course's
+  own Restore waits, or the groups cannot be changed. Its menu leaves Restore
+  out meanwhile (#1014), since Delete stands beside it.
+- **Delete N Archives (ruling 269.2)** is on its page, its menu, the Course
+  menu's Delete Archive (retitled in `ApplyMenuEnablement`) and so the Delete
+  key: all `SidebarPane.DeleteArchivedGroup`. `ArchiveDeleter.DeleteGroup` sends
+  every archive through the door as ONE `deleteArchive` step; a group of one is
+  Delete Archive on that archive. The shelf's file is not written, so Undo needs
+  nothing more to bring the group back.
+- **It asks before anything goes, once.** `DeleteGroup` answers with a
+  `GroupQuestion` and does nothing when an archive is kept online only or the
+  Recycle Bin cannot take it; the window asks and calls it again with that
+  question, whose archives go for good while the rest are the step. The size
+  check is the door's own (`UndoDoor.NotTakenByTheRecycleBin`), so archives that
+  fit one by one and not together are asked about too. Rejected: sending what
+  fits and asking about the rest after, since Cancel must leave every one.
 - **One step, all or none.** `CourseRestorer.RestoreGroup` holds every course,
   unpacks and checks every archive in its own staging folder, and only then
   makes one step with no course (`restoreFromArchive`): each archive's move to

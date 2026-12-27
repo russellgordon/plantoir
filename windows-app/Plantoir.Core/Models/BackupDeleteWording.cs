@@ -72,6 +72,23 @@ public static class BackupDeleteWording
             "This archive is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.",
         ["anotherServiceOnlineOnlyQuestion"] =
             "This archive is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
+        // A group in Archived deleted whole (#1002, ruling 269.2).
+        ["titleSeveral"] = "Delete {count} Archives",
+        ["couldNotDeleteSeveralTitle"] = "Could not delete the archives",
+        ["severalNotDeleted"] = "{count} archives could not be deleted: {reason}",
+        ["oneOfSeveralNotDeleted"] = "1 archive could not be deleted: {reason}",
+        ["oneDriveOnlineOnlySeveralSome"] =
+            "{count} of these {total} archives are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring those {count} back.",
+        ["oneDriveOnlineOnlySeveralOne"] =
+            "1 of these {total} archives is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring that one back.",
+        ["oneDriveOnlineOnlySeveralAll"] =
+            "These {total} archives are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring them back.",
+        ["anotherServiceOnlineOnlySeveralSome"] =
+            "{count} of these {total} archives are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring those {count} back.",
+        ["anotherServiceOnlineOnlySeveralOne"] =
+            "1 of these {total} archives is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring that one back.",
+        ["anotherServiceOnlineOnlySeveralAll"] =
+            "These {total} archives are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring them back.",
     };
 
     private const string ForAMomentOne =
@@ -110,6 +127,33 @@ public static class BackupDeleteWording
         s_contractWords.TryGetValue(key, out string? words) ? ForWindows(words) : null;
 
     private static string Word(string key) => ForKey(key)!;
+
+    private static string Said(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The command that deletes one archive, or a group in Archived whole,
+    /// naming how many archives it holds (ruling 269.2; the mac's
+    /// <c>deleteArchivesCommand</c>).
+    /// </summary>
+    public static string DeleteArchivesCommand(int count) =>
+        count == 1 ? DeleteArchiveTitle : ForArchiveKey("titleSeveral")!.Replace("{count}", Said(count));
+
+    /// <summary>The alert's sentence for the <paramref name="count"/> archives of a group that are still there (the mac's <c>archivesNotDeleted</c>).</summary>
+    public static string ArchivesNotDeleted(int count, string reason) =>
+        ForArchiveKey(count == 1 ? "oneOfSeveralNotDeleted" : "severalNotDeleted")!.Replace("{count}", Said(count)).Replace("{reason}", reason);
+
+    /// <summary>
+    /// The one question asked before a group's <paramref name="total"/> archives
+    /// go when OneDrive, or <paramref name="anotherService"/>, keeps
+    /// <paramref name="onlineOnly"/> of them online only: in the pattern of
+    /// several backups (<c>deleteArchive.onlineOnlySeveralWhy</c>).
+    /// </summary>
+    public static string ArchivesOnlineOnlyMessage(int onlineOnly, int total, bool anotherService)
+    {
+        string which = onlineOnly == total ? "All" : onlineOnly == 1 ? "One" : "Some";
+        return ForArchiveKey((anotherService ? "anotherServiceOnlineOnlySeveral" : "oneDriveOnlineOnlySeveral") + which)!
+            .Replace("{count}", Said(onlineOnly)).Replace("{total}", Said(total));
+    }
 
     /// <summary>The command that deletes <paramref name="count"/> backups, as its menu names it (the mac's <c>deleteBackupsCommand</c>).</summary>
     public static string DeleteBackupsCommand(int count) =>

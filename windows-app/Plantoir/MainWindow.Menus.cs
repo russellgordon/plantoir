@@ -817,6 +817,9 @@ public sealed partial class MainWindow
                 && _ruled.TryGetValue(item, out var drawn) && drawn is MenuFlyoutItem titled)
                 titled.Text = words;
 
+        // Delete Archive names the number while a group in Archived is selected (#1002, ruling 269.2).
+        ((MenuFlyoutItem)_ruled[Item.DeleteArchive]).Text = Sidebar.DeleteArchiveTitleFor(RowToActOn);
+
         // F2 sits on the one item that renames the selected row.
         bool renamesAGroup = SidebarDeleteKey.RenameKeyItem(situation.Row) == Item.RenameGroup;
         MoveKey(_courseRenameKey, (MenuFlyoutItem)_ruled[Item.Rename], !renamesAGroup);
