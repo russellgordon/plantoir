@@ -161,6 +161,5 @@ Contract wording owed (not changed here): `activityTrail.mustRecord`, "opened Pl
 - A PC where a web view cannot be made (WebView2 missing or broken): the Help window opens and closes again, with a line in the diagnostic log only. The preview cannot show a page there either.
 - A developer's build with no runtime fetched has no `Help` folder: the window opens empty. `publish.ps1` refuses such a bundle.
 - Plantoir run from a network folder (`\\server\...`): the guard gives such a folder no address, so Help does not open.
-
 - A developer's build after only a file under `support/` changed keeps the old count of ready-made courses on a page; a publish always rebuilds.
 - Help open in a running copy while a developer builds again: the folder's swap can fail, as the exe's own copy does.
