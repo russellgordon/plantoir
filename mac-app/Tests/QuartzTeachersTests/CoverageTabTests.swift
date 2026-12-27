@@ -614,6 +614,41 @@ final class CoverageTabTests: XCTestCase {
         XCTAssertEqual(said, CoverageChange.none, "a map just made, and no page changed")
     }
 
+    /// #811, the review's M1: a build that finds a new folder adds it to the
+    /// course's settings after its map has started, and leaves a copy of the
+    /// settings beside them. Neither is a page.
+    func testTheCoursesSettingsWrittenAfterTheMapAreNoChange() async throws {
+        let made: (folder: URL, course: Course) = try courseWithAPageAtItsTop()
+        let settings: URL = made.course.directoryURL.appendingPathComponent("course_config.json")
+        let copy: URL = made.course.directoryURL.appendingPathComponent("course_config.backup.json")
+        try? FileManager.default.removeItem(at: copy)
+        let deeper: URL = made.course.directoryURL.appendingPathComponent("A unit", isDirectory: true)
+        try FileManager.default.createDirectory(at: deeper, withIntermediateDirectories: true)
+        let sameNameDeeper: URL = deeper.appendingPathComponent("course_config.json")
+        try Data("{}".utf8).write(to: sameNameDeeper)
+        let names: [String] = try namesAtTheTop(of: made.course)
+        XCTAssertTrue(names.contains("course_config.json"), "the build lists the settings")
+        let startedNs: Int64 = try buildStartsNow(course: made.course)
+        try Data(contentsOf: settings).write(to: settings, options: .atomic)
+        let whenSaved: CoverageChange = try await changeSaid(
+            ofMap: "b1", startedNs: startedNs, topNames: names, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(whenSaved, CoverageChange.none, "the settings were written again")
+
+        try Data(contentsOf: settings).write(to: copy)
+        let whenCopied: CoverageChange = try await changeSaid(
+            ofMap: "b2", startedNs: startedNs, topNames: names, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(whenCopied, CoverageChange.none, "the build's copy of the settings is new")
+
+        // Written in place, so its folder's time does not move.
+        try Data("{ }".utf8).write(to: sameNameDeeper)
+        let whenDeeper: CoverageChange = try await changeSaid(
+            ofMap: "b3", startedNs: startedNs, topNames: names, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(whenDeeper, .pages, "only the settings at the top are passed over")
+    }
+
     /// The names are read as written; anything but a list of text is a
     /// record without them.
     func testTheNamesAtTheTopAreReadAsWritten() throws {

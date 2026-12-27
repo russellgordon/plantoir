@@ -2382,6 +2382,10 @@ the record's `topNames`, the names at the top of the course as the build
 started, and they are compared with the names there now: a page gone from the
 top, or renamed there, is still told. A record without them (made before they
 were kept) asks the folder's own time as before, and so does every deploy.
+With the names, `course_config.json` and `course_config.backup.json` at the top
+of the course are passed over too, in the names and in the walk: a build that
+finds a new folder adds it to the settings after its map has started, and
+neither file is a page.
 Names compare as Swift strings, so an accent spelled two ways in Unicode is one
 name, as it is to the Mac's disk.
 
