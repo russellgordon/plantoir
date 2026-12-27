@@ -1210,11 +1210,14 @@ notification).
   moment dropped the press without a word. The keyboard is moved to the chosen tab, or
   to Preview when there are no tabs, before they grey, and comes back to the button
   pressed (`KeyboardWhileGreyed`, "A greyed control never keeps the keyboard", below).
-- **A greyed control never keeps the keyboard** (#1208, #1215). `KeyboardWhileGreyed`
-  moves it to a control nearby BEFORE the greying, since afterwards Windows has
-  already sent it to whatever is next (in Course Settings the language box, where an
-  arrow key changes the course), and gives it back only to a control that greyed by
-  its own press, and only while the teacher has not moved it. `AllowFocusWhenDisabled`
+- **A greyed control never keeps the keyboard** (#1208, #1215). By itself Windows moves
+  it to the next control as a control greys, and most of the app leaves it to that.
+  Three places use `KeyboardWhileGreyed`, which moves it to a chosen control nearby
+  BEFORE the greying and gives it back once the control's own press has ended, unless
+  the teacher has moved it: the band's two buttons while a press of either is being
+  answered, the unit word's Rename… (the next control there is the language box, where
+  an arrow key changes the course), and the two Curriculum connections buttons. Make the
+  Map has a rule of its own (`CoverageTabDisplay.KeyboardAfter`). `AllowFocusWhenDisabled`
   is set nowhere in the app (`KeyboardWhileGreyedTests`): it leaves the keyboard on a
   control with no focus ring that answers no key.
 - **Another program's deploy is followed live** (#1152, `LeaseWatcher`). Whoever

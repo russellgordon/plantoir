@@ -569,25 +569,7 @@ public class ProblemsTabUiTests
         using var app = new DrivenApp(courses =>
         {
             LinksChecklistUiTests.WriteCourseWithAnOffer(courses);
-        }, beforeLaunch: workspace =>
-        {
-            string id = $"linksIntoHiddenPages|{LinksChecklistUiTests.ClassPlace}|{LinksChecklistUiTests.WorksheetPlace}";
-            var row = new JsonObject
-            {
-                ["id"] = id, ["kind"] = "linksIntoHiddenPages", ["page"] = LinksChecklistUiTests.ClassPlace, ["reason"] = "",
-                ["item"] = "a link", ["sentence"] = "A page links to a hidden page.", ["detail"] = "", ["fixable"] = false,
-                ["prompt"] = "p", ["from"] = "build", ["firstSeen"] = "2026-09-30T12:00:00Z", ["lastSeen"] = "2026-09-30T12:00:00Z",
-            };
-            var record = new JsonObject
-            {
-                ["version"] = 1, ["course"] = Course, ["section"] = 1, ["buildId"] = "20260930T120000Z-test",
-                ["builtAt"] = "2026-09-30T12:00:00Z", ["occasion"] = "preview", ["pagesShown"] = new JsonArray(),
-                ["siteSaidComplete"] = true, ["alertKey"] = "20260930T120000Z-test",
-                ["changed"] = new JsonObject { ["new"] = new JsonArray(id), ["gone"] = new JsonArray() },
-                ["rows"] = new JsonArray(row),
-            };
-            Seed(workspace, Course, 1, record.ToJsonString());
-        });
+        }, beforeLaunch: SeedOneNewProblem);
         app.SelectSection(Course, 1);
         Assert.Equal(Word("bandOne", ("course", Course), ("section", "1")), app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(30))?.Name);
         string two = Plantoir.Core.Assist.LinksChecklistWording.BandLine(2)!;
@@ -619,6 +601,28 @@ public class ProblemsTabUiTests
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
         Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(20)).Result, "Undo Dismiss brings the line back on this page");
         Assert.False(File.Exists(answered));
+    }
+
+    /// <summary>What a build leaves that found one new problem, in the course <see cref="LinksChecklistUiTests.WriteCourseWithAnOffer"/> writes: with it the section has tabs.</summary>
+    private static void SeedOneNewProblem(string workspace)
+    {
+        const string Course = LinksChecklistUiTests.Code;
+        string id = $"linksIntoHiddenPages|{LinksChecklistUiTests.ClassPlace}|{LinksChecklistUiTests.WorksheetPlace}";
+        var row = new JsonObject
+        {
+            ["id"] = id, ["kind"] = "linksIntoHiddenPages", ["page"] = LinksChecklistUiTests.ClassPlace, ["reason"] = "",
+            ["item"] = "a link", ["sentence"] = "A page links to a hidden page.", ["detail"] = "", ["fixable"] = false,
+            ["prompt"] = "p", ["from"] = "build", ["firstSeen"] = "2026-09-30T12:00:00Z", ["lastSeen"] = "2026-09-30T12:00:00Z",
+        };
+        var record = new JsonObject
+        {
+            ["version"] = 1, ["course"] = Course, ["section"] = 1, ["buildId"] = "20260930T120000Z-test",
+            ["builtAt"] = "2026-09-30T12:00:00Z", ["occasion"] = "preview", ["pagesShown"] = new JsonArray(),
+            ["siteSaidComplete"] = true, ["alertKey"] = "20260930T120000Z-test",
+            ["changed"] = new JsonObject { ["new"] = new JsonArray(id), ["gone"] = new JsonArray() },
+            ["rows"] = new JsonArray(row),
+        };
+        Seed(workspace, Course, 1, record.ToJsonString());
     }
 
     private static bool IsLitSoon(DrivenApp app, string id, bool isLit = true) =>
@@ -667,6 +671,43 @@ public class ProblemsTabUiTests
             File.WriteAllText(release, "");
             Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(10)).Result, "Dismiss did not take the line away");
             Assert.True(HasTheKeyboard("previewButton"), "the keyboard is not on Preview once the line has gone");
+        }
+        finally { File.Delete(release); }
+    }
+
+    /// <summary>
+    /// The same in a section with tabs: while Review… is grey the keyboard is on
+    /// the tab chosen, which stays the one chosen, and it comes back to Review…
+    /// once the list has closed.
+    /// </summary>
+    [UiFact]
+    public void WithTabsTheKeyboardWaitsOnTheChosenTab()
+    {
+        string release = Path.Combine(Path.GetTempPath(), $"plantoir-disk-answers-{Guid.NewGuid():N}");
+        try
+        {
+            using var app = new DrivenApp(LinksChecklistUiTests.WriteCourseWithAnOffer, beforeLaunch: SeedOneNewProblem,
+                                          extraArguments: ["--folder-check-holds-for-tests", release]);
+            bool HasTheKeyboard(string id) => Retry.WhileFalse(() => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault,
+                                                               TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
+            app.SelectSection(LinksChecklistUiTests.Code, 1);
+            Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine") && Showing(app, "sectionTabProblems"), TimeSpan.FromSeconds(30)).Result,
+                        "the line and the tabs never showed");
+            Assert.True(IsSelected(app, "sectionTabWebsite"), "Website is not the tab chosen");
+            Assert.True(IsLitSoon(app, "hiddenPagesReview"), "Review… is grey before it is pressed");
+            CopyAPageEscapeUiTests.Front(app);
+            app.Find("hiddenPagesReview", "Review…").Focus();
+            Assert.True(HasTheKeyboard("hiddenPagesReview"), "Review… never had the keyboard");
+
+            app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
+            Assert.True(IsLitSoon(app, "hiddenPagesReview", isLit: false), "Review… is lit while its press is being answered");
+            Assert.True(HasTheKeyboard("sectionTabWebsite"), "the keyboard did not go to the tab chosen");
+            Assert.True(IsSelected(app, "sectionTabWebsite"), "another tab was chosen");
+
+            File.WriteAllText(release, "");
+            app.Find("linksChecklistNotNow", "Not Now").AsButton().Invoke();
+            Assert.True(IsLitSoon(app, "hiddenPagesReview"), "Review… never came back");
+            Assert.True(HasTheKeyboard("hiddenPagesReview"), "the keyboard did not come back to Review…");
         }
         finally { File.Delete(release); }
     }
