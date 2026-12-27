@@ -124,6 +124,33 @@ public sealed class PagesThatAreNotUtf8Tests : IDisposable
         Assert.True(File.Exists(ClassPath("Unit 1, Day 3")), "the class after the new one was not renamed");
     }
 
+    /// <summary>#1197: the assistant's Duplicate of a page that cannot be read is refused, and nothing is made or moved.</summary>
+    [Fact]
+    public void TheAssistantDoesNotDuplicateAPageItCannotRead()
+    {
+        byte[] before = InAnOldEncoding(ClassPath("Unit 1, Day 1"));
+
+        var refused = Assert.Throws<AssistRefusal>(() => Open().PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1"));
+
+        Assert.Equal(ClassChangeWording.CouldNotBeRead("Unit 1, Day 1"), refused.Message);
+        Assert.Equal(before, File.ReadAllBytes(ClassPath("Unit 1, Day 1")));
+        Assert.False(File.Exists(ClassPath("Unit 1, Day 3")), "the classes after the page were moved");
+    }
+
+    /// <summary>#1197: Add Class… as a copy of a page that cannot be read is refused with the mac's sentence, and no page is made.</summary>
+    [Fact]
+    public void TheMenuDoesNotDuplicateAPageItCannotRead()
+    {
+        byte[] before = InAnOldEncoding(ClassPath("Unit 1, Day 1"));
+
+        var refused = Assert.Throws<AssistRefusal>(
+            () => Open().PlanMenuDuplicate("ICS3U", 1, "section1/All Classes/Unit 1, Day 1.md"));
+
+        Assert.Equal(AssistWording.NoPageCalledFromTheMenu("Unit 1, Day 1", "ICS3U", "1"), refused.Message);
+        Assert.Equal(before, File.ReadAllBytes(ClassPath("Unit 1, Day 1")));
+        Assert.False(File.Exists(ClassPath("Unit 2, Day 2")), "a copy was made");
+    }
+
     /// <summary>UTF-8 with a byte-order mark is UTF-8: the page is changed as any other is.</summary>
     [Fact]
     public void APageWithAByteOrderMarkIsStillChanged()

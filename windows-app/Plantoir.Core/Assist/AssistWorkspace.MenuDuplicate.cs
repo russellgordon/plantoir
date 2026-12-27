@@ -76,12 +76,12 @@ public sealed partial class AssistWorkspace
         if (source is null)
             throw new AssistRefusal(AssistWording.NoPageCalledFromTheMenu(shownName, course.Code, sectionText));
         string sourceTitle = Path.GetFileNameWithoutExtension(source);
-        string sourceText;
-        try { sourceText = File.ReadAllText(source); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
+        // A page that is not UTF-8 cannot be read either: a copy would lose its letters (#1197).
+        string? sourceText;
+        try { sourceText = PageToRewrite.TextAt(source); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { sourceText = null; }
+        if (sourceText is null)
             throw new AssistRefusal(AssistWording.NoPageCalledFromTheMenu(sourceTitle, course.Code, sectionText));
-        }
 
         // The next class, exactly as Add Next Class plans it. Missing dates
         // between the dialog's own check and the press get the menu's

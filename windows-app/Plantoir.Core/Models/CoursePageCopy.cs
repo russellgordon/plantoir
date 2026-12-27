@@ -267,9 +267,11 @@ public static class CoursePageCopy
                 continue;
             }
             string sourcePath = Path.Combine(source.DirectoryPath, relative.Replace('/', Path.DirectorySeparatorChar));
-            string text;
-            try { text = File.ReadAllText(sourcePath); }
-            catch
+            // A page that is not UTF-8 cannot be read either: a copy would lose its letters (#1197).
+            string? text;
+            try { text = PageToRewrite.TextAt(sourcePath); }
+            catch { text = null; }
+            if (text is null)
             {
                 skipped.Add(new Skip(name, "thePageCouldNotBeRead"));
                 if (isChosen) break;
@@ -707,7 +709,11 @@ public static class CoursePageCopy
             byte[] sourceBytes;
             try { sourceBytes = File.ReadAllBytes(page.SourcePath); }
             catch { outcome.Skipped.Add(new Skip(page.Name, "thePageCouldNotBeRead")); continue; }
-            string source = HeldFiles.TextOf(sourceBytes);
+            if (PageToRewrite.TextOf(sourceBytes) is not { } source)
+            {
+                outcome.Skipped.Add(new Skip(page.Name, "thePageCouldNotBeRead"));
+                continue;
+            }
             source = PagesThatComeIn.CopiedPage(source, page.DestinationRelative, settings);
 
             var renamed = page.Media.Where(m => !string.Equals(m.NameAsWritten, m.DestinationName, StringComparison.Ordinal)

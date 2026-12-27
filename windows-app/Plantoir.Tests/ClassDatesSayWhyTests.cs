@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ModelContextProtocol;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Mcp;
@@ -80,12 +81,63 @@ public sealed class ClassDatesSayWhyTests : IDisposable
         Assert.Equal("", ClassDatesDialogWords.ReasonFor(asked, workspace.Course("ICS3U"), 1));
     }
 
+    /// <summary>#1198: Duplicate with no dates on file, planned or asked for outright, offers the dates and says what they are for.</summary>
+    [Theory]
+    [InlineData("class")]
+    [InlineData("meeting")]
+    public void DuplicateWithNoDatesOffersThem(string noun)
+    {
+        AssistWorkspace workspace = Open(noun);
+        Course course = workspace.Course("ICS3U");
+        var tools = new PlantoirTools(workspace);
+
+        string planned = tools.PlanAddNextClass("ICS3U", 1, duplicate: "Unit 1, Day 1").Summary();
+        string asked = tools.AddNextClass("ICS3U", 1, duplicate: "Unit 1, Day 1").Summary();
+
+        Assert.True(ClassDatesDialogWords.OffersTheDates(planned, _folder, course, 1), planned);
+        Assert.True(ClassDatesDialogWords.OffersTheDates(asked, _folder, course, 1), asked);
+        Assert.Equal(Sentence("datesToDuplicate", noun), ClassDatesDialogWords.ReasonFor(planned, course, 1));
+        Assert.Equal(Sentence("datesToDuplicate", noun), ClassDatesDialogWords.ReasonFor(asked, course, 1));
+    }
+
+    /// <summary>
+    /// #1198: no class on the day asked for. With no dates on file the answer
+    /// offers them and says what they are for; with dates on file it has
+    /// another cause, and offers nothing (the mac's
+    /// <c>testItDoesNotAskForTheScheduleWhenOneIsAlreadyOnFile</c>).
+    /// </summary>
+    [Theory]
+    [InlineData("class")]
+    [InlineData("meeting")]
+    public async Task NoClassOnADayOffersTheDatesOnlyWhenNoneAreOnFile(string noun)
+    {
+        AssistWorkspace workspace = Open(noun);
+        Course course = workspace.Course("ICS3U");
+        var tools = new PlantoirTools(workspace);
+
+        string planned = tools.PlanPublishClassOn("ICS3U", 1, "2026-09-12").Summary();
+        string asked = (await tools.PublishClassOn("ICS3U", 1, "2026-09-12", new Progress<ProgressNotificationValue>(), default, preview: false)).Summary();
+
+        foreach (string said in new[] { planned, asked })
+        {
+            Assert.True(ClassDatesDialogWords.OffersTheDates(said, _folder, course, 1), said);
+            Assert.Equal(Sentence("datesToFindADaysPage", noun), ClassDatesDialogWords.ReasonFor(said, course, 1));
+        }
+
+        TimetableMemory.Write(_folder, "ICS3U", 1, new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10) }, "block H", new DateOnly(2026, 8, 14));
+        string withDatesOnFile = tools.PlanPublishClassOn("ICS3U", 1, "2026-09-12").Summary();
+
+        Assert.Equal(planned, withDatesOnFile);
+        Assert.False(ClassDatesDialogWords.OffersTheDates(withDatesOnFile, _folder, course, 1), withDatesOnFile);
+    }
+
     /// <summary>The window hands the reason from the line it shows to the dialog it opens (read as text: no unit test can open it).</summary>
     [Fact]
     public void TheAssistantsWindowGivesTheDialogItsReason()
     {
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "AssistWindow.xaml.cs"));
 
+        Assert.Contains("if (ClassDatesDialogWords.OffersTheDates(line.Text, _folder, _course, _section))", window, StringComparison.Ordinal);
         Assert.Contains("ShowDatesOffer(ClassDatesDialogWords.ReasonFor(line.Text, _course, _section));", window, StringComparison.Ordinal);
         Assert.Contains("private void ShowDatesOffer(string reason)", window, StringComparison.Ordinal);
         Assert.Contains("new SectionScheduleDialog(_folder, _course, _section, hwnd, reason)", window, StringComparison.Ordinal);
