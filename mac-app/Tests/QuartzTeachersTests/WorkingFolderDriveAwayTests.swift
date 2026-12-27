@@ -632,6 +632,7 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             XCTAssertTrue(runUntil { hasOpened(name, in: controller) }, "\(name) never opened")
         }
         controller.goBack()
+        XCTAssertTrue(runUntil { hasOpened("second.html", in: controller) }, "Back did not open second.html")
         XCTAssertTrue(runUntil { controller.canGoBack && controller.canGoForward }, "there is nowhere to go back or forward to")
         for control in controls {
             XCTAssertTrue(runUntil { isLive(control, in: host) == true }, "\(control) is not live with the drive there")
