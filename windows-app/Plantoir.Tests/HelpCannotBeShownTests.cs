@@ -184,6 +184,9 @@ public sealed class HelpCannotBeShownTests : IDisposable
         Assert.Matches(@"if \(load\.IsSuccess\)\s*\{[^}]*\bItIsShown\(\);", ended);
         Assert.Contains("load.NavigationId != _navigation) return;", ended);
         Assert.Contains("core.NavigationCompleted += Ended;", Window);
+        // WebView2 calls the app's own Navigate user initiated, so that flag cannot tell the app's load from a click.
+        Assert.DoesNotContain("IsUserInitiated", Window);
+        Assert.Contains("_navigation = isThePageAskedFor ? load.NavigationId : null;", Body("private void ALoadBegins("));
         Assert.Contains("PlantoirHelp.CouldNotShowTrailLineFor(id)", Body("private void SayThatItCannotBeShown()"));
     }
 

@@ -264,15 +264,20 @@ public sealed class HelpWindow : Window
     }
 
     /// <summary>
-    /// The load that answers <see cref="AskForThePage"/> is the newest the app
-    /// began. One the guard has stopped, as a link to the web, is nothing; one
-    /// the teacher clicked means they have gone on, and nothing is waited for.
+    /// The load that answers <see cref="AskForThePage"/> is the newest one of
+    /// the page asked for. One the guard has stopped, as a link to the web, is
+    /// nothing, and a link to another page is not the answer.
     /// </summary>
+    /// <remarks>
+    /// Told by its page and not by who began it: to WebView2 the app's own
+    /// Navigate counts as the teacher's (Microsoft: "Navigations initiated via
+    /// WebView2 APIs are considered as user initiated").
+    /// </remarks>
     private void ALoadBegins(WebView2 web, CoreWebView2NavigationStartingEventArgs load)
     {
         if (!ReferenceEquals(web, _web) || load.Cancel || !_isAskingTheView) return;
-        if (load.IsUserInitiated) _isAskingTheView = false;
-        _navigation = load.IsUserInitiated ? null : load.NavigationId;
+        bool isThePageAskedFor = _book.Guard.PathOf(load.Uri) is { } page && page == _book.Guard.PathOf(_wanted);
+        _navigation = isThePageAskedFor ? load.NavigationId : null;
     }
 
     /// <summary>

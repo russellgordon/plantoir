@@ -17280,8 +17280,10 @@ anchor). One window for the app, brought forward when asked again.
   `file:` address is handed on without a `?`, so after a search it is the
   contents page. A search, or asking again, tries once more. "Cannot be shown"
   is a view that could not be made, and also a page that did not load: the
-  outcome is the view's `NavigationCompleted` for the load the app began (by
-  its id; a load dropped for a newer one is no outcome). The trail's line and
+  outcome is the view's `NavigationCompleted` for the load of the page asked for
+  (by its id; a load dropped for a newer one is no outcome). That load is told
+  by its page, never by `IsUserInitiated`, which WebView2 sets for the app's own
+  `Navigate` too. The trail's line and
   the new teacher's tip are written there, never where Help is asked for:
   `Navigate` only begins a load, and does not throw for a page that is missing.
 

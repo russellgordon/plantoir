@@ -237,7 +237,7 @@ For a VM (`vm-tools/guest/d27-886-cannot-show-and-settings-win-proof.json`), loo
 4. Each pane of Settings: the "?" at the lower right, clear of the scroll bar, not over the pane's last row at the window's smallest size; light, dark, contrast. General has none.
 5. Tab in Settings: the list, the pane, Help last. Enter and Space open the page; F1 from the list and from a field. With the token dialog up, F1 opens the dialog's page once.
 
-The review of D9e (one medium, four lows): the outcome is the view's `NavigationCompleted`, so a page that is missing or did not load ends in the words too; the view is made inside the `try`; the line is about the page the app asked for, whatever is searched for meanwhile. Microsoft, `CoreWebView2.Navigate`: "this operation starts a navigation and the corresponding NavigationStarting event is raised sometime after Navigate runs."
+The review of D9e (one medium, four lows): the outcome is the view's `NavigationCompleted`, so a page that is missing or did not load ends in the words too; the view is made inside the `try`; the line is about the page the app asked for, whatever is searched for meanwhile. Microsoft, `CoreWebView2.Navigate`: "this operation starts a navigation and the corresponding NavigationStarting event is raised sometime after Navigate runs." Its confirmation (one high): the app's own load is told by its page. Microsoft, `IsUserInitiated`: "Navigations initiated via WebView2 APIs are considered as user initiated."
 
 **D9d, Windows' pictures**, last: the files `help/pictures/windows/<scene>-light.webp` and `-dark.webp`, and `"windows": true` on the scene.
 
@@ -245,7 +245,7 @@ The review of D9e (one medium, four lows): the outcome is the view's `Navigation
 
 - A developer's build with no runtime fetched has no `Help` folder: the window says Help cannot be shown, and Open in Browser says the page could not be opened. `publish.ps1` refuses such a bundle.
 - Plantoir run from a network folder (`\\server\...`): the guard gives such a folder no address, so the window says Help cannot be shown, and Open in Browser opens it.
-- A link clicked while the page asked for is still loading: the teacher has gone on, so the trail has no line for that page.
+- A link clicked while the page asked for is still loading: the teacher has gone on, so the trail has no line for that page unless they go back to it.
 - Open in Browser after a search that could not be shown opens the contents page, not the results: a `file:` address is handed on without its `?`, as a plan's is.
 - A developer's build after only a file under `support/` changed keeps the old count of ready-made courses on a page; a publish always rebuilds.
 - Help open in a running copy while a developer builds again: the folder's swap can fail, as the exe's own copy does.
