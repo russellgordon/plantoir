@@ -736,7 +736,7 @@ final class CoverageTabTests: XCTestCase {
         let rule: [String: Any] = try CoverageTabTests.settingsRule()
         let common: [String: Any] = try XCTUnwrap(rule["commonSettings"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 29)
+        XCTAssertGreaterThanOrEqual(cases.count, 33)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let recordObject: [String: Any] = [
@@ -769,6 +769,8 @@ final class CoverageTabTests: XCTestCase {
                 .write(to: rootURL.appendingPathComponent("course_config.json"))
             XCTAssertFalse(madeWith.hasChanged(inCourseFolder: rootURL), key)
         }
+        try Data("not settings".utf8).write(to: rootURL.appendingPathComponent("course_config.json"))
+        XCTAssertFalse(madeWith.hasChanged(inCourseFolder: rootURL), "settings that cannot be read say nothing")
     }
 
     /// The tab, from the file on disk: a colour brings no line, a folder

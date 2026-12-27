@@ -152,5 +152,27 @@
    "CoverageRefreshInThePageTests"
   ],
   "mustFail": "testASettingSavedWhileThePageIsUpIsSaid"
+ },
+ {
+  "row": 15,
+  "what": "curriculum folders chosen then and none now is not told",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "            return settings.curriculum != nil\n",
+  "replace": "            return false\n",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 16,
+  "what": "a class folder written down then and none now is not told",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "            return settings.classPages != nil\n",
+  "replace": "            return false\n",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
  }
 ]
