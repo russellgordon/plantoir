@@ -170,13 +170,11 @@ public sealed class DeployTokenRows
             Orientation = Orientation.Horizontal, Spacing = 8,
             Children = { ring, new TextBlock { Text = DeployTokenWording.Filled(DeployTokenWording.CheckingNewToken, ("service", service)), TextWrapping = TextWrapping.Wrap } },
         };
-        var help = new HyperlinkButton { Content = "Help", NavigateUri = new Uri(DeployTokenWording.HelpPage), Padding = new Thickness(0) };
-        AutomationProperties.SetAutomationId(help, _id + "TokenHelp");
         var content = CredentialRequestPanel.Build(request);
         // Greyed with the box while a token is checked, or the focus would move
         // to a link and Enter would open the browser.
-        var links = content.Children.OfType<HyperlinkButton>().Append(help).ToList();
-        foreach (UIElement part in new UIElement[] { entry, problem, busy, help }) content.Children.Add(part);
+        var links = content.Children.OfType<HyperlinkButton>().ToList();
+        foreach (UIElement part in new UIElement[] { entry, problem, busy }) content.Children.Add(part);
 
         var dialog = new ContentDialog
         {
@@ -187,6 +185,7 @@ public sealed class DeployTokenRows
             CloseButtonText = DeployTokenWording.CancelButton,
         };
         AutomationProperties.SetAutomationId(dialog, _id + "TokenWindow");
+        DialogHelp.Give(dialog, DialogHelpPages.DeployTokens);
 
         void Show()
         {

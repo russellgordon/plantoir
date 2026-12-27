@@ -67,7 +67,7 @@ internal static class ChangeLeftPartWayDialog
         {
             if (args.Key == Windows.System.VirtualKey.Enter && pressTheDefault()) args.Handled = true;
         };
-        table.List.Loaded += (_, _) => table.List.Focus(FocusState.Programmatic);
+        table.List.Loaded += (_, _) => DialogButtons.FocusTheTable(dialog, table.List);
 
         void Fit(object? sender, object args)
         {
@@ -93,14 +93,17 @@ internal static class ChangeLeftPartWayDialog
     private static Style WithItsWordsWhole()
     {
         var style = new Style(typeof(Button)) { BasedOn = (Style)Application.Current.Resources["DefaultButtonStyle"] };
-        style.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, XamlReader.Load(
+        style.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, WordsWhole()));
+        return style;
+    }
+
+    /// <summary>A button's label on a second line where one is too short for it. Every dialog with a Help button has it too (<see cref="DialogHelp"/>).</summary>
+    internal static DataTemplate WordsWhole() => (DataTemplate)XamlReader.Load(
             """
             <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
                 <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" />
             </DataTemplate>
-            """)));
-        return style;
-    }
+            """);
 
     internal static void CanBeSettled(ContentDialog dialog, bool canBe)
     {

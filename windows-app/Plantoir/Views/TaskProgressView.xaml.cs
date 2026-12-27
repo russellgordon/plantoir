@@ -731,6 +731,7 @@ public sealed partial class TaskProgressView : UserControl
                         DefaultButton = ContentDialogButton.Primary,
                         XamlRoot = XamlRoot,
                     };
+                    DialogHelp.Give(dialog, DialogHelpPages.ForCredential(req.Name));
                     inputControl.Loaded += (_, _) => inputControl.Focus(FocusState.Programmatic);
                     richDialogShown = true;
                     _openQuestion = dialog;

@@ -223,17 +223,6 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
         }
     }
 
-    /// <summary>The Help link beside a deploy token opens the PC's page about tokens (#1189), one the web copy of Help holds.</summary>
-    [Fact]
-    public void TheTokensHelpLinkOpensThePCsPage()
-    {
-        string root = ContractLoader.RepositoryRoot;
-        Assert.Contains("\"id\": \"deploy-tokens\"", File.ReadAllText(Path.Combine(root, "help", "outline.json")));
-        Assert.Equal("https://plantoir.app/help/windows/deploy-tokens.html", DeployTokenWording.HelpPage);
-        string website = File.ReadAllText(Path.Combine(root, "website", "build.py"));
-        Assert.Contains("\"windows/publish-and-deploy\", \"windows/deploy-tokens\"", website);
-    }
-
     /// <summary>Help ▸ Publishing and Deploying opens Help's own page (HIG D14), in Help's window (#886).</summary>
     [Fact]
     public void PublishingAndDeployingOpensHelpsPage()

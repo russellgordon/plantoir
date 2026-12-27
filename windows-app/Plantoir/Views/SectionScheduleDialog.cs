@@ -154,6 +154,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         PrimaryButtonText = "Remember These Dates";
         SecondaryButtonText = "Read the Dates";
         CloseButtonText = "Cancel";
+        DialogHelp.Give(this, DialogHelpPages.ClassDates);
 
         PrimaryButtonClick += OnPrimaryButtonClick;
         SecondaryButtonClick += OnSecondaryButtonClick;

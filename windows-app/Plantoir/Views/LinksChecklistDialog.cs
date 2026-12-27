@@ -156,6 +156,7 @@ public sealed class LinksChecklistDialog
             CloseButtonText = LinksChecklistWording.NotNow,
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(_dialog, DialogHelpPages.LinksChecklist);
         // Named when the dialog opens, and again once its template has been
         // laid out: a dialog opened beside other layout work was seen with its
         // buttons not yet in the tree at Opened (#734 third review).
@@ -222,7 +223,7 @@ public sealed class LinksChecklistDialog
         _dialog.CloseButtonText = SaveThatStopped.CancelButton;
         DialogButtons.EnablePrimary(_dialog, true);
         // Enter goes to the focused button before the default, and the focus was in the list.
-        if (DialogButtons.TemplatePart(_dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+        DialogButtons.FocusTheAnswer(_dialog, goesAhead: true);
     }
 
     /// <summary>
@@ -241,7 +242,7 @@ public sealed class LinksChecklistDialog
         _dialog.CloseButtonText = BackupStopped.CancelButton;
         DialogButtons.EnablePrimary(_dialog, true);
         // Enter goes to the focused button before the default, and the focus was in the list.
-        if (DialogButtons.TemplatePart(_dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
+        DialogButtons.FocusTheAnswer(_dialog, goesAhead: true);
     }
 
     /// <summary>
@@ -256,7 +257,7 @@ public sealed class LinksChecklistDialog
         _dialog.Content = FolderAwayDialog.Body(away);
         FolderAwayDialog.SetTheButtons(_dialog, away);
         // Enter goes to the focused button before the default, and the focus was in the list.
-        if (DialogButtons.TemplatePart(_dialog, away.OffersTryAgain ? "PrimaryButton" : "CloseButton") is Control first) first.Focus(FocusState.Programmatic);
+        DialogButtons.FocusTheAnswer(_dialog, goesAhead: away.OffersTryAgain);
     }
 
     /// <summary>
@@ -293,7 +294,7 @@ public sealed class LinksChecklistDialog
         _leftIsFollowed?.Dispose();
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
         // Enter goes to the focused button before the default; a table has the focus itself.
-        if (table is null && DialogButtons.TemplatePart(_dialog, "PrimaryButton") is Control finish) finish.Focus(FocusState.Programmatic);
+        if (table is null) DialogButtons.FocusTheAnswer(_dialog, goesAhead: true);
     }
 
     /// <summary>
@@ -382,7 +383,7 @@ public sealed class LinksChecklistDialog
             });
         _dialog.Content = body;
         AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, kept);
-        if (table is null && DialogButtons.TemplatePart(_dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
+        if (table is null) DialogButtons.FocusTheAnswer(_dialog, goesAhead: false);
     }
 
     /// <summary>The window closed with the sheet up: Not Now. While a press or a button is at work, what it ends with decides.</summary>

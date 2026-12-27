@@ -117,6 +117,7 @@ public sealed class CopyAPageDialog
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(_dialog, DialogHelpPages.CopyAPage);
         // The template's buttons are named once, but NOT once only: Opened can
         // fire before the template's buttons exist, and a button can be
         // re-realised later, so the ids were lost now and then (runs 17 and 18
@@ -466,6 +467,7 @@ public sealed class CopyAPageDialog
             if (_checklistScroll is not null) _checklistScroll.IsEnabled = true;
             // Back at the questions, Copy is as they say now: a deploy may have begun meanwhile.
             RefreshAsk();
+            DialogButtons.FocusTheAnswer(_dialog);   // last: both buttons were grey while it copied
         }
     }
 
@@ -542,6 +544,7 @@ public sealed class CopyAPageDialog
         _dialog.PrimaryButtonText = Say("copyAnother");
         DialogButtons.EnablePrimary(_dialog, true);
         _dialog.CloseButtonText = "Done";
+        DialogButtons.FocusTheAnswer(_dialog);
     }
 
     // ---- Plumbing --------------------------------------------------------------

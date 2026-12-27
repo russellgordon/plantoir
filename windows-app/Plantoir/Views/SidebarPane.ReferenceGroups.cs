@@ -145,6 +145,7 @@ public sealed partial class SidebarPane
             CloseButtonText = Said("cancelButton"),
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.ReferenceGroups);
         void Say(string? sentence)
         {
             problem.Text = sentence ?? "";

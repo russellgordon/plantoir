@@ -1448,7 +1448,9 @@
      "revisitAfter": [
       "#957"
      ],
-     "opensFrom": [],
+     "opensFrom": [
+      "sheet: SectionVerbSheet (.rollOver)"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
@@ -1956,7 +1958,9 @@
      "batch": "W5",
      "waitsOn": [],
      "revisitAfter": [],
-     "opensFrom": [],
+     "opensFrom": [
+      "dialog: the Windows app's Rename dialog (the Mac renames in the sidebar's row)"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
@@ -4264,7 +4268,9 @@
      "revisitAfter": [
       "#785"
      ],
-     "opensFrom": [],
+     "opensFrom": [
+      "sheet: AllBackupsView"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [

@@ -3279,6 +3279,7 @@ public sealed partial class SectionDetailView : UserControl
             CloseButtonText = AssistWording.MenuCancelButton,
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.LaterClasses);
         // The width follows the window (#634, the mac's #621): 548 — its width
         // before — at the window's 900-epx minimum, up to 300 more; the content
         // carries it, since the template reads ContentDialogMaxWidth once.
@@ -3366,7 +3367,7 @@ public sealed partial class SectionDetailView : UserControl
                     waits.LeavesTheHide();
                     waits.Cancel();   // its line before the teacher reads why
                     ShowsThisSection();
-                    await _window.UnlessItCloses(ShowDialogSafelyAsync(new ContentDialog
+                    var said = new ContentDialog
                     {
                         Title = title,
                         Content = new TextBlock
@@ -3375,7 +3376,9 @@ public sealed partial class SectionDetailView : UserControl
                             TextWrapping = TextWrapping.Wrap, MaxWidth = 520, IsTextSelectionEnabled = true,
                         },
                         CloseButtonText = AssistWording.MenuDoneButton,
-                    }), ContentDialogResult.None);
+                    };
+                    DialogHelp.Give(said, DialogHelpPages.LaterClasses);
+                    await _window.UnlessItCloses(ShowDialogSafelyAsync(said), ContentDialogResult.None);
                 }
             }
 

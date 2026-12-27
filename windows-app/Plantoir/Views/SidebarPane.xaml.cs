@@ -882,6 +882,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.Close,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.Backups);
         dialog.Resources["ContentDialogMaxWidth"] = 780.0;
         // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
@@ -1745,6 +1746,7 @@ public sealed partial class SidebarPane : UserControl
         };
         // Named as the dialog is: each row is read out itself, label and value.
         AutomationProperties.SetName(factsScroller, (string)dialog.Title);
+        DialogHelp.Give(dialog, DialogHelpPages.ScheduleDeploy);
         DialogScroller.KeepTheRestOnScreen(dialog, body, factsScroller);
 
         // Checked as they choose, not after they commit — and the SAME check
@@ -3417,6 +3419,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.RenameCourse);
 
         void Validate()
         {

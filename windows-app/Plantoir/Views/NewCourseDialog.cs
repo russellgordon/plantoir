@@ -276,6 +276,7 @@ public sealed class NewCourseDialog : ContentDialog
     {
         _window = window;
         _cameForReference = forReference;
+        DialogHelp.Give(this, forReference ? DialogHelpPages.ImportForReference : DialogHelpPages.NewCourse);
         _referenceBox.IsChecked = forReference;
         ReferenceShelf.Arrangement shelf = window.SidebarPane.ShelfNow().Arrangement;
         _referenceYearBox = SidebarPane.YearPicker(SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now)), shelf.NoYearTitle);
@@ -1959,6 +1960,7 @@ public sealed class NewCourseDialog : ContentDialog
         // The work is over and nothing is left to type: Close is the default now.
         DialogButtons.EnablePrimary(this, true);
         SecondaryButtonText = "";
+        DialogButtons.FocusTheAnswer(this);
     }
 
     private void ClearValidation()

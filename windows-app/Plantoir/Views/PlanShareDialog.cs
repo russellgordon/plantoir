@@ -88,6 +88,7 @@ public sealed class PlanShareDialog
         _dialog.Resources["ContentDialogMinWidth"] = NarrowWidth;
         _dialog.Resources["ContentDialogMaxWidth"] = WidestWidth;
         AutomationProperties.SetAutomationId(_dialog, "planShareDialog");
+        DialogHelp.Give(_dialog, DialogHelpPages.SharePlan);
         AutomationProperties.SetAutomationId(_console, "planShareConsole");
         _dialog.PrimaryButtonClick += (_, args) => { args.Cancel = true; _primary?.Invoke(); };
         _dialog.SecondaryButtonClick += (_, args) => { args.Cancel = true; _back?.Invoke(); };
@@ -287,9 +288,7 @@ public sealed class PlanShareDialog
         {
             DialogButtons.EnableClose(_dialog, enabled: true);
             if (!startsOnAButton) return;
-            _dialog.UpdateLayout();
-            bool goesAhead = action is not null && kind == PrimaryKind.TakesEnterWhenEnabled;
-            (DialogButtons.TemplatePart(_dialog, goesAhead ? "PrimaryButton" : "CloseButton") as Control)?.Focus(FocusState.Programmatic);
+            DialogButtons.FocusTheAnswer(_dialog, goesAhead: action is not null && kind == PrimaryKind.TakesEnterWhenEnabled);
         };
         _settleTheButtons();
     }

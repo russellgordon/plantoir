@@ -154,7 +154,58 @@ Contract: `activityTrail.mustRecord`, "opened Plantoir Help", `carries` and `why
 
 The review of D9b (clean, six lows): L1, L2, L4 and L6 mended, L5's reason corrected in documentation 12. L3 waits for the owner's sentence: when the page cannot be shown the window closes, and the trail and the tip have already said Help opened.
 
-**D9c, Help buttons and F1 in a dialog.** After D9b: a button calls `HelpWindow.ShowPage(id)`. It also replaces the Help link in the deploy token's dialog (`DeployTokenRows.cs`, `DeployTokenWording.HelpPage`), which still opens the web copy. The round "?" in the dialog's bottom-left corner (ruled 2026-11-20), named "Help", F1 for the same page; which dialog opens which page is the outline's `opensFrom` and the Mac's list.
+**D9c, Help buttons and F1 in a dialog: WRITTEN (2026-12-27), not built.** Invariant: every Help button and Help link in the app, and F1, opens the page about the thing on screen, in the one Help window; none opens the website. What it is: documentation 12, "886e: the dialogs' Help buttons".
+
+Every place, and the page it opens:
+
+| Place | Page |
+|---|---|
+| Help > Plantoir Help, and F1 with no dialog up (D9b) | the contents |
+| Help > Publishing and Deploying (D9b) | publish-and-deploy |
+| A tip's button (D9b) | the tip's own page |
+| Settings, Other Assistants: Show Me How; GitHub's page for teachers, in the set-up's confirmation (D9b) | set-up-assistant; github-education |
+| Settings, Deploying: Add or Change a token (its Help link is gone; it opened the website) | deploy-tokens |
+| Settings, Other Assistants: the set-up's confirmation | set-up-assistant |
+| A deploy's questions: Cloudflare token and Account ID; Netlify token; surname, website address, address taken | cloudflare; netlify; site-address |
+| Add Class; Publish Pages and Hide Pages; Publish Class for a Date | add-next-class; publish-pages; publish-class-for-date |
+| Publish Linked Pages; a refused Rebuild Preview | links-checklist; preview |
+| Roll Over to a New Class; All Backups; Rename a course | roll-over; backups; rename-remove |
+| Classes dated later, at Deploy, and what its hide said | later-classes |
+| Schedule a deploy; Class Dates; Re-date Classes; Make Room | schedule-deploy; class-dates; redate; make-room |
+| Get Ready for the Start of the Year | start-of-year |
+| New Course or Club; New Reference Course | new-course; import-for-reference |
+| Add a Section; rename a folder; the folders Plantoir treats specially; rename the word for a unit | add-section; course-folders; special-folders; unit-word |
+| Keep a Copy for Reference; Set School Year; Import Courses for Reference (its three dialogs) | keep-for-reference; school-year; import-for-reference |
+| Copy a Page; New Group and Rename Group; a reference course's name is taken | copy-a-page; reference-groups; replace-reference-course |
+| An update held back; an update that needs an administrator | updates |
+| Quitting while work is under way (both forms) | quitting |
+| Report a Problem: what to include, nothing to report, could not be saved | report |
+| The question about a guidance file (Revise With) | revise-with |
+| Share unit plans, at every step | share-plan |
+
+Not Help, and left as they are: About's website and email links, the saved report's email link, the services' own pages a credential names, live site addresses. "What else does Plantoir use my folders for?" in Course Settings opens the app's own dialog, as the Mac's does; its "?" is in that dialog.
+
+A dialog the outline gives no page has no button, and F1 does nothing in it (as before).
+
+Read live, 2026-12-27:
+- HIG, Buttons, Help buttons: "Help buttons are circular, consistently sized buttons that contain a question mark."; "When possible, open the help topic that’s related to the current context."; "Include no more than one help button per window."; "Avoid displaying text that introduces a help button."; for a dialog with dismissal buttons, "Lower corner, opposite to the dismissal buttons and vertically aligned with them".
+- Microsoft, Keyboard accelerators: "Accelerators typically include the function keys F1 through F12"; its own example puts the key in the tooltip, "Rename (F2)", and here "Help (F1)".
+
+The review of D9c (one medium, four lows): labels wrap in every dialog with Help; Roll Over, All Backups and Rename a course have their pages, by three lines in the outline; Help stays while a dialog works; it is there from the dialog's first layout; the website's comment is corrected.
+
+Its confirmation (one medium): Help is a tab stop always, and each answer puts the focus on its own button, in section commands, Copy a Page and New Course. Microsoft, Keyboard interactions: "All interactive controls should have tab stops (unless they are in a group)".
+
+The second confirmation (one medium): an answer that comes while another window is in front moves the focus only when the dialog's window comes back, or WinUI would bring Plantoir over the Help being read.
+
+Left of D9c: the Settings panes have no Help button, on either platform, though the outline lists five of them. For the owner.
+
+For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:
+1. The button in light, dark and a contrast theme: round, "?" centred, level with the others, not cut off at the left.
+2. Dialogs with one, two and three buttons (the special folders; Add a Section; Class Dates), and at the smallest window with Windows' largest text: the other buttons are 44 narrower between them. **Class Dates ("Remember These Dates") and Import Courses for Reference's first dialog ("Choose a Backup or Archive…")**: each label whole, on two lines if it needs them, and Help level with the others. Look at Share Unit Plans ("Share Without a Password") too.
+3. No jump as a dialog opens: the button should be there in the first picture.
+4. Section commands: Help stays while the dialog works, once and not twice, a click on it and F1 still open Help, and the box does not change size (#655). Tab reaches Help while it works. At the answer, Enter presses Done and does not open Help; the same at the end of Copy a Page (Copy another) and New Course (Close). With the Help window in front when the answer comes, it stays in front.
+5. Keyboard: the first focus of each question is where it was (Cancel in Get Ready and in the quit question); Tab reaches Help last; Enter and Space on it open Help; F1 in the Settings window's token dialog. Narrator says "Help, button".
+6. The Help window comes in front of the dialog's window, and the dialog is still there behind it.
 
 **D9d, Windows' pictures**, last: the files `help/pictures/windows/<scene>-light.webp` and `-dark.webp`, and `"windows": true` on the scene.
 

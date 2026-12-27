@@ -57,6 +57,15 @@ internal sealed class SectionVerbDialog
     /// <summary>The window this dialog is in, while it is up, and whether it has closed under it.</summary>
     private MainWindow? _window;
     private bool _windowHasGone;
+
+#if DEBUG
+    /// <summary>
+    /// A UI test's (#886): when set, every plan and change holds, its wheel turning, until
+    /// this release file exists. Set only by the app's
+    /// <c>--section-command-holds-for-tests</c>, in <c>App.xaml.cs</c>'s Debug block.
+    /// </summary>
+    public static string? HoldsForTestsUntil { get; set; }
+#endif
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
     /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
@@ -115,6 +124,7 @@ internal sealed class SectionVerbDialog
             DefaultButton = ContentDialogButton.Primary,
         };
         AutomationProperties.SetAutomationId(_dialog, "sectionVerbDialog");
+        DialogHelp.Give(_dialog, DialogHelpPages.ForCommand(item));
         // The dialog's box at every stage, for #655's measurements: the box is
         // not in the UI Automation tree (its element is the whole overlay), so
         // the size it was laid out at is written to the diagnostic log —
@@ -1022,6 +1032,12 @@ internal sealed class SectionVerbDialog
         DialogButtons.EnablePrimary(_dialog, true);
     }
 
+    /// <summary>The step just shown has the focus on its own button (<see cref="DialogButtons.FocusTheAnswer(ContentDialog)"/>).</summary>
+    private void FocusTheAnswer()
+    {
+        if (!_windowHasGone) DialogButtons.FocusTheAnswer(_dialog);
+    }
+
     private void ShowWorking(string said)
     {
         // Measured BEFORE the buttons go: their row collapses with them.
@@ -1060,7 +1076,8 @@ internal sealed class SectionVerbDialog
     /// spinner and growing again. Holding the host's own height is not enough:
     /// Working clears both buttons, ContentDialog's "NoneVisible" state
     /// collapses the button row (<c>CommandSpace</c>), and the dialog would
-    /// still shrink by that row — so the row's height is added to the host's.
+    /// still shrink by that row — so the row's height is added to the host's,
+    /// less what the Help button keeps of it by staying (#886).
     /// The items with a table only, as <see cref="SizeTheHost"/>, Make Room
     /// among them (#1151). 0 is no hold.
     /// </summary>
@@ -1069,7 +1086,7 @@ internal sealed class SectionVerbDialog
         if (!IsWide(_item) || _host.ActualHeight <= 0) return 0;
         double commands = 0;
         if (Named(_dialog, "CommandSpace") is FrameworkElement row && row.Visibility == Visibility.Visible)
-            commands = row.ActualHeight + row.Margin.Top + row.Margin.Bottom;
+            commands = Math.Max(0, row.ActualHeight + row.Margin.Top + row.Margin.Bottom - DialogHelp.HeightKept(_dialog));
         return _host.ActualHeight + commands;
     }
 
@@ -1121,6 +1138,7 @@ internal sealed class SectionVerbDialog
         AutomationProperties.SetAutomationId(words, "sectionVerbPlan");
         SetContent(new ScrollViewer { Content = words, MaxHeight = 420, MinWidth = 420 });
         ShowThePlansButtons();
+        FocusTheAnswer();
     }
 
     /// <summary>The verb's button and Cancel, with Back between them on the last step of Roll Over (#957).</summary>
@@ -1206,6 +1224,7 @@ internal sealed class SectionVerbDialog
         Fit();
         SetContent(scroller, Fit);
         ShowThePlansButtons();
+        if (list is null) FocusTheAnswer();   // a table takes the focus itself
         // Under this step's rows at once when the answer is in, else when it comes.
         if (others is not null && _cloudflare is { } cloudflare) _ = ShowCloudflaresRow(cloudflare, others, list, scroller, Fit);
     }
@@ -1350,7 +1369,7 @@ internal sealed class SectionVerbDialog
             args.Handled = true;
             _ = Advance();
         };
-        list.Loaded += (_, _) => list.Focus(FocusState.Programmatic);
+        list.Loaded += (_, _) => DialogButtons.FocusTheTable(_dialog, list);
         return (list, header, SizeTheColumns);
     }
 
@@ -1668,7 +1687,7 @@ internal sealed class SectionVerbDialog
         // not Keyboard: Keyboard drew the focus ring on the first row however
         // Continue was pressed (measured, a picture each way); Programmatic
         // follows the last input, so a mouse user is not shown a ring.
-        list.Loaded += (_, _) => list.Focus(FocusState.Programmatic);
+        list.Loaded += (_, _) => DialogButtons.FocusTheTable(_dialog, list);
 
         SetContent(panel, Fit);
         ShowThePlansButtons();
@@ -1720,6 +1739,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = AssistWording.RollOverDoneButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1740,6 +1760,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = BackupStopped.CancelButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1755,6 +1776,7 @@ internal sealed class SectionVerbDialog
         _waitsForTheFolder = again;
         SetContent(FolderAwayDialog.Body(away));
         FolderAwayDialog.SetTheButtons(_dialog, away);   // Working puts the item's own title back
+        FocusTheAnswer();
     }
 
     /// <summary>Try Again: the folder asked for again, then the same call, or the message by what is true now.</summary>
@@ -1788,6 +1810,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = SaveThatStopped.CancelButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1817,6 +1840,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = FrontPageStillShows.DoneButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1883,6 +1907,7 @@ internal sealed class SectionVerbDialog
         if (ChangeLeftPartWayDialog.PutTheTableIn(body, left, "sectionVerbLeftPartWay") is { } table) KeepTheButtonsInView(body, table);
         SetContent(body);
         ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);
+        if (!left.IsSaidInATable) FocusTheAnswer();   // a table takes the focus itself
         _leftIsFollowed?.Dispose();
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
     }
@@ -2008,7 +2033,7 @@ internal sealed class SectionVerbDialog
         SetContent(body);
         AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);
         // Return is OK, as in Get Ready's dialog; a table has the focus itself.
-        if (table is null && Named(_dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
+        if (table is null) FocusTheAnswer();
     }
 
     /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying (drawing 25c).</summary>
@@ -2031,6 +2056,7 @@ internal sealed class SectionVerbDialog
         _dialog.PrimaryButtonText = "";
         _dialog.CloseButtonText = AssistWording.MenuDoneButton;
         _dialog.DefaultButton = ContentDialogButton.Close;
+        FocusTheAnswer();
     }
 
     private async void PrimaryPressed(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -2103,6 +2129,9 @@ internal sealed class SectionVerbDialog
     {
         _planAsked = planCall;
         ShowWorking(AssistWording.MenuWorking);
+#if DEBUG
+        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(HoldsForTestsUntil));
+#endif
         var answer = await _verbs.Perform(planCall, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
                                           SubjectMenuLayout.MenuContaining(_item), Counts());
         if (answer.FolderAway is { } away)
@@ -2150,6 +2179,9 @@ internal sealed class SectionVerbDialog
             : _isTryingAgain ? AssistWorkspace.TryingAgainWithItsCopy : null;
         _isTryingAgain = false;
         ShowWorking(AssistWording.MenuWorking);
+#if DEBUG
+        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(HoldsForTestsUntil));
+#endif
         string savingACopy = AssistWording.MenuSavingACopy(_course.Code);
         var answer = await _verbs.Perform(call, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
             SubjectMenuLayout.MenuContaining(_item), Counts(),
