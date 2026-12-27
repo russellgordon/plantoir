@@ -268,6 +268,22 @@ struct MainWindowView: View {
             } else {
                 missingSelectionView
             }
+        case .archivedSection(let identifier, let sectionNumber):
+            if let item = archivedItem(withIdentifier: identifier) {
+                // Read about here, and restored only with its course, so the
+                // page has no button (#1002).
+                ContentUnavailableView {
+                    Label(
+                        ArchivedItem.title(courseCode: item.courseCode, sectionNumber: sectionNumber),
+                        systemImage: ArchivedItem.sectionSymbolName
+                    )
+                } description: {
+                    Text(item.subtitle)
+                }
+                .navigationTitle(noneSelectedTitle)
+            } else {
+                missingSelectionView
+            }
         case .archivedGroup(let identifier):
             if let group = workspace.archivedGroup(withIdentifier: identifier) {
                 // An archived course's page, with the group's name (#1002).

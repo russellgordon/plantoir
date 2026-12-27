@@ -274,7 +274,7 @@ struct SidebarView: View {
                         ForEach(workspace.archivedRows) { row in
                             switch row {
                             case .item(let item):
-                                archivedItemRow(item)
+                                archivedRow(item)
                             case .group(let group):
                                 archivedGroupRow(group)
                             }
@@ -1408,7 +1408,33 @@ struct SidebarView: View {
         }
     }
 
-    /// One archived course or section, on its own or inside its group.
+    /// One archive, on its own or inside its group. A course opens to show
+    /// its sections (#1002, Russell's ruling 79), which come back only with
+    /// it: their rows can be selected and have no menu.
+    @ViewBuilder
+    func archivedRow(_ item: ArchivedItem) -> some View {
+        if item.sectionNumber == nil {
+            let isOpen: Bool = workspace.archivedCourseIsOpen(item)
+            DisclosureGroup(isExpanded: archivedCourseFoldBinding(for: item)) {
+                ForEach(workspace.archivedSectionNumbers(of: item), id: \.self) { sectionNumber in
+                    Label("Section \(sectionNumber)", systemImage: ArchivedItem.sectionSymbolName)
+                        .tag(SidebarSelection.archivedSection(item.id, sectionNumber))
+                        .accessibilityIdentifier("archived-\(item.id)-section\(sectionNumber)")
+                }
+            } label: {
+                archivedItemRow(item)
+                    // When the course is opened, and when a window comes back
+                    // with it open.
+                    .task(id: isOpen) {
+                        await workspace.readTheSectionsIfOpen(item)
+                    }
+            }
+        } else {
+            archivedItemRow(item)
+        }
+    }
+
+    /// The row itself, with its menu.
     func archivedItemRow(_ item: ArchivedItem) -> some View {
         Label(item.title, systemImage: item.symbolName)
             .help(item.subtitle)
@@ -1462,7 +1488,7 @@ struct SidebarView: View {
     func archivedGroupRow(_ group: ArchivedGroup) -> some View {
         DisclosureGroup(isExpanded: archivedGroupFoldBinding(for: group.id)) {
             ForEach(group.items) { item in
-                archivedItemRow(item)
+                archivedRow(item)
             }
         } label: {
             Label(group.title, systemImage: group.symbolName)
@@ -1645,6 +1671,16 @@ struct SidebarView: View {
             set: { isOpen in
                 workspace.isShowingReferenceCourses = isOpen
                 WorkspaceModel.rememberOpenFolders()
+            }
+        )
+    }
+
+    /// The fold state of a course in Archived.
+    func archivedCourseFoldBinding(for item: ArchivedItem) -> Binding<Bool> {
+        return Binding(
+            get: { return workspace.archivedCourseIsOpen(item) },
+            set: { isOpen in
+                workspace.setArchivedCourse(item, isOpen: isOpen)
             }
         )
     }
@@ -2316,6 +2352,8 @@ struct SidebarView: View {
             workspace.putTheSelectedGroup(into: &situation)
         case .archivedGroup:
             workspace.putTheSelectedArchivedGroup(into: &situation)
+        case .archivedSection:
+            situation.row = .archivedSection
         case nil:
             situation.row = .none
         }

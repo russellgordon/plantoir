@@ -17,6 +17,9 @@ enum SidebarSelection: Hashable {
     case referenceGroup(String)
     /// A group in Archived, by its id (#1002).
     case archivedGroup(String)
+    /// A section of an archived course, by its course's archive and its
+    /// number (#1002).
+    case archivedSection(String, Int)
 }
 
 // MARK: - Storage form
@@ -41,6 +44,8 @@ extension SidebarSelection {
             return "referenceGroup|\(identifier)"
         case .archivedGroup(let identifier):
             return "archivedGroup|\(identifier)"
+        case .archivedSection(let identifier, let number):
+            return "archivedSection|\(identifier)|\(number)"
         }
     }
 
@@ -66,6 +71,11 @@ extension SidebarSelection {
             return .referenceGroup(pieces[1])
         case "archivedGroup" where pieces.count == 2:
             return .archivedGroup(pieces[1])
+        case "archivedSection" where pieces.count == 3:
+            if let number = Int(pieces[2]) {
+                return .archivedSection(pieces[1], number)
+            }
+            return nil
         default:
             return nil
         }

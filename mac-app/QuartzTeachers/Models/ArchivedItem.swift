@@ -12,6 +12,9 @@ struct ArchivedItem: Identifiable, Hashable {
 
     // MARK: - Stored properties
 
+    /// The picture of a section, in Archived as in the sidebar above it.
+    static let sectionSymbolName: String = "doc.richtext"
+
     /// The course this belonged to.
     let courseCode: String
 
@@ -35,7 +38,7 @@ struct ArchivedItem: Identifiable, Hashable {
         guard let sectionNumber else {
             return courseCode
         }
-        return "\(courseCode) — Section \(sectionNumber)"
+        return ArchivedItem.title(courseCode: courseCode, sectionNumber: sectionNumber)
     }
 
     /// The same symbol the live sidebar uses, so an archived section looks
@@ -44,7 +47,7 @@ struct ArchivedItem: Identifiable, Hashable {
         if sectionNumber == nil {
             return "books.vertical"
         }
-        return "doc.richtext"
+        return ArchivedItem.sectionSymbolName
     }
 
     /// "Archived 10 August 2026".
@@ -56,6 +59,11 @@ struct ArchivedItem: Identifiable, Hashable {
     }
 
     // MARK: - Functions
+
+    /// "IZN2O — Section 1".
+    static func title(courseCode: String, sectionNumber: Int) -> String {
+        return "\(courseCode) — Section \(sectionNumber)"
+    }
 
     /// Reads an archive's name, which the archiver builds as
     /// `<CODE>_<timestamp>.zip` or `<CODE>-section<N>_<timestamp>.zip`.

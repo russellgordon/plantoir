@@ -40,6 +40,9 @@ nonisolated enum SubjectMenuRules {
         case referenceGroup
         /// A group's own row in Archived (#1002).
         case archivedGroup
+        /// A section of an archived course, which no command acts on: it
+        /// comes back only with its course (#1002).
+        case archivedSection
     }
 
     /// The kinds of group on the Reference Courses shelf, for the group
@@ -668,7 +671,7 @@ nonisolated enum SubjectMenuRules {
             return .deleteArchive
         case .referenceGroup:
             return .removeGroup
-        case .archivedGroup, .allBackups, .none:
+        case .archivedGroup, .archivedSection, .allBackups, .none:
             return nil
         }
     }
@@ -688,7 +691,7 @@ nonisolated enum SubjectMenuRules {
             return .removeSection
         case .referenceGroup:
             return .removeGroup
-        case .backup, .archived, .archivedGroup, .allBackups, .none:
+        case .backup, .archived, .archivedGroup, .archivedSection, .allBackups, .none:
             return nil
         }
     }
@@ -709,7 +712,7 @@ nonisolated enum SubjectMenuRules {
                 return nil
             }
             return .renameGroup
-        case .section, .backup, .archived, .archivedGroup, .allBackups, .none:
+        case .section, .backup, .archived, .archivedGroup, .archivedSection, .allBackups, .none:
             return nil
         }
     }

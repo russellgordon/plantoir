@@ -13839,6 +13839,17 @@ as one change (`ReferenceShelfStore.planGroupArrival`). A failure on any
 archive leaves all of them in Archived. Restore of a course INSIDE the group
 still brings that course alone back, to its school year.
 
+**An archived course opens to show its sections (#1002 d, ruling 79).** They
+come back only with their course, so a section's row can be selected and has no
+command: no menu, no Restore, no Delete (`SubjectMenuRules.Row.archivedSection`).
+Which sections there are is read from `course_config.json` INSIDE the zip
+(`ArchivedCourseSections`), one file and nothing unpacked, off the main actor,
+when the course is first open in the list; `archivedSectionsByPath` keeps the
+answer, since an archive does not change. Nothing new is written when a course
+is archived: every whole-course archive already holds its settings. A list kept
+beside the archives was rejected, because it would be a second record of what
+the zip says itself.
+
 A step with no course now holds the courses its `createTree` ops name as well
 as its `removeTree` ops (`UndoStepLease.coursesMoved`): the Undo of this restore
 takes the courses out, so it waits while one is at work, and its Redo locks the
