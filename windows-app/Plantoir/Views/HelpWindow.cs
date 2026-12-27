@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -36,6 +37,11 @@ namespace Plantoir.Views;
 /// (<see cref="GuardedSite.Options"/>). Tab goes from the row into the page and
 /// out of it.</para>
 ///
+/// <para><b>When Help cannot be shown</b> (ruling 274.1) the window stays and
+/// says so in the page's place, with Open in Browser for the page asked for.
+/// The trail, and the new teacher's tip, wait until it is known what happened
+/// (<see cref="ItIsShown"/>, <see cref="SayThatItCannotBeShown"/>).</para>
+///
 /// <para><b>No Contents button</b>: every page's first line is a link to the
 /// contents page.</para>
 /// </remarks>
@@ -59,11 +65,28 @@ public sealed class HelpWindow : Window
     /// <summary>Where the page is shown.</summary>
     private readonly Grid _page = new() { MinHeight = 0 };
 
+    /// <summary>What the window says in the page's place when it cannot be shown, and its one button.</summary>
+    private readonly ScrollViewer _cannotShow = new() { Visibility = Visibility.Collapsed, Padding = new Thickness(24) };
+    private readonly StackPanel _cannotShowWords = PlanningTabView.Words(PlantoirHelp.CannotShowTitle, PlantoirHelp.CannotShowDescription, "helpCannotShow");
+    private readonly Button _openInBrowser = new()
+    {
+        Content = PlantoirHelp.OpenInBrowser, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0),
+    };
+
     private WebView2? _web;
     private GuardedSite? _site;
 
     /// <summary>The page last asked for: the one a view being made goes to when it is ready.</summary>
     private string _wanted = "";
+
+    /// <summary>That page's id in the outline; the contents page's for a search.</summary>
+    private string _wantedId = PlantoirHelp.ContentsId;
+
+    /// <summary>The app asked for a page and the trail has not said yet what came of it.</summary>
+    private bool _isAskedFor;
+
+    /// <summary>The keyboard is in this window.</summary>
+    private bool _isInFront;
 
     /// <summary>The content is in the window, where a web view can be made.</summary>
     private bool _isInTheWindow;
@@ -78,6 +101,7 @@ public sealed class HelpWindow : Window
         try { SystemBackdrop = new MicaBackdrop(); } catch { }
 
         BuildTheBar();
+        BuildWhatIsSaidInstead();
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 0 });
@@ -94,8 +118,9 @@ public sealed class HelpWindow : Window
         {
             _isInTheWindow = true;
             FollowTheTheme();
-            GoTo(_wanted);
+            GoTo(_wanted, _wantedId);
         };
+        Activated += (_, args) => _isInFront = args.WindowActivationState != WindowActivationState.Deactivated;
 
         SizeAndPlace();
         try { AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Plantoir.ico")); }
@@ -117,7 +142,6 @@ public sealed class HelpWindow : Window
     public static void ShowPage(string id)
     {
         Show(book => book.PageAddress(id), id);
-        if (id == PlantoirHelp.QuickStartPageId) App.Tips.Used("newToPlantoir");
     }
 
     private static void Show(Func<HelpBook, string?> address, string id)
@@ -127,10 +151,10 @@ public sealed class HelpWindow : Window
             window = new HelpWindow();
             _open = window;
         }
-        window.GoTo(address(window._book) ?? "");
+        window._isAskedFor = true;
+        window.GoTo(address(window._book) ?? "", id);
         if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } minimized) minimized.Restore();
         window.Activate();
-        ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.TrailLineFor(id));
     }
 
     // ---- The row above the page ---------------------------------------------
@@ -179,7 +203,7 @@ public sealed class HelpWindow : Window
     private void Search(string words)
     {
         if (string.IsNullOrWhiteSpace(words)) return;
-        GoTo(_book.SearchAddress(words.Trim()) ?? "");
+        GoTo(_book.SearchAddress(words.Trim()) ?? "", PlantoirHelp.ContentsId);
         // The results are what was asked for, so the keyboard goes to them.
         _web?.Focus(FocusState.Programmatic);
     }
@@ -191,7 +215,7 @@ public sealed class HelpWindow : Window
     /// <summary>Back or Forward; when the browser has stopped, the page last asked for comes back in a new one, as the Planning tab's does.</summary>
     private void GoOrComeBack(Action<CoreWebView2> go)
     {
-        if (!InTheView(go)) GoTo(_wanted);
+        if (!InTheView(go)) GoTo(_wanted, _wantedId);
     }
 
     private void ShowWhatTheButtonsCanDo()
@@ -214,11 +238,72 @@ public sealed class HelpWindow : Window
     // ---- The page -----------------------------------------------------------
 
     /// <summary>Shows <paramref name="address"/>, now or as soon as there is a view to show it in.</summary>
-    private void GoTo(string address)
+    private void GoTo(string address, string id)
     {
         _wanted = address;
+        _wantedId = id;
         if (!_isInTheWindow || _isMakingTheView) return;
-        if (!InTheView(core => core.Navigate(address))) _ = MakeTheViewAsync();
+        if (InTheView(core => core.Navigate(address))) ItIsShown();
+        else _ = MakeTheViewAsync();
+    }
+
+    /// <summary>The page asked for is in the window: the trail says so, once for each time the app asked, never for a search or for Back.</summary>
+    private void ItIsShown()
+    {
+        _cannotShow.Visibility = Visibility.Collapsed;
+        if (!_isAskedFor) return;
+        _isAskedFor = false;
+        ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.TrailLineFor(_wantedId));
+        TheTipIsUsed();
+    }
+
+    /// <summary>Opening a new teacher's first page is using that tip's feature, in the window or in the browser.</summary>
+    private void TheTipIsUsed()
+    {
+        if (_wantedId == PlantoirHelp.QuickStartPageId) App.Tips.Used("newToPlantoir");
+    }
+
+    // ---- When it cannot be shown (ruling 274.1) ------------------------------
+
+    private void BuildWhatIsSaidInstead()
+    {
+        AutomationProperties.SetAutomationId(_openInBrowser, "helpOpenInBrowser");
+        _openInBrowser.Click += async (_, _) => await OpenInTheBrowserAsync();
+        AutomationProperties.SetLiveSetting(_cannotShowWords.Children[1], AutomationLiveSetting.Assertive);
+        _cannotShowWords.Children.Add(_openInBrowser);
+        _cannotShowWords.Visibility = Visibility.Visible;
+        _cannotShow.Content = _cannotShowWords;
+        _page.Children.Add(_cannotShow);
+    }
+
+    /// <summary>
+    /// The words and the button in the page's place, and the trail's line. The
+    /// keyboard goes to the button, the one thing left to press, but only while
+    /// it is in this window: WinUI's focus would bring the window in front.
+    /// </summary>
+    private void SayThatItCannotBeShown()
+    {
+        _isAskedFor = false;
+        _cannotShow.Visibility = Visibility.Visible;
+        ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.CouldNotShowTrailLineFor(_wantedId));
+        _cannotShow.UpdateLayout();
+        FrameworkElementAutomationPeer.CreatePeerForElement(_cannotShowWords.Children[1])?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        if (_isInFront) _openInBrowser.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>The installed page, in the teacher's own browser; one that did not take it is an alert, never a press that does nothing.</summary>
+    private async Task OpenInTheBrowserAsync()
+    {
+        PlanInTheBrowser.Opening opening = _book.OpenInTheBrowser(_wantedId, WindowsDefaultBrowser.Instance);
+        if (PlantoirHelp.BrowserAlertFor(opening) is not { } sentence)
+        {
+            TheTipIsUsed();
+            return;
+        }
+        if (Content?.XamlRoot is not { } root) return;
+        var alert = new ContentDialog { Title = PlanningTabWording.OpenInBrowserCouldNotOpenTitle, Content = sentence, CloseButtonText = "OK", XamlRoot = root };
+        try { await alert.ShowAsync(); }
+        catch (Exception error) { App.LogDiagnostic($"Help: an alert could not be shown: {error.Message}"); }
     }
 
     /// <summary>
@@ -271,6 +356,7 @@ public sealed class HelpWindow : Window
             _site = site;
             FollowTheTheme();
             core.Navigate(_wanted);
+            ItIsShown();
             web.Focus(FocusState.Programmatic);
         }
         catch (Exception error)
@@ -278,7 +364,7 @@ public sealed class HelpWindow : Window
             if (!ReferenceEquals(web, _web)) return;
             App.LogDiagnostic($"Help: the page could not be shown: {error.Message}");
             LetGoOfTheView();
-            Close();
+            SayThatItCannotBeShown();
         }
         finally { _isMakingTheView = false; }
     }

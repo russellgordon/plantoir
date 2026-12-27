@@ -274,7 +274,7 @@ public sealed class PlanningTabView : UserControl
     }
 
     /// <summary>A title and a sentence in place of the plan, drawn as the window's other empty panes are (<c>MainWindow.EmptyState</c>).</summary>
-    private static StackPanel Words(string title, string description, string automationId)
+    internal static StackPanel Words(string title, string description, string automationId)
     {
         var titleBlock = new TextBlock
         {

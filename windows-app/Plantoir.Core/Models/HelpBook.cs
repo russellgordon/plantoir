@@ -1,3 +1,5 @@
+using Plantoir.Core.Scripting;
+
 namespace Plantoir.Core.Models;
 
 /// <summary>
@@ -66,6 +68,23 @@ public sealed class HelpBook
     /// <summary>The contents page, asked to list the pages that match <paramref name="words"/>.</summary>
     public string? SearchAddress(string words) =>
         ContentsAddress is { } contents ? contents + "?q=" + Uri.EscapeDataString(words) : null;
+
+    /// <summary>
+    /// Open in Browser, where Help cannot be shown (ruling 274.1): hands the
+    /// teacher's browser the installed file of the page with this id, and the
+    /// trail says what came of it. The pages need no server: each names its
+    /// style sheets and its scripts by a plain name beside it.
+    /// </summary>
+    public PlanInTheBrowser.Opening OpenInTheBrowser(string id, PlanInTheBrowser.IBrowser browser)
+    {
+        string page = Path.Combine(Folder, id == PlantoirHelp.ContentsId ? ContentsFile : id + ".html");
+        PlanInTheBrowser.Opening opening;
+        try { opening = File.Exists(page) ? browser.Open(new Uri(page).AbsoluteUri) : PlanInTheBrowser.Opening.CouldNotOpen; }
+        catch { opening = PlanInTheBrowser.Opening.CouldNotOpen; }
+        ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened,
+            PlantoirHelp.InTheBrowserTrailLineFor(id, opened: opening == PlanInTheBrowser.Opening.Opened));
+        return opening;
+    }
 
     /// <summary>
     /// Where a link may go: a page of the book is shown, a link the teacher

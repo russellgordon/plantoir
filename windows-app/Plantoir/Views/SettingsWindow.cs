@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Services;
 using Windows.Graphics;
@@ -79,6 +80,23 @@ public sealed class SettingsWindow : Window
     private readonly DeployingSettingsPane _deploying;
     private readonly BackupsSettingsPane _backups;
     private readonly OtherAssistantsSettingsPane _otherAssistants;
+
+    /// <summary>The Help button's name to UI Automation, whichever pane shows.</summary>
+    internal const string HelpButtonId = "settingsHelpButton";
+
+    /// <summary>
+    /// The pane, and under it at the lower right the Help button of that pane
+    /// (#886, rulings 274.2 and 271). Outside the pane's own scrolling, so it
+    /// is always seen; after the pane, so Tab reaches it last.
+    /// </summary>
+    private readonly Grid _frame = new();
+    private readonly Border _paneSlot = new();
+    private readonly Border _helpSlot = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Right,
+        Margin = new Thickness(PanePadding.Left, 12, PanePadding.Right, 20),
+    };
+
     private SettingsSection _shown;
     private bool _shownOnce;
 
@@ -216,6 +234,12 @@ public sealed class SettingsWindow : Window
         _navigation.MenuItems.Add(_deployingItem);
         _navigation.MenuItems.Add(_backupsItem);
         _navigation.MenuItems.Add(_otherAssistantsItem);
+        _frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _frame.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(_helpSlot, 1);
+        _frame.Children.Add(_paneSlot);
+        _frame.Children.Add(_helpSlot);
+        _navigation.Content = _frame;
         _navigation.SelectionChanged += (_, args) =>
         {
             if (args.SelectedItem is NavigationViewItem { Tag: SettingsSection section }) ShowSection(section);
@@ -303,9 +327,9 @@ public sealed class SettingsWindow : Window
         // Leaving Deploying is leaving the field: its change is recorded now.
         if (_shown == SettingsSection.Deploying && section != SettingsSection.Deploying) _ = _deploying.NoteTheChange();
         _shown = section;
-        (_navigation.Header, _navigation.Content) = section switch
+        (_navigation.Header, _paneSlot.Child) = section switch
         {
-            SettingsSection.Deploying => ((object)"Deploying", (object)_deploying.Root),
+            SettingsSection.Deploying => ((object)"Deploying", (UIElement)_deploying.Root),
             SettingsSection.Backups => (Plantoir.Core.Models.BackupSpaceWording.PaneTitle, _backups.Root),
             SettingsSection.Preview => (Plantoir.Core.Models.PreviewStartPage.PaneTitle, _preview.Root),
             SettingsSection.Obsidian => (Plantoir.Core.Models.ObsidianFigureAddOnsWording.PaneTitle, _obsidian.Root),
@@ -324,12 +348,20 @@ public sealed class SettingsWindow : Window
             SettingsSection.Assistant => "assistant",
             _ => "general",
         };
+        ShowTheHelpButton(SettingsHelpPages.For(remembered));
         if (App.Settings.LastSettingsSection != remembered)
         {
             App.Settings.LastSettingsSection = remembered;
             try { App.Settings.Save(); } catch { }
         }
     }
+
+    /// <summary>
+    /// The pane's own button, in place of the last pane's: a new one for each
+    /// page, so F1 is always the page of the pane showing. No page, no button.
+    /// </summary>
+    private void ShowTheHelpButton(DialogHelpPage? page) =>
+        _helpSlot.Child = page is null ? null : DialogHelp.ButtonFor(page, HelpButtonId);
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr window);

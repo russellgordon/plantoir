@@ -3,7 +3,7 @@ using Plantoir.Core.Models.SetUp;
 namespace Plantoir.Core.Models;
 
 /// <summary>
-/// One page of Help a dialog's Help button opens, and the lines of
+/// One page of Help a Help button opens, and the lines of
 /// <c>help/outline.json</c> → <c>opensFrom</c> that say so. The outline names
 /// the mac's sheets and alerts; the PC's dialogs are the same ones.
 /// </summary>

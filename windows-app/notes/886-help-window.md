@@ -197,7 +197,7 @@ Its confirmation (one medium): Help is a tab stop always, and each answer puts t
 
 The second confirmation (one medium): an answer that comes while another window is in front moves the focus only when the dialog's window comes back, or WinUI would bring Plantoir over the Help being read.
 
-Left of D9c: the Settings panes have no Help button, on either platform, though the outline lists five of them. For the owner.
+Left of D9c, now ruled (274.2) and built below: the Settings panes.
 
 For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:
 1. The button in light, dark and a contrast theme: round, "?" centred, level with the others, not cut off at the left.
@@ -207,12 +207,42 @@ For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:
 5. Keyboard: the first focus of each question is where it was (Cancel in Get Ready and in the quit question); Tab reaches Help last; Enter and Space on it open Help; F1 in the Settings window's token dialog. Narrator says "Help, button".
 6. The Help window comes in front of the dialog's window, and the dialog is still there behind it.
 
+**D9e, Help that cannot be shown, and Settings' Help buttons (rulings 274.1, 274.2, 271, 273): WRITTEN (2026-12-27), not built.** Invariant: asking for Help always leaves the teacher with Help or a plain way to it, and every pane of Settings has its Help button. What it is: documentation 12, 886c and 886f.
+
+1a was built, by reading. Can a browser open the installed pages? Yes, as far as reading can tell. The Windows book was built on the Mac (`build_help.py --windows`): each page loads `assets/tokens.css` and `assets/help.css`, the contents page two classic scripts too, all by relative names; no module, no fetch, no font or picture from elsewhere, no policy in the page. `search-index.js` is a script so that it works from a `file:` address (its own comment). The press is the Planning tab's (`WindowsDefaultBrowser`), which hands over `file:` addresses already. Nobody has pressed it on a PC.
+
+| Pane | Page | The outline's line |
+|---|---|---|
+| General | none: `tips` is not written | settings: the tips switch (#851) |
+| Assistant | local-assistant | was there |
+| Preview | preview | was there |
+| Obsidian | obsidian-addons | was there |
+| Deploying | deploy-tokens | was there |
+| Backups | backups | added |
+| Other Assistants | set-up-assistant | was there |
+
+**Owed:** General's button, with the page `tips`. The day `help/pages/tips.md` lands, `SettingsHelpPagesTests` fails until `SettingsHelpPages` has the pane.
+
+**What the Mac needs:** the same button at the lower right of each pane of its Settings, opening the page in the table, by the outline's "settings:" lines; General waits there too. Nothing of 274.1: the Mac has no Help window of its own, and `plantoirHelp.whenHelpCannotBeShown` says so.
+
+Read live, 2026-12-27:
+- HIG, Buttons, Help buttons: "When possible, open the help topic that’s related to the current context. For example, the help button in the Rules pane of Mail settings opens the Mail User Guide to a help topic that explains how to change these settings."; the place, for "Settings window or pane": "Lower-left or lower-right corner"; "Use a help button within a view, not in the window frame."
+- HIG, Writing: "An empty screen can be daunting if it isn’t obvious what to do next, so guide people on actions they can take, and give them a button or link to do so if possible."
+- HIG, Feedback: "Show people when a command can’t be carried out and help them understand why."
+
+For a VM (`vm-tools/guest/d27-886-cannot-show-and-settings-win-proof.json`), looks owed:
+1. The words and the button in the Help window: light, dark, a contrast theme; the window at its smallest with Windows' largest text (it scrolls). Set `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` to an empty folder before starting Plantoir.
+2. Open in Browser pressed for real, outside a test run: Edge shows the page with its look, its links work, and a search typed after `index.html?q=` works. This is what decides 1a.
+3. Narrator as the words appear: the two sentences, then "Open in Browser, button". A search while they show: they stay.
+4. Each pane of Settings: the "?" at the lower right, clear of the scroll bar, not over the pane's last row at the window's smallest size; light, dark, contrast. General has none.
+5. Tab in Settings: the list, the pane, Help last. Enter and Space open the page; F1 from the list and from a field. With the token dialog up, F1 opens the dialog's page once.
+
 **D9d, Windows' pictures**, last: the files `help/pictures/windows/<scene>-light.webp` and `-dark.webp`, and `"windows": true` on the scene.
 
 ## Set aside (not built)
 
-- A PC where a web view cannot be made (WebView2 missing or broken): the Help window opens and closes again, with a line in the diagnostic log only. The preview cannot show a page there either.
 - A developer's build with no runtime fetched has no `Help` folder: the window opens empty. `publish.ps1` refuses such a bundle.
-- Plantoir run from a network folder (`\\server\...`): the guard gives such a folder no address, so Help does not open.
+- Plantoir run from a network folder (`\\server\...`): the guard gives such a folder no address, so the window says Help cannot be shown, and Open in Browser opens it.
+- Open in Browser after a search that could not be shown opens the contents page, not the results: a `file:` address is handed on without its `?`, as a plan's is.
 - A developer's build after only a file under `support/` changed keeps the old count of ready-made courses on a page; a publish always rebuilds.
 - Help open in a running copy while a developer builds again: the folder's swap can fail, as the exe's own copy does.

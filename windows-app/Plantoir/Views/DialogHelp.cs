@@ -91,28 +91,32 @@ public static class DialogHelp
         foreach (UIElement child in row.Children)
             if (child is Button other) other.ContentTemplate = ChangeLeftPartWayDialog.WordsWhole();
 
-        Button help = Make(page);
+        Button help = ButtonFor(page, ButtonId);
+        help.HorizontalAlignment = HorizontalAlignment.Left;
         help.Margin = new Thickness(padding.Left, padding.Top, 0, padding.Bottom);
         Grid.SetRow(help, Grid.GetRow(row));
         space.Children.Add(help);
         return true;
     }
 
-    private static Button Make(DialogHelpPage page)
+    /// <summary>
+    /// The round "?" itself, with F1 on it: a dialog's, and a pane of Settings'
+    /// (<see cref="SettingsWindow"/>), each under its own <paramref name="id"/>.
+    /// </summary>
+    internal static Button ButtonFor(DialogHelpPage page, string id)
     {
         var help = new Button
         {
-            Name = ButtonId,
+            Name = id,
             Content = new SymbolIcon(Symbol.Help),
             Width = Size,
             Height = Size,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(Size / 2),
-            HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(help, PlantoirHelp.HelpButtonName);
-        AutomationProperties.SetAutomationId(help, ButtonId);
+        AutomationProperties.SetAutomationId(help, id);
         ToolTipService.SetToolTip(help, $"{PlantoirHelp.HelpButtonName} (F1)");
         help.Click += (_, _) => HelpWindow.ShowPage(page.Id);
 
