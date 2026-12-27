@@ -79,7 +79,88 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(Share["openShareLists"]!["sheetTitle"]!.ToString(), PlanSharingWording.ListsSheetTitle);
         Assert.Equal(Share["openShareLists"]!["byName"]!.ToString(), PlanSharingWording.ListsByName);
         Assert.Equal(Share["openShareLists"]!["shareButton"]!.ToString(), PlanSharingWording.ListsShareButton);
+        Assert.Equal(Share["openShareLists"]!["continueButton"]!.ToString(), PlanSharingWording.ListsContinueButton);
+        Assert.Equal(Share["refusals"]!["notProtectedYet"]!.ToString(), PlanSharingWording.NotProtectedYet);
     }
+
+    // MARK: - One dialog from the press to the end (oneSheet)
+
+    private static string Word(string key) => Share["words"]![key]!.ToString();
+
+    [Fact]
+    public void TheTitleIsTheContractsForWhatWasPressed()
+    {
+        var titled = new HashSet<PlanShareChoice>();
+        foreach (JsonNode? row in Share["oneSheet"]!["titles"]!.AsArray())
+        {
+            foreach (JsonNode? name in row!["choices"]!.AsArray())
+            {
+                PlanShareChoice choice = Named<PlanShareChoice>(name!.ToString());
+                Assert.Equal(Word(row["title"]!.ToString()).Replace("{year}", "2026-27"), PlanSharing.SheetTitle(choice, 2026));
+                titled.Add(choice);
+            }
+        }
+        Assert.Equal(Enum.GetValues<PlanShareChoice>().Length, titled.Count);
+    }
+
+    [Fact]
+    public void AShareThatFailsSaysWhatDidNotHappenInTheContractsWords()
+    {
+        JsonArray rows = Share["oneSheet"]!["failed"]!["says"]!.AsArray();
+        Assert.True(rows.Count >= 4, $"only {rows.Count} rows");
+        foreach (JsonNode? row in rows)
+        {
+            foreach (JsonNode? name in row!["choices"]!.AsArray())
+                Assert.True(Word(row["words"]!.ToString()) == PlanSharing.WhatDidNotHappen(
+                    Named<PlanShareChoice>(name!.ToString()), row["alreadyShared"]!.GetValue<bool>()), row.ToJsonString());
+        }
+    }
+
+    /// <summary><c>oneSheet.filesButton</c>, for every choice of <c>warningCases</c>: Share only when pressing it starts the share.</summary>
+    [Fact]
+    public void TheFilesButtonSaysContinueWhenThePasswordQuestionFollows()
+    {
+        foreach (JsonNode? row in Share["warningCases"]!["cases"]!.AsArray())
+        {
+            bool follows = PlanSharing.Warns(row!["marker"]?.GetValue<bool>(), Named<PlanShareChoice>(row["choice"]!.ToString()));
+            string expected = Share["openShareLists"]![row["warn"]!.GetValue<bool>() ? "continueButton" : "shareButton"]!.ToString();
+            Assert.True(expected == PlanSharing.FilesButton(follows), row.ToJsonString());
+        }
+    }
+
+    /// <summary><c>oneSheet.working</c>: a share checks the plans until it says what it is doing; a Stop Sharing says nothing of plans.</summary>
+    [Fact]
+    public void AShareSaysThatItChecksThePlansUntilItSends()
+    {
+        Assert.Equal(new[] { Word("checkingThePlans") }, PlanSharing.StatusLines(Array.Empty<PlanShareStep>(), isPuttingBack: false, checksFirst: true));
+        Assert.Equal(new[] { Word("sendingThePlans") }, PlanSharing.StatusLines(new[] { PlanShareStep.Sending }, isPuttingBack: false, checksFirst: true));
+        Assert.Equal(new[] { Word("puttingBack") }, PlanSharing.StatusLines(Array.Empty<PlanShareStep>(), isPuttingBack: true, checksFirst: true));
+        Assert.Empty(PlanSharing.StatusLines(Array.Empty<PlanShareStep>(), isPuttingBack: false));
+    }
+
+    /// <summary><c>oneSheet.failed</c>: Try Again keeps where each file was moved, for a file still listed.</summary>
+    [Fact]
+    public void TryAgainKeepsWhereEachFileWasMoved()
+    {
+        PlanShareTables earlier = Tables(new[] { Document("u/pdfs/A.pdf"), Document("u/pdfs/B.pdf"), Document("u/pdfs/Gone.pdf") });
+        Assert.NotNull(earlier.Move(new[] { "u/pdfs/A.pdf", "u/pdfs/Gone.pdf" }, PlanShareTable.NotShared));
+        PlanShareLists listedAgain = Tables(new[] { Document("u/pdfs/A.pdf"), Document("u/pdfs/B.pdf"), Document("u/pdfs/New.pdf") }).Lists;
+        var again = new PlanShareTables(listedAgain, earlier);
+        Assert.Equal(new[] { "A.pdf" }, again.Showing(PlanShareTable.NotShared).Select(document => document.Name));
+        Assert.Equal(new[] { "B.pdf", "New.pdf" }, again.Showing(PlanShareTable.Shared).Select(document => document.Name));
+        Assert.Equal(3, new PlanShareTables(listedAgain, null).SharedCount);
+    }
+
+    [Theory]
+    [InlineData("Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there.", true)]
+    [InlineData("urllib.error.URLError: <urlopen error [Errno 11001] getaddrinfo failed>", true)]
+    [InlineData("curl: (6) Could not resolve host: api.cloudflare.com", true)]
+    [InlineData("Plantoir could not reach Netlify to check the saved token, so this section was not deployed there.", false)]
+    [InlineData(" Cloudflare said: Cloudflare API error 400: no", false)]
+    public void OnlyAComputerThatCouldNotReachCloudflareIsSaidNotTo(string output, bool couldNot) =>
+        Assert.Equal(couldNot, PlanShareReport.SaysCloudflareWasOutOfReach(output));
+
+    // MARK: - The words of the tables
 
     [Fact]
     public void EveryWordOfTheTablesIsTheContracts()

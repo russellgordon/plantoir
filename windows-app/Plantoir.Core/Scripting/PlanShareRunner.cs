@@ -128,13 +128,33 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         Ending == PlanShareEnding.NothingChanged || Ending == PlanShareEnding.PutBack && !_endedWithoutACancel || _wasDeclined && Ending == PlanShareEnding.Finished || _isTold;
 
     /// <summary>
-    /// Why the run did not do its work, under "Something went wrong"; null when
-    /// nothing more can be said. A share that something else ended is as it was
-    /// before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
+    /// What a run that failed did not do (<c>oneSheet.failed.says</c>); null
+    /// for a share that did reach the website, whose failure is only in what
+    /// came after (<c>refusals.notProtectedYet</c>, or left to finish).
     /// </summary>
-    public string? WhyItFailed =>
-        Ending == PlanShareEnding.PutBack && IsAShare ? PlanSharingWording.PutBackAfterStopping
-        : Runner.LaunchProblem ?? Runner.FailureExplanation;
+    public string? WhatDidNotHappen =>
+        IsAShare && IsPastTakingBack ? null : PlanSharing.WhatDidNotHappen(Choice, _wasAlreadyShared);
+
+    /// <summary>
+    /// Why the run did not do its work, under <see cref="WhatDidNotHappen"/>;
+    /// null when nothing more can be said. A share that something else ended is
+    /// as it was before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
+    /// </summary>
+    public string? WhyItFailed
+    {
+        get
+        {
+            if (Runner.LaunchProblem is { } problem) return problem;
+            string output = Runner.Transcript.RecentText(8000);
+            if (PlanShareReport.SaysCloudflareWasOutOfReach(output)) return PlanSharingWording.CouldNotReachCloudflare;
+            if (Ending == PlanShareEnding.PutBack && IsAShare) return PlanSharingWording.PutBackAfterStopping;
+            return output.Contains(PlanSharingWording.NotProtectedYet, StringComparison.Ordinal)
+                ? PlanSharingWording.NotProtectedYet : Runner.FailureExplanation;
+        }
+    }
+
+    /// <summary>Whether this school year's plans had an address when the run was started.</summary>
+    private bool _wasAlreadyShared;
 
     private bool _saysAnAddressMayBeOpen;
     private bool _newPasswordWaits;
@@ -195,7 +215,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// <summary>What is being done, under the dialog's title (<c>stopPutsBack.steps</c>).</summary>
     public IReadOnlyList<string> StatusLines => PlanSharing.StatusLines(
         Steps, isPuttingBack: !IsPastTakingBack
-            && (Stopping is PlanShareStopping.EndingTheRun or PlanShareStopping.PuttingBack || _progress.ThisRunPutsBack));
+            && (Stopping is PlanShareStopping.EndingTheRun or PlanShareStopping.PuttingBack || _progress.ThisRunPutsBack),
+        checksFirst: IsAShare && !_isPuttingBack);
 
     /// <summary>
     /// Whether Plantoir started what runs by itself: a later try, which nobody
@@ -254,6 +275,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     public bool Start(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys)
     {
         if (!TakeTheCourse(work, choice, isALaterTry: false)) return false;
+        _wasAlreadyShared = PlanSharing.Markers(work.CourseFolder).Any(marker => marker.Year == work.Year);
         _putsBackACancel = false;
         return RunToTheEnd(() => StartTheLauncher(
             PlanSharing.Arguments(work.CourseCode, choice, includeAnswerKeys, work.Year, work.CloudflareAccountID), isAPuttingBack: false));

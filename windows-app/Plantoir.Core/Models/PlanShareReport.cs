@@ -62,6 +62,18 @@ public static class PlanShareReport
         Words(StoppedPrefix, line) is { Length: 4 } stopped && stopped[3] == "unconfirmed"
         || Words(RefusedPrefix, line) is { Length: 2 } refused && refused[1] == "stillOpenWithoutPassword";
 
+    /// <summary>
+    /// Whether a failed run's output says that this computer could not reach
+    /// Cloudflare (<c>words.couldNotReachCloudflare</c>): the launcher's own
+    /// check of the saved token, Python's or the upload tool's name lookup, or
+    /// a request Python could not make.
+    /// </summary>
+    public static bool SaysCloudflareWasOutOfReach(string output) =>
+        output.Contains("could not reach Cloudflare " + FailureExplainer.SavedTokenUnheardMarker, StringComparison.Ordinal)
+        || output.Contains("<urlopen error ", StringComparison.Ordinal)
+        || output.Contains("getaddrinfo ", StringComparison.Ordinal)
+        || FailureExplainer.SaysThereIsNoConnection(output);
+
     /// <summary>A course code as the machine lines write it, "+" for its space; null for anything that could be a path.</summary>
     private static string? Course(string word)
     {

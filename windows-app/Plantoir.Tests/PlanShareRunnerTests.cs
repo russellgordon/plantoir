@@ -462,6 +462,45 @@ public sealed class PlanShareRunnerTests : IDisposable
 
     // MARK: - What is left to tell
 
+    /// <summary><c>oneSheet.failed</c>, on the plainest failure: no network, met at the check of the saved token.</summary>
+    [Theory]
+    [InlineData(PlanShareChoice.ShareOpen, false, PlanSharingWording.NotShared)]
+    [InlineData(PlanShareChoice.ShareAgain, true, PlanSharingWording.NotSharedAgain)]
+    [InlineData(PlanShareChoice.ChangePassword, true, PlanSharingWording.PasswordNotChanged)]
+    [InlineData(PlanShareChoice.Stop, true, PlanSharingWording.StillShared)]
+    public async Task AShareWithNoNetworkSaysWhatDidNotHappenAndWhy(PlanShareChoice choice, bool alreadyShared, string words)
+    {
+        if (alreadyShared)
+            File.WriteAllText(PlanSharing.MarkerPath(_course, 2026), "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\"}");
+        WriteTheLauncher("Write-Host 'Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there.'\n" +
+            "Write-Host '   The token is still saved. Check that this computer is online, then try again in a few minutes.'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, choice, includeAnswerKeys: false));
+            Assert.Equal(PlanSharing.WorkOf(choice) == PlanWork.Sharing ? new[] { PlanSharingWording.CheckingThePlans } : Array.Empty<string>(), runner.StatusLines);
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+            Assert.Equal(words, runner.WhatDidNotHappen);
+            Assert.Equal(PlanSharingWording.CouldNotReachCloudflare, runner.WhyItFailed);
+        });
+    }
+
+    /// <summary><c>oneSheet.failed</c>: a share that did reach the website is not said not to have been shared.</summary>
+    [Fact]
+    public async Task AShareWhosePasswordCouldNotBeConfirmedIsNotSaidNotToBeShared()
+    {
+        WriteTheLauncher("Say-Step 'sending'\nSay-Step 'tooLateToCancel'\nWrite-Host '" + PlanSharingWording.NotProtectedYet + "'\n" +
+            "Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notProtectedYet'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+            Assert.Null(runner.WhatDidNotHappen);
+            Assert.Equal(PlanSharingWording.NotProtectedYet, runner.WhyItFailed);
+        });
+    }
+
     [Fact]
     public async Task AStopThatWasNotConfirmedSaysSoUntilALookSeesItClosed()
     {

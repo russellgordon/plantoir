@@ -99,6 +99,57 @@ public sealed class PlanShareDialogStepTests
         Assert.DoesNotContain("this Mac", dialog);
     }
 
+    /// <summary>From a method's signature to its end.</summary>
+    private static string Method(string source, string signature)
+    {
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, "no " + signature);
+        return source[start..source.IndexOf("\n    }", start, StringComparison.Ordinal)];
+    }
+
+    /// <summary><c>oneSheet.cancel</c> and <c>oneSheet.back</c>: on "Share without a password?" Cancel ends the share, and Back is a button.</summary>
+    [Fact]
+    public void CancelOnThePasswordQuestionEndsTheWholeShare()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        string question = Method(dialog, "private void MakeWithoutPassword()");
+        Assert.Contains("_close = ShareNothing;", question);
+        Assert.Contains("_back = () => { _asksWithoutPassword = false; Draw(); };", question);
+        Assert.Contains("PlanSharingWording.Back);", question);
+        Assert.Contains("private void ShareNothing() => _share.Runner.SendLine(\"n\");", dialog);
+        Assert.Contains("_dialog.SecondaryButtonClick += (_, args) => { args.Cancel = true; _back?.Invoke(); };", dialog);
+        Assert.Single(Regex.Matches(dialog, @"PlanSharingWording\.Back\b"));
+    }
+
+    /// <summary><c>oneSheet.back</c>: the tables come back as they were left, what was chosen in them included.</summary>
+    [Fact]
+    public void BackFindsTheTablesAsTheyWereLeft()
+    {
+        string files = Method(AppSource("Views", "PlanShareDialog.cs"), "private void MakeFiles()");
+        Assert.Contains("_tablesView ??= new PlanShareTablesView(", files);
+        Assert.Contains("PlanSharing.FilesButton(_owesTheWarning)", files);
+        Assert.Contains("new PlanShareTables(lists, _earlierTables)", files);
+    }
+
+    /// <summary><c>oneSheet.title</c>: one place gives the dialog its title, by what was pressed; no step has one of its own.</summary>
+    [Fact]
+    public void EveryStepHasTheOneTitle()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        Assert.Single(Regex.Matches(dialog, @"_dialog\.Title\s*="));
+        Assert.Contains("_dialog.Title = PlanSharing.SheetTitle(_share.Choice, ", dialog);
+    }
+
+    /// <summary><c>oneSheet.failed</c>: Try Again starts the same thing again, and is the default.</summary>
+    [Fact]
+    public void AFailedShareOffersTryAgain()
+    {
+        string ended = Method(AppSource("Views", "PlanShareDialog.cs"), "private void MakeEnded()");
+        Assert.Contains("_share.WhatDidNotHappen", ended);
+        Assert.Contains("_primary = () => StartAgain(_share.Choice);", ended);
+        Assert.Contains("PlanSharingWording.TryAgain, \"Done\", PrimaryKind.TakesEnterWhenEnabled);", ended);
+    }
+
     [Fact]
     public void ACoursesRowWearsTheWarningOfPlansStillOpen()
     {
