@@ -1685,6 +1685,10 @@ public sealed partial class MainWindow : Window
                 when Sidebar.ArchivedGroupNamed(archivedGroup) is not null:
                 Workspace.Selection = archivedGroup;
                 break;
+            case SidebarSelection.ArchivedSection archivedSection
+                when Workspace.ArchivedItems.Any(a => a.Id == archivedSection.ArchiveId):
+                Workspace.Selection = archivedSection;
+                break;
             case SidebarSelection.BackupEntry(var id)
                 when Workspace.BackupItems.Any(b => b.Id == id):
                 Workspace.Selection = new SidebarSelection.BackupEntry(id);
@@ -1904,6 +1908,11 @@ public sealed partial class MainWindow : Window
                     actionEnabled: archivedEnabled,
                     secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
                     actionMade: made));
+                break;
+            case SidebarSelection.ArchivedSection(var archiveId, var archivedNumber)
+                when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == archiveId) is { } itsCourse:
+                // Read about here, and restored only with its course: no button (#1002 d).
+                DetailHost.Content = EmptyState(ArchivedItem.TitleOf(itsCourse.CourseCode, archivedNumber), itsCourse.Subtitle, null, null);
                 break;
             case SidebarSelection.ArchivedGroup
                 when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:

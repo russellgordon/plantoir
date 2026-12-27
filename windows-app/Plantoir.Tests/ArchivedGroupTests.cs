@@ -187,6 +187,17 @@ public sealed class ArchivedGroupTests : IDisposable
         Assert.Equal(new ArchivedShelf.Single(section), Assert.Single(ArchivedShelf.Rows([section], groups)));
     }
 
+    /// <summary>#1002 d: an archive as Remove makes it says which sections its course holds.</summary>
+    [Fact]
+    public async Task ACourseInTheGroupOpensOnItsSections()
+    {
+        (string courses, _) = TwoInArchived();
+        ArchivedItem item = TheGroup(courses).Items[0];
+        var sections = new ArchivedCourseSections();
+        Assert.True(await sections.ReadWhenOpened(item));
+        Assert.Equal(new[] { 1 }, sections.Of(item));
+    }
+
     [Fact]
     public void ASelectedGroupIsReadBackAndNamesItsRow()
     {

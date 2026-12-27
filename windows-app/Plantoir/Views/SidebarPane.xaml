@@ -25,6 +25,7 @@
                              for both), a deploy scheduled after this row was first
                              shown would be invisible until the app restarted. -->
                         <TreeViewItem ItemsSource="{x:Bind Children}" IsExpanded="{x:Bind IsExpanded}"
+                                      HasUnrealizedChildren="{x:Bind OpensOnRowsReadThen}"
                                       ContextFlyout="{x:Bind Menu, Mode=OneWay}"
                                       AutomationProperties.AutomationId="{x:Bind AutomationId}"
                                       AutomationProperties.Name="{x:Bind SpokenName}"

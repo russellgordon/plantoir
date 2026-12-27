@@ -33,7 +33,7 @@ namespace Plantoir.Core.Models;
 public static class SubjectMenuRules
 {
     /// <summary>What kind of sidebar row is selected.</summary>
-    public enum Row { None, Course, Section, Backup, Archived, AllBackups, ReferenceGroup, ArchivedGroup }
+    public enum Row { None, Course, Section, Backup, Archived, AllBackups, ReferenceGroup, ArchivedGroup, ArchivedSection }
 
     /// <summary>What kind of group a selected group's row is (<see cref="Row.ReferenceGroup"/>): a school year's, the one for no school year, or one the teacher made.</summary>
     public enum GroupKind { None, Year, NoYear, Made }

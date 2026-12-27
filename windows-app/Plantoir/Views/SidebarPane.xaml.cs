@@ -130,6 +130,13 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// <summary>The key a group row's fold is remembered under, for rows that are not a course (#241's reference groups).</summary>
     public string? FoldKey { get; init; }
 
+    /// <summary>
+    /// An archived course opens even before anything is under it: its sections
+    /// are read when it is opened (#1002 d). Bound to the row's
+    /// <c>HasUnrealizedChildren</c>, which draws the chevron.
+    /// </summary>
+    public bool OpensOnRowsReadThen => Archived is { IsCourse: true };
+
     private MenuFlyout? _menu;
     /// <summary>
     /// Rebuilt every `Refresh()` pass (its closures must always hold the
@@ -510,6 +517,7 @@ public sealed partial class SidebarPane : UserControl
         row.IsExpanded = true;
         RecordExpansion(row, expanded: true);
         RefreshSectionsWork(row);
+        if (row.Archived is { IsCourse: true } archivedCourse) _ = ReadTheSectionsOf(archivedCourse);
         _foldRuling.Ask();   // the selected row may be in the list again
         // The selected row may be one just uncovered; it has a place once this expanding is done.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => HighlightTheSelection());
@@ -1256,6 +1264,7 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>One archived course or section, on its own or inside its group; the row in <paramref name="before"/> used again when it still says the same.</summary>
     private SidebarRow ArchivedItemRow(ArchivedItem item, IEnumerable<SidebarRow> before)
     {
+        string? foldKey = item.IsCourse ? ArchivedShelf.FoldKey(item) : null;
         SidebarRow row = before.FirstOrDefault(one => one.Archived?.Id == item.Id && one.Title == item.Title && one.Tooltip == item.Subtitle)
             ?? new SidebarRow
             {
@@ -1264,9 +1273,12 @@ public sealed partial class SidebarPane : UserControl
                 Tooltip = item.Subtitle,
                 Selection = new SidebarSelection.ArchivedEntry(item.Id),
                 Archived = item,
+                IsExpanded = foldKey is not null && Workspace.IsCourseExpanded(foldKey),
+                FoldKey = foldKey,
                 AutomationId = $"archived-{item.Title}",
             };
         row.Menu = ArchivedMenu(item);
+        if (item.IsCourse) ReconcileArchivedSections(row, item);
         return row;
     }
 
@@ -1303,7 +1315,7 @@ public sealed partial class SidebarPane : UserControl
     /// glitch guard above cannot see it. Here, the rows already drawn, once the
     /// tree has laid out what <see cref="Refresh"/> changed; a row drawn later
     /// is opened as it is drawn (<see cref="Rows_ContainerContentChanging"/>).
-    /// Section leaves and the Archived group ask to stay closed and are never
+    /// Section leaves and what is folded in Archived ask to stay closed and are never
     /// touched.
     /// </summary>
     private void ReassertExpansion() =>
@@ -2645,7 +2657,8 @@ public sealed partial class SidebarPane : UserControl
                 // folder by now keeps its own selection and list.
                 if (!TheFolderMovedUnderThisConfirmation(askedIn))
                 {
-                    if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
+                    if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id
+                        || Workspace.Selection is SidebarSelection.ArchivedSection(var courseId, _) && courseId == item.Id)
                         Workspace.Selection = null;
                     Workspace.Reload();
                     _window.ApplyState();

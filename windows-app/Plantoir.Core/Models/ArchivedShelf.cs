@@ -69,15 +69,18 @@ public static class ArchivedShelf
 
     // ---- The fold --------------------------------------------------------------------
 
-    private const string FoldKeyStart = "|archived|group|";
+    private const string FoldKeyStart = "|archived|";
 
     /// <summary>The key a group's fold is remembered under, with the window's others.</summary>
-    public static string FoldKey(string groupId) => FoldKeyStart + groupId;
+    public static string FoldKey(string groupId) => FoldKeyStart + "group|" + groupId;
+
+    /// <summary>The key an archived course's fold is remembered under: its archive's file name (#1002 d).</summary>
+    public static string FoldKey(ArchivedItem course) => FoldKeyStart + "course|" + Path.GetFileName(course.FilePath);
 
     /// <summary>
     /// Whether a row that remembers its fold is open in a window with no fold
-    /// remembered yet: every row but a group in Archived, which is folded until
-    /// the teacher opens it.
+    /// remembered yet: every row but a group or a course in Archived, which
+    /// is folded until the teacher opens it.
     /// </summary>
     public static bool IsOpenUntilFolded(string foldKey) => !foldKey.StartsWith(FoldKeyStart, StringComparison.Ordinal);
 }
