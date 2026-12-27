@@ -1161,7 +1161,10 @@ final class AssistToolRunner {
     private func planPublishClassOn(_ arguments: [String: Any]) -> AssistToolOutcome {
         switch classPlan(arguments) {
         case .failure(let refusal):
-            return AssistToolOutcome.couldNotRead(sayingWhy(refusal))
+            offerTheDatesIfNoneAreOnFile(after: refusal)
+            return AssistToolOutcome.couldNotRead(
+                sayingWhy(refusal), showingTheTeacher: sayingWhyToTheTeacher(refusal)
+            )
         case .success(let planned):
             // In the menu's own sheet too, in place of the table (ruling
             // 227.4): this is the one command of the menu that plans it.
@@ -1180,31 +1183,42 @@ final class AssistToolRunner {
         }
     }
 
+    /// "No class on that day" CAN mean the dates were never given. When it
+    /// does, the way forward is the sheet, not a better sentence. Asked by the
+    /// plan as well as the change (#1198): with "asks before changing" on, a
+    /// plan that refuses ends the turn, and the change never runs.
+    private func offerTheDatesIfNoneAreOnFile(after refusal: AssistToolRefusal) {
+        guard case .noClassOn(_, let code, let number) = refusal,
+              let course = course(withCode: code),
+              hasNoTimetable(forSection: number, in: course) else {
+            return
+        }
+        askForTheTimetable(
+            courseCode: code, sectionNumber: number,
+            because: AssistWording.datesToFindADaysPage(noun: course.configuration.classNoun)
+        )
+    }
+
+    /// `sayingWhy` for the teacher: no class on that day is said in the
+    /// course's noun (#1027 round 4), where the model reads the class form
+    /// (#267).
+    private func sayingWhyToTheTeacher(_ refusal: AssistToolRefusal) -> String {
+        guard surface != .menu, case .noClassOn(let day, let code, let number) = refusal else {
+            return sayingWhy(refusal)
+        }
+        return AssistWording.noClassOnThatDay(
+            weekday: day.weekdayName, date: day.text, code: code, number: number,
+            noun: classNoun(ofCourse: code)
+        )
+    }
+
     private func publishClassOn(_ arguments: [String: Any]) async -> AssistToolOutcome {
         switch classPlan(arguments) {
         case .failure(let refusal):
-            // "No class on that day" CAN mean the dates were never given. When
-            // it does, the way forward is the sheet, not a better sentence.
-            if case .noClassOn(_, let code, let number) = refusal,
-               let course = course(withCode: code),
-               hasNoTimetable(forSection: number, in: course) {
-                askForTheTimetable(
-                    courseCode: code, sectionNumber: number,
-                    because: AssistWording.datesToFindADaysPage(noun: course.configuration.classNoun)
-                )
-            }
-            // The model reads the class form (#267); the teacher reads the
-            // course's noun (#1027 round 4).
-            if surface != .menu, case .noClassOn(let day, let code, let number) = refusal {
-                return AssistToolOutcome.refused(
-                    sayingWhy(refusal),
-                    showingTheTeacher: AssistWording.noClassOnThatDay(
-                        weekday: day.weekdayName, date: day.text, code: code, number: number,
-                        noun: classNoun(ofCourse: code)
-                    )
-                )
-            }
-            return AssistToolOutcome.refused(sayingWhy(refusal))
+            offerTheDatesIfNoneAreOnFile(after: refusal)
+            return AssistToolOutcome.refused(
+                sayingWhy(refusal), showingTheTeacher: sayingWhyToTheTeacher(refusal)
+            )
         case .success(let planned):
             let outcome: AssistToolOutcome = await carryOut(
                 planned.plan,
