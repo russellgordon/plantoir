@@ -47,6 +47,37 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// Has no split view until it is laid out, and then one whose sidebar is
+    /// hidden: what a window of SwiftUI's does as it opens (measured).
+    final class MakesAHiddenSidebarWhenLaidOut: NSView {
+
+        // MARK: - Stored properties
+
+        private var controller: NSSplitViewController?
+
+        // MARK: - Functions
+
+        override func layout() {
+            super.layout()
+            if controller != nil {
+                return
+            }
+            let made: NSSplitViewController = NSSplitViewController()
+            let sidebar: NSSplitViewItem = NSSplitViewItem(sidebarWithViewController: MakesAHiddenSidebarWhenLaidOut.page())
+            sidebar.isCollapsed = true
+            made.addSplitViewItem(sidebar)
+            made.addSplitViewItem(NSSplitViewItem(viewController: MakesAHiddenSidebarWhenLaidOut.page()))
+            controller = made
+            addSubview(made.view)
+        }
+
+        private static func page() -> NSViewController {
+            let page: NSViewController = NSViewController()
+            page.view = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+            return page
+        }
+    }
+
     /// Hears a notification until it is stopped.
     @MainActor
     final class NotificationWatcher: NSObject {
@@ -624,6 +655,21 @@ final class TipPlacesTests: XCTestCase {
         screen.wait("the tip goes with the sidebar") {
             return model.showing == nil
         }
+    }
+
+    /// A window opening with its sidebar hidden, asked before its first
+    /// layout has made the sidebar at all: no tip comes, and none is used up.
+    func testNoTipBeforeAHiddenSidebarIsLaidOut() throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let workspace: WorkspaceModel = emptyWorkspace()
+        let screen: ScreenUnderTest = show(EmptyView(), workspace: workspace, model: model)
+        screen.window.contentView = MakesAHiddenSidebarWhenLaidOut()
+        model.placeIsHere(UUID(), for: .findAnswersInHelp, in: workspace, isReady: true)
+        XCTAssertFalse(SidebarVisibility.isHidden(in: screen.window), "there is no sidebar yet")
+        model.askNow()
+        XCTAssertTrue(SidebarVisibility.isHidden(in: screen.window), "the sidebar is made, and hidden")
+        XCTAssertNil(model.showing, "the sidebar is hidden")
+        XCTAssertFalse(model.seen.contains(PlantoirTip.findAnswersInHelp.rawValue), "it still comes in its turn")
     }
 
     /// None in a window behind; it comes when that window comes to the front.
