@@ -306,7 +306,7 @@ final class PlanSharingTests: XCTestCase {
         let sidebar: String = try AccessibilityNamesTests.source("Views/SidebarView.swift")
         XCTAssertTrue(sidebar.contains("plansStillOpen: PlanShareWatcher.shared.courseRowMark(for: course)"))
         XCTAssertTrue(sidebar.contains("""
-                            SectionRowWarningBadge()
+                            SectionRowProblemBadge(mark: .warning)
                                 .help(plansStillOpen)
                                 .accessibilityLabel(Text(plansStillOpen))
         """))

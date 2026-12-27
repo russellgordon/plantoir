@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The banner on a section only some of whose last change was made (#1068,
-/// page four, drawing 25c): it stays until Put Everything Back or Finish has
-/// worked. No `fixedSize` on the sentence, as for every notice in this column
+/// page four, drawing 25c, with the triangle since ruling 278.5): it stays
+/// until Put Everything Back or Finish has worked. No `fixedSize` on the sentence, as for every notice in this column
 /// (`DeployedFolderNoticeView`).
 struct ChangeLeftPartWayNoticeView: View {
 
@@ -22,6 +22,10 @@ struct ChangeLeftPartWayNoticeView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
+                Image(systemName: StatusColour.warning.symbolName)
+                    .foregroundStyle(StatusColour.warning.style)
+                    // Decorative: the words beside it say it all.
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.callout)
                     .accessibilityIdentifier("changeLeftPartWayNotice")

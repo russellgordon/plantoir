@@ -715,7 +715,7 @@ struct SidebarView: View {
                 folder: folder,
                 course: course,
                 sectionNumber: sectionNumber,
-                deployStoppedAt: stoppedPublish?.when,
+                stoppedDeploy: stoppedPublish,
                 problems: hasProblems,
                 setForLater: scheduledFor,
                 visits: SectionVisits.shared
@@ -1019,7 +1019,7 @@ struct SidebarView: View {
         )
     }
 
-    /// What the orange triangle beside a section means, said in full on hover
+    /// What the mark of a stopped deploy beside a section means, said in full on hover
     /// — and the same sentence again for anyone listening rather than looking.
     ///
     /// One sentence for all three ways a scheduled publish can stop: from the
@@ -1067,8 +1067,8 @@ struct SidebarView: View {
         return sentences.joined(separator: " ")
     }
 
-    /// What a row's mark means, to the pointer and to VoiceOver alike: an
-    /// orange triangle alone says "something", and a teacher should not have
+    /// What a row's mark means, to the pointer and to VoiceOver alike: a
+    /// mark alone says "something", and a teacher should not have
     /// to click to find out what.
     static func markHelp(
         _ mark: SectionRowMark?, stoppedPublish: Bool, hasProblems: Bool, now: Date = Date()
@@ -1093,9 +1093,13 @@ struct SidebarView: View {
     /// (#772).
     static func markIdentifier(_ mark: SectionRowMark?, courseCode: String, sectionNumber: Int) -> String {
         switch mark {
-        case .deployStopped, .problems:
+        case .deployStopped:
             return SidebarView.warningIdentifier(
-                courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: mark == .deployStopped
+                courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: true
+            )
+        case .problems:
+            return SidebarView.warningIdentifier(
+                courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: false
             )
         case .setForLater:
             return SidebarView.clockIdentifier(courseCode: courseCode, sectionNumber: sectionNumber)
@@ -2786,7 +2790,7 @@ struct CourseRowLabel: View {
                 if let plansStillOpen {
                     // At the row's trailing edge, as a section's is.
                     Spacer()
-                    SectionRowWarningBadge()
+                    SectionRowProblemBadge(mark: .warning)
                         .help(plansStillOpen)
                         .accessibilityLabel(Text(plansStillOpen))
                         .accessibilityIdentifier("plansStillOpenBadge-\(course.code)")
@@ -3302,8 +3306,10 @@ struct SectionRowLabel: View {
         case .deploying, .buildingThePreview:
             ProgressView()
                 .controlSize(.small)
-        case .deployStopped, .problems:
-            SectionRowWarningBadge()
+        case .deployStopped(let failed):
+            SectionRowProblemBadge(mark: failed ? .blocking : .warning)
+        case .problems:
+            SectionRowProblemBadge(mark: .warning)
         case .deployed:
             Image(systemName: "checkmark")
                 .foregroundStyle(.secondary)
@@ -3317,19 +3323,25 @@ struct SectionRowLabel: View {
     }
 }
 
-/// The one warning triangle on a section row: a stopped scheduled deploy,
-/// or problems in the section (#994, D38); and on a course row, unit plans
-/// that may still be open (#1087). It wears `StatusColour`'s style,
+/// The one mark of a problem on a section row: the triangle for problems in
+/// the section or a scheduled deploy that Plantoir did not start, the red
+/// circle for a scheduled deploy that failed (#994, D38; ruling 278.2); and
+/// on a course row, the triangle for unit plans that may still be open
+/// (#1087). It wears `StatusColour`'s style,
 /// which on a selected row gives way to the row's own text colour: the
 /// orange triangle measured 1.45:1 on the blue selection in Light, white
 /// there is 5.37:1 (HIG, Color: "Make sure all your app's colors work well
 /// in light, dark, and increased contrast contexts").
-struct SectionRowWarningBadge: View {
+struct SectionRowProblemBadge: View {
+
+    // MARK: - Stored properties
+
+    let mark: StatusColour
 
     // MARK: - Computed properties
 
     var body: some View {
-        Image(systemName: "exclamationmark.triangle.fill")
-            .foregroundStyle(StatusColour.warning.style)
+        Image(systemName: mark.filledSymbolName)
+            .foregroundStyle(mark.style)
     }
 }

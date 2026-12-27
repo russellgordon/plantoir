@@ -21,6 +21,7 @@ extension SectionDetailView {
     var deployAccountNeedNotice: some View {
         if let need = deployAccountNeed, !course.isKeptForReference {
             DeployNoticeView(
+                mark: .blocking,
                 title: need.title,
                 message: need.message,
                 buttonTitle: DeployTokenWording.openSettingsButton,
@@ -37,6 +38,7 @@ extension SectionDetailView {
     var customAddressNotValidNotice: some View {
         if showsTheCustomAddressBanner {
             DeployNoticeView(
+                mark: .warning,
                 title: DeployAccountWording.customAddressTitle(course: course.displayCode, section: sectionNumber),
                 message: DeployAccountWording.customAddressMessage,
                 buttonTitle: DeployAccountWording.customAddressButton,
@@ -88,6 +90,10 @@ struct DeployNoticeView: View {
 
     // MARK: - Stored properties
 
+    /// Red while Deploy cannot be pressed, the triangle for a warning
+    /// (`problemMarks`, ruling 278.1).
+    let mark: StatusColour
+
     let title: String
     let message: String
     let buttonTitle: String
@@ -100,8 +106,8 @@ struct DeployNoticeView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Image(systemName: "exclamationmark.triangle")
-                    .foregroundStyle(StatusColour.warning.style)
+                Image(systemName: mark.symbolName)
+                    .foregroundStyle(mark.style)
                     // Decorative: the words beside it say it all (#993, D20).
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {

@@ -1,0 +1,210 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift",
+  "find": "mark: .blocking,\n                title: need.title",
+  "replace": "mark: .warning,\n                title: need.title",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testTheAccountsNoticeIsRedAndTheCustomDomainsKeepsItsTriangle"
+  ],
+  "breaks": "278.1: the notice that Deploy needs the account wears the triangle again"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift",
+  "find": "mark: .warning,\n                title: DeployAccountWording",
+  "replace": "mark: .blocking,\n                title: DeployAccountWording",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testTheAccountsNoticeIsRedAndTheCustomDomainsKeepsItsTriangle"
+  ],
+  "breaks": "278.1: the custom domain's notice loses its triangle"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Views/ToolchainReadinessNoticeView.swift",
+  "find": ".foregroundStyle(StatusColour.blocking.style)",
+  "replace": ".foregroundStyle(StatusColour.warning.style)",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testAFolderThatCouldNotBeGotReadyIsRed"
+  ],
+  "breaks": "278.1: a folder that is not ready is orange"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Views/ToolchainReadinessNoticeView.swift",
+  "find": "                    .accessibilityHidden(true)\n",
+  "replace": "",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testAFolderThatCouldNotBeGotReadyIsRed"
+  ],
+  "breaks": "VoiceOver reads the mark before the words"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/Assist/AssistWindowView.swift",
+  "find": "Label(entry.text, systemImage: StatusColour.blocking.symbolName)",
+  "replace": "Label(entry.text, systemImage: \"exclamationmark.triangle\")",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testTheAssistantsFailuresAreRed"
+  ],
+  "breaks": "278.1: the assistant's failure wears the triangle"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployTokenRows.swift",
+  "find": "            return .blocking\n",
+  "replace": "            return .warning\n",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testTheTokensStatusLineWearsTheContractsMark"
+  ],
+  "breaks": "278.1: a refused token in Settings wears the triangle"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployTokenRows.swift",
+  "find": "                return .warning\n",
+  "replace": "                return .blocking\n",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testTheTokensStatusLineWearsTheContractsMark"
+  ],
+  "breaks": "278.1: a token that ends soon wears the red mark"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/ScheduledPublishOutcome.swift",
+  "find": "case .tooLateToRun, .courseWasBusy, .couldNotRunAsSetNow, .earlierDeployStillWorking, .succeeded:\n                return false",
+  "replace": "case .tooLateToRun, .courseWasBusy, .couldNotRunAsSetNow, .earlierDeployStillWorking:\n                return true\n            case .succeeded:\n                return false",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testAScheduledDeployWearsRedWhenItFailedAndTheTriangleWhenItWasNotStarted"
+  ],
+  "breaks": "278.2: a deploy that Plantoir did not start wears the red mark"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Views/Section/ScheduledPublishNoticeView.swift",
+  "find": "if outcome.kind.isAFailure {",
+  "replace": "if false {",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testAScheduledDeployWearsRedWhenItFailedAndTheTriangleWhenItWasNotStarted"
+  ],
+  "breaks": "278.2: a deploy that failed wears the triangle in the section"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/SectionRowMark.swift",
+  "find": "        if facts.deployStoppedAt != nil {\n            return .deployStopped(failed: facts.stoppedDeployFailed)",
+  "replace": "        if facts.deployStoppedAt != nil {\n            return .deployStopped(failed: false)",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testAScheduledDeployWearsRedWhenItFailedAndTheTriangleWhenItWasNotStarted"
+  ],
+  "breaks": "278.2: a deploy that failed wears the triangle in the list"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "SectionRowProblemBadge(mark: failed ? .blocking : .warning)",
+  "replace": "SectionRowProblemBadge(mark: .warning)",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testTheRowAndTheNoticeDrawTheirMark"
+  ],
+  "breaks": "278.2: the list draws the triangle for a deploy that failed"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: true",
+  "replace": "courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: false",
+  "classes": [
+   "SectionRowMarkTests"
+  ],
+  "mustFail": [
+   "testTheStoppedDeploysTwoMarksAreTheContracts"
+  ],
+  "breaks": "a stopped deploy's mark takes the name of the problems' mark"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Views/Section/DeployedFolderNoticeView.swift",
+  "find": "isShowing ? \"safari\" : \"info.circle\"",
+  "replace": "isShowing ? \"safari\" : \"exclamationmark.triangle\"",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testADeployedFolderThatWentAwayIsOnlyGoodToKnow"
+  ],
+  "breaks": "278.3: the folder that has gone wears a grey triangle again"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift",
+  "find": "EndedBadlyLine(words: \"Something went wrong\")",
+  "replace": "Label(\"Something went wrong\", systemImage: StatusColour.blocking.filledSymbolName)\n                                    .foregroundStyle(StatusColour.blocking.style)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testAnOutcomeThatWentWrongWearsTheMark"
+  ],
+  "breaks": "278.4: \"Something went wrong\" is red and not bold again"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Views/Console/TaskPanelParts.swift",
+  "find": "            Text(words)\n                .bold()\n",
+  "replace": "            Text(words)\n                .bold()\n                .foregroundStyle(StatusColour.blocking.style)\n",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testAnOutcomeThatWentWrongWearsTheMark"
+  ],
+  "breaks": "278.4: the words are red"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Views/Section/ChangeLeftPartWayNoticeView.swift",
+  "find": "                Image(systemName: StatusColour.warning.symbolName)\n                    .foregroundStyle(StatusColour.warning.style)\n                    // Decorative: the words beside it say it all.\n                    .accessibilityHidden(true)\n",
+  "replace": "",
+  "classes": [
+   "ProblemMarksTests"
+  ],
+  "mustFail": [
+   "testAChangeLeftPartWayWearsTheTriangle"
+  ],
+  "breaks": "278.5: a change left part way has no mark"
+ }
+]

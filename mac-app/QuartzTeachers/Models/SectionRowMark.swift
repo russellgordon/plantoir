@@ -19,13 +19,14 @@ nonisolated enum SectionRowMark: Equatable, Sendable {
     /// A checkmark: a deploy finished then, and nobody has been back.
     case deployed(Date)
 
-    /// The warning: a deploy set for later did not get through.
-    case deployStopped
+    /// A deploy set for later did not get through: the red mark when it
+    /// failed, the warning when Plantoir did not start it (ruling 278.2).
+    case deployStopped(failed: Bool)
 
     /// Glasses: its preview is built and open.
     case previewOpen
 
-    /// The same warning: its last build found problems.
+    /// The warning: its last build found problems.
     case problems
 
     /// A clock: a deploy is set for then.
@@ -57,6 +58,9 @@ nonisolated enum SectionRowMark: Equatable, Sendable {
         /// When a deploy set for later did not get through, while that still
         /// needs attention.
         var deployStoppedAt: Date?
+
+        /// Whether that deploy failed, rather than was never started.
+        var stoppedDeployFailed: Bool = false
 
         var problems: Bool = false
 
@@ -116,12 +120,12 @@ nonisolated enum SectionRowMark: Equatable, Sendable {
         // The newer of the two is the news, and a failure wins a tie.
         if let finishedAt = facts.unseenDeployAt {
             if let stoppedAt = facts.deployStoppedAt, stoppedAt >= finishedAt {
-                return .deployStopped
+                return .deployStopped(failed: facts.stoppedDeployFailed)
             }
             return .deployed(finishedAt)
         }
         if facts.deployStoppedAt != nil {
-            return .deployStopped
+            return .deployStopped(failed: facts.stoppedDeployFailed)
         }
         if facts.previewOpen {
             return .previewOpen

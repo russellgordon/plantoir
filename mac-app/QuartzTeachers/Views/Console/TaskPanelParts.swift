@@ -25,6 +25,29 @@ struct WhyTakingLongButton: View {
     }
 }
 
+/// The line that says a deploy, a preview or a new course ended badly: bold,
+/// in the ordinary text colour, after the red mark (`problemMarks.resultLine`,
+/// ruling 278.4). A share's own line looks the same (`PlanShareFailureSummary`).
+struct EndedBadlyLine: View {
+
+    // MARK: - Stored properties
+
+    let words: String
+
+    // MARK: - Body
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: StatusColour.blocking.filledSymbolName)
+                .foregroundStyle(StatusColour.blocking.style)
+                // Decorative: the words beside it say it all.
+                .accessibilityHidden(true)
+            Text(words)
+                .bold()
+        }
+    }
+}
+
 /// `contracts/shared-rules.json` → `taskDetails` (Russell's ruling 269.3).
 ///
 /// Buttons, https://developer.apple.com/design/human-interface-guidelines/buttons:

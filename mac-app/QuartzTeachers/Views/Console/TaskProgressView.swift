@@ -464,8 +464,7 @@ struct TaskProgressView: View {
                                 Label("Done", systemImage: "checkmark.circle.fill")
                                     .foregroundStyle(StatusColour.finished.style)
                             } else {
-                                Label("Something went wrong", systemImage: StatusColour.blocking.filledSymbolName)
-                                    .foregroundStyle(StatusColour.blocking.style)
+                                EndedBadlyLine(words: "Something went wrong")
                             }
                         }
 

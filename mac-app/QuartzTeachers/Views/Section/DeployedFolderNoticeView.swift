@@ -3,7 +3,8 @@ import SwiftUI
 /// The line in a section's window while its deployed folder is open in the
 /// web browser (#850), with Stop: Russell's ruling of 2026-11-13 put Stop
 /// here and in the Section menu. When the folder went away while it was
-/// shown, the same line says so instead, with a button to dismiss it.
+/// shown, the same line says so instead, with a button to dismiss it: only
+/// good to know, so it wears the “i” (`problemMarks`, ruling 278.3).
 ///
 /// Its own view with nothing read from the environment, and **no
 /// `fixedSize` on the sentence**, which holds for every notice in this
@@ -30,7 +31,7 @@ struct DeployedFolderNoticeView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Image(systemName: isShowing ? "safari" : "exclamationmark.triangle")
+                Image(systemName: isShowing ? "safari" : "info.circle")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 Text(sentence)

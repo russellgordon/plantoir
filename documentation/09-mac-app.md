@@ -1179,12 +1179,14 @@ either way: its deployed site still carries the broken page (ruling 11).
 
 **The marker.** ONE `exclamationmark.triangle.fill`, in the caution orange
 (`StatusColour.warning.style`), on the row (`SidebarView.sectionRowLabel`, drawn
-by `SectionRowWarningBadge`); on a SELECTED row it takes the row's own
+by `SectionRowProblemBadge`); on a SELECTED row it takes the row's own
 colour, white on the blue selection, as the row's words do (#994, D38: the
 orange measured 1.45:1 there), shown while the section's OWN record has a
 row; another section's build never puts it on or takes it off. The stopped
-scheduled deploy already drew the same glyph, so when both apply it is still
-one glyph, and its help and accessibility label say each sentence that applies
+scheduled deploy draws in the same place: the same triangle when Plantoir did
+not start the deploy, the red circle when it failed (ruling 278.2, "One kind of
+problem, one mark" below). When both apply it is still one glyph, the stopped
+deploy's, and its help and accessibility label say each sentence that applies
 (`warningTooltip`). Since #1089 a row shows one mark at a time, so the clock
 gives way to it (next paragraph).
 Identifier `problemsBadge-<COURSE>-section<N>`, or
@@ -2052,6 +2054,23 @@ wrong" use the same red mark (a failed deploy leg does not, ruling 223.14). `fil
 ".fill" for the other two only, since the red mark is already the filled one.
 `OneRedMarkTests` holds where each may be used.
 
+**One kind of problem, one mark, on both computers** (rulings 276 and 278,
+`shared-rules.json` → `problemMarks`): the triangle for a warning, the red
+circle for a more serious problem, the “i” (`info.circle`, secondary) for what
+is only good to know; the shape tells, never the colour alone. Since 278 the
+red mark is also worn by the notice that Deploy needs something about the
+account (`DeployNoticeView`, told which mark by its caller, because the custom
+domain's notice keeps the triangle), a saved token that does not work
+(`DeployTokenRows.statusMark`; one that ends soon keeps the triangle), a folder
+that could not be got ready, the assistant's own failures, and a scheduled
+deploy that FAILED (`ScheduledPublishOutcome.Kind.isAFailure`), in the section
+and in the sidebar; one that Plantoir did not start keeps the triangle. A
+deployed folder that has gone wears the “i”, and a change left part way the
+triangle. The line that says a deploy, a preview or a new course ended badly is
+`EndedBadlyLine`: bold, in the ordinary colour, after the red mark, as a
+share's is. `ProblemMarksTests` reads the contract's rows; `OneRedMarkTests`
+draws the line.
+
 **The values.** Dark keeps the system orange's own published values (R255
 G146 B48, and R255 G160 B86 with Increase Contrast, the HIG's Color page).
 In Light neither system colour passes: the orange is 2.31:1 on white and
@@ -2085,14 +2104,15 @@ and reading Increase Contrast by hand (above).
 
 **Selected rows (D38).** A selected row's background is the accent blue,
 on which no orange or red reaches 3:1. The sidebar's badge
-(`SectionRowWarningBadge`) wears `StatusColour.warning.style`, so on the
+(`SectionRowProblemBadge`) wears its mark's `style`, so on the
 selection it turns white with the row's words (5.37:1; it was 1.45:1). The
 Plan Share documents table is AppKit: its cells are
 `StatusTintedTableCellView`, which sets the caution symbol's tint from the
 cell's `backgroundStyle`, white when AppKit marks the row `.emphasized`
-(it was 1.13:1 there). The stopped-deploy band is the orange at 12% over
-the window: its triangle is 5.05:1 in Light and 6.05:1 in Dark (2.09:1
-with the system orange).
+(it was 1.13:1 there). The stopped-deploy band is its mark's colour at 12%
+over the window: the triangle on it is 5.05:1 in Light and 6.05:1 in Dark
+(2.09:1 with the system orange), the red circle 5.18:1 and 5.82:1 (worked
+out from the Color Sets).
 
 **Finished, and the states between (#1005).** "Done", "Finished" and
 the scheduled-deploy band's good news wear `StatusColour.finished`; the system green they wore is 2.22:1

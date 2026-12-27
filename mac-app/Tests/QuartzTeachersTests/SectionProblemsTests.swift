@@ -521,12 +521,16 @@ final class SectionProblemsTests: XCTestCase {
         let label: String = try body(of: "struct SectionRowLabel: View {", in: sidebar)
         // Since #994 the glyph is drawn by its own view, so it can follow a
         // selected row's colour: ONE badge in the row, and ONE glyph in it.
-        XCTAssertEqual(label.components(separatedBy: "SectionRowWarningBadge()").count - 1, 1,
-                       "one warning badge on a row")
+        // The switch draws it for one mark at a time: a scheduled deploy that
+        // did not get through, or problems in the section (ruling 278.2).
+        XCTAssertEqual(label.components(separatedBy: "SectionRowProblemBadge(").count - 1, 2,
+                       "a badge for a stopped deploy, and one for problems")
+        XCTAssertTrue(label.contains("case .problems:\n            SectionRowProblemBadge(mark: .warning)"),
+                      "problems in the section keep the triangle")
         XCTAssertEqual(label.components(separatedBy: "Image(systemName: \"exclamationmark.triangle").count - 1, 0,
                        "the row draws no warning glyph of its own beside the badge")
-        let badge: String = try body(of: "struct SectionRowWarningBadge: View {", in: sidebar)
-        XCTAssertEqual(badge.components(separatedBy: "Image(systemName: \"exclamationmark.triangle").count - 1, 1,
+        let badge: String = try body(of: "struct SectionRowProblemBadge: View {", in: sidebar)
+        XCTAssertEqual(badge.components(separatedBy: "Image(systemName: ").count - 1, 1,
                        "one warning glyph on a row")
     }
 

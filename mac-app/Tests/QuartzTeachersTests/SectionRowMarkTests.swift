@@ -80,7 +80,7 @@ final class SectionRowMarkTests: XCTestCase {
 
     private func mark(of course: Course, visits: SectionVisits) -> SectionRowMark? {
         return SectionRowMark.mark(for: SectionRowFacts.all(
-            folder: folder, course: course, sectionNumber: 1, deployStoppedAt: nil,
+            folder: folder, course: course, sectionNumber: 1, stoppedDeploy: nil,
             problems: false, setForLater: nil, visits: visits
         ))
     }
@@ -111,6 +111,29 @@ final class SectionRowMarkTests: XCTestCase {
             facts.setForLater = try date(given["setForLater"])
             XCTAssertEqual(
                 SectionRowMark.mark(for: facts)?.name ?? "none", testCase["expect"] as? String, name
+            )
+        }
+    }
+
+    /// A deploy set for later that failed has a mark of another shape than one
+    /// Plantoir did not start (ruling 278.2), and either one's words and name
+    /// are the stopped deploy's.
+    func testTheStoppedDeploysTwoMarksAreTheContracts() throws {
+        let marks: [String: Any] = try XCTUnwrap(rule()["marks"] as? [String: Any])
+        let stopped: [String: Any] = try XCTUnwrap(marks["deployStopped"] as? [String: Any])
+        XCTAssertEqual(stopped["macSymbol"] as? String, StatusColour.warning.filledSymbolName)
+        XCTAssertEqual(stopped["macSymbolWhenItFailed"] as? String, StatusColour.blocking.filledSymbolName)
+        let problems: [String: Any] = try XCTUnwrap(marks["problems"] as? [String: Any])
+        XCTAssertEqual(problems["macSymbol"] as? String, StatusColour.warning.filledSymbolName)
+        for failed in [true, false] {
+            let mark: SectionRowMark = .deployStopped(failed: failed)
+            XCTAssertEqual(mark.name, "deployStopped")
+            XCTAssertEqual(
+                SidebarView.markIdentifier(mark, courseCode: "ICS3U", sectionNumber: 1), "stoppedPublishBadge-ICS3U-section1"
+            )
+            XCTAssertEqual(
+                SidebarView.markHelp(mark, stoppedPublish: true, hasProblems: true),
+                SidebarView.stoppedPublishTooltip() + " " + SectionProblemsWording.markerHelp
             )
         }
     }
@@ -364,7 +387,8 @@ final class SectionRowMarkTests: XCTestCase {
         }
         let unmarked: CGSize = size(nil)
         let marks: [SectionRowMark] = [
-            .deploying, .buildingThePreview, .deployed(Date()), .deployStopped, .previewOpen, .problems,
+            .deploying, .buildingThePreview, .deployed(Date()), .deployStopped(failed: true),
+            .deployStopped(failed: false), .previewOpen, .problems,
             .setForLater(Date())
         ]
         for mark in marks {

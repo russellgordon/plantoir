@@ -51,8 +51,7 @@ struct TaskConsoleView: View {
                         Label(ScriptRunner.closedForADeployOutcome, systemImage: "stop.circle.fill")
                             .foregroundStyle(.secondary)
                     } else {
-                        Label("Failed (exit \(exitCode))", systemImage: StatusColour.blocking.filledSymbolName)
-                            .foregroundStyle(StatusColour.blocking.style)
+                        EndedBadlyLine(words: "Failed (exit \(exitCode))")
                     }
                 }
             }

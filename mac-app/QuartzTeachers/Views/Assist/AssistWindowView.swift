@@ -673,9 +673,10 @@ private struct AssistRestoreNoteView: View {
     // MARK: - Computed properties
 
     var body: some View {
-        Label(note.text, systemImage: note.isProblem ? "exclamationmark.triangle" : "clock.arrow.circlepath")
+        // `problemMarks.assistantFailed`: the red mark (ruling 278.1).
+        Label(note.text, systemImage: note.isProblem ? StatusColour.blocking.symbolName : "clock.arrow.circlepath")
             .font(.callout)
-            .foregroundStyle(note.isProblem ? AnyShapeStyle(StatusColour.warning.style) : AnyShapeStyle(Color.secondary))
+            .foregroundStyle(note.isProblem ? AnyShapeStyle(StatusColour.blocking.style) : AnyShapeStyle(Color.secondary))
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("assistRestoreNote")
@@ -775,8 +776,8 @@ private struct AssistEntryView: View {
 
         case .problem:
             HStack {
-                Label(entry.text, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(StatusColour.warning.style)
+                Label(entry.text, systemImage: StatusColour.blocking.symbolName)
+                    .foregroundStyle(StatusColour.blocking.style)
                     .textSelection(.enabled)
                     .padding(.leading, 12)
                     .padding(.trailing, 9)

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// What a teacher sees when a publish that was set to happen on its own has
-/// something to report — the orange notice when an overnight run did not get
-/// through, and the green one when it did.
+/// something to report — a red notice when an overnight run failed, an orange
+/// one when it was never started, and a green one when it got through.
 ///
 /// At the TOP of the section, above the console, because a teacher opening a
 /// section after a failed overnight publish is looking for why their site is
@@ -33,25 +33,31 @@ struct ScheduledPublishNoticeView: View {
 
     // MARK: - Computed properties
 
-    /// Whether this is something the teacher should be chased about. A
+    /// The mark the notice wears: red for a deploy that failed, the triangle
+    /// for one that Plantoir did not start (`problemMarks`, ruling 278.2). A
     /// success is news rather than a problem, so it is green and quiet.
-    var needsAttention: Bool {
-        return outcome.kind.needsAttention
+    var mark: StatusColour {
+        if outcome.kind.isAFailure {
+            return .blocking
+        }
+        if outcome.kind.needsAttention {
+            return .warning
+        }
+        return .finished
     }
 
-    /// The band's own colour: green for news, orange for a problem. The
+    /// The band's own colour is its mark's. The
     /// band is this colour at 12% over the window (#994, measured with the
     /// caution orange): the triangle on it is 5.05:1 in Light (5.85:1 with
     /// Increase Contrast), 6.05:1 in Dark (6.54:1), and the band's words
     /// 12.61:1 in Light and 9.75:1 in Dark. The system orange's triangle was
     /// 2.09:1 on the same band in Light. The green tick on its own band
     /// (#1005) is 5.56:1 in Light over a white window (4.78:1 over #ECECEC);
-    /// the system green's was 2.01:1.
+    /// the system green's was 2.01:1. The red circle on its own band is
+    /// 5.18:1 in Light (6.73:1 with Increase Contrast) and 5.82:1 in Dark
+    /// (6.32:1), worked out from the Color Sets.
     var bandColour: Color {
-        if needsAttention {
-            return StatusColour.warning.color
-        }
-        return StatusColour.finished.color
+        return mark.color
     }
 
     /// The sentence itself, which lives in `ScheduledPublishOutcome` because
@@ -71,9 +77,7 @@ struct ScheduledPublishNoticeView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: needsAttention
-                  ? "exclamationmark.triangle.fill"
-                  : "checkmark.circle.fill")
+            Image(systemName: mark.filledSymbolName)
                 .foregroundStyle(bandColour)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
