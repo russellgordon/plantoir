@@ -137,7 +137,7 @@ public class AcceleratorUnderDialogUiTests
     /// that a tooltip or a menu's popup is never taken for one. Asked again when the tree does
     /// not answer; no answer is never "none".
     /// </summary>
-    private static List<IntPtr> OwnWindows(DrivenApp app)
+    internal static List<IntPtr> OwnWindows(DrivenApp app)
     {
         var found = Retry.WhileNull(() => DrivenApp.Once("Plantoir's windows", () =>
         {

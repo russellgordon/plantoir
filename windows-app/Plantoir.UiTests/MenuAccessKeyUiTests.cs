@@ -134,20 +134,16 @@ public class MenuAccessKeyUiTests
     public void UnderADialogALetterDoesNothing()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
-        int pid = app.ProcessId;
         app.SelectCourse(CourseFixtures.Renamed);
         EndToEnd.PressMenuBarItem(app, "Course", "courseAddSection");
         string title = MenuBar.Dialog(app, "Course > Add Section…").Name;
-        int windows = app.Desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Length;
 
         AltAnd('f');
         bool opened = OnScreen(app, "fileNewWindow", TimeSpan.FromSeconds(2)) is not null;
         Keyboard.Type(char.ToLowerInvariant(MenuAccessKeys.For("fileNewWindow")[0]));
         Wait.UntilInputIsProcessed();
-        Assert.Null(Retry.WhileNull(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Length > windows ? "a window" : null,
-                                    TimeSpan.FromSeconds(3)).Result);
         Assert.Equal(title, app.OpenDialog()?.Name);
-        Assert.False(opened, "nothing ran, but Alt+F opened the File menu while a dialog was up");
+        Assert.False(opened, "Alt+F opened the File menu while a dialog was up");
 
         TapAlt();
         Keyboard.Type('f');
@@ -158,6 +154,10 @@ public class MenuAccessKeyUiTests
         app.BringToFront();
         AltAnd('f');
         TheMenuShows(app, "fileNewWindow", "Alt+F, once the dialog had closed,");
+        // The menu answers a key pressed after New Window's letter, so that letter has had its
+        // turn: a window it opened would be here. Asked for by class, since this menu is a
+        // top-level element of the process too (#770).
+        Assert.Single(AcceleratorUnderDialogUiTests.OwnWindows(app));
         MenuBar.Close();
         MenuBar.Close();
     }
