@@ -9545,7 +9545,8 @@ a tooltip is one of them, and the pointer rests on the course's row. It asks
 for the window by its handle and for Plantoir's windows by their class, and a
 Plantoir that ended is said first, for it has no windows either.
 `HarnessSourceRuleTests.NoTestCountsTheProcesssTopLevelElements` keeps the
-count out of every UI test.
+count out of every UI test. `MenuAccessKeyUiTests.UnderADialogALetterDoesNothing`
+says how many windows it found when it is not one.
 The neighbouring UI tests the change touches (reference courses, Copy a Page,
 import for reference, Course Settings' Save, the sidebar's names) ran 13 of
 14; `ImportForReferenceUiTests.AnOldWorkingFolderIsImportedShelvedByYearAndLocked`
@@ -17293,6 +17294,10 @@ release cannot carry a page with a missing name, a Mac word or a page still
 being written. The menu bar's paths and keys on the pages are held to
 `MainWindow.Menus.cs` and `SubjectMenuLayout` by `HelpMenuWordsTests`; a menu
 item renamed here is renamed in `help/menu-paths.json` in the same commit.
+Which names a PC's teacher is shown is read from the pages (#1209): one used
+only inside `{{mac}}` runs is not held against Windows, and any other is, so a
+Mac-only menu path needs no list here. The one hole today is Quit Plantoir on
+`quitting.md` (`OwedByHelp`), which has Windows' sentence ruled and not written.
 A button, field or title a page names is held to the string that draws it
 (`help/controls.json` → `windows` → `file`), by every Help build and by
 `help/tests/test_windows_form.py`: one renamed here is renamed there too.
@@ -18704,7 +18709,10 @@ door's hook points for it are marked in `UndoDoor`).
   not-fresh read on another thread never hands out an object a hold is
   changing (1); the blobs-and-begin hold above (2); `AWaiterIsWokenByTheRelease`
   waits on a real signal that the waiter's request is queued
-  (`UndoLock.Take`'s `whenQueued`), not a 300 ms delay (3);
+  (`UndoLock.Take`'s `whenQueued`), not a 300 ms delay (3), and since #1210
+  hears it on the test's own thread through a system event: most likely (it is
+  inferred, not seen) a signal passed on by the thread pool came after the
+  waiter's 20 seconds in a loaded whole suite;
   `AReaderReadsOnWhileAWriterAppends` asserts a reading mid-writing and a
   read-on (4); `UndoJournal`'s process memory is a required argument (5);
   whether a folder reads on is judged by the file system of the volume the

@@ -251,7 +251,8 @@ public class MenuAccessKeyUiTests
         // The menu answers a key pressed after New Window's letter, so that letter has had its
         // turn: a window it opened would be here. Asked for by class, since this menu is a
         // top-level element of the process too (#770).
-        Assert.Single(AcceleratorUnderDialogUiTests.OwnWindows(app));
+        var windows = AcceleratorUnderDialogUiTests.OwnWindows(app);
+        Assert.True(windows.Count == 1, $"Plantoir has {windows.Count} windows, not one: New Window's letter was not kept by the dialog");
         MenuBar.Close();
         MenuBar.Close();
     }
