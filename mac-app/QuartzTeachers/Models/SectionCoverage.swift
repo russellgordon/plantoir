@@ -457,9 +457,10 @@ final class SectionCoverage {
             setChanged(.unknown, key: sectionKey, walkedFor: mapId)
             return
         }
+        let topNames: [String]? = record.topNames
         Task.detached(priority: .utility) {
             let reason: BuildFreshness.RebuildReason? = BuildFreshness.changedSince(
-                reference: startedAt, courseFolder: courseFolder, now: Date()
+                reference: startedAt, courseFolder: courseFolder, now: Date(), topNames: topNames
             )
             let changed: CoverageChange = SectionCoverage.change(for: reason)
             await MainActor.run {

@@ -614,6 +614,23 @@ final class CoverageTabTests: XCTestCase {
         XCTAssertEqual(said, CoverageChange.none, "a map just made, and no page changed")
     }
 
+    /// The names are read as written; anything but a list of text is a
+    /// record without them.
+    func testTheNamesAtTheTopAreReadAsWritten() throws {
+        let cases: [(written: String, names: [String]?)] = [
+            (written: "[\"Welcome.md\", \"Caf\\u00e9\"]", names: ["Welcome.md", "Caf\u{e9}"]),
+            (written: "[]", names: []),
+            (written: "null", names: nil),
+            (written: "[\"Welcome.md\", 3]", names: nil),
+            (written: "\"Welcome.md\"", names: nil),
+        ]
+        for one in cases {
+            let text: String = "{\"version\": 1, \"buildId\": \"b\", \"page\": \"m.html\", \"topNames\": \(one.written)}"
+            let record: CoverageTabRecord = try XCTUnwrap(CoverageTabRecord.parse(Data(text.utf8)), one.written)
+            XCTAssertEqual(record.topNames, one.names, one.written)
+        }
+    }
+
     /// A record made before the names were kept is judged as it was.
     func testAMapWithoutTheNamesAsksTheFoldersOwnTime() async throws {
         let made: (folder: URL, course: Course) = try courseWithAPageAtItsTop()

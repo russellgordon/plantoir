@@ -2260,7 +2260,7 @@ just made said "Pages in the course have changed since then", and the next
 press, finding the folder there already, took it away. The build therefore
 notes the names at the top right after its start (`_names_at_the_top`), and a
 reader that has them compares them with the names there now and leaves the
-folder's time alone. Windows reads them; the mac still asks the folder's time.
+folder's time alone, on both platforms.
 A deploy is not told apart this way: it builds once more than it need, which is
 the safe direction.
 
