@@ -47,7 +47,8 @@ import XCTest
 /// `.keyboardShortcut(.defaultAction)` back under any question's Cancel
 /// (Escape stops closing it), take `role: .destructive` off the public
 /// warning's Share Without a Password (Return presses it), or delete the
-/// `.onExitCommand` from `PlanShareListsSheet` (Escape does nothing).
+/// `.keyboardShortcut(.cancelAction)` from `PlanShareFilesStep` (Escape
+/// does nothing).
 @MainActor
 final class QuestionKeysTests: XCTestCase {
 
@@ -205,7 +206,7 @@ final class QuestionKeysTests: XCTestCase {
         }
     }
 
-    /// The two-lists sheet, presented as `TaskProgressView` presents it.
+    /// The step with the two tables, in a sheet.
     struct ListsPage: View {
 
         // MARK: - Stored properties
@@ -218,18 +219,20 @@ final class QuestionKeysTests: XCTestCase {
             @Bindable var answers = answers
             Color.white
                 .sheet(isPresented: $answers.showing) {
-                    PlanShareListsSheet(
-                        lists: QuestionKeysTests.oneDocument(),
-                        warnsBeforeSharing: false,
-                        onShare: { (_: PlanShareTablesModel) in
+                    PlanShareFilesStep(
+                        model: PlanShareTablesModel(lists: QuestionKeysTests.oneDocument()),
+                        asksAboutThePasswordNext: false,
+                        goOn: {
                             answers.answer = "share"
                             answers.showing = false
                         },
-                        onCancel: {
+                        cancel: {
                             answers.answer = "cancel"
                             answers.showing = false
                         }
                     )
+                    // As `PlanShareSheet` has it, on every step that asks.
+                    .interactiveDismissDisabled()
                 }
         }
     }
@@ -385,7 +388,7 @@ final class QuestionKeysTests: XCTestCase {
         }
     }
 
-    /// The share's console, presented as `PlanShareBar` presents it.
+    /// The share's sheet, presented as `PlanShareBar` presents it.
     struct ConsolePage: View {
 
         // MARK: - Stored properties
@@ -402,7 +405,7 @@ final class QuestionKeysTests: XCTestCase {
                         planRunner.isShowingSheet = showing
                     }
                 )) {
-                    PlanShareConsoleSheet(planRunner: planRunner)
+                    PlanShareSheet(planRunner: planRunner)
                 }
         }
     }
@@ -866,14 +869,15 @@ final class QuestionKeysTests: XCTestCase {
                 filesWithABareSheet.append(file.lastPathComponent)
             }
         }
-        XCTAssertEqual(questionsFound, 9, """
-            The name is taken, the public-address warning, after Change Password, Restore from Backup, Stop Sharing, \
-            the two that remove an assistant (#1002), Remove Token, and a pasted token's class websites (#1129)
+        XCTAssertEqual(questionsFound, 8, """
+            The name is taken, Restore from Backup, Stop Sharing, \
+            the two that remove an assistant (#1002), Remove Token, a pasted token's class websites (#1129), \
+            and deleting an old website (#723)
             """)
         // The class websites question alone takes the place of the box in the
         // box's own sheet; the test below closes it by each route.
         XCTAssertEqual(filesWithABareSheet, ["DeployTokenRows.swift"], "a question is presented with a bare .sheet")
-        XCTAssertEqual(presentedSo, 8)
+        XCTAssertEqual(presentedSo, 7)
     }
 
     /// The class websites question is Cancel however its sheet closes: by

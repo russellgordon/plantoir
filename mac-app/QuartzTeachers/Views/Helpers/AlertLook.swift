@@ -54,6 +54,7 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case couldNotRename
     case renameChangedAScheduledDeploy
     case folderCouldNotBeOpened
+    case commandNeedsTheFolder
     case coursePagesAreLocked
     case obsidianAddOnsOffer
     case reopenObsidian
@@ -72,6 +73,7 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case anotherChangeReachedAPage
     case anotherProgramsVersionWasKept
     case changeNotSaved
+    case frontPageStillShows
     case changeOnlyPartlyMade
     case backupStoppedAChange
     case anotherChangeIsStillBeingMade

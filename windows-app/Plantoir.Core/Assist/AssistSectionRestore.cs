@@ -36,7 +36,8 @@ public static class AssistSectionRestore
     /// <remarks>Disables the button before the click (#899 W8b-19b2); <see cref="Restore"/>'s refusal stays as the backstop.</remarks>
     public static bool WaitsForARename(string courseCode, string? coursesDirectory) =>
         coursesDirectory is not null
-        && Plantoir.Core.Models.CourseActivity.LongChangeIsUnderWay(WorkingFolderOf(coursesDirectory), courseCode);
+        && (Plantoir.Core.Models.CourseActivity.LongChangeIsUnderWay(WorkingFolderOf(coursesDirectory), courseCode)
+            || Plantoir.Core.Models.CourseActivity.CourseIsChangingOutsideUndo(WorkingFolderOf(coursesDirectory), courseCode));
 
     /// <summary>The working folder a courses directory sits in.</summary>
     private static string WorkingFolderOf(string coursesDirectory) =>
@@ -116,7 +117,7 @@ public static class AssistSectionRestore
         if (backupPath is null) throw new Problem(NothingToRestore);
         if (coursesDirectory is null) throw new Problem(NoWorkingFolder);
         string workingFolder = WorkingFolderOf(coursesDirectory);
-        if (Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode))
+        if (Plantoir.Core.Models.CourseActivity.AnotherChangeHoldsTheCourse(workingFolder, courseCode))
             throw new Problem(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
                 Plantoir.Core.Undo.RefusedForAnotherChange.RestoreSection(sectionNumber, courseCode, listIsBusy: false)));
         if (Plantoir.Core.Models.CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is { } renaming)
@@ -139,7 +140,7 @@ public static class AssistSectionRestore
         // #949 E7 review, MEDIUM 2 (the mac's AssistSectionRestore 298): a
         // Rename Unit Word of the course in any window, first, with Round 15's
         // sentence for the section.
-        if (Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode))
+        if (Plantoir.Core.Models.CourseActivity.AnotherChangeHoldsTheCourse(workingFolder, courseCode))
             throw new Problem(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
                 Plantoir.Core.Undo.RefusedForAnotherChange.RestoreSection(sectionNumber, courseCode, listIsBusy: false)));
         if (Plantoir.Core.Models.CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is { } renaming)

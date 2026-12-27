@@ -1192,11 +1192,20 @@ enum SpecialFolderRenamer {
     }
 
     /// Every Markdown page under a course, skipping generated and private trees.
-    nonisolated static func markdownPages(in courseDirectory: URL, fileManager: FileManager = .default) -> [URL] {
+    ///
+    /// A folder that cannot be opened is passed over, unless the caller asks
+    /// to be told: `whenAPlaceCannotBeOpened` is given it, and answers whether
+    /// to go on (#1070). Never asked about a folder this does not walk.
+    nonisolated static func markdownPages(
+        in courseDirectory: URL,
+        fileManager: FileManager = .default,
+        whenAPlaceCannotBeOpened: ((URL, any Error) -> Bool)? = nil
+    ) -> [URL] {
         guard let walker = fileManager.enumerator(
             at: courseDirectory,
             includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
+            options: [.skipsHiddenFiles],
+            errorHandler: whenAPlaceCannotBeOpened
         ) else {
             return []
         }

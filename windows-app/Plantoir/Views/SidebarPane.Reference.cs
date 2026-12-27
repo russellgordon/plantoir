@@ -47,7 +47,7 @@ public sealed partial class SidebarPane
         var groups = ReferenceGroupActions.GroupsToDraw(kept, arrangement, Workspace.FilterText, Today);
         if (groups.Count == 0)
         {
-            if (_referenceGroup is not null) { _roots.Remove(_referenceGroup); _referenceGroup = null; }
+            if (_referenceGroup is not null) { TakeTheHighlightOffWhatLeaves([_referenceGroup]); _roots.Remove(_referenceGroup); _referenceGroup = null; }
             return;
         }
         _referenceGroup ??= new SidebarRow
@@ -128,22 +128,28 @@ public sealed partial class SidebarPane
     {
         var row = new SidebarSelection.CourseItem(course.Code);
         var menu = new MenuFlyout();
-        menu.Items.Add(ObsidianItem(course, null, row));
+        var obsidian = ObsidianItem(course, null, row);
+        menu.Items.Add(obsidian);
+        ObsidianNeedsTheFolder(menu, obsidian);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem(ReferenceCourse.SetSchoolYearMenuItem, Glyphs.Clock, Selecting(row, () => _ = SetSchoolYear(course))));
+        var setSchoolYear = MenuItem(ReferenceCourse.SetSchoolYearMenuItem, Glyphs.Clock, Selecting(row, () => _ = SetSchoolYear(course)));
+        menu.Items.Add(setSchoolYear);
         var moveTo = MoveToGroupItem(course, row);
         menu.Items.Add(moveTo);
-        ReadsAgainWhileOpen(menu, () => moveTo.IsEnabled = ShelfNow().Refusal is null);
+        ReadsAgainWhileOpen(menu, () => moveTo.IsEnabled = TheFoldersDriveIsThere && ShelfNow().Refusal is null);
         // Copy a Page only READS this course (#247): offered on every row.
         var ruled = new List<RuledItem>();
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.CopyAPage,
             MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)))));
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.BackUpNow,
-            MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)))));
+            MenuItem("Back Up Now", RestoreGlyph, SelectingWithoutAsking(row, () => _ = BackUpCourse(course)))));
         ReadsTheRuleWhileOpen(menu, row, ruled);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
-        menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath)));
+        var terminal = MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath)));
+        menu.Items.Add(show);
+        menu.Items.Add(terminal);
+        NeedOnlyTheFolder(menu, setSchoolYear, show, terminal);
         AddRemoval(menu, row, SubjectMenuRules.Item.RemoveCourse, "Remove Course");
         return menu;
     }
@@ -178,10 +184,15 @@ public sealed partial class SidebarPane
         string sectionDir = course.SectionDirectory(number);
         var row = new SidebarSelection.SectionItem(course.Code, number);
         var menu = new MenuFlyout();
-        menu.Items.Add(ObsidianItem(course, number, row));
+        var obsidian = ObsidianItem(course, number, row);
+        menu.Items.Add(obsidian);
+        ObsidianNeedsTheFolder(menu, obsidian);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir))));
-        menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir))));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir)));
+        var terminal = MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir)));
+        menu.Items.Add(show);
+        menu.Items.Add(terminal);
+        NeedOnlyTheFolder(menu, show, terminal);
         // No Remove Section, deliberately: interface.whatIsWithheld lists
         // "Remove Section N (removing the whole course stays)", and the mac's
         // row offering it was a bug #457 fixed. The course's row removes it all.
@@ -305,7 +316,7 @@ public sealed partial class SidebarPane
         string shown = ReferenceCourse.ShownCode(course);
         int? before = SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, Today);
         var picker = YearPicker(before, ShelfNow().Arrangement.NoYearTitle);
-        var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var warning = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
         var dialog = new ContentDialog
         {
             Title = $"Which school year was {shown} taught in?",
@@ -314,6 +325,7 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.SchoolYear);
         void Validate()
         {
             string? trouble = ReferenceGroupActions.YearTrouble(course, ChosenYear(picker), Workspace.Courses, ShelfNow().Arrangement, Today);
@@ -368,6 +380,7 @@ public sealed partial class SidebarPane
     {
         await TheSlotIsFree();
         var question = FactsQuestionDialog.Make(taken.Question, "replaceReferenceCourse");
+        DialogHelp.Give(question, DialogHelpPages.ReplaceReferenceCourse);
         return await ShowDialogSafelyAsync(question) switch
         {
             ContentDialogResult.Primary => new ReferenceReplacer.Answer.Replace(taken.FolderName, taken.Folder),
@@ -386,7 +399,7 @@ public sealed partial class SidebarPane
         var picker = YearPicker(SchoolYear.StartingYear(Today), ShelfNow().Arrangement.NoYearTitle);
         var nameBox = new TextBox { Header = "Folder name" };
         var nameEntry = new RefusedEntry(nameBox, "keepACopyNameProblem");
-        var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var warning = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
         var addOns = ObsidianAddOns.FoundIn(course.DirectoryPath);
         var notes = new StackPanel { Spacing = 8 };
         if (!addOns.IsEmpty)
@@ -408,6 +421,7 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.KeepForReference);
         void Propose()
         {
             if (nameEdited) return;
@@ -561,6 +575,7 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(question, DialogHelpPages.ImportForReference);
         ContentDialogResult? which = await ShowDialogSafelyAsync(question);
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         string? chosen = which switch
@@ -668,7 +683,8 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
-        var tickSomething = new TextBlock { Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap };
+        DialogHelp.Give(importDialog, DialogHelpPages.ImportForReference);
+        var tickSomething = StatusColour.Wear(new TextBlock { Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap }, StatusKind.Blocking);
         // A sheet holding ONE course says nothing of a course of its name on
         // the shelf: Import asks about it (#1002). Why that one was not
         // replaced is said beside the row, and Import stays live.
@@ -707,14 +723,14 @@ public sealed partial class SidebarPane
             };
             var year = YearPicker(course.SuggestedSchoolYear, ShelfNow().Arrangement.NoYearTitle);
             var summary = new TextBlock { Text = ReferenceImport.CourseSectionsAndPages(course.SectionNumbers.Count, course.PageCount), Opacity = 0.75 };
-            var trouble = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+            var trouble = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
             AutomationProperties.SetAutomationId(year, "importYear-" + course.FolderName);
             AutomationProperties.SetAutomationId(trouble, "importTrouble-" + course.FolderName);
             tick.Checked += (_, _) => { notReplaced = null; Validate(); };
             tick.Unchecked += (_, _) => { notReplaced = null; Validate(); };
             year.SelectionChanged += (_, _) => { notReplaced = null; Validate(); };
             rows.Add((tick, year, trouble, course));
-            list.Children.Add(new StackPanel { Spacing = 4, Children = { tick, summary, year, trouble } });
+            list.Children.Add(new StackPanel { Spacing = 4, Children = { tick, summary, year, StatusColour.WithItsMark(trouble) } });
         }
         var body = new StackPanel { Spacing = 10 };
         body.Children.Add(new TextBlock { Text = ReferenceImport.Explanation, TextWrapping = TextWrapping.Wrap });
@@ -828,6 +844,7 @@ public sealed partial class SidebarPane
             Content = said,
             CloseButtonText = "OK",
         };
+        DialogHelp.Give(done, DialogHelpPages.ImportForReference);
         await ShowDialogSafelyAsync(done);
     }
 }

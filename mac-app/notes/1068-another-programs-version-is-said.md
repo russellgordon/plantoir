@@ -28,7 +28,7 @@ Started 20:23, 2026-12-24, hard stop 22:13. Branch from `origin/int/74-fifteenth
 | 223.9 | Put Everything Back or Finish worked, in the alert (every change, Get Ready included) or on the banner | "Another program changed “…” at the same moment." with Also kept; OK closes the sheet |
 
 - An assistant reads the same facts after its answer, in the window and from another app. The answer behind the menu's alert does not repeat them.
-- At Deploy, a class hidden by itself: the message is on the window once the sheet has gone. If it was left part way, the section's banner now has the buttons; that sheet has none.
+- At Deploy, a class hidden by itself: the message is over the question, before the front page's (since `1175-three-ruled-mends.md`; it was on the window once the sheet had gone). If it was left part way, the section's banner now has the buttons; that sheet has none.
 - LOW 5 of 223-E's review is taken (a hidden file beside one of two pages of one file name is still there).
 
 `UndoLeftPartWay` (`settle`, `settleARaceOnItsOnePage`, `pagesChanged`), `JournaledStep.makeOffTheMainActorSettlingARaceOnOnePage`, `AnotherProgramChangedAPage`, `ChangeLeftPartWay`, `StoppedChangeAlert`.

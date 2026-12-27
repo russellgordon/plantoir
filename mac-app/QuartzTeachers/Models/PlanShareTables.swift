@@ -6,6 +6,13 @@ import Observation
 nonisolated enum PlanShareTable: String, CaseIterable {
     case shared
     case notShared
+
+    // MARK: - Computed properties
+
+    /// The table a move goes to from this one.
+    var other: PlanShareTable {
+        return self == .shared ? .notShared : .shared
+    }
 }
 
 /// One row of the two tables before a share of unit plans (#833): a
@@ -131,8 +138,8 @@ nonisolated enum PlanShareTableWording {
     static let columnKind: String = "Kind"
     static let columnNote: String = "Note"
     static let noUnit: String = "Not in a unit"
-    static let moveToNotShared: String = "Don't Share"
-    static let moveToShared: String = "Share"
+    static let moveToNotShared: String = "Move to Not Shared"
+    static let moveToShared: String = "Move to Shared"
     static let moveToNotSharedHelp: String = "Move the selected documents to Not shared"
     static let moveToSharedHelp: String = "Move the selected documents to Shared"
     static let movedToNotShared: String = "{n} moved to Not shared."
@@ -296,10 +303,15 @@ final class PlanShareTablesModel {
 
     // MARK: - Initializer
 
-    init(lists: PlanShareLists) {
+    /// `kept` says where the teacher had moved documents in a share that
+    /// failed: Try Again starts from there (#992).
+    init(lists: PlanShareLists, keeping kept: [String: Table] = [:]) {
         self.lists = lists
         for document in lists.documents {
             places[document.place] = document.start
+            if document.movable, let keptPlace = kept[document.place] {
+                places[document.place] = keptPlace
+            }
         }
     }
 
@@ -367,6 +379,14 @@ final class PlanShareTablesModel {
             lastAnnouncement = words.replacingOccurrences(of: "{n}", with: String(moved))
         }
         return moved
+    }
+
+    /// Moves the other table's selected rows here and says so to VoiceOver:
+    /// the arrow buttons and the Edit menu.
+    func moveTheSelection(to destination: Table) {
+        if move(visibleSelection(in: destination.other), to: destination) > 0 {
+            PlanShareAnnouncer.say(lastAnnouncement)
+        }
     }
 
     /// The selected rows of a table that are showing: what a move button

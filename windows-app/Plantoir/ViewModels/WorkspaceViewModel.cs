@@ -173,7 +173,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         set => _state.IsShowingBackups = value;
     }
 
-    public bool IsCourseExpanded(string code) => ExpandedCourseCodes?.Contains(code) ?? true;
+    public bool IsCourseExpanded(string code) => ExpandedCourseCodes?.Contains(code) ?? ArchivedShelf.IsOpenUntilFolded(code);
 
     public void SetCourseExpanded(string code, bool expanded)
     {
@@ -195,18 +195,25 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     public bool ShowsNoFilterMatches =>
         Workspace.ShowsNoFilterMatches(_state.FilterText, Courses.Count, FilteredCourses.Count);
 
-    public Course? SelectedCourse => Selection switch
+    public Course? SelectedCourse => CourseOf(Selection);
+
+    /// <summary>The course a row is, or is a section of; null for any other row, or one that is not there.</summary>
+    public Course? CourseOf(SidebarSelection? row) => row switch
     {
         SidebarSelection.CourseItem(var code) => Courses.FirstOrDefault(c => c.Code == code),
         SidebarSelection.SectionItem(var code, _) => Courses.FirstOrDefault(c => c.Code == code),
         _ => null,
     };
 
-    public ArchivedItem? SelectedArchivedItem => Selection is SidebarSelection.ArchivedEntry(var id)
+    public ArchivedItem? SelectedArchivedItem => ArchivedItemOf(Selection);
+
+    public ArchivedItem? ArchivedItemOf(SidebarSelection? row) => row is SidebarSelection.ArchivedEntry(var id)
         ? ArchivedItems.FirstOrDefault(a => a.Id == id)
         : null;
 
-    public BackupItem? SelectedBackupItem => Selection is SidebarSelection.BackupEntry(var id)
+    public BackupItem? SelectedBackupItem => BackupItemOf(Selection);
+
+    public BackupItem? BackupItemOf(SidebarSelection? row) => row is SidebarSelection.BackupEntry(var id)
         ? BackupItems.FirstOrDefault(b => b.Id == id)
         : null;
 
@@ -350,7 +357,14 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         // folder a window opens (#949 W5, Round 27 number 4; the mac's
         // pointAtFolder): the picker, Open Recent, a restored window and a new
         // window all come here.
-        if (State == WorkspaceState.Ready) Plantoir.Core.Undo.UndoFolderOpening.Start(path);
+        // First, a whole-course change a killed Plantoir left part way here is
+        // settled (#1070): when one was, the folder is read again, since the
+        // reading above may have met it half changed.
+        if (State == WorkspaceState.Ready)
+        {
+            var window = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            Plantoir.Core.Undo.UndoFolderOpening.Start(path, () => window?.TryEnqueue(() => UndoResultShown.ShowTheResult(path, null, null, null, [this])));
+        }
         // Only when a folder was actually left, so a window adopting its
         // FIRST folder still notifies exactly what it always did — that one
         // runs mid-construction, before the window has finished building
@@ -467,8 +481,33 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     /// <summary>Set only for the length of <see cref="ReloadKeepingUnsavedEdits"/>.</summary>
     private IReadOnlyList<Course>? _keepingUnsavedEditsOf;
 
+    /// <summary>The folder the list on screen was read from; null once a reading found none.</summary>
+    private string? _folderTheListIsOf;
+
+    /// <summary>A reading was asked for while the folder's drive was not connected.</summary>
+    private bool _readingIsOwed;
+
+    /// <summary>
+    /// The folder's drive is back (#1068, ruling 225.5): a list that was not
+    /// read meanwhile, or could not be, is read now. Nothing otherwise.
+    /// </summary>
+    public void ReadTheFolderIfOwed()
+    {
+        if (_state.FolderPath is null || (State == WorkspaceState.Ready && !_readingIsOwed)) return;
+        ReloadKeepingUnsavedEdits(Courses);
+    }
+
     public void Reload()
     {
+        // A drive that is not connected says nothing about its courses: the
+        // list stays, and is read when the drive is back (#1068).
+        if (WorkingFolderDrive.IsAway(_state.FolderPath) && WorkingFolder.IsTheSame(_folderTheListIsOf, _state.FolderPath))
+        {
+            _readingIsOwed = true;
+            return;
+        }
+        _readingIsOwed = false;
+        _folderTheListIsOf = null;
         App.LogDiagnostic("WorkspaceViewModel.Reload starting");
         bool tryAFailedCopyAgain = _tryAFailedCopyAgain;
         _tryAFailedCopyAgain = false;
@@ -489,6 +528,10 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         App.LogDiagnostic("WorkspaceViewModel.Reload: RefreshWorkspace finished, Classify starting");
         State = Workspace.Classify(_state.FolderPath);
         App.LogDiagnostic($"WorkspaceViewModel.Reload: State is {State}");
+        // The drive may have gone unnoticed (a network drive says nothing): once
+        // it is found gone, its return is heard.
+        if (State != WorkspaceState.Ready) WorkingFolderDrive.LookAt(_state.FolderPath);
+        else _folderTheListIsOf = _state.FolderPath;
         if (State == WorkspaceState.Ready)
         {
             if (!Directory.Exists(Workspace.CoursesDirectory(_state.FolderPath)))

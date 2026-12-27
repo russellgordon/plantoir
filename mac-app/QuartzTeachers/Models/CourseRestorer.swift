@@ -343,9 +343,6 @@ enum CourseRestorer {
             whileStaged?(staging)
 
             let step: JournaledStep = JournaledStep(course: course, section: sectionNumber, maker: maker, holds: "course")
-            try step.takeInTree(
-                from: payload, at: sectionURL, heldBy: item.fileURL, heldAt: heldZipURL, inZip: payload.lastPathComponent
-            )
             var numbers: [Int] = course.sectionNumbers
             if !numbers.contains(sectionNumber) {
                 numbers.append(sectionNumber)
@@ -357,20 +354,32 @@ enum CourseRestorer {
                 changed["num_sections"] = numbers.count
                 return changed
             }
-            let plannedSettings: CourseConfiguration.PlannedWrite = try course.configuration.planRecordOnDisk(
-                putTheSectionBack, at: course.configFileURL, into: step
-            )
-            try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+            // Its pages in the course's form (#1070, ruling 234.1). The archive
+            // then no longer holds the section as it lands, so Redo is given a
+            // zip that does. The archive's own move stays in the step, and is
+            // what lets the archive go when the step leaves the list.
+            let pagesWereRewritten: Bool = try PagesThatComeIn(toTheCourseAt: course.directoryURL)
+                .rewriteSection(sectionNumber, unpackedAt: payload)
+            var zipOfItsOwn: URL? = nil
+            let plannedSettings: CourseConfiguration.PlannedWrite
             do {
-                try step.make()
-            } catch {
-                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    throw refusedForAnotherChange(
-                        sectionNumber, courseCode: item.courseCode,
-                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                if pagesWereRewritten {
+                    zipOfItsOwn = try CourseArchiver.holdLeftOut(
+                        try fileManager.contentsOfDirectory(atPath: payload.path).sorted(),
+                        ofFolderAt: payload, workingFolderURL: workingFolderURL
                     )
                 }
-                noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: item.courseCode, section: sectionNumber)
+                try step.takeInTree(
+                    from: payload, at: sectionURL, heldBy: zipOfItsOwn ?? item.fileURL, heldAt: zipOfItsOwn ?? heldZipURL,
+                    inZip: payload.lastPathComponent
+                )
+                plannedSettings = try course.configuration.planRecordOnDisk(
+                    putTheSectionBack, at: course.configFileURL, into: step
+                )
+                try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+                try makeTheStepOfAnArchivedSection(step, sectionNumber: sectionNumber, courseCode: item.courseCode)
+            } catch {
+                CourseArchiver.letGoOfLeftOut(zipOfItsOwn, after: error)
                 throw error
             }
             course.configuration.finishRecord(plannedSettings, putTheSectionBack)
@@ -434,12 +443,7 @@ enum CourseRestorer {
             // u7-4 (`RestoreSwap`'s different-course check and
             // `WholeCourseRestore`'s `checkPayload`), made on the one staged
             // copy before anything moves, so Archived keeps its own words.
-            if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) {
-                throw Problem.backupHoldsNoCopy(item.courseCode)
-            }
-            if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
-                throw Problem.backupSettingsUnreadable(item.courseCode)
-            }
+            try checkAnArchivedCourse(payload, courseCode: item.courseCode)
             whileStaged?(staging)
 
             let step: JournaledStep = JournaledStep(
@@ -496,6 +500,35 @@ enum CourseRestorer {
             noteArchivedCourseLeftAsItWas(
                 error, unpackerSaid: unpackerSaid, courseCode: item.courseCode, archiveName: archiveName
             )
+            throw error
+        }
+    }
+
+    /// Throws unless `payload`, unpacked from Archived, is a copy of the
+    /// course with settings that can be read.
+    static func checkAnArchivedCourse(_ payload: URL, courseCode: String) throws {
+        if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: courseCode) {
+            throw Problem.backupHoldsNoCopy(courseCode)
+        }
+        if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
+            throw Problem.backupSettingsUnreadable(courseCode)
+        }
+    }
+
+    /// Makes the step of a section put back in its empty place, with what the
+    /// alert and the support log say when another change is under way.
+    private static func makeTheStepOfAnArchivedSection(
+        _ step: JournaledStep, sectionNumber: Int, courseCode: String
+    ) throws {
+        do {
+            try step.make()
+        } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                throw refusedForAnotherChange(
+                    sectionNumber, courseCode: courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                )
+            }
+            noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: courseCode, section: sectionNumber)
             throw error
         }
     }
@@ -625,6 +658,10 @@ enum CourseRestorer {
         try fileManager.moveItem(at: archivedSection, to: payload.appendingPathComponent(folderName))
         try hooks.reached(.staged)
 
+        // Its pages in the course's form (#1070), before the step reads them.
+        _ = try PagesThatComeIn(toTheCourseAt: courseURL)
+            .rewriteSection(sectionNumber, unpackedAt: payload.appendingPathComponent(folderName))
+
         let noSharedPages: SectionKeysPlan = SectionKeysPlan(pages: [], pagesNotPutBack: 0)
         let undoStep: UndoRestoreSectionStep = UndoRestoreSectionStep(
             fromArchived: item.courseCode,
@@ -733,7 +770,7 @@ enum CourseRestorer {
     /// The trail's line for a whole course from Archived that did not go
     /// ahead: a full disk and the unpacker's own words as the swap's engine
     /// said them, everything else as `WholeCourseRestore.noteLeftAsItWas`.
-    private static func noteArchivedCourseLeftAsItWas(
+    static func noteArchivedCourseLeftAsItWas(
         _ error: Error, unpackerSaid: String?, courseCode: String, archiveName: String
     ) {
         if let problem = error as? Problem {
@@ -784,7 +821,7 @@ enum CourseRestorer {
     /// the other doors' does (`JournaledWrite.perform`). The teacher reads
     /// the error's own line, as every other action shows it (the u7-6b2 fix
     /// review, MEDIUM 1).
-    private static func noteNothingWasChangedIfTheListCouldNotTakeIt(_ error: Error, course: String, section: Int?) {
+    static func noteNothingWasChangedIfTheListCouldNotTakeIt(_ error: Error, course: String, section: Int?) {
         guard let stepError = error as? JournaledStepError, stepError == .couldNotRecordTheStep else {
             return
         }
@@ -801,7 +838,7 @@ enum CourseRestorer {
     /// still at work is left alone. On the courses' own volume, so the
     /// step's take-in is one rename. Until fix 3 it was a hidden
     /// `courses/.<CODE>.plantoir-restore-<id>` that nothing swept.
-    private static func stagingWhereItIsSwept(
+    static func stagingWhereItIsSwept(
         _ coursesDirectoryURL: URL, courseCode: String, archiveName: String
     ) throws -> URL {
         let staging: URL = RestoreSwap.restoringFolder(coursesDirectoryURL)
@@ -831,7 +868,7 @@ enum CourseRestorer {
 
     /// Plans the archive's move to the held place into the step (#899
     /// u7-4); the held place is made first, and stays.
-    private static func planTheArchivesMove(_ archiveURL: URL, to heldZipURL: URL, into step: JournaledStep) throws {
+    nonisolated static func planTheArchivesMove(_ archiveURL: URL, to heldZipURL: URL, into step: JournaledStep) throws {
         try FileManager.default.createDirectory(
             at: heldZipURL.deletingLastPathComponent(), withIntermediateDirectories: true
         )
@@ -1056,6 +1093,10 @@ enum CourseRestorer {
         // `replaceContents` between two zips the step holds, then the shared
         // pages, planned on the bytes read now and written inside the lock
         // exactly as planned, as the menu's route does (u7-6b-2).
+        //
+        // The section's pages in the course's form first (#1070, ruling
+        // 234.1), so the step's zip of what comes back holds them so.
+        _ = try PagesThatComeIn(toTheCourseAt: courseURL).rewriteSection(sectionNumber, unpackedAt: backedUpSectionURL)
         let plan: SectionKeysPlan = planPerSectionKeys(
             sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false
         )
@@ -1471,6 +1512,11 @@ enum CourseRestorer {
 
         try hooks.reached(.staged)
 
+        // The section's pages in the course's form (#1070, ruling 234.1). The
+        // backup then no longer holds what comes back.
+        let pagesWereRewritten: Bool = try PagesThatComeIn(toTheCourseAt: courseURL)
+            .rewriteSection(sectionNumber, unpackedAt: backedUpSectionURL)
+
         // The shared pages, planned on the bytes read now: the swap never
         // touches them, and the plan is what the step records and what is
         // written inside the lock (#899 u7-6b-2).
@@ -1487,7 +1533,9 @@ enum CourseRestorer {
                 archiveURL: safetyArchive
             )
             do {
-                try step.begin(payload: payload, unpacked: unpacked, plan: plan)
+                try step.begin(
+                    payload: payload, unpacked: unpacked, plan: plan, backupHoldsWhatComesBack: !pagesWereRewritten
+                )
             } catch {
                 if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
                     throw refusedForAnotherChange(
@@ -2442,6 +2490,37 @@ enum CourseRestorer {
             return Problem.courseRanOutOfSpace(courseCode)
         }
         return Problem.backupWillNotUnpack
+    }
+
+    /// What unpacking an archive off the main actor came to.
+    nonisolated struct Unpacked: Sendable {
+
+        // MARK: - Stored properties
+
+        /// The folder it held, or why there is none.
+        let payload: Result<URL, any Error>
+
+        /// The unpacker's own words when it failed, for the activity record.
+        let unpackerSaid: String?
+    }
+
+    /// `unpack`, away from the main actor.
+    @concurrent
+    nonisolated static func unpackOffTheMainActor(
+        _ archiveURL: URL, named expectedName: String, into staging: URL
+    ) async -> Unpacked {
+        var unpackerSaid: String? = nil
+        do {
+            let payload: URL = try unpack(
+                archiveURL, named: expectedName, into: staging,
+                whenTheUnpackerFails: { (said: String) in
+                    unpackerSaid = said
+                }
+            )
+            return Unpacked(payload: .success(payload), unpackerSaid: nil)
+        } catch {
+            return Unpacked(payload: .failure(error), unpackerSaid: unpackerSaid)
+        }
     }
 
     /// Unzips into the given staging folder and returns the payload — the

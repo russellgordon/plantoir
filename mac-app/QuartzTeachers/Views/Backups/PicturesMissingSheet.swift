@@ -16,6 +16,16 @@ struct PicturesMissingSheet: View {
     /// OK: closes the dialog.
     let close: () -> Void
 
+    /// The most pictures shown before the list scrolls inside itself (#1188).
+    /// Fewer than `ListTableMetrics.mostRowsShown`: with twenty the dialog
+    /// was 742 points tall, and its buttons off the smallest screen
+    /// (`CopyPageChecklist.tallestSheet`, 620). With fourteen it is 598.
+    static let mostRowsShown: Int = 14
+
+    /// The same when the kept-files paragraph stands above the list, whose
+    /// longest is the height of four rows.
+    static let mostRowsShownUnderKeptFiles: Int = 10
+
     // MARK: - Computed properties
 
     var body: some View {
@@ -45,6 +55,16 @@ struct PicturesMissingSheet: View {
         .presentationSizing(.fitted)
     }
 
+    /// The list's height: every picture up to the most that leaves the
+    /// dialog's buttons on the smallest screen, then it scrolls.
+    var tableHeight: CGFloat {
+        var mostRows: Int = PicturesMissingSheet.mostRowsShown
+        if report.keptFiles != nil {
+            mostRows = PicturesMissingSheet.mostRowsShownUnderKeptFiles
+        }
+        return ListTableMetrics.height(forRowCount: min(report.rows.count, mostRows), showsHeader: true)
+    }
+
     /// One column, "Picture": each row a picture's folder inside Media and
     /// its name. No `selection:`: the rows are read, not chosen.
     var picturesTable: some View {
@@ -55,7 +75,7 @@ struct PicturesMissingSheet: View {
             }
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
-        .flexibleTableHeight(ListTableMetrics.height(forRowCount: report.rows.count, showsHeader: true))
+        .flexibleTableHeight(tableHeight)
         .accessibilityLabel(Text(RestoreWholeCourseWording.picturesMissingColumn))
         .accessibilityIdentifier("picturesMissingTable")
     }

@@ -5,7 +5,9 @@ import Foundation
 /// section's folder and its files outside the folder, `outside`) whose
 /// `before` is the safety archive the menu made first, with what that
 /// archive leaves out inside the section held (`leftOut`), and whose
-/// `after` is the backup; then each shared page the restore rewrites for
+/// `after` is the backup, or, when a page took the course's form of
+/// Curriculum connection as it came back (#1070, ruling 234.1), a held zip of
+/// what came back; then each shared page the restore rewrites for
 /// the section (its per-section lines put back, or a page made since
 /// hidden from it), as `editLine`s or one `writeFile`, planned before the
 /// swap and written by the restore in the list's lock exactly as planned.
@@ -64,8 +66,9 @@ nonisolated final class UndoRestoreSectionStep {
     /// Archived takes it. Nil for the other two routes.
     private(set) var archiveMove: UndoArchiveMove?
 
-    /// The two zips this step made in the held place (the assistant
-    /// window's), deleted again when the step is not made.
+    /// The zips this step made in the held place of what its sides hold (the
+    /// assistant window's two; the menu's one, when a page was rewritten as it
+    /// came back), deleted again when the step is not made.
     private var heldSides: [URL] = []
 
     /// The step's number once its begin is written; nil until then.
@@ -152,13 +155,22 @@ nonisolated final class UndoRestoreSectionStep {
     /// section's op from the live course and the staged backup at
     /// `payload`, then the shared pages as `plan` will write them. Throws,
     /// with nothing moved, when the step cannot be made.
-    func begin(payload: URL, unpacked: URL, plan: CourseRestorer.SectionKeysPlan) throws {
+    ///
+    /// `backupHoldsWhatComesBack` is false when a page at `payload` was
+    /// rewritten (#1070). The menu's step then names a zip of its own, since
+    /// Redo refuses a zip that does not list as the step recorded. The other
+    /// two routes always make one.
+    func begin(
+        payload: URL, unpacked: URL, plan: CourseRestorer.SectionKeysPlan, backupHoldsWhatComesBack: Bool = true
+    ) throws {
         let root: URL = workingFolderURL
         // Whether the step has gone to the list: from there on, any refusal
         // is the list's (the u7-6b2 fix review, LOW 1).
         var askedTheList: Bool = false
         do {
-            var (ops, blobs) = try planTheSection(root: root, payload: payload, unpacked: unpacked)
+            var (ops, blobs) = try planTheSection(
+                root: root, payload: payload, unpacked: unpacked, backupHoldsWhatComesBack: backupHoldsWhatComesBack
+            )
             for page in plan.pages {
                 guard let path = UndoPlacePath.relative(of: page.url.path, under: root) else {
                     throw JournaledStepError.couldNotRecordTheStep
@@ -237,17 +249,23 @@ nonisolated final class UndoRestoreSectionStep {
 
     /// The section's `replaceContents`, its two listings, and the leftOut
     /// zip of what the safety archive leaves out inside the section.
-    private func planTheSection(root: URL, payload: URL, unpacked: URL) throws -> (ops: [UndoOp], blobs: [Data]) {
+    private func planTheSection(
+        root: URL, payload: URL, unpacked: URL, backupHoldsWhatComesBack: Bool
+    ) throws -> (ops: [UndoOp], blobs: [Data]) {
         let outside: [String] = UndoReplaceContents.outsidePaths(courseCode: courseCode, section: sectionNumber)
         guard let archiveURL else {
             return try planTheAssistantWindowsSection(root: root, payload: payload, unpacked: unpacked, outside: outside)
         }
+        var zipOfWhatComesBack: URL = backupURL
+        if !backupHoldsWhatComesBack {
+            zipOfWhatComesBack = try holdWhatComesBack(at: payload, outside: outside, root: root)
+        }
         guard let listingBefore = UndoReplaceContents.sectionListing(courseURL: courseURL, section: sectionNumber, outside: outside),
               let listingAfter = UndoReplaceContents.sectionListing(courseURL: payload, section: sectionNumber, outside: outside),
               let archiveRelative = UndoPlacePath.relative(of: archiveURL.path, under: root),
-              let backupRelative = UndoPlacePath.relative(of: backupURL.path, under: root),
+              let afterRelative = UndoPlacePath.relative(of: zipOfWhatComesBack.path, under: root),
               case .file(let archiveIdentity) = UndoFileIdentity.read(atPath: archiveURL.path),
-              case .file(let backupIdentity) = UndoFileIdentity.read(atPath: backupURL.path) else {
+              case .file(let afterIdentity) = UndoFileIdentity.read(atPath: zipOfWhatComesBack.path) else {
             throw JournaledStepError.couldNotRecordTheStep
         }
         // Only what lies inside this section: the swap moves nothing else.
@@ -266,19 +284,47 @@ nonisolated final class UndoRestoreSectionStep {
             heldLeftOut = UndoHeldLeftOut(zip: leftOutRelative, identity: leftOutIdentity)
         }
         var inZip: String = ""
-        if payload.standardizedFileURL.path != unpacked.standardizedFileURL.path {
+        if !backupHoldsWhatComesBack || payload.standardizedFileURL.path != unpacked.standardizedFileURL.path {
             inZip = payload.lastPathComponent
         }
         let before: UndoContentsSide = UndoContentsSide(
             zip: archiveRelative, identity: archiveIdentity, inZip: courseURL.lastPathComponent, listingSha: listingBefore.sha
         )
         let after: UndoContentsSide = UndoContentsSide(
-            zip: backupRelative, identity: backupIdentity, inZip: inZip, listingSha: listingAfter.sha
+            zip: afterRelative, identity: afterIdentity, inZip: inZip, listingSha: listingAfter.sha
         )
         let op: UndoOp = UndoOp.replaceContents(
             path: sectionPlace, before: before, after: after, leftOut: heldLeftOut, addOns: nil, outside: outside
         )
         return (ops: [op], blobs: [listingBefore.data, listingAfter.data])
+    }
+
+    /// The menu's zip of what comes back when the backup no longer holds it:
+    /// the section, and each file outside its folder the BACKUP has, which the
+    /// menu's restore brings back too.
+    private func holdWhatComesBack(at payload: URL, outside: [String], root: URL) throws -> URL {
+        var names: [String] = ["section\(sectionNumber)"]
+        for path in insideTheCourse(outside) {
+            if FileManager.default.fileExists(atPath: payload.appendingPathComponent(path).path) {
+                names.append(path)
+            }
+        }
+        guard let zip = try CourseArchiver.holdLeftOut(names, ofFolderAt: payload, workingFolderURL: root) else {
+            throw JournaledStepError.couldNotRecordTheStep
+        }
+        heldSides.append(zip)
+        return zip
+    }
+
+    /// The files outside the section's folder, each by its path inside the
+    /// course.
+    private func insideTheCourse(_ outside: [String]) -> [String] {
+        let coursePrefix: String = "courses/" + courseCode + "/"
+        var paths: [String] = []
+        for path in outside where path.hasPrefix(coursePrefix) {
+            paths.append(String(path.dropFirst(coursePrefix.count)))
+        }
+        return paths
     }
 
     /// The assistant window's section op (#899 M6): before, a held zip of
@@ -291,11 +337,7 @@ nonisolated final class UndoRestoreSectionStep {
     ) throws -> (ops: [UndoOp], blobs: [Data]) {
         let fileManager: FileManager = FileManager.default
         let folderName: String = "section\(sectionNumber)"
-        let coursePrefix: String = "courses/" + courseCode + "/"
-        var outsideInTheCourse: [String] = []
-        for path in outside where path.hasPrefix(coursePrefix) {
-            outsideInTheCourse.append(String(path.dropFirst(coursePrefix.count)))
-        }
+        let outsideInTheCourse: [String] = insideTheCourse(outside)
 
         // The after side, laid out as the course: the backup's section, and
         // each file outside it as the live course has it.

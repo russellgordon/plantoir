@@ -38,6 +38,11 @@ nonisolated enum SubjectMenuRules {
         /// A group's own row on the Reference Courses shelf (#1014, Russell's
         /// ruling 210).
         case referenceGroup
+        /// A group's own row in Archived (#1002).
+        case archivedGroup
+        /// A section of an archived course, which no command acts on: it
+        /// comes back only with its course (#1002).
+        case archivedSection
     }
 
     /// The kinds of group on the Reference Courses shelf, for the group
@@ -161,6 +166,9 @@ nonisolated enum SubjectMenuRules {
 
         /// A Plantoir window is in front with a working folder open.
         var hasFolder: Bool = false
+        /// That folder is on a drive that is not connected, as the last look
+        /// found it (#1068, ruling 225.5).
+        var folderIsAway: Bool = false
         /// That folder's tools are still being copied, or the copy failed (#476).
         var folderGettingReady: Bool = false
         /// A sheet or alert is attached to the window, or the app is modal.
@@ -339,7 +347,8 @@ nonisolated enum SubjectMenuRules {
         }
         // On a backup or archived row, `structuralHold` is the row's course
         // under a Rename folder (#909): the restore waits for it.
-        if situation.row == .archived && !situation.structuralHold {
+        // A group in Archived waits while any course in it does (#1002).
+        if (situation.row == .archived || situation.row == .archivedGroup) && !situation.structuralHold {
             enabled.insert(.restoreFromArchive)
         }
 
@@ -527,7 +536,31 @@ nonisolated enum SubjectMenuRules {
                 enabled.insert(.forward)
             }
         }
+        if situation.folderIsAway {
+            return keepWhatNeedsNoFolder(from: enabled, previewIsRunning: situation.previewIsRunning)
+        }
         return enabled
+    }
+
+    /// What `subjectMenus.whileTheFolderIsAway.staysLive` names: the items
+    /// that need nothing from the working folder.
+    static let needNoFolder: Set<Item> = [
+        .openWorkingFolder, .openRecent, .preview, .openInBrowser,
+        .stopShowingDeployedFolder, .back, .forward, .reloadPage,
+    ]
+
+    /// The enabled items that stay enabled while the working folder's drive
+    /// is not connected (#1068, ruling 225.5). Preview stays only as Stop
+    /// Preview: starting one reads the folder.
+    static func keepWhatNeedsNoFolder(from enabled: Set<Item>, previewIsRunning: Bool) -> Set<Item> {
+        var kept: Set<Item> = []
+        for item in enabled where needNoFolder.contains(item) {
+            if item == .preview && !previewIsRunning {
+                continue
+            }
+            kept.insert(item)
+        }
+        return kept
     }
 
     /// The ways Add Class…'s sheet can use, in the sheet's
@@ -638,7 +671,7 @@ nonisolated enum SubjectMenuRules {
             return .deleteArchive
         case .referenceGroup:
             return .removeGroup
-        case .allBackups, .none:
+        case .archivedGroup, .archivedSection, .allBackups, .none:
             return nil
         }
     }
@@ -658,7 +691,7 @@ nonisolated enum SubjectMenuRules {
             return .removeSection
         case .referenceGroup:
             return .removeGroup
-        case .backup, .archived, .allBackups, .none:
+        case .backup, .archived, .archivedGroup, .archivedSection, .allBackups, .none:
             return nil
         }
     }
@@ -679,7 +712,7 @@ nonisolated enum SubjectMenuRules {
                 return nil
             }
             return .renameGroup
-        case .section, .backup, .archived, .allBackups, .none:
+        case .section, .backup, .archived, .archivedGroup, .archivedSection, .allBackups, .none:
             return nil
         }
     }

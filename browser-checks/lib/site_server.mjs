@@ -103,7 +103,10 @@ function fileFor(siteFolder, path) {
 
 // Starts the server; answers { origin, close, requests } where `requests`
 // counts the paths asked for (the cold-visit row reads what was still open).
-export async function startSiteServer(siteFolder) {
+// `first(path, request, response)`, when given, is asked before each answer:
+// `true` means it has taken the request over (left it unanswered, or broken
+// it off), as a poor connection does (geogebra_second_tap.mjs, #818).
+export async function startSiteServer(siteFolder, { first = null } = {}) {
   const blocks = readHeadersFile(siteFolder)
   let sabotage = { types: {}, hold: {} }
   try {
@@ -119,6 +122,7 @@ export async function startSiteServer(siteFolder) {
       response.writeHead(400).end()
       return
     }
+    if (first !== null && first(path, request, response) === true) return
     const name = path.split("/").pop() ?? ""
     const file = name.startsWith(".") || name.startsWith("_") ? null : fileFor(siteFolder, path)
     const headers = { "Cache-Control": "no-cache", ...headersFor(blocks, path) }

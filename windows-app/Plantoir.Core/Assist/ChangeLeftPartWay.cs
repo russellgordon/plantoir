@@ -21,6 +21,8 @@ public sealed record ChangeLeftPartWay
     public const string OnlyPartlyReady = "{course} Section {section} is only partly ready for the start of the year.";
     public const string OnlySomeTickedPublished = "Only some of the pages you ticked were published.";
     public const string OnlySomeTickedHidden = "Only some of the pages you ticked were hidden.";
+    /// <summary>At Deploy (ruling 226.1).</summary>
+    public const string OnlySomeUntickedHidden = "Only some of the {nouns} you unticked were hidden.";
     public const string OnlySomeNamedPublished = "Only some of the pages you named were published.";
     public const string OnlySomeNamedHidden = "Only some of the pages you named were hidden.";
     public const string OnlyPartlyDuplicated = "The page was only partly duplicated.";
@@ -52,6 +54,7 @@ public sealed record ChangeLeftPartWay
     {
         ["onlySomePublished"] = OnlySomePublished, ["onlySomeHidden"] = OnlySomeHidden, ["onlyPartlyReady"] = OnlyPartlyReady,
         ["onlySomeTickedPublished"] = OnlySomeTickedPublished, ["onlySomeTickedHidden"] = OnlySomeTickedHidden,
+        ["onlySomeUntickedHidden"] = OnlySomeUntickedHidden,
         ["onlySomeNamedPublished"] = OnlySomeNamedPublished, ["onlySomeNamedHidden"] = OnlySomeNamedHidden,
         ["onlyPartlyDuplicated"] = OnlyPartlyDuplicated, ["roomOnlyPartlyMade"] = RoomOnlyPartlyMade, ["onlySomeReDated"] = OnlySomeReDated,
         ["onlyPartlyAdded"] = OnlyPartlyAdded, ["severalOnlyPartlyAdded"] = SeveralOnlyPartlyAdded,
@@ -66,34 +69,13 @@ public sealed record ChangeLeftPartWay
     // ---- Types -----------------------------------------------------------------------
 
     /// <summary>
-    /// One row under the title. Which pages is a list of their names until it
-    /// is said: <see cref="Value"/> is the only place that puts them into words,
-    /// and only for an assistant (<see cref="AsSentences"/>). A teacher reads
-    /// them as a table (<see cref="PageRows"/>, ruling 224.1).
+    /// One row under the title. The pages are counted, never named (rulings
+    /// 225.8 and 227.8): which they are is the table's (<see cref="PageRows"/>).
     /// </summary>
-    public sealed record Row
+    public sealed record Row(string Label, string Value)
     {
-        public string Label { get; }
-
-        /// <summary>The pages the row names, by name; empty for a row that counts them, or says something else.</summary>
-        public IReadOnlyList<string> Pages { get; }
-
-        private readonly string? _words;
-
-        public string Value => _words ?? ListOf(Pages);
-
-        internal Row(string label, IReadOnlyList<string> pages)
-        {
-            Label = label;
-            Pages = pages;
-        }
-
-        internal Row(string label, string words)
-        {
-            Label = label;
-            Pages = [];
-            _words = words;
-        }
+        /// <summary>How many pages, and not the likely cause.</summary>
+        internal bool IsACount { get; init; }
     }
 
     /// <summary>One row of the table: a page by its whole name, and what it is now, <see cref="PublishedLabel"/> or <see cref="HiddenLabel"/>.</summary>
@@ -105,6 +87,13 @@ public sealed record ChangeLeftPartWay
 
     /// <summary>What is done and what is not, then the likely cause.</summary>
     public IReadOnlyList<Row> Rows { get; }
+
+    /// <summary>
+    /// The table's rows, top first: File Explorer's order over the whole table,
+    /// never the finished pages first. Of two pages of one name the finished
+    /// one is first, and each is a row. Empty for a change that is counted.
+    /// </summary>
+    public IReadOnlyList<PageRow> PageRows { get; }
 
     /// <summary>The step itself, which Put Everything Back and Finish settle.</summary>
     internal UndoLeftPartWay Left { get; }
@@ -129,6 +118,14 @@ public sealed record ChangeLeftPartWay
     /// </summary>
     public AnotherProgramChangedAPage? AnotherProgramsVersion { get; init; }
 
+    /// <summary>
+    /// Writes what the activity trail is still to say of the change
+    /// (<c>activityTrail.mustRecord</c>): called when Finish has worked,
+    /// whichever button it was, and never when everything is put back. Null for
+    /// a change whose line is written when it stops. Kept in this process only.
+    /// </summary>
+    internal Action? NoteOnceFinished { get; init; }
+
     // ---- Computed properties ---------------------------------------------------------
 
     /// <summary>The same step of the same folder's list.</summary>
@@ -141,7 +138,8 @@ public sealed record ChangeLeftPartWay
     public SaveThatStopped NotMade => new(Change.TitleFor(Noun), null);
 
     /// <summary>
-    /// The same facts for an assistant. An outside one is not told that
+    /// The same facts for an assistant, which has no table: the pages are
+    /// counted. An outside one is not told that
     /// Plantoir can still put them right: its change has no list to do it from.
     /// </summary>
     public string AsSentences
@@ -167,33 +165,8 @@ public sealed record ChangeLeftPartWay
     public bool IsSaidInATable => AskedOf(Change) is not null && OnePageAlone(Change, Left.PagesChanged) is null;
 
     /// <summary>
-    /// The table's rows, top first: File Explorer's order over the whole table,
-    /// never the finished pages first. Of two pages of one name the finished
-    /// one is first, and each is a row. Empty for a change that is counted.
-    /// </summary>
-    public IReadOnlyList<PageRow> PageRows
-    {
-        get
-        {
-            if (!IsSaidInATable) return [];
-            var inOrder = new List<(PageRow Row, int Place)>();
-            foreach (Row row in Rows)
-                foreach (string page in row.Pages) inOrder.Add((new PageRow(page, row.Label), inOrder.Count));
-            // The place breaks a tie, since the sort itself keeps no order.
-            inOrder.Sort((one, other) =>
-            {
-                int order = StrCmpLogicalW(one.Row.Page, other.Row.Page);
-                return order != 0 ? order : one.Place.CompareTo(other.Place);
-            });
-            var rows = new List<PageRow>();
-            foreach ((PageRow row, _) in inOrder) rows.Add(row);
-            return rows;
-        }
-    }
-
-    /// <summary>
     /// The same as the standard dialog: Finish first and the default, Not Now
-    /// last and Escape's. Pages that are a table are no fact here.
+    /// last and Escape's. Pages that are a table are not counted here too.
     /// </summary>
     public FactsQuestion AsQuestion
     {
@@ -201,7 +174,7 @@ public sealed record ChangeLeftPartWay
         {
             var facts = new List<FactsQuestionRow>();
             foreach (Row row in Rows)
-                if (!IsSaidInATable || row.Pages.Count == 0) facts.Add(new FactsQuestionRow(row.Label, row.Value));
+                if (!IsSaidInATable || !row.IsACount) facts.Add(new FactsQuestionRow(row.Label, row.Value));
             return new FactsQuestion(Title, CanPutBackOrFinish, facts, FinishButton, NotNowButton, PutEverythingBackButton);
         }
     }
@@ -215,6 +188,7 @@ public sealed record ChangeLeftPartWay
         Noun = noun;
         Left = left;
         Rows = RowsOf(change, standing, left.PagesChanged, anotherProgramWrote: left.VersionsSeen.Count > 0);
+        PageRows = IsSaidInATable ? PageRowsOf(change, standing) : [];
     }
 
     internal static ChangeLeftPartWay Of(SaveThatStopped.Change change, ClassNoun noun, UndoLeftPartWay left, UndoStanding standing) =>
@@ -243,7 +217,7 @@ public sealed record ChangeLeftPartWay
 
     /// <summary>The same change with its rows as the pages are now. Reads the pages, so never on the window's thread.</summary>
     internal ChangeLeftPartWay AsItStandsNow() =>
-        new(Title, Change, Noun, Left, Left.StandingNow()) { PreviewWasStopped = PreviewWasStopped };
+        new(Title, Change, Noun, Left, Left.StandingNow()) { PreviewWasStopped = PreviewWasStopped, NoteOnceFinished = NoteOnceFinished };
 
     /// <summary>The same change once a button has settled it and <paramref name="versions"/> of its pages were kept (ruling 223.9).</summary>
     internal ChangeLeftPartWay SettledWith(IReadOnlyList<UndoKeptVersion> versions) =>
@@ -251,7 +225,7 @@ public sealed record ChangeLeftPartWay
 
     /// <summary>The same change with <paramref name="versions"/> to be told by the next button: Plantoir's own try named them.</summary>
     internal ChangeLeftPartWay StillToTellOf(IReadOnlyList<UndoKeptVersion> versions) =>
-        new(Title, Change, Noun, Left.ToTellOf(versions), Left.StandingNow()) { PreviewWasStopped = PreviewWasStopped };
+        new(Title, Change, Noun, Left.ToTellOf(versions), Left.StandingNow()) { PreviewWasStopped = PreviewWasStopped, NoteOnceFinished = NoteOnceFinished };
 
     /// <summary>The pages asked for in a publish or a hide; null for any other change.</summary>
     private static SaveThatStopped.WhatWasAsked? AskedOf(SaveThatStopped.Change change) => change switch
@@ -285,6 +259,9 @@ public sealed record ChangeLeftPartWay
             .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{course}", course, StringComparison.Ordinal),
         SaveThatStopped.Change.Published(var asked) => asked.IsWhatWasTicked ? OnlySomeTickedPublished : OnlySomeNamedPublished,
+        // One class unticked, also when a page it links to was to be hidden with it: there is no "some" of one class (ruling 226.1).
+        SaveThatStopped.Change.Hidden({ IsUntickedAtDeploy: true, IsSeveral: false } asked) => CouldNotFinishHiding.Replace("{page}", asked.What, StringComparison.Ordinal),
+        SaveThatStopped.Change.Hidden({ IsUntickedAtDeploy: true }) => InTheCoursesWord(OnlySomeUntickedHidden, noun),
         SaveThatStopped.Change.Hidden(var asked) => asked.IsWhatWasTicked ? OnlySomeTickedHidden : OnlySomeNamedHidden,
         SaveThatStopped.Change.Duplicated => OnlyPartlyDuplicated,
         SaveThatStopped.Change.MadeRoom => InTheCoursesWord(RoomOnlyPartlyMade, noun),
@@ -304,47 +281,42 @@ public sealed record ChangeLeftPartWay
         // One page alone has its name in the title, and the likely cause and no other row (ruling 224.G3; 225.6).
         if (OnePageAlone(change, pagesChanged) is not null)
             return [new Row(LikelyCause, anotherProgramWrote ? DriveOrAnotherProgram : DriveDisconnectedOrPageInUse)];
-        List<string> done = PageNames(standing.Done);
-        List<string> stillToDo = PageNames(standing.StillToDo);
-        (string doneLabel, string stillToDoLabel, bool areCounted) = change switch
-        {
-            SaveThatStopped.Change.Published => (PublishedLabel, HiddenLabel, false),
-            SaveThatStopped.Change.Hidden => (HiddenLabel, PublishedLabel, false),
-            _ => (DoneLabel, StillToDoLabel, true),
-        };
-        Row RowFor(string label, List<string> pages) =>
-            areCounted ? new Row(label, StartOfYearWording.PagesCounted(pages.Count)) : new Row(label, pages);
+        int done = PageNames(standing.Done).Count, stillToDo = PageNames(standing.StillToDo).Count;
+        (string doneLabel, string stillToDoLabel) = NowLabelsOf(change) ?? (DoneLabel, StillToDoLabel);
         var rows = new List<Row>();
-        if (done.Count > 0) rows.Add(RowFor(doneLabel, done));
-        if (stillToDo.Count > 0) rows.Add(RowFor(stillToDoLabel, stillToDo));
+        if (done > 0) rows.Add(new Row(doneLabel, StartOfYearWording.PagesCounted(done)) { IsACount = true });
+        if (stillToDo > 0) rows.Add(new Row(stillToDoLabel, StartOfYearWording.PagesCounted(stillToDo)) { IsACount = true });
         rows.Add(new Row(LikelyCause, DriveOrAnotherProgram));
         return rows;
     }
 
-    private static List<string> PageNames(IReadOnlyList<string> paths) => paths.Select(SaveThatStopped.PageName).OfType<string>().ToList();
-
-    /// <summary>"Unit 3, Day 2 and Day 3": in File Explorer's order, a unit named once for the pages of it that follow one another.</summary>
-    internal static string ListOf(IReadOnlyList<string> pages)
+    /// <summary>The rows of the table of a publish or a hide.</summary>
+    private static IReadOnlyList<PageRow> PageRowsOf(SaveThatStopped.Change change, UndoStanding standing)
     {
-        var inOrder = new List<string>(pages);
-        inOrder.Sort(InFileExplorersOrder);
-        var names = new List<string>();
-        string? unitBefore = null;
-        foreach (string page in inOrder)
+        if (NowLabelsOf(change) is not { } labels) return [];
+        var inOrder = new List<(PageRow Row, int Place)>();
+        foreach (string page in PageNames(standing.Done)) inOrder.Add((new PageRow(page, labels.Done), inOrder.Count));
+        foreach (string page in PageNames(standing.StillToDo)) inOrder.Add((new PageRow(page, labels.StillToDo), inOrder.Count));
+        // The place breaks a tie, since the sort itself keeps no order.
+        inOrder.Sort((one, other) =>
         {
-            string? unit = null;
-            string name = page;
-            int comma = page.IndexOf(", ", StringComparison.Ordinal);
-            if (comma >= 0)
-            {
-                unit = page[..comma];
-                if (unit == unitBefore) name = page[(comma + 2)..];
-            }
-            unitBefore = unit;
-            names.Add(name);
-        }
-        return names.Count < 2 ? names.FirstOrDefault() ?? "" : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+            int order = StrCmpLogicalW(one.Row.Page, other.Row.Page);
+            return order != 0 ? order : one.Place.CompareTo(other.Place);
+        });
+        var rows = new List<PageRow>();
+        foreach ((PageRow row, _) in inOrder) rows.Add(row);
+        return rows;
     }
+
+    /// <summary>What a page the step has done is now, and one still to do: for a publish or a hide. Null for any other change, whose rows are Done and Still to do.</summary>
+    private static (string Done, string StillToDo)? NowLabelsOf(SaveThatStopped.Change change) => change switch
+    {
+        SaveThatStopped.Change.Published => (PublishedLabel, HiddenLabel),
+        SaveThatStopped.Change.Hidden => (HiddenLabel, PublishedLabel),
+        _ => null,
+    };
+
+    private static List<string> PageNames(IReadOnlyList<string> paths) => paths.Select(SaveThatStopped.PageName).OfType<string>().ToList();
 
     /// <summary>File Explorer's own order of two names.</summary>
     internal static int InFileExplorersOrder(string one, string other) => StrCmpLogicalW(one, other);
@@ -383,6 +355,7 @@ public sealed record ChangeLeftPartWay
             sent["isAWholeUnit"] = asked.IsAWholeUnit;
             sent["isSeveral"] = asked.IsSeveral;
             sent["isFromASheet"] = asked.IsFromASheet;
+            sent["isUntickedAtDeploy"] = asked.IsUntickedAtDeploy;
         }
     }
 
@@ -394,15 +367,19 @@ public sealed record ChangeLeftPartWay
             || NumberOf(sent["section"]) is not { } section) return null;
         string? what = TextOf(sent["what"]);
         SaveThatStopped.WhatWasAsked? asked = what is null ? null
-            : new SaveThatStopped.WhatWasAsked(what, IsTrue(sent["isSeveral"])) { IsAWholeUnit = IsTrue(sent["isAWholeUnit"]), IsFromASheet = IsTrue(sent["isFromASheet"]) };
+            : new SaveThatStopped.WhatWasAsked(what, IsTrue(sent["isSeveral"]))
+            {
+                IsAWholeUnit = IsTrue(sent["isAWholeUnit"]), IsFromASheet = IsTrue(sent["isFromASheet"]),
+                IsUntickedAtDeploy = IsTrue(sent["isUntickedAtDeploy"]),
+            };
         SaveThatStopped.Change? change = TextOf(sent["change"]) switch
         {
             "published" when asked is not null => new SaveThatStopped.Change.Published(asked),
             "hidden" when asked is not null => new SaveThatStopped.Change.Hidden(asked),
             "madeReady" when what is not null => new SaveThatStopped.Change.MadeReady(what, (int)section),
             "duplicated" => new SaveThatStopped.Change.Duplicated(),
-            "madeRoom" => new SaveThatStopped.Change.MadeRoom(),
-            "reDated" => new SaveThatStopped.Change.ReDated(),
+            "madeRoom" => new SaveThatStopped.Change.MadeRoom((int)section),
+            "reDated" => new SaveThatStopped.Change.ReDated((int)section),
             "added" when NumberOf(sent["count"]) is { } count => new SaveThatStopped.Change.Added((int)count),
             _ => null,
         };

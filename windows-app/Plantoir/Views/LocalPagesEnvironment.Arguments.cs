@@ -32,6 +32,9 @@ public static partial class LocalPagesEnvironment
     /// <summary>The Coverage tab's profile (#811).</summary>
     public const string CoverageProfile = "coverage";
 
+    /// <summary>The Help window's profile (#886).</summary>
+    public const string HelpProfile = "help";
+
     /// <summary>The variable that overrides the folder any environment is created with; <c>Program.Main</c> sets it for the section preview.</summary>
     public const string PreviewFolderVariable = "WEBVIEW2_USER_DATA_FOLDER";
 

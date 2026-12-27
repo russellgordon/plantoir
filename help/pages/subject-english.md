@@ -68,7 +68,7 @@ alt: The page The Prologue, Line by Line on the class website, with its Print bu
 - **What a page can hold.** Each of the four has a page named What This Site Can Do, in its Style folder. It shows what a page can hold, with examples of its own.
 
 {{assistant}}
-- **Curriculum expectations and a map of them.** Each of the four has a Curriculum folder with a page for every expectation. Its lesson pages show the expectations they address, under the heading Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
+- **Curriculum expectations and a map of them.** Each of the four has a Curriculum folder with a page for every expectation. Its lesson pages show the expectations they address, in a part named Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
 {{/assistant}}
 
 ## Folders made for the subject

@@ -42,13 +42,13 @@ it — the violation was a *capability* (eval), not a script identity.
 
 The policy covers the code a page's scripts load or import, not only the
 code it links (#594). `script-src` governs a dynamic `import()` exactly as it
-governs a `<script src>`, and Quartz draws Mermaid diagrams from an inline
-module script that does
-`await import("https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs")`.
-Until 2026-10-19 only `<script src>` hosts were collected, so cdnjs was
-never allowed and every Netlify site showed its diagrams as source text
-since the policy existed (Cloudflare, with no policy, drew them). So the
-host of every absolute https:// URL that is the argument of an `import(...)`
+governs a `<script src>`. Until 2026-10-19 only `<script src>` hosts were
+collected, while Quartz imported Mermaid from cdnjs in an inline module, so
+every Netlify site showed its diagrams as source text (Cloudflare, with no
+policy, drew them). Since #566 the site draws them with its own copy
+(static/mermaid/), which 'self' covers, so a site of Plantoir's own making
+names no host here; the rule stays for the scripts a teacher puts on a site.
+So the host of every absolute https:// URL that is the argument of an `import(...)`
 is collected too, and so is the https:// specifier of a static `import …
 from`, a bare `import "…"` and an `export … from` — from every inline script
 on every page, and from every
@@ -129,8 +129,8 @@ def _collect_inline_script_policy(public_dir: Path) -> tuple[list[str], list[str
         loads script from: the src of a <script src="https://...">, and the
         absolute https:// argument of a dynamic import(...), or specifier of
         a static import / export … from, in an inline
-        script or in one of the site's own .js / .mjs files (#594 — Quartz
-        imports Mermaid from cdnjs that way). Same-origin scripts and
+        script or in one of the site's own .js / .mjs files (#594).
+        Same-origin scripts and
         imports are covered by 'self' and need no entry.
     Returns ([], []) rather than raising if public_dir has no HTML yet — the
     CSP is a nice-to-have, never a reason to fail a deploy.
@@ -248,11 +248,9 @@ def write_netlify_headers_file(public_dir: Path) -> int:
     student would notice.
 
     The hosts it allows are every host a page's scripts load or import code from, not
-    only the hosts it links with <script src> (#594): Quartz's Mermaid
-    loader is an inline module that does
-    `await import("https://cdnjs.cloudflare.com/.../mermaid.esm.min.mjs")`,
-    and script-src governs that import, so without cdnjs in the policy every
-    diagram on a Netlify site stayed as its source text.
+    only the hosts it links with <script src> (#594), because script-src
+    governs an import too. Plantoir's own pages load no code from another
+    website (#566), so these are the hosts of scripts a teacher added.
 
     Lines somebody else put in an existing _headers are kept. The block this
     function writes is MARKED and REPLACED on every call, never appended

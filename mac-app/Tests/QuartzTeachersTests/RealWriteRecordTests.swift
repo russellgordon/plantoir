@@ -33,7 +33,7 @@ final class RealWriteRecordTests: XCTestCase {
     /// does not name is that copy's, or a program's that macOS started for
     /// this one (nothing records those), so it is said and never passed over.
     func testTheRecordTellsALeakFromAnotherPlantoirsOwnWrite() {
-        let record: RealWriteRecord = RealWriteRecord(text: "watching\nfile /home/ours\nheld /home/open\nfinished\n")
+        let record: RealWriteRecord = RealWriteRecord(text: "watching\nfile /home/ours\nheld /home/open\nended\nfinished\n")
         let differences: [RealStateDifference] = [
             changedFile("/home/ours"), changedFile("/home/open"), changedFile("/home/theirs"), changedSetting("aSetting"),
         ]
@@ -72,7 +72,7 @@ final class RealWriteRecordTests: XCTestCase {
         let trail: String = "/home/teacher/Library/Logs/Plantoir/activity.txt"
         let agent: String = "/home/teacher/Library/LaunchAgents/ca.russellgordon.Plantoir.x.plist"
         let record: RealWriteRecord = RealWriteRecord(
-            text: "watching\nfile \(trail)\nfile \(agent)\nfile /home/teacher/Library/Caches/other\nfinished\n"
+            text: "watching\nfile \(trail)\nfile \(agent)\nfile /home/teacher/Library/Caches/other\nended\nfinished\n"
         )
         XCTAssertEqual(record.leakedFiles(home: home), [trail, agent])
     }
@@ -84,7 +84,7 @@ final class RealWriteRecordTests: XCTestCase {
     /// here holds only the other copy's trail, then nothing.
     func testARecordedSettingCountsByItself() {
         let record: RealWriteRecord = RealWriteRecord(
-            text: "watching\nsetting assistantAsksBeforeChanging\nfinished\n"
+            text: "watching\nsetting assistantAsksBeforeChanging\nended\nfinished\n"
         )
         for differences in [[changedFile("/home/trail")], []] {
             let withAnother = record.verdict(on: differences, anotherPlantoirWasOpen: true)
@@ -98,7 +98,7 @@ final class RealWriteRecordTests: XCTestCase {
 
     /// One in both is said once.
     func testASettingInTheRecordAndTheComparisonIsSaidOnce() {
-        let record: RealWriteRecord = RealWriteRecord(text: "watching\nsetting aSetting\nfinished\n")
+        let record: RealWriteRecord = RealWriteRecord(text: "watching\nsetting aSetting\nended\nfinished\n")
         for anotherWasOpen in [true, false] {
             let verdict = record.verdict(on: [changedSetting("aSetting")], anotherPlantoirWasOpen: anotherWasOpen)
             XCTAssertEqual(count(of: "aSetting", in: verdict.leaks + verdict.cannotTell), 1)
@@ -109,7 +109,7 @@ final class RealWriteRecordTests: XCTestCase {
     /// (#361), so only the comparison judges those.
     func testAppKitsOwnSettingCountsOnlyWhenItStaysChanged() {
         let key: String = "NSWindow Frame main-AppWindow-1"
-        let record: RealWriteRecord = RealWriteRecord(text: "watching\nappkit \(key)\nfinished\n")
+        let record: RealWriteRecord = RealWriteRecord(text: "watching\nappkit \(key)\nended\nfinished\n")
         for anotherWasOpen in [true, false] {
             let putBack = record.verdict(on: [], anotherPlantoirWasOpen: anotherWasOpen)
             XCTAssertEqual(putBack.leaks + putBack.cannotTell, [])
@@ -145,7 +145,7 @@ final class RealWriteRecordTests: XCTestCase {
 
     /// A skip names what it could not tell and never says the rest is right.
     func testASkipClaimsNoMoreThanWasChecked() throws {
-        let record: RealWriteRecord = RealWriteRecord(text: "watching\nfinished\n")
+        let record: RealWriteRecord = RealWriteRecord(text: "watching\nended\nfinished\n")
         XCTAssertNil(record.skipMessage(cannotTell: []), "A run with nothing left to tell was skipped.")
         let words: String = try XCTUnwrap(record.skipMessage(cannotTell: ["one thing", "another thing"]))
         XCTAssertTrue(words.contains("one thing"))
@@ -160,7 +160,7 @@ final class RealWriteRecordTests: XCTestCase {
     /// it is the only witness for the folders the comparison leaves out. It
     /// says so in its own words, which hold with no other Plantoir open.
     func testARecordThatLostFileEventsIsNeverAPass() throws {
-        let record: RealWriteRecord = RealWriteRecord(text: "watching\nmissed\nfinished\n")
+        let record: RealWriteRecord = RealWriteRecord(text: "watching\nmissed\nended\nfinished\n")
         for anotherWasOpen in [true, false] {
             let verdict = record.verdict(on: [], anotherPlantoirWasOpen: anotherWasOpen)
             XCTAssertEqual(verdict.leaks, [])
@@ -171,14 +171,30 @@ final class RealWriteRecordTests: XCTestCase {
             }
             XCTAssertFalse(words.contains("Another Plantoir"), words)
         }
-        // The end marker's own event can be among the lost ones: the same
-        // skip, not a failure that blames the app for ending early.
-        let noEnd: RealWriteRecord = RealWriteRecord(text: "watching\nmissed\n")
-        XCTAssertFalse(noEnd.stopsForNoKnownReason)
+        // The last event can be among the dropped ones: the same skip.
+        let noEnd: RealWriteRecord = RealWriteRecord(text: "watching\nmissed\nended\n")
+        XCTAssertNil(noEnd.whyItShowsNothing)
         XCTAssertNotNil(noEnd.skipMessage(cannotTell: []))
-        XCTAssertTrue(RealWriteRecord(text: "watching\n").stopsForNoKnownReason)
-        XCTAssertFalse(RealWriteRecord(text: "watching\nfinished\n").stopsForNoKnownReason)
         let both: String = try XCTUnwrap(record.skipMessage(cannotTell: ["one thing"]))
         XCTAssertTrue(both.contains("one thing") && both.contains("macOS dropped some file events"), both)
+    }
+
+    /// Never heard, not heard to the end, or an app that ended early: each a
+    /// failure with its own sentence, though events were dropped too.
+    func testARecordThatShowsNothingIsAFailureAndSaysWhich() throws {
+        let texts: [String: String] = [
+            "unheard\nended\n": "never heard one",
+            "unheard\nmissed\nended\n": "never heard one",
+            "watching\n": "stops before the app ended",
+            "watching\nmissed\n": "stops before the app ended",
+            "": "stops before the app ended",
+            "watching\nended\n": "the last of its file events",
+        ]
+        for (text, words) in texts {
+            let why: String = try XCTUnwrap(RealWriteRecord(text: text).whyItShowsNothing, "This would not have failed: \(text)")
+            XCTAssertTrue(why.contains(words), "\(text): \(why)")
+            XCTAssertFalse(why.contains("dropped"), "\(text): \(why)")
+        }
+        XCTAssertNil(RealWriteRecord(text: "watching\nended\nfinished\n").whyItShowsNothing)
     }
 }

@@ -36,6 +36,7 @@
   {"pattern": "\u2014", "why": "no em dashes used as asides"}
  ],
  "exemptions": [
+  {"phrase": "line of best fit", "pages": ["statistical-plots", "subject-mathematics"], "why": "The name of the line statistics fits through the points of a scatter plot, and the words a plot block takes; it praises nothing."},
   {"phrase": "Python", "pages": ["code", "subject-computer-studies"], "why": "Students' code runs in Python on these pages; it is the language a teacher writes, not the machinery that runs it."},
   {"phrase": "3D models", "pages": ["models-3d"], "why": "The page is about 3D models students can turn (#691); the site's MACHINERY list means a language model."},
   {"phrase": "3D model", "pages": ["models-3d"], "why": "As above, singular."},

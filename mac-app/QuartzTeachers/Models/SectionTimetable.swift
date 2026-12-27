@@ -663,8 +663,6 @@ struct RememberTimetablePlan {
             ))
         }
 
-        lines.append("")
-        lines.append("They are kept inside the course folder, so they travel with it through backup, archive and restore.")
         return lines.joined(separator: "\n")
     }
 

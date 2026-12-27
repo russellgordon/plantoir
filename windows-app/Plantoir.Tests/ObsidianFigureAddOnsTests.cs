@@ -179,6 +179,31 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A <c>plot</c> block is read where the build reads it
+    /// (<c>plotFences.fences.cases</c>), and no add-on is offered for it: the
+    /// website draws it, and no Obsidian add-on does (#1093).
+    /// </summary>
+    [Fact]
+    public void APlotNeedsNoAddOn()
+    {
+        var cases = ContractLoader.LoadJson("shared-rules.json")["plotFences"]!["fences"]!["cases"]!.AsArray();
+        int pagesWithAPlot = 0;
+        foreach (var c in cases)
+        {
+            string name = c!["name"]!.ToString(), page = c["page"]!.ToString();
+            var expected = c["found"]!.AsArray().Select(f => f!["line"]!.GetValue<int>()).ToList();
+            var got = FigureFenceScan.Blocks(page).Where(b => !b.Nested && b.Lang == "plot").Select(b => b.Line).ToList();
+            Assert.True(expected.SequenceEqual(got), $"{name}: expected [{string.Join(", ", expected)}], got [{string.Join(", ", got)}]");
+            if (expected.Count == 0) continue;
+            string course = NewCourse($"plots{pagesWithAPlot++}");
+            File.WriteAllText(Path.Combine(course, "Survey.md"), page, new UTF8Encoding(false));
+            Assert.True(ObsidianFigureAddOns.AddOnsForKinds(ObsidianFigureAddOns.KindsUsed(course, AllKinds)).Count == 0,
+                        $"{name}: an add-on is offered for a plot");
+        }
+        Assert.True(pagesWithAPlot >= 4, $"only {pagesWithAPlot} pages with a plot");
+    }
+
     [Fact]
     public void EveryWhichPagesCase()
     {

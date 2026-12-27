@@ -249,6 +249,16 @@ public sealed class DeployTokenPanelTests : IDisposable
         Assert.Equal(arguments, start.ArgumentList.Skip(start.ArgumentList.Count - arguments.Count));
     }
 
+    /// <summary>A folder a program was started in cannot be renamed or moved in File Explorer until it ends.</summary>
+    [Fact]
+    public void AskingAboutATokenHoldsNoWorkingFolder()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "RecentB");
+        var start = DeployTokenLauncher.StartInfo(folder, DeployTokenLauncher.Arguments("saved", DeployTokenDestination.Netlify, ""));
+        Assert.Equal(Environment.SystemDirectory, start.WorkingDirectory);
+        Assert.Contains(Path.Combine(folder, DeployCommand.ScriptName), start.ArgumentList);
+    }
+
     // ---- The rows -------------------------------------------------------------
 
     [Fact]
@@ -398,8 +408,10 @@ public sealed class DeployTokenPanelTests : IDisposable
         var removing = panel.RemoveAsync();
         Assert.Equal(DeployTokenPanel.StatusKind.Checking, panel.Status);
         Assert.False(panel.CanRemove || panel.CanChange || panel.CanAdd);
-        await panel.CheckAsync();
+        // Not awaited before the look at what was asked: a check that did begin waits for an answer given further down.
+        var askedForDuringIt = panel.CheckAsync();
         Assert.Equal(new[] { "status", "remove" }, asked);
+        await askedForDuringIt;
 
         removal.SetResult(Said(false, "notSaved"));
         await removing;
@@ -408,6 +420,25 @@ public sealed class DeployTokenPanelTests : IDisposable
         Assert.True(panel.HasNoToken && panel.CanAdd);
         Assert.Equal("", _own.Settings.CloudflareTokenEndsOn);
         Assert.Equal(State.NotSaved, _states.Tokens.Cloudflare);
+    }
+
+    /// <summary>A row that says "Connected" stops saying so as soon as the removal begins, not when it ends.</summary>
+    [Fact]
+    public async Task ARemovalOfAConnectedTokenNoLongerSaysConnected()
+    {
+        var removal = new TaskCompletionSource<DeployTokenAnswer?>();
+        var panel = new DeployTokenPanel(DeployTokenDestination.Cloudflare, _own.Settings, _states, () => _folder,
+            (_, arguments, _) => arguments[1] == "remove" ? removal.Task : Task.FromResult<DeployTokenAnswer?>(Said(true, "accepted")));
+        await panel.CheckAsync();
+        Assert.True(panel.IsConnected(DateTimeOffset.UtcNow, TimeZoneInfo.Utc));
+
+        var removing = panel.RemoveAsync();
+        Assert.Equal(DeployTokenPanel.StatusKind.Checking, panel.Status);
+        Assert.False(panel.IsConnected(DateTimeOffset.UtcNow, TimeZoneInfo.Utc));
+
+        removal.SetResult(Said(false, "notSaved"));
+        await removing;
+        Assert.True(panel.HasNoToken);
     }
 
     /// <summary>A removal the launcher does not confirm is not called one.</summary>

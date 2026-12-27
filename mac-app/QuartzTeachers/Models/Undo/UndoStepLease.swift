@@ -3,7 +3,8 @@ import Foundation
 /// A work lease an Undo or Redo of a step takes while it runs (#899 u7-12,
 /// `shared-rules.json` → `undo.holdCases`): the step's `holds`
 /// (`undoJournal.stepKeys.holds`) names it, or, for a step with no course,
-/// each course folder the step removes does (#1127).
+/// each course folder the step removes or brings back does (#1127, #1002).
+/// A Rename Course's step takes one for each of its two codes (#1193).
 nonisolated struct UndoStepLease: Equatable, Sendable {
 
     // MARK: - Stored properties
@@ -20,12 +21,13 @@ nonisolated struct UndoStepLease: Equatable, Sendable {
 
     /// The leases `step` names, taken all or none: `section`, that section
     /// of its course; `course` (or a section step with no section), the
-    /// whole course; for a step with no course, the whole of every course
-    /// its `removeTree` ops take out (#1127). None for a folder that cannot
-    /// be reached.
+    /// whole course; for a Rename Course, the whole course under its old code
+    /// and its new one (#1193); for a step with no course, the whole of every
+    /// course its tree ops take out or bring back (#1127, #1002). None for a
+    /// folder that cannot be reached.
     static func of(_ step: UndoStep, resolveRoot: (UndoWorkingFolder) -> URL?) -> [UndoStepLease] {
         guard let course = step.course else {
-            return ofEveryCourseRemoved(by: step, resolveRoot: resolveRoot)
+            return ofEveryCourseMoved(by: step, resolveRoot: resolveRoot)
         }
         guard let folder = step.workingFolder, let root = resolveRoot(folder) else {
             return []
@@ -34,12 +36,25 @@ nonisolated struct UndoStepLease: Equatable, Sendable {
         if step.holds == "section", let stepSection = step.section, stepSection > 0 {
             section = stepSection
         }
-        return [UndoStepLease(folderPath: FolderIdentity.canonicalPath(root.path), courseCode: course.uppercased(), section: section)]
+        let folderPath: String = FolderIdentity.canonicalPath(root.path)
+        var leases: [UndoStepLease] = [UndoStepLease(folderPath: folderPath, courseCode: course.uppercased(), section: section)]
+        // Its course is the new code alone, and the course is under the old
+        // one whenever the rename is undone.
+        if let codes = BuildOutputLocation.codesOfARename(step.ops) {
+            for code in [codes.old, codes.new] {
+                let lease: UndoStepLease = UndoStepLease(folderPath: folderPath, courseCode: code.uppercased(), section: nil)
+                if !leases.contains(lease) {
+                    leases.append(lease)
+                }
+            }
+        }
+        return leases
     }
 
-    /// The whole-course lease of each course a step with no course removes.
-    private static func ofEveryCourseRemoved(by step: UndoStep, resolveRoot: (UndoWorkingFolder) -> URL?) -> [UndoStepLease] {
-        let courses: [String] = coursesRemoved(byAStepWithNoCourse: step)
+    /// The whole-course lease of each course a step with no course removes or
+    /// brings back.
+    private static func ofEveryCourseMoved(by step: UndoStep, resolveRoot: (UndoWorkingFolder) -> URL?) -> [UndoStepLease] {
+        let courses: [String] = coursesMoved(byAStepWithNoCourse: step)
         if courses.isEmpty {
             return []
         }
@@ -58,15 +73,16 @@ nonisolated struct UndoStepLease: Equatable, Sendable {
     }
 
     /// The course folders (`courses/<name>`) a step with no course names in
-    /// its `removeTree` ops, in the step's order: what its Redo takes out and
-    /// its Undo brings back (#1127). None for a step with a course, whose own
-    /// `holds` says what it takes.
-    static func coursesRemoved(byAStepWithNoCourse step: UndoStep) -> [String] {
+    /// its `removeTree` ops (Remove Group: its Redo takes them out and its Undo
+    /// brings them back, #1127) and its `createTree` ops (Restore on a group in
+    /// Archived, the other way round, #1002), in the step's order. None for a
+    /// step with a course, whose own `holds` says what it takes.
+    static func coursesMoved(byAStepWithNoCourse step: UndoStep) -> [String] {
         if step.course != nil {
             return []
         }
         var courses: [String] = []
-        for op in step.ops where op.knownKind == .removeTree {
+        for op in step.ops where op.knownKind == .removeTree || op.knownKind == .createTree {
             if let path = op.path, let course = UndoMenuJudgedAnswer.courseFolderName(path) {
                 courses.append(course)
             }
@@ -151,6 +167,10 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
         // 31, item 5), as its claim bars the course's other changes.
         for rename in CourseActivity.store.activeUnitWordRenames {
             found.add(rename.folderPath, rename.courseCode, nil)
+        }
+        // A change of a whole course made outside Undo (#1070).
+        for change in CourseActivity.activeChangesOutsideUndo {
+            found.add(change.folderPath, change.courseCode, nil)
         }
         if let assistant = AssistActivity.active,
            AssistActivity.isWorking(folderPath: assistant.folderPath, courseCode: assistant.courseCode, sectionNumber: assistant.sectionNumber) {
@@ -302,8 +322,15 @@ enum UndoLeaseTaking {
         }
         // 4. A reference course brought back is locked while it is still
         // held, before anything else can reach it (#1127).
-        if case .undone = outcome, case .step(let record) = answer {
-            await ReferenceCourseUpkeep.lockCoursesBroughtBack(byAnUndoOf: record.step, resolveRoot: resolveRoot)
+        var hasMoved: Bool = false
+        switch outcome {
+        case .undone, .redone:
+            hasMoved = true
+        default:
+            break
+        }
+        if hasMoved, case .step(let record) = answer {
+            await ReferenceCourseUpkeep.lockCoursesBroughtBack(byAMoveOf: record.step, resolveRoot: resolveRoot)
         }
         // 5. A removal's banner goes with an Undo and comes back with a
         // Redo, in every window on the folder (Round 43 number 67). Finding

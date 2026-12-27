@@ -322,6 +322,66 @@ public class SectionProblemsContractTests
     }
 
     /// <summary>
+    /// Every mistake a plot can have (<c>plotFences.errors.reasons</c>, each
+    /// with the sentence the contract says of its own sample) goes from the
+    /// record the build writes to the table's columns: the Kind word, the page,
+    /// and the item with its line, whole and as written (#1093, ruling 236.5).
+    /// </summary>
+    [Fact]
+    public void EveryPlotMistakeIsTheRowTheContractSays()
+    {
+        const string kind = "figuresCouldNotBeDrawn", page = "Unit 3/Box Plots";
+        var rules = ContractLoader.LoadJson("shared-rules.json");
+        string label = Section()["kinds"]!.AsArray().Single(k => k!["kind"]!.ToString() == kind)!["label"]!.ToString();
+        var check = rules["siteHealth"]!["checks"]!.AsArray().Single(c => c!["name"]!.ToString() == kind)!;
+        string sentence = SectionProblemsWording.Fill(check["sentence"]!.ToString(), new Dictionary<string, string>
+            { ["page"] = page, ["course"] = "MPM2D", ["section"] = "1" });
+
+        // The rows, as the build writes them into the record.
+        var rows = new JsonArray();
+        var items = new List<string>();
+        foreach (var reason in rules["plotFences"]!["errors"]!["reasons"]!.AsArray())
+        {
+            foreach (var wording in reason!["words"]!.AsArray())
+            {
+                if (wording!["says"] is not { } says)
+                {
+                    Assert.True(wording["awaits"] is not null, $"{reason["reason"]} has no sentence, and nothing says why");
+                    continue;
+                }
+                string item = SectionProblemsWording.Fill(check["figureLine"]!.ToString(), new Dictionary<string, string>
+                {
+                    ["page"] = page, ["kind"] = check["kinds"]!["statplot"]!.ToString(), ["block"] = "1", ["line"] = "14",
+                    ["reason"] = says.ToString(),
+                });
+                items.Add(item);
+                rows.Add(new JsonObject
+                {
+                    ["id"] = $"{kind}|{page}|statplot|k{items.Count}", ["kind"] = kind, ["page"] = page,
+                    ["reason"] = reason["reason"]!.ToString(), ["item"] = item, ["sentence"] = sentence, ["detail"] = "d",
+                    ["fixable"] = false, ["prompt"] = "p", ["from"] = "build",
+                });
+            }
+        }
+        Assert.True(items.Count >= 30, $"only {items.Count} sentences");
+        var read = SectionProblemsRecord.Parse(new JsonObject
+        {
+            ["version"] = 1, ["course"] = "MPM2D", ["section"] = 1, ["buildId"] = "B",
+            ["builtAt"] = "2026-11-01T13:00:00Z", ["occasion"] = "preview", ["rows"] = rows,
+        }.ToJsonString())!;
+
+        // What the table shows of each.
+        Assert.Equal(items, read.Rows.Select(row =>
+            SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.State(row, read, Array.Empty<SectionProblemsRecord>()))));
+        Assert.All(read.Rows, row =>
+        {
+            Assert.Equal(label, SectionProblemsWording.LabelOfKind(row.Kind));
+            Assert.Equal(page, SectionProblemsWording.PageColumn(row));
+            Assert.StartsWith(sentence, SectionProblemsWording.Help(row), StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     /// The page and course names a teacher can type are shown as written: a
     /// cmd metacharacter, a quote or a newline in a page's place reaches the
     /// table's columns unchanged (review change 8; handing such text to a
@@ -373,7 +433,7 @@ public class SectionProblemsContractTests
      "rows": [
       {"id": "figuresCouldNotBeDrawn|Unit 1/Graphs|tikz|k1", "kind": "figuresCouldNotBeDrawn", "page": "Unit 1/Graphs",
        "reason": "undefinedCommand", "item": "“Unit 1/Graphs”, diagram 2, line 14: \\foo isn't a command LaTeX knows here",
-       "sentence": "A diagram or graph on “Unit 1/Graphs” in MPM2D Section 1 could not be drawn.", "detail": "d",
+       "sentence": "A diagram, graph or plot on “Unit 1/Graphs” in MPM2D Section 1 could not be drawn.", "detail": "d",
        "fixable": false, "prompt": "p", "from": "build", "firstSeen": "2026-11-01T13:00:00Z", "lastSeen": "2026-11-01T13:00:00Z"},
       {"id": "filesTooLargeForCloudflare|Media/talk.mp4", "kind": "filesTooLargeForCloudflare", "page": "",
        "reason": "", "item": "Media/talk.mp4 (40.0 MB)", "sentence": "s", "detail": "d", "fixable": false, "prompt": "p",

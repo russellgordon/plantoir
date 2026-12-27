@@ -576,7 +576,7 @@ public sealed class ClubNounTests : IDisposable
     /// <summary>
     /// #1027's review, MEDIUM 1: Meetings ▸ Meeting Dates… opens the Class
     /// Dates dialog, and in a club what it says itself is the contract's
-    /// <c>…ForAMeeting</c> twin: the purpose line, the status once the dates
+    /// <c>…ForAMeeting</c> twin: the status once the dates
     /// are read, the refusal of a date too far from today and the refusal of
     /// a half-read column. What the model reads stays the class form. MUST
     /// FAIL with any of them said in the ordinary noun.
@@ -591,7 +591,6 @@ public sealed class ClubNounTests : IDisposable
         var club = new Course("ICS3U", folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
         Assert.Equal(ClassNoun.Meeting, club.Configuration.ClassNoun);
 
-        Assert.Equal(Said("classDatesPurposeForAMeeting"), ClassDatesDialogWords.Purpose(club));
         Assert.Equal(Said("classDatesTooFarFromTodayForAMeeting"),
                      ClassDatesDialogWords.CannotBeADate(new[] { new DateOnly(2569, 9, 8) }, club, 1));
 
@@ -618,6 +617,42 @@ public sealed class ClubNounTests : IDisposable
         var asTheModelReads = Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadTypedText(Typed));
         Assert.Equal(Said("classDatesHalfRead").Replace("2026-13-01", "“banana”").Replace("the pasted dates", "what you pasted"),
                      asTheModelReads.Message);
+    }
+
+    /// <summary>
+    /// Class Dates opens with its title and no sentence that explains, in a
+    /// course and in a club, and no assistant says where the dates are kept;
+    /// the line that says which command asked for them stays (ruling 225.4,
+    /// #886). Read from source: the WinUI app cannot be loaded here. MUST FAIL
+    /// with either sentence back, or with the reason not drawn.
+    /// </summary>
+    [Fact]
+    public void ClassDatesHasNoSentenceThatExplains()
+    {
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!.AsObject();
+        Assert.False(wording.ContainsKey("classDatesPurpose"));
+        Assert.False(wording.ContainsKey("classDatesPurposeForAMeeting"));
+
+        string windowsApp = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        var said = new List<string>();
+        foreach (string project in new[] { "Plantoir", "Plantoir.Core", "Plantoir.Mcp" })
+        {
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(windowsApp, project), "*.cs", SearchOption.AllDirectories))
+            {
+                string source = File.ReadAllText(file);
+                foreach (string sentence in new[] { "dates once, so it can date new", "They are kept inside the course folder" })
+                {
+                    if (source.Contains(sentence, StringComparison.Ordinal)) said.Add($"{Path.GetFileName(file)}: {sentence}");
+                }
+            }
+        }
+        Assert.Empty(said);
+
+        string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionScheduleDialog.cs"));
+        Assert.DoesNotContain("DialogExplanation(", dialog);
+        Assert.Contains("if (!string.IsNullOrWhiteSpace(reason))", dialog);
+        Assert.Contains("Text = reason,", dialog);
+        Assert.Contains("form.Children.Add(reasonBlock);", dialog);
     }
 
     // ---- #1027 round 3 (review 2).
@@ -802,7 +837,6 @@ public sealed class ClubNounTests : IDisposable
             IReadOnlyList<string> lines = new[]
             {
                 ClassDatesDialogWords.DatesBoxName(club.Configuration.ClassNoun),
-                ClassDatesDialogWords.Purpose(club),
                 string.Join("\n", ClassDatesDialogWords.Rows(dates, "typed in by hand", replaced).Select(row => row.Spoken)),
                 ClassDatesDialogWords.AlreadyRecorded(dates.Length, club, 1),
                 ClassDatesDialogWords.Remembered(dates.Length, club, 1),

@@ -644,6 +644,19 @@
    "windows": null,
    "raw": false
   },
+  "statistical-plots-1": {
+   "page": "statistical-plots",
+   "shows": "A plot block beside the histogram it draws",
+   "labels": [
+    "What you type",
+    "What students see"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "The page's own first example, on a page of a ready-made course",
+   "windows": null,
+   "raw": false
+  },
   "obsidian-addons-1": {
    "page": "obsidian-addons",
    "shows": "The Obsidian pane of Settings with its one switch",
@@ -1293,6 +1306,20 @@
    "shows": "Archived items in the sidebar",
    "labels": [
     "Archived"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "archive-2": {
+   "page": "archive",
+   "shows": "Archived in the sidebar, with a removed group open, and a course in it open to show its sections",
+   "labels": [
+    "Group",
+    "Course",
+    "Section"
    ],
    "expectText": [],
    "awaiting_capture": true,

@@ -230,7 +230,14 @@ internal static class EndToEnd
     /// pressed. One that never is says what both items read and what has the keyboard:
     /// a text box that has it gives the items its own undo.
     /// </summary>
-    public static void PressEditItemOnceLit(DrivenApp app, string itemAutomationId, string title)
+    public static void PressEditItemOnceLit(DrivenApp app, string itemAutomationId, string title) =>
+        DrivenApp.PressMenuItem(EditItemOnceLit(app, itemAutomationId, title));
+
+    /// <summary>
+    /// The item <see cref="PressEditItemOnceLit"/> presses, in the open menu. Lit, it says the
+    /// step it names has been judged: every file of it has been read, and let go.
+    /// </summary>
+    public static AutomationElement EditItemOnceLit(DrivenApp app, string itemAutomationId, string title)
     {
         string last = "the Edit menu was never read";
         AutomationElement? lit = Retry.WhileNull(() => DrivenApp.Once(itemAutomationId, () =>
@@ -247,7 +254,7 @@ internal static class EndToEnd
             return null;
         }), TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500)).Result;
         Assert.True(lit is not null, $"Edit > {title} was never lit: {last}");
-        DrivenApp.PressMenuItem(lit!);
+        return lit!;
     }
 
     /// <summary>

@@ -188,7 +188,7 @@ public sealed class UndoSectionContentsTests : IDisposable
             if (file!["treatment"]!.GetValue<string>() != "fromTheBackup") continue;
             expected.Add("courses/" + Code + "/" + file["path"]!.GetValue<string>().Replace("{N}", Section.ToString()));
         }
-        Assert.Equal(5, expected.Count);
+        Assert.Equal(6, expected.Count);
         Assert.Equal(expected, UndoReplaceContents.OutsidePaths(Code, Section));
     }
 

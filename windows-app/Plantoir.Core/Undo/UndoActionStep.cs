@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
@@ -10,6 +11,16 @@ internal sealed record UndoStepMaker(string MadeBy, string ActionKey)
 {
     /// <summary>The same maker, for another action.</summary>
     internal UndoStepMaker Making(string actionKey) => this with { ActionKey = actionKey };
+
+    /// <summary>
+    /// A whole-course change made outside Undo (#1070, ruling 231): whole or
+    /// absent through the same door, on a list of its own that is never on
+    /// Edit ▸ Undo or Redo (<see cref="ChangeOutsideUndo"/>).
+    /// </summary>
+    internal bool IsOutsideUndo { get; init; }
+
+    /// <summary>The maker of such a change.</summary>
+    internal static UndoStepMaker OutsideUndo(string actionKey) => new("sheet", actionKey) { IsOutsideUndo = true };
 }
 
 /// <summary>
@@ -43,6 +54,9 @@ internal class UndoStepRefusedException(UndoRefusal refusal, string message) : I
 
     /// <summary>The list could not take the step because the disk is full: it keeps what the pages held, and every file of a folder a step takes in (#595, #1068; the mac's <c>theListHadNoRoom</c>).</summary>
     internal bool TheListHadNoRoom { get; init; }
+
+    /// <summary>The disk was full, at the Undo list or at a file of the step. Told by the system's error, never by its words (ruling 222.1).</summary>
+    internal bool IsForAFullDisk => TheListHadNoRoom || Refusal.DiskIsFull;
 }
 
 /// <summary>
@@ -187,6 +201,9 @@ internal sealed class UndoActionStep
 
     /// <summary>An outside assistant's change (the mac's M7): made through a list of its own, removed once made, so no step is appended.</summary>
     private readonly UndoForThisProcess? _listOfItsOwn;
+
+    /// <summary>The list of a whole-course change outside Undo (#1070), made as its step is.</summary>
+    private UndoForThisProcess? _outsideUndoList;
     private readonly Action<UndoTrailLine>? _trail;
     private readonly IUndoMaintainers _maintainers;
 
@@ -273,7 +290,7 @@ internal sealed class UndoActionStep
             _listOfItsOwn = _lists.OfItsOwn();
             _door = new UndoDoor(_listOfItsOwn.Journal, _maintainers, seams: door?.Seams, trail: _trail);
         }
-        else
+        else if (!maker.IsOutsideUndo)
         {
             _door = door ?? undo?.Door();
         }
@@ -290,6 +307,14 @@ internal sealed class UndoActionStep
         if (_door is not null) return _door;
         try
         {
+            if (_maker.IsOutsideUndo)
+            {
+                if (_root is null) return null;
+                OutsideUndoLists outside = _lists.OutsideUndo;
+                _outsideUndoList = outside.NewList(_root);
+                _door = new UndoDoor(_outsideUndoList.Journal, _maintainers, seams: outside.Seams, process: outside.ActingProcess, trail: _trail);
+                return _door;
+            }
             _door = _lists.ForWorkingFolder(_root).Door();
             return _door;
         }
@@ -379,6 +404,9 @@ internal sealed class UndoActionStep
     /// <summary>What became of another program's version of the step's one file; null when there was no race (<see cref="SettlesARace"/>).</summary>
     internal UndoRaceLanding? RaceLanding { get; private set; }
 
+    /// <summary>The step's number on its list once it is made, for Cancel at Deploy, which takes back that step and no other (#1068, ruling 227.2). Null until then, and for a change that made none.</summary>
+    internal long? MadeSeq { get; private set; }
+
     /// <summary>Whether anything is planned that differs from what its file held.</summary>
     internal bool ChangesAnything
     {
@@ -440,6 +468,17 @@ internal sealed class UndoActionStep
     /// that read refuses the step instead of being written over.
     /// </summary>
     internal void WriteNewFile(string fullPath, byte[] bytes) => PlanFrom(fullPath, null, bytes);
+
+    /// <summary>
+    /// Plans a file Plantoir keeps beside the pages, from the bytes the
+    /// caller read (null: none was there). It is in the step; today's
+    /// in-memory undo, which is of pages, is not told of it.
+    /// </summary>
+    internal void WriteBesideThePages(string fullPath, byte[] bytes, byte[]? plannedFrom)
+    {
+        PlanFrom(fullPath, plannedFrom, bytes);
+        _notForToday.Add(Path.GetFullPath(fullPath));
+    }
 
     /// <summary>
     /// Plans a JSON file's change as one <c>editJSON</c> per member (#899 W8-11;
@@ -898,13 +937,26 @@ internal sealed class UndoActionStep
         return before is not null;
     }
 
-    /// <summary>The file's text as the step will leave it: what is planned, else the disk's.</summary>
-    internal string ReadText(string fullPath)
+    /// <summary>
+    /// A page's text as the step will leave it, to be written back changed:
+    /// what is planned, else the disk's. A plan leaves out a page that is not
+    /// UTF-8, so one met here became so after the plan was made: refused as one
+    /// that could not be read, never written back without the letters that
+    /// cannot be (#1187, the mac's <c>readTextOrThrow</c>).
+    /// </summary>
+    internal string ReadText(string fullPath) =>
+        PageToRewrite.TextOf(BytesAsLeft(fullPath)) ?? throw CouldNotReadNow(fullPath);
+
+    /// <summary>A page's text as the step will leave it, for a plan; null when it is not UTF-8, so the plan leaves the page out (#1187).</summary>
+    internal string? ReadTextIfUtf8(string fullPath) => PageToRewrite.TextOf(BytesAsLeft(fullPath));
+
+    /// <summary>The file's bytes as the step will leave it; one the step removes, or that is not there, throws.</summary>
+    private byte[] BytesAsLeft(string fullPath)
     {
         string key = Path.GetFullPath(fullPath);
         if (_after.TryGetValue(key, out byte[]? planned))
-            return planned is null ? throw new FileNotFoundException("A file this change removes.", fullPath) : TextOf(planned)!;
-        return File.ReadAllText(PlaceOnDiskNow(key));
+            return planned ?? throw new FileNotFoundException("A file this change removes.", fullPath);
+        return File.ReadAllBytes(PlaceOnDiskNow(key));
     }
 
     /// <summary>The section's front page is kept true by its rule after the step (<c>recompute</c>, <c>sectionFrontPage</c>).</summary>
@@ -963,7 +1015,7 @@ internal sealed class UndoActionStep
     /// </summary>
     internal void SetAsideWhatIsRightAlready()
     {
-        if (_listOfItsOwn is not null || _root is null || _foundRight.Count == 0) return;
+        if (_listOfItsOwn is not null || _maker.IsOutsideUndo || _root is null || _foundRight.Count == 0) return;
         UndoJournal? journal;
         // Looked for without making anything: a folder with no list has nothing part way.
         try { journal = _door?.Journal ?? _lists.ExistingJournalFor(_root); }
@@ -979,6 +1031,8 @@ internal sealed class UndoActionStep
         }
         finally
         {
+            // Judged by the list itself, never by the exception: whatever is still in flight on it keeps its way back.
+            if (_outsideUndoList is { } change) _lists.OutsideUndo.TheChangeHasEnded(change);
             if (_listOfItsOwn is not null)
             {
                 try { Directory.Delete(_listOfItsOwn.Folder, recursive: true); }
@@ -1046,6 +1100,7 @@ internal sealed class UndoActionStep
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
         UndoOutcome outcome = PerformThroughTheList(door => door.Perform(draft));
+        MadeSeq = outcome.Kind == UndoOutcomeKind.Applied ? outcome.Seq : null;
         RaceLanding = outcome.RaceLanding;
         Answer(outcome, keptBefore);
     }
@@ -1314,7 +1369,7 @@ internal sealed class UndoActionStep
     }
 
     /// <summary>
-    /// Said for want of permission, here and by <c>AssistWorkspace.ReasonItStopped</c>:
+    /// Said for want of permission, of a file that is not a page of the teacher's, here and by <c>AssistWorkspace.ReasonItStopped</c>:
     /// <c>shared-rules.json</c> → <c>undo.savesOfSeveralPages.aFileWithNoPermission</c> (ruling 221.12).
     /// </summary>
     internal const string NoPermissionToChangeAFile = "Plantoir doesn’t have permission to change one of this course’s files.";
@@ -1372,7 +1427,7 @@ internal sealed class UndoActionStep
                 versions.Where(version => string.Equals(version.Page, raced.Path, StringComparison.OrdinalIgnoreCase)).Select(version => version.KeptFile).ToList());
             return null;
         }
-        if (left is { IsOnAListOfItsOwn: true, MayBePutBackSilently: true } && left.Settle(UndoSettleWish.EverythingBack, silently: true) is { })
+        if (left is { MayBePutBackSilently: true } && (left.IsOnAListOfItsOwn || _outsideUndoList is not null) && left.Settle(UndoSettleWish.EverythingBack, silently: true) is { })
             return new UndoStepRefusedException(refusal, Reason(refusal));
         return UndoStepLeftPartWayException.Naming(refusal, kept, Reason(refusal), left);
     }
@@ -1435,6 +1490,7 @@ internal sealed class UndoActionStep
             VersionsSeen = versions,
             PlantoirsOwn = own,
             GivenDoor = _door,
+            OnceSettled = _outsideUndoList is { } change ? () => _lists.OutsideUndo.RemoveIfItHasEnded(change) : null,
         };
         return left with { StandingAtTheStop = left.StandingNow() };
     }

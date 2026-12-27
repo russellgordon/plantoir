@@ -242,6 +242,7 @@ final class UndoMenuState {
             UndoMenuReading.listChanged,
             UndoMenuReading.frontFolderChanged,
             UndoMenuReading.networkChanged,
+            UndoMenuReading.folderDriveChanged,
             NSApplication.didBecomeActiveNotification,
             NSWindow.didBecomeMainNotification,
             NSWindow.willCloseNotification

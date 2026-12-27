@@ -91,12 +91,12 @@ public sealed class UpdatePrompts : IUpdatePrompts
 
     public Task ShowCouldNotCheckAsync() => ShowAsync(() => Plain(UpdateWording.CouldNotCheck, ""));
 
-    public Task ShowHeldAsync(string work, bool onceInstalling) => ShowAsync(() => Plain(
+    public Task ShowHeldAsync(string work, bool onceInstalling) => ShowAsync(() => Plantoir.Views.DialogHelp.With(Plain(
         UpdateWording.HeldTitle.Replace("{work}", work),
-        onceInstalling ? UpdateWording.HeldExplanationOnceInstalling : UpdateWording.HeldExplanation));
+        onceInstalling ? UpdateWording.HeldExplanationOnceInstalling : UpdateWording.HeldExplanation), DialogHelpPages.Updates));
 
-    public Task ShowNeedsAdministratorAsync() => ShowAsync(() => Plain(
-        UpdateWording.NeedsAdministratorTitle, UpdateWording.NeedsAdministratorExplanationOnWindows));
+    public Task ShowNeedsAdministratorAsync() => ShowAsync(() => Plantoir.Views.DialogHelp.With(Plain(
+        UpdateWording.NeedsAdministratorTitle, UpdateWording.NeedsAdministratorExplanationOnWindows), DialogHelpPages.Updates));
 
     private static ContentDialog Plain(string title, string text) => new()
     {

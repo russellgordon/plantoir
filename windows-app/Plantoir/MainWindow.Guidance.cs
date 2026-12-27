@@ -149,6 +149,7 @@ public sealed partial class MainWindow
             XamlRoot = Content.XamlRoot,
         };
         AutomationProperties.SetAutomationId(dialog, "guidanceAskDialog");
+        DialogHelp.Give(dialog, DialogHelpPages.ReviseWith);
         _guidanceDialog = dialog;
         _guidanceDialogTakenDown = false;
         ContentDialogResult answer;

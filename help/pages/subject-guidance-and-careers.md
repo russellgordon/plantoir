@@ -80,7 +80,7 @@ The pages also show these:
 - **Tables and boxes.** The page What This Site Can Do, in Style, shows each with examples from the course. See [Tables, boxes and footnotes](page:tables-boxes-footnotes).
 
 {{assistant}}
-- **Curriculum expectations and a map of them.** The Curriculum folder has a page for every expectation. Lesson pages show the expectations they address, under the heading Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
+- **Curriculum expectations and a map of them.** The Curriculum folder has a page for every expectation. Lesson pages show the expectations they address, in a part named Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
 {{/assistant}}
 
 ## Folders made for the subject

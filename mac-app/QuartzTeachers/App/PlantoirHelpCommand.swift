@@ -22,6 +22,7 @@ struct PlantoirHelpCommand: View {
     var body: some View {
         Button("Plantoir Help") {
             ActivityTrail.note(.plantoirHelpOpened, "Help ▸ Plantoir Help — opened the support page in the browser")
+            TipsModel.shared.noteUse(ofTheFeatureOf: .findAnswersInHelp)
             NSWorkspace.shared.open(PlantoirHelpCommand.supportPage)
         }
         // No ⌘?: macOS keeps it for the Help menu's own search field, and

@@ -263,6 +263,25 @@ class AppSettings {
         }
     }
 
+    /// The key holding whether tips are shown (#851).
+    static let tipsAreOnKey: String = "tipsAreOn"
+
+    /// The switch in Settings ▸ General: on until the teacher turns it off
+    /// (`tips.settingsSwitch` in the contract). What else tips keep is
+    /// `TipsModel`'s, and never on the Undo list.
+    var tipsAreOn: Bool {
+        didSet {
+            if tipsAreOn != oldValue {
+                rememberTheChoice(AppSettings.tipsAreOnKey, as: .bool(tipsAreOn))
+                whenTheTipsSwitchChanges()
+            }
+        }
+    }
+
+    /// Told when the switch changes, by the teacher, an Undo or a Redo, so
+    /// a tip that is showing goes with it (`TipsModel`).
+    @ObservationIgnored var whenTheTipsSwitchChanges: @MainActor () -> Void = {}
+
     /// The keys whose every change is ONE step of one `external` op
     /// `preference:<key>` (#899 U4d-7b; Russell's rulings of 2026-11-26 and
     /// 2026-12-12): every choice Settings shows. The step goes on the list
@@ -273,6 +292,7 @@ class AppSettings {
     /// and window memory are never on the list. `contracts/shared-rules.json`
     /// -> `undo.settingsSteps` holds the same keys.
     static let keysThatAreSteps: [String] = [
+        AppSettings.tipsAreOnKey,
         AppSettings.backupSpaceLimitKey,
         AppSettings.previewOpensAtKey,
         AppSettings.obsidianFigureAddOnsKey,
@@ -342,6 +362,7 @@ class AppSettings {
         self.asksBeforeStoppingADeploy = AppSettings.storedAsks(AppSettings.asksBeforeStoppingADeployKey, in: defaults)
         self.asksBeforeStoppingAShare = AppSettings.storedAsks(AppSettings.asksBeforeStoppingAShareKey, in: defaults)
         self.assistantAsksBeforeChanging = AppSettings.storedAssistantAsksBeforeChanging(in: defaults)
+        self.tipsAreOn = AppSettings.storedTipsAreOn(in: defaults)
         followTheStoreFromNowOn()
     }
 
@@ -545,6 +566,18 @@ class AppSettings {
         if assistantAsks != assistantAsksBeforeChanging {
             assistantAsksBeforeChanging = assistantAsks
         }
+        let showsTips: Bool = AppSettings.storedTipsAreOn(in: defaults)
+        if showsTips != tipsAreOn {
+            tipsAreOn = showsTips
+        }
+    }
+
+    /// Whether tips are shown, as stored: on until the teacher says otherwise.
+    static func storedTipsAreOn(in defaults: UserDefaults) -> Bool {
+        if defaults.object(forKey: AppSettings.tipsAreOnKey) != nil {
+            return defaults.bool(forKey: AppSettings.tipsAreOnKey)
+        }
+        return true
     }
 
     /// The Account ID as stored; empty when none.

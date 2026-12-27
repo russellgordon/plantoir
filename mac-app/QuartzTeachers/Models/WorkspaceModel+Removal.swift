@@ -102,7 +102,7 @@ extension WorkspaceModel {
                 return CourseRemoval(courseCode: course.code, sectionNumber: nil)
             }
             return CourseRemoval(courseCode: course.code, sectionNumber: sectionNumber)
-        case .archived, .backup, .allBackups, .referenceGroup:
+        case .archived, .backup, .allBackups, .referenceGroup, .archivedGroup, .archivedSection:
             return nil
         }
     }
@@ -252,7 +252,7 @@ extension WorkspaceModel {
         if let course = step.course {
             return course
         }
-        for folderName in UndoStepLease.coursesRemoved(byAStepWithNoCourse: step) {
+        for folderName in UndoStepLease.coursesMoved(byAStepWithNoCourse: step) {
             if ScheduledDeploy.sanitizedCode(folderName) == labelledCode {
                 return folderName
             }

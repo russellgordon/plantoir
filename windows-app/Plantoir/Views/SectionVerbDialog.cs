@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -57,6 +58,15 @@ internal sealed class SectionVerbDialog
     /// <summary>The window this dialog is in, while it is up, and whether it has closed under it.</summary>
     private MainWindow? _window;
     private bool _windowHasGone;
+
+#if DEBUG
+    /// <summary>
+    /// A UI test's (#886): when set, every plan and change holds, its wheel turning, until
+    /// this release file exists. Set only by the app's
+    /// <c>--section-command-holds-for-tests</c>, in <c>App.xaml.cs</c>'s Debug block.
+    /// </summary>
+    public static string? HoldsForTestsUntil { get; set; }
+#endif
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
     /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
@@ -65,9 +75,28 @@ internal sealed class SectionVerbDialog
     private JsonObject? _planAsked;
     /// <summary>The change a copy that could not be saved stopped (#1043); null at every other stage.</summary>
     private JsonObject? _changeThatStopped;
+    /// <summary>The front page that could not follow a change that was made, and that change's own answer (#1175); null at every other stage.</summary>
+    private (FrontPageStillShows Behind, string Answer)? _frontPage;
+    /// <summary>The page another program saved in that same change, said once the front page's message is over (#1175); null when there is none.</summary>
+    private AnotherProgramChangedAPage? _toldNext;
+
+    /// <summary>The call the folder was away for, made again by Try Again (#1068, ruling 225.5); null at every other stage.</summary>
+    private Func<Task>? _waitsForTheFolder;
 
     /// <summary>Set by Try Again until its change runs: that change uses the copy of the course the stopped one saved (#1068).</summary>
     private bool _isTryingAgain;
+
+    /// <summary>Another change was still being made: a copy saved before it finished does not hold it, so the next attempt saves a new one in its place (ruling 223.10).</summary>
+    private bool _stoppedForAnotherChange;
+
+    /// <summary>Whether an attempt of this dialog's change saved a copy: without one, an earlier change's would be used, or deleted.</summary>
+    private bool _hasSavedACopy;
+
+    /// <summary>The table is over a deploy that waits for it (ruling 228.2): what is left of the hide is decided here, and the deploy goes on or not once the dialog has gone.</summary>
+    private bool _isAtDeploy;
+
+    /// <summary>How the dialog was left, for that deploy.</summary>
+    private TheRestAtDeploy _restAtDeploy;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -96,6 +125,7 @@ internal sealed class SectionVerbDialog
             DefaultButton = ContentDialogButton.Primary,
         };
         AutomationProperties.SetAutomationId(_dialog, "sectionVerbDialog");
+        DialogHelp.Give(_dialog, DialogHelpPages.ForCommand(item));
         // The dialog's box at every stage, for #655's measurements: the box is
         // not in the UI Automation tree (its element is the whole overlay), so
         // the size it was laid out at is written to the diagnostic log —
@@ -147,6 +177,7 @@ internal sealed class SectionVerbDialog
             StopRefitting();
             if (_window is not null) _window.Closed -= TheWindowWent;
             LeaveItForNow();
+            _cloudflare = null;   // an answer still to come is dropped
         };
         _dialog.Closing += (_, args) =>
         {
@@ -156,13 +187,21 @@ internal sealed class SectionVerbDialog
                 args.Cancel = true;
                 return;
             }
+            // Done, or Escape, on a front page left behind: the change was
+            // made, and its own answer is there to be read (#1175).
+            if (args.Result != ContentDialogResult.Primary && _stage == Stage.Stopped && _frontPage is { } left)
+            {
+                args.Cancel = true;
+                LeaveTheFrontPage();
+                OnceItStaysOpen(() => ShowWhatFollowsTheFrontPage(left.Answer));
+                return;
+            }
             // The act went well and has its own answer still to show, by OK, Escape or Show in File Explorer.
             if (_stage == Stage.Told && _answerOwed is { } answer)
             {
                 args.Cancel = true;
                 _answerOwed = null;
-                _dialog.Title = _title;
-                ShowResult(answer);
+                OnceItStaysOpen(() => ShowResult(answer));
                 return;
             }
             // Closed at the plan, by Cancel or by Escape: nothing ran, and
@@ -170,6 +209,22 @@ internal sealed class SectionVerbDialog
             if (_stage is Stage.Plan)
                 SectionVerbs.NoteCancelled(MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section, Counts());
         };
+    }
+
+    /// <summary>
+    /// The next message in this same dialog, once a close it cancelled is
+    /// over. A title set while <c>Closing</c> is still raised is drawn, but
+    /// the dialog keeps its old name for Narrator (seen in a VM, 2026-12-26).
+    /// Working until then, so nothing closes it in between.
+    /// </summary>
+    private void OnceItStaysOpen(Action showNext)
+    {
+        _stage = Stage.Working;
+        _dialog.DispatcherQueue.TryEnqueue(() =>
+        {
+            _dialog.Title = _title;
+            showNext();
+        });
     }
 
     /// <summary>
@@ -186,7 +241,9 @@ internal sealed class SectionVerbDialog
     // ---- Opening it, per item ---------------------------------------------------
 
     /// <summary>Publish Pages… or Hide Pages…: a searchable tree of boxes, by unit and then by folder (#900).</summary>
-    public static Task ChoosePages(XamlRoot root, SectionVerbs verbs, Course course, int section, bool publishing)
+    /// <param name="askForTheFolder">The window's door, asked before a list with nothing in it is believed (#1068, ruling 225.5).</param>
+    public static async Task ChoosePages(XamlRoot root, SectionVerbs verbs, Course course, int section, bool publishing,
+                                         Func<Task<WhereTheFolderIs>> askForTheFolder)
     {
         string sectionText = section.ToString();
         var item = publishing ? Item.PublishPages : Item.HidePages;
@@ -202,9 +259,17 @@ internal sealed class SectionVerbDialog
         }
         if (pages.Offered.Count == 0)
         {
+            switch (await askForTheFolder())
+            {
+                case WhereTheFolderIs.Away: return;
+                case WhereTheFolderIs.BackAgain:
+                    await ChoosePages(root, verbs, course, section, publishing, askForTheFolder);
+                    return;
+            }
             view.ShowResult(publishing ? AssistWording.MenuNoHiddenPages(course.Code, sectionText)
                                        : AssistWording.MenuNoVisiblePages(course.Code, sectionText));
-            return view.Show();
+            await view.Show();
+            return;
         }
         view._verbButton = publishing ? AssistWording.MenuPublishButton : AssistWording.MenuHideButton;
         view._planCall = () =>
@@ -218,7 +283,7 @@ internal sealed class SectionVerbDialog
                 : SectionVerbs.HidePages(course.Code, section, names, plan: true);
         };
         view.BuildChecklist(pages, publishing);
-        return view.Show();
+        await view.Show();
     }
 
     /// <summary>Publish Class for a Date…: a day, the section's next class day from its dates (tomorrow with none).</summary>
@@ -261,7 +326,9 @@ internal sealed class SectionVerbDialog
     }
 
     /// <summary>Make Room for Classes…: the class a new one goes in front of, and how many (1–10).</summary>
-    public static Task ChooseWhereToMakeRoom(XamlRoot root, SectionVerbs verbs, Course course, int section)
+    /// <param name="askForTheFolder">The window's door, as <see cref="ChoosePages"/>'.</param>
+    public static async Task ChooseWhereToMakeRoom(XamlRoot root, SectionVerbs verbs, Course course, int section,
+                                                   Func<Task<WhereTheFolderIs>> askForTheFolder)
     {
         string sectionText = section.ToString();
         bool meeting = course.Configuration.ClassNoun == ClassNoun.Meeting;
@@ -271,6 +338,16 @@ internal sealed class SectionVerbDialog
         view._verbButton = AssistWording.MenuMakeRoomButton;
         try { view._classRows = Reader(verbs.Folder).ClassesToMakeRoomBefore(course.Code, section); }
         catch (Exception ex) { App.LogDiagnostic($"Section menu could not list the classes: {ex.Message}"); }
+        if (view._classRows.Count == 0)
+        {
+            switch (await askForTheFolder())
+            {
+                case WhereTheFolderIs.Away: return;
+                case WhereTheFolderIs.BackAgain:
+                    await ChooseWhereToMakeRoom(root, verbs, course, section, askForTheFolder);
+                    return;
+            }
+        }
         view._classes = new ComboBox { MinWidth = 260 };
         foreach (var row in view._classRows) view._classes.Items.Add(row.Title);
         if (view._classRows.Count > 0) view._classes.SelectedIndex = 0;
@@ -295,7 +372,7 @@ internal sealed class SectionVerbDialog
         panel.Children.Add(view._howMany);
         view.ShowChoosing(panel);
         DialogButtons.EnablePrimary(view._dialog, view._classRows.Count > 0);
-        return view.Show();
+        await view.Show();
     }
 
     // ---- Classes ▸ Add Class… (#927, the mac's #897 piece A) ---------------------
@@ -510,6 +587,9 @@ internal sealed class SectionVerbDialog
     /// </summary>
     private RollOverSteps? _rollOver;
 
+    /// <summary>Cloudflare's row of the last step (#723), asked for as the dialog opened; null for every other item, and once the dialog has closed.</summary>
+    private RollOverCloudflareRow? _cloudflare;
+
     /// <summary>The first step as it was drawn, shown again after Back with every choice kept.</summary>
     private Func<UIElement>? _rollOverFirstStep;
 
@@ -559,6 +639,7 @@ internal sealed class SectionVerbDialog
         view._rollOver = new RollOverSteps(RollOverFromTheMenu.WebsiteFor(verbs.Folder, course, section, today.Year),
                                            DomainsNow(course, section), RollOverFromTheMenu.WordQuestion(course, section, today.Year));
         view._afterACustomDomainChanged = afterACustomDomainChanged;
+        view._cloudflare = RollOverCloudflareRow.AskedFor(course);
         var remembered = TimetableMemory.Read(verbs.Folder, course.Code, section, today, recording: false);
         var dates = remembered?.Dates.OrderBy(day => day).ToList() ?? new List<DateOnly>();
 
@@ -710,26 +791,31 @@ internal sealed class SectionVerbDialog
         var grid = new Grid { ColumnSpacing = 12, RowSpacing = 6 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (int index = 0; index < rows.Count; index++)
-        {
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var label = new TextBlock
-            {
-                Text = rows[index].Label + ":",
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                TextAlignment = TextAlignment.Right,
-            };
-            AutomationProperties.SetAccessibilityView(label, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            Grid.SetRow(label, index);
-            grid.Children.Add(label);
-            var value = new TextBlock { Text = rows[index].Value, TextWrapping = TextWrapping.Wrap };
-            AutomationProperties.SetName(value, $"{rows[index].Label}: {rows[index].Value}");
-            AutomationProperties.SetAutomationId(value, idOf(index));
-            Grid.SetRow(value, index);
-            Grid.SetColumn(value, 1);
-            grid.Children.Add(value);
-        }
+        for (int index = 0; index < rows.Count; index++) AddALabelledRow(grid, rows[index], idOf(index));
         return grid;
+    }
+
+    /// <summary>One more row under those <paramref name="grid"/> has; its value, which Narrator reads with the label.</summary>
+    private static TextBlock AddALabelledRow(Grid grid, RollOverLastStep.Row row, string id)
+    {
+        int index = grid.RowDefinitions.Count;
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var label = new TextBlock
+        {
+            Text = row.Label + ":",
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextAlignment = TextAlignment.Right,
+        };
+        AutomationProperties.SetAccessibilityView(label, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Grid.SetRow(label, index);
+        grid.Children.Add(label);
+        var value = new TextBlock { Text = row.Value, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetName(value, $"{row.Label}: {row.Value}");
+        AutomationProperties.SetAutomationId(value, id);
+        Grid.SetRow(value, index);
+        Grid.SetColumn(value, 1);
+        grid.Children.Add(value);
+        return value;
     }
 
     /// <summary>A radio button with a grey line under its words; Narrator reads the line after them.</summary>
@@ -932,6 +1018,12 @@ internal sealed class SectionVerbDialog
         DialogButtons.EnablePrimary(_dialog, true);
     }
 
+    /// <summary>The step just shown has the focus on its own button (<see cref="DialogButtons.FocusTheAnswer(ContentDialog)"/>).</summary>
+    private void FocusTheAnswer()
+    {
+        if (!_windowHasGone) DialogButtons.FocusTheAnswer(_dialog);
+    }
+
     private void ShowWorking(string said)
     {
         // Measured BEFORE the buttons go: their row collapses with them.
@@ -970,7 +1062,8 @@ internal sealed class SectionVerbDialog
     /// spinner and growing again. Holding the host's own height is not enough:
     /// Working clears both buttons, ContentDialog's "NoneVisible" state
     /// collapses the button row (<c>CommandSpace</c>), and the dialog would
-    /// still shrink by that row — so the row's height is added to the host's.
+    /// still shrink by that row — so the row's height is added to the host's,
+    /// less what the Help button keeps of it by staying (#886).
     /// The items with a table only, as <see cref="SizeTheHost"/>, Make Room
     /// among them (#1151). 0 is no hold.
     /// </summary>
@@ -979,7 +1072,7 @@ internal sealed class SectionVerbDialog
         if (!IsWide(_item) || _host.ActualHeight <= 0) return 0;
         double commands = 0;
         if (Named(_dialog, "CommandSpace") is FrameworkElement row && row.Visibility == Visibility.Visible)
-            commands = row.ActualHeight + row.Margin.Top + row.Margin.Bottom;
+            commands = Math.Max(0, row.ActualHeight + row.Margin.Top + row.Margin.Bottom - DialogHelp.HeightKept(_dialog));
         return _host.ActualHeight + commands;
     }
 
@@ -1031,6 +1124,7 @@ internal sealed class SectionVerbDialog
         AutomationProperties.SetAutomationId(words, "sectionVerbPlan");
         SetContent(new ScrollViewer { Content = words, MaxHeight = 420, MinWidth = 420 });
         ShowThePlansButtons();
+        FocusTheAnswer();
     }
 
     /// <summary>The verb's button and Cancel, with Back between them on the last step of Roll Over (#957).</summary>
@@ -1086,9 +1180,10 @@ internal sealed class SectionVerbDialog
                 Add(note);
             }
         }
+        Grid? others = null;
         if (plan.OtherChanges.Count > 0)
         {
-            var others = LabelledRows(plan.OtherChanges, index => $"sectionVerbPlanChange{index}");
+            others = LabelledRows(plan.OtherChanges, index => $"sectionVerbPlanChange{index}");
             others.Margin = new Thickness(0, 8, 0, 0);
             Add(others);
         }
@@ -1115,6 +1210,30 @@ internal sealed class SectionVerbDialog
         Fit();
         SetContent(scroller, Fit);
         ShowThePlansButtons();
+        if (list is null) FocusTheAnswer();   // a table takes the focus itself
+        // Under this step's rows at once when the answer is in, else when it comes.
+        if (others is not null && _cloudflare is { } cloudflare) _ = ShowCloudflaresRow(cloudflare, others, list, scroller, Fit);
+    }
+
+    /// <summary>Cloudflare's row (#723), last of all, if there is one and the step it was asked for still shows.</summary>
+    /// <remarks>A row that comes late takes its height from the table, so that the buttons stay under the teacher's pointer.</remarks>
+    private async Task ShowCloudflaresRow(RollOverCloudflareRow cloudflare, Grid others, ListView? table, ScrollViewer step, Action fit)
+    {
+        bool isLate = !cloudflare.HasItsAnswer;
+        if (await cloudflare.RowFor(RollOverSent()) is not { } row) return;
+        if (_cloudflare is null || _windowHasGone || !_host.Children.Contains(step)) return;
+        double before = others.DesiredSize.Height;
+        TextBlock value = AddALabelledRow(others, row, "sectionVerbPlanCloudflare");
+        if (isLate && table is not null)
+        {
+            others.Measure(new Windows.Foundation.Size(_planWidth - 2 * DialogPadding, double.PositiveInfinity));
+            table.Height = PlanTableLayout.HeightOverALateRow(table.Height, others.DesiredSize.Height - before);
+        }
+        else fit();
+        // Not there when the step was read out: Narrator is told, in the row's own words.
+        if (isLate)
+            FrameworkElementAutomationPeer.CreatePeerForElement(value)?.RaiseNotificationEvent(
+                AutomationNotificationKind.Other, AutomationNotificationProcessing.All, AutomationProperties.GetName(value), "sectionVerbPlanCloudflare");
     }
 
     /// <summary>The re-date table's list, its header and what sizes its columns to the dialog.</summary>
@@ -1236,7 +1355,7 @@ internal sealed class SectionVerbDialog
             args.Handled = true;
             _ = Advance();
         };
-        list.Loaded += (_, _) => list.Focus(FocusState.Programmatic);
+        list.Loaded += (_, _) => DialogButtons.FocusTheTable(_dialog, list);
         return (list, header, SizeTheColumns);
     }
 
@@ -1554,7 +1673,7 @@ internal sealed class SectionVerbDialog
         // not Keyboard: Keyboard drew the focus ring on the first row however
         // Continue was pressed (measured, a picture each way); Programmatic
         // follows the last input, so a mouse user is not shown a ring.
-        list.Loaded += (_, _) => list.Focus(FocusState.Programmatic);
+        list.Loaded += (_, _) => DialogButtons.FocusTheTable(_dialog, list);
 
         SetContent(panel, Fit);
         ShowThePlansButtons();
@@ -1606,6 +1725,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = AssistWording.RollOverDoneButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1626,18 +1746,47 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = BackupStopped.CancelButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
+    }
+
+    /// <summary>
+    /// The working folder went while this dialog was open (#1068, ruling
+    /// 225.5), so nothing the call found is said of the course. Try Again goes
+    /// on with what was chosen here; Cancel, or OK for a folder that was moved,
+    /// closes, because the File menu cannot be used under a dialog.
+    /// </summary>
+    private void ShowThatTheFolderIsAway(FolderThatIsAway away, Func<Task> again)
+    {
+        away.NoteThatItWasSaid();
+        _stage = Stage.Stopped;
+        _waitsForTheFolder = again;
+        SetContent(FolderAwayDialog.Body(away));
+        FolderAwayDialog.SetTheButtons(_dialog, away);   // Working puts the item's own title back
+        FocusTheAnswer();
+    }
+
+    /// <summary>Try Again: the folder asked for again, then the same call, or the message by what is true now.</summary>
+    private async Task TryTheFolderAgain(Func<Task> again)
+    {
+        _waitsForTheFolder = null;
+        ShowWorking(AssistWording.MenuWorking);
+        if (await FolderThatIsAway.LookAsync(_verbs.Folder) is { } away) ShowThatTheFolderIsAway(away, again);
+        else await again();
     }
 
     /// <summary>
     /// A change of several pages could not be saved and every page was put
     /// back (#1068; page four, drawing 25): what was not done, that nothing
-    /// was changed, and the page in the way. Try Again is the default button,
+    /// was changed, and the page in the way; or that another change is still
+    /// being made (rulings 220.2 and 223.10). Try Again is the default button,
     /// and Cancel closes.
     /// </summary>
-    private void ShowThatTheSaveStopped(SaveThatStopped stopped, JsonObject change)
+    /// <param name="change">The change that stopped; null when it was its plan, which Try Again then makes again.</param>
+    private void ShowThatTheSaveStopped(SaveThatStopped stopped, JsonObject? change)
     {
         _stage = Stage.Stopped;
         _changeThatStopped = change;
+        _stoppedForAnotherChange = stopped.IsForAnotherChange;
         var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbSaveStopped", reportsAProblem: true);
         body.MinWidth = 420;
         SetContent(body);
@@ -1647,6 +1796,79 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = SaveThatStopped.CancelButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
+    }
+
+    /// <summary>
+    /// The change was made, and the front page could not follow
+    /// (#1175, rulings 222.3 and 223.4): which class it still shows, why, and how to put
+    /// it right. Try Again is the default button and changes the front page
+    /// alone; Done goes on to the change's own answer.
+    /// </summary>
+    private void ShowThatTheFrontPageIsBehind(FrontPageStillShows behind, string answer)
+    {
+        _stage = Stage.Stopped;
+        _changeThatStopped = null;
+        _frontPage = (behind, answer);
+        // The window closed while the change, or Try Again, was at work: nobody is here to press Done.
+        if (_windowHasGone)
+        {
+            LeaveTheFrontPage();
+            return;
+        }
+        behind.NoteThatItIsSaid();
+        var body = FactsQuestionDialog.Body(behind.AsQuestion, "sectionVerbFrontPage", reportsAProblem: true);
+        body.MinWidth = 420;
+        SetContent(body);
+        _dialog.Title = behind.Title;   // Working puts the item's own back
+        _dialog.PrimaryButtonText = FrontPageStillShows.TryAgainButton;
+        DialogButtons.EnablePrimary(_dialog, true);
+        _dialog.SecondaryButtonText = "";
+        _dialog.CloseButtonText = FrontPageStillShows.DoneButton;
+        _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
+    }
+
+    /// <summary>
+    /// Done, Escape, or the window went, with the front page still refused:
+    /// remembered in the course, so the section's next preview or deploy
+    /// changes it (ruling 227.5). Nothing when no such message is up.
+    /// </summary>
+    private void LeaveTheFrontPage()
+    {
+        if (_frontPage is not { } left) return;
+        _frontPage = null;
+        if (FrontPageLeftBehind.Remember(_course.DirectoryPath, _section, left.Behind.StillShows))
+            _verbs.TheFrontPageWasLeftAtDone(left.Behind);
+    }
+
+    /// <summary>Try Again on the front page alone (#1175): the change's own answer once it is right, or the class shown now where the front page was all there was to change (ruling 227.3), else the same message again.</summary>
+    private async Task TryTheFrontPageAgain(FrontPageStillShows behind, string answer)
+    {
+        _frontPage = null;
+        ShowWorking(AssistWording.MenuWorking);
+        var tried = new FrontPageTry(behind, null, Written: false);
+        try { tried = await _verbs.TryTheFrontPageAgain(behind, MenuPath(_item, _course.Configuration.ClassNoun)); }
+        finally
+        {
+            if (tried.StillBehind is { } stillBehind) ShowThatTheFrontPageIsBehind(stillBehind, answer);
+            else ShowWhatFollowsTheFrontPage(behind.AnswerAfter(tried, answer));
+        }
+    }
+
+    /// <summary>
+    /// The front page's message is over, by Done or because Try Again worked:
+    /// what another program did to the page in the same change, when it did,
+    /// and its OK then shows the change's own answer; otherwise that answer.
+    /// </summary>
+    private void ShowWhatFollowsTheFrontPage(string answer)
+    {
+        if (_toldNext is { } raced)
+        {
+            _toldNext = null;
+            ShowWhatAnotherProgramChanged(raced, answer);
+        }
+        else ShowResult(answer);
     }
 
     /// <summary>
@@ -1671,71 +1893,50 @@ internal sealed class SectionVerbDialog
         if (ChangeLeftPartWayDialog.PutTheTableIn(body, left, "sectionVerbLeftPartWay") is { } table) KeepTheButtonsInView(body, table);
         SetContent(body);
         ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);
+        if (!left.IsSaidInATable) FocusTheAnswer();   // a table takes the focus itself
         _leftIsFollowed?.Dispose();
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
     }
 
-    /// <summary>
-    /// The table's keys and its height. A ContentDialog cuts off what does not
-    /// fit, its buttons first, so in a short window, or with Windows' text made
-    /// large, the rows give way. Counted from the dialog as it is laid out,
-    /// each time it is; nothing counted depends on the rows' own height.
-    /// </summary>
-    private void KeepTheButtonsInView(StackPanel body, PageListTable table)
-    {
-        // Return is Finish, or OK, and the focus is the table's, as in ShowPlanTable: a list keeps Return for itself.
-        table.List.PreviewKeyDown += (_, args) =>
+    /// <summary>The table's keys and its height (<see cref="ChangeLeftPartWayDialog.KeepTheButtonsInView"/>).</summary>
+    private void KeepTheButtonsInView(StackPanel body, PageListTable table) =>
+        ChangeLeftPartWayDialog.KeepTheButtonsInView(_dialog, body, table, () => WindowHeight, () =>
         {
-            if (args.Key != Windows.System.VirtualKey.Enter) return;
-            if (_stage == Stage.LeftPartWay)
-            {
-                args.Handled = true;
-                _ = Advance();
-            }
+            if (_stage == Stage.LeftPartWay) _ = Advance();
             // Its default is OK, which closes.
-            else if (_stage == Stage.Told)
-            {
-                args.Handled = true;
-                _dialog.Hide();
-            }
-        };
-        table.List.Loaded += (_, _) => table.List.Focus(FocusState.Programmatic);
-
-        void Fit(object? sender, object args)
-        {
-            double title = Named(_dialog, "Title") is UIElement words ? words.DesiredSize.Height : 0;
-            double buttons = Named(_dialog, "CommandSpace") is UIElement row ? row.DesiredSize.Height : 0;
-            double taken = table.Heading.DesiredSize.Height + 2 * PageTableLayout.TableBorder;
-            foreach (UIElement part in body.Children)
-            {
-                if (!ReferenceEquals(part, table.Table)) taken += part.DesiredSize.Height + body.Spacing;
-            }
-            double most = PageTableLayout.ListMostTall(WindowHeight, title + buttons + 2 * DialogPadding, taken);
-            if (table.List.MaxHeight != most) table.List.MaxHeight = most;
-        }
-        body.Loaded += (_, _) => body.LayoutUpdated += Fit;
-        body.Unloaded += (_, _) => body.LayoutUpdated -= Fit;
-    }
+            else if (_stage == Stage.Told) _dialog.Hide();
+            else return false;
+            return true;
+        });
 
     /// <summary>
     /// The classes unticked at Deploy, whose hide was left part way (ruling
     /// 224.1): the same table and buttons. The question's own dialog has
     /// closed, so this one takes its turn for the window's place. Not shown at
-    /// all is Not Now.
+    /// all is Not Now. The deploy waits for it (ruling 228.2).
     /// </summary>
     /// <param name="title">The question's, while a button is at work.</param>
-    internal static async Task ShowTheHideLeftPartWay(MainWindow window, SectionVerbs verbs, Course course, int section,
+    /// <returns>Whether Finish worked, or found every page put back by another window; as it is by default, nothing is deployed.</returns>
+    internal static async Task<TheRestAtDeploy> ShowTheHideLeftPartWay(MainWindow window, SectionVerbs verbs, Course course, int section,
                                                       string title, IReadOnlyList<string> places, ChangeLeftPartWay left)
     {
         if (window.IsClosed || window.Content?.XamlRoot is not { } root)
         {
             ChangesLeftPartWay.Current.NotNow(left);
-            return;
+            return default;
         }
-        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title);
+        var view = new SectionVerbDialog(root, verbs, course, section, Item.HidePages, title) { _isAtDeploy = true };
         view.ShowThatItIsLeftPartWay(left, SectionVerbs.HidePages(course.Code, section, places, plan: false));
-        await Plantoir.Services.DialogGate.ShowInTurnAsync(() => view._dialog, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed);
-        view.LeaveItForNow();
+        ContentDialog AtItsTurn()
+        {
+            window.ShowTheSection(left.Folder, left.CourseCode, left.Section);
+            return view._dialog;
+        }
+        await window.UnlessItCloses(
+            Plantoir.Services.DialogGate.ShowInTurnAsync(AtItsTurn, () => window.IsClosed ? null : window.Content?.XamlRoot, () => !window.IsClosed), null);
+        // A button still at work as the window closed decides itself, in SettleWhatIsLeft.
+        if (view._stage != Stage.Working) view.LeaveItForNow();
+        return window.IsClosed ? default : view._restAtDeploy;
     }
 
     /// <summary>
@@ -1762,7 +1963,7 @@ internal sealed class SectionVerbDialog
         ChangeLeftPartWay? now = left;
         try
         {
-            now = finishing ? await ChangesLeftPartWay.Current.Finish(left) : await ChangesLeftPartWay.Current.PutEverythingBack(left);
+            now = finishing ? await ChangesLeftPartWay.Current.Finish(left, previewFollows: !_isAtDeploy) : await ChangesLeftPartWay.Current.PutEverythingBack(left);
         }
         finally
         {
@@ -1774,6 +1975,8 @@ internal sealed class SectionVerbDialog
             _left = null;   // nothing more to say it in; what is still left was handed to the banner above
             return;
         }
+        // Null and a version kept both say that it worked, and at Deploy a Finish that worked goes on.
+        if (_isAtDeploy && finishing && now is null or { AnotherProgramsVersion: not null }) _restAtDeploy = new(IsFinished: true);
         // First: it worked, and this is what is said of it (ruling 223.9).
         if (now is { AnotherProgramsVersion: { } kept })
         {
@@ -1783,7 +1986,15 @@ internal sealed class SectionVerbDialog
         else if (now is { WasPutBackElsewhere: true })
         {
             _left = null;
-            ShowThatTheSaveStopped(now.NotMade, change!);
+            if (!_isAtDeploy)
+            {
+                ShowThatTheSaveStopped(now.NotMade, change!);
+                return;
+            }
+            // The deploy says it, and its Try Again hides the same classes again and goes on.
+            _restAtDeploy = new(IsFinished: false, PutBackElsewhere: now.NotMade);
+            _stage = Stage.Result;   // Working holds the dialog open
+            _dialog.Hide();
         }
         else if (now is null)
         {
@@ -1808,12 +2019,13 @@ internal sealed class SectionVerbDialog
         SetContent(body);
         AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);
         // Return is OK, as in Get Ready's dialog; a table has the focus itself.
-        if (table is null && Named(_dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
+        if (table is null) FocusTheAnswer();
     }
 
     /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying (drawing 25c).</summary>
     private void LeaveItForNow()
     {
+        LeaveTheFrontPage();
         _leftIsFollowed?.Dispose();
         if (_left is not { } left) return;
         _left = null;
@@ -1830,6 +2042,7 @@ internal sealed class SectionVerbDialog
         _dialog.PrimaryButtonText = "";
         _dialog.CloseButtonText = AssistWording.MenuDoneButton;
         _dialog.DefaultButton = ContentDialogButton.Close;
+        FocusTheAnswer();
     }
 
     private async void PrimaryPressed(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -1856,12 +2069,16 @@ internal sealed class SectionVerbDialog
         else if (_stage == Stage.Choose && _planCall is not null) await RunPlan(_planCall());
         else if (_stage == Stage.Plan && _pendingCall is not null) await RunChange(_pendingCall);
         else if (_stage == Stage.LeftPartWay && _left is { } left) await SettleWhatIsLeft(left, finishing: true);
+        else if (_stage == Stage.Stopped && _frontPage is { } frontPage) await TryTheFrontPageAgain(frontPage.Behind, frontPage.Answer);
         else if (_stage == Stage.Told && _told is { } told)
         {
             if (await AnotherProgramChangedAPageDialog.ShowTheFiles(_dialog, told, "sectionVerbAnotherProgram", words => SetContent(words)) && _stage == Stage.Told) _dialog.Hide();
         }
+        else if (_stage == Stage.Stopped && _waitsForTheFolder is { } again) await TryTheFolderAgain(again);
         else if (_stage == Stage.Stopped && _changeThatStopped is { } change) await TryTheChangeAgain(change);
         else if (_stage == Stage.Stopped && _planCall is not null) await TryAgain(_planCall);
+        // A copy of a class refused at its plan: the plan is made again, and shown unless it was read.
+        else if (_stage == Stage.Stopped && _planAsked is { } asked) await RunPlan(asked, alreadyRead: _planRead);
     }
 
     /// <summary>
@@ -1869,7 +2086,7 @@ internal sealed class SectionVerbDialog
     /// planned again, and the plan the teacher read is carried out; another is
     /// shown first. A new class has no plan, so the change itself is made again.
     /// </summary>
-    /// <remarks>The copy of the course the stopped change saved is used again (#1068), unless another plan is shown first.</remarks>
+    /// <remarks>The copy of the course the stopped change saved is used again (#1068), unless another plan is shown first; when another change stopped it, a new one takes its place either way.</remarks>
     private async Task TryTheChangeAgain(JsonObject change)
     {
         _changeThatStopped = null;
@@ -1898,8 +2115,16 @@ internal sealed class SectionVerbDialog
     {
         _planAsked = planCall;
         ShowWorking(AssistWording.MenuWorking);
+#if DEBUG
+        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(HoldsForTestsUntil));
+#endif
         var answer = await _verbs.Perform(planCall, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
                                           SubjectMenuLayout.MenuContaining(_item), Counts());
+        if (answer.FolderAway is { } away)
+        {
+            ShowThatTheFolderIsAway(away, () => RunPlan(planCall, alreadyRead));
+            return;
+        }
         if (answer.IsPlan)
         {
             if (alreadyRead is not null && _pendingCall is { } pending && RollOverLastStep.IsThePlanThatWasRead(alreadyRead, answer))
@@ -1916,9 +2141,15 @@ internal sealed class SectionVerbDialog
             else ShowPlan(answer.Summary);
             return;
         }
-        // A plan twin that refused: its sentence and OK, nothing to approve.
+        // A plan twin that refused: its sentence and Done, nothing to approve;
+        // with another change still being made, Try Again as well (ruling 223.10).
         SectionVerbs.NoteRan(MenuPath(_item, _course.Configuration.ClassNoun), "changed nothing", _course.Code, _section, Counts());
-        ShowResult(answer.Summary);
+        if (answer.SaveStopped is { } save)
+        {
+            _isTryingAgain = false;
+            ShowThatTheSaveStopped(save, change: null);
+        }
+        else ShowResult(answer.Summary);
     }
 
     /// <summary>
@@ -1929,9 +2160,14 @@ internal sealed class SectionVerbDialog
     /// </summary>
     private async Task RunChange(JsonObject call)
     {
-        bool tryingAgain = _isTryingAgain;
+        string? tryingAgain = !_hasSavedACopy ? null
+            : _stoppedForAnotherChange ? AssistWorkspace.TryingAgainWithANewCopy
+            : _isTryingAgain ? AssistWorkspace.TryingAgainWithItsCopy : null;
         _isTryingAgain = false;
         ShowWorking(AssistWording.MenuWorking);
+#if DEBUG
+        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(HoldsForTestsUntil));
+#endif
         string savingACopy = AssistWording.MenuSavingACopy(_course.Code);
         var answer = await _verbs.Perform(call, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
             SubjectMenuLayout.MenuContaining(_item), Counts(),
@@ -1940,11 +2176,26 @@ internal sealed class SectionVerbDialog
                 if (_stage == Stage.Working && _workingWords is not null)
                     _workingWords.Text = note == savingACopy ? savingACopy : AssistWording.MenuWorking;
             }), tryingAgain: tryingAgain);
+        // The server names the copy it saved; a change refused before it reached the server names none.
+        if (answer.ConversationBackupPath is not null && answer.BackupStopped is null) _hasSavedACopy = true;
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
-        if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
+        if (answer.FolderAway is { } away)
+        {
+            ShowThatTheFolderIsAway(away, () =>
+            {
+                _isTryingAgain = tryingAgain == AssistWorkspace.TryingAgainWithItsCopy;   // a new copy is told by what stopped it before
+                return RunChange(call);
+            });
+        }
+        else if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);
         else if (answer.LeftPartWay is { } partWay) ShowThatItIsLeftPartWay(partWay, call);
+        else if (answer.FrontPageStillShows is { } behind)
+        {
+            _toldNext = answer.AnotherProgramChangedAPage;   // both are read, this one second
+            ShowThatTheFrontPageIsBehind(behind, answer.Summary);
+        }
         else if (answer.AnotherProgramChangedAPage is { } raced) ShowWhatAnotherProgramChanged(raced, answer.Summary);
         else ShowResult(answer.Summary);
     }

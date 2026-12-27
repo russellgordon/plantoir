@@ -24,6 +24,8 @@
 //   keeps a hairline box with no fill on every piece (DECISIONS 30), no page
 //   holds a heading alone, the Mermaid diagram is DRAWN (#454 review B1), and
 //   the Curriculum connection is printed nowhere (#498);
+// - the statistical plot (#1093) is whole on one sheet, its picture alone, black
+//   on white (lib/plot_on_paper.mjs);
 //
 // then that the Print menu prints nothing until a way of printing is chosen,
 // in the contract's order, with the paper remembered, and that ⌘P on the page
@@ -36,22 +38,63 @@
 // verify.sh runs it when a Chrome for Testing is found and says SKIPPED when
 // not. No packages: Node 22's own WebSocket speaks to Chrome directly.
 //
-//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>]
+//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>] [<plot page url>] [<open plot page url>] [<listed page url>] [<page of a figure url> ...]
+//   node browser-checks/print_handout.mjs --only-listed <chrome binary> <listed page url>
+//   node browser-checks/print_handout.mjs --only-figures <chrome binary> <page of a figure url> ...
 //
 // The too-tall page holds a 60-line formula and a 90-line table row, which
 // cannot print whole: every way of printing it, on both papers, must be
 // REFUSED with printablePages.words.incomplete (#499 fix review B1).
 //
+// The folded page's only Curriculum connection is folded into a box (#1070):
+// neither a handout nor ⌘P may print it, and the words before and after it,
+// with no heading between, must both print.
+//
+// The plot page (#1093) opens with a statistical plot, and the check puts a
+// space before it, a little more each time, so that the end of the first sheet
+// falls on the drawing's last words and then further up it: the plot must go
+// whole to the next sheet, and the page must never be refused. On the worksheet
+// it falls in the middle of a sheet, where nothing could split it.
+//
+// The open plot page (#1093) holds 60 points, and its Data line, longer than a
+// sheet, is opened by a press before a way of printing is pressed in the Print
+// menu: on both papers the plot's picture alone must print, and the page must
+// never be refused. NOT through the #plantoir-print= address: that prints as the
+// page is read, before any press, with the line closed, and would prove nothing.
+//
+// The listed page has two connections listed in full, each ended by the mark
+// Plantoir writes (#1070, ruling 234.3): a sentence and a smaller heading of the
+// teacher's after the first, a list straight under the second. All of it must be
+// on paper, in the handout and under ⌘P, and no expectation. --only-listed asks
+// that alone: verify.sh runs it on broken copies of the page
+// (lib/spoil_listed_connection.py).
+//
+// A page of a figure (#1196) opens with one: a TikZ diagram, a graph, a sketch
+// with its picture, a sketch with none. It is moved down until its foot is a few
+// pixels above the end of the first sheet, then just past it. It must print each
+// time, whole, on the first sheet and then on the second: what only a screen
+// reader reads is not on paper, and once counted as a piece cut off there. Then
+// the figure's caption is made taller than a sheet. Hidden on paper, it changes
+// nothing; the sketch with no picture prints its caption, so there it is measured
+// like any other piece, and the page must be REFUSED. --only-figures asks this
+// alone.
+//
 // PLANTOIR_PRINT_CHECK_KEEP=<folder> keeps the PDFs there.
 
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { OPEN_POINTS, plotOnPaper } from "./lib/plot_on_paper.mjs"
 import { realPointer } from "./lib/real_press.mjs"
+import { endsWith } from "./lib/verdict.mjs"
 
-const [chromePath, pageUrl, plainUrl, tooTallUrl] = process.argv.slice(2)
+const onlyListed = process.argv[2] === "--only-listed"
+const onlyFigures = process.argv[2] === "--only-figures"
+const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl, plotUrl, openPlotUrl, listedPage, ...figurePages] = process.argv.slice(onlyListed || onlyFigures ? 3 : 2)
+const listedUrl = onlyListed ? pageUrl : listedPage
+const figureUrls = onlyFigures ? process.argv.slice(4) : figurePages
 if (!chromePath || !pageUrl) {
   console.error("usage: node print_handout.mjs <chrome> <url> [<not-opted url>]")
   process.exit(2)
@@ -60,6 +103,11 @@ if (!chromePath || !pageUrl) {
 // The fixture's Curriculum connection: its own words, and the start of the
 // expectation it transcludes (EXC2O's B1.1).
 const CURRICULUM = /plantoir-curriculum-sentinel-7f3a|assess impacts of climate change/
+// The listed page's connections: their headings, and the starts of the
+// expectations they show (EXC2O's B1.3 and B1.2).
+const LISTED_CONNECTION = /Curriculum connection|sustainable practices used by various communities|assess impacts of climate change/i
+const LISTED_AFTER_THE_FIRST = ["plantoir-listed-sentence", "Where this leads", "plantoir-listed-smaller-heading"]
+const LISTED_UNDER_THE_SECOND = ["plantoir-listed-goggles", "plantoir-listed-tap-water"]
 const FOOTNOTE = /plantoir-footnote-sentinel-7f3a/
 // What the worksheet must carry (verify.sh's fixture): every question's
 // words, and the words on both sides of every hazard the reviews named.
@@ -88,8 +136,8 @@ const ANSWERS = [
 // Words only the questions carry, and only the answers: neither may leak.
 const ONLY_QUESTIONS = ["plantoir-qstem-3", "plantoir-qstem-5", "plantoir-example-sentinel-7f3a", "CODE-001"]
 const ONLY_ANSWERS = ["plantoir-ans-3a", "plantoir-ans-5", "Questions 1 and 2 of the practice list"]
-const INCOMPLETE = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
-  .printablePages.words.incomplete
+const RULES = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8"))
+const INCOMPLETE = RULES.printablePages.words.incomplete
 const CODE_LINES = 110
 const TABLE_ROWS = 40
 const RUNS = [
@@ -97,8 +145,40 @@ const RUNS = [
   ["questionsOnly", "landscape"], ["answersOnly", "landscape"], ["withAnswersAtTheEnd", "landscape"],
 ]
 
+// How far past the last words of its sheet the plot's foot is pushed: from just
+// over, by steps smaller than a line is high.
+const PAST = [2, 10, 18, 26, 34, 42]
+// How far above the end of its sheet a figure's foot is put, in px (#1196): a
+// caption hidden on paper was counted as cut off from about 14 px down. The last
+// is past the end, where the figure goes to the next sheet.
+const ABOVE = [24, 18, 12, 6, 1, -6]
+// Taller than either paper.
+const TALL_CAPTION = 1500
+// The rows an open Data line of 60 points shows, its headings' among them.
+const OPEN_ROWS = 61
+
 const PROBE = `
 (() => {
+  // The space a page is given before its figure, and the height its figure's
+  // caption is given, from the address, put in as the page is read: the page
+  // prints before DOMContentLoaded.
+  const asked = new URLSearchParams(location.search)
+  const space = Number(asked.get("plantoir-check-space"))
+  const captionHeight = Number(asked.get("plantoir-check-caption"))
+  if (space > 0 || captionHeight > 0) new MutationObserver((changes, reading) => {
+    const figure = document.querySelector("figure.pl-figure")
+    const caption = document.querySelector("figure.pl-figure > figcaption")
+    if (!figure || !caption) return
+    reading.disconnect()
+    if (captionHeight > 0) caption.style.minHeight = captionHeight + "px"
+    // Short lines, as a teacher's page has, not one tall box.
+    for (let left = space; left > 0; left -= 20) {
+      const line = document.createElement("p")
+      line.textContent = "plantoir-check-space"
+      line.style.cssText = "margin: 0; line-height: 16px; height: " + Math.min(20, left) + "px"
+      figure.before(line)
+    }
+  }).observe(document, { childList: true, subtree: true })
   const watch = new MutationObserver((changes) => {
     for (const change of changes) {
       for (const node of change.addedNodes) {
@@ -158,6 +238,27 @@ const PROBE = `
             const before = view.getComputedStyle(line, "::before")
             return { lefts, line: before.borderRightWidth + " " + view.getComputedStyle(line).backgroundImage.slice(0, 40) }
           })()
+          // Where the page's first figure is (#1196): its sheet, how far its foot
+          // is above the end of that sheet, and whether its caption is shown.
+          const figure = (() => {
+            const sheets = Array.from(frame.querySelectorAll(".pagedjs_page"))
+            for (const [index, sheet] of sheets.entries()) {
+              const one = sheet.querySelector("figure.pl-figure")
+              if (!one) continue
+              const caption = one.querySelector(":scope > figcaption")
+              // What prints of it: a caption for a screen reader alone is out
+              // of the flow, or has no box.
+              const printing = Array.from(one.children).filter((part) => part.getBoundingClientRect().height > 1 && view.getComputedStyle(part).position !== "absolute")
+              return {
+                sheet: index + 1,
+                pieces: frame.querySelectorAll(".pagedjs_page figure.pl-figure").length,
+                drawn: Array.from(one.querySelectorAll("svg, img")).some((each) => each.getBoundingClientRect().height > 1),
+                above: sheet.querySelector(".pagedjs_page_content").getBoundingClientRect().bottom - Math.max(...printing.map((part) => part.getBoundingClientRect().bottom)),
+                captionShown: printing.includes(caption),
+              }
+            }
+            return null
+          })()
           const firstPage = frame.querySelector(".pagedjs_page")
           window.__plantoirPrinted = {
             html: frame.documentElement.outerHTML,
@@ -177,7 +278,7 @@ const PROBE = `
             sourceText: /-->/.test(frame.body.textContent || ""),
             theme: document.documentElement.getAttribute("saved-theme"),
             curriculum: ${CURRICULUM}.test(frame.body.textContent || ""),
-            boxes, icons, headingOnly, numbers, code, hang,
+            boxes, icons, headingOnly, numbers, code, hang, figure,
             example: !!frame.querySelector('blockquote.callout[data-callout="example"]'),
           }
           node.contentWindow.dispatchEvent(new Event("afterprint"))
@@ -204,16 +305,7 @@ const chrome = spawnBrowser(chromePath, [
   "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] })
 
-function finish(code, message) {
-  console.log(message)
-  chrome.kill()
-  setTimeout(() => {
-    rmSync(work, { recursive: true, force: true })
-    process.exit(code)
-  }, 300)
-}
-
-const timer = setTimeout(() => finish(1, "FAIL: the handouts and ⌘P were not all printed within 600 s"), 600000)
+const finish = endsWith({ browser: chrome, folder: work, ceiling: 600000, late: "the handouts and ⌘P were not all printed" })
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 const poppler = (tool, args) => execFileSync(tool, args, { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] })
@@ -330,16 +422,124 @@ async function connect(chunk) {
   }
   // The handout as the browser printed it, printed again by Chrome's own
   // printer into a PDF: the frame's document, laid out pages and all.
-  const toPdf = async (html, file) => {
-    await open(pageUrl)
+  const toPdf = async (html, file, address = pageUrl) => {
+    await open(address)
     await pause(500)
     const tree = await send("Page.getFrameTree")
-    const page = html.replace("<head>", `<head><base href="${pageUrl}">`).replace(/<script[^>]*paged[^>]*><\/script>/g, "")
+    const page = html.replace("<head>", `<head><base href="${address}">`).replace(/<script[^>]*paged[^>]*><\/script>/g, "")
     await send("Page.setDocumentContent", { frameId: tree.frameTree.frame.id, html: page })
     await evaluate("document.fonts.ready.then(() => true)")
     await evaluate("Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => null))).then(() => true)")
     const pdf = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0 })
     writeFileSync(file, Buffer.from(pdf.data, "base64"))
+  }
+
+  // ⌘P: the browser lays the page out itself, by the print stylesheet.
+  const printedText = async (url) => {
+    await send("Emulation.setEmulatedMedia", { media: "", ...light })
+    await open(url)
+    let onScreen = ""
+    for (let tries = 0; tries < 60; tries += 1) {
+      await pause(250)
+      onScreen = (await evaluate(
+        "document.readyState === 'complete' && document.querySelector('.center article') ? document.querySelector('.center article').innerText : ''",
+      )) ?? ""
+      if (onScreen !== "") break
+    }
+    // One more beat, for the page's own scripts to have run on load.
+    await pause(500)
+    await send("Emulation.setEmulatedMedia", { media: "print", ...light })
+    const onPaper = (await evaluate("document.querySelector('.center article').innerText")) ?? ""
+    return { onScreen, onPaper }
+  }
+
+  // Connections listed in full and ended by their marks, read off the PDFs.
+  const checkListed = async (report, problems) => {
+    const read = (words) => ({
+      connection: LISTED_CONNECTION.test(words),
+      before: words.includes("plantoir-listed-before"),
+      afterTheFirst: LISTED_AFTER_THE_FIRST.every((one) => words.includes(one)),
+      underTheSecond: LISTED_UNDER_THE_SECOND.every((one) => words.includes(one)),
+    })
+    const wordsOf = (file) => plainText(poppler("pdftotext", [file, "-"]))
+    const { onScreen } = await printedText(listedUrl)
+    const commandPFile = join(keep || work, "listed-commandP.pdf")
+    const pdf = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: false })
+    writeFileSync(commandPFile, Buffer.from(pdf.data, "base64"))
+    await send("Emulation.setEmulatedMedia", { media: "", ...light })
+    report.listed = { onScreen: read(onScreen), commandP: read(wordsOf(commandPFile)) }
+    const shown = report.listed.onScreen
+    if (!(shown.connection && shown.before && shown.afterTheFirst && shown.underTheSecond)) {
+      problems.push("the listed page does not show its connections and the words after them on screen (#1070)")
+    }
+    await open(`${listedUrl}#plantoir-print=questionsOnly&paper=portrait`)
+    const printed = await waitForPrint()
+    if (printed === null) {
+      const said = await evaluate("document.querySelector('.plantoir-print-status')?.textContent || ''")
+      problems.push(`the listed page's handout: nothing was printed${said ? " - the page said: " + said : ""} (#1070)`)
+    } else {
+      const handoutFile = join(keep || work, "listed-handout.pdf")
+      await toPdf(printed.html, handoutFile, listedUrl)
+      report.listed.handout = { ...read(wordsOf(handoutFile)), laidOut: `${printed.found}/${printed.expected}` }
+      if (printed.path !== "paged" || printed.found !== printed.expected || printed.overflowing !== 0) {
+        problems.push(`the listed page's handout: ${printed.found} of ${printed.expected} pieces laid out by ${printed.path} (#1070)`)
+      }
+    }
+    for (const way of ["commandP", "handout"]) {
+      const paper = report.listed[way]
+      if (!paper) continue
+      if (paper.connection) problems.push(`${way}: a Curriculum connection listed in full is printed (#1070)`)
+      if (!paper.before) problems.push(`${way}: his words before a connection listed in full are not printed (#1070)`)
+      if (!paper.afterTheFirst) problems.push(`${way}: his sentence and smaller heading after a connection's end mark are not printed (#1070)`)
+      if (!paper.underTheSecond) problems.push(`${way}: his list straight under a connection's end mark is not printed (#1070)`)
+    }
+  }
+
+  // A figure at the end of a sheet, and a caption taller than one (#1196).
+  const checkFigures = async (report, problems) => {
+    report.figuresAtTheEndOfASheet = {}
+    const printedWith = async (url, asked, paper) => {
+      await open(`${url}?${asked}#plantoir-print=questionsOnly&paper=${paper}`)
+      const printed = await waitForPrint()
+      const said = printed ? "" : (await evaluate("document.querySelector('.plantoir-print-status')?.textContent || ''")) ?? ""
+      return { printed, said }
+    }
+    for (const url of figureUrls) {
+      const name = decodeURIComponent(new URL(url).pathname.split("/").pop()).replace(/\.html$/, "")
+      for (const paper of ["portrait", "landscape"]) {
+        const page = `${name}, ${paper}`
+        // Where it stands with one short line before it.
+        const first = await printedWith(url, "plantoir-check-space=20", paper)
+        const figure = first.printed?.figure
+        if (!figure || figure.sheet !== 1) {
+          problems.push(`${page}: the figure is not on the first sheet to begin with, so the check would prove nothing${first.said ? " - the page said: " + first.said : ""}`)
+          continue
+        }
+        const seen = []
+        for (const above of ABOVE) {
+          const { printed, said } = await printedWith(url, `plantoir-check-space=${Math.round(20 + figure.above - above)}`, paper)
+          const run = `${page}, its foot ${above < 0 ? `${-above} px past` : `${above} px above`} the end of the sheet`
+          if (printed === null) {
+            problems.push(`${run}: nothing was printed${said ? " - the page said: " + said : ""}`)
+            continue
+          }
+          const there = printed.figure
+          if (there?.sheet !== (above < 0 ? 2 : 1) || there.pieces !== 1) problems.push(`${run}: the figure is on sheet ${there?.sheet}, in ${there?.pieces} pieces`)
+          seen.push(Math.round(there?.above))
+        }
+        const tall = await printedWith(url, `plantoir-check-caption=${TALL_CAPTION}`, paper)
+        const refused = tall.printed === null && tall.said === INCOMPLETE
+        if (figure.captionShown === figure.drawn) problems.push(`${page}: the caption is ${figure.captionShown ? "" : "not "}on paper, and the drawing is ${figure.drawn ? "" : "not "}`)
+        if (figure.captionShown && !refused) problems.push(`${page}: the caption prints, runs off its sheet and was not measured`)
+        if (!figure.captionShown && tall.printed === null) problems.push(`${page}: a caption hidden on paper was measured, and nothing was printed - the page said: ${tall.said}`)
+        report.figuresAtTheEndOfASheet[page] = { above: seen, captionShown: figure.captionShown, tallCaption: refused ? "refused" : "printed" }
+      }
+    }
+  }
+
+  const sayAndFinish = (report, problems) => {
+    const good = problems.length === 0
+    finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
   }
 
   const everyStep = async () => {
@@ -356,6 +556,16 @@ async function connect(chunk) {
     }
     const report = {}
     const problems = []
+    if (onlyListed) {
+      await checkListed(report, problems)
+      sayAndFinish(report, problems)
+      return
+    }
+    if (onlyFigures) {
+      await checkFigures(report, problems)
+      sayAndFinish(report, problems)
+      return
+    }
     for (const [mode, paper] of RUNS) {
       const run = `${mode}/${paper}`
       // A fresh document for each: a change of hash alone is not a page load,
@@ -401,7 +611,12 @@ async function connect(chunk) {
       await toPdf(printed.html, file)
       const paperRead = readPdf(file, mode, paper, printed)
       here.push(...paperRead.problems)
-      report[run] = { pages: paperRead.pages, laidOut: `${printed.found}/${printed.expected}` }
+      let plot = null
+      if (mode !== "answersOnly") {
+        plot = plotOnPaper(file, work)
+        here.push(...plot.problems)
+      }
+      report[run] = { pages: paperRead.pages, laidOut: `${printed.found}/${printed.expected}`, ...(plot ? { plot: { sheet: plot.sheet, black: plot.black, white: plot.white } } : {}) }
       for (const problem of here) problems.push(`${run}: ${problem}`)
     }
 
@@ -459,24 +674,6 @@ async function connect(chunk) {
       }
     }
 
-    // ⌘P: the browser lays the page out itself, by the print stylesheet.
-    const printedText = async (url) => {
-      await send("Emulation.setEmulatedMedia", { media: "", ...light })
-      await open(url)
-      let onScreen = ""
-      for (let tries = 0; tries < 60; tries += 1) {
-        await pause(250)
-        onScreen = (await evaluate(
-          "document.readyState === 'complete' && document.querySelector('.center article') ? document.querySelector('.center article').innerText : ''",
-        )) ?? ""
-        if (onScreen !== "") break
-      }
-      // One more beat, for the page's own scripts to have run on load.
-      await pause(500)
-      await send("Emulation.setEmulatedMedia", { media: "print", ...light })
-      const onPaper = (await evaluate("document.querySelector('.center article').innerText")) ?? ""
-      return { onScreen, onPaper }
-    }
     const worksheet = await printedText(pageUrl)
     // Orientation is the dialog's under ⌘P (printablePages.paper): asked for
     // landscape, Chrome's printer must give landscape, which it does only
@@ -516,9 +713,91 @@ async function connect(chunk) {
       report.notOptedCommandP = { curriculumOnPaper: CURRICULUM.test(plain.onPaper) }
       if (!report.notOptedCommandP.curriculumOnPaper) problems.push("the page that did not opt in no longer prints its Curriculum connection under ⌘P")
     }
-    clearTimeout(timer)
-    const good = problems.length === 0
-    finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
+    if (foldedUrl) {
+      const readFolded = (words) => ({
+        connection: CURRICULUM.test(words) || /Curriculum connection/i.test(words),
+        around: words.includes("plantoir-before-box") && words.includes("plantoir-after-box"),
+      })
+      const commandP = await printedText(foldedUrl)
+      await send("Emulation.setEmulatedMedia", { media: "", ...light })
+      await open(`${foldedUrl}#plantoir-print=questionsOnly&paper=portrait`)
+      const printed = await waitForPrint()
+      const handoutWords = (printed ? printed.html : "").replace(/<(style|script)[\s\S]*?<\/\1>/g, "").replace(/<[^>]*>/g, " ")
+      report.folded = {
+        onScreen: readFolded(commandP.onScreen), commandP: readFolded(commandP.onPaper), handout: readFolded(handoutWords),
+      }
+      if (!report.folded.onScreen.connection) problems.push("the folded page does not show its Curriculum connection on screen (#1070)")
+      for (const way of ["commandP", "handout"]) {
+        if (report.folded[way].connection) problems.push(`${way}: a Curriculum connection folded into a box is printed (#1070)`)
+        if (!report.folded[way].around) problems.push(`${way}: words beside the folded Curriculum connection are not printed (#1070)`)
+      }
+    }
+    if (plotUrl) {
+      report.plotAtTheEndOfASheet = {}
+      for (const paper of ["portrait", "landscape"]) {
+        let from = null
+        let below = 0
+        const went = []
+        // First where it stands, then down so that its foot ends PAST px
+        // beyond the last words of the sheet.
+        for (const past of [null, ...PAST]) {
+          const space = past === null ? 0 : Math.round(below + past)
+          await open(`${plotUrl}?plantoir-check-space=${space}#plantoir-print=questionsOnly&paper=${paper}`)
+          const printed = await waitForPrint()
+          const run = `the plot page, ${paper}, ${space} px further down`
+          if (printed === null) {
+            const said = await evaluate("document.querySelector('.plantoir-print-status')?.textContent || ''")
+            problems.push(`${run}: nothing was printed${said ? " - the page said: " + said : ""}`)
+            break
+          }
+          const file = join(keep || work, `plot-page-${paper}-${space}.pdf`)
+          await toPdf(printed.html, file, plotUrl)
+          const plot = plotOnPaper(file, work)
+          for (const problem of plot.problems) problems.push(`${run}: ${problem}`)
+          if (plot.problems.length > 0) break
+          if (past === null) {
+            from = plot.sheet
+            below = ((plot.lastWords - plot.end) * 96) / 72
+          } else if (plot.sheet > from) went.push(space)
+        }
+        report.plotAtTheEndOfASheet[paper] = went
+        if (went.length === 0 && !problems.some((one) => one.startsWith(`the plot page, ${paper}`))) problems.push(`the plot page, ${paper}: the plot never came to the end of a sheet, so the check would prove nothing`)
+      }
+    }
+    if (openPlotUrl) {
+      report.openData = {}
+      for (const paper of ["portrait", "landscape"]) {
+        for (const mode of ["questionsOnly", "withAnswersAtTheEnd"]) {
+          const run = `the open plot page, ${mode}/${paper}`
+          await open(openPlotUrl)
+          for (let tries = 0; tries < 60; tries += 1) {
+            await pause(250)
+            if (await evaluate("document.readyState === 'complete' && !!document.querySelector('.plantoir-print-button')")) break
+          }
+          await pointer.press(`document.querySelector("details.pl-statplot-data > summary")`, "the Data line of 60 points")
+          const rows = await evaluate(`document.querySelector("details.pl-statplot-data")?.open ? document.querySelectorAll("details.pl-statplot-data tr").length : 0`)
+          if (rows !== OPEN_ROWS) problems.push(`${run}: its Data line shows ${rows} rows, not ${OPEN_ROWS}, so the check would prove nothing`)
+          await pointer.press("document.querySelector('.plantoir-print summary')", "Print")
+          await pointer.press(`document.querySelector('.plantoir-print input[value="${paper}"]')`, paper)
+          await pointer.press(`document.querySelector('.plantoir-print button[data-mode="${mode}"]')`, mode)
+          const printed = await waitForPrint()
+          if (printed === null) {
+            const said = await evaluate("document.querySelector('.plantoir-print-status')?.textContent || ''")
+            problems.push(`${run}: nothing was printed${said ? " - the page said: " + said : ""}`)
+            continue
+          }
+          const file = join(keep || work, `open-plot-${mode}-${paper}.pdf`)
+          await toPdf(printed.html, file, openPlotUrl)
+          const plot = plotOnPaper(file, work, OPEN_POINTS)
+          for (const problem of plot.problems) problems.push(`${run}: ${problem}`)
+          if (!poppler("pdftotext", [file, "-"]).includes("plantoir-after-open-plot")) problems.push(`${run}: the words after the plot are not on paper`)
+          report.openData[`${mode}/${paper}`] = { sheet: plot.sheet, black: plot.black, white: plot.white }
+        }
+      }
+    }
+    if (listedUrl) await checkListed(report, problems)
+    if (figureUrls.length > 0) await checkFigures(report, problems)
+    sayAndFinish(report, problems)
   }
   // A press no pointer could make, or any other error, ends in a FAIL line.
   socket.onopen = () => everyStep().catch((error) => finish(1, "FAIL: " + (error?.stack ?? error)))

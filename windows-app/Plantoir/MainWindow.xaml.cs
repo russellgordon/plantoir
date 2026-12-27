@@ -155,6 +155,7 @@ public sealed partial class MainWindow : Window
         Picker.Attach(this);
         Sidebar.Attach(this);
         BuildMenuBar();   // MainWindow.Menus.cs (#488)
+        AttachTheTips();   // MainWindow.Tips.cs (#851)
 
         Activated += (_, args) =>
         {
@@ -162,6 +163,7 @@ public sealed partial class MainWindow : Window
             {
                 InFrontAt = App.NextActivation();
                 Workspace.NoteBecameKey();
+                WorkingFolderDrive.LookAt(Workspace.WorkspacePath);   // #1068
                 // Subscribed before any SectionDetailView exists, so this runs
                 // before that view's own OnWindowActivated on the SAME
                 // activation — a scheduled deploy that finished overnight is
@@ -171,10 +173,11 @@ public sealed partial class MainWindow : Window
                 // scheduled deploy needs its own path to the same record".
                 _ = System.Threading.Tasks.Task.Run(ScheduledDeployCompletion.ConsumePending);
                 // The sidebar's own clock badge (SidebarRow.ScheduledDeploy)
-                // is read from schtasks, not stored anywhere of ours — a
-                // deploy scheduled through the assistant, or in another
-                // window on the same section, would otherwise sit invisible
-                // here until something else happened to reload the tree.
+                // comes from Task Scheduler, not from anything stored of ours:
+                // a deploy scheduled through the assistant, or taken away in
+                // Task Scheduler, shows once the list is read again, off this
+                // thread (ScheduledListChanged below).
+                TaskScheduling.ReadInTheBackground();
                 if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();
                 RefreshPathBar();   // the same folder: its crumbs are looked at again
                 ApplyMenuEnablement();
@@ -243,6 +246,15 @@ public sealed partial class MainWindow : Window
         }
         Plantoir.Core.Assist.ScheduledPublishWatcher.RecordsChanged += ScheduledRecordsChanged;
 
+        // Windows' list of scheduled deploys came back different (#1164): the
+        // clocks, the rows' menus and the menu bar are drawn from it again.
+        void ScheduledListChanged()
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() => { if (!IsClosed && Workspace.State == WorkspaceState.Ready) Sidebar.Refresh(); });
+        }
+        TaskScheduling.ListChanged += ScheduledListChanged;
+
         // #734: a section's Problems record. Its sidebar marker follows the
         // store, which says when it read something new; a run in this app that
         // printed PLANTOIR_PROBLEMS: has the course read again for this
@@ -279,6 +291,37 @@ public sealed partial class MainWindow : Window
         }
         ToolchainReadiness.Changed += ReadinessChanged;
         AttachGuidance();   // #496: MainWindow.Guidance.cs
+
+        // Ruling 225.5 (#1068): a drive coming or going has the folder's own
+        // looked at, off this thread; news greys or ungreys what needs the
+        // folder: the menus, the sidebar's + and −, and the page of a backup,
+        // an archive or a folder with no course. The section's page and Course
+        // Settings listen for themselves. Static, so let go on close.
+        void LookAtTheFoldersDrive()
+        {
+            if (!IsClosed) WorkingFolderDrive.LookAt(Workspace.WorkspacePath);
+        }
+        bool folderWasAway = false;
+        void FolderDriveLookedAt()
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (IsClosed) return;
+                bool isAway = WorkingFolderDrive.IsAway(Workspace.WorkspacePath);
+                if (isAway == folderWasAway) return;   // another window's folder, or a first look that found nothing wrong
+                folderWasAway = isAway;
+                if (!isAway) Workspace.ReadTheFolderIfOwed();
+                JudgeTheEditMenuAgain();
+                RefreshReadiness();   // + and the menus, − with them
+                if (DetailHost.Content is ReferenceSummaryView reference) reference.ShowWhetherTheFolderIsThere();
+                Picker.ShowWhetherTheFolderIsThere();   // Set Up This Folder
+                if (Workspace.Selection is SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry or SidebarSelection.ArchivedGroup
+                    || (Workspace.Selection is null && Workspace.Courses.Count == 0)) ShowDetailForSelection();
+            });
+        }
+        Services.DriveChanges.Changed += LookAtTheFoldersDrive;
+        WorkingFolderDrive.Looks.Changed += FolderDriveLookedAt;
         AttachTheModifier();   // #514: MainWindow.Modifier.cs
 
         // #489: a menu change or the assistant's work on a section greys the
@@ -385,6 +428,8 @@ public sealed partial class MainWindow : Window
             // own task — and the quit question was asked before Closed.
             try { (DetailHost.Content as SectionDetailView)?.LetGoAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the section view could not let go: {ex.Message}"); }
+            // A deploy waiting for an answer here is cancelled (#1068), before Plantoir quits with its last window.
+            AnswerTheDeployThatWaitsAsTheWindowCloses();
             // Every dialog still waiting its turn here goes with the window (#1022),
             // after a script's question was handed on above.
             try
@@ -445,9 +490,12 @@ public sealed partial class MainWindow : Window
             ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
+            Services.DriveChanges.Changed -= LookAtTheFoldersDrive;
+            WorkingFolderDrive.Looks.Changed -= FolderDriveLookedAt;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
             // The event is static: a subscription left behind would root this window.
             Plantoir.Core.Assist.ScheduledPublishWatcher.RecordsChanged -= ScheduledRecordsChanged;
+            TaskScheduling.ListChanged -= ScheduledListChanged;   // static too (#1164)
             SectionProblems.Changed -= ProblemsChanged;
             SectionProblems.MarkerArrived -= ProblemsMarkerArrived;
             SectionProblems.LinksMarkerArrived -= LinksMarkerArrived;
@@ -483,10 +531,17 @@ public sealed partial class MainWindow : Window
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
                 && _verbs is not null && !WorkingFolder.IsTheSame(_verbsFolder, Workspace.WorkspacePath)) DropVerbs();
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)) WatchTheLeases();
+            if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath))
+            {
+                FolderDriveLookedAt();    // what is known of the new folder's drive already
+                LookAtTheFoldersDrive();
+            }
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection)
                 or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ShowTitle(); ApplyMenuEnablement(); }
             // #734: the folder's courses loaded (or changed): read their records.
             if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) ReadTheProblems(throttled: false);
+            // A folder opened, or read again: what is scheduled in it (#1164).
+            if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) TaskScheduling.ReadInTheBackground();
             // #992: and look for shares of unit plans still to be put back.
             if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) WatchForStoppedShares();
             // The selection is part of the window's memory (row 99).
@@ -843,10 +898,12 @@ public sealed partial class MainWindow : Window
             if (_waitingForShares) { args.Cancel = true; pass.NotAQuit(); return; }
             if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); return; }
 
+            // The question cancelled this close, so this pass closes the window.
+            bool closesTheWindowItself = false;
             if (!_quitConfirmed)
             {
                 // A copy being saved off the window's thread counts too (873-9d1f; the mac's activeCopies).
-                var underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };
+                var underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses), SetUps = App.AssistantSetUps.NamesBeingSetUp };
                 var reason = Services.SessionEnding.IsEnding
                     ? QuitConfirmation.Reason.TheSystemIsEnding
                     : QuitConfirmation.Reason.TheTeacherAskedToQuit;
@@ -870,7 +927,7 @@ public sealed partial class MainWindow : Window
                         quit = (await DialogGate.InTurnAsync(() => IsClosed ? null : Content?.XamlRoot, () => !IsClosed, () =>
                         {
                             // Read again: work may have ended, or begun, while this waited. Never quits unasked.
-                            underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };
+                            underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses), SetUps = App.AssistantSetUps.NamesBeingSetUp };
                             return QuitConfirmation.GoesAheadAtItsTurnAsync(underWay, reason, AskAsync);
                         })).Answer;
 
@@ -903,6 +960,7 @@ public sealed partial class MainWindow : Window
                                 DialogButtons.AskWithNoDefault(dialog);
                                 AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
                             }
+                            DialogHelp.Give(dialog, DialogHelpPages.Quitting);
                             return await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
                         }
                     }
@@ -924,9 +982,12 @@ public sealed partial class MainWindow : Window
                         return;
                     }
                     _quitConfirmed = true;
-                    pass.HandOnToTheNextPass();
-                    Close();   // comes back through here, past the question, to the wait
-                    return;
+                    // Quit Anyway goes on to the waits below in this same pass (#992).
+                    // Close() raises no AppWindow.Closing, which is for the system's
+                    // own close alone, so it would skip every one of them.
+                    closesTheWindowItself = true;
+                    // A window opened while it asked: this close no longer quits.
+                    if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); Close(); return; }
                 }
             }
 
@@ -957,6 +1018,7 @@ public sealed partial class MainWindow : Window
             if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForSettings && !putsSharesBack)
             {
                 pass.TheCloseGoesThrough();
+                if (closesTheWindowItself) Close();
                 return;
             }
 
@@ -1022,7 +1084,8 @@ public sealed partial class MainWindow : Window
             }
             // A window opened while this one waited: this close no longer
             // quits, so the pass ends taking the quit back and the copies held
-            // back for it go ahead after all. Otherwise the next pass decides.
+            // back for it go ahead after all. Otherwise Plantoir goes: Close()
+            // raises no Closing, so nothing is asked or waited for again.
             if (App.ClosingThisQuits(this)) pass.HandOnToTheNextPass();
             Close();
         }
@@ -1209,7 +1272,7 @@ public sealed partial class MainWindow : Window
     /// 2026-09-07 nothing here activated at all, and this comment described
     /// a behaviour that had never been built. May be called from any thread.
     /// </summary>
-    public void ShowPreviewFor(string courseCode, int section)
+    public void ShowPreviewFor(string courseCode, int section, bool isAskedFor = false)
     {
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -1224,7 +1287,7 @@ public sealed partial class MainWindow : Window
                 {
                     Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
                 }
-                if (DetailHost.Content is SectionDetailView detail) detail.StartPreviewIfIdle();
+                if (DetailHost.Content is SectionDetailView detail) detail.StartPreviewIfIdle(isAskedFor);
                 ComeForwardIfHidden();
             }
             catch (Exception ex)
@@ -1280,20 +1343,7 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder))
-                {
-                    answered.TrySetResult(null);
-                    return;
-                }
-                if (DetailHost.Content is not SectionDetailView existing ||
-                    !string.Equals(existing.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) ||
-                    existing.SectionNumber != section)
-                {
-                    Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
-                }
-                if (DetailHost.Content is not SectionDetailView detail ||
-                    !string.Equals(detail.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) ||
-                    detail.SectionNumber != section)
+                if (ShowTheSection(folder, courseCode, section) is not { } detail)
                 {
                     answered.TrySetResult(null);
                     return;
@@ -1307,6 +1357,26 @@ public sealed partial class MainWindow : Window
                 answered.TrySetResult(null);
             }
         }
+    }
+
+    /// <summary>
+    /// Shows a section in this window, where another is showing: what a deploy
+    /// of it asks or says is never over another section, whose "index" is not
+    /// the one meant (#1175's W1). On the window's own thread. Null when this
+    /// window cannot: it has closed, is on another folder, or the section is
+    /// not there.
+    /// </summary>
+    internal SectionDetailView? ShowTheSection(string folder, string courseCode, int section)
+    {
+        if (IsClosed || !WorkingFolder.IsTheSame(Workspace.WorkspacePath, folder)) return null;
+        if (Shown() is { } already) return already;
+        Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
+        return Shown();
+
+        SectionDetailView? Shown() =>
+            DetailHost.Content is SectionDetailView detail &&
+            string.Equals(detail.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) &&
+            detail.SectionNumber == section ? detail : null;
     }
 
     /// <summary>
@@ -1626,6 +1696,14 @@ public sealed partial class MainWindow : Window
                 when Workspace.ArchivedItems.Any(a => a.Id == id):
                 Workspace.Selection = new SidebarSelection.ArchivedEntry(id);
                 break;
+            case SidebarSelection.ArchivedGroup archivedGroup
+                when Sidebar.ArchivedGroupNamed(archivedGroup) is not null:
+                Workspace.Selection = archivedGroup;
+                break;
+            case SidebarSelection.ArchivedSection archivedSection
+                when Workspace.ArchivedItems.Any(a => a.Id == archivedSection.ArchiveId):
+                Workspace.Selection = archivedSection;
+                break;
             case SidebarSelection.BackupEntry(var id)
                 when Workspace.BackupItems.Any(b => b.Id == id):
                 Workspace.Selection = new SidebarSelection.BackupEntry(id);
@@ -1791,7 +1869,7 @@ public sealed partial class MainWindow : Window
 
     public void ShowDetailForSelection()
     {
-        if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry)) ForgetRestoreFocus();
+        if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry or SidebarSelection.ArchivedGroup)) ForgetRestoreFocus();
         // A group of the shelf has no page of its own (ruling 210): what
         // nothing selected shows, never "Course Not Found".
         switch ((Workspace.Selection is SidebarSelection.ReferenceGroup) ? null : Workspace.Selection)
@@ -1843,6 +1921,22 @@ public sealed partial class MainWindow : Window
                     // to the Recycle Bin as one Undo step (#899 W9e).
                     BackupDeleteWording.DeleteArchiveTitle, () => Sidebar.DeleteArchive(item),
                     actionEnabled: archivedEnabled,
+                    secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
+                    actionMade: made));
+                break;
+            case SidebarSelection.ArchivedSection(var archiveId, var archivedNumber)
+                when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == archiveId) is { } itsCourse:
+                // Read about here, and restored only with its course: no button (#1002 d).
+                DetailHost.Content = EmptyState(ArchivedItem.TitleOf(itsCourse.CourseCode, archivedNumber), itsCourse.Subtitle, null, null);
+                break;
+            case SidebarSelection.ArchivedGroup
+                when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:
+                // An archived course's page with the group's name, and Restore alone (#1002).
+                bool groupEnabled = !Sidebar.RestoreOfAnArchivedGroupWaits(group);
+                ShowRestorePane("archivedGroup:" + group.Id, groupEnabled, made => EmptyState(group.Title,
+                    $"{group.Subtitle}. It is not part of your courses until you restore it.",
+                    "Restore", () => Sidebar.RestoreArchivedGroup(group),
+                    actionEnabled: groupEnabled,
                     actionMade: made));
                 break;
             case SidebarSelection.BackupEntry(var backupId)
@@ -1853,7 +1947,8 @@ public sealed partial class MainWindow : Window
                 DetailHost.Content = EmptyState("No Courses Yet",
                     "Add your first course, or start from the example course to see how everything fits together.",
                     // File ▸ New Course…'s own words (#488, mac #491 item 8): one name per command.
-                    "New Course…", () => _ = SidebarPane.OpenNewCourseWizard());
+                    "New Course…", () => _ = SidebarPane.OpenNewCourseWizard(),
+                    actionEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath));
                 break;
             case null:
                 DetailHost.Content = EmptyState("Select a Course or Section",
@@ -1903,6 +1998,7 @@ public sealed partial class MainWindow : Window
             "Restore…", () => Sidebar.ConfirmRestoreBackup(backup),
             BackupDeleteWording.DeleteBackupsCommand(1), () => Sidebar.DeleteBackup(backup),
             actionEnabled: enabled,
+            secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
             actionMade: made,
             facts: backup.PaneRowsFor(Workspace.ClassNounOf(backup.CourseCode))));
     }
@@ -1962,6 +2058,10 @@ public sealed partial class MainWindow : Window
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
                 enabled = ArchivedRestoreEnabled(item);
                 break;
+            case SidebarSelection.ArchivedGroup
+                when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:
+                enabled = !Sidebar.RestoreOfAnArchivedGroupWaits(group);
+                break;
             default:
                 return false;
         }
@@ -2017,9 +2117,9 @@ public sealed partial class MainWindow : Window
     /// to do (the mac's own archived and
     /// backup panes, `Restore…` prominent and `Delete …` plain).
     /// </summary>
-    private static UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
+    private UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
-                                        bool actionEnabled = true, Action<Button>? actionMade = null,
+                                        bool actionEnabled = true, Action<Button>? actionMade = null, bool secondEnabled = true,
                                         IReadOnlyList<(string Label, string Value)>? facts = null)
     {
         var panel = new StackPanel
@@ -2060,7 +2160,7 @@ public sealed partial class MainWindow : Window
                 Margin = new Thickness(0, 8, 0, 0),
                 IsEnabled = actionEnabled,
             };
-            button.Click += (_, _) => action();
+            button.Click += (_, _) => WhenTheFolderIsThere(action);   // every one needs it (#1068, ruling 225.5)
             actionMade?.Invoke(button);
             if (secondLabel is not null && secondAction is not null)
             {
@@ -2072,8 +2172,8 @@ public sealed partial class MainWindow : Window
                     Margin = new Thickness(0, 8, 0, 0),
                 };
                 button.Margin = new Thickness(0);
-                var second = new Button { Content = secondLabel };
-                second.Click += (_, _) => secondAction();
+                var second = new Button { Content = secondLabel, IsEnabled = secondEnabled };
+                second.Click += (_, _) => WhenTheFolderIsThere(secondAction);
                 row.Children.Add(button);
                 row.Children.Add(second);
                 panel.Children.Add(row);
@@ -2393,6 +2493,7 @@ public sealed partial class MainWindow : Window
             XamlRoot = Content.XamlRoot,
         };
 
+        DialogHelp.Give(dialog, DialogHelpPages.Report);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.NotNow);
@@ -2426,14 +2527,14 @@ public sealed partial class MainWindow : Window
         if (ending == ProblemReportBuilder.SaveEnding.CouldNotBeSaved)
         {
             if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.CouldNotBeSaved);
-            await ShowOnceTheOtherDialogHasGone(() => new ContentDialog
+            await ShowOnceTheOtherDialogHasGone(() => DialogHelp.With(new ContentDialog
             {
                 Title = ReportOffer.CouldNotBeSavedTitle,
                 Content = "Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice.",
                 CloseButtonText = "OK",
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = Content.XamlRoot,
-            });
+            }, DialogHelpPages.Report));
             return;
         }
         if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.Saved(file.Name));
@@ -2470,14 +2571,14 @@ public sealed partial class MainWindow : Window
     private Task ShowOnceTheOtherDialogHasGone(Func<ContentDialog> make) =>
         DialogGate.ShowInTurnAsync(make, () => IsClosed ? null : Content?.XamlRoot, () => !IsClosed);
 
-    private Task SayThereIsNothingToReport() => ShowOnceTheOtherDialogHasGone(() => new ContentDialog
+    private Task SayThereIsNothingToReport() => ShowOnceTheOtherDialogHasGone(() => DialogHelp.With(new ContentDialog
     {
         Title = ReportOffer.NothingToReportYetTitle,
         Content = "Plantoir has not run any tasks or recorded any actions on this computer yet, so there is nothing to gather.",
         CloseButtonText = "OK",
         DefaultButton = ContentDialogButton.Close,
         XamlRoot = Content.XamlRoot,
-    });
+    }, DialogHelpPages.Report));
 
     /// <summary>
     /// File ▸ Settings…: the one Settings window (#491), on the section last

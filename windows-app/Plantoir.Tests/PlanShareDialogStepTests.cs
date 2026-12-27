@@ -95,8 +95,75 @@ public sealed class PlanShareDialogStepTests
     {
         string dialog = AppSource("Views", "PlanShareDialog.cs");
         Assert.Single(Regex.Matches(dialog, "\"y\""));
-        Assert.Contains("PlanSharing.WriteChoices(_share.Work!.CourseFolder, tables) ? \"y\" : \"n\"", dialog);
+        string answers = Method(dialog, "private void AnswerTheTables()");
+        Assert.Contains("bool areKept = _tables is { } tables && PlanSharing.WriteChoices(_share.Work!.CourseFolder, tables);", answers);
+        Assert.Contains("if (areKept) _share.Runner.SendLine(\"y\");", answers);
+        Assert.Contains("else _share.DeclineBecauseTheChoicesWereNotKept();", answers);
         Assert.DoesNotContain("this Mac", dialog);
+    }
+
+    /// <summary>From a method's signature to its end.</summary>
+    private static string Method(string source, string signature)
+    {
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, "no " + signature);
+        return source[start..source.IndexOf("\n    }", start, StringComparison.Ordinal)];
+    }
+
+    /// <summary><c>oneSheet.cancel</c> and <c>oneSheet.back</c>: on "Share without a password?" Cancel ends the share, and Back is a button.</summary>
+    [Fact]
+    public void CancelOnThePasswordQuestionEndsTheWholeShare()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        string question = Method(dialog, "private void MakeWithoutPassword()");
+        Assert.Contains("_close = ShareNothing;", question);
+        Assert.Contains("_back = () => { _asksWithoutPassword = false; Draw(); };", question);
+        Assert.Contains("PlanSharingWording.Back);", question);
+        Assert.Contains("_share.Runner.SendLine(\"n\");", Method(dialog, "private void ShareNothing()"));
+        Assert.Contains("_dialog.SecondaryButtonClick += (_, args) => { args.Cancel = true; _back?.Invoke(); };", dialog);
+        Assert.Single(Regex.Matches(dialog, @"PlanSharingWording\.Back\b"));
+    }
+
+    /// <summary><c>oneSheet.back</c>: the tables come back as they were left, what was chosen in them included.</summary>
+    [Fact]
+    public void BackFindsTheTablesAsTheyWereLeft()
+    {
+        string files = Method(AppSource("Views", "PlanShareDialog.cs"), "private void MakeFiles()");
+        Assert.Contains("_tablesView ??= new PlanShareTablesView(", files);
+        Assert.Contains("PlanSharing.FilesButton(_owesTheWarning)", files);
+        Assert.Contains("new PlanShareTables(lists, _earlierTables)", files);
+    }
+
+    /// <summary><c>oneSheet.rule</c>: a line of output makes the step again, and loses neither what was typed nor the step itself.</summary>
+    [Fact]
+    public void ALineOfOutputLosesNothing()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        Assert.DoesNotContain("_asksWithoutPassword", Method(dialog, "private void RunChanged("));
+        string credential = Method(dialog, "private void MakeCredential()");
+        Assert.Contains("Password = TypedOr(\"\")", credential);
+        Assert.Contains("Text = TypedOr(_share.Runner.SuggestedAnswer)", credential);
+        Assert.Contains("KeepWhatIsTyped(text);", credential);
+        Assert.Contains("ForgetWhatWasTyped();", Method(dialog, "private void SendWhatWasTyped(string text)"));
+    }
+
+    /// <summary><c>oneSheet.title</c>: one place gives the dialog its title, by what was pressed; no step has one of its own.</summary>
+    [Fact]
+    public void EveryStepHasTheOneTitle()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        Assert.Single(Regex.Matches(dialog, @"_dialog\.Title\s*="));
+        Assert.Contains("_dialog.Title = PlanSharing.SheetTitle(_share.Choice, ", dialog);
+    }
+
+    /// <summary><c>oneSheet.failed</c>: Try Again starts the same thing again, and is the default.</summary>
+    [Fact]
+    public void AFailedShareOffersTryAgain()
+    {
+        string ended = Method(AppSource("Views", "PlanShareDialog.cs"), "private void MakeEnded()");
+        Assert.Contains("_share.WhatDidNotHappen", ended);
+        Assert.Contains("_primary = () => StartAgain(_share.Choice);", ended);
+        Assert.Contains("PlanSharingWording.TryAgain, \"Done\", PrimaryKind.TakesEnterWhenEnabled);", ended);
     }
 
     [Fact]

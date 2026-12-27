@@ -38,8 +38,9 @@ that matches the task before writing:
 - **Graphs, diagrams and GeoGebra sketches** - a graph of a function (a
   parabola beside its parent, two lines meeting), a geometry or
   similar-triangles figure, a number line, a probability tree, a circuit,
-  anything to be "plotted" or "drawn", and a GeoGebra sketch students drag
-  or a slider: which fence to write, complete patterns to paste, a
+  anything to be "plotted" or "drawn", a statistical plot of data (a
+  histogram, box plots, a scatter plot, a bar chart), and a GeoGebra sketch
+  students drag or a slider: which fence to write, complete patterns to paste, a
   GeoGebra sketch three ways, and what cannot be done are in
   `.agents/skills/plantoir-math-graphs/SKILL.md` (the same file is at
   `.claude/skills/plantoir-math-graphs/SKILL.md`).

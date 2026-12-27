@@ -33,6 +33,35 @@ public class TaskDefinitionTests : IDisposable
         Assert.Contains("<StartWhenAvailable>true</StartWhenAvailable>", xml);
     }
 
+    /// <summary>
+    /// The trigger has an end, straight after its start as the schema asks, and
+    /// long after the longest lateness a course can choose (#1179). Without an
+    /// end Windows does not start a run-once task that was missed while the PC
+    /// was switched off; with one too near, a deploy that is too late would
+    /// never start, so nobody would be told it was cancelled.
+    /// </summary>
+    private static void EndsLongAfterTheLongestLateness(string xml)
+    {
+        var bounds = System.Text.RegularExpressions.Regex.Match(xml,
+            @"<StartBoundary>([^<]+)</StartBoundary>\s*<EndBoundary>([^<]+)</EndBoundary>");
+        Assert.True(bounds.Success, "the trigger has no end straight after its start: " + xml);
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        DateTime start = DateTime.Parse(bounds.Groups[1].Value, invariant);
+        DateTime end = DateTime.Parse(bounds.Groups[2].Value, invariant);
+        int longest = CourseConfiguration.OfferedMayRunLateDays.Max();
+        // Half a year more than the longest choice: a PC left off all summer is still told.
+        Assert.True(end >= start.AddDays(longest + 183), $"the trigger set for {start:s} ends at {end:s}");
+    }
+
+    [Fact]
+    public void SchedulingRegistersATaskThatIsStillStartedAfterThePcWasSwitchedOff()
+    {
+        using var scheduler = new FakeScheduler(_root);
+        string folder = FakeScheduler.WorkingFolderWith(_root, "off", "ICS3U", "{}");
+        Assert.Null(TaskScheduling.Schedule(folder, "ICS3U", 1, DateTime.Now.AddDays(1), [new("netlify", "")]));
+        EndsLongAfterTheLongestLateness(Assert.Single(scheduler.CreatedXml));
+    }
+
     [Fact]
     public void SchedulingRegistersATaskThatQueuesASecondStart()
     {
@@ -80,6 +109,7 @@ public class TaskDefinitionTests : IDisposable
             Assert.Null(TaskScheduling.Schedule(folder, "PARITYPROBE", 1, DateTime.Now.AddDays(1), [new("netlify", "")]));
             var (_, back) = Schtasks("/Query", "/TN", name, "/XML");
             HasTheFourSettings(back);
+            EndsLongAfterTheLongestLateness(back);
             string token = ScheduledRun.ReadJob(TaskScheduling.JobPath(name))!.Token;
             Assert.Contains($"{TaskScheduling.TokenArgument} {token}", back);
         }

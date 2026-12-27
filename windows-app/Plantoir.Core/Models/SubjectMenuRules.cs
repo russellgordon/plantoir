@@ -33,7 +33,7 @@ namespace Plantoir.Core.Models;
 public static class SubjectMenuRules
 {
     /// <summary>What kind of sidebar row is selected.</summary>
-    public enum Row { None, Course, Section, Backup, Archived, AllBackups, ReferenceGroup }
+    public enum Row { None, Course, Section, Backup, Archived, AllBackups, ReferenceGroup, ArchivedGroup, ArchivedSection }
 
     /// <summary>What kind of group a selected group's row is (<see cref="Row.ReferenceGroup"/>): a school year's, the one for no school year, or one the teacher made.</summary>
     public enum GroupKind { None, Year, NoYear, Made }
@@ -129,6 +129,8 @@ public static class SubjectMenuRules
     {
         /// <summary>A Plantoir window is in front with a working folder open.</summary>
         public bool HasFolder { get; init; }
+        /// <summary>That folder is on a drive that is not connected, as the last look found it (#1068, ruling 225.5; <see cref="WorkingFolderDrive"/>).</summary>
+        public bool FolderIsAway { get; init; }
         /// <summary>The folder's tools are still being copied, or the copy failed (#473 here, #476 on the mac).</summary>
         public bool FolderGettingReady { get; init; }
         /// <summary>A ContentDialog is up on the window.</summary>
@@ -251,7 +253,8 @@ public static class SubjectMenuRules
         }
         // On a backup or archived row, StructuralHold is the row's course
         // under a Rename folder (#899 W8b-19b1, the mac's #909): the restore waits.
-        if (situation.Row == Row.Archived && !situation.StructuralHold) enabled.Add(Item.RestoreFromArchive);
+        // A group in Archived waits while any course in it does (#1002).
+        if (situation.Row is Row.Archived or Row.ArchivedGroup && !situation.StructuralHold) enabled.Add(Item.RestoreFromArchive);
 
         // Course: with a section selected these act on its course.
         if (isCourseOrSection)
@@ -368,7 +371,38 @@ public static class SubjectMenuRules
             if (situation.CanGoBack) enabled.Add(Item.Back);
             if (situation.CanGoForward) enabled.Add(Item.Forward);
         }
-        return enabled;
+        return situation.FolderIsAway ? KeepWhatNeedsNoFolder(enabled, situation.PreviewIsRunning) : enabled;
+    }
+
+    /// <summary>The items that need nothing from the working folder (<c>subjectMenus.whileTheFolderIsAway.staysLive</c>).</summary>
+    public static readonly IReadOnlySet<Item> NeedNoFolder = new HashSet<Item>
+    {
+        Item.OpenWorkingFolder, Item.OpenRecent, Item.Preview, Item.OpenInBrowser,
+        Item.StopShowingDeployedFolder, Item.Back, Item.Forward, Item.ReloadPage,
+    };
+
+    /// <summary>
+    /// Whether <paramref name="item"/> asks for the working folder before it begins
+    /// (<c>aCommandWhileTheFolderIsAway</c>, #1068): all but those that need none,
+    /// and Preview and Back Up Now, which say it in their own words.
+    /// </summary>
+    public static bool AsksForTheFolder(Item item) => item != Item.BackUpNow && !NeedNoFolder.Contains(item);
+
+    /// <summary>
+    /// The enabled items that stay enabled while the working folder's drive is
+    /// not connected (#1068, ruling 225.5). Preview stays only as Stop Preview:
+    /// starting one reads the folder.
+    /// </summary>
+    private static HashSet<Item> KeepWhatNeedsNoFolder(HashSet<Item> enabled, bool previewIsRunning)
+    {
+        var kept = new HashSet<Item>();
+        foreach (var item in enabled)
+        {
+            if (!NeedNoFolder.Contains(item)) continue;
+            if (item == Item.Preview && !previewIsRunning) continue;
+            kept.Add(item);
+        }
+        return kept;
     }
 
     // ---- Add Class…'s dialog (#927, the mac's #897 piece A) ----------------------

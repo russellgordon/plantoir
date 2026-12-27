@@ -148,6 +148,12 @@ nonisolated enum UndoLaterChange {
         return later
     }
 
+    /// Whether `later` writes a file of `earlier`'s, or moves the folder it is
+    /// in. The front page `earlier` keeps true by a rule is one of its files.
+    static func writesAFile(of earlier: UndoStep, _ later: UndoStep) -> Bool {
+        return !UndoRestoreSetAside.pathsInside(earlier, replaced: filesWritten(by: later)).inside.isEmpty
+    }
+
     /// Every file the step itself writes: not one it keeps true by a rule,
     /// the section's front page.
     private static func filesWritten(by step: UndoStep) -> [String] {

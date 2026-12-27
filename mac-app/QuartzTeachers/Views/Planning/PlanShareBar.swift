@@ -21,6 +21,15 @@ struct PlanShareBar: View {
     /// The working folder the launcher runs in.
     let folder: URL
 
+    /// The folder's drive is not connected (#1068, ruling 225.5).
+    var folderIsAway: Bool = false
+
+    /// Begins a choice only when the working folder is there (#1068, ruling
+    /// 225.5).
+    var whenTheFolderIsThere: (_ command: @escaping @MainActor () -> Void) -> Void = { command in
+        command()
+    }
+
     @State var planRunner: PlanShareRunner = PlanShareRunner()
 
     /// Every school year this course shares, newest first.
@@ -95,9 +104,9 @@ struct PlanShareBar: View {
     }
 
     /// While a share runs, or a later try puts one back by itself, nothing
-    /// here can start another.
+    /// here can start another; nor while the folder's drive is away.
     var isBusy: Bool {
-        return planRunner.runner.isRunning || PlanShareLaterTries.shared.courseFolder == course.directoryURL.path
+        return folderIsAway || planRunner.runner.isRunning || PlanShareLaterTries.shared.courseFolder == course.directoryURL.path
     }
 
     // MARK: - Body
@@ -151,10 +160,12 @@ struct PlanShareBar: View {
         .sheet(isPresented: Binding(
             get: { planRunner.isShowingSheet },
             set: { (showing: Bool) in
-                planRunner.isShowingSheet = showing
+                if !showing {
+                    planRunner.closeTheSheet()
+                }
             }
         )) {
-            PlanShareConsoleSheet(planRunner: planRunner)
+            PlanShareSheet(planRunner: planRunner)
         }
         .factsQuestionSheet(item: $markerAwaitingStop) { (marker: PlanSharing.Marker) in
             FactsQuestionSheet(
@@ -172,7 +183,8 @@ struct PlanShareBar: View {
         .alert(
             PlanSharingWording.share,
             isPresented: Binding(
-                get: { planRunner.couldNotStart != nil },
+                // While the sheet is up, the sheet says it (Try Again).
+                get: { planRunner.couldNotStart != nil && !planRunner.isShowingSheet },
                 set: { (showing: Bool) in
                     if !showing {
                         planRunner.couldNotStart = nil
@@ -195,7 +207,7 @@ struct PlanShareBar: View {
     func notPutBackRow(year: Int, marker: PlanSharing.Marker?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if let marker {
-                addressRow(marker)
+                PlanShareAddressRow(address: marker.address)
             }
             PlanShareNoticeView(
                 // The tab says the same for every cause.
@@ -205,17 +217,21 @@ struct PlanShareBar: View {
                 ),
                 isBusy: isBusy,
                 tryAgain: {
-                    planRunner.putBack(
-                        course: course, folder: folder, year: year,
-                        cloudflareAccountID: AppSettings.shared.cloudflareAccountID, showsTheSheet: true
-                    )
+                    whenTheFolderIsThere {
+                        planRunner.putBack(
+                            course: course, folder: folder, year: year,
+                            cloudflareAccountID: AppSettings.shared.cloudflareAccountID, showsTheSheet: true
+                        )
+                    }
                 }
             )
             if let marker {
                 HStack {
                     Spacer()
                     Button(PlanSharingWording.stopSharing) {
-                        markerAwaitingStop = marker
+                        whenTheFolderIsThere {
+                            markerAwaitingStop = marker
+                        }
                     }
                     .disabled(isBusy)
                     .accessibilityIdentifier("planShareStop")
@@ -264,28 +280,10 @@ struct PlanShareBar: View {
         }
     }
 
-    /// The address, and Copy Link.
-    func addressRow(_ marker: PlanSharing.Marker) -> some View {
-        HStack(spacing: 8) {
-            if let address = URL(string: marker.address) {
-                Link(marker.address, destination: address)
-                    .accessibilityIdentifier("planShareAddress")
-            } else {
-                Text(marker.address)
-            }
-            Button(PlanSharingWording.copyLink) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(marker.address, forType: .string)
-            }
-            .accessibilityIdentifier("planShareCopyLink")
-            Spacer()
-        }
-    }
-
     /// Once shared this school year.
     func sharedRow(_ marker: PlanSharing.Marker) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            addressRow(marker)
+            PlanShareAddressRow(address: marker.address)
             statusLines(marker)
             putBackLine(year: marker.year)
             if let flood = PlanSharing.floodSentence(for: marker) {
@@ -328,7 +326,9 @@ struct PlanShareBar: View {
                     }
                 }
                 Button(PlanSharingWording.stopSharing) {
-                    markerAwaitingStop = marker
+                    whenTheFolderIsThere {
+                        markerAwaitingStop = marker
+                    }
                 }
                 .accessibilityIdentifier("planShareStop")
             }
@@ -404,7 +404,9 @@ struct PlanShareBar: View {
             }
             Spacer()
             Button(PlanSharingWording.stopSharing) {
-                markerAwaitingStop = marker
+                whenTheFolderIsThere {
+                    markerAwaitingStop = marker
+                }
             }
             .disabled(isBusy)
         }
@@ -435,7 +437,9 @@ struct PlanShareBar: View {
         }
         if choice == .stop {
             return {
-                start(.stop, year: marker.year)
+                whenTheFolderIsThere {
+                    start(.stop, year: marker.year)
+                }
             }
         }
         return {
@@ -451,11 +455,13 @@ struct PlanShareBar: View {
     /// A choice. The public-address warning, when it is owed, comes after
     /// the two tables, in their sheet, so it can say what goes (#833, #834).
     func choose(_ choice: PlanSharing.Choice) {
-        var asked: Bool?
-        if let marker = current {
-            asked = marker.askedForProtection
+        whenTheFolderIsThere {
+            var asked: Bool?
+            if let marker = current {
+                asked = marker.askedForProtection
+            }
+            start(choice, warns: PlanSharing.warns(markerAskedForProtection: asked, choice: choice))
         }
-        start(choice, warns: PlanSharing.warns(markerAskedForProtection: asked, choice: choice))
     }
 
     func start(_ choice: PlanSharing.Choice, year: Int? = nil, warns: Bool = false) {

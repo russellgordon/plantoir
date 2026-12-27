@@ -134,13 +134,47 @@ public sealed class UndoHowITeachStepTests : IDisposable
         Assert.Equal("Mine, just now.\n", File.ReadAllText(PagePath));
     }
 
+    private static JsonNode SavesOfSeveralPages => ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!;
+
+    private static string Opening => SavesOfSeveralPages["anAssistantsOtherChanges"]!["openings"]!["writeHowITeach"]!.ToString();
+
+    /// <summary>The opening, that the disk is full, and to ask again (rulings 222.1 and 222.15).</summary>
+    private static string OnAFullDisk => Opening + " " + SavesOfSeveralPages["aFullDisk"]!["asAnAssistant"]!["windows"];
+
+    /// <summary>The disk full at the Undo list, which is written before the page. MUST FAIL with "Nothing was saved: …" back.</summary>
+    [Fact]
+    public void AFullUndoListSaysTheDiskIsFull()
+    {
+        var full = new UndoSeams { AsTheBeginIsWritten = () => throw new IOException("what Windows says", unchecked((int)0x80070070)) };
+        Assert.Equal(OnAFullDisk, Assert.Throws<AssistRefusal>(() => Open(full).WriteHowITeach("ICS3U", "Words.", "")).Message);
+        Assert.False(File.Exists(PagePath));
+    }
+
+    /// <summary>
+    /// The teacher's own page, read-only: named, with what to do, and to ask
+    /// again (ruling 222.15). MUST FAIL with the general sentence.
+    /// </summary>
+    [Fact]
+    public void APageThatIsReadOnlySaysSoAndHowToPutItRight()
+    {
+        Assert.Equal(HowITeachSettingsRow.Outcome.Created, Press().Outcome);
+        File.SetAttributes(PagePath, FileAttributes.ReadOnly);
+        AssistRefusal refusal;
+        try { refusal = Assert.Throws<AssistRefusal>(() => Open().WriteHowITeach("ICS3U", "Words.", "")); }
+        finally { File.SetAttributes(PagePath, FileAttributes.Normal); }
+
+        string whatToDo = SavesOfSeveralPages["aPageLockedOrReadOnly"]!["asAnAssistant"]!["aPage"]!["readOnly"]!["windows"]!.ToString();
+        Assert.Equal(Opening + " " + whatToDo.Replace("{page}", "How I Teach"), refusal.Message);
+        Assert.Equal(HowITeachSettingsRow.CreatedBytes, File.ReadAllText(PagePath));
+    }
+
     [Fact]
     public void APageThatCannotBeWrittenChangesNothing()
     {
         var unwritable = new UndoSeams { StagingWriteFailsAt = index => index == 0 };
 
         var refusal = Assert.Throws<AssistRefusal>(() => Open(unwritable).WriteHowITeach("ICS3U", "Words.", ""));
-        Assert.StartsWith("Nothing was saved: ", refusal.Message);
+        Assert.Equal(OnAFullDisk, refusal.Message);
         Assert.False(File.Exists(PagePath));
         Assert.Empty(_today.Entries);
 
@@ -287,9 +321,9 @@ public sealed class UndoHowITeachStepTests : IDisposable
 
     /// <summary>
     /// A page the teacher started (no words yet) that the door refuses for
-    /// another reason: the plan saw that page, so it did not appear, and the
-    /// refusal says its own reason as "Nothing was saved: …", never
-    /// today's changed-since sentence (review 2, MEDIUM).
+    /// another reason, here a full disk: the plan saw that page, so it did not
+    /// appear, and the refusal says its own reason, never today's
+    /// changed-since sentence (review 2, MEDIUM).
     /// </summary>
     [Fact]
     public void AStartedPageRefusedForAnotherReasonSaysNothingWasSaved()
@@ -301,8 +335,7 @@ public sealed class UndoHowITeachStepTests : IDisposable
 
         // The whole sentence, its reason included (review 3, LOW): a wrong
         // reason after the right opening would pass a StartsWith.
-        Assert.Equal($"Nothing was saved: nothing could be written beside “{HowITeachPage.FileName}” (the disk may be full, or Plantoir may not have permission to write there).",
-            refusal.Message);
+        Assert.Equal(OnAFullDisk, refusal.Message);
         Assert.NotEqual(AssistWording.HowITeachChangedSincePlanned("ICS3U"), refusal.Message);
         Assert.Equal(HowITeachSettingsRow.CreatedBytes, File.ReadAllText(PagePath));
     }

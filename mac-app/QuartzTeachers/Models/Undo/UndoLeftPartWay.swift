@@ -195,6 +195,10 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
         return UndoStepsLeftHere.key(seq, in: journal)
     }
 
+    var stepOnItsList: UndoStepOnItsList {
+        return UndoStepOnItsList(seq: seq, list: journal)
+    }
+
     /// The pages the step changes, as Obsidian shows them: a page with a new
     /// name once, by that name. The section's front page is not one, and nor
     /// is a file that is no page.

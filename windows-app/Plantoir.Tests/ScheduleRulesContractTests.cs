@@ -252,8 +252,8 @@ public class ScheduleRulesContractTests
         Assert.DoesNotContain("AssistWording.ClassDatesCameFrom", dialog);
         Assert.DoesNotContain("AssistWording.ClassDatesReplace", dialog);
         // Every sentence goes through Say, which takes the rows away.
-        Assert.Equal(2, dialog.Split("_statusBlock.Text = ").Length);
-        Assert.Contains("        _planRows.Children.Clear();\n        _planRows.Visibility = Visibility.Collapsed;\n        _statusBlock.Text = words;", dialog);
+        Assert.Equal(2, dialog.Split("StatusColour.Say(_statusBlock, ").Length);
+        Assert.Contains("        _planRows.Children.Clear();\n        _planRows.Visibility = Visibility.Collapsed;\n        StatusColour.Say(_statusBlock, words, kind);", dialog);
         Assert.Contains("answer.Children.Add(_statusBlock);\n        answer.Children.Add(_planRows);\n", dialog);
         Assert.Contains("new ScrollViewer { Content = answer, MaxHeight = MostOfAnAnswer };", dialog);
     }

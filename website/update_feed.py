@@ -108,6 +108,13 @@ def tool(name: str) -> Path:
 # a moment when something else on the Mac is reading it, so a detach is tried
 # again after a short, deliberate pause, and then forced; a detach that still
 # fails is an error with hdiutil's own words, never silence.
+#
+# A detach that failed can still have done half its work (#1186, met on a Mac
+# at a load of 20 to 46): the volume is unmounted and the disk stays attached.
+# The mount point then names nothing, and every later try by it says "No such
+# file or directory", the forced one too (measured with `diskutil unmount`).
+# So after a failed try the IMAGE is looked up: nothing attached means it is
+# done, and otherwise the next try names its disk.
 DETACH_ATTEMPTS = 3
 DETACH_PAUSE_SECONDS = 1.0
 
@@ -124,11 +131,12 @@ def _said(result: subprocess.CompletedProcess) -> str:
     return " ".join(words.split())
 
 
-def attached_devices(image: Path) -> list[str]:
-    """The whole-disk device (/dev/diskN) of every attachment of this image file."""
+def attached_devices(image: Path) -> list[str] | None:
+    """The whole-disk device (/dev/diskN) of every attachment of this image
+    file, or None when hdiutil could not say what is attached."""
     result = subprocess.run(["hdiutil", "info", "-plist"], capture_output=True)
     if result.returncode != 0:
-        return []
+        return None
     wanted: str = str(Path(image).resolve())
     devices: list[str] = []
     for entry in plistlib.loads(result.stdout).get("images", []):
@@ -144,17 +152,24 @@ def attached_devices(image: Path) -> list[str]:
     return devices
 
 
-def detach(target: str) -> None:
-    """Detach a mount point or device: tried again after a pause, then forced."""
+def detach(target: str, image: Path) -> None:
+    """Detach `image`, attached at `target` (a mount point or a device): tried
+    again after a pause, then forced. What is still attached is looked up
+    after each failed try, so one that did half its work is finished."""
     last: subprocess.CompletedProcess | None = None
     for attempt in range(DETACH_ATTEMPTS):
         last = _hdiutil(["detach", target])
         if last.returncode == 0:
             return
+        devices = attached_devices(image)
+        if devices == []:
+            return
+        if devices and target not in devices:
+            target = devices[0]
         if attempt < DETACH_ATTEMPTS - 1:
             time.sleep(DETACH_PAUSE_SECONDS)
     forced = _hdiutil(["detach", target, "-force"])
-    if forced.returncode == 0:
+    if forced.returncode == 0 or attached_devices(image) == []:
         return
     raise Refusal(f"hdiutil could not detach {target}: {_said(last)}; forced: {_said(forced)}")
 
@@ -162,11 +177,13 @@ def detach(target: str) -> None:
 def read_dmg_version(dmg: Path) -> tuple[str, str]:
     """(version, build) of the one app inside a DMG, mounted read-only at a
     mount point of its own, and always detached again (#872)."""
-    for device in attached_devices(dmg):
+    for device in attached_devices(dmg) or []:
         # Left attached by an earlier run that stopped half way: it would make
         # this attach fail with "Resource busy".
-        detach(device)
-    with tempfile.TemporaryDirectory(prefix="plantoir-feed-mount-") as mount:
+        detach(device, dmg)
+    # An image that would not detach is still mounted here, and its files cannot
+    # be removed: the refusal is what must be read, not that failure.
+    with tempfile.TemporaryDirectory(prefix="plantoir-feed-mount-", ignore_cleanup_errors=True) as mount:
         attached = _hdiutil(["attach", "-readonly", "-nobrowse", "-mountpoint", mount, str(dmg)])
         if attached.returncode != 0:
             raise Refusal(f"hdiutil could not attach {dmg.name}: {_said(attached)}")
@@ -178,7 +195,7 @@ def read_dmg_version(dmg: Path) -> tuple[str, str]:
                 info = plistlib.load(handle)
             return str(info.get("CFBundleShortVersionString", "")), str(info.get("CFBundleVersion", ""))
         finally:
-            detach(mount)
+            detach(mount, dmg)
 
 
 # Lines the approved GitHub notes carry that do not belong in the Mac's update

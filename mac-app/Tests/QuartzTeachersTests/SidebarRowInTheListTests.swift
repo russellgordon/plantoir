@@ -92,6 +92,10 @@ final class SidebarRowInTheListTests: XCTestCase {
                 situation.row = .backup
             case .archived:
                 situation.row = .archived
+            case .archivedGroup:
+                situation.row = .archivedGroup
+            case .archivedSection:
+                situation.row = .archivedSection
             case .allBackups, nil:
                 situation.row = .none
             }
@@ -219,8 +223,11 @@ final class SidebarRowInTheListTests: XCTestCase {
         // after anything the first press began, so ICS3U would be gone by then.
         let shownCourse: URL = root.appendingPathComponent("courses/MPM2D")
         workspace.selection = .course("MPM2D")
-        try await until("the shown course's row is highlighted, and what removes it is live") {
-            return list.selectedRow >= 0 && AccessibilityInspector.isEnabled(identifier: "removeSelectedButton")
+        // The list takes the key only once its own Delete command is live. The
+        // row's highlight and the − button can come on a drawing pass sooner,
+        // and a key pressed between the two passes does nothing.
+        try await until("the shown course's row is highlighted, and the list's Delete is live") {
+            return list.selectedRow >= 0 && deleteIsLive()
         }
         try pressDelete(on: list, in: window)
         try await until("the shown course is in Archived") {
@@ -350,6 +357,17 @@ final class SidebarRowInTheListTests: XCTestCase {
         try await until("the window is the key window of the active app") {
             return NSApp.isActive && window.isKeyWindow
         }
+    }
+
+    /// Whether Delete would act now, asked as the menu bar asks it to dim
+    /// Edit ▸ Delete: of whatever in the key window answers `delete:`.
+    private func deleteIsLive() -> Bool {
+        let action: Selector = #selector(NSText.delete(_:))
+        let item: NSMenuItem = NSMenuItem(title: "Delete", action: action, keyEquivalent: "")
+        guard let answering = NSApp.target(forAction: action, to: nil, from: item) as? NSUserInterfaceValidations else {
+            return false
+        }
+        return answering.validateUserInterfaceItem(item)
     }
 
     private func pressReturn(on list: NSTableView, in window: NSWindow) throws {

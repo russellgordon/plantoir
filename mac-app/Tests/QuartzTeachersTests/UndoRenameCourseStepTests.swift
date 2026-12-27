@@ -226,7 +226,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
     /// Whole or absent: something at the new name by the time the step is
     /// made refuses it all. Nothing moved, `course_code` unchanged, no
     /// schedule touched, the built site where it was, and the error is
-    /// today's folderCouldNotBeMoved.
+    /// `CourseRenameStopped`'s, for a cause that is not known.
     func testSomethingAtTheNewNameAfterThePlanRefusesTheWholeRename() async throws {
         let course: Course = try makeCourse()
         let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
@@ -239,9 +239,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
             try? FileManager.default.createDirectory(at: inTheWay, withIntermediateDirectories: true)
         }
         do { let error: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
-            guard case .folderCouldNotBeMoved = error as? CourseRenamer.Problem else {
-                return XCTFail("\(error)")
-            }
+            XCTAssertEqual((error as? CourseRenameStopped)?.cause, .anyOther, "\(error)")
         }
         try FileManager.default.removeItem(at: inTheWay)
         XCTAssertEqual(snapshot(), before)
@@ -320,6 +318,55 @@ final class UndoRenameCourseStepTests: XCTestCase {
         XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
         XCTAssertEqual(snapshot(), after)
         XCTAssertFalse(FileManager.default.fileExists(atPath: ScheduledDeploy.plistURL(label: ahead).path))
+    }
+
+    /// #1193: once a Rename Course is undone, its Redo waits, greyed with
+    /// its title, while the old code is deployed; a deploy under neither
+    /// code leaves it live. MUST FAIL with the step holding its new code
+    /// alone.
+    func testRedoIsGreyedWhileTheOldCodeIsDeployed() async throws {
+        let course: Course = try makeCourse()
+        let workingRoot: URL = root
+        _ = try await rename(course, to: "ICS4U")
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in workingRoot }), .undone(seq: 1))
+
+        CourseActivity.beginPublish(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 1)
+        let whileDeploying: UndoAvailability = journal().availability(
+            .forward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in workingRoot }
+        )
+        guard case .heldElsewhere(let record) = whileDeploying else {
+            return XCTFail("Redo is not greyed: \(whileDeploying)")
+        }
+        XCTAssertEqual(record.step.seq, 1, "the answer names the step")
+
+        CourseActivity.reset()
+        CourseActivity.beginPublish(folderPath: root.path, courseCode: "SNC2D", sectionNumber: 1)
+        let afterwards: UndoAvailability = journal().availability(
+            .forward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in workingRoot }
+        )
+        guard case .step = afterwards else {
+            return XCTFail("Redo is not live again: \(afterwards)")
+        }
+    }
+
+    /// #1193: a recovery that may move a Rename Course holds both codes.
+    /// MUST FAIL with the step holding its new code alone.
+    func testRecoveryOfAStoppedRenameHoldsBothCodes() async throws {
+        let course: Course = try makeCourse()
+        let workingRoot: URL = root
+        UndoKillPoints.hook = { point in point == .beforeApplied }
+        _ = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
+        UndoKillPoints.hook = nil
+        let later: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        let leases: [UndoStepLease] = await UndoRecoveryLeases.leasesOfWhatItMayMove(
+            later, resolveRoot: { _ in workingRoot }, settlingStepsLeftHere: false
+        )
+        var held: [String] = []
+        for lease in leases {
+            XCTAssertNil(lease.section, "the whole course")
+            held.append(lease.courseCode)
+        }
+        XCTAssertEqual(held.sorted(), ["ICS3U", "ICS4U"])
     }
 
     /// The built site outside the working folder moves only when the step
@@ -776,7 +823,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
     }
 
     /// A refused rename (the code already taken; a folder that cannot be
-    /// judged) gives the claim back and says today's sentence. Green before
+    /// judged) gives the claim back and says its own sentence. Green before
     /// and after pm-5; MUST FAIL with the claim kept on a refusal.
     func testARefusedRenameGivesTheClaimBack() async throws {
         let course: Course = try makeCourse()
@@ -791,9 +838,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
         let unjudged: Error = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
-        guard case .folderCouldNotBeMoved = unjudged as? CourseRenamer.Problem else {
-            return XCTFail("\(unjudged)")
-        }
+        XCTAssertEqual((unjudged as? CourseRenameStopped)?.cause, .anyOther, "\(unjudged)")
         XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS3U"))
         XCTAssertFalse(CourseActivity.courseIsRenamingAFolder(folderPath: folder, courseCode: "ICS4U"))
         XCTAssertFalse(CourseActivity.anyFolderRenameSwapIsUnderWay)

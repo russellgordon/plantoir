@@ -66,7 +66,7 @@ internal sealed class SectionProblemsView : UserControl
     }
 
     // Column widths: the tick, Kind, Page, Problem (the rest), First found, Last found.
-    private const double TickWidth = 64, KindWidth = 150, PageWidth = 180, DateWidth = 150;
+    private const double TickWidth = 64, KindWidth = 170, PageWidth = 180, DateWidth = 150;
 
     private Course _course;
     private readonly int _sectionNumber;
@@ -99,7 +99,7 @@ internal sealed class SectionProblemsView : UserControl
     internal void FollowTheCourse(Course course) => _course = course;
 
     internal SectionProblemsView(Course course, int sectionNumber, Func<string?> folder, Action<SectionProblemRow> repair,
-                                 Action<FixWithAssistant.Assistant> fix)
+                                 Action<FixWithAssistant.Press> fix)
     {
         _course = course;
         _sectionNumber = sectionNumber;
@@ -282,6 +282,7 @@ internal sealed class SectionProblemsView : UserControl
             AutomationProperties.SetName(repair, $"{title}: {rowName}");
             AutomationProperties.SetAutomationId(repair, "problemRepair-" + problem.Id);
             repair.Click += (_, _) => _repair(problem);
+            repair.IsEnabled = !TheFolderIsAway;
             Grid.SetColumn(repair, 1);
             problemCell.Children.Add(repair);
         }
@@ -319,13 +320,13 @@ internal sealed class SectionProblemsView : UserControl
 
     // ---- Fix with Claude… / Fix with Codex… (#736) ------------------------------
 
-    private Button FixButton(FixWithAssistant.Assistant assistant, string automationId, Action<FixWithAssistant.Assistant> fix)
+    private Button FixButton(FixWithAssistant.Assistant assistant, string automationId, Action<FixWithAssistant.Press> fix)
     {
         string title = FixWithAssistant.TitleOf(assistant);
         var button = new Button { Content = title, Visibility = Visibility.Collapsed, IsEnabled = false };
         AutomationProperties.SetName(button, title);
         AutomationProperties.SetAutomationId(button, automationId);
-        button.Click += (_, _) => fix(assistant);
+        button.Click += (_, _) => fix(FixWithAssistant.PressOf(assistant, _shownRecord, IsTicked));
         return button;
     }
 
@@ -351,11 +352,24 @@ internal sealed class SectionProblemsView : UserControl
     };
 
     /// <summary>What a press would hand over now, from the record shown and the ticks the store holds.</summary>
-    internal FixWithAssistant.Handover? CurrentHandover() =>
-        _shownRecord is { } record
-            ? FixWithAssistant.HandoverOf(record, _shownOthers,
-                id => SectionProblems.IsTicked(id, _folder(), _course.Code, _sectionNumber))
-            : null;
+    private FixWithAssistant.Handover? CurrentHandover() =>
+        _shownRecord is { } record ? FixWithAssistant.HandoverOf(record, _shownOthers, IsTicked) : null;
+
+    /// <summary>What <paramref name="press"/> hands over, whatever is ticked by now (#770).</summary>
+    internal FixWithAssistant.Handover? HandoverOf(FixWithAssistant.Press press) =>
+        _shownRecord is { } record ? FixWithAssistant.HandoverOf(record, _shownOthers, press) : null;
+
+    private bool IsTicked(string id) => SectionProblems.IsTicked(id, _folder(), _course.Code, _sectionNumber);
+
+    private bool TheFolderIsAway => WorkingFolderDrive.IsAway(_folder());
+
+    /// <summary>Every button here needs the folder: greyed while its drive is not connected (#1068, ruling 225.5). The section's page says when that changes.</summary>
+    internal void ShowWhetherTheFolderIsThere()
+    {
+        ShowTheFixButtons();
+        foreach (var row in _rows)
+            if (row.Repair is { } repair) repair.IsEnabled = !TheFolderIsAway;
+    }
 
     private void PresenceChanged() => DispatcherQueue?.TryEnqueue(ShowTheFixButtons);
 
@@ -387,7 +401,7 @@ internal sealed class SectionProblemsView : UserControl
             var visibility = shown ? Visibility.Visible : Visibility.Collapsed;
             button.Visibility = visibility;
             frame.Visibility = visibility;
-            button.IsEnabled = state.CanPress(assistant);
+            button.IsEnabled = state.CanPress(assistant) && !TheFolderIsAway;
             // The reason twice (#990's second review): HelpText on the button
             // for Narrator, and the tooltip the mac's help tag is, on the
             // button's frame so it shows while the button is dimmed (#1017,

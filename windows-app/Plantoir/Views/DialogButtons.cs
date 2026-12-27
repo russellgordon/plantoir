@@ -87,6 +87,82 @@ public static class DialogButtons
         if (TemplatePart(dialog, "CloseButton") is Control close) close.IsEnabled = enabled;
     }
 
+    /// <summary>
+    /// The focus goes to the button that answers a step just shown: the
+    /// default one, or the one Escape presses when there is no default or it
+    /// is grey. Called where the step's buttons are set, never in a step
+    /// whose table or field takes the focus itself.
+    /// </summary>
+    /// <remarks>
+    /// While a dialog works its buttons are grey or gone, so WinUI moves the
+    /// focus from the one just pressed to Help (#886). Left there, Enter at
+    /// the answer would open Help: a focused button takes Enter before the
+    /// default one does.
+    /// </remarks>
+    public static void FocusTheAnswer(ContentDialog dialog) =>
+        FocusTheAnswer(dialog, dialog.DefaultButton == ContentDialogButton.Primary
+                               && dialog.IsPrimaryButtonEnabled && dialog.PrimaryButtonText.Length > 0);
+
+    /// <param name="goesAhead">Whether it is the main button; otherwise the one Escape presses.</param>
+    public static void FocusTheAnswer(ContentDialog dialog, bool goesAhead)
+    {
+        dialog.UpdateLayout();   // a button that has just come back takes no focus until it is laid out
+        string part = goesAhead ? "PrimaryButton" : "CloseButton";
+        string says = Says();
+        FocusInItsWindow(dialog, () => Says() == says ? TemplatePart(dialog, part) as Control : null);
+
+        // Another step's buttons say something else.
+        string Says() => $"{dialog.PrimaryButtonText}|{dialog.SecondaryButtonText}|{dialog.CloseButtonText}";
+    }
+
+    /// <summary><see cref="FocusTheAnswer(ContentDialog)"/>, for a step whose table takes the focus as it appears.</summary>
+    public static void FocusTheTable(ContentDialog dialog, Control table) =>
+        FocusInItsWindow(dialog, () => table.IsLoaded ? table : null);
+
+    /// <summary>What a dialog waits to focus when its window comes back; an entry goes with its dialog.</summary>
+    private static readonly ConditionalWeakTable<ContentDialog, Action> LetsGoOfTheWait = new();
+
+    /// <summary>
+    /// The focus moves now when the dialog's window is the active one, and
+    /// otherwise once, as that window comes back.
+    /// </summary>
+    /// <remarks>
+    /// WinUI's focus in a window that is not active brings it to the front
+    /// (its docs/design-notes/focus.md). A teacher reading Help while a dialog
+    /// works would have Plantoir come over it, and an Enter meant for Help's
+    /// search box would press the answer's button.
+    /// <para>The wait ends when the dialog closes or another focus is asked
+    /// for. No timed wait: the window's own Activated event is it.</para>
+    /// </remarks>
+    /// <param name="itsControl">The control, or null once its step has gone.</param>
+    private static void FocusInItsWindow(ContentDialog dialog, Func<Control?> itsControl)
+    {
+        if (LetsGoOfTheWait.TryGetValue(dialog, out Action? letGo)) letGo();
+        if (App.OpenWindows.FirstOrDefault(open => ReferenceEquals(open.Content?.XamlRoot, dialog.XamlRoot)) is not MainWindow window) return;   // it has closed
+        if (window.IsInFront)
+        {
+            itsControl()?.Focus(FocusState.Programmatic);
+            return;
+        }
+
+        void ComesBack(object sender, WindowActivatedEventArgs args)
+        {
+            if (args.WindowActivationState == WindowActivationState.Deactivated) return;
+            StopWaiting();
+            itsControl()?.Focus(FocusState.Programmatic);
+        }
+        void HasClosed(ContentDialog sender, ContentDialogClosedEventArgs args) => StopWaiting();
+        void StopWaiting()
+        {
+            window.Activated -= ComesBack;
+            dialog.Closed -= HasClosed;
+            LetsGoOfTheWait.Remove(dialog);
+        }
+        window.Activated += ComesBack;
+        dialog.Closed += HasClosed;
+        LetsGoOfTheWait.AddOrUpdate(dialog, StopWaiting);
+    }
+
     /// <summary>The questions <see cref="AskWithNoDefault"/> has marked; an entry goes with its dialog.</summary>
     private static readonly ConditionalWeakTable<ContentDialog, object> AskedWithNoDefault = new();
 

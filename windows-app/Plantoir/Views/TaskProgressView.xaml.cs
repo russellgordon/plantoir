@@ -45,6 +45,8 @@ public sealed partial class TaskProgressView : UserControl
     private System.Threading.CancellationTokenSource _leaves = new();
     private ScriptRunner? _runner;
     private MultiDestinationDeployRunner? _multiRunner;
+    /// <summary>The section's whole deploy, with one destination or several; null for anything else the panel shows. Working is drawn until the whole run has ended (#1148).</summary>
+    private MultiDestinationDeployRunner? _deployRun;
     private string _title = "";
     private bool _detailsOpen;
     private bool _questionDialogShowing;
@@ -60,16 +62,22 @@ public sealed partial class TaskProgressView : UserControl
     public TaskProgressView()
     {
         InitializeComponent();
+        StatusColour.PutItsMarkBefore(LaunchProblemRow, LaunchProblemText);
+        StatusColour.FollowTheTheme(this, ColourTheOutcome);
         // #889: the note under a finished folder deploy (renderNote), and the
         // button beside the folder button, in the contract's words.
         FolderResultRenderNote.Text = DeployedFolderWording.RenderNote;
         FolderResultBrowserButton.Content = DeployedFolderWording.ResultButton;
+        // #723: the buttons of the message that Cloudflare has no room.
+        Titled(OpenCloudflareButton, FullCloudflareAccountWording.OpenCloudflareButton);
+        Titled(DeleteAnOldWebsiteButton, FullCloudflareAccountWording.DeleteAnOldWebsiteButton);
+        Titled(FullAccountDoneButton, FullCloudflareAccountWording.DoneButton);
         // Re-renders once a second while a task runs, so the "still working…"
         // timer keeps moving even when the script itself is momentarily quiet.
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) =>
         {
-            bool isWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner);
+            bool isWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun);
             if (isWorking) Render();
             if (_questionRefused is not { } refused) return;
             _questionRefused = null;
@@ -107,6 +115,7 @@ public sealed partial class TaskProgressView : UserControl
                 _stopAsking?.ChooseCancel();
                 try { stopQuestion.Hide(); } catch { }
             }
+            _oldWebsiteDialog?.Close();
             QuestionAskers.LeftUnanswered -= AskIfStillWaiting;
             foreach (var (runner, handler) in _hooked) runner.PropertyChanged -= handler;
             _hooked.Clear();
@@ -218,6 +227,7 @@ public sealed partial class TaskProgressView : UserControl
         if (!ReferenceEquals(_runner, runner)) _renderedTranscriptVersion = -1;
         _runner = runner;
         _multiRunner = multiRunner is { Legs.Count: > 1 } ? multiRunner : null;
+        _deployRun = multiRunner;
         _title = title;
         OnCancel = onCancel;
         TakeDownTheStopQuestionIfTheTaskEnded();
@@ -249,6 +259,7 @@ public sealed partial class TaskProgressView : UserControl
     {
         _runner = null;
         _multiRunner = null;
+        _deployRun = null;
         OnCancel = null;
         _stopQuestion = null;
         EnsureTicking(_questionRefused is not null);
@@ -258,7 +269,8 @@ public sealed partial class TaskProgressView : UserControl
         OutcomeIcon.Visibility = Visibility.Collapsed;
         OutcomeMark.Visibility = Visibility.Collapsed;
         PhaseText.Text = "Preparing to deploy…";
-        PhaseText.Foreground = Secondary();
+        _outcomeColour = Secondary;
+        ColourTheOutcome();
         Bar.IsIndeterminate = true;
         Bar.Visibility = Visibility.Visible;
         MilestoneText.Visibility = Visibility.Collapsed;
@@ -270,6 +282,7 @@ public sealed partial class TaskProgressView : UserControl
         AwaitingNotice.Visibility = Visibility.Collapsed;
         LaunchProblemText.Visibility = Visibility.Collapsed;
         ConsoleInputRow.Visibility = Visibility.Collapsed;
+        ShowTheFullAccount(null);
     }
 
     private void RunnerChanged(ScriptRunner runner, System.ComponentModel.PropertyChangedEventArgs e)
@@ -330,7 +343,7 @@ public sealed partial class TaskProgressView : UserControl
         // between two destinations the shown runner is the leg that just
         // ended, and drawing its outcome put a "Done" or "Something went
         // wrong" badge beside a Cancel that still stops the deploy.
-        if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner))
+        if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun))
         {
             OutcomeIcon.Visibility = Visibility.Collapsed;
             OutcomeMark.Visibility = Visibility.Collapsed;
@@ -360,6 +373,7 @@ public sealed partial class TaskProgressView : UserControl
         else if (_runner.LastExitCode is { } exitCode)
         {
             Bar.IsIndeterminate = false;
+            Bar.Visibility = Visibility.Visible;
             Bar.Value = _runner.WasCancelled || _runner.WasStoppedByUser ? Bar.Value : 100;
             MilestoneText.Visibility = Visibility.Collapsed;
 
@@ -372,9 +386,9 @@ public sealed partial class TaskProgressView : UserControl
                 var outcome = multi.CurrentOutcome;
                 // The run's own mark too: a cancel between two destinations
                 // reaches no leg's runner (#1009's second review).
-                if (_runner.WasCancelled || multi.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Caution(), $"{_title} was cancelled.");
-                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary(), null);
-                else if (outcome.AllSucceeded) Outcome("Done", Glyphs.CheckMark, Success(), null);
+                if (_runner.WasCancelled || multi.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
+                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary, null);
+                else if (outcome.AllSucceeded) Outcome("Done", Glyphs.CheckMark, Success, null);
                 else if (outcome.AnySucceeded)
                 {
                     var failedNames = outcome.FailedDestinations.Select(DeployCommand.DestinationDescription).ToList();
@@ -390,12 +404,12 @@ public sealed partial class TaskProgressView : UserControl
             else
             {
                 // An ending the teacher asked for is not a fault.
-                if (_runner.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Caution(), $"{_title} was cancelled.");
-                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary(), null);
+                if (_runner.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
+                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary, null);
                 // Another program's deploy ended a serving preview (#436): the
                 // teacher asked for that deploy, so it is not a fault.
-                else if (_runner.WasClosedForADeploy) Outcome(ScriptRunner.ClosedForADeployOutcome, Glyphs.Stop, Secondary(), null);
-                else if (exitCode == 0) Outcome("Done", Glyphs.CheckMark, Success(), null);
+                else if (_runner.WasClosedForADeploy) Outcome(ScriptRunner.ClosedForADeployOutcome, Glyphs.Stop, Secondary, null);
+                else if (exitCode == 0) Outcome("Done", Glyphs.CheckMark, Success, null);
                 else OutcomeWentWrong("Something went wrong", _runner.FailureExplanation);
 
                 DestinationLinks.Visibility = Visibility.Collapsed;
@@ -419,7 +433,9 @@ public sealed partial class TaskProgressView : UserControl
             DestinationLinks.Visibility = Visibility.Collapsed;
         }
 
-        if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) EnsureTicking(false);
+        ShowTheFullAccount(FullCloudflareAccountMessage.Paragraphs(_runner, _deployRun));
+
+        if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun)) EnsureTicking(false);
 
         // Under way, so Cancel stays on screen, and holds its key, between a
         // leg's build and its deploy (#1009's review).
@@ -560,30 +576,40 @@ public sealed partial class TaskProgressView : UserControl
             ConsoleScroll.ChangeView(null, ConsoleScroll.ScrollableHeight, null, disableAnimation: true));
     }
 
-    private void Outcome(string label, string glyph, Brush brush, string? detail)
+    private void Outcome(string label, string glyph, Func<Brush> colour, string? detail)
     {
         OutcomeIcon.Glyph = glyph;
-        OutcomeIcon.Foreground = brush;
         OutcomeIcon.Visibility = Visibility.Visible;
         OutcomeMark.Visibility = Visibility.Collapsed;
         PhaseText.Text = label;
-        PhaseText.Foreground = brush;
+        _outcomeColour = colour;
+        ColourTheOutcome();
         OutcomeDetail.Text = detail ?? "";
         OutcomeDetail.Visibility = detail is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 222.8). Made afresh each time, as the words' colour is read afresh, so a failure after a change from light to dark has both in the new colours.</summary>
+    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 222.8).</summary>
     private void OutcomeWentWrong(string label, string? detail)
     {
-        Outcome(label, "", Critical(), detail);
+        Outcome(label, "", Critical, detail);
         OutcomeIcon.Visibility = Visibility.Collapsed;
         OutcomeMark.Children.Clear();
         OutcomeMark.Children.Add(RefusedEntry.Mark(OutcomeIcon.FontSize));
         OutcomeMark.Visibility = Visibility.Visible;
     }
 
-    private Brush Caution() => (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-    private Brush Critical() => (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+    /// <summary>The colour of the outcome on screen: asked for again as the theme changes.</summary>
+    private Func<Brush>? _outcomeColour;
+
+    private void ColourTheOutcome()
+    {
+        if (_outcomeColour is null) return;
+        OutcomeIcon.Foreground = PhaseText.Foreground = _outcomeColour();
+    }
+
+    /// <summary>"Cancelled" is a state and no problem, so it is in the ordinary text colour (the mac's #1005).</summary>
+    private Brush Primary() => (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+    private Brush Critical() => StatusColour.Blocking();
     private Brush Success() => (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"];
     private Brush Secondary() => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 
@@ -704,6 +730,7 @@ public sealed partial class TaskProgressView : UserControl
                         DefaultButton = ContentDialogButton.Primary,
                         XamlRoot = XamlRoot,
                     };
+                    DialogHelp.Give(dialog, DialogHelpPages.ForCredential(req.Name));
                     inputControl.Loaded += (_, _) => inputControl.Focus(FocusState.Programmatic);
                     richDialogShown = true;
                     _openQuestion = dialog;
@@ -982,6 +1009,98 @@ public sealed partial class TaskProgressView : UserControl
             _stopAsking = null;
         }
     }
+
+    // ---- Cloudflare has no room for another website (#723) ------------------
+
+    /// <summary>The run whose message is up, so that the old websites are read once as it appears.</summary>
+    private (ScriptRunner Runner, DateTime? StartedAt)? _fullAccountShownFor;
+
+    /// <summary>The list or the question, while the teacher is deleting an old website.</summary>
+    private DeleteAnOldWebsiteDialog? _oldWebsiteDialog;
+
+    /// <summary>The working folder whose old websites are offered, set by the section's view.</summary>
+    internal Func<string?>? WorkingFolder { get; set; }
+
+    /// <summary>What the message's Done does, set by the section's view: takes this ending off the screen.</summary>
+    internal Action? OnDoneWithTheFullAccount { get; set; }
+
+    /// <summary>A button whose words wrap where there is no room for them on one line.</summary>
+    private static void Titled(Button button, string words)
+    {
+        button.Content = new TextBlock { Text = words, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+        AutomationProperties.SetName(button, words);
+    }
+
+    /// <summary>
+    /// Puts the message's title in place of the heading and its outcome mark,
+    /// with <paramref name="paragraphs"/> in the ordinary colour and the three
+    /// buttons; null draws none of it.
+    /// </summary>
+    private void ShowTheFullAccount(string? paragraphs)
+    {
+        bool shows = paragraphs is not null;
+        FullAccountButtons.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        PhaseText.Visibility = shows ? Visibility.Collapsed : Visibility.Visible;
+        OutcomeDetail.Opacity = shows ? 1 : 0.8;
+        if (!shows || _runner is not { } runner)
+        {
+            _fullAccountShownFor = null;
+            return;
+        }
+        TitleText.Text = FullCloudflareAccountWording.MessageTitle;
+        OutcomeIcon.Visibility = Visibility.Collapsed;
+        OutcomeMark.Visibility = Visibility.Collapsed;
+        Bar.Visibility = Visibility.Collapsed;
+        OutcomeDetail.Text = paragraphs;
+        OutcomeDetail.Visibility = Visibility.Visible;
+        var shownFor = (runner, runner.StartedAt);
+        if (_fullAccountShownFor == shownFor) return;
+        _fullAccountShownFor = shownFor;
+        _ = OfferTheOldWebsitesAsync();
+    }
+
+    /// <summary>
+    /// Delete an Old Website… is greyed when there is none (the contract's
+    /// <c>deleteAnOldWebsiteIsGreyedWhen</c>), until that is known, and while
+    /// one is being deleted.
+    /// </summary>
+    private async Task OfferTheOldWebsitesAsync()
+    {
+        DeleteAnOldWebsiteButton.IsEnabled = false;
+        var asked = _fullAccountShownFor;
+        if (asked is null || WorkingFolder?.Invoke() is not { } folder) return;
+        bool any = await Task.Run(() => OldWebsites.In(folder).Count > 0);
+        // Another run's message, or none, by now: that one reads its own.
+        if (_fullAccountShownFor != asked) return;
+        DeleteAnOldWebsiteButton.IsEnabled = any && _oldWebsiteDialog is null;
+    }
+
+    private void OpenCloudflare_Click(object sender, RoutedEventArgs e) =>
+        Plantoir.Services.ExternalLinks.Open(new Uri(FullCloudflareAccountWording.OpenCloudflareAddress));
+
+    private async void DeleteAnOldWebsite_Click(object sender, RoutedEventArgs e)
+    {
+        if (_oldWebsiteDialog is not null || WorkingFolder?.Invoke() is not { } folder) return;
+        var askedFrom = _fullAccountShownFor;
+        var dialog = new DeleteAnOldWebsiteDialog(() => XamlRoot, () => !_leaving && XamlRoot is not null && _fullAccountShownFor == askedFrom);
+        _oldWebsiteDialog = dialog;
+        DeleteAnOldWebsiteButton.IsEnabled = false;
+        try
+        {
+            await dialog.RunAsync(folder);
+        }
+        catch (Exception problem)
+        {
+            App.LogDiagnostic($"Delete an Old Website ended: {problem.Message}");
+        }
+        finally
+        {
+            _oldWebsiteDialog = null;
+            await OfferTheOldWebsitesAsync();
+        }
+    }
+
+    private void FullAccountDone_Click(object sender, RoutedEventArgs e) => OnDoneWithTheFullAccount?.Invoke();
 
     private void FolderResult_Click(object sender, RoutedEventArgs e)
     {

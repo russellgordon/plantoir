@@ -19,7 +19,7 @@ final class KeptByUndoLeftOffReportTests: XCTestCase {
 
     // MARK: - Set up and tear down
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -35,7 +35,7 @@ final class KeptByUndoLeftOffReportTests: XCTestCase {
         ActivityTrail.store = ProblemReportStore(folderURL: scratchFolderURL)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         ActivityTrail.store = previousStore
         try? FileManager.default.removeItem(at: scratchFolderURL)
     }

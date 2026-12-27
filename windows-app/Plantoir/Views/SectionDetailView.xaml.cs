@@ -49,7 +49,7 @@ public sealed partial class SectionDetailView : UserControl
     /// already shown (#706's M1: a finished deploy is shown only until one view
     /// has displayed how it ended).
     /// </summary>
-    private int? _endingHiddenHere;
+    private int? _endingHiddenHere;   // also the one the teacher pressed Done on (#723)
     private PreviewLeases.Lease? _lease;
 
     /// <summary>
@@ -127,7 +127,8 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>The app's own loads in the pane, told from the teacher's (#514).</summary>
     private readonly PreviewNavigationLedger _ledger = new();
-    private bool _ledgerWired;
+    /// <summary>The pane's browser whose moves are followed. The pane makes another when one has died (#1206).</summary>
+    private Microsoft.Web.WebView2.Core.CoreWebView2? _watchedBrowser;
     private bool _isWaitingForServer;
     private CancellationTokenSource? _serverWait;
 
@@ -265,7 +266,7 @@ public sealed partial class SectionDetailView : UserControl
         // On the interface thread, so a run made here binds its runner to it.
         _deployRun = SectionRuns.Deploy(_folderThisSectionRegisteredIn, course.Code, sectionNumber);
         SectionTitle.Text = TitleText;
-        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
+        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !TheFolderIsAway;
 
         // #734: Website | Problems, and the Problems tab over the content.
         WebsiteTab.Text = SectionProblemsWording.TabWebsite;
@@ -276,8 +277,8 @@ public sealed partial class SectionDetailView : UserControl
         HiddenPagesReview.Content = LinksChecklistWording.Review;
         HiddenPagesDismiss.Content = SectionProblemsWording.Dismiss;
         _problemsView = new SectionProblemsView(course, sectionNumber, () => _window.Workspace.WorkspacePath,
-                                                row => _ = RepairFromTheProblemsTabAsync(row),
-                                                assistant => _ = FixWithAsync(assistant))
+                                                row => _window.WhenTheFolderIsThere(() => _ = RepairFromTheProblemsTabAsync(row), chosen: (this, row.Id)),
+                                                press => _window.WhenTheFolderIsThere(() => _ = FixWithAsync(press), chosen: (this, press)))
         {
             Visibility = Visibility.Collapsed,
         };
@@ -384,6 +385,14 @@ public sealed partial class SectionDetailView : UserControl
         Unloaded += OnUnloaded;
         // #889: Open in Browser beside the folder button under a finished folder deploy.
         Progress.OpenDeployedFolder = () => OpenDeployedFolder(DeployedFolderFrom.Result);
+        // #723: the message that Cloudflare has no room. Done hides this
+        // ending here, as one some view had already shown, never the next.
+        Progress.WorkingFolder = () => _window.Workspace.WorkspacePath;
+        Progress.OnDoneWithTheFullAccount = () =>
+        {
+            _endingHiddenHere = _deployRun.Endings;
+            RefreshChrome();
+        };
         RefreshChrome();
         _ = RefreshPublishedMarker();
     }
@@ -459,6 +468,10 @@ public sealed partial class SectionDetailView : UserControl
         AppSettings.CloudflareAccountIdChanged += OnDeployAccountsChanged;
         Services.DriveChanges.Changed -= LookAtTheDeployFolders;
         Services.DriveChanges.Changed += LookAtTheDeployFolders;
+        // #1068: and the working folder's own drive, which the window has looked at.
+        WorkingFolderDrive.Looks.Changed -= OnTheFoldersDriveLookedAt;
+        WorkingFolderDrive.Looks.Changed += OnTheFoldersDriveLookedAt;
+        _folderWasAway = TheFolderIsAway;
         LookAtTheDeployFolders();
         ReadTheOfferAgain();   // #889 offeredWhen: the section shows
         FollowTheCoverage(true);
@@ -510,11 +523,13 @@ public sealed partial class SectionDetailView : UserControl
         DeployTokenStates.Shared.Changed -= OnDeployAccountsChanged;
         AppSettings.CloudflareAccountIdChanged -= OnDeployAccountsChanged;
         Services.DriveChanges.Changed -= LookAtTheDeployFolders;
+        WorkingFolderDrive.Looks.Changed -= OnTheFoldersDriveLookedAt;
         // A preview being built still stops when its section is left
         // (#706 kept it so: its port, its web view and the quit record are the
         // window's). The DEPLOY goes on — it is the run's, claims and all.
         StopPreview();
         _window.Activated -= OnWindowActivated;
+        StopWatchingTheHistory();
     }
 
     // ---- The course's deploy folders (#986) --------------------------------
@@ -533,6 +548,27 @@ public sealed partial class SectionDetailView : UserControl
     private void OnDeployFoldersLookedAt() => DispatcherQueue.TryEnqueue(() =>
     {
         if (!_isTornDown) RefreshChrome();
+    });
+
+    // ---- The working folder's drive (#1068, ruling 225.5) -------------------
+
+    /// <summary>The working folder is on a drive that is not connected, as last found: what needs the folder is greyed, a running preview's Stop is not.</summary>
+    private bool TheFolderIsAway => WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);
+
+    private bool _folderWasAway;
+
+    /// <summary>An answer that is news, on a thread of its own. Once the drive is back, the hidden pages' line is read again.</summary>
+    private void OnTheFoldersDriveLookedAt() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_isTornDown || TheFolderIsAway == _folderWasAway) return;
+        _folderWasAway = TheFolderIsAway;
+        RefreshChrome();
+        ShowTheChangeLeftPartWay();
+        _problemsView.ShowWhetherTheFolderIsThere();
+        if (_coverageView is { Visibility: Visibility.Visible } coverage) coverage.Draw();
+        if (_folderWasAway) return;
+        ReadTheHiddenPages();
+        ReadTheCoverage();
     });
 
     // ---- What a deploy needs from Settings (#1129) --------------------------
@@ -934,13 +970,16 @@ public sealed partial class SectionDetailView : UserControl
         // #949 E2b: an Undo moving this section greys both the same way, with
         // no reason added (no sentence names an Undo under way).
         bool undoing = ThisSectionIsBeingUndone;
+        // Ruling 225.5: and a drive that is not connected, with their ordinary help.
+        bool away = TheFolderIsAway;
+        ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !away;
         // A press is seen at once: asking the token store starts a program.
         DeployRing.IsActive = _isReadingTheTokens;
         DeployRing.Visibility = _isReadingTheTokens ? Visibility.Visible : Visibility.Collapsed;
         DeployIcon.Visibility = _isReadingTheTokens ? Visibility.Collapsed : Visibility.Visible;
         var accountNeed = AccountNeedOf(_course, _window.Workspace.Settings);
         ShowWhatADeployNeeds(accountNeed);
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing || away, _course.Code, held,
                                            DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations), accountNeed, _sectionNumber);
         DeployButton.IsEnabled = deploy.Enabled;
         SetTheTip(DeployFrame, deploy.Tip);
@@ -953,7 +992,7 @@ public sealed partial class SectionDetailView : UserControl
         AutomationProperties.SetName(PreviewButton, PreviewLabel.Text);
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
         // Stopping a preview already under way is always allowed.
-        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held, deployingElsewhere);
+        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing || away, _course.Code, held, deployingElsewhere);
         SetTheTip(PreviewButton, preview.Tip);
         PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).
@@ -1275,7 +1314,9 @@ public sealed partial class SectionDetailView : UserControl
     private void SectionTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_settingTheTab || _isTornDown) return;
-        SectionProblems.Show(TabOf(sender.SelectedItem), _window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
+        SectionProblems.Tab chosen = TabOf(sender.SelectedItem);
+        if (chosen == SectionProblems.Tab.Coverage) App.Tips.Used("seeWhatYourCourseCovers");
+        SectionProblems.Show(chosen, _window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
         ShowTheProblems();
     }
 
@@ -1333,9 +1374,13 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>Review… is greyed in every case its menu item is: one rule (<see cref="CourseActivity.TheHiddenPagesListWaits"/>).</summary>
-    private void RefreshReview() =>
-        HiddenPagesReview.IsEnabled = _window.Workspace.WorkspacePath is { } folder
+    private void RefreshReview()
+    {
+        HiddenPagesReview.IsEnabled = _window.Workspace.WorkspacePath is { } folder && !TheFolderIsAway
                                       && !CourseActivity.TheHiddenPagesListWaits(folder, _course.Code, _sectionNumber);
+        // Its answer is kept in the folder (#1068, ruling 225.5).
+        HiddenPagesDismiss.IsEnabled = !TheFolderIsAway;
+    }
 
     /// <summary>Raised on any thread: a deploy of this course can have begun or ended, from any window or the assistant.</summary>
     private void OnPublishChanged() =>
@@ -1350,7 +1395,8 @@ public sealed partial class SectionDetailView : UserControl
     private void ReadTheHiddenPages()
     {
         if (_isTornDown || _window.Workspace.WorkspacePath is not { } folder) return;
-        SectionProblems.ReloadTheHiddenPages(folder, _course, _sectionNumber);
+        // Left as it is while the drive is not connected (#1068).
+        if (!TheFolderIsAway) SectionProblems.ReloadTheHiddenPages(folder, _course, _sectionNumber);
         ShowTheFindingsBand();
     }
 
@@ -1370,15 +1416,32 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>Dismiss on the hidden pages' line: one step on the Undo list, "Undo Dismiss" (ruling 152).</summary>
-    private void HiddenPagesDismiss_Click(object sender, RoutedEventArgs e)
+    private async void HiddenPagesDismiss_Click(object sender, RoutedEventArgs e)
     {
-        if (_window.Workspace.WorkspacePath is not { } folder) return;
+        if (_reviewIsUp || _window.Workspace.WorkspacePath is not { } folder || TheFolderIsAway) return;
+        _reviewIsUp = true;   // one press at a time, Review…'s with it
         try
         {
-            new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.LocalWindow }
-                .DismissTheHiddenPagesLine(_course.Code, _sectionNumber);
+            WhereTheFolderIs asked = await _window.AskForTheFolderAsync();
+            while (asked != WhereTheFolderIs.Away)
+            {
+                bool isAnswered = false;
+                try
+                {
+                    isAnswered = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.LocalWindow }
+                        .DismissTheHiddenPagesLine(_course.Code, _sectionNumber);
+                }
+                catch (Exception ex) { App.LogDiagnostic($"Dismiss on the hidden pages' line: {ex.Message}"); }
+                if (isAnswered) break;
+                // Not answered: the folder may have gone since (#1068, ruling 225.5).
+                asked = await _window.AskForTheFolderAsync();
+                if (asked == WhereTheFolderIs.Here) break;
+            }
+            // Read from a folder that is not there, the line would go without being answered.
+            if (asked == WhereTheFolderIs.Away) return;
         }
         catch (Exception ex) { App.LogDiagnostic($"Dismiss on the hidden pages' line: {ex.Message}"); }
+        finally { _reviewIsUp = false; }
         ReadTheHiddenPages();
     }
 
@@ -1408,18 +1471,19 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>
     /// Fix with Claude… / Codex… / GitHub Copilot… (#736, the mac's #717 part two):
-    /// the ticked rows that are still this section's problem, handed to the
+    /// the rows ticked at the press that are still this section's problem, handed to the
     /// same door as Revise With ▸ with a message that lists them
     /// (<see cref="FixWithAssistant"/>). Revise With's refusal is made first
     /// and opens nothing; a door that does not open says so in its own words;
     /// the trail's line is written only once it has opened, after the door's
     /// own "assistant opened" line, and carries counts and kinds, never a page.
     /// </summary>
-    private async Task FixWithAsync(FixWithAssistant.Assistant assistant)
+    private async Task FixWithAsync(FixWithAssistant.Press press)
     {
+        FixWithAssistant.Assistant assistant = press.Assistant;
         if (_window.Workspace.WorkspacePath is not { } folder) return;
         var record = SectionProblems.Record(folder, _course.Code, _sectionNumber);
-        if (record is null || _problemsView.CurrentHandover() is not { HasRows: true } handover) return;
+        if (record is null || _problemsView.HandoverOf(press) is not { HasRows: true } handover) return;
         if (OutsideDoorWording.RefusedWhileRevised(folder, _course.Code) is { } refusal)
         {
             await ShowDialogSafelyAsync(new ContentDialog { Title = refusal.Title, Content = refusal.Message, CloseButtonText = "OK" });
@@ -1471,10 +1535,21 @@ public sealed partial class SectionDetailView : UserControl
     /// </summary>
     private async void HiddenPagesReview_Click(object sender, RoutedEventArgs e)
     {
-        if (_reviewIsUp || _window.Workspace.WorkspacePath is not { } folder) return;
+        if (_reviewIsUp || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
         _reviewIsUp = true;
+        bool isAway = false;
         try
         {
+            WhereTheFolderIs asked = await _window.AskForTheFolderAsync();
+            // Nothing found, in a folder that has just gone, says nothing of the section (#1068, ruling 225.5).
+            while (asked != WhereTheFolderIs.Away
+                   && (LinksChecklistShowing.Offer(_course, _sectionNumber) is null || !LinksChecklistShowing.IsFresh(_course, _sectionNumber)))
+            {
+                asked = await _window.AskForTheFolderAsync();
+                if (asked == WhereTheFolderIs.Here) break;
+            }
+            isAway = asked == WhereTheFolderIs.Away;
+            if (isAway) return;
             if (LinksChecklistShowing.Offer(_course, _sectionNumber) is not { } offer) return;
             string? said = LinksChecklistShowing.IsFresh(_course, _sectionNumber)
                 ? await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, LinksChecklistShowing.FromTheBand, sheet => ShowHealthDialogAsync(() => sheet))
@@ -1487,8 +1562,26 @@ public sealed partial class SectionDetailView : UserControl
         finally
         {
             _reviewIsUp = false;
-            ReadTheHiddenPages();   // Publish answered it, or the build since has nothing to list
+            // Publish answered it, or the build since has nothing to list. From a folder that is not there the line would go unanswered.
+            if (!isAway)
+                ReadTheHiddenPages();
         }
+    }
+
+    /// <summary>
+    /// A front page left refused, by Done or by an assistant, is changed before
+    /// a preview or a deploy somebody asked for (#1175, rulings 227.5 and
+    /// 230.1), with nothing said. Off this thread, since another program may
+    /// hold the page.
+    /// </summary>
+    /// <returns>Whether it was waited for: then what the caller asked before may have changed. False, at once, when nothing is remembered.</returns>
+    private async Task<bool> AFrontPageLeftBehindIsChangedAsync(string folder)
+    {
+        string code = _course.Code;
+        int section = _sectionNumber;
+        if (!FrontPageLeftBehind.IsRemembered(_course.DirectoryPath, section)) return false;
+        await Task.Run(() => SectionVerbs.ChangeTheFrontPageLeftBehind(folder, code, section));
+        return true;
     }
 
     /// <summary>Today's-class question launches nothing; anything that tries is refused.</summary>
@@ -1794,7 +1887,7 @@ public sealed partial class SectionDetailView : UserControl
             _ = PresentTheRepairsRefusalAsync(nowInstead);
             return;
         }
-        _ = StartAutomatedPreview();
+        _ = StartAutomatedPreview(isAskedFor: true);   // Preview Again, pressed (#1175)
     }
 
     /// <summary>
@@ -1820,12 +1913,13 @@ public sealed partial class SectionDetailView : UserControl
     /// edit on its own, and starting again would tear down and rebuild the
     /// very thing the teacher was being shown.
     /// </summary>
-    public void StartPreviewIfIdle()
+    /// <param name="isAskedFor">Somebody asked for it (<see cref="AFrontPageLeftBehindIsChangedAsync"/>).</param>
+    public void StartPreviewIfIdle(bool isAskedFor = false)
     {
         try
         {
             if (_previewRunner.IsRunning || _isWaitingForServer || _previewUrl is not null) return;
-            _ = StartAutomatedPreview();
+            _ = StartAutomatedPreview(isAskedFor);
         }
         catch (Exception ex)
         {
@@ -1843,15 +1937,16 @@ public sealed partial class SectionDetailView : UserControl
     /// was refused or failed. The build and its wait for the page go on after
     /// the answer.
     /// </summary>
-    private Task<string?> StartAutomatedPreview()
+    /// <param name="isAskedFor">Somebody asked for it (<see cref="AFrontPageLeftBehindIsChangedAsync"/>); not a rebuild Plantoir makes by itself.</param>
+    private Task<string?> StartAutomatedPreview(bool isAskedFor = false)
     {
         var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        RunTheAutomatedStart(decided, forTheMap: null);
+        RunTheAutomatedStart(decided, forTheMap: null, isAskedFor);
         return decided.Task;
     }
 
     /// <param name="forTheMap">Make the Map (Again)'s own start (#811): its refusals are said in the Coverage tab, never in a dialog.</param>
-    private async void RunTheAutomatedStart(TaskCompletionSource<string?> decided, StartForTheMap? forTheMap)
+    private async void RunTheAutomatedStart(TaskCompletionSource<string?> decided, StartForTheMap? forTheMap, bool isAskedFor = false)
     {
         // What this start took, for the catch below (the review's L2).
         PreviewLeases.Lease? heldLease = null;
@@ -1908,6 +2003,18 @@ public sealed partial class SectionDetailView : UserControl
                 if (SaidInTheTab(forTheMap, notReady)) return;
                 await _window.RefusedWhileTheFolderIsGettingReady(workspacePath, "Cannot Preview Yet");
                 return;
+            }
+            // Nothing is taken yet, so another start may begin meanwhile.
+            if (isAskedFor && await AFrontPageLeftBehindIsChangedAsync(workspacePath))
+            {
+                if (_isTornDown) return;
+                if (SaidAStartIsAlreadyUnderWay())
+                {
+                    decided.TrySetResult(PreviewStarts.AnswerToARebuildThatMet(
+                        _stopsUnderWay > 0 ? PreviewStarts.PressMeets.AStopUnderWay : PreviewStarts.PressMeets.AStartUnderWay,
+                        _course.Code, _sectionNumber.ToString()));
+                    return;
+                }
             }
             // Decided here, so the stop that follows names the same folder.
             _folderThisSectionWorksIn = workspacePath;
@@ -2007,7 +2114,8 @@ public sealed partial class SectionDetailView : UserControl
     /// serves, so "rebuilding" was said and nothing was rebuilt.
     /// </summary>
     /// <returns>The start's answer (<see cref="StartAutomatedPreview"/>): null only when a build is under way.</returns>
-    public async Task<string?> RebuildPreviewAsync()
+    /// <param name="isAskedFor">Somebody asked for it (<see cref="AFrontPageLeftBehindIsChangedAsync"/>); not a rebuild Plantoir makes by itself after a change.</param>
+    public async Task<string?> RebuildPreviewAsync(bool isAskedFor = false)
     {
         try
         {
@@ -2033,7 +2141,7 @@ public sealed partial class SectionDetailView : UserControl
             // The stop can take a while; a view replaced meanwhile must not
             // start a preview nobody can see (PreviewAgainAfterRepairAsync's reason).
             if (_isTornDown || !IsLoaded) return AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString());
-            return await StartAutomatedPreview();
+            return await StartAutomatedPreview(isAskedFor);
         }
         catch (Exception ex)
         {
@@ -2088,7 +2196,8 @@ public sealed partial class SectionDetailView : UserControl
         // course hands the sentence back with no dialog (the mac's
         // AssistSiteWork 271); DeployWillBeRefused kept the preview and the
         // question about later classes from being touched first.
-        if (CourseIsBeingCopied) return Task.FromResult<string?>(AssistWording.CourseIsBeingCopied(_course.Code));
+        if (CourseIsBeingCopied)
+            return Task.FromResult<string?>(AssistWording.CourseIsBeingCopied(_course.Code));
         return DeployAsync(alreadyAsked: true);
     }
 
@@ -2248,6 +2357,9 @@ public sealed partial class SectionDetailView : UserControl
             // (a preview that is going to be refused is refused with no
             // question first) and BEFORE anything is taken. The preview starts
             // after the question has gone, whatever the answer.
+            // First a front page left refused (#1175): the question reads the
+            // page as it then is. Where the preview opens does not change.
+            if (await AFrontPageLeftBehindIsChangedAsync(workspacePath) && (_isTornDown || SaidAStartIsAlreadyUnderWay())) return;
             bool frontPageWasJustChanged = await OfferTodaysClassAsync(workspacePath);
             if (_isTornDown) return;
 
@@ -2724,16 +2836,38 @@ public sealed partial class SectionDetailView : UserControl
     /// <summary>
     /// Feeds the ledger from the pane's own events and remembers where the
     /// teacher goes: a click, Back, Forward, Quartz's own pushState links and
-    /// fragments (SourceChanged with IsNewDocument false), all of them. Once.
+    /// fragments (SourceChanged with IsNewDocument false), all of them. Once
+    /// for each browser: the pane makes a new one after its browser has died.
     /// </summary>
     private void WatchTheTeachersNavigations()
     {
-        if (_ledgerWired || Preview.CoreWebView2 is not { } core) return;
-        _ledgerWired = true;
+        if (Preview.CoreWebView2 is not { } core || core == _watchedBrowser) return;
+        StopWatchingTheHistory();
+        _watchedBrowser = core;
         core.NavigationStarting += (_, args) => _ledger.NavigationStarting(args.NavigationId, args.IsRedirected);
         core.ContentLoading += (_, args) => _ledger.ContentLoading(args.NavigationId);
         core.NavigationCompleted += (_, args) => _ledger.NavigationCompleted(args.NavigationId);
         core.SourceChanged += (_, _) => RememberWhereTheTeacherIs(core.Source);
+        core.HistoryChanged += OnPreviewHistoryChanged;
+    }
+
+    /// <summary>Lets go of the followed browser's history (#1206). One that has died may refuse it, which skips nothing else.</summary>
+    private void StopWatchingTheHistory()
+    {
+        try { if (_watchedBrowser is { } core) core.HistoryChanged -= OnPreviewHistoryChanged; }
+        catch (Exception ex) { App.LogDiagnostic($"letting go of the preview's history: {ex.Message}"); }
+    }
+
+    /// <summary>
+    /// Where the preview can go has changed (#1206): Back and Forward, here and
+    /// in the View menu, are judged again at once. The site follows its own
+    /// links without a load, so NavigationCompleted never comes for one. The
+    /// mac's canGoBack and canGoForward observations. WebView2 raises its events
+    /// on the thread that made it, the window's own, so this may draw.
+    /// </summary>
+    private void OnPreviewHistoryChanged(Microsoft.Web.WebView2.Core.CoreWebView2 sender, object args)
+    {
+        if (!_isTornDown) RefreshChrome();
     }
 
     /// <summary>
@@ -3032,6 +3166,7 @@ public sealed partial class SectionDetailView : UserControl
         await ReadTheTokenStoreAsync();
         if (_deployRun.IsAsking || DialogGate.IsOpen(EffectiveXamlRoot)) return LaterClassesAnswer.CannotAsk;
         if (DeployWillBeRefused()) return new LaterClassesAtADeploy(LaterClassesAnswer.NothingToAsk, WillBeRefused: true);
+        // The same answer, waited for as the Deploy button's is: a hide left part way and a front page left behind among it.
         return await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);
     }
 
@@ -3047,23 +3182,28 @@ public sealed partial class SectionDetailView : UserControl
     /// <returns>
     /// <see cref="LaterClassesAnswer.NothingToAsk"/> when nothing is flagged;
     /// <see cref="LaterClassesAnswer.GoAhead"/> once answered;
-    /// <see cref="LaterClassesAnswer.Cancelled"/> for Cancel, Escape, or a hide
-    /// that left a ticked class visible; <see cref="LaterClassesAnswer.CannotAsk"/>
+    /// <see cref="LaterClassesAnswer.Cancelled"/> for Cancel, Escape, the window
+    /// closing, or a hide that left an unticked class visible; <see cref="LaterClassesAnswer.CannotAsk"/>
     /// when a dialog is already up.
     /// </returns>
     /// <remarks>
     /// <para>The list is decided ONCE, when the question is put, on this
     /// computer's day: an answer given after midnight acts on the classes it
     /// listed, never on a list worked out afresh.</para>
-    /// <para>Deploy Ticked records the TICKED as kept at their dates
-    /// (<see cref="LaterClassesKept"/>) and hides the UNTICKED with Hide
-    /// Pages…'s OWN call through this window's runner
+    /// <para>Deploy Ticked hides the UNTICKED with Hide Pages…'s OWN call
+    /// through this window's runner
     /// (<see cref="MainWindow.HideClassesForTheDeploy"/>) — backed up,
     /// undoable — with no preview either side, so the preview is left as the
-    /// deployed site will be (Russell's ruling 2 on #694). An unticked class
-    /// still visible afterwards stops the deploy, and the teacher is shown what
-    /// the hide said. Return with every row ticked keeps them all and hides
-    /// nothing. The split is <see cref="ClassesDatedLater.AnswerAtDeploy"/>.</para>
+    /// deployed site will be (Russell's ruling 2 on #694); then, and never before
+    /// the deploy goes ahead, it records the TICKED as kept at their dates
+    /// (<see cref="LaterClassesKept"/>). A hide
+    /// stopped with nothing changed keeps the deploy waiting on Try Again or
+    /// Cancel (ruling 225.10); so does one left part way, on Finish (ruling
+    /// 228.2), and a front page that could not follow, where Cancel takes back
+    /// the hide (ruling 227.2). It is answered once (<see cref="DeployThatWaits"/>). An unticked class
+    /// that the hide left visible stops the deploy, and the teacher is shown what
+    /// the hide said; one seen again later keeps it waiting on Try Again or Cancel.
+    /// What is said first is <see cref="ClassesDatedLater.WhatComesAfterTheHide"/>'s. Return with every row ticked keeps them all and hides nothing. The split is <see cref="ClassesDatedLater.AnswerAtDeploy"/>.</para>
     /// </remarks>
     internal async Task<LaterClassesAnswer> AskAboutClassesDatedLaterAsync(string route)
     {
@@ -3107,6 +3247,7 @@ public sealed partial class SectionDetailView : UserControl
             CloseButtonText = AssistWording.MenuCancelButton,
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.LaterClasses);
         // The width follows the window (#634, the mac's #621): 548 — its width
         // before — at the window's 900-epx minimum, up to 300 more; the content
         // carries it, since the template reads ContentDialogMaxWidth once.
@@ -3138,69 +3279,135 @@ public sealed partial class SectionDetailView : UserControl
 
         _deployRun.IsAsking = true;
         RefreshChrome();
+        // Answered once, however it ends: every way out below that has not gone
+        // on is a cancel, and so is this window closing, whatever is at work.
+        var waits = new DeployThatWaits(() => ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
+            ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber));
+        bool isTakenBack = false;
+        string folder = _window.Workspace.WorkspacePath ?? "";   // with none the hide says that it could not be done
+        _window.DeploysThatWait.Add(waits);
         try
         {
-            var chosen = await ShowDialogSafelyAsync(dialog);
+            var chosen = await _window.UnlessItCloses(ShowDialogSafelyAsync(dialog), ContentDialogResult.None);
             if (returnPressed) chosen = ContentDialogResult.Primary;
-            if (chosen != ContentDialogResult.Primary)
-            {
-                ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
-                    ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
-                return LaterClassesAnswer.Cancelled;
-            }
+            if (_window.IsClosed || chosen != ContentDialogResult.Primary) return LaterClassesAnswer.Cancelled;
 
             // Ticked goes out and is kept; unticked is hidden first (#726).
             var (keeping, hiding) = ClassesDatedLater.AnswerAtDeploy(flagged, boxes.Select(row => row.Box.IsChecked == true).ToList());
-            // ONE step of the record (#899 W7b2-7), made by this sheet; a
-            // record that cannot be written costs the question once more.
-            LaterClassesKept.KeepAtDeploy(_window.Workspace.WorkspacePath, _course.Code, _course.DirectoryPath, _sectionNumber, keeping);
-
+            // Nothing to hide, so nothing below asks for the folder: the record
+            // would make one that was moved anew, empty (#1068, ruling 225.5).
+            if (hiding.Count == 0 && await AsksForTheFolderAsync() == WhereTheFolderIs.Away) return LaterClassesAnswer.Cancelled;
             if (hiding.Count > 0)
             {
                 var places = hiding.Select(page => page.Place).ToList();
-                var hid = await _window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places);
-                // Only some were hidden, whichever they are: a row for each page, and nothing is deployed (ruling 224.1).
-                if (hid?.LeftPartWay is { } left)
+                string? frontPageBefore = await SectionVerbs.TheFrontPageBeforeTheHide(folder, _course.Code, _sectionNumber);
+                AfterTheHide next;
+                do
                 {
-                    ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
-                        ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
-                    await _window.ShowTheHideLeftPartWay(_course, _sectionNumber, title, places, left);
-                    return LaterClassesAnswer.Cancelled;
+                    // Stopped with nothing changed, the deploy waits: Try Again hides the same classes, Cancel ends both
+                    // (ruling 225.10), and so does OK for a working folder that was moved (ruling 225.5). Only some hidden,
+                    // whichever they are: a row for each page (ruling 224.1), and Finish goes on (ruling 228.2).
+                    ClassesDatedLater.HideAtDeploy hid = await ClassesDatedLater.HideUntilAnswered(
+                        tryingAgain => _window.HideClassesForTheDeploy(_course.Code, _sectionNumber, places, tryingAgain),
+                        stopped => HideStoppedAtDeployDialog.AskInTurn(_window, ShowsThisSection, stopped), AsksForTheFolderAsync,
+                        left => _window.ShowTheHideLeftPartWay(_course, _sectionNumber, title, places, left));
+                    if (hid.Cancelled) return LaterClassesAnswer.Cancelled;
+                    next = await ClassesDatedLater.WhatComesAfterTheHide(hid, new MessagesAtDeploy(
+                        raced => Task.WhenAny(AnotherProgramChangedAPageDialog.SayInTurn(_window, raced), _window.UntilItCloses),
+                        () => ClassesDatedLater.StillSeen(hiding, ClassesDatedLater.ClassPages(_course, _sectionNumber)),
+                        AsksAboutThoseSeenAgainAsync, () => SaysWhatTheHideSaidAsync(hid), () => TheFrontPageFollowsAsync(hid, frontPageBefore, hiding)));
                 }
-                // One class, hidden while another program saved it: said, and the deploy goes on (ruling 223.7).
-                if (hid?.AnotherProgramChangedAPage is { } raced) await AnotherProgramChangedAPageDialog.SayInTurn(_window, raced);
-                if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid is not null,
-                        ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is { } failed)
+                while (next == AfterTheHide.HidesAgain);
+                if (next == AfterTheHide.IsCancelled) return LaterClassesAnswer.Cancelled;
+
+                // Seen again since the hide (rulings 226.1 and 225.10): the pages are left as they are, whatever is chosen.
+                Task<bool> AsksAboutThoseSeenAgainAsync(int seen)
                 {
-                    ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked, failed, _course.Code, _sectionNumber);
-                    await ShowDialogSafelyAsync(new ContentDialog
+                    waits.LeavesTheHide();
+                    return HideStoppedAtDeployDialog.AskInTurn(_window, ShowsThisSection, ClassesDatedLater.AskWhenSeenAgain(
+                        hiding, seen, ClassesDatedLater.ClassPages(_course, _sectionNumber),
+                        _course.Configuration.Naming, _course.Configuration.UnitWord, _course.Configuration.ClassNoun));
+                }
+
+                // The hide itself left one visible: nothing is deployed, and the sheet says what it said.
+                async Task SaysWhatTheHideSaidAsync(ClassesDatedLater.HideAtDeploy hid)
+                {
+                    waits.LeavesTheHide();
+                    waits.Cancel();   // its line before the teacher reads why
+                    ShowsThisSection();
+                    var said = new ContentDialog
                     {
                         Title = title,
                         Content = new TextBlock
                         {
-                            Text = hid?.Summary ?? SectionVerbs.CouldNotBeDone,
+                            Text = hid.Said,
                             TextWrapping = TextWrapping.Wrap, MaxWidth = 520, IsTextSelectionEnabled = true,
                         },
                         CloseButtonText = AssistWording.MenuDoneButton,
-                    });
-                    return LaterClassesAnswer.Cancelled;
+                    };
+                    DialogHelp.Give(said, DialogHelpPages.LaterClasses);
+                    await _window.UnlessItCloses(ShowDialogSafelyAsync(said), ContentDialogResult.None);
                 }
             }
 
+            // Only now that the deploy goes ahead (#1068, the Mac's order): a hide
+            // that stopped, or a Cancel after it, keeps nothing, and the record cannot
+            // make a folder that was moved anew. ONE step of the record (#899 W7b2-7),
+            // made by this sheet; one that cannot be written costs the question once more.
+            if (!waits.GoesOn()) return LaterClassesAnswer.Cancelled;
+            LaterClassesKept.KeepAtDeploy(_window.Workspace.WorkspacePath, _course.Code, _course.DirectoryPath, _sectionNumber, keeping);
             ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
                 ClassesDatedLater.AskedLine(route, flagged.Count, hiding.Count, keeping.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
             return LaterClassesAnswer.GoAhead;
         }
         finally
         {
-            _deployRun.IsAsking = false;
-            RefreshChrome();
+            // Nothing when it went on, or was cancelled already. Off this thread: it may write the pages again.
+            try
+            {
+                await Task.Run(waits.Cancel);
+                if (isTakenBack) await _window.TheHideWasTakenBack(_course.Code, _sectionNumber);
+            }
+            finally
+            {
+                // Whatever went wrong above: Deploy would stay grey until Plantoir is opened again.
+                _window.DeploysThatWait.Remove(waits);
+                _deployRun.IsAsking = false;
+                if (!_window.IsClosed) RefreshChrome();
+            }
         }
+
+        // Every class hidden, and the front page still shows one of them: before anything is deployed, and
+        // Cancel publishes them again (ruling 227.2). Where the hide says nothing of it, after a Finish too,
+        // it is looked at now: one that cannot be read has not followed.
+        async Task<bool> TheFrontPageFollowsAsync(ClassesDatedLater.HideAtDeploy hid, string? before, IReadOnlyList<ClassesDatedLater.Page> unticked)
+        {
+            FrontPageAtDeploy frontPage = await ClassesDatedLater.TheFrontPageAfterTheHide(hid,
+                count => SectionVerbs.TheFrontPageAfterTheHide(folder, _course.Code, _sectionNumber, count, before), AsksForTheFolderAsync);
+            if (frontPage.HasFollowed) return true;
+            Course course = _course;
+            int section = _sectionNumber;
+            if (hid.Step is { } step)
+            {
+                waits.TakesBackTheHide(() =>
+                {
+                    isTakenBack = MainWindow.TakeBackTheHide(folder, course.Code, section, step);
+                    ClassesDatedLater.NoteAfterCancel(isTakenBack, unticked, course, section);
+                });
+            }
+            return await ClassesDatedLater.TheFrontPageFollows(frontPage, still => FrontPageStillShowsDialog.AskInTurn(_window, ShowsThisSection, still),
+                                                               still => _window.TryTheFrontPageAgainAtDeploy(folder, still));
+        }
+
+        // Its messages come up over this section, whichever was chosen while the hide was at work.
+        void ShowsThisSection() => _window.ShowTheSection(folder, _course.Code, _sectionNumber);
+
+        Task<WhereTheFolderIs> AsksForTheFolderAsync() => _window.UnlessItCloses(_window.AskForTheFolderAsync(), WhereTheFolderIs.Away);
     }
 
     // ---- Deploy ----------------------------------------------------------
 
-    private async void Deploy_Click(object sender, RoutedEventArgs e) => await DeployAsync();
+    private void Deploy_Click(object sender, RoutedEventArgs e) => _window.WhenTheFolderIsThere(() => _ = DeployAsync());
 
     /// <summary>
     /// The whole Deploy flow, returning the sentence that describes what
@@ -3425,6 +3632,10 @@ public sealed partial class SectionDetailView : UserControl
             // work this view is doing.
             run.Folder = workspacePath;
 
+            // After the question above and any hide, and before anything looks
+            // at what there is to build (#1175). This deploy holds the section.
+            await AFrontPageLeftBehindIsChangedAsync(workspacePath);
+
             // Said AFTER the stop, as on the mac: a deploy that began while
             // we were waiting is the one thing that still stands in the way.
             if (run.Runner.IsRunning) return outcomeMessage;
@@ -3621,6 +3832,7 @@ public sealed partial class SectionDetailView : UserControl
         }
         BrowserButton.IsEnabled = enabled;
         SetTheTip(BrowserFrame, help);
+        _window.LookAtTheTipsSoon();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BrowserButton, DeployedFolderWording.MenuItem);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(BrowserButton, help);
         RefreshDeployedFolderNotice();
@@ -3741,7 +3953,7 @@ public sealed partial class SectionDetailView : UserControl
     /// to skip, going straight to Obsidian (the plan's finding 0.9).
     /// </summary>
     private void Obsidian_Click(object sender, RoutedEventArgs e) =>
-        _ = _window.SidebarPane.OpenInObsidian(_course, _sectionNumber);
+        _window.WhenTheFolderIsThere(() => _ = _window.SidebarPane.OpenInObsidian(_course, _sectionNumber));
 
     // ---- What the menu bar reads and presses (#488) ---------------------
 

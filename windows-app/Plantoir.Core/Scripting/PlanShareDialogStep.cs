@@ -35,7 +35,7 @@ public enum PlanShareDialogStep
 /// </summary>
 /// <param name="Question">What the launcher asks now; null while it asks nothing.</param>
 /// <param name="AsksToStop">Cancel was pressed, and "Stop this share?" is not answered yet.</param>
-/// <param name="AsksWithoutPassword">Share was pressed over the tables, in a share that owes the question.</param>
+/// <param name="AsksWithoutPassword">Continue was pressed over the tables, in a share that owes the question.</param>
 public sealed record PlanShareDialogFacts(
     bool IsUnderWay, bool CancelIsGrey, string? Question, bool AsksToStop, bool AsksWithoutPassword,
     PlanShareEnding? Ending = null, bool HasNothingToTell = false, bool IsStillOpen = false, bool OwesTheNewPasswordQuestion = false)

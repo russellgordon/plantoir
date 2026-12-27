@@ -151,6 +151,7 @@ struct QuartzTeachersApp: App {
             // "do something to this course".
             FileCommands(openWindow: openWindow)
             EditUndoCommands(model: editUndo)
+            PlanShareCommands()
             ViewCommands()
             CourseMenu()
             SectionMenu(layout: .section)
@@ -170,6 +171,7 @@ struct QuartzTeachersApp: App {
             CommandGroup(after: .help) {
                 PublishingAndDeployingCommand()
                 ProblemReportCommands()
+                ShowTipsAgainCommand()
             }
         }
 

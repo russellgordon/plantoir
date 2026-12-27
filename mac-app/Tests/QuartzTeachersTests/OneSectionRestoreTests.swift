@@ -548,6 +548,7 @@ final class OneSectionRestoreTests: XCTestCase {
             LinksChecklistAnswered.fileURL(courseDirectory: directory, section: 2).path,
             ClassesDatedLater.KeptRecord.fileURL(courseDirectory: directory, section: 2).path,
             TodaysClassOnTheFrontPage.NotToday.fileURL(courseDirectory: directory, section: 2).path,
+            FrontPageLeftBehind.fileURL(courseDirectory: directory, section: 2).path,
             LinksChecklistOffer.fileURL(courseDirectory: directory, section: 2).path,
             SectionPublishState.stampURL(courseDirectory: directory, sectionNumber: 2).path,
         ]

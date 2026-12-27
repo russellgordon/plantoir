@@ -461,6 +461,10 @@ struct FactsQuestionItemPresentation<Item: Identifiable>: ViewModifier {
     /// The question as the presenter writes it for an item.
     let makeSheet: (Item) -> FactsQuestionSheet
 
+    /// Runs once the question has gone from the window, whatever its answer:
+    /// for a presenter that shows another sheet after it (#723).
+    var whenGone: () -> Void = {}
+
     /// The showing now on screen, or nil.
     @State private var asking: Asking?
 
@@ -486,7 +490,7 @@ struct FactsQuestionItemPresentation<Item: Identifiable>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: closingIsCancel) { (shown: Item) in
+            .sheet(item: closingIsCancel, onDismiss: whenGone) { (shown: Item) in
                 FactsQuestionSheet(answering: makeSheet(shown), answered: answered(for: shown))
             }
             .onChange(of: item?.id, initial: true) { (previous: Item.ID?, current: Item.ID?) in
@@ -546,8 +550,9 @@ extension View {
     /// without an answer, by any route, it is answered Cancel (#973).
     func factsQuestionSheet<Item: Identifiable>(
         item: Binding<Item?>,
+        whenGone: @escaping () -> Void = {},
         content: @escaping (Item) -> FactsQuestionSheet
     ) -> some View {
-        return modifier(FactsQuestionItemPresentation(item: item, makeSheet: content))
+        return modifier(FactsQuestionItemPresentation(item: item, makeSheet: content, whenGone: whenGone))
     }
 }

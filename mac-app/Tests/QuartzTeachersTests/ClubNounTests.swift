@@ -373,7 +373,7 @@ final class ClubNounTests: XCTestCase {
 
     /// #1027's review, MEDIUM 1: Meetings ▸ Meeting Dates… opens the Class
     /// Dates sheet, and in a club every sentence it says itself is the
-    /// contract's `…ForAMeeting` twin — the purpose line, each refusal, the
+    /// contract's `…ForAMeeting` twin — each refusal, the
     /// proposal, the part-way alert's title, the missing-course line, and
     /// the trail line when remembered dates are set aside. MUST FAIL with
     /// any of them said in the ordinary noun.
@@ -382,8 +382,6 @@ final class ClubNounTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: club.root) }
         let code: String = club.course.code
         let sheet: SectionScheduleSheet = SectionScheduleSheet(course: club.course, sectionNumber: 1)
-
-        XCTAssertEqual(sheet.purposeLine, try contractSentence("classDatesPurposeForAMeeting", course: code, section: 1))
 
         let refusals: [(Error, String)] = [
             (SectionTimetableStore.Problem.noDatesGiven(code, 1), "classDatesNoneGivenForAMeeting"),
@@ -416,10 +414,17 @@ final class ClubNounTests: XCTestCase {
         let fresh: RememberTimetablePlan = try SectionTimetableStore.planRememberTimetable(
             dates: tuesdays, source: "block H", forSection: 1, in: club.course
         )
-        let freshLine: String = fresh.description(noun: sheet.noun).components(separatedBy: "\n")[0]
         let expectedFresh: String = try contractSentence("classDatesToRememberForAMeeting", course: code, section: 1)
             .replacingOccurrences(of: "2026-12-15 (Tuesday)", with: "2026-11-24 (Tuesday)")
-        XCTAssertEqual(freshLine, expectedFresh)
+        // The whole of it: nothing after what these dates replace (ruling 225.4).
+        let replaced: SectionTimetable = try XCTUnwrap(fresh.replacing)
+        XCTAssertEqual(
+            fresh.description(noun: sheet.noun),
+            expectedFresh + "\n\n" + AssistWording.classDatesCameFrom("block H") + "\n\n"
+                + AssistWording.classDatesReplace(
+                    count: replaced.dates.count, recorded: replaced.recorded?.text, source: replaced.source
+                )
+        )
         XCTAssertFalse(saysClass(fresh.description(noun: sheet.noun)), fresh.description(noun: sheet.noun))
         XCTAssertTrue(saysClass(fresh.description), fresh.description)
         for row in fresh.rowsToCheck {
@@ -710,7 +715,11 @@ final class ClubNounTests: XCTestCase {
             encoding: .utf8
         )
         XCTAssertTrue(source.contains("SectionVerbs.addClassCounts(model.way, noun: course.configuration.classNoun)"))
-        XCTAssertTrue(source.contains("AssistWording.untickedAtDeployCounts(count: hidden.count, noun: course.configuration.classNoun)"))
+        let atDeploy: String = try String(
+            contentsOf: AlertLookTests.appFolder().appendingPathComponent("Views/Section/LaterClassesAtDeployAnswer.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(atDeploy.contains("AssistWording.untickedAtDeployCounts(count: hidden.count, noun: noun)"))
     }
 
     /// Review 2, MEDIUM 2: a make-room plan that runs out of dates tells a

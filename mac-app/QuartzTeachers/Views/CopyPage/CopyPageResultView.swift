@@ -101,7 +101,9 @@ struct CopyPageResultView: View {
     /// One line per skipped page. A page refused because another change is
     /// still being made reads as its first paragraph only; those come first,
     /// then "Wait a moment for it to finish, then try again." once, then the
-    /// other skips in order (#899 u7-24, Round 23 number 1).
+    /// other skips in order (#899 u7-24, Round 23 number 1). Pages a full disk
+    /// stopped come last, and only the last of them says that the disk is full
+    /// and what to do (`whenTheDiskIsFull`, ruling 222.1).
     static func skipLines(
         for skipped: [CopySkip], couldNotBeRemoved: [String], noun: ClassNoun
     ) -> [String] {
@@ -109,11 +111,14 @@ struct CopyPageResultView: View {
         // other skip in its order, so "it" follows the sentences it is about.
         var refusedLines: [String] = []
         var otherLines: [String] = []
+        var pagesTheDiskStopped: [String] = []
         for skip in skipped {
             if skip.reason == .anotherChangeIsStillBeingMade {
                 refusedLines.append(RefusedForAnotherChange.copyPage(
                     page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
                 ))
+            } else if skip.reason == .thePageCouldNotBeWrittenTheDiskIsFull {
+                pagesTheDiskStopped.append(skip.name)
             } else {
                 otherLines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved, noun: noun))
             }
@@ -124,6 +129,12 @@ struct CopyPageResultView: View {
         }
         for line in otherLines {
             lines.append(line)
+        }
+        for page in pagesTheDiskStopped.dropLast() {
+            lines.append(CopyPageWording.thePageCouldNotBeWritten(page: page))
+        }
+        if let lastPage = pagesTheDiskStopped.last {
+            lines.append(CopyPageWording.thePageCouldNotBeWrittenTheDiskIsFull(page: lastPage))
         }
         return lines
     }

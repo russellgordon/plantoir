@@ -149,6 +149,17 @@ internal sealed class UndoJournalWriter : IDisposable
             Append(new JsonObject { ["seq"] = seq, ["event"] = "dropped", ["reason"] = "newStep" });
     }
 
+    /// <summary>
+    /// The step <paramref name="seq"/>, just undone, dropped: neither Undo nor
+    /// Redo offers it (Cancel at Deploy, #1068, ruling 227.2). It names no
+    /// <c>reason</c>: the contract lists none for this, and no reader acts on one.
+    /// </summary>
+    internal void DropTheUndoneStep(long seq)
+    {
+        if (Folded.Steps.TryGetValue(seq, out UndoFoldedStep? step) && step.State == UndoStepState.Undone)
+            Append(new JsonObject { ["seq"] = seq, ["event"] = "dropped" });
+    }
+
     /// <summary>Makes every line written so far durable now (<c>FlushFileBuffers</c>).</summary>
     internal void Sync()
     {

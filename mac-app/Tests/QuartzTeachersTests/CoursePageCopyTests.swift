@@ -1381,7 +1381,7 @@ final class CoursePageCopyTests: XCTestCase {
             sectionNumbers: sections,
             sharedFolderNames: sharedFolders,
             isKeptForReference: false,
-            classFolderNames: ["All Classes"]
+            classFolderNames: ["All Classes"], curriculumConnections: .listed
         )
     }
 

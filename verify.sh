@@ -296,7 +296,7 @@ take_verify_lock
 _ran_by_name_list="/tmp/verify_ran_by_name.list"
 : >"$_ran_by_name_list"
 ran_by_name() { printf '%s\n' "$1" >>"$_ran_by_name_list"; printf '%s' "$1"; }
-tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
+tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_plot_drawing.py test_plots_on_the_site.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
 # A run line that hands python3 a scripts/test_*.py without ran_by_name would
 # be missing from the list, so the discovery would run that file a second
 # time (#1052). Comment, echo, printf, pass and fail lines are left out. The
@@ -644,7 +644,7 @@ else
   cat /tmp/verify_analytics_off_test.log
 fi
 if (cd scripts && replay_or_run python3 "$(ran_by_name test_netlify_badge.py)") >/tmp/verify_netlify_badge_test.log 2>&1; then
-  pass "netlify_badge.py: shared ad-badge suppression module, and the hosts a page's scripts import code from allowed - Mermaid from cdnjs, never a fetch target (#594, scripts/test_netlify_badge.py)"
+  pass "netlify_badge.py: shared ad-badge suppression module, and the hosts a page's scripts import code from allowed - never a fetch target (#594, scripts/test_netlify_badge.py)"
 else
   fail "netlify_badge.py: shared ad-badge suppression module (scripts/test_netlify_badge.py)"
   cat /tmp/verify_netlify_badge_test.log
@@ -793,6 +793,13 @@ else
   cat /tmp/verify_colour_scheme_names_test.log
 fi
 
+if (cd scripts && python3 "$(ran_by_name test_scheme_colours.py)") >/tmp/verify_scheme_colours_test.log 2>&1; then
+  pass "links, folder names, buttons and plots, the current page on its band and a link pointed at, and the small grey words: at least 4.5:1 in every colour scheme, light and dark, and a look that already was is unchanged (scripts/test_scheme_colours.py, #1195)"
+else
+  fail "links, folder names, buttons, plots, the current page, a link pointed at or the small grey words: a colour too faint in a colour scheme, or a look changed that did not need it (scripts/test_scheme_colours.py, #1195)"
+  cat /tmp/verify_scheme_colours_test.log
+fi
+
 if (cd scripts && replay_or_run python3 "$(ran_by_name test_sidebar_page_marker.py)") >/tmp/verify_sidebar_page_marker_test.log 2>&1; then
   pass "the sidebar's page dot: at least 3:1 on the sidebar in every colour scheme, light and dark, and no rule on a link, its hover or the current page (scripts/test_sidebar_page_marker.py, #515)"
 else
@@ -932,6 +939,44 @@ if (cd scripts && python3 "$(ran_by_name test_launcher_tests_keep_their_trail.py
 else
   fail "a test that runs a launcher could write the teacher's real trail (scripts/test_launcher_tests_keep_their_trail.py, #738)"
   cat /tmp/verify_launcher_tests_trail.log
+fi
+
+# A Curriculum connection folded into a box (#1070): the map, the pages taught
+# and the installer read it as they read the section under a heading. Stdlib and
+# python-frontmatter only.
+if (cd scripts && python3 "$(ran_by_name test_folded_curriculum_connection.py)") >/tmp/verify_folded_connection_test.log 2>&1; then
+  pass "curriculum connections: folded into a box they give the same coverage map and the same installed pages as listed in full, over whole example courses (scripts/test_folded_curriculum_connection.py, #1070)"
+else
+  fail "curriculum connections: folded into a box they give the same coverage map and the same installed pages as listed in full, over whole example courses (scripts/test_folded_curriculum_connection.py, #1070)"
+  cat /tmp/verify_folded_connection_test.log
+fi
+
+# A new course's connections start folded into a box, an existing course's stay
+# as they are (#1070, ruling 138): the real wizard, in-process.
+if (cd scripts && python3 "$(ran_by_name test_new_course_connections_folded.py)") >/tmp/verify_new_course_folded_test.log 2>&1; then
+  pass "setup_course.py: a new course's Curriculum connections start folded into a box, one already there stays as it is, and every shipped connection can be turned (scripts/test_new_course_connections_folded.py, #1070)"
+else
+  fail "setup_course.py: a new course's Curriculum connections start folded into a box, one already there stays as it is, and every shipped connection can be turned (scripts/test_new_course_connections_folded.py, #1070)"
+  cat /tmp/verify_new_course_folded_test.log
+fi
+
+# Mermaid served by the site itself (#566): which sites carry the engine, and
+# the mermaid.inline.ts patch that loads it from there. Stdlib only.
+if (cd scripts && python3 "$(ran_by_name test_mermaid_assets.py)") >/tmp/verify_mermaid_assets_test.log 2>&1; then
+  pass "diagrams: Mermaid carried by a site only while a page students can see has a diagram, and loaded from the site instead of cdnjs (scripts/test_mermaid_assets.py, #566)"
+else
+  fail "diagrams: Mermaid carried by a site only while a page students can see has a diagram, and loaded from the site instead of cdnjs (scripts/test_mermaid_assets.py, #566)"
+  cat /tmp/verify_mermaid_assets_test.log
+fi
+
+# The engine that draws statistical plots (#1093): Vega and Vega-Lite pinned the
+# same in both recipes, a changed byte refused, nothing outside read. The real
+# two files run inside the image, in section 4. Stdlib only.
+if (cd scripts && python3 "$(ran_by_name test_plot_engine.py)") >/tmp/verify_plot_engine_test.log 2>&1; then
+  pass "statistical plots: Vega and Vega-Lite pinned the same for both platforms, a file that is not the pinned one refused, nothing outside the plot read (scripts/test_plot_engine.py, #1093)"
+else
+  fail "statistical plots: Vega and Vega-Lite pinned the same for both platforms, a file that is not the pinned one refused, nothing outside the plot read (scripts/test_plot_engine.py, #1093)"
+  cat /tmp/verify_plot_engine_test.log
 fi
 
 # KaTeX served by the site itself (#494): the copy from Quartz's own package
@@ -2562,6 +2607,7 @@ check_baked scripts/custom_domains.py     /opt/scripts/custom_domains.py
 # stands for the directory — the Dockerfile copies it wholesale.
 check_baked contracts/class-planning.json /opt/contracts/class-planning.json
 check_baked scripts/page_visibility.py    /opt/scripts/page_visibility.py
+check_baked scripts/pages_as_they_came.py /opt/scripts/pages_as_they_came.py
 check_baked scripts/markdown_code.py      /opt/scripts/markdown_code.py
 check_baked scripts/how_i_teach.py        /opt/scripts/how_i_teach.py
 check_baked scripts/setup_course.py       /opt/scripts/setup_course.py
@@ -2585,10 +2631,19 @@ check_baked support/favicon/icon.png      /opt/support/favicon/icon.png
 # the guidance the app writes into each working folder.
 check_baked scripts/page_features.py      /opt/scripts/page_features.py
 check_baked scripts/print_settings.py     /opt/scripts/print_settings.py
+check_baked scripts/scheme_colours.py     /opt/scripts/scheme_colours.py
 # Diagrams and graphs (#485 E1): the build's pass, and (in the loop) the
 # helper, its lockfile and the site's transformer, script and styles.
 check_baked scripts/figures.py            /opt/scripts/figures.py
 check_baked scripts/geogebra.py           /opt/scripts/geogebra.py
+# Statistical plots (#1093): the reader of a block, and the arithmetic.
+check_baked scripts/plots.py              /opt/scripts/plots.py
+# And what describes each picture to the engine.
+check_baked scripts/plot_drawing.py       /opt/scripts/plot_drawing.py
+# And the pass over the pages.
+check_baked scripts/plot_pages.py         /opt/scripts/plot_pages.py
+# And what is said of a plot.
+check_baked scripts/plot_words.py         /opt/scripts/plot_words.py
 # PhET simulations (#674): the pass, and the folder every download is kept in.
 check_baked scripts/phet.py               /opt/scripts/phet.py
 check_baked scripts/kept_downloads.py     /opt/scripts/kept_downloads.py
@@ -2641,36 +2696,75 @@ if [[ -z "$LM_PROBLEMS" ]]; then
 else
   fail "The image's Latin Modern faces do not match contracts/toolchain.json: $LM_PROBLEMS"
 fi
-# The two figure engines (#485 E1), by the hashes their pins carry:
-# function-plot's file, node-tikzjax's version, and its TeX engine's three
+# The figure engines (#485 E1) and Mermaid (#566), by the hashes their pins
+# carry: function-plot's and Mermaid's files, node-tikzjax's version, and its TeX engine's three
 # files - the ones that are byte-identical to the Obsidian plugin's.
 FIGURE_ENGINE_PROBLEMS="$(python3 - "$DEV_TEST_IMAGE" <<'FEPY'
 import json, subprocess, sys
 pins = {p["pin"]: p for p in json.load(open("contracts/toolchain.json"))["pins"]}
-plot, tikz = pins["functionPlot"], pins["nodeTikzjax"]
+plot, tikz, mermaid = pins["functionPlot"], pins["nodeTikzjax"], pins["mermaid"]
 files = sorted(tikz["files"])
 script = ("sha256sum /opt/vendor/function-plot/function-plot.js && ls /opt/vendor/function-plot/LICENSE"
+          " && sha256sum /opt/vendor/mermaid/mermaid.min.js && ls /opt/vendor/mermaid/LICENSE"
           " && cd /opt/vendor/tikz-engine/node_modules/node-tikzjax && sha256sum " + " ".join(files)
           + " && node -p 'require(\"./package.json\").version' && ls css/bakoma/LICENCE")
 out = subprocess.run(["docker", "run", "--rm", sys.argv[1], "sh", "-c", script], capture_output=True, text=True).stdout
 problems = []
 if plot["fileSha256"] + "  /opt/vendor/function-plot/function-plot.js" not in out:
     problems.append("function-plot.js does not match its pin")
+if mermaid["fileSha256"] + "  /opt/vendor/mermaid/mermaid.min.js" not in out:
+    problems.append("mermaid.min.js does not match its pin")
 for name in files:
     if tikz["files"][name] + "  " + name not in out:
         problems.append(f"node-tikzjax's {name} does not match its pin")
 if "\n" + tikz["value"] + "\n" not in "\n" + out:
     problems.append(f"node-tikzjax is not {tikz['value']}")
-for licence in ("LICENSE", "css/bakoma/LICENCE"):
+for licence in ("/opt/vendor/function-plot/LICENSE", "/opt/vendor/mermaid/LICENSE", "css/bakoma/LICENCE"):
     if licence not in out:
         problems.append(f"{licence} is missing")
 print("; ".join(problems))
 FEPY
 )"
 if [[ -z "$FIGURE_ENGINE_PROBLEMS" ]]; then
-  pass "The image carries function-plot and node-tikzjax at /opt/vendor, matching their pins, with their licences (#485)"
+  pass "The image carries function-plot, node-tikzjax and Mermaid at /opt/vendor, matching their pins, with their licences (#485, #566)"
 else
   fail "The image's figure engines do not match contracts/toolchain.json: $FIGURE_ENGINE_PROBLEMS"
+fi
+# The engine that draws statistical plots (#1093), run as a build runs it: the
+# image's own Node, no network at all, the two files checked against their pins
+# as they load, one small fixed plot turned into SVG. And both licences, with the notices
+# of the code inside the two files.
+PLOT_ENGINE_SAID="$(docker run --rm --network none "$DEV_TEST_IMAGE" \
+  node /opt/support/figures/plot-engine-smoke.mjs --engine /opt/vendor/vega --toolchain /opt/contracts/toolchain.json 2>&1)" || true
+PLOT_ENGINE_LICENCES="$(docker run --rm "$DEV_TEST_IMAGE" sh -c 'grep -l "Interactive Data Lab" /opt/vendor/vega/LICENSE-vega /opt/vendor/vega/LICENSE-vega-lite; cmp -s /opt/vendor/vega/NOTICES-vega.txt /opt/support/figures/NOTICES-vega.txt && echo notices' 2>/dev/null | wc -l | tr -d ' ')"
+if [[ "$PLOT_ENGINE_SAID" == "OK: "* && "$PLOT_ENGINE_LICENCES" == "3" ]]; then
+  pass "The image carries Vega and Vega-Lite at /opt/vendor/vega, the pinned bytes, with their licences, and draws a plot with no network (#1093)"
+else
+  fail "The image's plot engine did not draw, or a licence or the notices are missing ($PLOT_ENGINE_LICENCES of 3) (#1093): $PLOT_ENGINE_SAID"
+fi
+# Every kind of plot, drawn as a build draws it, in the image's own Node with no
+# network, and its numbers read back out of the SVG. A skip here is a failure.
+if docker run --rm --network none -e PLANTOIR_PLOT_ENGINE_REQUIRED=1 \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_plot_drawing.py" /opt/scripts/test_plot_drawing.py),readonly" \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/testdata/plot-drawing" /opt/scripts/testdata/plot-drawing),readonly" \
+  "$DEV_TEST_IMAGE" python3 -B "/opt/scripts/$(ran_by_name test_plot_drawing.py)" >/tmp/verify_plot_drawing_image.log 2>&1; then
+  pass "statistical plots drawn in the image with no network: every bar, box, point and leaf is the number worked out, the same bytes each time, hostile words drawn as words (scripts/test_plot_drawing.py, #1093)"
+else
+  fail "statistical plots drawn in the image with no network (scripts/test_plot_drawing.py, #1093)"
+  cat /tmp/verify_plot_drawing_image.log
+fi
+# And in a course page: a course built with no network, its pages read back. This
+# is where the test truly runs: on a Mac with no Quartz of its own it is skipped,
+# and in the image, which has one, a missing Quartz is a failure.
+# test_raw_html_pages.py is there for what it knows of the toolchain.
+if docker run --rm --network none \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_plots_on_the_site.py" /opt/scripts/test_plots_on_the_site.py),readonly" \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_raw_html_pages.py" /opt/scripts/test_raw_html_pages.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 -B "/opt/scripts/$(ran_by_name test_plots_on_the_site.py)" >/tmp/verify_plots_on_the_site.log 2>&1; then
+  pass "statistical plots in a built page: the drawing and what a screen reader is told of it, the closed Data line and its table, one sentence alone in place of a block that cannot be drawn with nothing typed in it anywhere on the site and the build finished, no script and no outside address, dark and paper (scripts/test_plots_on_the_site.py in the image, #1093)"
+else
+  fail "statistical plots in a built page (scripts/test_plots_on_the_site.py in the image, #1093)"
+  cat /tmp/verify_plots_on_the_site.log
 fi
 # Runnable code's engine (#455) and the site's own KaTeX (#494), by their
 # pins: exactly the five Pyodide files, each matching, with the README that
@@ -3034,8 +3128,9 @@ fi
 # npmAudit: a high or critical advisory that is not accepted for its tree, or
 # that is accepted at a lower severity than it has now, FAILS. quartz and
 # tikz-engine have lockfiles; wrangler is a global install with none, so one is
-# built next to a copy of the installed tree (no network needed); pagedjs and
-# function-plot are prebuilt files, so a lockfile is built from their pins.
+# built next to a copy of the installed tree (no network needed); pagedjs,
+# function-plot, mermaid, vega and vega-lite are prebuilt files, so a lockfile is
+# built from their pins.
 # Only npm's STDOUT is read - offline npm prints its JSON there, an `npm error`
 # line on stderr, and exits 1 either way. The registry not answering is a SKIP
 # that says no tree counts as audited until every tree can be, never a pass; output that is not JSON, or a
@@ -3074,9 +3169,19 @@ if synthesise /tmp/a/p pagedjs "$2"; then (cd /tmp/a/p && audit_here); else step
 echo "=====TREE function-plot"
 mkdir -p /tmp/a/f
 if synthesise /tmp/a/f function-plot "$3"; then (cd /tmp/a/f && audit_here); else step_failed /tmp/a/f; fi
+echo "=====TREE mermaid"
+mkdir -p /tmp/a/m
+if synthesise /tmp/a/m mermaid "$4"; then (cd /tmp/a/m && audit_here); else step_failed /tmp/a/m; fi
+echo "=====TREE vega"
+mkdir -p /tmp/a/v
+if synthesise /tmp/a/v vega "$5"; then (cd /tmp/a/v && audit_here); else step_failed /tmp/a/v; fi
+echo "=====TREE vega-lite"
+mkdir -p /tmp/a/vl
+if synthesise /tmp/a/vl vega-lite "$6"; then (cd /tmp/a/vl && audit_here); else step_failed /tmp/a/vl; fi
 """
 run = subprocess.run(["docker", "run", "--rm", sys.argv[1], "sh", "-c", inside, "sh",
-                      pins["wrangler"]["value"], pins["pagedjs"]["value"], pins["functionPlot"]["value"]],
+                      pins["wrangler"]["value"], pins["pagedjs"]["value"], pins["functionPlot"]["value"],
+                      pins["mermaid"]["value"], pins["vega"]["value"], pins["vegaLite"]["value"]],
                      capture_output=True, text=True)
 out = Path("/tmp/verify_npm_audit")
 shutil.rmtree(out, ignore_errors=True)
@@ -3349,9 +3454,14 @@ restore_hit_fixture() {
   fi
   rm -f "$HIT_COURSE/Printable Fixture.md" "$HIT_COURSE/Printable Not Opted.md" \
         "$HIT_COURSE/Printable PDF Fixture.md" "$HIT_COURSE/Printable Bad PDF.md" \
-        "$HIT_COURSE/Printable Too Tall.md" \
+        "$HIT_COURSE/Printable Too Tall.md" "$HIT_COURSE/Printable Folded.md" \
+        "$HIT_COURSE/Printable Listed.md" \
         "$HIT_COURSE/Figures Fixture.md" "$HIT_COURSE/Figures Hidden.md" \
         "$HIT_COURSE/Figures Math Heading.md" "$HIT_COURSE/Figures Exports Heading.md" \
+        "$HIT_COURSE/Plots Fixture.md" "$HIT_COURSE/Plots Hidden.md" "$HIT_COURSE/Printable Plot.md" \
+        "$HIT_COURSE/Printable Open Plot.md" "$HIT_COURSE/Plain Open Plot.md" \
+        "$HIT_COURSE/Printable Diagram.md" "$HIT_COURSE/Printable Graph.md" \
+        "$HIT_COURSE/Printable Sketch.md" "$HIT_COURSE/Printable Sketch No Picture.md" \
         "$HIT_COURSE/Investigations/GeoGebra Fixture.md" "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
         "$HIT_COURSE/Investigations/GeoGebra Missing.md" "$HIT_COURSE/Investigations/GeoGebra Hidden.md" \
         "$HIT_COURSE/Discussions/GeoGebra Second.md" "$HIT_COURSE/Discussions/GeoGebra Same Fence.md" \
@@ -3404,7 +3514,13 @@ restore_hit_fixture() {
 # leaves no python3 -m http.server behind. The pid is cleared once it has been
 # ended, so the trap never signals a number another process may have taken.
 PRINT_SERVER_PID=""
+# The same, for the copy of the site with a broken Printable Listed (#1070).
+LISTED_SERVER_PID=""
 end_print_server() {
+  if [[ -n "$LISTED_SERVER_PID" ]]; then
+    kill "$LISTED_SERVER_PID" 2>/dev/null || true
+    LISTED_SERVER_PID=""
+  fi
   if [[ -n "$PRINT_SERVER_PID" ]]; then
     kill "$PRINT_SERVER_PID" 2>/dev/null || true
     PRINT_SERVER_PID=""
@@ -3548,6 +3664,16 @@ y = x^2
 \foreach \y in {1,...,23} \draw (0,\y) -- (1,\y) node[right]{\y};
 \end{tikzpicture}
 \end{document}
+```
+
+```plot
+type: histogram
+title: plantoir-plot-title
+xLabel: plantoir-plot-foot
+yLabel: Students
+interval: 10
+---
+12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
 ```
 
 After the drawn figures (plantoir-after-figures).
@@ -3847,6 +3973,58 @@ Last on the page, as the templates put it (plantoir-curriculum-sentinel-7f3a).
 
 [^1]: Multiply each term (plantoir-footnote-sentinel-7f3a).
 PRINTFIXTURE
+# #1070: a worksheet whose ONLY Curriculum connection is folded into a box, so
+# nothing but the box itself can take it off paper.
+cat > "$HIT_COURSE/Printable Folded.md" <<'FOLDEDFIXTURE'
+---
+title: Printable Folded
+printable: true
+---
+## Question 1
+
+Before the box (plantoir-before-box).
+
+%%curriculum-start%%
+> [!INFO]- Curriculum connection
+>
+> ![[B1.3]]
+>
+> Folded into a box (plantoir-curriculum-sentinel-7f3a).
+%%curriculum-end%%
+
+After the box, with no heading between (plantoir-after-box).
+FOLDEDFIXTURE
+# #1070, ruling 234.3: connections listed in full, each ended by the mark
+# Plantoir writes, with the teacher's own words after it: a sentence and a
+# smaller heading after the first, a list straight under the second. The
+# expectation stands straight above the mark, as listing in full writes it.
+cat > "$HIT_COURSE/Printable Listed.md" <<'LISTEDFIXTURE'
+---
+title: Printable Listed
+printable: true
+---
+## Question 1
+
+Before the connections (plantoir-listed-before).
+
+## Curriculum connection
+
+![[B1.3]]
+%%curriculum-end%%
+
+Bring a sample of tap water from home on Friday (plantoir-listed-sentence).
+
+### Where this leads
+
+We come back to this on the trip to the creek in May (plantoir-listed-smaller-heading).
+
+## Curriculum connections
+
+![[B1.2]]
+%%curriculum-end%%
+- Goggles (plantoir-listed-goggles)
+- A sample of tap water (plantoir-listed-tap-water)
+LISTEDFIXTURE
 sed -e '/^printable: true$/d' -e 's/^title: Printable Fixture$/title: Printable Not Opted/' \
     -e 's/plantoir-print-sentinel-7f3a/plantoir-notopted-sentinel-7f3a/' \
     "$HIT_COURSE/Printable Fixture.md" > "$HIT_COURSE/Printable Not Opted.md"
@@ -3858,6 +4036,9 @@ sed -e '/^printable: true$/d' -e 's/^title: Printable Fixture$/title: Printable 
   printf -- '---\ntitle: Plain Long Page\n---\n'
   for number in $(seq 0 39); do
     para="$(printf 'plantoir-plain-para-%02d' "$number")"
+    # One plot, for the paper check (#1093): its title and the label at its foot
+    # are the two words print_plain_page.mjs looks for.
+    (( number == 5 )) && printf '\n```plot\ntype: histogram\ntitle: plantoir-plot-title\nxLabel: plantoir-plot-foot\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\n```\n'
     (( number % 10 == 0 )) && printf '\n## Part %d\n' $(( number / 10 + 1 ))
     if (( number % 10 == 8 )); then
       printf '\n- %s a list item about the slope of a line\n' "$para"
@@ -4328,6 +4509,69 @@ printf -- '---\ntitle: Figures Math Heading\n---\nA graph under a heading named 
   > "$HIT_COURSE/Figures Math Heading.md"
 printf -- '---\ntitle: Figures Exports Heading\n---\nA graph under a heading named Exports (plantoir-figures-exports-7f3a).\n\n# Exports\n\n```functionplot\ny = x^3 - 2x\n```\n' \
   > "$HIT_COURSE/Figures Exports Heading.md"
+
+# ---- #1093: statistical plots, planted for the same build ----
+# The rendered check's own page of plots: every kind, with the six looks a
+# group's bars have and names too long to stand level, in the order browser-checks/lib/plots_on_the_page.mjs expects
+# them, then a block with a mistake in it, in whose place students see one
+# sentence. And a plot on a page students cannot see. The plots that are to be
+# printed stand in the Printable Fixture and in the Plain Long Page above, and
+# below. Removed by restore_hit_fixture.
+sed 's/^title: Plots$/title: Plots Fixture/' "browser-checks/fixtures/rendered/Plots.md" > "$HIT_COURSE/Plots Fixture.md"
+# The handout's own: a printable page that opens with a plot, which print_handout.mjs
+# moves down to the end of a sheet.
+{
+  printf -- '---\ntitle: Printable Plot\nprintable: true\n---\n```plot\ntype: histogram\ntitle: plantoir-plot-title\nxLabel: plantoir-plot-foot\nyLabel: Students\ninterval: 10\n---\n12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52\n```\n'
+  for number in $(seq 1 60); do
+    printf '\nLine %s after the plot.\n' "$number"
+  done
+} > "$HIT_COURSE/Printable Plot.md"
+# And a plot of 60 points, printed with its Data line OPEN, 61 rows and longer
+# than a sheet: in a handout, and by ⌘P on a page that is not printable. Its
+# numbers end as no number on an axis does. The answer is there so that the page
+# can be printed with its answers too.
+{
+  printf -- '---\ntitle: Printable Open Plot\nprintable: true\n---\n```plot\ntype: scatter\ntitle: plantoir-plot-title\nxLabel: plantoir-plot-foot\nyLabel: Mark\n---\n'
+  for number in $(seq 1 60); do
+    printf '%s.37, %s.53\n' "$number" $(( 40 + (number * 7) % 50 ))
+  done
+  printf '```\n\nAfter the plot of 60 points (plantoir-after-open-plot).\n\n> [!answer]-\n> No pattern.\n'
+} > "$HIT_COURSE/Printable Open Plot.md"
+sed -e '/^printable: true$/d' -e 's/^title: Printable Open Plot$/title: Plain Open Plot/' \
+    "$HIT_COURSE/Printable Open Plot.md" > "$HIT_COURSE/Plain Open Plot.md"
+# A page for each other figure, which opens with it, for the same check (#1196).
+# The sketch made of commands has no picture, so on paper its description prints.
+printable_figure_page() {
+  printf -- '---\ntitle: %s\nprintable: true\n---\n%s\n' "$1" "$2"
+  for number in $(seq 1 60); do
+    printf '\nLine %s after the figure.\n' "$number"
+  done
+}
+printable_figure_page "Printable Diagram" '```tikz
+% alt: A right triangle with legs 3 and 4
+\begin{document}
+\begin{tikzpicture}
+\draw[thick] (0,0) -- (4,0) node[midway, below]{$4$} -- (4,3) node[midway, right]{$3$} -- cycle;
+\end{tikzpicture}
+\end{document}
+```' > "$HIT_COURSE/Printable Diagram.md"
+printable_figure_page "Printable Graph" '```functionplot
+---
+bounds: [-4, 4, -2, 8]
+alt: The parabola y = x^2
+---
+y = x^2
+```' > "$HIT_COURSE/Printable Graph.md"
+printable_figure_page "Printable Sketch" '```geogebra
+file: Investigations/GeoGebra Fixture Lines.ggb
+alt: Two points and the segment between them.
+```' > "$HIT_COURSE/Printable Sketch.md"
+printable_figure_page "Printable Sketch No Picture" '```geogebra
+alt: A parabola that opens upward.
+f(x) = x^2
+```' > "$HIT_COURSE/Printable Sketch No Picture.md"
+printf -- '---\ntitle: Plots Hidden\npublish: false\n---\nA hidden plot (plantoir-plots-hidden-7f3a).\n\n```plot\ntype: dotplot\ntitle: plantoir-plots-hidden-7f3a\n---\n1, 2, 2, 3\n```\n' \
+  > "$HIT_COURSE/Plots Hidden.md"
 
 # ---- #455: runnable code, planted for the same build ----
 # Runner Fixture: one fence per contracts/shared-rules.json ->
@@ -5252,7 +5496,20 @@ for needle in ('class="plantoir-print-button"', 'data-mode="questionsOnly"', 'da
 # mark of its own (print_handout.mjs below checks the printing itself).
 if worksheet and ('id="curriculum-connection"' not in worksheet or "plantoir-curriculum-sentinel-7f3a" not in worksheet):
     problems.append("the worksheet's Curriculum connection is not on the page on screen (#498)")
-if "data-plantoir-curriculum" in worksheet:
+in_a_box = page("Printable-Folded.html")
+if not re.search(r'class="callout info is-collapsible is-collapsed".*?<p>Curriculum connection ?</p>.*?data-url="B1.3".*?plantoir-curriculum-sentinel-7f3a.*?</blockquote>.*?plantoir-after-box',
+                 in_a_box, re.S):
+    problems.append("a Curriculum connection folded into a box is not on the page as a folded box holding its expectation (#1070)")
+# Ruling 234.3: the end of each connection reaches the page, straight after the
+# expectation above it and before the teacher's own words.
+listed = page("Printable-Listed.html")
+end_of_one = r'data-url="{}"(?:(?!data-plantoir-curriculum-end|{}).)*<div data-plantoir-curriculum-end[^>]*></div>(?:(?!data-plantoir-curriculum-end).)*?{}'
+for expectation, words in (("B1.3", "plantoir-listed-sentence"), ("B1.2", "plantoir-listed-goggles")):
+    if not re.search(end_of_one.format(re.escape(expectation), words, words), listed, re.S):
+        problems.append(f"the end of the Curriculum connection showing {expectation} is not on the printable page between it and the teacher's words (#1070)")
+# The end mark (data-plantoir-curriculum-end, #1070) is the build's own; the
+# mark on the connection itself is the print code's.
+if re.search(r"data-plantoir-curriculum(?!-end\b)", worksheet):
     problems.append("the build marked the Curriculum connection itself; the page's print code does that, on printable pages only (#498)")
 
 plain = page("Printable-Not-Opted.html")
@@ -5391,6 +5648,69 @@ then
   pass "diagrams and graphs: every fence drawn as an SVG in the page or reported by page and line, the faces and function-plot carried by the site itself, descriptions free of lettering, a hidden graph nowhere (#485)"
 else
   fail "diagrams and graphs: one of the checks above failed (#485)"
+fi
+
+# ---- 6i-p. Statistical plots (#1093), as the build left them ----
+# The planted Plots Fixture: a drawing for every plot block but the one with a
+# mistake; a closed Data line for each that has data; in place of the mistake the
+# contract's sentence alone, nothing typed in it in any file of the site, and the
+# build naming it with its line; the hidden page's plot nowhere; and the engine
+# that drew them, 786,203 bytes that no student needs, in no file of the site.
+if python3 - "$SITE_PUBLIC" /tmp/verify_main_build.log "$HIT_COURSE/Plots Fixture.md" contracts/toolchain.json contracts/shared-rules.json <<'PLOTPY'
+import hashlib, html, json, re, sys
+from pathlib import Path
+public, log, planted = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+pins = {pin["pin"]: pin for pin in json.load(open(sys.argv[4], encoding="utf-8"))["pins"]}
+problems = []
+page_path = public / "Plots-Fixture.html"
+page = page_path.read_text(encoding="utf-8") if page_path.is_file() else ""
+if not page:
+    problems.append("Plots-Fixture.html was not built")
+typed = planted.read_text(encoding="utf-8").split("\n")
+blocks = typed.count("```plot")
+kinds = {line.split(": ")[1] for line in typed if line.startswith("type: ")}
+rules = json.load(open(sys.argv[5], encoding="utf-8"))["plotFences"]
+missing = {kind["type"] for kind in rules["kinds"]} - kinds
+if missing:
+    problems.append(f"the fixture has no plot of these kinds: {sorted(missing)}")
+drawn = re.findall(r'<figure class="pl-figure pl-statplot"[^>]*>\s*<svg[^>]*viewBox="', page)
+if len(drawn) != blocks - 1:
+    problems.append(f"{len(drawn)} plots drawn on the page, not {blocks - 1}")
+# A normal curve is the one kind with no data.
+with_data = blocks - 1 - typed.count("type: normal")
+closed = page.count('<details class="pl-statplot-data">')
+if closed != with_data:
+    problems.append(f"{closed} closed Data lines on the page, not {with_data}")
+instead = [html.unescape(inside) for inside in re.findall(r'<figure class="pl-figure pl-statplot pl-figure-failed"[^>]*>(.*?)</figure>', page, re.S)]
+if instead != [f'<p class="pl-figure-message">{rules["errors"]["whatStudentsSee"]["words"]}</p>']:
+    problems.append(f"in place of the block with a mistake stands {instead}, not the contract's sentence alone")
+wrong = "12, plantoirfifteen, 17"
+never = ["plantoirfifteen", "plantoir-mistake-title", "plantoir-plots-hidden-7f3a"]
+line = typed.index(wrong) + 1
+said = log.read_text(encoding="utf-8", errors="ignore") if log.is_file() else ""
+if f"plantoir: error: Plots Fixture.md: plot block {blocks}, line {line}:" not in said:
+    problems.append(f"no plantoir: error line names Plots Fixture.md, plot block {blocks}, line {line}")
+engines = {pins["vega"]["fileSha256"], pins["vegaLite"]["fileSha256"]}
+for path in public.rglob("*"):
+    if not path.is_file():
+        continue
+    if path.name.lower().startswith("vega") or hashlib.sha256(path.read_bytes()).hexdigest() in engines:
+        problems.append(f"the site carries the plot engine: {path.relative_to(public)}")
+    if path.suffix in (".html", ".json", ".xml", ".js"):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for word in never:
+            if word in text:
+                problems.append(f"{word}, which is in the block with a mistake or on the hidden page, reached the site: {path.relative_to(public)}")
+if (public / "Plots-Hidden.html").exists():
+    problems.append("the hidden page with a plot reached the site")
+for problem in problems:
+    print("   " + problem)
+sys.exit(1 if problems else 0)
+PLOTPY
+then
+  pass "statistical plots: every kind drawn in the page, with a closed Data line under each that has data, a block with a mistake replaced by one sentence, nothing typed in it on the site, and named with its line, a hidden page's plot nowhere, and no file of the plot engine on the site (#1093)"
+else
+  fail "statistical plots: one of the checks above failed (#1093)"
 fi
 
 # ---- 6i-g. GeoGebra sketches (#578), as the build left them ----
@@ -5609,6 +5929,28 @@ for name, digest in pins["katex"]["files"].items():
     local = katex / name.replace("dist/", "", 1)
     if not local.is_file() or hashlib.sha256(local.read_bytes()).hexdigest() != digest:
         problems.append(f"static/katex/{name.replace('dist/', '', 1)} does not match the pin's {name}")
+# Mermaid (#566): the pinned file and its licence, because the site has pages
+# with a diagram, and nothing on any page names cdnjs, its preconnect included.
+# One text is passed over, in GeoGebra's own engine only: the script line of the
+# page it writes when a 3D view is exported, which is no address of the site's.
+geogebra_export = "a.g+=\"<script src='https://cdnjs.cloudflare.com/ajax/libs/three.js/92/three.min.js'><\\/script>\\n\""
+drawn = [path for path in public.rglob("*.html") if re.search(r'<code class="mermaid"', path.read_text(encoding="utf-8", errors="ignore"))]
+mermaid = public / "static" / "mermaid"
+mfiles = sorted(path.name for path in mermaid.iterdir()) if mermaid.is_dir() else []
+if not drawn:
+    problems.append("no page of the site has a Mermaid diagram, so its engine was not checked")
+if mfiles != ["LICENSE", "mermaid.min.js"]:
+    problems.append(f"static/mermaid holds {mfiles}, with {len(drawn)} page(s) holding a diagram")
+elif hashlib.sha256((mermaid / "mermaid.min.js").read_bytes()).hexdigest() != pins["mermaid"]["fileSha256"]:
+    problems.append("static/mermaid/mermaid.min.js does not match its pin")
+for path in sorted(public.rglob("*")):
+    if path.suffix not in (".html", ".js", ".mjs", ".css") or not path.is_file():
+        continue
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    if public / "static" / "geogebra" in path.parents:
+        text = text.replace(geogebra_export, "", 1)
+    if "cdnjs.cloudflare.com" in text:
+        problems.append(f"{path.relative_to(public)} names cdnjs.cloudflare.com")
 for name, depth in (("Help-Sessions.html", 0), ("Discussions/Runner-Printable.html", 1)):
     head = page(name)
     links = re.findall(r'<link rel="stylesheet" href="([^"]*katex\.min\.css)"', head)
@@ -5622,9 +5964,9 @@ for problem in problems:
 sys.exit(1 if problems else 0)
 RUNNERPY
 then
-  pass "runnable code: every block the contract says runs (Python and Swift) is wrapped with its id, flags and the teacher's code, the nested shape stays plain, a page that does not opt in is untouched, the hidden page counts for nothing, the site carries the pinned Python with its worker and its script carries every word; maths styled from the site's own KaTeX, and nothing on the site names a CDN but the one string the worker pins out (#455, #494)"
+  pass "runnable code: every block the contract says runs (Python and Swift) is wrapped with its id, flags and the teacher's code, the nested shape stays plain, a page that does not opt in is untouched, the hidden page counts for nothing, the site carries the pinned Python with its worker and its script carries every word; maths styled from the site's own KaTeX, diagrams drawn by the site's own Mermaid, and nothing on the site names a CDN but the one string the worker pins out and the page GeoGebra's engine writes for a 3D export (#455, #494, #566)"
 else
-  fail "runnable code or the site's own KaTeX: one of the checks above failed (#455, #494)"
+  fail "runnable code, the site's own KaTeX or its own Mermaid: one of the checks above failed (#455, #494, #566)"
 fi
 
 # ---- 6j, continued: runnable Swift (#493), as the build left it ----
@@ -6733,6 +7075,18 @@ if command -v node >/dev/null 2>&1; then
 else
   skip "a browser check ended from outside ends what it started and nothing else: no node on this Mac (browser-checks/lib/test_own_processes.mjs, #906)"
 fi
+# And a check whose browser dies, or never starts, must FAIL by its exit code,
+# which is all this run reads (#1093).
+if node -e 'process.exit(typeof WebSocket === "function" ? 0 : 1)' >/dev/null 2>&1; then
+  if run_check node browser-checks/lib/test_verdict.mjs >/tmp/verify_verdict.log 2>&1; then
+    pass "a browser check whose browser is missing, dies, answers nobody or hangs says FAIL and exits 1 (#1093, browser-checks/lib/test_verdict.mjs)"
+  else
+    fail "a browser check can exit as if it had passed when its browser is no use to it (#1093, browser-checks/lib/test_verdict.mjs)"
+    cat /tmp/verify_verdict.log
+  fi
+else
+  skip "a browser check whose browser dies exits 1: no Node 22 on this Mac (browser-checks/lib/test_verdict.mjs, #1093)"
+fi
 if [[ -z "$PRINT_CHROME" ]]; then
   for candidate in "$HOME"/Library/Caches/Plantoir-dev/browsers/chrome/*/chrome-mac-*/"Google Chrome for Testing.app"/Contents/MacOS/"Google Chrome for Testing"; do
     [[ -x "$candidate" ]] && PRINT_CHROME="$candidate"
@@ -6747,16 +7101,54 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   PRINT_SERVER_PID=$!
   if run_check node browser-checks/print_handout.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Printable-Fixture.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Not-Opted.html" \
-       "http://127.0.0.1:$PRINT_PORT/Printable-Too-Tall.html" >/tmp/verify_print_handout.log 2>&1; then
-    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
+       "http://127.0.0.1:$PRINT_PORT/Printable-Too-Tall.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Plot.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Open-Plot.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Listed.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Diagram.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Graph.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Sketch.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Sketch-No-Picture.html" >/tmp/verify_print_handout.log 2>&1; then
+    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print, nor one listed in full, while the words, the smaller heading and the list after its end mark print (#1070); a statistical plot its picture alone, whole on one sheet, its Data line of 60 points open or closed (#1093); a diagram, a graph and a sketch printed whole wherever the end of a sheet falls, and a caption that prints still measured (#1196); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
   else
-    fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499)"
+    fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499, #1196)"
     cat /tmp/verify_print_handout.log
+  fi
+  # #1070, ruling 234.3: that check proven to SEE. A copy of the site whose
+  # Printable Listed is broken one way at a time must fail for its own reason.
+  LISTED_SITE="$(mktemp -d /tmp/plantoir-verify-listed.XXXXXX)"
+  cp -Rc "$SITE_PUBLIC/." "$LISTED_SITE/" 2>/dev/null || cp -R "$SITE_PUBLIC/." "$LISTED_SITE/"
+  LISTED_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+  ( cd "$LISTED_SITE" && exec python3 -m http.server "$LISTED_PORT" --bind 127.0.0.1 ) >/dev/null 2>&1 &
+  LISTED_SERVER_PID=$!
+  LISTED_SEEN=0
+  LISTED_READ=0
+  while IFS=$'\t' read -r LISTED_FAULT LISTED_REASON; do
+    LISTED_READ=$((LISTED_READ + 1))
+    if ! python3 browser-checks/lib/spoil_listed_connection.py apply "$SITE_PUBLIC/Printable-Listed.html" "$LISTED_SITE" "$LISTED_FAULT"; then
+      fail "the listed Curriculum connection's fault '$LISTED_FAULT' found nothing to break (browser-checks/lib/spoil_listed_connection.py, #1070)"
+    elif run_check node browser-checks/print_handout.mjs --only-listed "$PRINT_CHROME" "http://127.0.0.1:$LISTED_PORT/Printable-Listed.html" </dev/null >/tmp/verify_listed_fault.log 2>&1; then
+      fail "the print check passed a listed Curriculum connection broken by '$LISTED_FAULT', so it cannot see that fault (browser-checks/print_handout.mjs, #1070)"
+    elif grep -q "$LISTED_REASON" /tmp/verify_listed_fault.log; then
+      LISTED_SEEN=$((LISTED_SEEN + 1))
+    else
+      fail "the print check failed the listed Curriculum connection's fault '$LISTED_FAULT' for another reason (browser-checks/print_handout.mjs, #1070): $(head -c 300 /tmp/verify_listed_fault.log)"
+    fi
+  done < <(python3 browser-checks/lib/spoil_listed_connection.py list)
+  kill "$LISTED_SERVER_PID" 2>/dev/null || true
+  wait "$LISTED_SERVER_PID" 2>/dev/null || true
+  LISTED_SERVER_PID=""
+  rm -rf "$LISTED_SITE"
+  if [[ "$LISTED_SEEN" -eq 4 ]]; then
+    pass "the print check sees each of 4 faults of a listed Curriculum connection for its own reason: either end mark gone, the connection printed, the handout refused (browser-checks/print_handout.mjs --only-listed, #1070)"
+  elif [[ "$LISTED_READ" -ne 4 ]]; then
+    fail "the listed Curriculum connection's faults were not all tried: $LISTED_READ of 4 were listed (browser-checks/lib/spoil_listed_connection.py, #1070)"
   fi
   # #501: ⌘P on a long page that is NOT printable, read back by its ink.
   if run_check node browser-checks/print_plain_page.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Plain-Long-Page.html" \
-       >/tmp/verify_print_plain_page.log 2>&1; then
-    pass "⌘P on a page that is not printable: a 40-paragraph page loaded in a laptop-sized window, printed on portrait and landscape letter paper - no sidebar's words on paper, every paragraph whole in the text, ink under every paragraph's first word, nothing past the paper's edge (#501, browser-checks/print_plain_page.mjs)"
+       "http://127.0.0.1:$PRINT_PORT/Plain-Open-Plot.html" >/tmp/verify_print_plain_page.log 2>&1; then
+    pass "⌘P on a page that is not printable: a 40-paragraph page loaded in a laptop-sized window, printed on portrait and landscape letter paper - no sidebar's words on paper, every paragraph whole in the text, ink under every paragraph's first word, nothing past the paper's edge, a statistical plot its picture alone, whole and black on white, its Data line of 60 points open or closed (#501, #1093, browser-checks/print_plain_page.mjs)"
   else
     fail "⌘P on a page that is not printable lost words under the sidebars or ran off the paper (browser-checks/print_plain_page.mjs, #501)"
     cat /tmp/verify_print_plain_page.log
@@ -6772,11 +7164,19 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
     fail "graphs were not drawn on a page whose own ids answer the names the graph engine reads, or on a page visited after it (browser-checks/graphs_draw.mjs, #502)"
     cat /tmp/verify_graphs_draw.log
   fi
+  # #1093: the statistical plots as a student meets them. On paper they are in
+  # the two print checks above.
+  if run_check node browser-checks/plots_draw.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_plots_draw.log 2>&1; then
+    pass "statistical plots in a browser: every kind on a light page, a dark page and a phone - every bar, box, point, dot, curve and line there and seen, the bars of a group told apart with the colours taken away, lettering clear of the page, of its edge and of itself - the Data line closed, opened by a press and by Tab, Enter and Space, one sentence alone in place of a block with a mistake, and nothing asked of another site for them (#1093, browser-checks/plots_draw.mjs)"
+  else
+    fail "statistical plots cannot be read in a browser, or their Data line does not open (browser-checks/plots_draw.mjs, #1093)"
+    cat /tmp/verify_plots_draw.log
+  fi
   # #594: the Mermaid diagram on the Printable Fixture drawn under the very
   # policy a Netlify publish would send. The site is cloned, the publish's
   # own two _headers writers run on the clone in deploy.py's order, and the
   # check serves the clone with the policy line it reads from that file. The
-  # engine comes from cdnjs, so with no network it is a SKIP, never a pass.
+  # engine is the site's own file (#566), so no network is needed.
   MERMAID_SITE="$(mktemp -d /tmp/plantoir-verify-mermaid.XXXXXX)"
   cp -Rc "$SITE_PUBLIC/." "$MERMAID_SITE/" 2>/dev/null || cp -R "$SITE_PUBLIC/." "$MERMAID_SITE/"
   rm -f "$MERMAID_SITE/_headers"
@@ -6784,9 +7184,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   MERMAID_STATUS=0
   run_check node browser-checks/mermaid_draws.mjs "$PRINT_CHROME" "$MERMAID_SITE" /Printable-Fixture.html >>/tmp/verify_mermaid_draws.log 2>&1 || MERMAID_STATUS=$?
   if [[ "$MERMAID_STATUS" == "0" ]]; then
-    pass "Mermaid diagrams drawn under the policy a Netlify publish sends to keep its ad badge off, read from the _headers the publish writes: the engine imported from cdnjs, no request refused by the policy - $(grep '^OK: ' /tmp/verify_mermaid_draws.log | head -1 | sed 's/^OK: //') (#594, browser-checks/mermaid_draws.mjs)"
-  elif [[ "$MERMAID_STATUS" == "3" ]]; then
-    skip "Mermaid diagrams under the Netlify ad-badge policy (#594): $(grep '^SKIPPED: ' /tmp/verify_mermaid_draws.log | head -1 | sed 's/^SKIPPED: //') - the diagram engine comes from cdnjs (browser-checks/mermaid_draws.mjs)"
+    pass "Mermaid diagrams drawn under the policy a Netlify publish sends to keep its ad badge off, read from the _headers the publish writes: the engine from the site itself, nothing asked of any other website, no request refused by the policy - $(grep '^OK: ' /tmp/verify_mermaid_draws.log | head -1 | sed 's/^OK: //') (#594, #566, browser-checks/mermaid_draws.mjs)"
   else
     fail "Mermaid diagrams were not drawn under the policy a Netlify publish sends, or the policy refused a request (browser-checks/mermaid_draws.mjs, #594)"
     cat /tmp/verify_mermaid_draws.log
@@ -6806,7 +7204,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
     cat /tmp/verify_real_press.log
   fi
   if run_check node browser-checks/lib/test_refused_sketch.mjs >/tmp/verify_refused_sketch.log 2>&1; then
-    pass "the GeoGebra check's refused-file wait: words said 25 s and 60 s after the press heard, a press that missed made once more and said, a page silent past its own limit told from a press that never landed (browser-checks/lib/test_refused_sketch.mjs, #819)"
+    pass "the GeoGebra check's refused-file wait: words said 25 s and 60 s after the press heard, a sketch 45 s in opening and a drag shown 4 s late waited for, a press that missed made once more and said, a page silent past its own limit told from a press that never landed (browser-checks/lib/test_refused_sketch.mjs, #819)"
   else
     fail "the GeoGebra check's refused-file wait gives up too early, or cannot tell a press that missed from a silent page (browser-checks/lib/test_refused_sketch.mjs, #819)"
     cat /tmp/verify_refused_sketch.log
@@ -6819,14 +7217,21 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
     fail "GeoGebra sketches did not open under the Netlify policy, after a page change or cross-origin isolated, or were refused, left the site, were published twice, or once their lines had run were shaded over or would not take a drag, or did not come back as they opened after a press on the reset icon, or were left half built by keys pressed while their lines ran (browser-checks/geogebra_applet.mjs, #578, #755, #792), or did not say inside the box that they were opening, or moved the page while they opened (#756)"
     cat /tmp/verify_geogebra_applet.log
   fi
+  # #818: a sketch whose first tap failed or ran out of time, tapped again.
+  if run_check node browser-checks/geogebra_second_tap.mjs "$PRINT_CHROME" "$GEOGEBRA_SITE" /Investigations/GeoGebra-Fixture.html /Discussions/GeoGebra-Second.html >/tmp/verify_geogebra_second_tap.log 2>&1; then
+    pass "a GeoGebra sketch that failed or ran out of time opens on the next tap, whichever of the files it needs was refused, never answered, late or slow, and one already open goes on working - $(grep '^OK: ' /tmp/verify_geogebra_second_tap.log | head -1 | sed 's/^OK: //') (#818, browser-checks/geogebra_second_tap.mjs)"
+  else
+    fail "a GeoGebra sketch that did not open does not open on the next tap, though the page says to try again (browser-checks/geogebra_second_tap.mjs, #818)"
+    cat /tmp/verify_geogebra_second_tap.log
+  fi
   rm -rf "$GEOGEBRA_SITE"
   # #515: the sidebar's page dot, on the rows the browser draws.
   if run_check node browser-checks/sidebar_page_marker.mjs "$PRINT_CHROME" "http://127.0.0.1:$PRINT_PORT/Discussions/Marker-Fixture-Long.html" \
        "http://127.0.0.1:$PRINT_PORT/Discussions/index.html" "Discussions" "Tasks" \
        "Marker Fixture Page With A Title Long Enough To Wrap Onto A Second Line" >/tmp/verify_sidebar_page_marker.log 2>&1; then
-    pass "the sidebar's page dot: every page row in an open folder and a folder inside it has its dot, no folder row and no page at the top level does, a wrapped title's second line starts under its first letter, every dot is level with its title's first line (a too-wide first word included), the current page and a hovered link keep Quartz's colours, in light and dark, on a folder page, and every dot at least 3:1 under forced colours - $(head -1 /tmp/verify_sidebar_page_marker.log | sed 's/^OK: //') against the sidebar; and as the sidebar drew, neither the page nor a closed folder's list scrolled by itself (#515, #611, browser-checks/sidebar_page_marker.mjs)"
+    pass "the sidebar's page dot: every page row in an open folder and a folder inside it has its dot, no folder row and no page at the top level does, a wrapped title's second line starts under its first letter, every dot is level with its title's first line (a too-wide first word included), the current page's name reads on its band and a hovered link on the page, each at least 4.5:1 (#1195), on a dark page the footer's words and the dates in a list of pages are as strong as Quartz draws them (#1195), in light and dark, on a folder page, and every dot at least 3:1 under forced colours - $(head -1 /tmp/verify_sidebar_page_marker.log | sed 's/^OK: //') against the sidebar; and as the sidebar drew, neither the page nor a closed folder's list scrolled by itself (#515, #611, browser-checks/sidebar_page_marker.mjs)"
   else
-    fail "the sidebar's page dot is missing from a page row, on a folder row, too faint, or the wrapped title does not hang, or the page or a closed folder's list scrolled by itself as the sidebar drew (browser-checks/sidebar_page_marker.mjs, #515, #611)"
+    fail "the sidebar's page dot is missing from a page row, on a folder row, too faint, or the wrapped title does not hang, or the page or a closed folder's list scrolled by itself as the sidebar drew, or the footer's words or the dates in a list of pages are too faint on a dark page (browser-checks/sidebar_page_marker.mjs, #515, #611, #1195)"
     cat /tmp/verify_sidebar_page_marker.log
   fi
   # #653: a ```text wrap block as a reader sees it.
@@ -6909,9 +7314,9 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   fi
   # #545: My Progress in a browser - Progress Fixture's own row, by name.
   if run_check node browser-checks/my_progress.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_my_progress.log 2>&1; then
-    pass "My Progress in a browser: second in the sidebar, first in Key Links, two ticks counted under the right class, kept across a reload, an untick seen after Back, the fixture's row at 1 / 4 on a fresh profile (the teacher's [x]), every total the manifest's, read-only - $(head -1 /tmp/verify_my_progress.log | sed 's/^OK: //') (#545, browser-checks/my_progress.mjs)"
+    pass "My Progress in a browser: second in the sidebar, first in Key Links, two ticks counted under the right class, kept across a reload, an untick seen after Back, the fixture's row at 1 / 4 on a fresh profile (the teacher's [x]), every total the manifest's, read-only, printed as it shows in the light and dark themes with its marks in ink, and the two menus leaving exactly the pages and counts they should - $(head -1 /tmp/verify_my_progress.log | sed 's/^OK: //') (#545, #595, browser-checks/my_progress.mjs)"
   else
-    fail "My Progress did not count a student's ticks in a browser as the contract says (browser-checks/my_progress.mjs, #545)"
+    fail "My Progress did not count, print or filter a student's ticks in a browser as the contract says (browser-checks/my_progress.mjs, #545, #595)"
     cat /tmp/verify_my_progress.log
   fi
 else
@@ -7535,6 +7940,17 @@ for entry in os.listdir("/proc"):
     pass "and with no figure left, the site carries neither figure engine, nothing is drawn, and a page without figures is byte-identical (#485)"
   else
     fail "a site with no figures still carries static/function-plot or static/tikz, drew something, or changed a page without figures (#485)"
+  fi
+  # And no statistical plot (#1093): nothing drawn or said, no file of the
+  # engine, and the page that never had one byte for byte what it was.
+  if [[ -f "$SITE_INDEX" ]] \
+     && ! grep -q "plot block" /tmp/verify_old_container.log \
+     && ! grep -rlq "pl-statplot" "$SITE_PUBLIC" --include="*.html" \
+     && [[ -z "$(find "$SITE_PUBLIC" -iname 'vega*')" ]] \
+     && same_page_but_for_quartz_ids "$SITE_PUBLIC/Help-Sessions.html" /tmp/verify_untouched_page.html; then
+    pass "and with no plot left, no page holds one, nothing is said of plots, and a page without plots is byte-identical (#1093)"
+  else
+    fail "a site with no statistical plots still holds one, spoke of plots, carries their engine, or changed a page without plots (#1093)"
   fi
   # And no GeoGebra sketch (#578): no engine, no thumbnails, no sketch said.
   if [[ -f "$SITE_INDEX" && ! -e "$SITE_PUBLIC/static/geogebra" && ! -e "$SITE_PUBLIC/static/geogebra-sketches" ]] \

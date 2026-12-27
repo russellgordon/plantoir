@@ -147,6 +147,41 @@ struct AccessibilityTree {
         }
     }
 
+    /// The first element identified as `identifier` in the window titled
+    /// `windowTitle`, or nil. Nothing after it in the window is read. A web
+    /// page's own part of the tree does not answer while a test holds the main
+    /// thread, and each question to it takes a second and a half to fail
+    /// (measured 2026-12-26), so a test about the controls over a page asks
+    /// here rather than reading the whole window (#1068).
+    static func firstElement(identifiedAs identifier: String, inWindowTitled windowTitle: String) -> Element? {
+        let application: AXUIElement = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
+        for window in elementList(of: application, attribute: kAXWindowsAttribute) {
+            if text(of: window, attribute: kAXTitleAttribute) != windowTitle {
+                continue
+            }
+            if let found = firstElement(identifiedAs: identifier, under: window, parentRole: "", depth: 0) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    static func firstElement(identifiedAs identifier: String, under node: AXUIElement, parentRole: String, depth: Int) -> Element? {
+        if depth > 60 {
+            return nil
+        }
+        if text(of: node, attribute: kAXIdentifierAttribute) == identifier {
+            return element(of: node, parentRole: parentRole)
+        }
+        let role: String = text(of: node, attribute: kAXRoleAttribute)
+        for child in elementList(of: node, attribute: kAXChildrenAttribute) {
+            if let found = firstElement(identifiedAs: identifier, under: child, parentRole: role, depth: depth + 1) {
+                return found
+            }
+        }
+        return nil
+    }
+
     /// The elements with this identifier.
     func elements(identifiedAs identifier: String) -> [Element] {
         var matching: [Element] = []

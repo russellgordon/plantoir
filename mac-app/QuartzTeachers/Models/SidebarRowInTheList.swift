@@ -29,7 +29,14 @@ extension WorkspaceModel {
         case .backup:
             return isShowingBackups && selectedBackupItem != nil
         case .archived:
-            return isShowingArchived && selectedArchivedItem != nil
+            guard isShowingArchived, let item = selectedArchivedItem else {
+                return false
+            }
+            return archivedRowIsUnfolded(item)
+        case .archivedGroup:
+            return isShowingArchived && selectedArchivedGroup != nil
+        case .archivedSection:
+            return selectedArchivedSectionIsInTheList
         case nil:
             return false
         }

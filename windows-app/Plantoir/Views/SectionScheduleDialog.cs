@@ -154,6 +154,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         PrimaryButtonText = "Remember These Dates";
         SecondaryButtonText = "Read the Dates";
         CloseButtonText = "Cancel";
+        DialogHelp.Give(this, DialogHelpPages.ClassDates);
 
         PrimaryButtonClick += OnPrimaryButtonClick;
         SecondaryButtonClick += OnSecondaryButtonClick;
@@ -302,9 +303,8 @@ public sealed class SectionScheduleDialog : ContentDialog
         // keeps the scroll bar off the boxes.
         var form = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 16, 0) };
 
-        // #1027: in the course's noun, "meeting" in a club.
-        form.Children.Add(FormBuilders.DialogExplanation(ClassDatesDialogWords.Purpose(_course)));
-
+        // No sentence explains the dialog (ruling 225.4, #886): only the line
+        // that says which command asked for the dates, when one did.
         if (!string.IsNullOrWhiteSpace(reason))
         {
             var reasonBlock = new TextBlock
@@ -314,6 +314,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 Opacity = 0.7,
                 TextWrapping = TextWrapping.Wrap,
             };
+            AutomationProperties.SetAutomationId(reasonBlock, "sectionScheduleReason");
             form.Children.Add(reasonBlock);
         }
 
@@ -514,7 +515,7 @@ public sealed class SectionScheduleDialog : ContentDialog
             // same dates changing nothing.
             if (written.WhatWasKept is { } kept)
             {
-                SayWhatIsWrong(TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept));
+                Say(TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept), StatusKind.Warning);
                 args.Cancel = true;
             }
         }
@@ -651,7 +652,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         var rows = ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing);
         if (rows.Count == 0)
         {
-            Say(ClassDatesDialogWords.AlreadyRecorded(dates.Count, _course, _sectionNumber), "TextFillColorPrimaryBrush");
+            Say(ClassDatesDialogWords.AlreadyRecorded(dates.Count, _course, _sectionNumber), null);
             return;
         }
         SayNothing();
@@ -660,19 +661,18 @@ public sealed class SectionScheduleDialog : ContentDialog
         _statusBlock.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>A sentence where the rows would be, in the colour that says something is wrong.</summary>
-    private void SayWhatIsWrong(string words) => Say(words, "SystemFillColorCautionBrush");
+    /// <summary>A sentence where the rows would be: why the dates cannot be read or remembered.</summary>
+    private void SayWhatIsWrong(string words) => Say(words, StatusKind.Blocking);
 
     /// <summary>Neither the rows nor a sentence.</summary>
-    private void SayNothing() => Say("", "TextFillColorPrimaryBrush");
+    private void SayNothing() => Say("", null);
 
     /// <summary>A sentence, with any rows taken away: the two are never seen together.</summary>
-    private void Say(string words, string brush)
+    private void Say(string words, StatusKind? kind)
     {
         _planRows.Children.Clear();
         _planRows.Visibility = Visibility.Collapsed;
-        _statusBlock.Text = words;
-        _statusBlock.Foreground = (Brush)Application.Current.Resources[brush];
+        StatusColour.Say(_statusBlock, words, kind);
         _statusBlock.Visibility = Visibility.Visible;
     }
 

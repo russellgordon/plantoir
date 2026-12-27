@@ -327,7 +327,7 @@ public class QuitConfirmationTests
     {
         string root = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
         string window = File.ReadAllText(Path.Combine(root, "Plantoir", "MainWindow.xaml.cs"));
-        Assert.Contains("var underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };", window);
+        Assert.Contains("var underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses), SetUps = App.AssistantSetUps.NamesBeingSetUp };", window);
         string menus = File.ReadAllText(Path.Combine(root, "Plantoir", "Views", "SidebarPane.Menus.cs"));
         Assert.Matches(@"internal static IReadOnlyList<string> CopiesBeingSaved\(IEnumerable<Course> shown\)\s*\{\s*List<string> marks;\s*lock \(_zipping\) marks = _zipping\.ToList\(\);", menus);
         // The code a teacher reads, not a reference course's folder name (the mac's displayCode).

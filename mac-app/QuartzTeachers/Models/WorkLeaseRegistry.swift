@@ -188,6 +188,12 @@ enum WorkLeaseRegistry {
             let key: Wanted = Wanted(folderPath: rename.folderPath, courseCode: rename.courseCode, kind: WorkLeaseFiles.buildKind)
             wanted[key] = adding(section: 0, port: nil, to: wanted[key])
         }
+        // A change of a whole course made outside Undo, from its claim to its
+        // end (#1070), as for a rename of the word.
+        for change in CourseActivity.activeChangesOutsideUndo {
+            let key: Wanted = Wanted(folderPath: change.folderPath, courseCode: change.courseCode, kind: WorkLeaseFiles.buildKind)
+            wanted[key] = adding(section: 0, port: nil, to: wanted[key])
+        }
         // An Undo or Redo holds its step's lease while it runs (#899 u7-12):
         // its section, or the whole course (section 0).
         for move in CourseActivity.activeUndoMoves {

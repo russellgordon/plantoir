@@ -42,7 +42,7 @@ public class ListTablesSourceTests
                     < source.IndexOf("entry.ContextFlyout = RowMenu(item, display);", StringComparison.Ordinal), "the menu is made before the row's protection is known");
         Assert.Contains("bool canRemove = !neededAsDrawn.Contains(item);", source);
         Assert.Contains("if (canRemove)\n            {\n                if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());", source);
-        Assert.Contains("rename.Click += (_, _) => onRenameRequested(item);", source);
+        Assert.Contains("rename.Click += (_, _) => onRenameRequested!(item);", source);
         Assert.Contains("remove.Click += (_, _) => chosen = true;", source);
         Assert.Contains("                    chosen = false;\n                    Remove(item);\n                    KeepTheKeyboardHere();\n", source);
         Assert.Contains("list.DoubleTapped += (_, args) =>", source);
@@ -101,7 +101,7 @@ public class ListTablesSourceTests
         string source = FormBuilders().Replace("\r\n", "\n");
         Assert.Contains("                if (args.Key != Windows.System.VirtualKey.F2) return;\n"
                         + "                args.Handled = true;\n"
-                        + "                if (onRenameRequested is null || args.KeyStatus.WasKeyDown) return;\n"
+                        + "                if (onRenameRequested is null || !CanRename() || args.KeyStatus.WasKeyDown) return;\n"
                         + "                menu.Hide();\n"
                         + "                onRenameRequested(item);\n", source);
         Assert.Contains("menu.Opened += (_, _) => HearKeysIn(menu.Items[0], heard);", source);

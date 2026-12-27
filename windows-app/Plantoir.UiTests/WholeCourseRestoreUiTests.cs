@@ -111,8 +111,10 @@ public class WholeCourseRestoreUiTests
     public void TheQuestionForAListedCourseSaysItIsArchivedFirst_EnterAndEscapeRestoreNothing()
     {
         using var app = Launch(_ => { }, out var backupName);
+        RestoreSectionDialogUiTests.OpenTheBackupsPane(app, backupName());
 
         var question = OpenTheWholeCourseQuestion(app, backupName());
+        RestoreSectionDialogUiTests.AssertRestoreWaitsForTheQuestion(app);
 
         Assert.Equal(QuestionTitle, question.Name);
         Assert.Equal(Template("confirmMessage"), question.FindFirstDescendant(cf => cf.ByAutomationId("restoreBackupMessage"))?.Name);
@@ -128,6 +130,7 @@ public class WholeCourseRestoreUiTests
         CopyAPageEscapeUiTests.Front(app);
         FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Enter left the question up");
+        RestoreSectionDialogUiTests.AssertTheQuestionIsOver(app, "Enter");
         Assert.Equal(0, ArchivedCount(app));
 
         OpenTheWholeCourseQuestion(app, backupName());

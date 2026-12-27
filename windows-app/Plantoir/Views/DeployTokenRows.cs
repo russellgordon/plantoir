@@ -29,6 +29,7 @@ public sealed class DeployTokenRows
     private readonly ProgressRing _ring;
     private readonly FontIcon _tick;
     private readonly TextBlock _status;
+    private string _statusSaid = "";
     private bool _asking;
 
     public DeployTokenRows(DeployTokenPanel panel)
@@ -103,10 +104,9 @@ public sealed class DeployTokenRows
         _ring.Visibility = Shown(checking);
         _tick.Visibility = Shown(_panel.IsConnected(now, TimeZoneInfo.Local));
         string words = _panel.StatusLine(now, TimeZoneInfo.Local);
-        bool changed = _status.Text != words;
-        _status.Text = words;
-        if (_panel.NeedsAttention(now, TimeZoneInfo.Local)) _status.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        else _status.ClearValue(TextBlock.ForegroundProperty);
+        bool changed = _statusSaid != words;
+        _statusSaid = words;
+        StatusColour.Say(_status, words, _panel.NeedsAttention(now, TimeZoneInfo.Local) ? StatusKind.Warning : null);
         _checkAgain.IsEnabled = !checking;
         if (changed && _status.IsLoaded)
             FrameworkElementAutomationPeer.CreatePeerForElement(_status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
@@ -170,13 +170,11 @@ public sealed class DeployTokenRows
             Orientation = Orientation.Horizontal, Spacing = 8,
             Children = { ring, new TextBlock { Text = DeployTokenWording.Filled(DeployTokenWording.CheckingNewToken, ("service", service)), TextWrapping = TextWrapping.Wrap } },
         };
-        var help = new HyperlinkButton { Content = "Help", NavigateUri = new Uri(DeployTokenWording.HelpPage), Padding = new Thickness(0) };
-        AutomationProperties.SetAutomationId(help, _id + "TokenHelp");
         var content = CredentialRequestPanel.Build(request);
         // Greyed with the box while a token is checked, or the focus would move
         // to a link and Enter would open the browser.
-        var links = content.Children.OfType<HyperlinkButton>().Append(help).ToList();
-        foreach (UIElement part in new UIElement[] { entry, problem, busy, help }) content.Children.Add(part);
+        var links = content.Children.OfType<HyperlinkButton>().ToList();
+        foreach (UIElement part in new UIElement[] { entry, problem, busy }) content.Children.Add(part);
 
         var dialog = new ContentDialog
         {
@@ -187,6 +185,7 @@ public sealed class DeployTokenRows
             CloseButtonText = DeployTokenWording.CancelButton,
         };
         AutomationProperties.SetAutomationId(dialog, _id + "TokenWindow");
+        DialogHelp.Give(dialog, DialogHelpPages.DeployTokens);
 
         void Show()
         {

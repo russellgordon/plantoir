@@ -194,6 +194,7 @@ public sealed partial class SharedMediaStore
         }
 
         // 0.
+        CourseArchiver.SeeThatItIsThere(courseFolder);
         SharedMediaWalked? walked = SharedMediaWalk.Media(courseFolder, refusingNamesTheListCannotCarry: true,
                                                           MostMediaEntries);
         CreateStoreFolders();

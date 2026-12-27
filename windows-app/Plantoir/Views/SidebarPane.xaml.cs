@@ -130,6 +130,13 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// <summary>The key a group row's fold is remembered under, for rows that are not a course (#241's reference groups).</summary>
     public string? FoldKey { get; init; }
 
+    /// <summary>
+    /// An archived course opens even before anything is under it: its sections
+    /// are read when it is opened (#1002 d). Bound to the row's
+    /// <c>HasUnrealizedChildren</c>, which draws the chevron.
+    /// </summary>
+    public bool OpensOnRowsReadThen => Archived is { IsCourse: true };
+
     private MenuFlyout? _menu;
     /// <summary>
     /// Rebuilt every `Refresh()` pass (its closures must always hold the
@@ -209,7 +216,9 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     public bool MarkIsARing => SectionRowMarks.IsWork(Mark);
     public Visibility MarkRingVisibility => MarkIsARing ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MarkGlassesVisibility => Mark == SectionRowMark.PreviewOpen ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public bool MarkIsAWarning => MarkGlyph == Glyphs.Warning;
+    public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 && !MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MarkWarningVisibility => MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The marks that are glyphs of the icon font; the ring and the glasses are drawn beside it.</summary>
     public string MarkGlyph => Mark switch
@@ -258,6 +267,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         Raise(nameof(MarkIsARing));
         Raise(nameof(MarkRingVisibility));
         Raise(nameof(MarkGlyphVisibility));
+        Raise(nameof(MarkWarningVisibility));
         Raise(nameof(MarkGlassesVisibility));
         Raise(nameof(MarkWords));
         Raise(nameof(MarkTooltip));
@@ -413,7 +423,7 @@ public sealed partial class SidebarPane : UserControl
     /// </summary>
     private bool _aDeleteIsUnderWay;
     private WorkspaceViewModel Workspace => _window.Workspace;
-    private DateTime _lastTreeInteraction = DateTime.MinValue;
+    private readonly SidebarFold _fold = new();
 
     /// <summary>The menus and − ruled again after a fold: one ruling for the many rows a cleared filter opens (#1164).</summary>
     private readonly RedrawOnce _foldRuling;
@@ -423,13 +433,14 @@ public sealed partial class SidebarPane : UserControl
         InitializeComponent();
         _foldRuling = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
                                      () => { if (!_window.IsClosed) _window.ApplyMenuEnablement(); });
-        // Note the moments the teacher actually touches the tree (chevron
-        // clicks arrive with the event already handled, so listen to handled
-        // events too). Collapsed uses this to tell a real fold from a glitch.
+        // Which row each press and key was on, to tell a teacher's fold from
+        // WinUI's own (chevron presses arrive with the event already handled,
+        // so listen to handled events too).
         Tree.AddHandler(PointerPressedEvent,
-            new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => _lastTreeInteraction = DateTime.UtcNow), true);
+            new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) => _fold.Pressed(RowHolding(args.OriginalSource))), true);
         Tree.AddHandler(KeyDownEvent,
-            new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => _lastTreeInteraction = DateTime.UtcNow), true);
+            new Microsoft.UI.Xaml.Input.KeyEventHandler((_, args) => _fold.KeyPressed(RowHolding(args.OriginalSource),
+                isAKeyThatFolds: args.Key is Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Subtract)), true);
         Tree.Collapsed += Tree_Collapsed;
         Tree.Expanding += Tree_Expanding;
         // Loaded alone is not enough: in a window that opens on the folder picker
@@ -466,7 +477,7 @@ public sealed partial class SidebarPane : UserControl
         // Never a row the filter or a folded heading keeps out of the list (ruling 213.10).
         if (RowInTheList(row?.Selection) is null) return;
         if (row?.Selection is { } selection && !Equals(Workspace.Selection, selection)) SelectRow(selection);
-        _window.RunFromTheSidebar(item);
+        _window.RunFromTheSidebar(item, row?.Selection);
     }
 
     /// <summary>
@@ -480,7 +491,19 @@ public sealed partial class SidebarPane : UserControl
         // Not greyed for a dialog: the dialog's own overlay already covers it,
         // and a − left grey after the dialog closed would wait for the next
         // refresh. The click asks the rule again, dialog included.
-        RemoveButton.IsEnabled = SidebarDeleteKey.MinusButtonIsEnabled(situation with { SheetIsUp = false }, rowIsInTheList: RowInTheList(Workspace.Selection) is not null);
+        bool isEnabled = SidebarDeleteKey.MinusButtonIsEnabled(situation with { SheetIsUp = false }, rowIsInTheList: RowInTheList(Workspace.Selection) is not null);
+        // A press of − greys it: what it removed was the selected row. Greyed with the
+        // keyboard still in it, WinUI hands the keyboard to the next control, the Filter
+        // box, and Edit ▸ Undo is then that box's own, greyed, and no longer brings
+        // back what was removed (#827). The list keeps the keyboard, as in File Explorer.
+        if (!isEnabled && RemoveButton.FocusState != FocusState.Unfocused) GiveTheListTheKeyboard();
+        RemoveButton.IsEnabled = isEnabled;
+    }
+
+    /// <summary>The keyboard to the list itself, which gives it to the row that last had it.</summary>
+    private void GiveTheListTheKeyboard()
+    {
+        if (ListInside(Tree) is { } list) list.Focus(FocusState.Programmatic);
     }
 
     /// <summary>
@@ -494,6 +517,7 @@ public sealed partial class SidebarPane : UserControl
         row.IsExpanded = true;
         RecordExpansion(row, expanded: true);
         RefreshSectionsWork(row);
+        if (row.Archived is { IsCourse: true } archivedCourse) _ = ReadTheSectionsOf(archivedCourse);
         _foldRuling.Ask();   // the selected row may be in the list again
         // The selected row may be one just uncovered; it has a place once this expanding is done.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => HighlightTheSelection());
@@ -534,22 +558,21 @@ public sealed partial class SidebarPane : UserControl
     /// course folded "Courses & Clubs" the moment the wizard closed, and the
     /// collapse can land many frames after the rebuild, so no fixed-length
     /// re-assert after Refresh is reliable. Catching the collapse itself is:
-    /// if a row that asks to be open folds with no recent pointer or key input
-    /// on the tree, it was the glitch — reopen it.
+    /// if a row that asks to be open folds and no press or folding key on that
+    /// row did it (<see cref="SidebarFold"/>), it was the glitch — reopen it.
     /// </summary>
     private void Tree_Collapsed(TreeView sender, TreeViewCollapsedEventArgs args)
     {
         if (args.Item is not SidebarRow row) return;
-        // The chevron raises Collapsed BEFORE its own pointer event bubbles
-        // up to the tree (measured live: collapse, then the pointer 6 ms
-        // later) — so deciding user-vs-glitch NOW would call every real
-        // fold a glitch and reopen it. Defer one dispatcher pass; by then a
-        // real click's pointer has been seen, while the rebuild glitch
-        // (whose trigger is a dialog click that never routes through the
-        // tree) still shows no input.
+        // The chevron and the Left arrow raise Collapsed from inside their own
+        // event, BEFORE it bubbles up to the tree — so deciding user-vs-glitch
+        // NOW would call every real fold a glitch and reopen it. The fold is
+        // told here, the input that made it marks it as it reaches the tree,
+        // and it is judged in the dispatcher's next pass, after that event.
+        _fold.Folded(row);
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            if ((DateTime.UtcNow - _lastTreeInteraction).TotalMilliseconds < 1000)
+            if (_fold.WasTheTeachers(row))
             {
                 // The teacher folded this on purpose: remember it (row 99).
                 row.IsExpanded = false;
@@ -563,6 +586,14 @@ public sealed partial class SidebarPane : UserControl
             if (Tree.ContainerFromItem(row) is TreeViewItem container && !container.IsExpanded)
                 container.IsExpanded = true;
         });
+    }
+
+    /// <summary>The row an input in the tree was on, its arrow included; null when it was on none.</summary>
+    private SidebarRow? RowHolding(object source)
+    {
+        for (var at = source as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+            if (at is TreeViewItem container) return Tree.ItemFromContainer(container) as SidebarRow;
+        return null;
     }
 
     public void Attach(MainWindow window)
@@ -670,7 +701,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.BackupItems.Count == 0)
         {
-            if (_backupsGroup is not null) { _roots.Remove(_backupsGroup); _backupsGroup = null; }
+            if (_backupsGroup is not null) { TakeTheHighlightOffWhatLeaves([_backupsGroup]); _roots.Remove(_backupsGroup); _backupsGroup = null; }
             return;
         }
         _backupsGroup ??= new SidebarRow
@@ -851,14 +882,18 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.Close,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.Backups);
         dialog.Resources["ContentDialogMaxWidth"] = 780.0;
         // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
+        void ShowWhetherTheChosenCanGo() =>
+            DialogButtons.EnablePrimary(dialog, list.SelectedItems.Count > 0 && TheFoldersDriveIsThere, PrimaryKind.NotTheDefault);
         list.SelectionChanged += (_, _) =>
         {
             dialog.PrimaryButtonText = DeleteBackupsLabel(list.SelectedItems.Count);
-            DialogButtons.EnablePrimary(dialog, list.SelectedItems.Count > 0, PrimaryKind.NotTheDefault);
+            ShowWhetherTheChosenCanGo();
         };
+        void TheDriveWasLookedAt() => DispatcherQueue.TryEnqueue(ShowWhetherTheChosenCanGo);   // #1068
 
         List<BackupItem> Chosen() => list.SelectedItems.OfType<ListViewItem>().Select(r => (BackupItem)r.Tag).ToList();
 
@@ -873,7 +908,7 @@ public sealed partial class SidebarPane : UserControl
         void DeleteChosen()
         {
             var chosen = Chosen();
-            if (chosen.Count > 0) AskAfterClosing(() => DeleteBackups(chosen, askedIn));
+            if (chosen.Count > 0 && TheFoldersDriveIsThere) AskAfterClosing(() => DeleteBackups(chosen, askedIn));
         }
 
         var restoreItem = new MenuFlyoutItem { Text = "Restore…", Icon = new FontIcon { Glyph = RestoreGlyph } };
@@ -883,10 +918,16 @@ public sealed partial class SidebarPane : UserControl
         };
         var showItem = new MenuFlyoutItem { Text = "Show in File Explorer", Icon = new FontIcon { Glyph = ExplorerGlyph } };
         // The dialog stays: nothing is asked. One Explorer window per folder.
-        showItem.Click += (_, _) =>
+        void ShowThem()
         {
             foreach (var inFolder in Chosen().GroupBy(b => Path.GetDirectoryName(b.FilePath), StringComparer.OrdinalIgnoreCase))
                 FolderActions.ShowInFileExplorer(inFolder.First().FilePath);
+        }
+        showItem.Click += async (_, _) =>
+        {
+            // The folder has gone: this dialog closes first, as for Restore…, and the window says so (#1068, ruling 225.5).
+            if (askedIn is null || await FolderThatIsAway.LookAsync(askedIn) is null) ShowThem();
+            else AskAfterClosing(() => { ShowThem(); return Task.CompletedTask; });
         };
         // Its words are set as the menu opens, for what it will delete (deleteBackup.titles).
         var deleteItem = new MenuFlyoutItem { Text = BackupDeleteWording.DeleteBackupsCommand(1), Icon = new FontIcon { Glyph = Glyphs.Remove } };
@@ -915,8 +956,8 @@ public sealed partial class SidebarPane : UserControl
         {
             int count = list.SelectedItems.Count;
             restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
-            showItem.IsEnabled = count > 0;
-            deleteItem.IsEnabled = count > 0;
+            showItem.IsEnabled = count > 0 && TheFoldersDriveIsThere;
+            deleteItem.IsEnabled = count > 0 && TheFoldersDriveIsThere;
         });
         list.KeyDown += (_, args) =>
         {
@@ -925,11 +966,15 @@ public sealed partial class SidebarPane : UserControl
             DeleteChosen();
         };
 
-        var result = await ShowDialogSafelyAsync(dialog);
+        ContentDialogResult? result;   // null: the dialog could not be shown, so nothing was pressed
+        WorkingFolderDrive.Looks.Changed += TheDriveWasLookedAt;
+        try { result = await ShowDialogSafelyAsync(dialog); }
+        finally { WorkingFolderDrive.Looks.Changed -= TheDriveWasLookedAt; }
         if (pending is null && result == ContentDialogResult.Primary && Chosen() is { Count: > 0 } pressed)
             pending = () => DeleteBackups(pressed, askedIn);
         if (pending is not { } ask) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        if (!await _window.TheFolderIsThereAsync()) return;
         await ask();
     }
 
@@ -1158,12 +1203,13 @@ public sealed partial class SidebarPane : UserControl
             // Re-read on EVERY pass, not only when the row is first created —
             // rows are reconciled, not recreated, so an existing row's clock
             // badge would otherwise stay stuck at whatever was true the
-            // moment this section was first shown, forever. Windows is asked
-            // rather than anything of ours being written down: the teacher
-            // can delete the task themselves, and a badge promising a deploy
-            // that will not happen is worse than no badge.
+            // moment this section was first shown, forever. From the list
+            // Windows gave last, never by asking here: that held the window for
+            // seconds (#1164). The list is read again off this thread at its
+            // own events (TaskScheduling.ReadInTheBackground), and the rows
+            // are drawn again when it comes back different.
             row.ScheduledDeploy = Workspace.WorkspacePath is { } scheduledIn
-                ? TaskScheduling.NextRun(scheduledIn, course.Code, number)
+                ? TaskScheduling.NextRunAsLastRead(scheduledIn, course.Code, number)
                 : null;
             // Re-read on every pass for the same reason as the clock above, and
             // read rather than remembered: the record is on disk, an overnight
@@ -1192,7 +1238,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.ArchivedItems.Count == 0)
         {
-            if (_archivedGroup is not null) { _roots.Remove(_archivedGroup); _archivedGroup = null; }
+            if (_archivedGroup is not null) { TakeTheHighlightOffWhatLeaves([_archivedGroup]); _roots.Remove(_archivedGroup); _archivedGroup = null; }
             return;
         }
         if (_archivedGroup is null)
@@ -1209,27 +1255,32 @@ public sealed partial class SidebarPane : UserControl
             _roots.Add(_archivedGroup);
         }
 
-        var byId = new Dictionary<string, SidebarRow>();
-        foreach (var row in _archivedGroup.Children)
-            if (row.Archived is { } archived) byId[archived.Id] = row;
-
         var desired = new List<SidebarRow>();
-        foreach (var item in Workspace.ArchivedItems)
-        {
-            if (!byId.TryGetValue(item.Id, out var row) || row.Title != item.Title || row.Tooltip != item.Subtitle)
-                row = new SidebarRow
-                {
-                    Title = item.Title,
-                    Glyph = item.IsCourse ? LibraryGlyph : DocumentGlyph,   // same faces as live rows
-                    Tooltip = item.Subtitle,
-                    Selection = new SidebarSelection.ArchivedEntry(item.Id),
-                    Archived = item,
-                    AutomationId = $"archived-{item.Title}",
-                };
-            row.Menu = ArchivedMenu(item);
-            desired.Add(row);
-        }
+        foreach (ArchivedShelf.Row row in ArchivedRowsNow())
+            desired.Add(row is ArchivedShelf.Group group ? ArchivedGroupRow(group, _archivedGroup.Children)
+                : ArchivedItemRow(((ArchivedShelf.Single)row).Item, _archivedGroup.Children));
         ApplyDesiredOrder(_archivedGroup.Children, desired);
+    }
+
+    /// <summary>One archived course or section, on its own or inside its group; the row in <paramref name="before"/> used again when it still says the same.</summary>
+    private SidebarRow ArchivedItemRow(ArchivedItem item, IEnumerable<SidebarRow> before)
+    {
+        string? foldKey = item.IsCourse ? ArchivedShelf.FoldKey(item) : null;
+        SidebarRow row = before.FirstOrDefault(one => one.Archived?.Id == item.Id && one.Title == item.Title && one.Tooltip == item.Subtitle)
+            ?? new SidebarRow
+            {
+                Title = item.Title,
+                Glyph = item.IsCourse ? LibraryGlyph : DocumentGlyph,   // same faces as live rows
+                Tooltip = item.Subtitle,
+                Selection = new SidebarSelection.ArchivedEntry(item.Id),
+                Archived = item,
+                IsExpanded = foldKey is not null && Workspace.IsCourseExpanded(foldKey),
+                FoldKey = foldKey,
+                AutomationId = $"archived-{item.Title}",
+            };
+        row.Menu = ArchivedMenu(item);
+        if (item.IsCourse) ReconcileArchivedSections(row, item);
+        return row;
     }
 
     /// <summary>
@@ -1237,8 +1288,9 @@ public sealed partial class SidebarPane : UserControl
     /// the smallest moves — surviving rows are never removed and re-added, so
     /// their containers (and expansion state) ride through untouched.
     /// </summary>
-    private static void ApplyDesiredOrder(ObservableCollection<SidebarRow> current, List<SidebarRow> desired)
+    private void ApplyDesiredOrder(ObservableCollection<SidebarRow> current, List<SidebarRow> desired)
     {
+        TakeTheHighlightOffWhatLeaves(current.Where(row => !desired.Contains(row)));
         for (int i = current.Count - 1; i >= 0; i--)
             if (!desired.Contains(current[i])) current.RemoveAt(i);
         for (int i = 0; i < desired.Count; i++)
@@ -1249,7 +1301,11 @@ public sealed partial class SidebarPane : UserControl
             // collection (seen live: Backups stayed below Archived). The
             // re-created container reads its expansion from the row, which
             // the window's memory keeps truthful, so nothing is lost.
-            if (at >= 0) current.RemoveAt(at);
+            if (at >= 0)
+            {
+                TakeTheHighlightOffWhatLeaves([current[at]]);
+                current.RemoveAt(at);
+            }
             current.Insert(Math.Min(i, current.Count), desired[i]);
         }
     }
@@ -1260,7 +1316,7 @@ public sealed partial class SidebarPane : UserControl
     /// glitch guard above cannot see it. Here, the rows already drawn, once the
     /// tree has laid out what <see cref="Refresh"/> changed; a row drawn later
     /// is opened as it is drawn (<see cref="Rows_ContainerContentChanging"/>).
-    /// Section leaves and the Archived group ask to stay closed and are never
+    /// Section leaves and what is folded in Archived ask to stay closed and are never
     /// touched.
     /// </summary>
     private void ReassertExpansion() =>
@@ -1281,6 +1337,8 @@ public sealed partial class SidebarPane : UserControl
 
     private void OpenIfItWantsToBe(SidebarRow row)
     {
+        // A row that has just folded is opened again, or not, by the judgement in Tree_Collapsed.
+        if (_fold.IsNotJudgedYet(row)) return;
         if (row.IsExpanded && Tree.ContainerFromItem(row) is TreeViewItem { IsExpanded: false } container) container.IsExpanded = true;
     }
 
@@ -1313,7 +1371,20 @@ public sealed partial class SidebarPane : UserControl
             if (_window.IsClosed) return;
             OpenIfItWantsToBe(row);
             HighlightTheSelection();
+            ShowTheChevronOf(row);
         });
+    }
+
+    /// <summary>
+    /// WinUI gives a row's control to another row as the list scrolls and
+    /// folds, and works the chevron out while the control may still hold the
+    /// last row's <c>HasUnrealizedChildren</c>: a backup would keep an
+    /// archived course's chevron (#1002 d). Said again from the row itself.
+    /// </summary>
+    private void ShowTheChevronOf(SidebarRow row)
+    {
+        if (Tree.ContainerFromItem(row) is TreeViewItem container)
+            container.GlyphOpacity = row.OpensOnRowsReadThen || row.Children.Count > 0 ? 1 : 0;
     }
 
     private void RefreshNoMatches()
@@ -1348,7 +1419,9 @@ public sealed partial class SidebarPane : UserControl
         var row = new SidebarSelection.CourseItem(course.Code);
         var menu = new MenuFlyout();
         var ruled = new List<RuledItem>();
-        menu.Items.Add(ObsidianItem(course, null, row));
+        var obsidian = ObsidianItem(course, null, row);
+        menu.Items.Add(obsidian);
+        ObsidianNeedsTheFolder(menu, obsidian);
         menu.Items.Add(new MenuFlyoutSeparator());
         // "Rename", no "Course" and no ellipsis: the menu bar's own word (#488, mac #491 item 8).
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.Rename,
@@ -1359,7 +1432,7 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(new MenuFlyoutSeparator());
         // Backing up stays available mid-preview — it only reads (row 106).
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.BackUpNow,
-            MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)))));
+            MenuItem("Back Up Now", RestoreGlyph, SelectingWithoutAsking(row, () => _ = BackUpCourse(course)))));
         // #241: a frozen copy, kept beside the live course. Offered on a live
         // course only; a copy of a frozen copy has no purpose.
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.KeepACopyForReference,
@@ -1371,11 +1444,8 @@ public sealed partial class SidebarPane : UserControl
             MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)))));
 
         var reviseItems = ReviseItems(course, section: null, row, ruled);
-        if (reviseItems.Count > 0)
-        {
-            menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(ReviseWith(reviseItems));
-        }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(ReviseWith(reviseItems));
         // The staleness lesson from the mac (row 104): menu content is built
         // when the ROW renders, not when the teacher opens it — so what can be
         // used is read the moment the menu opens, never captured earlier, and
@@ -1383,8 +1453,11 @@ public sealed partial class SidebarPane : UserControl
         // (#1067 B). No grey line says why (#1014): a menu holds commands.
         ReadsTheRuleWhileOpen(menu, row, ruled);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
-        menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath)));
+        var terminal = MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath)));
+        menu.Items.Add(show);
+        menu.Items.Add(terminal);
+        NeedOnlyTheFolder(menu, show, terminal);
         AddRemoval(menu, row, SubjectMenuRules.Item.RemoveCourse, "Remove Course");
         return menu;
     }
@@ -1398,7 +1471,11 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        if (ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))) return;
+        if (ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course)))
+        {
+            NoteAnAssistantWasOpened();
+            return;
+        }
 
         _ = ShowError(OutsideDoorWording.ClaudeDidNotOpenTitle, OutsideDoorWording.ClaudeCouldNotStart(course.Code));
     }
@@ -1408,7 +1485,11 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        if (CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))) return;
+        if (CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course)))
+        {
+            NoteAnAssistantWasOpened();
+            return;
+        }
 
         _ = ShowError(OutsideDoorWording.CodexDidNotOpenTitle, OutsideDoorWording.CodexCouldNotStart(course.Code));
     }
@@ -1432,10 +1513,14 @@ public sealed partial class SidebarPane : UserControl
         // Read as the menu opens (row 104's lesson): greyed while a Restore… question is being asked or the course is being zipped.
         // And while a Rename folder of the course is under way (#899 W8b-19b1, the mac's restoreOfABackupWaits).
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode));
-        menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
+        var import = MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath)));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath)));
+        var delete = MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item)));
+        menu.Items.Add(import);
+        menu.Items.Add(show);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item))));
+        menu.Items.Add(delete);
+        NeedOnlyTheFolder(menu, import, show, delete);
         return menu;
     }
 
@@ -1451,10 +1536,10 @@ public sealed partial class SidebarPane : UserControl
         // preview can stay on screen beside the conversation changing it.
         var ruled = new List<RuledItem>();
         var reviseItems = ReviseItems(course, number, row, ruled);
-        if (reviseItems.Count > 0) menu.Items.Add(ReviseWith(reviseItems));
+        menu.Items.Add(ReviseWith(reviseItems));
         // The revise group is its own idea; a divider keeps "talk to an
         // assistant" from reading as one list with the actions below it.
-        if (reviseItems.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(new MenuFlyoutSeparator());
 
         // Only shown when there is one to cancel. A permanently greyed-out
         // "Remove Scheduled Deploy" on every section would teach teachers to
@@ -1463,21 +1548,26 @@ public sealed partial class SidebarPane : UserControl
         // most teachers setting a 6:30 deploy know exactly what they want and
         // should not have to describe it in a sentence first.
         var scheduled = Workspace.WorkspacePath is { } scheduledIn
-            ? TaskScheduling.NextRun(scheduledIn, course.Code, number)
+            ? TaskScheduling.NextRunAsLastRead(scheduledIn, course.Code, number)
             : null;
         if (scheduled is { } when)
         {
             // #525: the same dialog, already holding the time that was set,
             // and the menu bar's own words.
-            menu.Items.Add(MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.ChangeDeployTime, course.Configuration.ClassNoun)!, Glyphs.Clock,
-                                     Selecting(row, () => AskWhenToDeploy(course, number, existing: when))));
-            menu.Items.Add(MenuItem(ScheduledDeployRemovalWording.MenuItem, Glyphs.Remove,
-                                     Selecting(row, () => RemoveScheduledDeploy(course, number))));
+            var change = MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.ChangeDeployTime, course.Configuration.ClassNoun)!, Glyphs.Clock,
+                                  Selecting(row, () => AskWhenToDeploy(course, number, existing: when)));
+            var remove = MenuItem(ScheduledDeployRemovalWording.MenuItem, Glyphs.Remove,
+                                  Selecting(row, () => RemoveScheduledDeploy(course, number)));
+            menu.Items.Add(change);
+            menu.Items.Add(remove);
+            NeedOnlyTheFolder(menu, change, remove);
         }
         else
         {
-            menu.Items.Add(MenuItem("Schedule Deploy…", Glyphs.Clock,
-                                     Selecting(row, () => AskWhenToDeploy(course, number, existing: null))));
+            var schedule = MenuItem("Schedule Deploy…", Glyphs.Clock,
+                                    Selecting(row, () => AskWhenToDeploy(course, number, existing: SetForNow(course, number))));
+            menu.Items.Add(schedule);
+            NeedOnlyTheFolder(menu, schedule);
         }
 
         // #1067 W3: the two below wait together, while a Rename folder of the
@@ -1507,7 +1597,7 @@ public sealed partial class SidebarPane : UserControl
         // course is being deployed, by any program, nor during a folder rename
         // (ruling 209.18), among its other reasons.
         void AddFunction(SubjectMenuRules.Item item, string title, string glyph) =>
-            menu.Items.Add(Ruled(ruled, item, MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item)))));
+            menu.Items.Add(Ruled(ruled, item, MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item, row), item))));
         AddFunction(SubjectMenuRules.Item.PublishPages, "Publish Pages…", "\uE8A7");
         AddFunction(SubjectMenuRules.Item.HidePages, "Hide Pages…", "\uED1A");
         // Titled as the menu bar titles them: Publish Meeting for a Date… and
@@ -1521,11 +1611,16 @@ public sealed partial class SidebarPane : UserControl
 
         // The vault is the COURSE folder even for a section — the section is
         // a subfolder within it, and Obsidian reveals the SECTION's folder.
-        menu.Items.Add(ObsidianItem(course, number, row));
+        var obsidian = ObsidianItem(course, number, row);
+        menu.Items.Add(obsidian);
+        ObsidianNeedsTheFolder(menu, obsidian);
         AddDeployedFolderItems(menu, course, number, row);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir))));
-        menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir))));
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir)));
+        var terminal = MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir)));
+        menu.Items.Add(show);
+        menu.Items.Add(terminal);
+        NeedOnlyTheFolder(menu, show, terminal);
         AddRemoval(menu, row, SubjectMenuRules.Item.RemoveSection, "Remove Section");
 
         // Read when the menu OPENS, never captured at render — the staleness
@@ -1541,6 +1636,9 @@ public sealed partial class SidebarPane : UserControl
     /// The scene never presses Schedule, so nothing is scheduled.
     /// </summary>
     public void OpenScheduleSheetForCapture(Course course, int section) => AskWhenToDeploy(course, section, null);
+
+    /// <summary>A warning's triangle is drawn on a row: the one orange (<see cref="StatusColour.WearOnARow"/>).</summary>
+    private void WarningTriangle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((FontIcon)sender);
 
     /// <summary>
     /// Ask when to deploy, and set it — both for a brand-new schedule and
@@ -1595,29 +1693,15 @@ public sealed partial class SidebarPane : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
-                "SystemFillColorCautionBrush"],
         };
         // The mac's order: the day and the time first, then why it cannot be
-        // scheduled, then what it costs, then the words, which scroll. A
-        // ContentDialog cuts off what does not fit, so only the words may give way.
-        var words = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 12, 0) };
-        words.Children.Add(new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            // Names EVERY destination (#400); nothing about unpublished classes.
-            Text = ScheduledDeploy.DialogOpening(course, number),
-        });
-        // #547: its own line, never glued into DialogOpening — that is "the
-        // first sentence" #400 and SharedRuleContractTests read.
-        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.OnBatterySleepsSooner });
-        // What the mac's sheet says too: what becomes of it on a PC asleep then, and what goes out.
-        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays, course.Configuration.ClassNoun) });
-        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });
-        // Tab reaches the words, so the arrow keys can scroll them.
-        var wordsScroller = new ScrollViewer { Content = words, IsTabStop = true };
-        AutomationProperties.SetAutomationId(wordsScroller, "scheduleDeployWords");
-        AutomationProperties.SetName(wordsScroller, ScheduledDeploy.DialogOpening(course, number));
+        // scheduled, then what it costs, then the facts, which scroll. A
+        // ContentDialog cuts off what does not fit, so only the facts may give way.
+        Border facts = FactsQuestionDialog.TheFacts(ScheduledDeploy.DialogRows(course.Configuration), "scheduleDeploy");
+        facts.Margin = new Thickness(0, 0, 12, 0);   // clear of the scroll bar
+        // Tab reaches the facts, so the arrow keys can scroll them.
+        var factsScroller = new ScrollViewer { Content = facts, IsTabStop = true };
+        AutomationProperties.SetAutomationId(factsScroller, "scheduleDeployFacts");
 
         AutomationProperties.SetAutomationId(time, "scheduleDeployTime");
         AutomationProperties.SetAutomationId(warning, "scheduleDeployWarning");
@@ -1637,17 +1721,22 @@ public sealed partial class SidebarPane : UserControl
             AutomationProperties.SetAutomationId(note, "netlifyScheduleNote");
             body.Children.Add(note);
         }
-        body.Children.Add(wordsScroller);
+        body.Children.Add(factsScroller);
 
         var dialog = new ContentDialog
         {
-            Title = "Schedule a deploy",
-            Content = body,
+            Title = ScheduledDeploy.DialogTitle(course.Code, number),
+            // Scrolls whole only when the facts have given all they can, as with
+            // Windows' largest text in the smallest window: nothing is out of reach.
+            Content = new ScrollViewer { Content = body },
             PrimaryButtonText = "Schedule",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
-        DialogScroller.KeepTheRestOnScreen(dialog, body, wordsScroller);
+        // Named as the dialog is: each row is read out itself, label and value.
+        AutomationProperties.SetName(factsScroller, (string)dialog.Title);
+        DialogHelp.Give(dialog, DialogHelpPages.ScheduleDeploy);
+        DialogScroller.KeepTheRestOnScreen(dialog, body, factsScroller);
 
         // Checked as they choose, not after they commit — and the SAME check
         // the assistant makes, so neither door is the lenient one.
@@ -1664,8 +1753,8 @@ public sealed partial class SidebarPane : UserControl
                                TaskScheduling.MomentItWouldReplace(here, course.Code, number, at, DateTime.Now) is { } was
                 ? AssistWording.ScheduleReplaces(was.ToString("dddd d MMMM, h:mm tt"))
                 : null;
-            warning.Text = problem ?? replaces ?? "";
-            warning.Visibility = problem is null && replaces is null ? Visibility.Collapsed : Visibility.Visible;
+            // Why it cannot be scheduled stops the teacher; what it replaces does not.
+            StatusColour.SayOrHide(warning, problem ?? replaces, problem is null ? StatusKind.Warning : StatusKind.Blocking);
             DialogButtons.EnablePrimary(dialog, problem is null);
 
         }
@@ -1711,6 +1800,15 @@ public sealed partial class SidebarPane : UserControl
         }
         Refresh();   // the clock appears
     }
+
+    /// <summary>
+    /// When the section's deploy is set for, asked of Windows at a click on
+    /// Schedule Deploy: the menu was drawn from the list Windows gave last, and
+    /// a deploy set since must be shown, not silently replaced. Never asked
+    /// while rows or menus are drawn.
+    /// </summary>
+    private DateTime? SetForNow(Course course, int number) =>
+        Workspace.WorkspacePath is { } folder ? TaskScheduling.NextRun(folder, course.Code, number) : null;
 
     /// <summary>
     /// Take away a section's scheduled deploy, with no question first
@@ -1765,6 +1863,16 @@ public sealed partial class SidebarPane : UserControl
         if (RefusedWhileRevised(folder, course)) return;
 
         new AssistWindow(folder, course, number, _window).Activate();
+        NoteAnAssistantWasOpened();
+    }
+
+    /// <summary>An assistant was opened from Revise With, whichever it is and wherever the menu: its tip's feature was used (#851).</summary>
+    private static void NoteAnAssistantWasOpened() => App.Tips.Used("revisePagesWithAnAssistant");
+
+    /// <summary>Where the sidebar's tip points (#851): the button that adds a course, at its foot.</summary>
+    internal IEnumerable<TipPlace> TipPlaces()
+    {
+        yield return TipPlace.At("newToPlantoir", AddCourseButton, placement: TeachingTipPlacementMode.Top);
     }
 
     /// <summary>
@@ -1795,10 +1903,17 @@ public sealed partial class SidebarPane : UserControl
             && !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses));
         // A section's archive holds no course.
         if (item.SectionNumber is null)
-            menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
-        menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
+        {
+            var import = MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath)));
+            menu.Items.Add(import);
+            NeedOnlyTheFolder(menu, import);
+        }
+        var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath)));
+        var delete = MenuItem(BackupDeleteWording.DeleteArchiveTitle, Glyphs.Remove, Selecting(row, () => DeleteArchive(item)));
+        menu.Items.Add(show);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem(BackupDeleteWording.DeleteArchiveTitle, Glyphs.Remove, Selecting(row, () => DeleteArchive(item))));
+        menu.Items.Add(delete);
+        NeedOnlyTheFolder(menu, show, delete);
         return menu;
     }
 
@@ -1833,6 +1948,11 @@ public sealed partial class SidebarPane : UserControl
     {
         var sub = new MenuFlyoutSubItem { Text = "Revise With", Icon = new FontIcon { Glyph = Glyphs.Star } };
         foreach (var item in items) sub.Items.Add(item);
+        // Last on every live course's rows, after a divider, whatever this PC has (#903).
+        if (items.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
+        var setUp = MenuItem(Plantoir.Core.Models.SetUp.AssistantSetUpWording.MenuItem, "", MainWindow.SetUpAnAssistant);
+        AutomationProperties.SetAutomationId(setUp, SetUpAnAssistantInARow);
+        sub.Items.Add(setUp);
         return sub;
     }
 
@@ -1895,7 +2015,7 @@ public sealed partial class SidebarPane : UserControl
 
     // ---- Footer actions --------------------------------------------------
 
-    private void Add_Click(object sender, RoutedEventArgs e) => _ = OpenNewCourseWizard();
+    private void Add_Click(object sender, RoutedEventArgs e) => _window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard());
 
     /// <summary>
     /// The − button runs Remove Course, Remove Section or Remove Group through the menu
@@ -1907,7 +2027,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (RowInTheList(Workspace.Selection) is null) return;
         var kind = SidebarDeleteKey.RowOf(Workspace.Selection, isTheBackupsGroup: false);
-        if (SidebarDeleteKey.MinusButtonItem(kind) is { } item) _window.RunFromTheSidebar(item);
+        if (SidebarDeleteKey.MinusButtonItem(kind) is { } item) _window.RunFromTheSidebar(item, _window.RowToActOn);
     }
 
     /// <summary>Remove Course — from the menu bar, the row's menu, the − button and the Delete key alike.</summary>
@@ -1941,6 +2061,12 @@ public sealed partial class SidebarPane : UserControl
         if (CourseActivity.FolderRenameRefusal(askedIn, course.Code) is { } renaming)
         {
             await ShowError(BackupProblemTitle.Removing(course.Code), renaming);
+            return;
+        }
+        // Nor beside a whole-course change outside Undo (#1070).
+        if (CourseArchiver.RemovalWaits(askedIn, course.Code, sectionNumber) is { } changing)
+        {
+            await ShowError(BackupProblemTitle.Removing(course.Code), changing);
             return;
         }
 
@@ -2132,6 +2258,8 @@ public sealed partial class SidebarPane : UserControl
     {
         if (IsAskingWhichRestore) return true;
         if (Workspace.WorkspacePath is not { } folder) return false;
+        // Nor from a drive that is not connected (#1068, ruling 225.5).
+        if (!TheFoldersDriveIsThere) return true;
         return WorkLease.IsHeld(folder, courseCode, WorkLease.Copying) || IsZipping(folder, courseCode);
     }
 
@@ -2212,6 +2340,7 @@ public sealed partial class SidebarPane : UserControl
                 // failure is said in, by its own sentence, before anything is asked.
                 CourseRestorer.WholeCourseRefusal.AnotherRestoreUnderWay
                     or CourseRestorer.WholeCourseRefusal.UnitWordRenameUnderWay
+                    or CourseRestorer.WholeCourseRefusal.AnotherChangeUnderWay
                     or CourseRestorer.WholeCourseRefusal.AnEarlierRestoreDidNotFinish
                     or CourseRestorer.WholeCourseRefusal.CourseIsBeingBuiltElsewhere =>
                     (BackupProblemTitle.Restoring(item.CourseCode),
@@ -2543,8 +2672,7 @@ public sealed partial class SidebarPane : UserControl
                 // folder by now keeps its own selection and list.
                 if (!TheFolderMovedUnderThisConfirmation(askedIn))
                 {
-                    if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
-                        Workspace.Selection = null;
+                    if (ArchivedShelf.IsAtOrUnder(item, Workspace.Selection)) Workspace.Selection = null;
                     Workspace.Reload();
                     _window.ApplyState();
                 }
@@ -2719,6 +2847,18 @@ public sealed partial class SidebarPane : UserControl
     private async Task OpenLinksChecklist(Course course, int section)
     {
         if (Workspace.WorkspacePath is not { } folder) return;
+        if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, section) is null
+            || !Plantoir.Core.Assist.LinksChecklistShowing.IsFresh(course, section))
+        {
+            // Nothing found, in a folder that has just gone, says nothing of the section (#1068, ruling 225.5).
+            switch (await _window.AskForTheFolderAsync())
+            {
+                case WhereTheFolderIs.Away: return;
+                case WhereTheFolderIs.BackAgain:
+                    await OpenLinksChecklist(course, section);
+                    return;
+            }
+        }
         if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, section) is not { } offer) return;
         string? said;
         if (!Plantoir.Core.Assist.LinksChecklistShowing.IsFresh(course, section))
@@ -2743,7 +2883,11 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         string? said = await StartOfYearDialog.OfferAsync(folder, course, section, ShowDialogSafelyAsync,
-                                                          () => TheFolderMovedUnderThisConfirmation(folder), showInTurn: ShowWhenTheSlotIsFree);
+                                                          () => TheFolderMovedUnderThisConfirmation(folder),
+                                                          behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),
+                                                          behind => _window.RememberTheFrontPageAfterGetReady(folder, course.Code, section, behind),
+                                                          askForTheFolder: _window.AskForTheFolderAsync, showInTurn: ShowWhenTheSlotIsFree,
+                                                          theFrontPageWasLeft: behind => _window.TheFrontPageWasLeftAfterGetReady(folder, behind));
         await SayAfterStartOfYear(said);
     }
 
@@ -3032,10 +3176,12 @@ public sealed partial class SidebarPane : UserControl
     /// </summary>
     public void ShowWhetherCoursesCanBeAdded(string? refusal)
     {
-        AddCourseButton.IsEnabled = refusal is null;
-        if (_newReferenceCourseItem is not null) _newReferenceCourseItem.IsEnabled = refusal is null;
+        // Nor while the folder's drive is not connected (#1068), with its ordinary help.
+        AddCourseButton.IsEnabled = refusal is null && TheFoldersDriveIsThere;
+        if (_newReferenceCourseItem is not null) _newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;
         ToolTipService.SetToolTip(AddCourseButton, refusal ?? "Add a course or club");
         AutomationProperties.SetHelpText(AddCourseButton, refusal ?? "");   // read aloud, unlike a tooltip
+        _window.LookAtTheTipsSoon();
     }
 
     public async Task OpenNewCourseWizard(string? autoCreateCode = null, string? autoSections = null, bool forReference = false)
@@ -3149,42 +3295,77 @@ public sealed partial class SidebarPane : UserControl
         }
     }
 
+    /// <summary>
+    /// Rename Course. One that is stopped by another change, or at the folder
+    /// itself, says why with Try Again (rulings 227.6 and 227.7): from the
+    /// start, so whatever can stand in its way is looked at again, with the
+    /// code already typed. Stopped before there was one, it asks for it.
+    /// </summary>
     public async Task OpenRenameCourseDialog(Course course)
     {
-        if (Workspace.WorkspacePath is not { } folder) return;
-        // Never a course kept for reference, from ANY route (#241): its folder
-        // and its code are allowed to disagree only there.
-        if (ReferenceCourse.IsKeptForReference(course)) return;
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
-        string? askedIn = folder;
-
-        // A Rename Unit Word of the course first, at the click (#949 E7
-        // review, MEDIUM 2; the mac's rename): Round 15's sentence.
-        if (CourseRenamer.UnitWordRenameRefusal(folder, course.Code) is { } unitWord)
+        string? typed = null;
+        while (true)
         {
-            await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), unitWord);
-            return;
+            if (Workspace.WorkspacePath is not { } folder) return;
+            // Never a course kept for reference, from ANY route (#241): its folder
+            // and its code are allowed to disagree only there.
+            if (ReferenceCourse.IsKeptForReference(course)) return;
+            // Which folder this confirmation belongs to, taken BEFORE it goes up.
+            string? askedIn = folder;
+            // A Rename Unit Word of the course first, at the click (#949 E7
+            // review, MEDIUM 2; the mac's rename).
+            CourseRenameStopped? stopped = CourseRenamer.UnitWordRenameRefusal(folder, course.Code);
+            if (stopped is null)
+            {
+                if (await SaidWhyItCannotBeRenamedNow(course, folder)) return;
+                typed ??= await AskForTheNewCode(course, folder);
+                if (typed is null) return;
+                stopped = await RenameTheCourse(course, typed, folder);
+            }
+            if (stopped is null) return;
+            if (!await AskToTryAgain(stopped.Title, stopped.Message, CourseRenameStopped.CancelButton)) return;
+            await TheSlotIsFree();
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            // The course as the list has it now, which may have been read
+            // again while the message was up.
+            foreach (Course listed in Workspace.Courses)
+            {
+                if (listed.Code != course.Code || ReferenceCourse.IsKeptForReference(listed)) continue;
+                course = listed;
+                break;
+            }
         }
+    }
+
+    /// <summary>The refusals that trying again would not help, each in its own words with OK; true when one was said.</summary>
+    private async Task<bool> SaidWhyItCannotBeRenamedNow(Course course, string folder)
+    {
         // A Rename folder of the course first, at the click (#899 W8b-19a2).
         if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
         {
             await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), renaming);
-            return;
+            return true;
         }
         if (CourseActivity.IsPreviewingOrPublishing(folder, course.Code)
             || CourseActivity.IsBeingDeployedElsewhere(folder, course.Code))   // another program's deploy too (ruling 209.19)
         {
             await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), $"{course.Code} is previewing or deploying right now. Stop that first, then rename.");
-            return;
+            return true;
         }
         // Until #468 an assistant's hold was told "is previewing or deploying"
         // here too — the wrong cause. Each now in its own words.
         if (CourseActivity.AssistHoldRefusal(folder, course.Code, CourseActivity.StructuralWork.Rename) is { } held)
         {
             await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), held);
-            return;
+            return true;
         }
+        return false;
+    }
 
+    /// <summary>The Rename dialog: the code as it was typed, or null when there is nothing to rename to.</summary>
+    /// <param name="askedIn">The working folder the rename was asked for in.</param>
+    private async Task<string?> AskForTheNewCode(Course course, string askedIn)
+    {
         // A course the Filter box hides comes back into the list, as on the mac,
         // whose rename field is in the course's row (ruling 213.10, #1164).
         if (!Workspace.FilteredCourses.Any(shown => shown.Code == course.Code)) FilterBox.Text = "";
@@ -3226,6 +3407,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.RenameCourse);
 
         void Validate()
         {
@@ -3238,13 +3420,26 @@ public sealed partial class SidebarPane : UserControl
         codeBox.TextChanged += (_, _) => Validate();
         Validate();
 
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return null;
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return null;
 
         string requestedCode = codeBox.Text.Trim();
         string newNormalized = CourseCodeValidator.Normalize(requestedCode);
-        if (string.IsNullOrEmpty(newNormalized) || newNormalized == course.Code) return;
+        if (string.IsNullOrEmpty(newNormalized) || newNormalized == course.Code) return null;
+        return requestedCode;
+    }
 
+    /// <summary>
+    /// Asks about Obsidian when the course is open there, then renames. The
+    /// answer is what stopped it, for the caller to say with Try Again once
+    /// Obsidian's vaults are open again; null when it was renamed, or ended
+    /// some other way, already said.
+    /// </summary>
+    private async Task<CourseRenameStopped?> RenameTheCourse(Course course, string requestedCode, string folder)
+    {
+        // Which folder this confirmation belongs to, taken BEFORE it goes up.
+        string? askedIn = folder;
+        string newNormalized = CourseCodeValidator.Normalize(requestedCode);
         string coursesDir = Path.Combine(folder, "courses");
         string renamedFolder = Path.Combine(coursesDir, newNormalized);
 
@@ -3311,7 +3506,7 @@ public sealed partial class SidebarPane : UserControl
                 // Open in Obsidian adds it, or says why it cannot (#1008).
                 if (await RenameNow() && FolderActions.ObsidianIsInstalled && !FolderActions.ObsidianIsRunning)
                     _ = FolderActions.RegisterVault(renamedFolder);
-                return;
+                return null;
             }
 
             var obsidianDialog = new ContentDialog
@@ -3339,12 +3534,19 @@ public sealed partial class SidebarPane : UserControl
                 rename: async () => !TheFolderMovedUnderThisConfirmation(askedIn) && await RenameNow());
             if (ended == RenameCourseObsidianQuestion.Ended.ObsidianDidNotClose)
                 await ShowError(RenameCourseObsidianQuestion.DidNotCloseTitle, RenameCourseObsidianQuestion.DidNotCloseText(course.Code));
+            return null;
+        }
+        catch (CourseRenameStopped stopped)
+        {
+            // Obsidian's vaults are open again by now, where they were.
+            return stopped;
         }
         catch (Exception ex)
         {
             // For the course asked about, not the row selected by now; in its
             // turn, since the window stays live while the course renames.
             await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), ex.Message, waitForTheSlot: true);
+            return null;
         }
     }
 }

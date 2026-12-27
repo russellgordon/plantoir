@@ -4,11 +4,16 @@ checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/SidebarView.swift
 - mac-app/QuartzTeachers/Models/CourseRenamer.swift
+- mac-app/QuartzTeachers/Models/CourseRenameStopped.swift
+- contracts/course-management.json
+- contracts/shared-rules.json
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - rename course
 - change course code
 - course code
+- could not be renamed
+- try again
 - remove course
 - delete course
 - remove section
@@ -77,12 +82,48 @@ If the section is the only one the course has, the whole course moves to {{contr
 
 To take the removal back, choose {{menu:editUndo}}.
 
+## If the course could not be renamed
+
+Plantoir says so, and the course keeps its old code. For ICS3U, the message has this title:
+
+{{say:shared-rules#problemMessages.messages[37].says ~ ICS3U could not be renamed ; course = ICS3U}}
+
+Under the title is the reason, and what to do about it.
+
+- Another change to the course is still being made:
+  {{say:shared-rules#undo.wording.refusedForAnotherChange.renameCourse ; CODE = ICS3U}}
+  {{say:shared-rules#undo.wording.refusedForAnotherChange.waitAMoment}}
+{{mac}}
+- The disk is full:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.mac}}
+- The course's folder is locked:
+  {{say:course-management#renameCourseThatStopped.wording.locked.mac ; FOLDER = ICS3U}}
+{{/mac}}
+{{windows}}
+- The disk is full:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.windows}}
+- Another program has the course's folder open, or something in it:
+  {{say:course-management#renameCourseThatStopped.wording.inUse.windows ; FOLDER = ICS3U}}
+{{/windows}}
+- Something else stopped it:
+  {{say:course-management#backups.stoppedByTheBackup.wording.anyOther}}
+
+Follow what the message says. Then press {{control:renameTryAgain}}. Plantoir uses the code you typed, so you do not type it again. {{control:cancel}} leaves the old code.
+
+{{windows}}
+If the message came before you had typed a code, {{control:renameTryAgain}} opens the Rename dialog.
+{{/windows}}
+
+Another reason is that the working folder already has something with that code. Press {{control:ok}}, then rename the course again and type a different code.
+
+The same message comes up for a club, with the club's name in it.
+
 ## If it does not work
 
 - **{{menu:courseRename}} is greyed.** The course is kept for reference, or it is being previewed or deployed. Stop the preview, or wait for the deploy to finish.
 - **Text under the field says the code cannot be used.** It says why. Type a different code.
-- **An alert says the course could not be renamed.** It gives the reason. One reason is that the working folder already has something with that code.
-- **An alert says the course or section could not be renamed or removed, because another change is still being made.** Nothing was changed. The alert ends: {{say:shared-rules#undo.wording.refusedForAnotherChange.waitAMoment}}
+- **Plantoir says the course could not be renamed.** See the part on a course that could not be renamed, above.
+- **Plantoir says the course or section could not be removed, because another change is still being made.** Nothing was changed. The message ends: {{say:shared-rules#undo.wording.refusedForAnotherChange.waitAMoment}}
 - **An alert says a scheduled deploy may still run.** Plantoir could not turn off a deploy that was scheduled under the old code. It may still try to deploy under that code. After the scheduled time, look at the section's website, and deploy the section yourself if you need to.
 - **{{menu:removeCourse}} or {{menu:removeSection}} is greyed.** A copy of the course is being saved. Wait until it has finished. A section of a reference course cannot be removed.
 

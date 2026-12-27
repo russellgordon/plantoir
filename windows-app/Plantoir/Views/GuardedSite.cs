@@ -13,7 +13,8 @@ namespace Plantoir.Views;
 /// on one <see cref="CoreWebView2"/>: every request answered by the app itself
 /// through <see cref="LocalSiteGuard"/> (nothing is mapped to the host, so a
 /// request the handler does not answer goes nowhere), every navigation in
-/// every frame decided by the tab's rule, no script, nothing kept, and no
+/// every frame decided by the tab's rule, no script (but the installed Help's
+/// own, <see cref="Options.PagesArePlantoirsOwn"/>), nothing kept, and no
 /// route to the network (<see cref="LocalPagesEnvironment"/>'s dead proxy).
 /// </summary>
 /// <remarks>
@@ -40,14 +41,20 @@ public sealed class GuardedSite
     /// <summary>
     /// What a page may do, per view. <paramref name="Decide"/> is called with the
     /// web view's own string for the target, whether it asks for a new window,
-    /// and whether the teacher clicked it.
+    /// and whether the teacher clicked it. <paramref name="PagesArePlantoirsOwn"/>
+    /// is for the Help installed with the app alone (#886): its script files
+    /// run (the search), as far as its page policy lets them, and the web
+    /// view's own keys work in it (Back and Forward, find on the page, zoom,
+    /// print), since no key of the app reaches a page that has the keyboard. A
+    /// page anyone else wrote has neither.
     /// </summary>
     public sealed record Options(
         Func<string, bool, bool, LocalPageDecision> Decide,
         Action<Uri>? OpenOutside,
         Action<string>? HandToTheApp,
         string ContentSecurityPolicy,
-        bool AllowPrint);
+        bool AllowPrint,
+        bool PagesArePlantoirsOwn = false);
 
     /// <summary>The plans' page policy (<see cref="LocalSiteGuard.PlansContentSecurityPolicy"/>, kept in Core with its reasons).</summary>
     public const string PlansContentSecurityPolicy = LocalSiteGuard.PlansContentSecurityPolicy;
@@ -87,7 +94,7 @@ public sealed class GuardedSite
         {
             var site = new GuardedSite(core, environment, guard, options);
             var settings = core.Settings;
-            settings.IsScriptEnabled = false;
+            settings.IsScriptEnabled = options.PagesArePlantoirsOwn;
             settings.IsWebMessageEnabled = false;
             settings.AreDefaultScriptDialogsEnabled = false;
             settings.AreHostObjectsAllowed = false;
@@ -103,7 +110,7 @@ public sealed class GuardedSite
             // Ctrl+S is the browser's Save As, Ctrl+P its print, F5 a reload
             // that skips the tab's own look again (790 plan review M2; #811
             // review M4): the tab's own buttons do what is wanted.
-            settings.AreBrowserAcceleratorKeysEnabled = false;
+            settings.AreBrowserAcceleratorKeysEnabled = options.PagesArePlantoirsOwn;
             settings.IsSwipeNavigationEnabled = false;
             settings.HiddenPdfToolbarItems = options.AllowPrint
                 ? CoreWebView2PdfToolbarItems.Save | CoreWebView2PdfToolbarItems.SaveAs

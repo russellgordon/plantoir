@@ -95,7 +95,7 @@ final class SectionCoverage {
     /// shows and kept while the section is on screen, so a switch of tab
     /// finds the page and its scroll; released when no window shows the
     /// section any longer (the 793b review's LOW 2).
-    @ObservationIgnored private var controllers: [String: PlanWebController] = [:]
+    @ObservationIgnored private(set) var controllers: [String: PlanWebController] = [:]
 
     /// How many section views show each section now.
     @ObservationIgnored private var showing: [String: Int] = [:]

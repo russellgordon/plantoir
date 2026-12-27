@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Models;
 using Plantoir.Services;
@@ -47,13 +48,21 @@ public sealed partial class SidebarPane
         menu.Items.Add(new MenuFlyoutSeparator());
         if (offered)
             menu.Items.Add(MenuItem(DeployedFolderWording.MenuItem, "",
-                Selecting(row, () => _window.OpenInBrowserFromARow(course, number))));
+                SelectingWithoutAsking(row, () => _window.OpenInBrowserFromARow(course, number))));
         if (shown)
             menu.Items.Add(MenuItem(DeployedFolderWording.StopMenuItem, "",
-                Selecting(row, () => DeployedFolderOpening.Stop(course, number, folder))));
+                SelectingWithoutAsking(row, () => DeployedFolderOpening.Stop(course, number, folder))));
     }
 
-    private Action Selecting(SidebarSelection selection, Action action) => () =>
+    /// <param name="detail">Tells apart two items made by one line of code for one row.</param>
+    private Action Selecting(SidebarSelection selection, Action action, object? detail = null) => () =>
+    {
+        SelectRow(selection);
+        _window.WhenTheFolderIsThere(action, chosen: (selection, detail ?? action.Method));   // #1068, ruling 225.5
+    };
+
+    /// <summary>The same for an item that needs no working folder, and for Back Up Now, which says it in its own words.</summary>
+    private Action SelectingWithoutAsking(SidebarSelection selection, Action action) => () =>
     {
         SelectRow(selection);
         action();
@@ -123,6 +132,11 @@ public sealed partial class SidebarPane
     private void HighlightTheSelection(bool evenFromAHeading = false)
     {
         if (_followingTheTree) return;
+        // A group above it has just folded and its fold is not judged yet: the row is no longer on screen, though the
+        // group still says it is open. Highlighted now, it would stay so inside the folded group (#1164). The
+        // judgement leaves the group folded, or opens it again, which asks for the highlight again.
+        if (Workspace.Selection is { } chosen
+            && SidebarTreePath.To(_roots, row => row.Children, row => Equals(row.Selection, chosen)).Any(_fold.IsNotJudgedYet)) return;
         SidebarRow? target = Workspace.Selection is { } selection && IsInTheTree(selection) ? RowInTheList(selection) : null;
         var highlighted = Tree.SelectedItem as SidebarRow;
         if (ReferenceEquals(highlighted, target)) return;
@@ -131,6 +145,22 @@ public sealed partial class SidebarPane
         try { Tree.SelectedItem = target; }
         catch (Exception ex) { App.LogDiagnostic($"HighlightTheSelection could not move the highlight: {ex.Message}"); }
         if (fromAHeading) _window.ApplyMenuEnablement();   // the commands act on the selected row again
+    }
+
+    /// <summary>
+    /// Rows about to leave the list, or to be put elsewhere in it: the highlight
+    /// comes off first if it is on one of them, or on a row below one. A tree
+    /// that keeps a row highlighted after the row has gone takes the app down
+    /// the next time the highlight is moved (access violation inside
+    /// <c>TreeView.SelectedItem</c>, #1164: a course's group folded, then a
+    /// letter typed in the filter). <see cref="HighlightTheSelection"/> puts it
+    /// back if the selected row is still there.
+    /// </summary>
+    private void TakeTheHighlightOffWhatLeaves(IEnumerable<SidebarRow> leaving)
+    {
+        if (Tree.SelectedItem is not SidebarRow highlighted) return;
+        if (SidebarTreePath.To(leaving, row => row.Children, row => ReferenceEquals(row, highlighted)).Count == 0) return;
+        Tree.SelectedItem = null;
     }
 
     /// <summary>
@@ -237,7 +267,7 @@ public sealed partial class SidebarPane
     /// </summary>
     private void AddRemoval(MenuFlyout menu, SidebarSelection row, Item item, string text)
     {
-        var removal = MenuItem(text, Glyphs.Remove, Selecting(row, () => _window.RunFromTheSidebar(item)));
+        var removal = MenuItem(text, Glyphs.Remove, Selecting(row, () => _window.RunFromTheSidebar(item, row)));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(removal);
         ReadsAgainWhileOpen(menu, () =>
@@ -294,7 +324,7 @@ public sealed partial class SidebarPane
                 if (anyShown) between = separator;
                 continue;
             }
-            bool shown = item.IsEnabled && (item is not MenuFlyoutSubItem sub || LeaveOutWhatCannotBeUsed(sub.Items));
+            bool shown = item.IsEnabled && (item is not MenuFlyoutSubItem sub || LeaveOutWhatCannotBeUsed(sub.Items) && HoldsMoreThanSetUp(sub));
             item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
             if (!shown) continue;
             if (between is not null) between.Visibility = Visibility.Visible;
@@ -305,6 +335,15 @@ public sealed partial class SidebarPane
             foreach (var item in items) item.Visibility = item is MenuFlyoutSeparator ? Visibility.Collapsed : Visibility.Visible;
         return anyShown;
     }
+
+    /// <summary>Revise With is left out when every assistant here must wait (<see cref="Plantoir.Core.Models.SetUp.AssistantSetUpPane.ReviseWithIsOffered"/>); any other submenu stays.</summary>
+    private static bool HoldsMoreThanSetUp(MenuFlyoutSubItem sub)
+    {
+        var others = sub.Items.OfType<MenuFlyoutItem>().Where(item => AutomationProperties.GetAutomationId(item) != SetUpAnAssistantInARow).ToList();
+        return Plantoir.Core.Models.SetUp.AssistantSetUpPane.ReviseWithIsOffered(others.Count, others.Count(item => item.IsEnabled));
+    }
+
+    private const string SetUpAnAssistantInARow = "rowReviseWithSetUpAnAssistant";
 
     /// <summary>
     /// A row menu's state, read when the menu OPENS (row 104's staleness
@@ -334,6 +373,7 @@ public sealed partial class SidebarPane
             CourseActivity.PreviewChanged -= Changed;
             CourseActivity.AssistChanged -= Changed;
             Plantoir.Core.Assist.LeaseWatcher.Changed -= Changed;
+            WorkingFolderDrive.Looks.Changed -= Changed;
             CourseActivity.UndoHoldsChanged -= Changed;
             CopyMarkChanged -= Changed;
             _openMenusStopListening.Remove(menu);
@@ -349,6 +389,7 @@ public sealed partial class SidebarPane
                 CourseActivity.PreviewChanged += Changed;
                 CourseActivity.AssistChanged += Changed;
                 Plantoir.Core.Assist.LeaseWatcher.Changed += Changed;
+                WorkingFolderDrive.Looks.Changed += Changed;   // #1068: the folder's drive gone or back
                 // #949 E3: an Undo of this copy beginning or ending (E2b's leftover).
                 CourseActivity.UndoHoldsChanged += Changed;
                 CopyMarkChanged += Changed;   // a copy of a course beginning or ending: Back Up Now waits for it
@@ -361,6 +402,24 @@ public sealed partial class SidebarPane
         };
         menu.Closed += (_, _) => StopListening();
     }
+
+    /// <summary>Whether the working folder's drive is connected, as last found (#1068, ruling 225.5).</summary>
+    private bool TheFoldersDriveIsThere => !WorkingFolderDrive.IsAway(Workspace.WorkspacePath);
+
+    /// <summary>
+    /// The items of a row's menu that wait for nothing but the working folder
+    /// itself: greyed, and so left out as the menu opens, while its drive is
+    /// not connected (<c>whileTheFolderIsAway.rowMenus</c>). Obsidian's waits
+    /// for Obsidian too.
+    /// </summary>
+    private void NeedOnlyTheFolder(MenuFlyout menu, params MenuFlyoutItem[] items) =>
+        ReadsAgainWhileOpen(menu, () =>
+        {
+            foreach (var item in items) item.IsEnabled = TheFoldersDriveIsThere;
+        });
+
+    private void ObsidianNeedsTheFolder(MenuFlyout menu, MenuFlyoutItem obsidian) =>
+        ReadsAgainWhileOpen(menu, () => obsidian.IsEnabled = FolderActions.ObsidianIsInstalled && TheFoldersDriveIsThere);
 
     /// <summary>What each menu open now must do to stop listening (<see cref="ReadsAgainWhileOpen"/>).</summary>
     private readonly Dictionary<MenuFlyout, Action> _openMenusStopListening = new();
@@ -482,27 +541,19 @@ public sealed partial class SidebarPane
 
     /// <summary>
     /// The scheduled deploy the sidebar is showing for a section (its clock
-    /// badge), or null. Read from the row rather than from Task Scheduler: the
-    /// menu bar is refreshed often, and the tree re-reads the scheduler on every
-    /// Refresh — which each activation already does. A section with NO row (the
-    /// filter hid it, or the tree has not caught up) asks Task Scheduler
-    /// itself: "no row" is not "no schedule", and reading it as one would let
-    /// Schedule Deploy… silently replace a deploy the teacher had set (2A's
-    /// implementation review, L1).
+    /// badge), or null. A section with NO row (the filter hid it, or the tree
+    /// has not caught up) is looked up in the list Windows gave last: "no row"
+    /// is not "no schedule". Windows itself is never asked here: the menus are
+    /// ruled on the window's thread, at every letter in the Filter box and
+    /// often besides, and its answer takes seconds (#1164). A click on Schedule
+    /// Deploy, Change or Remove asks it afresh.
     /// </summary>
     internal DateTime? ScheduledDeployShownFor(string courseCode, int section)
     {
         var row = FindRow(_roots, new SidebarSelection.SectionItem(courseCode, section));
         if (row is not null) return row.ScheduledDeploy;
-        // The fallback runs `schtasks /Query` — another process — on the
-        // interface thread, and waits for it. It is reached only for a section with no row, which is rare, and
-        // TaskScheduling keeps the list it read for two seconds, so a menu
-        // refreshed on every pointer movement asks the scheduler at most once
-        // in that time (2B's implementation review, L6). Moving it off the
-        // thread would make the menu bar's rule asynchronous, which the
-        // click-time check depends on it not being.
         string? folder = Workspace.WorkspacePath;
-        return folder is null ? null : Plantoir.Core.Assist.TaskScheduling.NextRun(folder, courseCode, section);
+        return folder is null ? null : Plantoir.Core.Assist.TaskScheduling.NextRunAsLastRead(folder, courseCode, section);
     }
 
     /// <summary>Courses this app is zipping right now (Back Up Now, the one-section restore, the whole-course restore's archive), by folder and code (#351's "copying").</summary>
@@ -547,42 +598,43 @@ public sealed partial class SidebarPane
     // ---- Running a Course or Section item ----------------------------------
 
     /// <summary>
-    /// Run a menu-bar item that acts on the selected row. The caller has asked
-    /// the window for a dialog and the rule for the item at the click; this
-    /// reads the selection NOW. Returns false for an item this pane does not own.
+    /// Run a menu-bar item on the row it was chosen for, never on the one
+    /// selected by now (#770). The caller has asked the window for a dialog and
+    /// the rule for the item on that row. Returns false for an item this pane does not own.
     /// </summary>
-    internal bool Perform(Item item)
+    internal bool Perform(Item item, SidebarSelection? row)
     {
-        var course = Workspace.SelectedCourse;
-        int? section = (Workspace.Selection as SidebarSelection.SectionItem)?.Number;
+        var course = Workspace.CourseOf(row);
+        int? section = (row as SidebarSelection.SectionItem)?.Number;
         string? folder = Workspace.WorkspacePath;
         switch (item)
         {
             case Item.NewCourse: _ = OpenNewCourseWizard(); return true;
             case Item.ImportCoursesForReference: _ = OpenImportForReference(); return true;
             case Item.RestoreFromArchive:
-                if (Workspace.SelectedArchivedItem is { } archived) RestoreArchived(archived);
+                if (Workspace.ArchivedItemOf(row) is { } archived) RestoreArchived(archived);
+                else if (ArchivedGroupNamed(row) is { } archivedGroup) RestoreArchivedGroup(archivedGroup);
                 return true;
             case Item.RestoreFromBackup:
-                if (Workspace.SelectedBackupItem is { } backup) ConfirmRestoreBackup(backup);
+                if (Workspace.BackupItemOf(row) is { } backup) ConfirmRestoreBackup(backup);
                 return true;
             case Item.DeleteBackup:
-                if (Workspace.SelectedBackupItem is { } toDelete) DeleteBackup(toDelete);
+                if (Workspace.BackupItemOf(row) is { } toDelete) DeleteBackup(toDelete);
                 return true;
             case Item.DeleteArchive:
-                if (Workspace.SelectedArchivedItem is { } archiveToDelete) DeleteArchive(archiveToDelete);
+                if (Workspace.ArchivedItemOf(row) is { } archiveToDelete) DeleteArchive(archiveToDelete);
                 return true;
             case Item.CourseShowInFinder:
-                if (Workspace.SelectedBackupItem is { } shownBackup) FolderActions.ShowInFileExplorer(shownBackup.FilePath);
-                else if (Workspace.SelectedArchivedItem is { } shownArchive) FolderActions.ShowInFileExplorer(shownArchive.FilePath);
+                if (Workspace.BackupItemOf(row) is { } shownBackup) FolderActions.ShowInFileExplorer(shownBackup.FilePath);
+                else if (Workspace.ArchivedItemOf(row) is { } shownArchive) FolderActions.ShowInFileExplorer(shownArchive.FilePath);
                 else if (course is not null) FolderActions.ShowInFileExplorer(course.DirectoryPath);
                 return true;
             // A group of the shelf: the one selected, never a selected course's (ruling 210).
             case Item.RenameGroup:
-                if (ReferenceGroupOnScreen(Workspace.Selection) is { } renamed) _ = AskForAGroupsName(renamed, moving: null);
+                if (ReferenceGroupOnScreen(row) is { } renamed) _ = AskForAGroupsName(renamed, moving: null);
                 return true;
             case Item.RemoveGroup:
-                if (ReferenceGroupOnScreen(Workspace.Selection) is { Place: ReferenceShelf.Place.Made made } removed)
+                if (ReferenceGroupOnScreen(row) is { Place: ReferenceShelf.Place.Made made } removed)
                     _ = RemoveReferenceGroup(made.Id, removed.Title);
                 return true;
         }
@@ -625,7 +677,7 @@ public sealed partial class SidebarPane
                 if (section is int removing) _ = RemoveSection(course, removing);
                 return true;
             case Item.ScheduleDeploy:
-                if (section is int scheduling) AskWhenToDeploy(course, scheduling, existing: null);
+                if (section is int scheduling) AskWhenToDeploy(course, scheduling, existing: SetForNow(course, scheduling));
                 return true;
             case Item.ChangeDeployTime:
                 if (section is int changing && folder is not null

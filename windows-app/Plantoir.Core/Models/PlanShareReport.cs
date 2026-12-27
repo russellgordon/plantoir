@@ -62,6 +62,46 @@ public static class PlanShareReport
         Words(StoppedPrefix, line) is { Length: 4 } stopped && stopped[3] == "unconfirmed"
         || Words(RefusedPrefix, line) is { Length: 2 } refused && refused[1] == "stillOpenWithoutPassword";
 
+    /// <summary>Whether a line is a refusal, or the one the launcher says itself with no machine line (<c>refusals.stillSharing</c>).</summary>
+    public static bool IsARefusal(string line) =>
+        Words(RefusedPrefix, line) is not null || line.Contains(PlanSharingWording.StillSharing, StringComparison.Ordinal);
+
+    /// <summary>Whether a refusal lists what to fix above it, in the output.</summary>
+    public static bool ListsWhatToFix(string line) => Words(RefusedPrefix, line) is { Length: 3 } words && words[1] == "checkFound";
+
+    /// <summary>
+    /// A refusal in the contract's words, to follow what did not happen
+    /// (<c>oneSheet.failed</c>). Null for one that says no more there:
+    /// <c>cloudflareSaidNo</c> points at lines "above", and the rest have an
+    /// ending of their own.
+    /// </summary>
+    public static string? WhyItWasRefused(string line)
+    {
+        if (Words(RefusedPrefix, line) is not { } words) return IsARefusal(line) ? PlanSharingWording.StillSharing : null;
+        return words.ElementAtOrDefault(1) switch
+        {
+            "checkFound" when words.Length == 3 && Count(words[2]) is { } count =>
+                count == 1 ? PlanSharingWording.CheckFoundOne : PlanSharingWording.CheckFound.Replace("{n}", PlanSharing.Written(count)),
+            "tooLarge" => PlanSharingWording.TooLarge,
+            "noPassword" => PlanSharingWording.NoPassword,
+            "listNotShareable" => PlanSharingWording.ListNotShareable,
+            "stillSharing" => PlanSharingWording.StillSharing,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Whether a failed run's output says that this computer could not reach
+    /// Cloudflare (<c>words.couldNotReachCloudflare</c>): the launcher's own
+    /// check of the saved token, Python's or the upload tool's name lookup, or
+    /// a request Python could not make.
+    /// </summary>
+    public static bool SaysCloudflareWasOutOfReach(string output) =>
+        output.Contains("could not reach Cloudflare " + FailureExplainer.SavedTokenUnheardMarker, StringComparison.Ordinal)
+        || output.Contains("<urlopen error ", StringComparison.Ordinal)
+        || output.Contains("getaddrinfo ", StringComparison.Ordinal)
+        || FailureExplainer.SaysThereIsNoConnection(output);
+
     /// <summary>A course code as the machine lines write it, "+" for its space; null for anything that could be a path.</summary>
     private static string? Course(string word)
     {

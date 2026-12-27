@@ -12,6 +12,19 @@ import XCTest
 /// `sysctl` and `kill` on a process id the stub records itself.
 enum StubLaunchers {
 
+    // MARK: - Stored properties
+
+    /// The first lines of a stand-in `deploy.sh`, after its `#!` line. The app
+    /// also asks which tokens are saved, as the folder opens and around a
+    /// deploy (#1129). The real launcher answers that before anything of a
+    /// deploy, so a stand-in that does not would take the question for one.
+    static let answerWhichTokensAreSaved: String = """
+        if [ "$1" = "--token" ]; then
+            echo '{"saved":true,"answer":"notChecked","endsOn":null,"problem":null,"unreachable":[],"unchecked":[]}'
+            exit 0
+        fi
+        """
+
     // MARK: - Functions
 
     /// Kills a stub the current test started, if it is still running and is

@@ -116,6 +116,10 @@ public static partial class AssistWording
     public static string CannotDateANewClassWithoutDatesForAMeeting(string code, int number) =>
         CannotDateANewClassWithoutDates(code, number, ClassNoun.Meeting);
 
+    /// <summary><c>add_classes</c> with no dates, as the model reads it (#267); a club's teacher reads <see cref="CannotDateANewClassWithoutDatesForAMeeting"/>.</summary>
+    internal static string CannotDateNewClassesUntilAsked(string code, int number) =>
+        $"I don’t know when {code} Section {number} meets, so I can’t date new classes. {MayIAskForYourDates}";
+
     public static string CannotReDateWithoutDates(string code, int number, ClassNoun noun = ClassNoun.Class) =>
         $"I don’t know when {code} Section {number} meets, so I can’t re-date it. " + Ask(noun);
     public static string CannotReDateWithoutDatesForAMeeting(string code, int number) =>
@@ -127,8 +131,13 @@ public static partial class AssistWording
         NoNumberedClassPagesToReDate(code, number, ClassNoun.Meeting);
 
     public static string NoClassOnThatDay(string weekday, string date, string code, int number, ClassNoun noun = ClassNoun.Class) =>
-        $"I can't find a {One(noun)} on {weekday}, {date}, in {code} Section {number}. Ask me what dates you are " +
-        $"teaching to see the ones I know about, or tell me the name of the {One(noun)} page you meant.";
+        $"I can't find a {One(noun)} on {weekday}, {date}, " + NoClassOnThatDayEnds(code, number, noun);
+
+    /// <summary>The part of <see cref="NoClassOnThatDay"/> after the day, by which the assistant's window knows the answer (#1198).</summary>
+    internal static string NoClassOnThatDayEnds(string code, int number, ClassNoun noun) =>
+        $"in {code} Section {number}. Ask me what dates you are teaching to see the ones I know about, " +
+        $"or tell me the name of the {One(noun)} page you meant.";
+
     public static string NoClassOnThatDayForAMeeting(string weekday, string date, string code, int number) =>
         NoClassOnThatDay(weekday, date, code, number, ClassNoun.Meeting);
 
@@ -170,7 +179,7 @@ public static partial class AssistWording
     public static string TheClassesThisDeployCarries(ClassNoun noun = ClassNoun.Class) => $"The {Many(noun)} this deploy is meant to carry:";
     public static string TheClassesThisDeployCarriesForAMeeting() => TheClassesThisDeployCarries(ClassNoun.Meeting);
 
-    /// <summary>The end of the sentence about a computer asleep at a deploy's time.</summary>
+    /// <summary>The end of the Mac's sentence about a computer asleep at a deploy's time. Windows' own no longer says it (ruling 223.16); the contract check still reads it.</summary>
     public static string CouldBeWellAfterTheClass(ClassNoun noun = ClassNoun.Class) => $"which could be well after the {One(noun)} it was meant for.";
     public static string CouldBeWellAfterTheClassForAMeeting() => CouldBeWellAfterTheClass(ClassNoun.Meeting);
 

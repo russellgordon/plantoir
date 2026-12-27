@@ -82,6 +82,12 @@ struct MainWindowView: View {
         // this window goes on showing its own folder (#290): said over the
         // folder the teacher is still in, which stays exactly as it was.
         .modifier(RefusedFolderAlert())
+        // A command chosen while the working folder is away (#1068).
+        .stoppedChangeAlert(workspace.commandStoppedByTheFolder, leave: {
+            workspace.leaveTheCommandTheFolderStopped()
+        }, tryAgain: {
+            workspace.tryTheStoppedCommandAgain()
+        })
         // The calm note about a reference course's locked pages, asked for
         // by whichever route opened Obsidian. On the WINDOW, not the
         // sidebar: the section window's toolbar button is reachable with the
@@ -200,8 +206,12 @@ struct MainWindowView: View {
                 // Save for ever, and let every other setting be changed on a
                 // course the app has called frozen.
                 if course.isKeptForReference {
-                    ReferenceCourseSummaryView(course: course, groupName: workspace.madeGroupName(of: course)) {
-                        workspace.schoolYearRequestCode = course.code
+                    ReferenceCourseSummaryView(
+                        course: course, groupName: workspace.madeGroupName(of: course), folderIsAway: workspace.folderIsAway
+                    ) {
+                        workspace.whenTheFolderIsThere {
+                            workspace.schoolYearRequestCode = course.code
+                        }
                     }
                     .id(code)
                 } else {
@@ -233,11 +243,13 @@ struct MainWindowView: View {
                     if workspace.isASectionWithoutItsCourse(item) {
                         Text(RestoreWholeCourseWording.sectionNeedsItsCourse(course: item.courseCode))
                     } else {
-                        Text("\(item.subtitle). It is not part of your courses until you restore it.")
+                        Text(archivedDescription(item.subtitle))
                     }
                 } actions: {
                     Button("Restore") {
-                        workspace.restore(item)
+                        workspace.whenTheFolderIsThere {
+                            workspace.restore(item)
+                        }
                     }
                     // The accent only while it can be pressed (#457); grey
                     // while the course is at work, and for a section whose
@@ -245,9 +257,50 @@ struct MainWindowView: View {
                     .prominentButton(isEnabled: !workspace.restoreFromArchivedWaits(item))
                     .accessibilityIdentifier("restoreArchivedButton")
                     Button("Delete Archive") {
-                        workspace.deleteArchive(item)
+                        workspace.whenTheFolderIsThere {
+                            workspace.deleteArchive(item)
+                        }
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteArchivedButton")
+                }
+                .navigationTitle(noneSelectedTitle)
+            } else {
+                missingSelectionView
+            }
+        case .archivedSection(let identifier, let sectionNumber):
+            if let item = archivedItem(withIdentifier: identifier) {
+                // Read about here, and restored only with its course, so the
+                // page has no button (#1002).
+                ContentUnavailableView {
+                    Label(
+                        ArchivedItem.title(courseCode: item.courseCode, sectionNumber: sectionNumber),
+                        systemImage: ArchivedItem.sectionSymbolName
+                    )
+                } description: {
+                    Text(item.subtitle)
+                }
+                .navigationTitle(noneSelectedTitle)
+            } else {
+                missingSelectionView
+            }
+        case .archivedGroup(let identifier):
+            if let group = workspace.archivedGroup(withIdentifier: identifier) {
+                // An archived course's page, with the group's name (#1002).
+                ContentUnavailableView {
+                    Label(group.title, systemImage: group.symbolName)
+                } description: {
+                    Text(archivedDescription(group.subtitle))
+                } actions: {
+                    Button("Restore") {
+                        workspace.whenTheFolderIsThere {
+                            Task { @MainActor in
+                                await workspace.restoreArchivedGroup(group)
+                            }
+                        }
+                    }
+                    .prominentButton(isEnabled: !workspace.restoreArchivedGroupWaits(group))
+                    .accessibilityIdentifier("restoreArchivedGroupButton")
                 }
                 .navigationTitle(noneSelectedTitle)
             } else {
@@ -267,14 +320,19 @@ struct MainWindowView: View {
                     .frame(maxWidth: 420)
                 } actions: {
                     Button("Restore…") {
-                        workspace.backupRestoreRequest = item
+                        workspace.whenTheFolderIsThere {
+                            workspace.backupRestoreRequest = item
+                        }
                     }
                     // The accent only while it can be pressed (#457).
                     .prominentButton(isEnabled: !workspace.restoreOfABackupWaits(item.courseCode))
                     .accessibilityIdentifier("restoreBackupButton")
                     Button("Delete Backup") {
-                        workspace.requestDeleteBackup(item)
+                        workspace.whenTheFolderIsThere {
+                            workspace.requestDeleteBackup(item)
+                        }
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteBackupButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -309,7 +367,7 @@ struct MainWindowView: View {
                 Button("New Course…") {
                     workspace.isShowingNewCourseWizard = true
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButton(isEnabled: !workspace.folderIsAway)
                 .accessibilityIdentifier("emptyStateAddCourseButton")
             }
             .navigationTitle(noneSelectedTitle)
@@ -333,6 +391,11 @@ struct MainWindowView: View {
     }
 
     // MARK: - Functions
+
+    /// The line under the name on the page of anything in Archived.
+    func archivedDescription(_ subtitle: String) -> String {
+        return "\(subtitle). It is not part of your courses until you restore it."
+    }
 
     func archivedItem(withIdentifier identifier: String) -> ArchivedItem? {
         for item in workspace.archivedItems {

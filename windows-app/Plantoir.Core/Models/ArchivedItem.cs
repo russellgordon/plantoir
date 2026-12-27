@@ -12,7 +12,10 @@ public sealed record ArchivedItem(string CourseCode, int? SectionNumber, DateTim
 {
     public string Id => FilePath;
 
-    public string Title => SectionNumber is int n ? $"{CourseCode} — Section {n}" : CourseCode;
+    public string Title => SectionNumber is int n ? TitleOf(CourseCode, n) : CourseCode;
+
+    /// <summary>A section's title in Archived, archived on its own or with its course.</summary>
+    public static string TitleOf(string courseCode, int section) => $"{courseCode} — Section {section}";
 
     /// <summary>Segoe Fluent glyph name analogues of the mac symbols.</summary>
     public bool IsCourse => SectionNumber is null;

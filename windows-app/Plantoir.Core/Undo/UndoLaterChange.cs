@@ -145,6 +145,10 @@ internal static class UndoLaterChange
     /// <summary>Every page the step's command was asked for: written, or right already.</summary>
     private static List<string> FilesAskedFor(UndoStep step) => [.. FilesWritten(step), .. step.FoundRight];
 
+    /// <summary>Whether <paramref name="later"/> writes a file of <paramref name="earlier"/>'s, or moves the folder it is in; the front page it keeps true by a rule counts as one of <paramref name="earlier"/>'s.</summary>
+    internal static bool WritesAFileOf(UndoStep earlier, UndoStep later) =>
+        UndoRestoreSetAside.PathsInside(earlier, FilesWritten(later)).Inside.Count > 0;
+
     private static bool NothingIsPartWay(UndoStep step, IReadOnlyList<string> setAside, string root, UndoJournal journal)
     {
         if (FilesWritten(step).All(path => UndoRestoreSetAside.IsInsideAny(path, setAside))) return true;

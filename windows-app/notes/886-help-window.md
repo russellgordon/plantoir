@@ -33,9 +33,7 @@ Branch `issue/886-help-window-win` from `origin/int/74-fifteenth-window` 3f73507
 
 ## Installer
 
-No line is needed to install Help: `installer.iss` line 123 takes the publish folder whole. One line is owed, in `[InstallDelete]` after line 120, so that a page a later release removes does not stay on a PC that updates:
-
-    Type: filesandordirs; Name: "{app}\Help"
+No line is needed to install Help: `installer.iss` line 123 takes the publish folder whole. `[InstallDelete]` empties `{app}\Help` first (D9b), in `installer.iss` and in `installer-tests/harness.iss`, which must match.
 
 ## The pieces after this one, step by step
 
@@ -131,19 +129,90 @@ A Mac word inside a contract sentence needs the sentence Windows itself shows, n
 10. The review's note that Windows has no control for "How late a scheduled deploy may still run" is out of date: `CourseSettingsView.xaml.cs` draws it. `CopilotLauncher.cs` is in the tree too, so `help/drafts-windows/set-up-assistant.md`'s line about GitHub Copilot is out of date.
 11. Shared text says "sheet" throughout; the Windows runs say "dialog" or avoid the word.
 
-**D9b, the window.** Invariant: Help is one window that shows only the installed `Help` folder.
-1. `Plantoir.Core/Models/HelpBook.cs`: the folder beside the exe (`AppContext.BaseDirectory`, `Help`), the ids from `pages.json`, `Address(id)`, `SearchAddress(words)` (`index.html?q=` with `Uri.EscapeDataString`), and `Decide(uri)`: a page of the book is shown; an `https` link opens in the browser through `ExternalLinks.Open`; anything else is refused. Plain unit tests.
-2. `Plantoir/HelpWindow.xaml(.cs)`: read how `PlanningTabView.cs` guards its WebView2 and reuse it. Map the folder with `CoreWebView2.SetVirtualHostNameToFolderMapping` to a `.invalid` host with `CoreWebView2HostResourceAccessKind.DenyCors`; decide in `NavigationStarting` and `NewWindowRequested`; block every other request in `WebResourceRequested`. `CoreWebView2.Profile.PreferredColorScheme` follows the app's theme (the pages follow `prefers-color-scheme` already).
-3. Title bar row: Back and Forward (greyed from `CanGoBack` and `CanGoForward` on `HistoryChanged`), Contents, and an `AutoSuggestBox` whose words are `interface-words.json`'s `searchLabel`, "Search Help". Alt+Left, Alt+Right and Ctrl+F; Escape in the box clears it. Each has a Narrator name; F6 moves between the row and the page.
-4. One window for the app, brought forward when asked again, as the Settings window is.
-5. `MainWindow.Menus.cs`: only `OpenPlantoirHelp` and `OpenPublishingAndDeploying` change; F1 is already Plantoir Help's. `PlantoirHelp.cs` loses its two web addresses; `SettingsUiTests.PlantoirHelpUiTests` and `ReviewWaitsAsItsMenuItemTests` (line 218) follow, with one window test. Re-take `DialogTitleScanTests`' census.
-6. The trail: `activityTrail.mustRecord` "opened Plantoir Help" says the page's id once the app carries the book. Contract unchanged; the line's wording is "opened Plantoir Help at the page <id>", the Mac's.
+**D9b, the window: WRITTEN (2026-12-27), not built.** Invariant: Help ▸ Plantoir Help opens Plantoir's own Help in one window of the app, with no network. What it is: documentation 12, "886c: the Help window". Where it differs from the steps first written here:
 
-**D9c, Help buttons and F1 in a dialog.** After D9b. The round "?" in the dialog's bottom-left corner (ruled 2026-11-20), named "Help", F1 for the same page; which dialog opens which page is the outline's `opensFrom` and the Mac's list.
+- The folder is not mapped to a host. `GuardedSite`, written since for the plans, serves each file itself and has the proxy that goes nowhere; the window uses it with one new option, `PagesArePlantoirsOwn` (the book's script files run, the web view keeps its own keys).
+- `pages.json` is not read: every id the app opens is written in the app and held to `outline.json` by a test.
+- No Contents button. "Contents" is in no contract and not in `interface-words.json`; every page's first line, "Plantoir Help", is a link to the contents.
+- No F6. No key of the app arrives while the keyboard is in the page (measured, `MenuAccessKeyUiTests`), so it could only go one way. Tab goes both ways.
+- Tips' buttons and Settings ▸ Other Assistants' links open the window too: `PlantoirHelp` has no web address any more. The Help link in the deploy token's dialog is left for D9c.
+
+Read live, 2026-12-27:
+- HIG, The menu bar, Help menu: "The Help menu — located at the trailing end of the menu bar — provides access to an app’s help documentation." and, of YourAppName Help, "When the content uses the Help Book format, opens the content in the built-in Help Viewer." Offering Help says nothing of where help opens.
+- Microsoft, Navigation history: "We recommend that you place the back button in the upper left corner of your app." That page hides a Back that cannot act; here it is greyed, as the preview's and the plans' are, since Forward stands beside it.
+- Microsoft, Auto-suggest boxes: "to make the AutoSuggestBox look like a typical search box, add a 'find' icon". Microsoft, `AreBrowserAcceleratorKeysEnabled`: the keys it stops include "Special keys for browser functions, such as Back, Forward, and Search".
+
+For a VM (the proof list is `vm-tools/guest/d27-886-help-window-win-proof.json`), looks owed:
+1. The contents page and a page, in light, in dark and in a contrast theme; and a change of light and dark while the window is open.
+2. Keyboard: F1; Tab from the row into the page and out again; Alt+Left and Alt+Right in the row and in the page, one step each; Ctrl+F in the row (the box) and in the page (find on the page); Escape empties the search box.
+3. Narrator: its first words as the window opens ("Plantoir Help"), and after a search.
+4. A second Help ▸ Plantoir Help with the window minimized, and behind the main window.
+5. A link to the web opens the browser. An installed copy, with the network off, opens Help; an update over an older copy leaves no old page.
+6. The window at its smallest and at Windows' largest text.
+
+Contract: `activityTrail.mustRecord`, "opened Plantoir Help", `carries` and `why` reworded, in a commit of its own.
+
+The review of D9b (clean, six lows): L1, L2, L4 and L6 mended, L5's reason corrected in documentation 12. L3 waits for the owner's sentence: when the page cannot be shown the window closes, and the trail and the tip have already said Help opened.
+
+**D9c, Help buttons and F1 in a dialog: WRITTEN (2026-12-27), not built.** Invariant: every Help button and Help link in the app, and F1, opens the page about the thing on screen, in the one Help window; none opens the website. What it is: documentation 12, "886e: the dialogs' Help buttons".
+
+Every place, and the page it opens:
+
+| Place | Page |
+|---|---|
+| Help > Plantoir Help, and F1 with no dialog up (D9b) | the contents |
+| Help > Publishing and Deploying (D9b) | publish-and-deploy |
+| A tip's button (D9b) | the tip's own page |
+| Settings, Other Assistants: Show Me How; GitHub's page for teachers, in the set-up's confirmation (D9b) | set-up-assistant; github-education |
+| Settings, Deploying: Add or Change a token (its Help link is gone; it opened the website) | deploy-tokens |
+| Settings, Other Assistants: the set-up's confirmation | set-up-assistant |
+| A deploy's questions: Cloudflare token and Account ID; Netlify token; surname, website address, address taken | cloudflare; netlify; site-address |
+| Add Class; Publish Pages and Hide Pages; Publish Class for a Date | add-next-class; publish-pages; publish-class-for-date |
+| Publish Linked Pages; a refused Rebuild Preview | links-checklist; preview |
+| Roll Over to a New Class; All Backups; Rename a course | roll-over; backups; rename-remove |
+| Classes dated later, at Deploy, and what its hide said | later-classes |
+| Schedule a deploy; Class Dates; Re-date Classes; Make Room | schedule-deploy; class-dates; redate; make-room |
+| Get Ready for the Start of the Year | start-of-year |
+| New Course or Club; New Reference Course | new-course; import-for-reference |
+| Add a Section; rename a folder; the folders Plantoir treats specially; rename the word for a unit | add-section; course-folders; special-folders; unit-word |
+| Keep a Copy for Reference; Set School Year; Import Courses for Reference (its three dialogs) | keep-for-reference; school-year; import-for-reference |
+| Copy a Page; New Group and Rename Group; a reference course's name is taken | copy-a-page; reference-groups; replace-reference-course |
+| An update held back; an update that needs an administrator | updates |
+| Quitting while work is under way (both forms) | quitting |
+| Report a Problem: what to include, nothing to report, could not be saved | report |
+| The question about a guidance file (Revise With) | revise-with |
+| Share unit plans, at every step | share-plan |
+
+Not Help, and left as they are: About's website and email links, the saved report's email link, the services' own pages a credential names, live site addresses. "What else does Plantoir use my folders for?" in Course Settings opens the app's own dialog, as the Mac's does; its "?" is in that dialog.
+
+A dialog the outline gives no page has no button, and F1 does nothing in it (as before).
+
+Read live, 2026-12-27:
+- HIG, Buttons, Help buttons: "Help buttons are circular, consistently sized buttons that contain a question mark."; "When possible, open the help topic that’s related to the current context."; "Include no more than one help button per window."; "Avoid displaying text that introduces a help button."; for a dialog with dismissal buttons, "Lower corner, opposite to the dismissal buttons and vertically aligned with them".
+- Microsoft, Keyboard accelerators: "Accelerators typically include the function keys F1 through F12"; its own example puts the key in the tooltip, "Rename (F2)", and here "Help (F1)".
+
+The review of D9c (one medium, four lows): labels wrap in every dialog with Help; Roll Over, All Backups and Rename a course have their pages, by three lines in the outline; Help stays while a dialog works; it is there from the dialog's first layout; the website's comment is corrected.
+
+Its confirmation (one medium): Help is a tab stop always, and each answer puts the focus on its own button, in section commands, Copy a Page and New Course. Microsoft, Keyboard interactions: "All interactive controls should have tab stops (unless they are in a group)".
+
+The second confirmation (one medium): an answer that comes while another window is in front moves the focus only when the dialog's window comes back, or WinUI would bring Plantoir over the Help being read.
+
+Left of D9c: the Settings panes have no Help button, on either platform, though the outline lists five of them. For the owner.
+
+For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:
+1. The button in light, dark and a contrast theme: round, "?" centred, level with the others, not cut off at the left.
+2. Dialogs with one, two and three buttons (the special folders; Add a Section; Class Dates), and at the smallest window with Windows' largest text: the other buttons are 44 narrower between them. **Class Dates ("Remember These Dates") and Import Courses for Reference's first dialog ("Choose a Backup or Archive…")**: each label whole, on two lines if it needs them, and Help level with the others. Look at Share Unit Plans ("Share Without a Password") too.
+3. No jump as a dialog opens: the button should be there in the first picture.
+4. Section commands: Help stays while the dialog works, once and not twice, a click on it and F1 still open Help, and the box does not change size (#655). Tab reaches Help while it works. At the answer, Enter presses Done and does not open Help; the same at the end of Copy a Page (Copy another) and New Course (Close). With the Help window in front when the answer comes, it stays in front.
+5. Keyboard: the first focus of each question is where it was (Cancel in Get Ready and in the quit question); Tab reaches Help last; Enter and Space on it open Help; F1 in the Settings window's token dialog. Narrator says "Help, button".
+6. The Help window comes in front of the dialog's window, and the dialog is still there behind it.
 
 **D9d, Windows' pictures**, last: the files `help/pictures/windows/<scene>-light.webp` and `-dark.webp`, and `"windows": true` on the scene.
 
 ## Set aside (not built)
 
+- A PC where a web view cannot be made (WebView2 missing or broken): the Help window opens and closes again, with a line in the diagnostic log only. The preview cannot show a page there either.
+- A developer's build with no runtime fetched has no `Help` folder: the window opens empty. `publish.ps1` refuses such a bundle.
+- Plantoir run from a network folder (`\\server\...`): the guard gives such a folder no address, so Help does not open.
 - A developer's build after only a file under `support/` changed keeps the old count of ready-made courses on a page; a publish always rebuilds.
 - Help open in a running copy while a developer builds again: the folder's swap can fail, as the exe's own copy does.

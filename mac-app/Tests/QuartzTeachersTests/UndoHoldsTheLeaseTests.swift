@@ -42,11 +42,14 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("UndoHoldsTheLeaseTests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        // A renamed course's built site goes with it: never the app's own.
+        BuildOutputLocation.buildsRootOverride = scratch.appendingPathComponent("builds", isDirectory: true)
         CourseActivity.reset()
         WorkLeaseRegistry.reconcile()
     }
 
     override func tearDown() async throws {
+        BuildOutputLocation.buildsRootOverride = nil
         UndoKillPoints.hook = nil
         UndoLeaseTaking.afterTheJudging = nil
         for lease in previews {
@@ -72,6 +75,10 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         let course: String? = shape["course"] as? String
         if let removes = shape["removes"] as? [String] {
             XCTAssertEqual(try UndoContractReplay.removeCourses(removes, root: root, in: journal), .applied(seq: 1))
+            return (journal, root)
+        }
+        if let oldCode = shape["renamedFrom"] as? String, let course {
+            XCTAssertEqual(try UndoContractReplay.renameACourse(from: oldCode, to: course, root: root, in: journal), .applied(seq: 1))
             return (journal, root)
         }
         if shape["shelf"] as? Bool ?? false {
@@ -195,6 +202,17 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         return false
     }
 
+    /// Every course a move of the case's step holds while it runs.
+    func coursesHeld(by shape: [String: Any]) -> [String] {
+        if let removes = shape["removes"] as? [String] {
+            return removes
+        }
+        if let oldCode = shape["renamedFrom"] as? String, let newCode = shape["course"] as? String {
+            return [oldCode, newCode]
+        }
+        return ["TST1O"]
+    }
+
     func isAStep(_ answer: UndoAvailability) -> Bool {
         if case .step = answer {
             return true
@@ -249,7 +267,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             }
             letGo(root: root)
         }
-        XCTAssertGreaterThanOrEqual(number, 26)
+        XCTAssertGreaterThanOrEqual(number, 34)
         XCTAssertEqual(failures, [])
     }
 
@@ -264,7 +282,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let made = try makeStep(testCase["step"] as? [String: Any] ?? [:], named: "move" + String(number))
             let root: URL = made.root
             let removes: [String]? = (testCase["step"] as? [String: Any])?["removes"] as? [String]
-            let coursesHeld: [String] = removes ?? ["TST1O"]
+            let coursesHeld: [String] = coursesHeld(by: testCase["step"] as? [String: Any] ?? [:])
             if testCase["move"] as? String == "redo" {
                 XCTAssertEqual(made.journal.undoNewest(resolveRoot: { _ in root }), .undone(seq: 1))
             }
@@ -328,7 +346,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             }
             letGo(root: root)
         }
-        XCTAssertGreaterThanOrEqual(number, 9)
+        XCTAssertGreaterThanOrEqual(number, 12)
         XCTAssertEqual(failures, [])
     }
 
