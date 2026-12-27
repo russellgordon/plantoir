@@ -85,6 +85,11 @@ public static class PlanSharingWording
     public const string StillShared = "The unit plans are still shared.";
     public const string CouldNotReachCloudflare = "Plantoir could not reach Cloudflare. Check that this computer is online, then try again.";
     public const string TryAgain = "Try Again";
+    public const string TryAgainAdvice = "Try again.";
+    public const string ReportIfItHappensAgain = "If it happens again, choose Report a Problem… from the Help menu.";
+
+    /// <summary>What a failed run says when Plantoir does not know why, each on a line of its own (<c>oneSheet.failed.noKnownCause</c>, ruling 269.5).</summary>
+    public static readonly IReadOnlyList<string> NoKnownCause = new[] { TryAgainAdvice, ReportIfItHappensAgain };
     public const string NewPasswordSavedTitle = "Share the plans again with the new password?";
     public const string NewPasswordSavedMessage = "The new password is not in use yet.";
     public const string AskedForNowLabel = "Asked for now";

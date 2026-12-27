@@ -154,6 +154,9 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("Height = part == sideBySide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto", tables);
         Assert.Contains("Content = new RoomOffered(content);", tables);
         Assert.DoesNotMatch(new Regex(@"\bHeight = (height|\d)"), tables);
+        // A long unit name puts the next filter on a line of its own, and no column is narrower than its heading.
+        Assert.Contains("return new WrapRow(new UIElement[] { search, unit, keysOnly }, ", tables);
+        Assert.Contains("MinWidth = _headingWidths[index]", tables);
     }
 
     /// <summary><c>oneSheet.rule</c>: a line of output makes the step again, and loses neither what was typed nor the step itself.</summary>
@@ -186,6 +189,17 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("_share.WhatDidNotHappen", ended);
         Assert.Contains("_primary = () => StartAgain(_share.Choice);", ended);
         Assert.Contains("PlanSharingWording.TryAgain, \"Done\", PrimaryKind.TakesEnterWhenEnabled);", ended);
+    }
+
+    /// <summary><c>oneSheet.failed.noKnownCause</c>: what to do is drawn, a line each, only when there is no why, and read out with the rest.</summary>
+    [Fact]
+    public void AFailureWithNoKnownCauseSaysWhatToDo()
+    {
+        string ended = Method(AppSource("Views", "PlanShareDialog.cs"), "private void MakeEnded()");
+        Assert.Contains("toDo = isWell || why is not null ? Array.Empty<string>() : PlanSharingWording.NoKnownCause;", ended);
+        Assert.Contains("content.Children.Add(Paragraph(toDo[index], $\"planShareWhatToDo{index}\"));", ended);
+        Assert.Contains("SayAloud(said, string.Join(\" \", new[] { outcome, why }.OfType<string>().Concat(toDo)), \"planShareOutcome\");", ended);
+        Assert.Contains("isOpen: !isWell && _share.TheDetailsSayMore", ended);
     }
 
     [Fact]

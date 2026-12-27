@@ -133,6 +133,11 @@ public sealed class PlanShareWindowContractTests : IDisposable
         }
     }
 
+    /// <summary><c>oneSheet.failed.noKnownCause</c> (ruling 269.5): which words, and in which order.</summary>
+    [Fact]
+    public void AFailureWithNoKnownCauseSaysWhatToDoInTheContractsWords() =>
+        Assert.Equal(Share["oneSheet"]!["failed"]!["noKnownCause"]!["words"]!.AsArray().Select(key => Word(key!.ToString())), PlanSharingWording.NoKnownCause);
+
     /// <summary><c>oneSheet.filesButton</c>, for every choice of <c>warningCases</c>: Share only when pressing it starts the share.</summary>
     [Fact]
     public void TheFilesButtonSaysContinueWhenThePasswordQuestionFollows()

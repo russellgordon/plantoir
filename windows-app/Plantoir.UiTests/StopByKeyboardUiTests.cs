@@ -344,7 +344,7 @@ public class StopByKeyboardUiTests
         // The deploy itself has begun, and cannot finish while the folder is held.
         Assert.True(Retry.WhileFalse(() => DeployStarts(app) >= 1, TimeSpan.FromMinutes(10), TimeSpan.FromMilliseconds(200)).Result,
                     $"the deploy never reached its destination (phase \"{Phase(app)}\")");
-        app.Find("taskDetailsDisclosure", "Show details").AsButton().Invoke();
+        app.Find("taskDetailsDisclosure", TaskDetailsWording.Show).AsButton().Invoke();
         var answerBox = app.Find("consoleInputField", "the console's answer box");
         app.ClickMiddleOf(answerBox);
         Assert.True(Retry.WhileFalse(() => answerBox.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result,
@@ -382,7 +382,7 @@ public class StopByKeyboardUiTests
         using var app = new DrivenApp(courses => WriteCourse(courses, out published));
         app.SelectSection(Code, 1);
         StartDeploy(app, 1);
-        app.Find("taskDetailsDisclosure", "Show details").AsButton().Invoke();
+        app.Find("taskDetailsDisclosure", TaskDetailsWording.Show).AsButton().Invoke();
         var stop = app.Find("consoleStopButton", "the console's Stop");
         stop.AsButton().Invoke();
         var asked = Asked(app, "the console's Stop on a running deploy");
@@ -574,7 +574,7 @@ public class StopByKeyboardUiTests
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromSeconds(1)),
                                     TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200)).Result is not null,
                     "Create was pressed but the wizard never started work");
-        app.Find("taskDetailsDisclosure", "Show details").AsButton().Invoke();
+        app.Find("taskDetailsDisclosure", TaskDetailsWording.Show).AsButton().Invoke();
         var stop = Retry.WhileNull(() => app.FindOrNull("consoleStopButton", TimeSpan.FromMilliseconds(300)) is { IsOffscreen: false } shown ? shown : null,
                                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(stop is not null, $"the wizard's console shows no Stop while it works (phase \"{Phase(app)}\")");

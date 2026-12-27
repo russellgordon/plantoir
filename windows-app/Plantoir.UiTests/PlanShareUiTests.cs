@@ -127,7 +127,9 @@ public class PlanShareUiTests
     /// them, writing each answer on a line of <c>answers.txt</c>. A no ends as
     /// the real one does. A yes meets no network.
     /// </summary>
-    internal static void StandInThatAsks(string workingFolder)
+    /// <param name="afterAYes">What it prints then; the check of the saved token meeting no network, unless another is given.</param>
+    internal static void StandInThatAsks(string workingFolder,
+        string afterAYes = "Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there.")
     {
         int year = SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now));
         string Listed(string name) => "Write-Host '" + PlanShareLists.DocumentMarker + " {\"place\": \"unit-1-cells/pdfs/" + name + "\", \"name\": \"" + name
@@ -141,7 +143,7 @@ public class PlanShareUiTests
             "$answer = Read-Host '" + PlanShareLists.Question + " [y/N]'\r\n" +
             "Add-Content -LiteralPath \"$PSScriptRoot\\answers.txt\" -Value $answer\r\n" +
             "if ($answer -ne 'y') { Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed'; exit 0 }\r\n" +
-            "Write-Host 'Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there.'\r\nexit 1\r\n";
+            "Write-Host '" + afterAYes + "'\r\nexit 1\r\n";
         File.WriteAllText(Path.Combine(workingFolder, "deploy.ps1"), launcher, new UTF8Encoding(true));
     }
 
@@ -236,6 +238,36 @@ public class PlanShareUiTests
         ButtonOf(tables, "CloseButton").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Cancel did not end the share");
         Assert.Equal(new[] { "y", "n" }, Answers(app));
+    });
+
+    /// <summary>
+    /// <c>oneSheet.failed.noKnownCause</c> (ruling 269.5): what did not happen,
+    /// then what to do, a line each, with the details closed until Show Details.
+    /// </summary>
+    [UiFact]
+    public void AFailureWithNoKnownCauseSaysWhatToDoWithTheDetailsClosed() => PlanningTabUiTests.WithAnAssistant(() =>
+    {
+        using var app = Launch("{\"documents\": {}}");
+        StandInThatAsks(app.WorkspacePath, "Unexpected answer (code 8000013)");
+        ShowTheBar(app);
+        app.Find("planShareButton", "Share Unit Plans").AsButton().Invoke();
+        ButtonOf(StepAsking(app, PlanSharingWording.ListsSheetTitle), "PrimaryButton").AsButton().Invoke();
+        ButtonOf(StepAsking(app, PlanSharingWording.CrawlerWarningTitle), "PrimaryButton").AsButton().Invoke();
+
+        AutomationElement failed = StepAsking(app, PlanSharingWording.NotShared);
+        AutomationElement first = app.Find("planShareWhatToDo0", "what to do"), second = app.Find("planShareWhatToDo1", "the second line");
+        Assert.Equal(PlanSharingWording.TryAgainAdvice, first.Name);
+        Assert.Equal(PlanSharingWording.ReportIfItHappensAgain, second.Name);
+        Assert.True(first.BoundingRectangle.Bottom <= second.BoundingRectangle.Top, "the two are not on lines of their own");
+        AutomationElement details = app.Find("planShareDetails", TaskDetailsWording.Show);
+        Assert.Equal(TaskDetailsWording.Show, details.Name);
+        Assert.DoesNotContain(DrivenApp.TextsUnder(failed), text => text.Contains("8000013", StringComparison.Ordinal));
+        WindowPicture.IfAsked(app.Window, "269-no-known-cause");
+        details.AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => details.Name == TaskDetailsWording.Hide, Patience).Result, "the button does not say " + TaskDetailsWording.Hide);
+        Assert.True(Retry.WhileFalse(() => DrivenApp.TextsUnder(failed).Any(text => text.Contains("8000013", StringComparison.Ordinal)), Patience).Result, "the details are not shown");
+        ButtonOf(failed, "CloseButton").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Done did not close the dialog");
     });
 
     // MARK: - Quitting

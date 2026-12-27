@@ -3892,7 +3892,7 @@ pipes leaks those handles into the launcher instead.
 
 When that happens the app captures nothing, and what the app sends the
 launcher never reaches it. Under `dotnet test` that shows as a task that
-"failed (exit code 1) after 1s" with an EMPTY transcript in Show details —
+"failed (exit code 1) after 1s" with an EMPTY transcript in Show Details —
 the pipe gives the child EOF, and `input()` in `setup_course.py` dies. With
 output redirected to a file it instead HANGS on the first prompt, with the
 launcher's output sitting in the redirect target. Both read like a broken
@@ -8087,7 +8087,7 @@ since then (see "A test that runs a launcher"), so a second fact,
 `TheFolderPublishsDonePanelStaysInsideASqueezedWindow`, publishes a course to a
 folder, squeezes the window the same way and measures the Done panel's five
 parts — the phase, the folder sentence (given its own id for this), Show in
-File Explorer, the render note and Show details — each an element with an
+File Explorer, the render note and Show Details — each an element with an
 automation peer, a missing one FAILING the test (`%TEMP%\plantoir-214-donepanel.txt`).
 Measured 2026-10-01 22:31 (bundle 11, last round), verbatim: "window 900x737;
 taskPhaseLabel 33x20 (bottom 167); publishedFolderSentence 631x19 (bottom
@@ -20075,7 +20075,7 @@ Ruling 79, first half: `theCoursesRow` and `theSectionsRow` beside the rule abov
   each row drawn, since WinUI can leave the last row's chevron on a control it
   uses again.
 - A section's row (`SidebarSelection.ArchivedSection`) has no menu and its page no
-  button. The fold is kept by the archive's file name, with the window's others.
+  button: after the date it says which course to restore (ruling 269.1). The fold is kept by the archive's file name, with the window's others.
 
 ## The deploy folder is chosen, never typed (#986 e, the mac's)
 

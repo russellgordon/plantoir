@@ -774,8 +774,8 @@ internal static class Steps_
             }
             // The details may be folded away; open them once to read the address.
             if (ById(window, "taskDetailsDisclosure") is { } disclosure
-                && (ById(window, "DisclosureLabel")?.Name ?? "") == "Show details")
-                Press(disclosure, "Show details");
+                && (ById(window, "DisclosureLabel")?.Name ?? "") == "Show Details")
+                Press(disclosure, "Show Details");
         }
         catch { }
         return null;
@@ -785,9 +785,9 @@ internal static class Steps_
     {
         try
         {
-            if ((ById(window, "DisclosureLabel")?.Name ?? "") == "Show details" && ById(window, "taskDetailsDisclosure") is { } disclosure)
+            if ((ById(window, "DisclosureLabel")?.Name ?? "") == "Show Details" && ById(window, "taskDetailsDisclosure") is { } disclosure)
             {
-                Press(disclosure, "Show details");
+                Press(disclosure, "Show Details");
             }
             // The details draw a moment after they are shown: read until they have text, for up to ten seconds.
             string longest = "";

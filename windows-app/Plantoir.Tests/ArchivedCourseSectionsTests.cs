@@ -149,6 +149,7 @@ public sealed class ArchivedCourseSectionsTests : IDisposable
         Assert.Contains("if (ArchivedShelf.IsAtOrUnder(item, Workspace.Selection)) Workspace.Selection = null;", pane);
         Assert.Contains("HighlightTheSelection(); ShowTheChevronOf(row);", pane);
         Assert.Contains("HasUnrealizedChildren=\"{x:Bind OpensOnRowsReadThen}\"", Source("Views", "SidebarPane.xaml"));
-        Assert.Contains("EmptyState(ArchivedItem.TitleOf(itsCourse.CourseCode, archivedNumber), itsCourse.Subtitle, null, null);", Source("MainWindow.xaml.cs"));
+        // Its date, then how it comes back (ruling 269.1), in one paragraph.
+        Assert.Contains("EmptyState(ArchivedItem.TitleOf(itsCourse.CourseCode, archivedNumber), $\"{itsCourse.Subtitle}. {RestoreWholeCourseWording.RestoreTheCourseForThisSection(itsCourse.CourseCode)}\", null, null);", Source("MainWindow.xaml.cs"));
     }
 }

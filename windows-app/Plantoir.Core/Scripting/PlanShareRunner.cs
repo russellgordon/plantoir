@@ -137,7 +137,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     /// <summary>
     /// Why the run did not do its work, under <see cref="WhatDidNotHappen"/>;
-    /// null when nothing more can be said. A share that something else ended is
+    /// null when Plantoir does not know, and <see cref="PlanSharingWording.NoKnownCause"/>
+    /// is said instead. A share that something else ended is
     /// as it was before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
     /// </summary>
     public string? WhyItFailed
@@ -154,8 +155,11 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Whether the details are open from the start under a run that failed: they hold what the sentences do not.</summary>
-    public bool TheDetailsSayMore => _theOutputListsWhatToFix || WhyItFailed is null;
+    /// <summary>
+    /// Whether the details are open from the start under a run that failed: only
+    /// when they list what in the plans needs fixing first (ruling 269.5).
+    /// </summary>
+    public bool TheDetailsSayMore => _theOutputListsWhatToFix;
 
     /// <summary>Whether this school year's plans were shared when the run was started; not so of a share or a Stop Sharing left unfinished.</summary>
     private bool _wasAlreadyShared;
@@ -533,7 +537,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         Lists = null;
         _recordAtTheStart = RecordText();
         _progress = new PlanShareProgress(Choice, work.CourseFolder, work.Year) { IsPuttingBack = isAPuttingBack };
-        // What a run that something else ended had said is kept, for Show details.
+        // What a run that something else ended had said is kept, for Show Details.
         Runner.Run(LauncherName, arguments, work.WorkingFolder, keepTranscript: isAPuttingBack && _endedWithoutACancel);
         if (Runner.LaunchProblem is not null) return false;
         Runner.IsBetweenPhases = true;

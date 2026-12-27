@@ -123,6 +123,11 @@ public class PlanShareFilesStepUiTests
         AutomationElement step = OpenTheFilesStep(app);
         AllOfItIsSeen(app, step, "the smallest window");
         WindowPicture.IfAsked(app.Window, "992-files-smallest");
+        // The two narrow columns' headings, each with its sorting arrow, for the picture.
+        app.Find("planShareSharedSortFolder", "the Folder heading").AsButton().Invoke();
+        app.Find("planShareNotSharedSortKind", "the Kind heading").AsButton().Invoke();
+        WindowMinimumUiTests.Settle(app.Window);
+        WindowPicture.IfAsked(app.Window, "992-files-smallest-sorted");
         TheWordsAreAsTallInALargeWindow(app, step, HeightsOfTheWords(step), "the smallest window");
         CancelTheShare(app, step);
     });
@@ -229,7 +234,7 @@ public class PlanShareFilesStepUiTests
         CancelTheShare(app, step);
     });
 
-    /// <summary>The right-click menu shows the key beside the move.</summary>
+    /// <summary>The right-click menu shows the key beside the move, which leaves the keyboard on the row now in the same place.</summary>
     [UiFact]
     public void TheRightClickMenuShowsTheKey() => PlanningTabUiTests.WithAnAssistant(() =>
     {
@@ -243,6 +248,7 @@ public class PlanShareFilesStepUiTests
         WindowPicture.IfAsked(app.Window, "992-files-right-click");
         DrivenApp.PressMenuItem(move);
         TheTablesHold(app, "Tissues.pdf", "Cells.pdf", "the right-click menu's move");
+        TheKeyboardIsOn(app, Shared, "Tissues.pdf");
         CancelTheShare(app, step);
     });
 

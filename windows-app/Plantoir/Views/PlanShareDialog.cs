@@ -36,7 +36,7 @@ public sealed class PlanShareDialog
     private readonly ContentDialog _dialog;
     private readonly StopQuestionAsking _stopAsking = new(StopQuestion.Share, App.Settings);
 
-    /// <summary>The console, kept through every step: drawn under Show details.</summary>
+    /// <summary>The console, kept through every step: drawn under Show Details.</summary>
     private readonly TextBlock _console = new()
     {
         FontFamily = new FontFamily("Consolas"), FontSize = 12, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap,
@@ -561,7 +561,7 @@ public sealed class PlanShareDialog
     /// <summary>
     /// A run that ended with something still to do: the notice's bold sentence
     /// and its paragraphs, with no sign (ruling 221.3; the planning bar's
-    /// banner keeps its own), Show details, Try Again and Done.
+    /// banner keeps its own), Show Details, Try Again and Done.
     /// </summary>
     private void MakeNotice(PlanShareNotice notice, string identifier, Action? tryAgain)
     {
@@ -579,9 +579,9 @@ public sealed class PlanShareDialog
     }
 
     /// <summary>
-    /// How it ended. A run that failed says what did not happen, then why,
-    /// when Plantoir knows, with Try Again, which starts the same thing again
-    /// here (<c>oneSheet.failed</c>).
+    /// How it ended. A run that failed says what did not happen, then why, or,
+    /// when Plantoir does not know, what to do, with Try Again, which starts
+    /// the same thing again here (<c>oneSheet.failed</c>).
     /// </summary>
     private void MakeEnded()
     {
@@ -600,7 +600,9 @@ public sealed class PlanShareDialog
         var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
         content.Children.Add(line);
         if (outcome is not null && why is not null) content.Children.Add(Paragraph(why, "planShareExplanation"));
-        SayAloud(said, outcome is null || why is null ? said.Text : $"{outcome} {why}", "planShareOutcome");
+        IReadOnlyList<string> toDo = isWell || why is not null ? Array.Empty<string>() : PlanSharingWording.NoKnownCause;
+        for (int index = 0; index < toDo.Count; index++) content.Children.Add(Paragraph(toDo[index], $"planShareWhatToDo{index}"));
+        SayAloud(said, string.Join(" ", new[] { outcome, why }.OfType<string>().Concat(toDo)), "planShareOutcome");
         Grid whole = WithTheDetails(content, isOpen: !isWell && _share.TheDetailsSayMore);
         _close = Finish;
         if (isWell)
@@ -631,7 +633,7 @@ public sealed class PlanShareDialog
         {
             scroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             room.Visibility = scroll.Visibility;
-            words.Content = open ? "Hide details" : "Show details";
+            words.Content = TaskDetailsWording.For(open);
             if (open) DrawTheConsole();
         }
         words.Click += (_, _) => Show(scroll.Visibility != Visibility.Visible);

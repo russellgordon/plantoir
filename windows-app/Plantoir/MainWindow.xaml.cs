@@ -1912,7 +1912,8 @@ public sealed partial class MainWindow : Window
             case SidebarSelection.ArchivedSection(var archiveId, var archivedNumber)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == archiveId) is { } itsCourse:
                 // Read about here, and restored only with its course: no button (#1002 d).
-                DetailHost.Content = EmptyState(ArchivedItem.TitleOf(itsCourse.CourseCode, archivedNumber), itsCourse.Subtitle, null, null);
+                DetailHost.Content = EmptyState(ArchivedItem.TitleOf(itsCourse.CourseCode, archivedNumber),
+                    $"{itsCourse.Subtitle}. {RestoreWholeCourseWording.RestoreTheCourseForThisSection(itsCourse.CourseCode)}", null, null);
                 break;
             case SidebarSelection.ArchivedGroup
                 when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:

@@ -524,6 +524,31 @@ public sealed class PlanShareRunnerTests : IDisposable
         });
     }
 
+    /// <summary>
+    /// <c>oneSheet.failed.noKnownCause</c> (ruling 269.5): with no known cause
+    /// the details stay closed, whatever was pressed.
+    /// </summary>
+    [Theory]
+    [InlineData(PlanShareChoice.ShareOpen)]
+    [InlineData(PlanShareChoice.ShareAgain)]
+    [InlineData(PlanShareChoice.ChangePassword)]
+    [InlineData(PlanShareChoice.Stop)]
+    public async Task AFailureWithNoKnownCauseKeepsTheDetailsClosed(PlanShareChoice choice)
+    {
+        if (choice != PlanShareChoice.ShareOpen)
+            File.WriteAllText(PlanSharing.MarkerPath(_course, 2026), "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\"}");
+        WriteTheLauncher("Write-Host 'Unexpected answer (code 8000013)'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, choice, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+            Assert.NotNull(runner.WhatDidNotHappen);
+            Assert.Null(runner.WhyItFailed);
+            Assert.False(runner.TheDetailsSayMore);
+        });
+    }
+
     /// <summary><c>oneSheet.failed</c>: a share that did reach the website is not said not to have been shared.</summary>
     [Fact]
     public async Task AShareWhosePasswordCouldNotBeConfirmedIsNotSaidNotToBeShared()

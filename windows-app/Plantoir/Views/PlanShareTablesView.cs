@@ -367,8 +367,15 @@ public sealed class PlanShareTablesView : UserControl
                 Text = isShared ? PlanShareTableWording.MoveToNotShared : PlanShareTableWording.MoveToShared, KeyboardAcceleratorTextOverride = key,
             };
             AutomationProperties.SetAcceleratorKey(move, key);
-            move.Click += (_, _) => MoveTheChosen(table.Which, other);
-            row.ContextFlyout = new MenuFlyout { Items = { move } };
+            var menu = new MenuFlyout { Items = { move } };
+            move.Click += (_, _) =>
+            {
+                // WinUI raises this before it closes the menu, which still has the keyboard.
+                List<string> places = ChosenIn(table).Select(chosen => chosen.Place).ToList();
+                int index = PlaceAmongThoseThatStay(table, row, places);
+                if (Move(places, other)) menu.Closed += (_, _) => FocusARowAgain(table, index, FocusState.Programmatic, places);
+            };
+            row.ContextFlyout = menu;
         }
         // As File Explorer: a right-click on a row that is not chosen chooses it alone.
         row.ContextRequested += (_, _) => { if (!row.IsSelected) table.Rows.SelectedItem = row; };
@@ -389,14 +396,16 @@ public sealed class PlanShareTablesView : UserControl
     private void MoveTheChosen(PlanShareTable from, PlanShareTable to) =>
         Move(ChosenIn(from == PlanShareTable.Shared ? _shared : _notShared).Select(document => document.Place).ToList(), to);
 
-    private void Move(IReadOnlyList<string> places, PlanShareTable to)
+    /// <returns>Whether a document moved, and so whether the rows were made again.</returns>
+    private bool Move(IReadOnlyList<string> places, PlanShareTable to)
     {
         (Table Table, int Row, FocusState State)? focused = FocusedRow(places);
-        if (_tables.Move(places, to) is not { } said) return;
+        if (_tables.Move(places, to) is not { } said) return false;
         Draw();
         if (focused is { } was) FocusARowAgain(was.Table, was.Row, was.State, places);
         FrameworkElementAutomationPeer.CreatePeerForElement(_counts)?.RaiseNotificationEvent(
             AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.MostRecent, said, "planShareMoved");
+        return true;
     }
 
     /// <summary>The row with the keyboard, by its place among those of its table that stay; null when no row has it.</summary>
@@ -405,14 +414,14 @@ public sealed class PlanShareTablesView : UserControl
         if (XamlRoot is null || FocusManager.GetFocusedElement(XamlRoot) is not ListViewItem focused) return null;
         foreach (Table table in new[] { _shared, _notShared })
         {
-            int index = table.Rows.Items.IndexOf(focused);
-            if (index < 0) continue;
-            int leavingAbove = table.Rows.Items.Take(index).OfType<ListViewItem>().Select(row => (PlanShareDocument)row.Tag)
-                                    .Count(document => document.Movable && leaving.Contains(document.Place));
-            return (table, index - leavingAbove, focused.FocusState);
+            if (table.Rows.Items.Contains(focused)) return (table, PlaceAmongThoseThatStay(table, focused, leaving), focused.FocusState);
         }
         return null;
     }
+
+    private static int PlaceAmongThoseThatStay(Table table, ListViewItem row, IReadOnlyList<string> leaving) =>
+        table.Rows.Items.OfType<ListViewItem>().TakeWhile(above => above != row).Select(above => (PlanShareDocument)above.Tag)
+             .Count(document => !(document.Movable && leaving.Contains(document.Place)));
 
     /// <summary>
     /// The rows are made again by a move, so the keyboard would be left

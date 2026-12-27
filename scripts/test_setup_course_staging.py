@@ -276,7 +276,7 @@ class SetupNewCourseIntoStaging(unittest.TestCase):
                     self.assertIn(f"You can preview {code}, section 1", output)
                     self.assertIn(f"You can deploy {code}, section 2", output)
                     self.assertNotIn(folder + ",", output, "a command names the hidden folder")
-                    # Show details prints this transcript; a teacher reads
+                    # Show Details prints this transcript; a teacher reads
                     # where the course will land, never the hidden folder.
                     self.assertNotIn(folder, output, "a line names the hidden folder")
                     landing = courses / code

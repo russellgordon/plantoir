@@ -51,7 +51,7 @@
                  multi-destination run has finished — occupies the exact
                  slot LiveLink/FolderResult would for a single destination,
                  rather than being appended after the whole panel, so it
-                 never floats below "Show details" (see
+                 never floats below "Show Details" (see
                  documentation/13-windows-port-archive.md, the multi-leg console). -->
             <StackPanel x:Name="DestinationLinks" Visibility="Collapsed" Spacing="10"
                         AutomationProperties.AutomationId="destinationLinks" />
@@ -160,7 +160,7 @@
                 Click="Disclosure_Click" AutomationProperties.AutomationId="taskDetailsDisclosure">
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <FontIcon x:Name="DisclosureChevron" Glyph="&#xE76C;" FontSize="10" Opacity="0.7" />
-                <TextBlock x:Name="DisclosureLabel" Text="Show details" Opacity="0.7" FontSize="13" />
+                <TextBlock x:Name="DisclosureLabel" Opacity="0.7" FontSize="13" />
             </StackPanel>
         </Button>
 
