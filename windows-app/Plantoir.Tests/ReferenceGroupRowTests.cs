@@ -189,7 +189,7 @@ public sealed class ReferenceGroupRowTests
         Assert.Contains("ReferenceGroupActions.OnScreen(selection, GroupsDrawnNow(), headingIsOpen: _referenceGroup is { IsExpanded: true })", groups);
         // Folding or opening any heading rules the menus and − again.
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
-        Assert.Contains("RefreshSectionsWork(row); _foldRuling.Ask();", Between(sidebar, "private void Tree_Expanding(", "/// <summary>"));
+        Assert.Contains("RefreshSectionsWork(row); if (row.Archived is { IsCourse: true } archivedCourse) _ = ReadTheSectionsOf(archivedCourse); _foldRuling.Ask();", Between(sidebar, "private void Tree_Expanding(", "/// <summary>"));
         Assert.Contains("nor a group what the menus act on. _foldRuling.Ask();", Between(sidebar, "private void Tree_Collapsed(", "public void Attach("));
         Assert.Contains("() => { if (!_window.IsClosed) _window.ApplyMenuEnablement(); });", Between(sidebar, "_foldRuling = new RedrawOnce(", "Tree.AddHandler("));
         string perform = Between(Source("Views", "SidebarPane.Menus.cs"), "internal bool Perform(Item item, SidebarSelection? row)", "if (course is null) return true;");
