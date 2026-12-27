@@ -256,10 +256,14 @@ public static class ScheduledRun
         /// marker in the state folder (<see cref="AppUpdates.LiveInstaller"/>).
         /// </summary>
         public Func<int?> Installing { get; init; } = () => AppUpdates.LiveInstaller(AppDataRoot.Current);
+
+        /// <summary>Whether a new version of Plantoir was being copied over this one at that moment (#781): <see cref="AppUpdates.WasBeingInstalledAt"/>.</summary>
+        public Func<DateTimeOffset, bool> WasBeingInstalledAt { get; init; } = moment => AppUpdates.WasBeingInstalledAt(AppDataRoot.Current, moment);
     }
 
     /// <summary>How the run ended — for the process's exit code and for tests.</summary>
-    public enum Ending { Deployed, StoodDown, NoLongerStands, JobUnreadable }
+    /// <remarks><see cref="LeftForLater"/>: a new version was being installed, so the deploy still stands and goes out afterwards (#781).</remarks>
+    public enum Ending { Deployed, StoodDown, NoLongerStands, JobUnreadable, LeftForLater }
 
     /// <summary>Run the job at <paramref name="jobPath"/> now.</summary>
     public static Ending Execute(string jobPath, World? world = null, string? taskToken = null)
@@ -278,15 +282,16 @@ public static class ScheduledRun
         // image, so when the installer reaches that file the copy fails "in
         // use", a silent install aborts, and its rollback after [InstallDelete]
         // leaves a broken install (measured 2026-11-12, case B). The deploy is
-        // recorded and turned off the way every stood-down run is: the
-        // section's band says it did not run and to deploy it or schedule
-        // another, and the trail says why.
+        // NOT lost (#781, ruling 220.10): its task and its job stay as they
+        // are, nothing is recorded for the section, and it goes out like any
+        // other missed deploy (#1179): asked for when Plantoir next opens
+        // (TaskScheduling.StartWhatWasMissed), or at the task's own next try
+        // once the install is over. That start decides whether it is too late.
         if (world.Installing() is { } installer)
         {
             ActivityTrail.Note(ActivityTrail.Event.ScheduledPublishWaitedForTheCourse,
                 InstallStoodDownLine(installer), job.CourseCode, job.Section);
-            StandDown(job, world, ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow, WrapperCouldNotBeWritten);
-            return Ending.StoodDown;
+            return Ending.LeftForLater;
         }
 
         var course = ReadCourse(job.WorkingFolder, job.CourseCode);
@@ -298,7 +303,10 @@ public static class ScheduledRun
         TimeSpan? lateBy = job.ScheduledFor is { } moment ? world.Now() - moment : null;
         if (IsTooLate(lateBy, window))
         {
-            StandDown(job, world, ScheduledPublishOutcome.Kind.TooLateToRun, "");
+            // Why it did not run at its moment, when that was an install (#781, ruling 220.10).
+            bool wasInstalling = job.ScheduledFor is { } setFor && world.WasBeingInstalledAt(setFor);
+            StandDown(job, world, wasInstalling ? ScheduledPublishOutcome.Kind.NewVersionWasBeingInstalled
+                                                : ScheduledPublishOutcome.Kind.TooLateToRun, "");
             return Ending.StoodDown;
         }
 
@@ -375,6 +383,15 @@ public static class ScheduledRun
             // waited deploys nothing and writes nothing: the teacher did that.
             if (!StillStands(job, jobPath)) return Ending.NoLongerStands;
 
+            // Once only (#1179): the task is tried again while it stands, so a
+            // run cut short after it began to deploy (the PC restarted) is met
+            // by a later start. That start deploys nothing and removes the task.
+            if (TaskScheduling.HasBegun(job))
+            {
+                ClearIfStillMine(job, jobPath);
+                return Ending.NoLongerStands;
+            }
+
             // 4. The settings as they are NOW (#347) — re-read, since a Save
             // made during the wait counts.
             course = ReadCourse(job.WorkingFolder, job.CourseCode);
@@ -450,6 +467,7 @@ public static class ScheduledRun
                 StandDown(job, world, ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow, WrapperCouldNotBeWritten);
                 return Ending.StoodDown;
             }
+            TaskScheduling.SayItHasBegun(job);
             // Sure to deploy from here: a front page left refused is changed
             // first, as when Deploy is pressed (#1175, ruling 230.2). Refused
             // again, the deploy goes ahead with it as it is.
@@ -499,7 +517,7 @@ public static class ScheduledRun
     /// — another program's work on the course, a copy of the folder's tools
     /// (#477), or both — and, for a copy, which program.
     /// </summary>
-    /// <summary>The line when the run met an installer replacing Plantoir (#700), and stood down at once.</summary>
+    /// <summary>The line when the run met an installer replacing Plantoir (#700), and stopped at once, its deploy left for later (#781).</summary>
     internal static string InstallStoodDownLine(int installer) =>
         $"did not run: a new version of Plantoir was being installed (process {installer}), so it stood down at once and left the site as it was";
 
@@ -550,7 +568,10 @@ public static class ScheduledRun
         // By the token each setting writes, not by the moment: a re-set for
         // the SAME minute is still a different deploy (ruling 3).
         if (ReadJob(jobPath) is { } now && !IsTheSameSetting(now, job)) return;
-        TaskScheduling.Cancel(new TaskScheduling.ScheduledTask(job.TaskName, job.WorkingFolder, job.CourseCode, job.Section, null));
+        // Windows would not remove the task: without its job, its later starts
+        // (TaskScheduling.TryAgainEvery) do nothing (#1179).
+        if (TaskScheduling.Cancel(new TaskScheduling.ScheduledTask(job.TaskName, job.WorkingFolder, job.CourseCode, job.Section, null)) is not null)
+            TaskScheduling.TakeTheJobAway(job.TaskName);
     }
 
     /// <summary>

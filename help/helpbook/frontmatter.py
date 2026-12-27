@@ -21,6 +21,7 @@ ALLOWED_KEYS = [
     "covers",
     "keywords",
     "description",
+    "descriptionOnWindows",
     "indexed",
     "factsChecked",
     "authority",

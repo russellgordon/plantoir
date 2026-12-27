@@ -93,9 +93,12 @@ class Page:
         return list(self.entry.get("sceneIds", []))
 
     def description(self, platform: str) -> str:
-        """The page's own summary, naming the computer as `platform` does."""
+        """The page's own summary, naming the computer as `platform` does, in
+        Windows' own words where the page gives them."""
         if self.is_stub:
             return self.question
+        if platform == "windows" and "descriptionOnWindows" in self.fields:
+            return fill_machine(str(self.fields["descriptionOnWindows"]), platform)
         return fill_machine(str(self.fields.get("description", "")), platform)
 
     @property

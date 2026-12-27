@@ -98,6 +98,26 @@ class PlatformTests(unittest.TestCase):
         self.platforms("second-look", ["web", "windows"])
         self.assertIn("Look at the PC again.", (self.web() / "second-look.html").read_text(encoding="utf-8"))
 
+    def test_a_description_for_windows_is_only_in_the_windows_form(self) -> None:
+        self.fixture.page("second-look", "Words.\n")
+        self.fixture.replace(
+            "help/pages/second-look.md", "description: A fixture page.",
+            "description: For the {{machine}}.\ndescriptionOnWindows: Signed in on the {{machine}}.",
+        )
+        self.assertIn('content="For the Mac."', (self.web() / "second-look.html").read_text(encoding="utf-8"))
+        windows: Path = Path(self.fixture.temporary) / "windows"
+        self.passes("--windows", str(windows))
+        page: str = (windows / "second-look.html").read_text(encoding="utf-8")
+        self.assertIn('content="Signed in on the PC."', page)
+        self.assertNotIn("For the PC.", page)
+
+    def test_an_empty_or_ill_worded_description_for_windows_is_refused(self) -> None:
+        self.fixture.page("second-look", "Words.\n")
+        self.fixture.replace("help/pages/second-look.md", "description: A fixture page.", "description: A fixture page.\ndescriptionOnWindows:")
+        self.refused("`descriptionOnWindows:` is one sentence")
+        self.fixture.replace("help/pages/second-look.md", "descriptionOnWindows:", "descriptionOnWindows: On a Mac.")
+        self.refused('says "Mac"')
+
     def test_the_introductions_links_are_checked(self) -> None:
         self.fixture.page("second-look", "Words.\n")
         self.platforms("second-look", ["windows"])

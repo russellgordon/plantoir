@@ -32,7 +32,8 @@ namespace Plantoir.Core.Assist;
 /// not run as set now). <see cref="ScheduledRun.Ending.NoLongerStands"/> wrote
 /// no record — the teacher cancelled it or set it again — so there is no news
 /// of THIS run, and announcing whatever record lay there would be an older
-/// run's news under today's banner. For the same reason a record older than
+/// run's news under today's banner. Nor does <see cref="ScheduledRun.Ending.LeftForLater"/>:
+/// that deploy has still to go out. For the same reason a record older than
 /// the run is not announced: a wrapper that wrote nothing must not replay last
 /// week's notice.</para>
 /// </remarks>

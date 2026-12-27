@@ -113,8 +113,8 @@ every page, caption and alt text is written by Fable from a fact sheet
     assistant principal") are refused on the web copy outside an
     `{{assistant}}` run. Choose other words, or use the run.
 15. **Front matter** is `id`, `checked: 2.0.0`, `covers`, `keywords` and
-    `description`, plus `indexed`, `factsChecked` and `authority` where they
-    apply. Never `title`, `question`, `anchor`, `section` or `assistant`:
+    `description`, plus `indexed`, `factsChecked`, `authority` and
+    `descriptionOnWindows` where they apply. Never `title`, `question`, `anchor`, `section` or `assistant`:
     the outline owns them and the build refuses them. `pages/index.md` (the
     introduction above the contents) needs front matter holding only
     `id: index`; its body is the introduction.
@@ -255,8 +255,9 @@ there and is in neither its contents nor its search. A page for `windows` and
 not `mac` uses the Windows words throughout, on the web too.
 
 Front matter carries only `id` (equal to the file name), `checked`, `covers`,
-`keywords`, `description`, `indexed`, `factsChecked`, `authority` and
-`windowsNeedsNoRun` (why a page's `{{mac}}` runs need no `{{windows}}` run;
+`keywords`, `description`, `descriptionOnWindows` (the description where the
+page uses the Windows words, when a PC's differs in more than `{{machine}}`),
+`indexed`, `factsChecked`, `authority` and `windowsNeedsNoRun` (why a page's `{{mac}}` runs need no `{{windows}}` run;
 "The Windows form", below). The
 title, question, section, assistant flag and scenes come from `outline.json`,
 and front matter that restates any of them is refused, so the two can never

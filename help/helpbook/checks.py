@@ -128,6 +128,8 @@ def check_page_fields(source: HelpSource) -> None:
             problems.fail(file, 1, "`checked:` is the version the page was last checked against, like 2.0.0")
         if str(page.fields.get("description", "")).strip() == "":
             problems.fail(file, 1, "`description:` is one sentence for search results")
+        if str(page.fields.get("descriptionOnWindows", "given")).strip() == "":
+            problems.fail(file, 1, "`descriptionOnWindows:` is one sentence for search results on a PC, or is left out")
         for keyword in page.keywords:
             if "," in keyword:
                 problems.fail(file, 1, "a keyword holds no comma (" + repr(keyword) + "): give each its own `- item` line")
@@ -193,6 +195,8 @@ def readable_texts(
     # A description takes only the tokens with no argument ({{machine}},
     # {{sheet}}, {{sheets}}); each is read as a word, like any other token.
     texts.append((1, blank_plain_tokens(str(page.fields.get("description", "")))))
+    if "descriptionOnWindows" in page.fields:
+        texts.append((1, blank_plain_tokens(str(page.fields["descriptionOnWindows"]))))
     if include_names:
         for keyword in page.keywords:
             texts.append((1, keyword))

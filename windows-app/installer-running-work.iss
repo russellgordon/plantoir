@@ -135,6 +135,9 @@ const
   // AppUpdates.InstallingMarkerPrefix).
   RwNotInstalledMarker = 'update-not-installed.txt';
   RwInstallingMarkerPrefix = 'installing.';
+  // When the last copy began and ended (AppUpdates.WasBeingInstalledAt).
+  RwLastCopyBeganMarker = 'last-copy-began.txt';
+  RwLastCopyEndedMarker = 'last-copy-ended.txt';
 
 function RwGetCurrentProcessId: Cardinal;
   external 'GetCurrentProcessId@kernel32.dll stdcall';
@@ -953,21 +956,28 @@ begin
 end;
 
 // At ssInstall, once the last look found nothing: a scheduled run of Plantoir
-// that starts during the copy waits while this is there (ScheduledRun,
-// AppUpdates.LiveInstaller), as it waits for a tools copy. It helps only if
-// the Plantoir.exe that starts is whole: one started while [Files] is
-// replacing it may fail to start at all, which nothing here can prevent.
+// that starts during the copy stops at once while this is there (ScheduledRun,
+// AppUpdates.LiveInstaller) and leaves its deploy for later. One started while
+// [Files] is replacing Plantoir.exe may fail to start at all; its task stands,
+// so that deploy goes out later too (#781). The second file's time says when
+// the copy began: a deploy found too late says that an install was the reason.
 procedure RunningWorkInstallingBegins;
 begin
   ForceDirectories(RunningWorkStateFolder);
   SaveStringToFile(RwInstallingMarker, IntToStr(RwGetCurrentProcessId) + #13#10 + 'PlantoirSetup' + #13#10, False);
+  SaveStringToFile(AddBackslash(RunningWorkStateFolder) + RwLastCopyBeganMarker, '{#AppVersion}' + #13#10, False);
 end;
 
-// At ssPostInstall and in DeinitializeSetup, so a failed or cancelled install
+// Before the [Run] entry that reopens Plantoir (which comes ahead of
+// ssPostInstall), at ssPostInstall and in DeinitializeSetup, so the reopened
+// Plantoir never meets it and a failed or cancelled install
 // cannot leave it (a marker left by a killed setup is stale: its process is
-// gone, and the reader deletes it).
+// gone, and the reader deletes it). The time the copy ended is written only
+// when one had begun and not yet ended: the calls after the first do nothing.
 procedure RunningWorkInstallingEnds;
 begin
+  if FileExists(RwInstallingMarker) then
+    SaveStringToFile(AddBackslash(RunningWorkStateFolder) + RwLastCopyEndedMarker, '{#AppVersion}' + #13#10, False);
   DeleteFile(RwInstallingMarker);
 end;
 

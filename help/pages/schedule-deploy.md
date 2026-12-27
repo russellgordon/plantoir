@@ -32,8 +32,15 @@ keywords:
 - switched off
 - shut down
 description: Schedule Deploy sets a section to deploy on its own at a date and time, as long as this {{machine}} is on and awake then.
+descriptionOnWindows: Schedule Deploy deploys a section on its own at a date and time, if this {{machine}} is on and awake and you are signed in.
 ---
+{{mac}}
 A scheduled deploy sends a section's website at a date and time you choose, without you pressing Deploy. This {{machine}} must be switched on and awake at that time.
+{{/mac}}
+
+{{windows}}
+A scheduled deploy sends a section's website at a date and time you choose, without you pressing Deploy. This {{machine}} must be switched on and awake at that time, and you must be signed in.
+{{/windows}}
 
 ## Before you schedule
 
@@ -61,7 +68,7 @@ On a Mac, the plan says three things:
 
 On a PC:
 
-- The PC must be switched on and awake, with its lid open.
+- The PC must be switched on and awake, with its lid open, and you must be signed in.
 - On battery, a PC goes to sleep sooner, so keep it awake until then.
 - Plantoir does not wake the PC. If the PC is off or asleep at the time, the deploy runs the next time the PC is on and you are signed in. That could be after the class it was for. If that is too late, Plantoir cancels the deploy. See the part on how late a deploy may still run, below.
 {{/windows}}
@@ -77,7 +84,13 @@ alt: The Schedule a deploy {{sheet}}, with the Deploy at date and time, the plan
 5. Press {{control:scheduleButton}}.
 {{/windows}}
 
+{{mac}}
 A clock appears beside the section in the sidebar. Hold the pointer over it to read when the deploy will run. The text also says that this {{machine}} must be on and awake, and that a right-click cancels.
+{{/mac}}
+
+{{windows}}
+A clock appears beside the section in the sidebar. Hold the pointer over it to read when the deploy will run. The text also says that this {{machine}} must be on and awake, with you signed in, and that a right-click cancels.
+{{/windows}}
 
 {{picture:schedule-deploy-2}}
 alt: The sidebar with a clock beside one section, and the text that appears when the pointer rests on it.

@@ -568,7 +568,11 @@ $cases['scheduled-during-copy'] = {
     $r = Invoke-Version2 $setup "$updateArgs $returnTo /HARNESSSCHEDULED=--stand-down-if-installing" 'scheduled-during-copy'
     $line = @(Get-Started | Where-Object { $_ -like 'STOODDOWN*' -or $_ -like 'RAN*' }) | Select-Object -First 1
     $fromApp = $line -match [regex]::Escape("$appDir\Plantoir.exe")
-    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and (Test-IsV2) -and ($line -like 'STOODDOWN*') -and $fromApp); Detail = "exit $($r.Exit) in $($r.Seconds) s; the run from {app}\Plantoir.exe ($fromApp) stood down at once: $($line -like 'STOODDOWN*'); tree is version 2: $(Test-IsV2)" }
+    # #781: when the copy began and ended, which the app reads for a deploy that came due meanwhile.
+    $began = Get-Item -LiteralPath (Join-Path $stateDir 'last-copy-began.txt') -ErrorAction SilentlyContinue
+    $ended = Get-Item -LiteralPath (Join-Path $stateDir 'last-copy-ended.txt') -ErrorAction SilentlyContinue
+    $timed = [bool]($began -and $ended -and ($began.LastWriteTimeUtc -lt $ended.LastWriteTimeUtc))
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and (Test-IsV2) -and ($line -like 'STOODDOWN*') -and $fromApp -and $timed); Detail = "exit $($r.Exit) in $($r.Seconds) s; the copy's start and end written: $timed; the run from {app}\Plantoir.exe ($fromApp) stood down at once: $($line -like 'STOODDOWN*'); tree is version 2: $(Test-IsV2)" }
 }
 
 # MUST-FAIL for the above: the same run behaving as it did before the third

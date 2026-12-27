@@ -22,6 +22,9 @@ internal sealed class FakeScheduler : IDisposable
     /// <summary>Every name /Delete was asked for, in order.</summary>
     public List<string> Deleted { get; } = new();
 
+    /// <summary>Every name /Run started, in order (#1179). Nothing is run.</summary>
+    public List<string> Started { get; } = new();
+
     /// <summary>Every /Create, as its arguments.</summary>
     public List<IReadOnlyList<string>> Created { get; } = new();
 
@@ -132,6 +135,12 @@ internal sealed class FakeScheduler : IDisposable
             Deleted.Add(name);
             Definitions.Remove(name);
             return Tasks.Remove(name) ? (0, "SUCCESS") : (1, "ERROR: The system cannot find the file specified.");
+        }
+        if (arguments.Contains("/Run"))
+        {
+            if (!Tasks.ContainsKey(name)) return (1, "ERROR: The system cannot find the file specified.");
+            Started.Add(name);
+            return (0, "SUCCESS");
         }
         if (arguments.Contains("/Query") && arguments.Contains("/XML"))
         {

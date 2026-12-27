@@ -224,9 +224,11 @@ public static class AppUpdates
     /// <summary>
     /// <c>installing.&lt;pid&gt;</c> in the state folder: written by the
     /// installer at ssInstall, once its last look found nothing running, and
-    /// deleted at ssPostInstall and in DeinitializeSetup. A scheduled run that
-    /// starts while it is there stands down AT ONCE (<see cref="ScheduledRun"/>):
-    /// waiting would hold Plantoir.exe while the installer replaces it.
+    /// deleted before it reopens Plantoir, at ssPostInstall and in
+    /// DeinitializeSetup. A scheduled run that
+    /// starts while it is there stops AT ONCE and leaves its deploy for later
+    /// (<see cref="ScheduledRun"/>): waiting would hold Plantoir.exe while the
+    /// installer replaces it.
     /// </summary>
     public const string InstallingMarkerPrefix = "installing.";
 
@@ -268,6 +270,33 @@ public static class AppUpdates
     /// 1.9.0 → 1.9.3 install, 2026-11-12), so an hour is far past any real copy.
     /// </summary>
     public static readonly TimeSpan InstallingMarkerLongestAge = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Written by the installer as the last copy of Plantoir's files began, and
+    /// as it ended, whether it finished or not (#781): the TIME of each file is
+    /// the record. Each install writes them again; nothing deletes them.
+    /// </summary>
+    public const string LastCopyBeganMarker = "last-copy-began.txt";
+
+    /// <inheritdoc cref="LastCopyBeganMarker"/>
+    public const string LastCopyEndedMarker = "last-copy-ended.txt";
+
+    /// <summary>
+    /// Whether the last copy of Plantoir's files was under way at this moment.
+    /// False when there is no record of one, or its end was never written.
+    /// </summary>
+    public static bool WasBeingInstalledAt(string stateFolder, DateTimeOffset moment)
+    {
+        try
+        {
+            string beganPath = Path.Combine(stateFolder, LastCopyBeganMarker);
+            string endedPath = Path.Combine(stateFolder, LastCopyEndedMarker);
+            if (!File.Exists(beganPath) || !File.Exists(endedPath)) return false;
+            return File.GetLastWriteTimeUtc(beganPath) <= moment.UtcDateTime
+                && moment.UtcDateTime <= File.GetLastWriteTimeUtc(endedPath);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     /// <summary>The process's start (UTC), or null when it is gone OR cannot be read.</summary>
     private static DateTime? StartTimeUtc(int pid)
@@ -452,8 +481,9 @@ public static class AppUpdates
     /// only from the version that writes it onward.</para>
     ///
     /// <para>Why a failed or refused install cannot make a later hand install
-    /// read as the updater's: (1) the installer writes it at <c>ssPostInstall</c>,
-    /// after every file is in place, so a refusal (<c>InitializeSetup</c>) or a
+    /// read as the updater's: (1) the installer writes it
+    /// after every file is in place (before it reopens Plantoir, or at
+    /// <c>ssPostInstall</c> when it reopens nothing), so a refusal (<c>InitializeSetup</c>) or a
     /// failed copy writes nothing; (2) EVERY install, hand-run or not, deletes
     /// it at <c>ssInstall</c> before copying, so it describes only the LAST
     /// install to finish; (3) the app believes it only when its version is the
