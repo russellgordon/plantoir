@@ -58,9 +58,9 @@ line: best fit
 8, 79
 ```
 
-Take the questions in order. The points rise to the right, so the
-direction is positive. They follow a line, not a curve. They stay close
-to that line, so the pattern is strong.
+Put the three questions to this plot, in order: direction, then form,
+then strength. The first question of
+[[Regression and Inference Practice]] asks for your answers.
 
 ## The correlation coefficient
 

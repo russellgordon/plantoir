@@ -35,7 +35,7 @@ keywords:
 - plot not drawn
 description: Put a histogram, a box plot or another statistical plot on a page. Type the data in a short block, or name a CSV file.
 ---
-A page can show a statistical plot of data you type, or of data in a CSV file. You type a short block of text on the page. Plantoir does the counting and the arithmetic, and draws the plot. This page gives the form of the block, and an example of the plots whose data is typed differently.
+A page can show a statistical plot of data you type, or of data in a CSV file. You type a short block of text on the page. Plantoir does the counting and the arithmetic, and draws the plot. This page gives the form of the block, and an example of each way to type the data.
 
 No setting turns this on. The block is all a page needs.
 
@@ -193,7 +193,7 @@ shade: 24 to 38
 1. Save the data from your spreadsheet as a CSV file. The first row holds the names of the columns.
 2. Put the file beside the page, or in the course's Media folder.
 3. In the block, type a `file:` line with the file's name, in place of the dashes and the data.
-4. Type the name of the column, spelled as it is in the file.
+4. On a line of its own, name the column to use, such as `column: Minutes`. Spell it as it is in the file. The table below gives the lines for each plot.
 
 ```text wrap
 ```plot
