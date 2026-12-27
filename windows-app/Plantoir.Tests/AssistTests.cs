@@ -680,7 +680,7 @@ public class AssistWorkspaceTests : IDisposable
     }
 
     [Fact]
-    public void ADayWithNoClassSaysWhenTheClassesActuallyRun()
+    public void ADayWithNoClassIsSaidInTheContractsWords()
     {
         DatedClass("ICS3U", "Unit 1, Day 1", "2026-09-08", draft: false);
         var workspace = Open();
@@ -688,8 +688,7 @@ public class AssistWorkspaceTests : IDisposable
         var refusal = Assert.Throws<AssistRefusal>(
             () => workspace.ClassesOn(workspace.Course("ICS3U"), 1, new DateOnly(2026, 12, 25)));
 
-        Assert.Equal("ICS3U Section 1 has no class on 2026-12-25. " +
-                     "Its classes run 2026-09-08 to 2026-09-08.", refusal.Message);
+        Assert.Equal(AssistWording.NoClassOnThatDay("Friday", "2026-12-25", "ICS3U", 1), refusal.Message);
     }
 
     [Fact]

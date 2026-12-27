@@ -152,12 +152,10 @@ public class ClassFolderMembershipTests : IDisposable
             Path.GetFileNameWithoutExtension(Assert.Single(workspace.ClassesOn(course, 1, new DateOnly(2026, 9, 10)))));
 
         // The handout is dated the 11th. Asked for that day's class, the
-        // refusal has to say there is none — and the range it offers instead
-        // is the proof that the handout is not being counted as one.
+        // refusal has to say there is none: a handout is not one.
         var refusal = Assert.Throws<AssistRefusal>(
             () => workspace.ClassesOn(course, 1, new DateOnly(2026, 9, 11)));
-        Assert.Equal("ICS3U Section 1 has no class on 2026-09-11. " +
-                     "Its classes run 2026-09-10 to 2026-09-10.", refusal.Message);
+        Assert.Equal(AssistWording.NoClassOnThatDay("Friday", "2026-09-11", "ICS3U", 1), refusal.Message);
     }
 
     /// <summary>

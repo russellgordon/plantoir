@@ -101,6 +101,36 @@ public sealed class ClassDatesSayWhyTests : IDisposable
     }
 
     /// <summary>
+    /// #1214: the answer for a day with no class is the contract's
+    /// <c>noClassOnThatDay</c>, planned or asked for outright: the teacher's in
+    /// the course's noun, the model's in the class form in every course (#267).
+    /// </summary>
+    [Theory]
+    [InlineData("class")]
+    [InlineData("meeting")]
+    public async Task ADayWithNoClassIsAnsweredInTheContractsWords(string noun)
+    {
+        var tools = new PlantoirTools(Open(noun));
+        var planned = tools.PlanPublishClassOn("ICS3U", 1, "2026-09-12");
+        var asked = await tools.PublishClassOn("ICS3U", 1, "2026-09-12", new Progress<ProgressNotificationValue>(), default, preview: false);
+
+        foreach (var answer in new[] { planned, asked })
+        {
+            Assert.Equal(NoClassOnTheTwelfth(noun), answer.Summary());
+            Assert.Equal(NoClassOnTheTwelfth("class"), answer.Detail());
+        }
+    }
+
+    /// <summary>The contract's own example of the answer, with this section and this day in it.</summary>
+    private static string NoClassOnTheTwelfth(string noun)
+    {
+        string example = Sentence("noClassOnThatDay", noun);
+        Assert.Contains("Tuesday, 2026-12-08", example, StringComparison.Ordinal);
+        Assert.Contains("COMP Section 2", example, StringComparison.Ordinal);
+        return example.Replace("Tuesday, 2026-12-08", "Saturday, 2026-09-12").Replace("COMP Section 2", "ICS3U Section 1");
+    }
+
+    /// <summary>
     /// #1198: no class on the day asked for. With no dates on file the answer
     /// offers them and says what they are for; with dates on file it has
     /// another cause, and offers nothing (the mac's
