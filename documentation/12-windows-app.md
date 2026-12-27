@@ -17259,7 +17259,8 @@ anchor). One window for the app, brought forward when asked again.
   the search is the contents page's script, asked with `?q=`.
   `GuardedSite.Options.PagesArePlantoirsOwn` says so, and the page policy
   (`HelpBook.ContentSecurityPolicy`) runs no script written into a page and lets
-  none connect anywhere.
+  none connect anywhere. No other view has the option: `HelpWindowWiringTests`
+  holds it to `HelpWindow.cs`.
 - **Keys.** The same option leaves the web view its own keys, because no key of
   the app arrives while the keyboard is in a page: Alt+Left, Alt+Right, find on
   the page, zoom and print. On the row above the page, Alt+Left and Alt+Right
@@ -17270,7 +17271,8 @@ anchor). One window for the app, brought forward when asked again.
 Rejected: mapping the folder to a host (`SetVirtualHostNameToFolderMapping`),
 which serves without the app's own check of each file; a Contents button, since
 every page's first line links to the contents. The Help link beside a deploy
-token still opens the web copy: it is in a dialog, whose Help button is 886e.
+token still opens the web copy, and with no network shows nothing: 886e replaces
+that link with the dialog's Help button, and #886 does not close before it.
 Tests: `HelpBookTests`, `HelpWindowWiringTests`, `HelpInTheGuardedViewTests`
 (the real web view, through `Plantoir.GuardProbe`), `PlantoirHelpUiTests`.
 

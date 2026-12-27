@@ -150,7 +150,9 @@ For a VM (the proof list is `vm-tools/guest/d27-886-help-window-win-proof.json`)
 5. A link to the web opens the browser. An installed copy, with the network off, opens Help; an update over an older copy leaves no old page.
 6. The window at its smallest and at Windows' largest text.
 
-Contract wording owed (not changed here): `activityTrail.mustRecord`, "opened Plantoir Help", still says Help ▸ Plantoir Help opens the public support page. On Windows it no longer does.
+Contract: `activityTrail.mustRecord`, "opened Plantoir Help", `carries` and `why` reworded, in a commit of its own.
+
+The review of D9b (clean, six lows): L1, L2, L4 and L6 mended, L5's reason corrected in documentation 12. L3 waits for the owner's sentence: when the page cannot be shown the window closes, and the trail and the tip have already said Help opened.
 
 **D9c, Help buttons and F1 in a dialog.** After D9b: a button calls `HelpWindow.ShowPage(id)`. It also replaces the Help link in the deploy token's dialog (`DeployTokenRows.cs`, `DeployTokenWording.HelpPage`), which still opens the web copy. The round "?" in the dialog's bottom-left corner (ruled 2026-11-20), named "Help", F1 for the same page; which dialog opens which page is the outline's `opensFrom` and the Mac's list.
 

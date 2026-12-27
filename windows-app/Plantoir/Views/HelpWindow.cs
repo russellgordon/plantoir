@@ -184,9 +184,15 @@ public sealed class HelpWindow : Window
         _web?.Focus(FocusState.Programmatic);
     }
 
-    private void GoBack() => InTheView(core => { if (core.CanGoBack) core.GoBack(); });
+    private void GoBack() => GoOrComeBack(core => { if (core.CanGoBack) core.GoBack(); });
 
-    private void GoForward() => InTheView(core => { if (core.CanGoForward) core.GoForward(); });
+    private void GoForward() => GoOrComeBack(core => { if (core.CanGoForward) core.GoForward(); });
+
+    /// <summary>Back or Forward; when the browser has stopped, the page last asked for comes back in a new one, as the Planning tab's does.</summary>
+    private void GoOrComeBack(Action<CoreWebView2> go)
+    {
+        if (!InTheView(go)) GoTo(_wanted);
+    }
 
     private void ShowWhatTheButtonsCanDo()
     {

@@ -43,6 +43,20 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
         Assert.False(_run.SomethingConnected, "a page of Help opened a connection");
     }
 
+    /// <summary>
+    /// Behind the page policy: with none at all a page's scripts run and ask
+    /// for what they like, and each request still comes to the app's handler,
+    /// which refuses it, and nothing connects.
+    /// </summary>
+    [Fact]
+    public void WithNoPagePolicyARunningScriptStillReachesNothing()
+    {
+        Assert.Contains("TITLE scripted", _run.NoPolicy.Step("title"));   // the scripts did run
+        Assert.Contains(_run.NoPolicy.All, line => line == "REQ refused " + _run.Web + "/fetched");
+        Assert.Contains(_run.NoPolicy.All, line => line == "REQ refused " + _run.Web + "/image");
+        Assert.False(_run.SomethingConnectedWithNoPolicy, "a script opened a connection");
+    }
+
     /// <summary>A link to the web opens in the teacher's browser, once, and the page stays; Back returns after a link in the book.</summary>
     [Fact]
     public void AWebLinkOpensOutsideAndABooksLinkLoadsHere()
@@ -54,7 +68,7 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
 
     // MARK: - The run
 
-    /// <summary>A small book with Help's own search script, and one run of the probe over it.</summary>
+    /// <summary>A small book with Help's own search script, and two runs of the probe over it: as shipped, and with no page policy.</summary>
     public sealed class Run : IDisposable
     {
         // MARK: - Stored properties
@@ -64,7 +78,12 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
 
         public HelpBook Book { get; }
         public GuardProbe.Output Output { get; }
+        public GuardProbe.Output NoPolicy { get; }
         public bool SomethingConnected { get; }
+        public bool SomethingConnectedWithNoPolicy { get; }
+
+        /// <summary>"The internet": the listener's address.</summary>
+        public string Web { get; }
 
         // MARK: - Initializer
 
@@ -74,7 +93,7 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
             Directory.CreateDirectory(Path.Combine(help, "assets"));
             Book = new HelpBook(help);
             _listener.Start();
-            string web = "https://127.0.0.1:" + ((IPEndPoint)_listener.LocalEndpoint).Port;
+            Web = "https://127.0.0.1:" + ((IPEndPoint)_listener.LocalEndpoint).Port;
 
             File.Copy(Path.Combine(ContractLoader.RepositoryRoot, "help", "assets", "search.js"), Path.Combine(help, "assets", "search.js"));
             File.WriteAllText(Path.Combine(help, "assets", "search-index.js"),
@@ -82,7 +101,7 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
                 + "window.PLANTOIR_HELP_INDEX = [{\"id\": \"redate\", \"title\": \"Re-date classes\", \"question\": \"\", "
                 + "\"keywords\": [\"snow day\"], \"description\": \"After a snow day.\", \"text\": \"snow\"}];\n");
             File.WriteAllText(Path.Combine(help, "assets", "out.js"),
-                $"fetch('{web}/fetched').catch(function () {{}});\nnew Image().src = '{web}/image';\n");
+                $"fetch('{Web}/fetched').catch(function () {{}});\nnew Image().src = '{Web}/image';\n");
             File.WriteAllText(Path.Combine(help, "assets", "place.css"),
                 "body { margin: 0; } a { position: absolute; left: 0; width: 300px; height: 60px; display: block; } .web { top: 30px; } .in { top: 130px; }\n");
             File.WriteAllText(Path.Combine(help, "index.html"),
@@ -90,7 +109,7 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
                 + "<script src=\"assets/search-index.js\"></script><script src=\"assets/search.js\"></script>");
             File.WriteAllText(Path.Combine(help, "deploy.html"),
                 "<!DOCTYPE html><meta charset=\"utf-8\"><title>deploy</title><link rel=\"stylesheet\" href=\"assets/place.css\">"
-                + $"<link rel=\"preconnect\" href=\"{web}\"><img src=\"{web}/img\" alt=\"\">"
+                + $"<link rel=\"preconnect\" href=\"{Web}\"><img src=\"{Web}/img\" alt=\"\">"
                 + "<script>document.title = 'scripted'</script><script src=\"assets/out.js\"></script>"
                 + "<a class=\"web\" href=\"https://example.invalid/web\">web</a><a class=\"in\" href=\"index.html\">contents</a>");
 
@@ -104,6 +123,12 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
                     "click=60,60", "click=60,160", "source", "back",
                 }, helpBook: true);
                 SomethingConnected = _listener.Pending();
+
+                NoPolicy = GuardProbe.Run(help, "proxy", Path.Combine(_folder, "webview-no-policy"), new[]
+                {
+                    "navigate=" + Book.PageAddress("deploy"), "title",
+                }, csp: "none", helpBook: true);
+                SomethingConnectedWithNoPolicy = _listener.Pending();
             }
             catch
             {

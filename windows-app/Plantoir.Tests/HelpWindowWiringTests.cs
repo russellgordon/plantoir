@@ -66,6 +66,35 @@ public class HelpWindowWiringTests
         Assert.Contains("_forward.IsEnabled = core?.CanGoForward == true;", Window);
     }
 
+    /// <summary>A browser that stopped by itself is made again, on the page last asked for, never left as an empty window.</summary>
+    [Fact]
+    public void BackOnAStoppedBrowserBringsThePageBack()
+    {
+        Assert.Contains("private void GoBack() => GoOrComeBack(", Window);
+        Assert.Contains("private void GoForward() => GoOrComeBack(", Window);
+        Assert.Contains("if (!InTheView(go)) GoTo(_wanted);", Window);
+    }
+
+    /// <summary>Scripts and the browser's own keys are the installed Help's alone: no plan and no coverage map is ever given them.</summary>
+    [Fact]
+    public void OnlyHelpsPagesRunScriptsAndKeepTheBrowsersKeys()
+    {
+        var given = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(AppFolder, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(AppFolder, file).Replace(Path.DirectorySeparatorChar, '/');
+            if (relative.StartsWith("obj/", StringComparison.Ordinal) || relative.StartsWith("bin/", StringComparison.Ordinal)) continue;
+            // GuardedSite.cs is where the option is; any other file that names it gives it.
+            if (relative != "Views/GuardedSite.cs" && File.ReadAllText(file).Contains("PagesArePlantoirsOwn")) given.Add(relative);
+        }
+        Assert.Equal(new[] { "Views/HelpWindow.cs" }, given);
+
+        string guarded = Source("Views", "GuardedSite.cs");
+        Assert.Contains("bool PagesArePlantoirsOwn = false);", guarded);
+        Assert.Contains("settings.IsScriptEnabled = options.PagesArePlantoirsOwn;", guarded);
+        Assert.Contains("settings.AreBrowserAcceleratorKeysEnabled = options.PagesArePlantoirsOwn;", guarded);
+    }
+
     /// <summary>The pages' light and dark follow the app, now and at a change.</summary>
     [Fact]
     public void ThePagesFollowTheAppsAppearance()
