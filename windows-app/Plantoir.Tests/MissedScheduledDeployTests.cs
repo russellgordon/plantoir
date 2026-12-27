@@ -167,11 +167,11 @@ public sealed class MissedScheduledDeployTests : IDisposable
         Assert.DoesNotContain(name, _scheduler.Tasks.Keys);
     }
 
-    /// <summary>Too late by the time Plantoir runs it: cancelled as any missed deploy is, and the trail gives an install as the reason only when it was one.</summary>
+    /// <summary>Too late by the time Plantoir runs it: cancelled as any missed deploy is, and told with an install as the reason only when it was one.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ADeployTooLateAfterAnInstallSaysThatWasWhy(bool wasInstalling)
+    [InlineData(true, ScheduledPublishOutcome.Kind.NewVersionWasBeingInstalled)]
+    [InlineData(false, ScheduledPublishOutcome.Kind.TooLateToRun)]
+    public void ADeployTooLateAfterAnInstallSaysThatWasWhy(bool wasInstalling, ScheduledPublishOutcome.Kind expected)
     {
         string folder = Folder();
         DateTimeOffset when = DateTimeOffset.Now.AddDays(-8);
@@ -184,11 +184,7 @@ public sealed class MissedScheduledDeployTests : IDisposable
         Assert.Empty(_ran);
         Assert.Equal(when.UtcDateTime, Assert.Single(asked).UtcDateTime);   // the time it was set for, not now
         Assert.DoesNotContain(name, _scheduler.Tasks.Keys);
-        Assert.Equal(ScheduledPublishOutcome.Kind.TooLateToRun,
-            ScheduledPublishOutcome.ReadFrom(Path.Combine(_root, "outcomes"), "ICS3U", 1, folder)!.Outcome);
-        bool said = File.Exists(_trail) && File.ReadAllText(_trail).Contains(
-            "did not run: a new version of Plantoir was being installed at that time, so the site was left as it was");
-        Assert.Equal(wasInstalling, said);
+        Assert.Equal(expected, ScheduledPublishOutcome.ReadFrom(Path.Combine(_root, "outcomes"), "ICS3U", 1, folder)!.Outcome);
     }
 
     // ---- When Plantoir opens -------------------------------------------------------

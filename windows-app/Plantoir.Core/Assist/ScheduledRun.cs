@@ -304,10 +304,9 @@ public static class ScheduledRun
         if (IsTooLate(lateBy, window))
         {
             // Why it did not run at its moment, when that was an install (#781, ruling 220.10).
-            if (job.ScheduledFor is { } setFor && world.WasBeingInstalledAt(setFor))
-                ActivityTrail.Note(ActivityTrail.Event.ScheduledPublishWaitedForTheCourse,
-                    DidNotRunForAnInstallLine, job.CourseCode, job.Section);
-            StandDown(job, world, ScheduledPublishOutcome.Kind.TooLateToRun, "");
+            bool wasInstalling = job.ScheduledFor is { } setFor && world.WasBeingInstalledAt(setFor);
+            StandDown(job, world, wasInstalling ? ScheduledPublishOutcome.Kind.NewVersionWasBeingInstalled
+                                                : ScheduledPublishOutcome.Kind.TooLateToRun, "");
             return Ending.StoodDown;
         }
 
@@ -521,10 +520,6 @@ public static class ScheduledRun
     /// <summary>The line when the run met an installer replacing Plantoir (#700), and stood down at once.</summary>
     internal static string InstallStoodDownLine(int installer) =>
         $"did not run: a new version of Plantoir was being installed (process {installer}), so it stood down at once and left the site as it was";
-
-    /// <summary>The line for a deploy now too late, whose moment came while a new version was being installed (ruling 220.10's words).</summary>
-    internal const string DidNotRunForAnInstallLine =
-        "did not run: a new version of Plantoir was being installed at that time, so the site was left as it was";
 
     /// <summary>
     /// Whether an installer is replacing this program right now (#700), for

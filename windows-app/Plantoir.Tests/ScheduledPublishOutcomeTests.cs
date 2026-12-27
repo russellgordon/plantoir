@@ -343,8 +343,7 @@ public class ScheduledPublishOutcomeTests : IDisposable
     [Fact]
     public void EachSentenceIsTheContractsOwn()
     {
-        var sentences = ContractLoader.LoadJson("shared-rules.json")
-            ["scheduledPublishStopped"]!["sentences"]!;
+        var sentences = BothPlaces("sentences");
 
         foreach (var kind in Enum.GetValues<ScheduledPublishOutcome.Kind>())
         {
@@ -353,12 +352,13 @@ public class ScheduledPublishOutcomeTests : IDisposable
             {
                 ScheduledPublishOutcome.Kind.BuildNeededAnAnswer or ScheduledPublishOutcome.Kind.BuildDidNotFinish
                     or ScheduledPublishOutcome.Kind.TooLateToRun or ScheduledPublishOutcome.Kind.CourseWasBusy
-                    or ScheduledPublishOutcome.Kind.EarlierDeployStillWorking => "",
+                    or ScheduledPublishOutcome.Kind.EarlierDeployStillWorking
+                    or ScheduledPublishOutcome.Kind.NewVersionWasBeingInstalled => "",
                 ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow => "its settings could not be read when the time came",
                 _ => "Netlify",
             };
 
-            string expected = sentences[key]!.ToString()
+            string expected = sentences[key]
                 .Replace("{course}", "ICS3U")
                 .Replace("{section}", "2")
                 .Replace("{destination}", destination)
@@ -385,10 +385,7 @@ public class ScheduledPublishOutcomeTests : IDisposable
     [Fact]
     public void TheKindsAreExactlyTheOnesTheContractNames()
     {
-        var kinds = ContractLoader.LoadJson("shared-rules.json")
-            ["scheduledPublishStopped"]!["kinds"]!.AsObject();
-
-        var named = kinds.Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal);
+        var named = BothPlaces("kinds").Keys.ToHashSet(StringComparer.Ordinal);
         var served = Enum.GetValues<ScheduledPublishOutcome.Kind>()
             // The contract's keys are lower-camel; the file format's words are
             // hyphenated and the enum's are Pascal. Compared on the CONTRACT's
@@ -397,6 +394,37 @@ public class ScheduledPublishOutcomeTests : IDisposable
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(named, served);
+    }
+
+    /// <summary>
+    /// What the contract holds for both platforms and, beside it, for Windows
+    /// alone (<c>scheduledPublishStopped.onlyOnWindows</c>). A key in both
+    /// places throws.
+    /// </summary>
+    internal static Dictionary<string, string> BothPlaces(string name)
+    {
+        var section = ContractLoader.LoadJson("shared-rules.json")["scheduledPublishStopped"]!;
+        return section[name]!.AsObject().Concat(section["onlyOnWindows"]![name]!.AsObject())
+            .ToDictionary(pair => pair.Key, pair => pair.Value!.ToString(), StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Too late after an install (#781, ruling 220.10): the title over the
+    /// section's sentence (read as source, since this suite cannot open the
+    /// app) and the trail's line, written once from its record.
+    /// </summary>
+    [Fact]
+    public void ADeployTooLateAfterAnInstallHasTheContractsTitleAndTrailLine()
+    {
+        const ScheduledPublishOutcome.Kind kind = ScheduledPublishOutcome.Kind.NewVersionWasBeingInstalled;
+        string key = ScheduledPublishOutcome.ContractKey(kind);
+        var only = ContractLoader.LoadJson("shared-rules.json")["scheduledPublishStopped"]!["onlyOnWindows"]!;
+
+        Assert.True(ScheduledPublishOutcome.NeedsAttention(kind));
+        string page = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionDetailView.xaml.cs"));
+        Assert.Matches(@"Title = wrong\s+\? " + System.Text.RegularExpressions.Regex.Escape($"\"{only["titles"]![key]}\""), page);
+        Assert.Equal(only["trailLines"]![key]!.ToString(), ScheduledPublishOutcome.TrailSentence(
+            new ScheduledPublishOutcome.Result(kind, "", DateTime.Now, "ICS3U", 2)));
     }
 
     /// <summary>
@@ -457,7 +485,8 @@ public class ScheduledPublishOutcomeTests : IDisposable
         foreach (var stoodDown in new[] { ScheduledPublishOutcome.Kind.TooLateToRun,
                                           ScheduledPublishOutcome.Kind.CourseWasBusy,
                                           ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow,
-                                          ScheduledPublishOutcome.Kind.EarlierDeployStillWorking })
+                                          ScheduledPublishOutcome.Kind.EarlierDeployStillWorking,
+                                          ScheduledPublishOutcome.Kind.NewVersionWasBeingInstalled })
             Assert.Equal("scheduled deploy turned off",
                 ActivityTrail.KeyFor(ScheduledPublishOutcome.EventFor(stoodDown)));
     }
@@ -475,6 +504,7 @@ public class ScheduledPublishOutcomeTests : IDisposable
     [InlineData(ScheduledPublishOutcome.Kind.CourseWasBusy)]
     [InlineData(ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow)]
     [InlineData(ScheduledPublishOutcome.Kind.EarlierDeployStillWorking)]
+    [InlineData(ScheduledPublishOutcome.Kind.NewVersionWasBeingInstalled)]
     public void NoSentenceNamesTheMachinery(ScheduledPublishOutcome.Kind kind)
     {
         string said = ScheduledPublishOutcome.Sentence(

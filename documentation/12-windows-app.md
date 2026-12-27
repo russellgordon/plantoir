@@ -16457,10 +16457,11 @@ that deploy goes out later in the same way (#781). For one that is by then too
 late, the installer writes `last-copy-began.txt` and `last-copy-ended.txt` in
 the state folder (the files' own times are the record; the end is written for a
 failed install too), and the run, finding its set time between them
-(`AppUpdates.WasBeingInstalledAt`), writes "did not run: a new version of
-Plantoir was being installed at that time, so the site was left as it was" on
-the trail. The section still shows `tooLateToRun`'s sentence: ruling 220.10's
-own sentence needs a kind in `scheduledPublishStopped`, not yet there. And a launcher typed by hand at that
+(`AppUpdates.WasBeingInstalledAt`), records `NewVersionWasBeingInstalled` in
+place of `TooLateToRun`: the section, the notification and the trail then say
+that a new version was being installed at that time, not that the PC was asleep
+(`shared-rules.json` → `scheduledPublishStopped.onlyOnWindows`, a kind the mac
+does not have). And a launcher typed by hand at that
 moment still runs a half-copied runtime. Pausing Plantoir's scheduled tasks
 for the install was rejected (plan, 2026-11-11): a task the installer
 disabled stays disabled if setup dies part way, which is worse than one
