@@ -801,24 +801,44 @@ class SettingsReadBeforeTheMap:
     Every key of course_config.json the build reads before its map is made,
     found in the source: `build_section_site` down to its call of
     `make_the_coverage_tab`, and every function of ours that is handed the
-    settings there, followed all the way down. `keys` maps each key to the
-    functions that read it, `unnamed` holds the functions that read a key
-    this cannot see the name of.
+    settings there, followed all the way down, into another module too,
+    however it was imported. `keys` maps each key to the functions that read
+    it, `unnamed` holds the functions that read a key this cannot see the
+    name of, and `lost` the calls that hand the settings to something this
+    cannot follow.
 
-    What it cannot see: settings carried off under a name of their own (put
-    in a list, or kept in a module's variable) and read there.
+    What it cannot see: the settings under another name inside a function
+    (put in a list, copied, or kept in a module's variable) and read there,
+    and what a class's own methods read of them (`BuildSettings`).
     """
 
-    def __init__(self):
+    # Handed the settings, and reading none of them by name: Python's own,
+    # and the class that holds the build's reading.
+    READS_NO_KEY = {"isinstance", "dict", "json.dumps", "BuildSettings", "BuildSettings.from_config"}
+
+    def __init__(self, sources=None):
+        """`sources` gives a module's text in place of its file's."""
         self.keys = {}
         self.unnamed = set()
+        self.lost = set()
+        # What a module calls a function, or a module, it imported.
+        self.imported = {}
         self.functions = {}
         self.constants = {}
         self.visited = set()
         for path in sorted(scripts_dir.glob("*.py")):
             if path.stem.startswith("test_"):
                 continue
-            for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            text = (sources or {}).get(path.stem) or path.read_text(encoding="utf-8")
+            tree = ast.parse(text)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                    for name in node.names:
+                        self.imported[(path.stem, name.asname or name.name)] = (node.module, name.name)
+                elif isinstance(node, ast.Import):
+                    for name in node.names:
+                        self.imported[(path.stem, name.asname or name.name)] = (name.name, None)
+            for node in tree.body:
                 if isinstance(node, ast.FunctionDef):
                     self.functions[(path.stem, node.name)] = node
                 elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
@@ -863,18 +883,36 @@ class SettingsReadBeforeTheMap:
                     self.note(module, node.left, function.name)
             elif isinstance(node, ast.Call):
                 called = node.func
-                target = None
-                if isinstance(called, ast.Name):
-                    target = (module, called.id)
-                elif isinstance(called, ast.Attribute):
-                    if called.attr in ("get", "pop", "setdefault") and _is_the_settings(called.value, names):
+                if isinstance(called, ast.Attribute) and _is_the_settings(called.value, names):
+                    if called.attr in ("get", "pop", "setdefault"):
                         self.note(module, node.args[0], function.name)
-                    if isinstance(called.value, ast.Name):
-                        target = (called.value.id, called.attr)
-                if target in self.functions:
-                    self.follow(target, node, names)
+                    else:
+                        self.lost.add(f"{function.name}: {ast.unparse(called)}")
+                self.follow(module, function, node, names)
 
-    def follow(self, target, call, names):
+    def the_function_called(self, module, called):
+        """The module and name of the function of ours `called` is, or None."""
+        target = None
+        if isinstance(called, ast.Name):
+            target = (module, called.id)
+            if target not in self.functions:
+                target = self.imported.get(target)
+        elif isinstance(called, ast.Attribute) and isinstance(called.value, ast.Name):
+            home, _ = self.imported.get((module, called.value.id), (called.value.id, None))
+            target = (home, called.attr)
+        return target if target in self.functions else None
+
+    def follow(self, module, function, call, names):
+        values = list(call.args)
+        for keyword in call.keywords:
+            values.append(keyword.value)
+        if not any(_is_the_settings(value, names) for value in values):
+            return
+        target = self.the_function_called(module, call.func)
+        if target is None:
+            if ast.unparse(call.func) not in self.READS_NO_KEY:
+                self.lost.add(f"{function.name}: {ast.unparse(call.func)}")
+            return
         definition = self.functions[target]
         parameters = []
         for argument in definition.args.posonlyargs + definition.args.args:
@@ -913,6 +951,7 @@ class TheSettingsTheMapIsMadeFrom(unittest.TestCase):
     def test_every_setting_read_before_the_map_is_in_the_contract(self):
         rule = the_settings_rule()
         read = SettingsReadBeforeTheMap()
+        self.assertEqual(read.lost, set(), "the settings go somewhere this test cannot follow")
         self.assertEqual(read.unnamed, set(self.READ_BY_ANOTHER_NAME),
                          "a function reads a setting this test cannot name")
         found = set(read.keys)
@@ -921,6 +960,21 @@ class TheSettingsTheMapIsMadeFrom(unittest.TestCase):
         self.assertEqual(sorted(found), sorted(list(rule["keys"]) + list(rule["readButNotCompared"])),
                          "say in coverageTab.tab.settingsTheMapIsMadeFrom whether the map is made from it")
         self.assertEqual(set(rule["keys"]) & set(rule["readButNotCompared"]), set())
+
+    def test_the_search_follows_an_import_and_says_when_it_cannot(self):
+        """A key read in another module is found, two calls down as well, and
+        settings handed to something unknown are said, not passed over."""
+        def with_a_line(module, after, line):
+            text = (scripts_dir / f"{module}.py").read_text(encoding="utf-8")
+            self.assertEqual(text.count(after), 1, after)
+            return SettingsReadBeforeTheMap({module: text.replace(after, after + line)})
+
+        first = '    name = name_shown(cfg.get("course_name"), cfg.get("course_code"))\n'
+        self.assertIn("a_new_setting", with_a_line("course_names", first, '    cfg.get("a_new_setting")\n').keys)
+        second = '    raw = cfg.get("show_grade_in_title", True)\n'
+        self.assertIn("a_new_setting", with_a_line("course_names", second, '    cfg.get("a_new_setting")\n').keys)
+        self.assertEqual(with_a_line("course_names", first, "    somebody_else(cfg)\n").lost,
+                         {"computed_landing_title: somebody_else"})
 
     def a_section(self, root: Path, settings: dict, on_disk: dict):
         """The case's course as a build of section 1 lays it out: what is on
@@ -971,7 +1025,7 @@ class TheSettingsTheMapIsMadeFrom(unittest.TestCase):
         """The record is the case's, and a map that comes out different is
         always one whose settings the case says have changed."""
         rule = the_settings_rule()
-        self.assertGreaterEqual(len(rule["cases"]), 29)
+        self.assertGreaterEqual(len(rule["cases"]), 33)
         differing = 0
         for case in rule["cases"]:
             with self.subTest(case["name"]), tempfile.TemporaryDirectory() as temp:

@@ -7196,7 +7196,9 @@
           "showSectionMarker": "as show_section_marker, an older name",
           "section_numbers": "which sections the course has",
           "num_sections": "which sections the course has",
-          "locale": "the language of a simulation"
+          "locale": "the language of a simulation",
+          "course_name": "the front page's title",
+          "show_grade_in_title": "the front page's title"
         },
         "rule": "The build writes what it was made with into the map's record (file-formats.json -> coverageTabMap.keys.madeWith), from the one reading of the settings it built with. The tab compares that with course_config.json as it is on disk now, whenever it asks what changed since the map, off the main thread. Only when the answer about pages is none does it ask about the settings: pages, clock and unknown each come first, so one line at most is shown. A record with no madeWith, or settings that cannot be read, brings no line. No file's time is asked.",
         "howEachIsCompared": {
@@ -8348,6 +8350,157 @@
               "excluded_items": {
                 "shared": [
                   "Labs"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "curriculum folders chosen when the map was made, and none now",
+            "settingsWhenMade": {
+              "curriculum_folders": [
+                "Curriculum",
+                "College Board"
+              ],
+              "curriculum_folder": "Curriculum"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": [
+                  "Curriculum",
+                  "College Board"
+                ],
+                "used": [
+                  "Curriculum",
+                  "College Board"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {},
+            "changed": true
+          },
+          {
+            "name": "a folder written down for class pages when the map was made, and none now",
+            "settingsWhenMade": {
+              "class_folder": "Labs"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": "Labs",
+                "used": [
+                  "Labs",
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {},
+            "changed": true
+          },
+          {
+            "name": "the folder that holds class pages written in other capitals",
+            "settingsWhenMade": {
+              "class_folder": "All Classes"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": "All Classes",
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "class_folder": "all classes"
+            },
+            "changed": false
+          },
+          {
+            "name": "a name taken out of the website written in other capitals: another name",
+            "settingsWhenMade": {
+              "excluded_items": {
+                "shared": [
+                  "Concepts"
+                ]
+              }
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [
+                  "Concepts"
+                ],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "excluded_items": {
+                "shared": [
+                  "concepts"
                 ]
               }
             },
