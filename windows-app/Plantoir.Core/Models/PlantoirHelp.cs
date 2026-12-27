@@ -16,6 +16,9 @@ public static class PlantoirHelp
     /// <summary>The search box's words (<c>help/interface-words.json</c> → <c>searchLabel</c>).</summary>
     public const string SearchPrompt = "Search Help";
 
+    /// <summary>What a dialog's round "?" is called, to Narrator and under the pointer (the owner's ruling of 2026-11-20).</summary>
+    public const string HelpButtonName = "Help";
+
     /// <summary>What the contents page is called on the trail: its own anchor, on both platforms.</summary>
     public const string ContentsId = "plantoir-help";
 

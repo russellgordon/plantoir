@@ -117,6 +117,7 @@ public sealed class CopyAPageDialog
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(_dialog, DialogHelpPages.CopyAPage);
         // The template's buttons are named once, but NOT once only: Opened can
         // fire before the template's buttons exist, and a button can be
         // re-realised later, so the ids were lost now and then (runs 17 and 18

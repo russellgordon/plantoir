@@ -156,6 +156,7 @@ public sealed class LinksChecklistDialog
             CloseButtonText = LinksChecklistWording.NotNow,
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(_dialog, DialogHelpPages.LinksChecklist);
         // Named when the dialog opens, and again once its template has been
         // laid out: a dialog opened beside other layout work was seen with its
         // buttons not yet in the tree at Opened (#734 third review).

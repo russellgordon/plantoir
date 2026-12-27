@@ -17214,7 +17214,7 @@ already runs it on the real `help/` in the gate.
 - **886d**, after all the Mac's pages are in and Windows' #897/#900 menu
   items have merged: the menu table, the Windows golden and the Windows
   columns, then the Windows runs written by Fable.
-- **886e**: Help buttons on dialogs from the outline's `opensFrom`.
+- **886e** is built: "The dialogs' Help buttons", below.
 - **886f**, last before the cut: Windows' own pictures at 200%, and Help's
   lines in the one Narrator sitting.
 
@@ -17270,11 +17270,41 @@ anchor). One window for the app, brought forward when asked again.
 
 Rejected: mapping the folder to a host (`SetVirtualHostNameToFolderMapping`),
 which serves without the app's own check of each file; a Contents button, since
-every page's first line links to the contents. The Help link beside a deploy
-token still opens the web copy, and with no network shows nothing: 886e replaces
-that link with the dialog's Help button, and #886 does not close before it.
+every page's first line links to the contents.
 Tests: `HelpBookTests`, `HelpWindowWiringTests`, `HelpInTheGuardedViewTests`
 (the real web view, through `Plantoir.GuardProbe`), `PlantoirHelpUiTests`.
+
+### 886e: the dialogs' Help buttons, and F1 in a dialog (D9c)
+
+A round "?" in the dialog's bottom-left corner, level with its buttons, named
+"Help" (Russell, 2026-11-20), opens that dialog's page through
+`HelpWindow.ShowPage(id)`. F1 is the button's own `KeyboardAccelerator`, so it
+works in the Settings window too, which has no menu bar; the menu's F1 (the
+contents page) does not arrive under a dialog ("Accelerators under a dialog").
+
+- **Which page** is `Core/Models/DialogHelpPages.cs`: each page's id with the
+  lines of `help/outline.json` → `opensFrom` that give it to that dialog. The
+  outline names the mac's sheets and alerts; `DialogHelpPagesTests` holds the
+  two to each other both ways, so a sheet the outline gains fails there until
+  the PC's dialog has its button or a reason it has no dialog.
+- **The button** is `Views/DialogHelp.cs`. A dialog asks for it once, where it
+  is made: `DialogHelp.Give(dialog, DialogHelpPages.X)`. WinUI's dialog has no
+  place for a fourth button, so it goes into the template's button row
+  (`CommandSpace`), whose left padding grows by the button's width; the row's
+  columns, which the template's states change, are left alone. It is put there
+  at Opened, or at the layout that brings the row when that comes later. It is
+  the row's last child: WinUI gives a dialog's first focus to the row's first
+  button when nothing before it takes it, and that must not be Help.
+- A dialog that is working and shows no buttons has no Help button either:
+  WinUI hides the whole row. The token dialog, whose row stays, greys Help
+  while the token is checked, as it does its link.
+- **No page of Help is on the web.** `DialogHelpPagesTests` allows the app
+  three addresses of plantoir.app: About's link (written twice) and the feed.
+
+Rejected: a copy of ContentDialog's whole template with a fourth button, which
+would stop following WinUI's; Help as a link in the content, which scrolls out
+of sight; one F1 handler on each window, which is a key with nothing to see.
+Tests: `DialogHelpPagesTests`, `DialogHelpUiTests`.
 
 ## How late a scheduled deploy may still run (#1172)
 

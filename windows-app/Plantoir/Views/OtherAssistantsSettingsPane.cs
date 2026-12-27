@@ -149,6 +149,7 @@ public sealed class OtherAssistantsSettingsPane
             DefaultButton = ContentDialogButton.Primary,
         };
         AutomationProperties.SetAutomationId(dialog, "assistantSetUpConfirmation");
+        DialogHelp.Give(dialog, DialogHelpPages.SetUpAssistant);
         return dialog;
     }
 

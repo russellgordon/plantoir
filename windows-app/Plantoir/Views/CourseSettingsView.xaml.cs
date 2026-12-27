@@ -937,6 +937,7 @@ public sealed partial class CourseSettingsView : UserControl
         dialog.Resources["ContentDialogMinWidth"] = FactsQuestionDialog.Width;
         dialog.Resources["ContentDialogMaxWidth"] = FactsQuestionDialog.Width;
         AutomationProperties.SetAutomationId(dialog, "renameUnitWordDialog");
+        DialogHelp.Give(dialog, DialogHelpPages.UnitWord);
 
         bool running = false;
         dialog.Closing += (_, args) => { if (running) args.Cancel = true; };
@@ -1168,6 +1169,7 @@ public sealed partial class CourseSettingsView : UserControl
             XamlRoot = XamlRoot,
         };
         AutomationProperties.SetAutomationId(dialog, "renameFolderDialog");
+        DialogHelp.Give(dialog, DialogHelpPages.CourseFolders);
         // A rename that stopped part way and could not be finished: its offer, shown once the sheet has closed.
         SettingPutBackOffer? renameOffer = null;
 

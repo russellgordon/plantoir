@@ -325,6 +325,7 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.SchoolYear);
         void Validate()
         {
             string? trouble = ReferenceGroupActions.YearTrouble(course, ChosenYear(picker), Workspace.Courses, ShelfNow().Arrangement, Today);
@@ -379,6 +380,7 @@ public sealed partial class SidebarPane
     {
         await TheSlotIsFree();
         var question = FactsQuestionDialog.Make(taken.Question, "replaceReferenceCourse");
+        DialogHelp.Give(question, DialogHelpPages.ReplaceReferenceCourse);
         return await ShowDialogSafelyAsync(question) switch
         {
             ContentDialogResult.Primary => new ReferenceReplacer.Answer.Replace(taken.FolderName, taken.Folder),
@@ -419,6 +421,7 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.KeepForReference);
         void Propose()
         {
             if (nameEdited) return;
@@ -572,6 +575,7 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(question, DialogHelpPages.ImportForReference);
         ContentDialogResult? which = await ShowDialogSafelyAsync(question);
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         string? chosen = which switch
@@ -679,6 +683,7 @@ public sealed partial class SidebarPane
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(importDialog, DialogHelpPages.ImportForReference);
         var tickSomething = StatusColour.Wear(new TextBlock { Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap }, StatusKind.Blocking);
         // A sheet holding ONE course says nothing of a course of its name on
         // the shelf: Import asks about it (#1002). Why that one was not
@@ -839,6 +844,7 @@ public sealed partial class SidebarPane
             Content = said,
             CloseButtonText = "OK",
         };
+        DialogHelp.Give(done, DialogHelpPages.ImportForReference);
         await ShowDialogSafelyAsync(done);
     }
 }

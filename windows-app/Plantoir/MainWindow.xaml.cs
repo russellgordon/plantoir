@@ -946,6 +946,7 @@ public sealed partial class MainWindow : Window
                                 DialogButtons.AskWithNoDefault(dialog);
                                 AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
                             }
+                            DialogHelp.Give(dialog, DialogHelpPages.Quitting);
                             return await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
                         }
                     }
@@ -2478,6 +2479,7 @@ public sealed partial class MainWindow : Window
             XamlRoot = Content.XamlRoot,
         };
 
+        DialogHelp.Give(dialog, DialogHelpPages.Report);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.NotNow);
@@ -2511,14 +2513,14 @@ public sealed partial class MainWindow : Window
         if (ending == ProblemReportBuilder.SaveEnding.CouldNotBeSaved)
         {
             if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.CouldNotBeSaved);
-            await ShowOnceTheOtherDialogHasGone(() => new ContentDialog
+            await ShowOnceTheOtherDialogHasGone(() => DialogHelp.With(new ContentDialog
             {
                 Title = ReportOffer.CouldNotBeSavedTitle,
                 Content = "Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice.",
                 CloseButtonText = "OK",
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = Content.XamlRoot,
-            });
+            }, DialogHelpPages.Report));
             return;
         }
         if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.Saved(file.Name));
@@ -2555,14 +2557,14 @@ public sealed partial class MainWindow : Window
     private Task ShowOnceTheOtherDialogHasGone(Func<ContentDialog> make) =>
         DialogGate.ShowInTurnAsync(make, () => IsClosed ? null : Content?.XamlRoot, () => !IsClosed);
 
-    private Task SayThereIsNothingToReport() => ShowOnceTheOtherDialogHasGone(() => new ContentDialog
+    private Task SayThereIsNothingToReport() => ShowOnceTheOtherDialogHasGone(() => DialogHelp.With(new ContentDialog
     {
         Title = ReportOffer.NothingToReportYetTitle,
         Content = "Plantoir has not run any tasks or recorded any actions on this computer yet, so there is nothing to gather.",
         CloseButtonText = "OK",
         DefaultButton = ContentDialogButton.Close,
         XamlRoot = Content.XamlRoot,
-    });
+    }, DialogHelpPages.Report));
 
     /// <summary>
     /// File ▸ Settings…: the one Settings window (#491), on the section last

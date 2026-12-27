@@ -49,6 +49,7 @@ public sealed class AddSectionDialog : ContentDialog
         CloseButtonText = "Cancel";
         DefaultButton = ContentDialogButton.Primary;
         PrimaryButtonClick += OnAdd;
+        DialogHelp.Give(this, DialogHelpPages.AddSection);
 
         var existing = course.SectionNumbers;
         string existingSentence = existing.Count switch

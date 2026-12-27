@@ -1734,6 +1734,7 @@ public sealed partial class SidebarPane : UserControl
         };
         // Named as the dialog is: each row is read out itself, label and value.
         AutomationProperties.SetName(factsScroller, (string)dialog.Title);
+        DialogHelp.Give(dialog, DialogHelpPages.ScheduleDeploy);
         DialogScroller.KeepTheRestOnScreen(dialog, body, factsScroller);
 
         // Checked as they choose, not after they commit — and the SAME check

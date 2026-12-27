@@ -86,6 +86,7 @@ public static class StartOfYearDialog
         // work, so no button is the default; the focus starts on Cancel (#979).
         DialogButtons.AskWithNoDefault(dialog);
         AutomationProperties.SetAutomationId(dialog, "startOfYearDialog");
+        DialogHelp.Give(dialog, DialogHelpPages.StartOfYear);
         StartOfYearSheetView.Build(dialog, sheet);
         // Go runs in its own press, with the sheet still up (#899 W8c-2b): a
         // part-way stop keeps this dialog open and says it there (#1068), so

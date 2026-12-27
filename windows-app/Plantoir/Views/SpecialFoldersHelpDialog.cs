@@ -42,6 +42,7 @@ public static class SpecialFoldersHelpDialog
             DefaultButton = ContentDialogButton.Close,
         };
         AutomationProperties.SetAutomationId(dialog, "specialFoldersHelpDialog");
+        DialogHelp.Give(dialog, DialogHelpPages.SpecialFolders);
         return dialog;
     }
 

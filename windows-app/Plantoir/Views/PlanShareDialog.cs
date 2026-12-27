@@ -88,6 +88,7 @@ public sealed class PlanShareDialog
         _dialog.Resources["ContentDialogMinWidth"] = NarrowWidth;
         _dialog.Resources["ContentDialogMaxWidth"] = WidestWidth;
         AutomationProperties.SetAutomationId(_dialog, "planShareDialog");
+        DialogHelp.Give(_dialog, DialogHelpPages.SharePlan);
         AutomationProperties.SetAutomationId(_console, "planShareConsole");
         _dialog.PrimaryButtonClick += (_, args) => { args.Cancel = true; _primary?.Invoke(); };
         _dialog.SecondaryButtonClick += (_, args) => { args.Cancel = true; _back?.Invoke(); };

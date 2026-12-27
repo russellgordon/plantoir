@@ -115,6 +115,7 @@ internal sealed class SectionVerbDialog
             DefaultButton = ContentDialogButton.Primary,
         };
         AutomationProperties.SetAutomationId(_dialog, "sectionVerbDialog");
+        DialogHelp.Give(_dialog, DialogHelpPages.ForCommand(item));
         // The dialog's box at every stage, for #655's measurements: the box is
         // not in the UI Automation tree (its element is the whole overlay), so
         // the size it was laid out at is written to the diagnostic log —
