@@ -23199,6 +23199,15 @@
       "archived": {
         "why": "#1002 c, rulings 23 (2026-12-22: \"Archived should show the same hierarchy as unarchived courses.\") and 79 (2026-12-23: Restore on an archived group restores every course in it, as one Undo step: \"Yes to both\").",
         "rule": "Archived draws a group that Remove Group took there as a row of its own, with the shelf's own folder picture and a disclosure triangle, and its courses inside it. It is read from archivedGroups (file-formats.json -> referenceShelf.keys.archivedGroups): the WHOLE-COURSE archives in Archived whose entries carry one id are in that group, so two groups of the same name are two rows. The group stands where its newest archive would in Archived's own order (newest first), its courses inside keep that order, and every other archive is a row of its own, as it always was. A group with no archive left is not drawn, so an empty group that was removed is brought back by Undo alone. With no entry, or with the file unreadable, Archived is the flat list. A course inside the group keeps everything it has outside one: its page, its menu, its keys, and Restore, which brings it back alone, to its school year. Folded until the teacher opens it, and remembered with the window as the shelf's groups are. The Filter box narrows no part of Archived.",
+        "theCoursesRow": "#1002 d, ruling 79 (2026-12-23), first half: an archived course opens to show its sections, which are restored only with it. EVERY whole-course archive in Archived, inside a group or not, has a disclosure triangle and opens on the sections it holds; a section archived on its own has none. Everything else about the course's row, its page, menu, keys and Restore, is as it was. The sections are the ones its own settings name (<FOLDER>/course_config.json inside the zip, the section numbers read as the sidebar reads a course's), in order; sectionCases. They are read from the zip without unpacking it, away from the interface, when the course is first open in the list (a window that comes back with it open included), and kept: an archive does not change, and a redraw never reads it. A zip that cannot be read shows no sections and is tried again the next time the course is opened; nothing is said. Folded until the teacher opens it, and which are open is remembered with the window by the archive's file name, as the groups are.",
+        "theSectionsRow": "The picture and the name a section has in the sidebar above ('Section 2'), with no mark after it. It can be selected (subjectMenus and sidebarDeleteKey, row archivedSection) and has NO command of its own: no right-click menu at all, nothing in the Course, Section or File menus that acts on it, no Delete, no Restore. Its page is headed as the page of a section archived on its own is ('ICS3U — Section 2') and says when the course was archived, the first sentence of the course's own line ('Archived 10 August 2026'), and has no button; the rest of that line and Restore are the course's.",
+        "sectionCasesNote": "settings is what course_config.json inside the zip holds of its sections, null when the zip has none; expect is the section rows, from the top.",
+        "sectionCases": [
+          { "name": "every section the settings name, in order", "settings": { "section_numbers": [3, 1] }, "expect": [1, 3] },
+          { "name": "one section is shown too", "settings": { "section_numbers": [1] }, "expect": [1] },
+          { "name": "settings with only a count, as the sidebar reads them", "settings": { "num_sections": 2 }, "expect": [1, 2] },
+          { "name": "no settings to read: no sections", "settings": null, "expect": [] }
+        ],
         "theGroupsRow": "It can be selected (subjectMenus and sidebarDeleteKey, row archivedGroup). Its one command is Restore: in its right-click menu, on its page, and as File > Restore from Archive. Its page is an archived course's page with the group's name and picture and the same line under it, and Restore alone: a group has no Delete Archive and no Show in Finder, since it is no file. Restore waits, grey (left out of the right-click menu), while any one of its courses' own Restore waits (course-management.json -> backups.restoreWholeCourse.fromArchivedWaitsCases), and while the groups cannot be changed (wording.arrangedByANewerPlantoir).",
         "restore": "Nothing is asked. ONE step with no course, action restoreFromArchive (Undo Restore from Archive): for each course the createTree and the archive's move to the held place that the restore of one course makes, then the shelf file's groups, placements and archivedGroups, planned as ONE change. The group comes back with its own id and name and every course that is still in it, never to a school year, and its entries go. Every archive is unpacked and checked BEFORE anything moves; all or none, so a failure on the way, a shelf file that cannot be changed included, leaves Archived and the shelf as they were. The courses are held until it ends, as Remove Group holds them. A course whose folder's name is taken comes back in the next free folder, as fromArchivedReferenceCases says; its name is judged in its group, where no other course can have it. A deploy that Remove Group turned off stays off, as when one course is restored. Undo takes every course out again and puts the archives and the group back in Archived; Redo does it again. The trail writes 'course restored from a backup' once for each course. Afterwards the group is open on the shelf and is the selected row. Refused because another change is under way: undo.wording's restoreCourse sentences with the group's name, as ruling 57 has it for Remove Group; every other failure says what the restore of the one course it happened to says.",
         "shownNote": "archives are in Archived's own order, newest first; a section number makes it a section's archive. archivedGroups is by the archive's folder, for the file name it stands for. expect is Archived's rows from the top: a string is an archive on its own, an object a group and what it holds.",
@@ -32175,7 +32184,7 @@
       "folderIsAway": "The working folder is on a drive that is not connected, as the last look found it (ruling 225.5): whileTheFolderIsAway. False for a folder gone for any other reason, and before the first look has answered.",
       "folderGettingReady": "The folder's tools are still being copied after an update, or the copy failed (#476).",
       "sheetIsUp": "A sheet or alert is attached to the window in front, or the app is in a modal session. Greys EVERY item here, Open Working Folder… and Open Recent included: with a sheet up they would open a second window behind it.",
-      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups, referenceGroup (a group's own row on the Reference Courses shelf), archivedGroup (a group's own row in Archived, referenceCourses.groups.archived).",
+      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups, referenceGroup (a group's own row on the Reference Courses shelf), archivedGroup (a group's own row in Archived, referenceCourses.groups.archived), archivedSection (a section of an archived course, under its course's row in Archived, referenceCourses.groups.archived.theSectionsRow).",
       "keptForReference": "The selected course, or the selected section's course, is kept for reference.",
       "structuralHold": "Rename and Add Section must wait: the course is previewing or deploying, or a session from an outside door is open on it in another program (#458).",
       "busy": "The course is previewing or deploying.",
@@ -32777,6 +32786,21 @@
           "obsidianInstalled": true,
           "row": "archivedGroup",
           "structuralHold": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A section of an archived course (#1002 d, ruling 79): it is restored only with its course, so nothing acts on it.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archivedSection"
         },
         "enabled": [
           "importCoursesForReference",
@@ -34464,6 +34488,7 @@
       { "row": "archived", "item": "deleteArchive" },
       { "row": "referenceGroup", "item": "removeGroup" },
       { "row": "archivedGroup", "item": null },
+      { "row": "archivedSection", "item": null },
       { "row": "allBackups", "item": null },
       { "row": "none", "item": null }
     ],
@@ -34478,6 +34503,7 @@
         { "row": "archived", "item": null },
         { "row": "referenceGroup", "item": "removeGroup" },
         { "row": "archivedGroup", "item": null },
+        { "row": "archivedSection", "item": null },
         { "row": "allBackups", "item": null },
         { "row": "none", "item": null }
       ]
@@ -34495,6 +34521,7 @@
         { "why": "A backup has no name to change.", "row": "backup", "item": null },
         { "why": "Nor has an archive.", "row": "archived", "item": null },
         { "why": "Nor can a group in Archived be renamed there.", "row": "archivedGroup", "item": null },
+        { "why": "Nor a section of an archived course.", "row": "archivedSection", "item": null },
         { "why": "Nor All Backups.", "row": "allBackups", "item": null },
         { "why": "Nothing selected.", "row": "none", "item": null }
       ]
