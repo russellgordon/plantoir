@@ -451,9 +451,9 @@ final class CommandWhileTheFolderIsAwayTests: XCTestCase {
         let begins: String = "workspace.whenTheFolderIsThere {"
         let stops: String = "workspace.stopsBecauseTheFolderIsAway("
         let expected: [(String, String, Int)] = [
-            ("Views/SidebarView.swift", begins, 34),
+            ("Views/SidebarView.swift", begins, 35),
             ("Views/SidebarView.swift", stops, 2),
-            ("Views/MainWindowView.swift", begins, 5),
+            ("Views/MainWindowView.swift", begins, 6),
             ("Views/MainWindowView.swift", ".stoppedChangeAlert(workspace.commandStoppedByTheFolder", 1),
             ("Views/AllBackupsView.swift", begins, 3),
             ("Views/ReferenceShelfHeading.swift", begins, 3),
