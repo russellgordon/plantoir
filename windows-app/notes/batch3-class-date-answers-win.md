@@ -26,4 +26,4 @@ They are said only on Windows, so they are in `shared-rules.json` → `clubWords
 - The fifth sentence of the audit, "{course} Section {section} has {N} classes on {day}", went with ruling 222.4. What stands at that place counts pages.
 - Documentation 09 and 12 already described the stopped rename.
 
-Tests: `ClubWordsTests.TheWordsSaidOnlyOnWindowsAreTheCoursesOwn`, `ClassDatesSayWhyTests.ARangeThatEndsBeforeItBeginsIsRefusedInTheCoursesNoun`, `TimetableTests.AClubsTeacherReadsMeetingWhenItsDatesCouldNotBeRead` and `ARolloverStoppedByItsDatesKeepsTheTeachersWordApart`.
+Tests: `ClubWordsTests.TheWordsSaidOnlyOnWindowsAreTheCoursesOwn`, `ClassDatesSayWhyTests.ARangeThatEndsBeforeItBeginsIsRefusedInTheCoursesNoun`, `ReDateTests.AClubsTeacherReadsMeetingWhenItsDatesCouldNotBeRead` and `ARolloverStoppedByItsDatesKeepsTheTeachersWordApart`.

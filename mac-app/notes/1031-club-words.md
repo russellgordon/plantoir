@@ -71,13 +71,10 @@ The rule is #267's: what an assistant's model reads is the class form in every c
 
 ### Read in Plantoir's window, no Mac twin
 
-Differences between the platforms, for the director. Each still says "class" to a club.
+Since 2026-12-27 four sentences that only Windows says read "meeting" in a club: an empty range of days, and three about class dates that could not be read. They are in `shared-rules.json`, `clubWords.onWindows`; the Mac reads none of them. The question about several classes on one day is gone from Windows, which publishes them all, as the Mac does (ruling 222.4).
+
+One is left, and still says "class" to a club:
 
 | Windows sentence | File | On the Mac |
 |---|---|---|
-| "No class can be on or after {day} and also before {day}." | `AssistWorkspace.cs` | Not refused: the plan says nothing would change. |
-| "{course} Section {section} has {N} classes on {day} ... Say which one you mean." | `AssistWorkspace.cs`, `ClassOn` | Not asked: every class on that day is published (`planPublishingClass`). |
-| "another program, such as a syncing service, is using this section’s class dates. Try again in a moment." | `TimetableMemory.cs` | Cannot happen: the Mac has no such file lock. |
-| "this section’s class dates could not be read. Windows said: ..." | `TimetableMemory.cs` | None for a refused read. `classDatesOnFileUnreadable` is about contents that cannot be read as dates. |
-| "this section’s class dates could not be read." | `TimetableMemory.cs` | The same. |
 | "The next class page already exists." | `PlantoirTools.cs` | The Mac says the same words to a club; its card is in the course's word. |
