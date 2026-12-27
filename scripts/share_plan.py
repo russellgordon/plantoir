@@ -1287,11 +1287,15 @@ class NotProved(Exception):
 
 def put_back_what_was_not_proved(course: str, course_dir: Path, year: int, token: str, account: str,
                                  protected: bool) -> None:
-    """A share never proved is put back at once, and the Planning tab says so
-    until the next share, as after a power cut: the teacher did not stop it.
+    """A share never proved is put back at once, and says why and what to do
+    (ruling 274.4). The Planning tab says it is as it was until the next share,
+    as after a power cut: the teacher did not stop it.
     The trail keeps why, whether or not it could be put back."""
     if put_back(course, course_dir, year, token, account) == 0:
-        print("❌ " + share_words()["words"]["putBackAfterStopping"])
+        why, *what_to_do = share_words()["words"]["addressNotChecked"].split("\n\n")
+        print("❌ " + why)
+        for paragraph in what_to_do:
+            print("   " + paragraph)
     print(f"{REFUSED_MARKER} {code_word(course)} {'notProtectedYet' if protected else 'notAnsweringYet'}", flush=True)
 
 

@@ -87,12 +87,16 @@ public class ScheduledRunAnnouncementTests : IDisposable
         OutcomeDirectory = Outcomes,
     };
 
-    /// <summary>The section's own sentence for the record that is there, which must be of this kind.</summary>
+    /// <summary>
+    /// The contract's sentence for the record that is there, a PC's own where
+    /// it has one (ruling 274.6); the record must be of this kind.
+    /// </summary>
     private string Expected(string folder, ScheduledPublishOutcome.Kind kind)
     {
         var record = ScheduledPublishOutcome.ReadFrom(Outcomes, "ICS3U", 1, folder)!;
         Assert.Equal(kind, record.Outcome);
-        return ScheduledPublishOutcome.Sentence("ICS3U", 1, record);
+        return ScheduledPublishOutcomeTests.BothPlaces("sentences")[ScheduledPublishOutcome.ContractKey(kind)]
+            .Replace("{course}", "ICS3U").Replace("{section}", "1").Replace("{destination}", record.Destination);
     }
 
     // ---- The contract's announcing cases --------------------------------------

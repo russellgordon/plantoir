@@ -298,11 +298,40 @@ final class SectionProblemsTests: XCTestCase {
         XCTAssertNotNil(read.rows[0].firstSeen)
         XCTAssertEqual(read.newIDs, ["figuresCouldNotBeDrawn|Unit 1/Graphs|tikz|k1"])
         XCTAssertEqual(read.alertKey, "B2")
-        XCTAssertEqual(SectionProblemsWording.pageColumn(for: read.rows[1]), SectionProblemsWording.wholeSection)
+        XCTAssertEqual(SectionProblemsWording.pageColumn(for: read.rows[1], section: 1), SectionProblemsWording.wholeSection)
         XCTAssertNil(SectionProblemsRecord.parse(Data(SectionProblemsTests.recordJSON.replacingOccurrences(of: "\"version\": 1", with: "\"version\": 2").utf8)))
         XCTAssertNil(SectionProblemsRecord.parse(Data("{not".utf8)))
         XCTAssertEqual(SectionProblemsRecord.kind(ofID: "quizzesNotReady|Unit 1/Quiz|#2"), "quizzesNotReady")
         XCTAssertEqual(SectionProblemsRecord.kind(ofID: "mediaFolderMissing"), "mediaFolderMissing")
+    }
+
+    /// `sectionProblems.theFrontPage.cases` (ruling 274.5): the Page column
+    /// calls the section's own front page "Front page", an index inside a
+    /// folder keeps its place, and the row under it keeps its page.
+    func testThePageColumnCallsTheFrontPageByItsName() throws {
+        let rule: [String: Any] = try XCTUnwrap(try section()["theFrontPage"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let page: String = try XCTUnwrap(testCase["page"] as? String)
+            let number: Int = try XCTUnwrap(testCase["section"] as? Int)
+            let written: [String: Any] = [
+                "version": 1, "course": "MPM2D", "section": number, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
+                "occasion": "preview",
+                "rows": [["id": "pageSettingsUnreadable|\(page)", "kind": "pageSettingsUnreadable", "page": page, "item": "i"]],
+            ]
+            let data: Data = try JSONSerialization.data(withJSONObject: written)
+            let read: SectionProblemsRecord = try XCTUnwrap(SectionProblemsRecord.parse(data))
+            let (workingFolder, course): (URL, Course) = try makeCourse(sections: [number])
+            let table: ProblemsTableView = ProblemsTableView(
+                course: course, sectionNumber: number, folder: workingFolder, record: read, others: [],
+                repair: { (_: SiteHealthFinding) in }
+            )
+            let tableRow: ProblemsTableRow = try XCTUnwrap(table.tableRows.first, name)
+            XCTAssertEqual(tableRow.page, testCase["shows"] as? String, name)
+            XCTAssertEqual(tableRow.row.page, page, name)
+        }
     }
 
     /// Every mistake a plot can have (`plotFences.errors.reasons`, each with

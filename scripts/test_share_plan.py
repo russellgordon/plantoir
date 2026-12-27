@@ -2167,7 +2167,11 @@ class PutBackTests(PutBackTestCase):
                     self.assertIn("PLANTOIR_PLAN_PUT_BACK: SNC2D 2026 putBack", text)
                     self.assertNotIn("tooLateToCancel", text, "Cancel is never greyed for a share not proved")
                     words = share_plan.share_words()["words"]
-                    self.assertIn(words["putBackAfterStopping"], text)
+                    # Ruling 274.4: why, then what to do, a line each.
+                    self.assertIn("❌ Plantoir could not check that the address works, so it put the unit plans "
+                                  "back as they were.\n   Cloudflare may be slow right now. Try again.\n   If it "
+                                  "happens again, choose Report a Problem… from the Help menu.\n", text)
+                    self.assertNotIn(words["putBackAfterStopping"], text)
                     self.assertNotIn("Share Again", text)
                     self.assertIn("PLANTOIR_PLAN_REFUSED: SNC2D not", text, "the trail keeps why")
                     kept = share_plan.read_before(self.course_dir, 2026)
@@ -2190,6 +2194,7 @@ class PutBackTests(PutBackTestCase):
         words = share_plan.share_words()["words"]
         self.assertIn(words["notPutBackTitle"], text)
         self.assertNotIn(words["putBackAfterStopping"], text)
+        self.assertNotIn(words["addressNotChecked"].split("\n\n")[0], text)
         self.assertEqual(share_plan.read_before(self.course_dir, 2026)["phase"], "sending")
         self.let_go()
         self.assertEqual(self.run_share("--put-back")[0], 0, "the next try does it")

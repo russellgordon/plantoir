@@ -90,6 +90,9 @@ class RowCases(unittest.TestCase):
                 for row, pieces in zip(record["rows"], expect.get("itemHas") or []):
                     for piece in pieces:
                         self.assertIn(piece, row["item"])
+                for field, said in (("item", "items"), ("prompt", "prompts")):
+                    if said in expect:
+                        self.assertEqual([row[field] for row in record["rows"]], expect[said])
 
     def test_every_check_is_a_kind_and_every_kind_has_a_label_and_a_scope(self):
         kinds = section_problems.kinds()
@@ -132,6 +135,55 @@ class RowCases(unittest.TestCase):
         for row in record["rows"]:
             self.assertIn(row["item"], finding.detail)
             self.assertNotEqual(row["sentence"], finding.sentence, "each row is the singular sentence")
+
+    def test_every_kind_calls_the_front_page_front_page(self):
+        """Ruling 274.5: whatever is wrong on it, the table's words call the
+        section's own front page "Front page", with no quotation marks, and
+        the prompt, the page and the id keep its place."""
+        name = site_health.front_page_name()
+        self.assertEqual(name, "Front page")
+        table = site_health._checks_by_name()
+        # What a maker needs beside the page, so that each is worded as a build words it.
+        needs = {"printPdfNotFound": {"problem": "missing", "file": "a.pdf"},
+                 "linksIntoHiddenPages": {"from": "section2/index", "to": "Unit 3/Day 4"},
+                 "figuresCouldNotBeDrawn": dict(FIGURE),
+                 # The one reason of a Swift program that names its page.
+                 "swiftCouldNotBePrepared": {"reason": "compileError", "message": "cannot find 'x' in scope"}}
+        for kind in section_problems._MAKERS:
+            with self.subTest(kind=kind):
+                fact = {"block": 1, "n": 1, "line": 6, "blockLine": 1, "reason": "", "key": "k", "language": "Swift"}
+                fact.update(needs.get(kind, {}))
+                fact["page"] = "section2/index"
+                row = section_problems._list_rows(kind, [fact], "MPM2D", 2, table)[0]
+                self.assertTrue(row["item"].startswith(name), row["item"])
+                self.assertNotIn("section2/index", row["item"])
+                self.assertTrue(row["prompt"].startswith("“section2/index”"), row["prompt"])
+                self.assertEqual(row["page"], "section2/index")
+                self.assertTrue(row["id"].startswith(kind + "|section2/index"), row["id"])
+                other = dict(fact, page="Unit 3/index")
+                if kind == "linksIntoHiddenPages":
+                    other["from"] = "Unit 3/index"
+                kept = section_problems._list_rows(kind, [other], "MPM2D", 2, table)[0]
+                self.assertTrue(kept["item"].startswith("“Unit 3/index”"), kept["item"])
+
+    def test_a_link_to_the_front_page_calls_it_front_page(self):
+        record = built({"links_into_hidden_pages": [{"from": "Unit 3/Day 4", "to": "section1/index"}]})
+        self.assertEqual(record["rows"][0]["item"], "“Unit 3/Day 4” → Front page")
+
+    def test_the_front_pages_row_has_its_own_three_paragraphs(self):
+        """Beside another page with the same trouble, too: a row is worded
+        with its page alone."""
+        record = built({"unreadable_pages": [{"page": "Concepts/Arrays", "line": 4}, {"page": "section1/index", "line": 3}],
+                        "front_page_unreadable": True})
+        other, front = record["rows"]
+        self.assertEqual(front["sentence"] + "\n\n" + front["detail"],
+                         "Plantoir could not read the settings of the front page of MPM2D Section 1, "
+                         "so it is hidden from students until they are fixed.\n\n"
+                         "Until then, the website has no front page and cannot be deployed.\n\n"
+                         "To fix it, open “section1/index” in Obsidian, correct the lines at the top (near line 3), "
+                         "and build again.")
+        self.assertIn("“Concepts/Arrays” in MPM2D Section 1", other["sentence"])
+        self.assertNotIn("\n", other["detail"])
 
     def test_a_fixable_problem_is_fixable_in_its_row(self):
         record = built({"section_index_exists": False})

@@ -137,7 +137,7 @@ def finding(name: str, course: str, section, checks: dict = None,
 
 
 # How many pages a `pageSettingsUnreadable` finding names before it says "and
-# N more": the detail is ONE line of the console and of the dialog. Every
+# N more": the list is ONE line of the console and of the dialog. Every
 # finding that names a list takes `most` (#666): `announce` names fewer when
 # ten would make the machine line longer than machineLineLength allows.
 MOST_PAGES_NAMED = 10
@@ -155,6 +155,24 @@ def shortenable(make, facts: dict, course: str, section, table: dict) -> Finding
     return item
 
 
+def is_the_front_page(place: str, section) -> bool:
+    """Whether a page's place in the course folder, without .md, is the
+    section's own front page. An index inside another folder is not. It is
+    `index` alone when it was read from the build's copy with nothing to say
+    where that came from."""
+    return place in ("index", f"section{section}/index")
+
+
+def front_page_name() -> str:
+    """What every message calls a section's front page (ruling 221.6)."""
+    return contracts.section("shared-rules", "undo", "savesOfSeveralPages", "wording", "frontPage")
+
+
+def page_as_the_teacher_knows_it(place: str, section) -> str:
+    """A page's place, but the section's own front page by its name (#1213)."""
+    return front_page_name() if is_the_front_page(place, section) else place
+
+
 def unreadable_settings_finding(facts: dict, course: str, section, table: dict, most: int = MOST_PAGES_NAMED) -> Finding:
     """
     ONE finding for every page of this build whose settings could not be read
@@ -165,6 +183,9 @@ def unreadable_settings_finding(facts: dict, course: str, section, table: dict, 
     Each page's name is filled into `pageWithLine` or `pageWithoutLine` on its
     own, and the list is then put into `{pages}` in a single pass, so a page
     named with braces is named as it is.
+
+    The section's front page on its own has three short paragraphs of its own
+    (ruling 274.5): what happened, what it costs, and how to put it right.
     """
     entry = table["pageSettingsUnreadable"]
     pages = facts.get("unreadable_pages") or []
@@ -182,6 +203,14 @@ def unreadable_settings_finding(facts: dict, course: str, section, table: dict, 
         "count": len(pages),
         "pages": ", ".join(named),
     }
+    if len(pages) == 1 and is_the_front_page(extra["page"], section):
+        extra["line"] = pages[0].get("line")
+        return finding(
+            "pageSettingsUnreadable", course, section, table,
+            extra_fill=extra,
+            sentence_key="sentenceForTheFrontPage",
+            detail_key="detailForTheFrontPageWithoutLine" if extra["line"] is None else "detailForTheFrontPage",
+        )
     suffix = ""
     if facts.get("front_page_unreadable"):
         suffix = " " + filled(entry["frontPage"], {"course": str(course), "section": str(section)})
@@ -825,7 +854,8 @@ def announce(found: list, printer=print) -> None:
     printer("")
     for item in found:
         printer(f"⚠️  {item.sentence}")
-        printer(f"   {item.detail}")
+        for paragraph in item.detail.split("\n\n"):
+            printer(f"   {paragraph}")
         if item.rebuild is None:
             printer(machine_line.text(prefix, item.as_dict()))
         else:

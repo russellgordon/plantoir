@@ -551,8 +551,12 @@ public static class FailureExplainer
         return int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int line) ? line : null;
     }
 
-    /// <summary>A share of unit plans that failed and put itself back says so in the launcher's own words (#992).</summary>
+    /// <summary>
+    /// A share of unit plans never proved, and put back by itself (#992, ruling
+    /// 204): <c>share_plan.py</c> says it only once it is so, a paragraph a
+    /// line, and all of it is said here (ruling 274.4).
+    /// </summary>
     private static string? PlansPutBackExplanation(string output) =>
-        output.Contains(Models.PlanSharingWording.PutBackAfterStopping, StringComparison.Ordinal)
-            ? Models.PlanSharingWording.PutBackAfterStopping : null;
+        output.Contains(Models.PlanSharingWording.AddressNotCheckedReason, StringComparison.Ordinal)
+            ? Models.PlanSharingWording.AddressNotChecked : null;
 }

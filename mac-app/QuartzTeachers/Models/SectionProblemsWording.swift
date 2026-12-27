@@ -115,8 +115,13 @@ nonisolated enum SectionProblemsWording {
         return kindLabels[kind] ?? kind
     }
 
-    /// What the Page column shows for a row.
-    static func pageColumn(for row: SectionProblemRow) -> String {
+    /// What the Page column shows for a row of `section`'s record: the
+    /// section's own front page by its name (`sectionProblems.theFrontPage`,
+    /// ruling 274.5), any other page by its place in the course folder.
+    static func pageColumn(for row: SectionProblemRow, section: Int) -> String {
+        if row.page == "section\(section)/index" {
+            return SaveThatStopped.Wording.frontPage
+        }
         if !row.page.isEmpty {
             return row.page
         }

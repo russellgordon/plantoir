@@ -583,6 +583,52 @@ public sealed class PlanShareRunnerTests : IDisposable
         });
     }
 
+    /// <summary>
+    /// <c>words.addressNotChecked</c> (ruling 274.4): a share never proved, and
+    /// put back by itself, says why and what to do in three paragraphs, under
+    /// what did not happen. It did reach Cloudflare, so an earlier request that
+    /// failed is not why; and it is not "the last share", which the teacher has
+    /// just watched. <c>share_plan.py</c> prints a paragraph a line.
+    /// </summary>
+    [Theory]
+    [InlineData(PlanShareChoice.ShareOpen, false, "notAnsweringYet", PlanSharingWording.NotShared)]
+    [InlineData(PlanShareChoice.ShareAgain, true, "notAnsweringYet", PlanSharingWording.NotSharedAgain)]
+    [InlineData(PlanShareChoice.ShareProtected, false, "notProtectedYet", PlanSharingWording.NotShared)]
+    public async Task AShareNeverProvedSaysWhyAndWhatToDo(PlanShareChoice choice, bool alreadyShared, string reason, string words)
+    {
+        string says = ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!["words"]!["addressNotChecked"]!.ToString();
+        string[] paragraphs = says.Split("\n\n");
+        Assert.Equal(3, paragraphs.Length);
+        if (alreadyShared)
+            File.WriteAllText(PlanSharing.MarkerPath(_course, 2026), "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\"}");
+        WriteTheLauncher("Set-Phase 'sending'\nSay-Step 'sending'\nWrite-Host '<urlopen error timed out>'\nSay-Step 'puttingBack'\n" +
+            "Remove-Item -LiteralPath $before\nWrite-Host '❌ " + paragraphs[0] + "'\n" +
+            "Write-Host '   " + paragraphs[1] + "'\nWrite-Host '   " + paragraphs[2] + "'\n" +
+            "Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " " + reason + "'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, choice, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+            Assert.Equal(words, runner.WhatDidNotHappen);
+            Assert.Equal(says, runner.WhyItFailed);
+            Assert.False(runner.TheDetailsSayMore, "the details stay closed: the sentences say it");
+        });
+        Assert.Single(Calls());
+    }
+
+    /// <summary>The same, where only the output is at hand; and a share that ended some other way keeps its own sentence (<c>putBackAfterStopping</c>, the Planning tab's too).</summary>
+    [Fact]
+    public void TheOutputOfAShareNeverProvedIsExplainedWhole()
+    {
+        string says = ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!["words"]!["addressNotChecked"]!.ToString();
+        string printed = "Sending…\n❌ " + says.Replace("\n\n", "\n   ") + "\nPLANTOIR_PLAN_REFUSED: " + Code + " notAnsweringYet\n";
+        Assert.Equal(says, FailureExplainer.Explanation(printed));
+        string bar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "PlanShareBarView.cs"));
+        Assert.Contains("AddLine(PlanSharingWording.PutBackAfterStopping,", bar);
+        Assert.DoesNotContain("AddressNotChecked", bar);
+    }
+
     /// <summary><c>oneSheet.failed</c>: "then why, when Plantoir knows". What to fix is listed in the details, so those are open.</summary>
     [Theory]
     [InlineData("tooLarge", "", false)]

@@ -138,8 +138,9 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// <summary>
     /// Why the run did not do its work, under <see cref="WhatDidNotHappen"/>;
     /// null when Plantoir does not know, and <see cref="PlanSharingWording.NoKnownCause"/>
-    /// is said instead. A share that something else ended is
-    /// as it was before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
+    /// is said instead. A share never proved says that its address could not be
+    /// checked (<c>words.addressNotChecked</c>); one that something else ended
+    /// is as it was before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
     /// </summary>
     public string? WhyItFailed
     {
@@ -150,6 +151,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
             string output = Runner.Transcript.RecentText(8000);
             // Before the network: a share that got this far did reach Cloudflare.
             if (output.Contains(PlanSharingWording.NotProtectedYet, StringComparison.Ordinal)) return PlanSharingWording.NotProtectedYet;
+            // The plans were sent, so a request that failed on the way is not why (ruling 274.4).
+            if (output.Contains(PlanSharingWording.AddressNotCheckedReason, StringComparison.Ordinal)) return PlanSharingWording.AddressNotChecked;
             if (PlanShareReport.SaysCloudflareWasOutOfReach(output)) return PlanSharingWording.CouldNotReachCloudflare;
             if (Ending == PlanShareEnding.PutBack && IsAShare) return PlanSharingWording.PutBackAfterStopping;
             return Runner.FailureExplanation

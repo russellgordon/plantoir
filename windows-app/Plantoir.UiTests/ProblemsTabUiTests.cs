@@ -566,6 +566,37 @@ public class ProblemsTabUiTests
     }
 
     /// <summary>
+    /// The section's own front page (<c>theFrontPage</c>, ruling 274.5): "Front
+    /// page" in the Page column and as Narrator reads the row, where "index"
+    /// is not a name a teacher knows. The row under it keeps its page.
+    /// </summary>
+    [UiFact]
+    public void TheFrontPageIsCalledFrontPage()
+    {
+        const string place = "section1/index", item = "Front page (near line 3)";
+        using var app = new DrivenApp(TwoSections, beforeLaunch: workspace =>
+        {
+            var record = JsonNode.Parse(SeededRecord(Code, 1, "ALERT-FRONT", 1, DateTime.UtcNow))!;
+            var row = record["rows"]![0]!;
+            row["id"] = "pageSettingsUnreadable|" + place;
+            row["page"] = place;
+            row["item"] = item;
+            Seed(workspace, Code, 1, record.ToJsonString());
+        });
+        app.SelectSection(Code, 1);
+        app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
+        var shown = app.Find("problemRow-pageSettingsUnreadable|" + place, "the front page's row");
+        string kind = SectionProblemsWording.LabelOfKind("pageSettingsUnreadable");
+        Assert.Equal($"{kind}, {item}, {place}", shown.Name);
+        var texts = DrivenApp.TextsUnder(shown);
+        Assert.Contains("Front page", texts);
+        Assert.Contains(item, texts);
+        Assert.DoesNotContain(place, texts);
+        Assert.Equal($"{SectionProblemsWording.ColumnIncluded}: {kind}, Front page", app.Find("problemTick-pageSettingsUnreadable|" + place, "its box").Name);
+        WindowPicture.IfAsked(app.Window, "274-front-page-in-problems");
+    }
+
+    /// <summary>
     /// Opening a section whose last build — one this window did not watch —
     /// found a new problem and left an offer of hidden pages (#991): two
     /// lines, the problems first, and nothing opens by itself. Review… opens

@@ -864,6 +864,17 @@ nonisolated enum PlanSharingWording {
     static let notPutBackStillInUse: String = "Something on this Mac is still using them. Restart the Mac, then open Plantoir. It tries again by itself."
     static let notPutBackKeepsTryingInTheTab: String = "Plantoir tries again every few minutes while it is open. To try now, choose Try Again."
     static let putBackAfterStopping: String = "The last share did not finish, so the unit plans are as they were before it."
+    /// A share put back because its address could not be checked (ruling
+    /// 274.4). The run prints the paragraphs a line each, so this one, the
+    /// first, is what it is known by.
+    static let addressNotCheckedReason: String =
+        "Plantoir could not check that the address works, so it put the unit plans back as they were."
+    /// The whole of it: why, then what to do. Writing,
+    /// https://developer.apple.com/design/human-interface-guidelines/writing:
+    /// "be clear about what someone can do to fix it."
+    static let addressNotChecked: String = addressNotCheckedReason + "\n\n"
+        + "Cloudflare may be slow right now. Try again.\n\n"
+        + "If it happens again, choose Report a Problem… from the Help menu."
     static let stoppingTitle: String = "Stopping sharing…"
     static let stoppingMessage: String = "Waiting for the address to close."
     static let stopUnconfirmedTitle: String = "These plans may still be open."
@@ -984,6 +995,7 @@ nonisolated enum PlanSharingWording {
             "notPutBackKeepsTrying": notPutBackKeepsTrying,
             "notPutBackKeepsTryingInTheTab": notPutBackKeepsTryingInTheTab,
             "putBackAfterStopping": putBackAfterStopping,
+            "addressNotChecked": addressNotChecked,
             "stoppingTitle": stoppingTitle,
             "stoppingMessage": stoppingMessage,
             "stopUnconfirmedTitle": stopUnconfirmedTitle,

@@ -335,8 +335,38 @@ class UnreadablePageSettingsTests(unittest.TestCase):
         self.assertNotIn("Page 10", item.detail)
         self.assertIn(self.expected("andMore", count="1"), item.detail)
 
-    def test_the_front_page_says_what_it_costs(self):
+    def test_the_front_page_alone_has_its_own_three_paragraphs(self):
+        """Ruling 274.5: "the front page" where Plantoir says what is wrong,
+        "section1/index" where the teacher looks for it in Obsidian."""
         item = self.found([{"page": "section1/index", "line": 3}], front_page=True)
+        self.assertEqual(item.sentence, "Plantoir could not read the settings of the front page of ICS3U Section 1, "
+                                        "so it is hidden from students until they are fixed.")
+        self.assertEqual(item.detail, "Until then, the website has no front page and cannot be deployed.\n\n"
+                                      "To fix it, open “section1/index” in Obsidian, correct the lines at the top "
+                                      "(near line 3), and build again.")
+        without = self.found([{"page": "section1/index", "line": None}], front_page=True)
+        self.assertEqual(without.sentence, item.sentence)
+        self.assertEqual(without.detail, item.detail.replace(" (near line 3)", ""))
+
+    def test_an_index_inside_a_folder_is_not_the_front_page(self):
+        item = self.found([{"page": "Unit 3/index", "line": 3}])
+        self.assertEqual(item.sentence, self.expected("sentence", page="Unit 3/index"))
+
+    def test_the_console_prints_each_paragraph_on_its_own_line(self):
+        said = []
+        site_health.announce([self.found([{"page": "section1/index", "line": 3}], front_page=True)], printer=said.append)
+        for line in said:
+            self.assertNotIn("\n", line)
+        self.assertIn("   Until then, the website has no front page and cannot be deployed.", said)
+        self.assertIn("   To fix it, open “section1/index” in Obsidian, correct the lines at the top "
+                      "(near line 3), and build again.", said)
+        machine = [line for line in said if line.startswith(site_health.marker_prefix())]
+        self.assertEqual(len(machine), 1)
+        self.assertIn("\n\n", json.loads(machine[0][len(site_health.marker_prefix()):])["detail"])
+
+    def test_the_front_page_among_several_says_what_it_costs(self):
+        item = self.found([{"page": "A", "line": 2}, {"page": "section1/index", "line": 3}], front_page=True)
+        self.assertEqual(item.sentence, self.expected("sentenceForSeveral", count="2"))
         self.assertTrue(item.detail.endswith(self.expected("frontPage")))
         self.assertNotIn(self.expected("frontPage"),
                          self.found([{"page": "Concepts/Arrays", "line": 3}]).detail)

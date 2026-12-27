@@ -399,13 +399,23 @@ public class ScheduledPublishOutcomeTests : IDisposable
     /// <summary>
     /// What the contract holds for both platforms and, beside it, for Windows
     /// alone (<c>scheduledPublishStopped.onlyOnWindows</c>). A key in both
-    /// places throws.
+    /// places throws. A sentence a PC words differently
+    /// (<c>sentencesInPlaceOfTheShared</c>, ruling 274.6) takes the shared
+    /// one's place.
     /// </summary>
     internal static Dictionary<string, string> BothPlaces(string name)
     {
         var section = ContractLoader.LoadJson("shared-rules.json")["scheduledPublishStopped"]!;
-        return section[name]!.AsObject().Concat(section["onlyOnWindows"]![name]!.AsObject())
+        var both = section[name]!.AsObject().Concat(section["onlyOnWindows"]![name]!.AsObject())
             .ToDictionary(pair => pair.Key, pair => pair.Value!.ToString(), StringComparer.Ordinal);
+        if (name != "sentences") return both;
+        foreach (var (key, value) in section["onlyOnWindows"]!["sentencesInPlaceOfTheShared"]!.AsObject())
+        {
+            if (key == "note") continue;
+            Assert.True(both.ContainsKey(key), $"sentencesInPlaceOfTheShared has {key}, which is no shared sentence");
+            both[key] = value!.ToString();
+        }
+        return both;
     }
 
     /// <summary>

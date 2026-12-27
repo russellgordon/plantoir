@@ -1125,6 +1125,12 @@ moving, and the window's courses loading. The sidebar row reads
 `hasProblems`, which is memory only (plan review, MED 7). A course is read
 WHOLE, because one section's record decides what another's rows say.
 
+**The front page is "Front page" (ruling 274.5).** The Page column calls the
+section's own front page by the name every message gives it
+(`SectionProblemsWording.pageColumn`, `sectionProblems.theFrontPage`); the
+Problem column has it from the record, whose `item` the shared Python writes so.
+The row's `id`, `page` and `prompt` keep "section1/index".
+
 **The tabs: Website | Problems.** `Views/Section/DetailTabs.swift`, a
 segmented control in a thin bar above the section's content, shown only while
 the section's own record has rows; with none, the section looks as it always

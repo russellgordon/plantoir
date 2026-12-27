@@ -2429,9 +2429,12 @@ password, so only the new password's 200 tells the two apart, and a proof that
 stopped at the first wrong answer refused a share that was fine. A share that
 is not proved in that time is put back exactly as it was before it began (ruling
 204, #992): the copy that was live is rolled back to, the older copy never
-having been deleted, or a first share's project goes. The Planning tab then
-says `words.putBackAfterStopping` until the next share, and the trail keeps
-why. Rejected: deleting the older copy and asking for a Share Again, which
+having been deleted, or a first share's project goes. The share says
+`words.addressNotChecked`, why and then what to do, in three short paragraphs
+(ruling 274.4, #1212): `put_back_what_was_not_proved` prints a line each, and
+an app knows it by the first and shows all three. The Planning tab says
+`words.putBackAfterStopping` until the next share, and the trail keeps why.
+Rejected: deleting the older copy and asking for a Share Again, which
 left nothing that worked. `refusals.notProtectedYet` in words is now only for
 a share that was proved and whose older copies were then not all seen closed.
 

@@ -26,8 +26,8 @@ struct FailureExplainer {
         }
         // A share of unit plans never proved, and put back (#992, ruling 204):
         // `share_plan.py` says this only once it is so.
-        if output.contains(PlanSharingWording.putBackAfterStopping) {
-            return PlanSharingWording.putBackAfterStopping
+        if output.contains(PlanSharingWording.addressNotCheckedReason) {
+            return PlanSharingWording.addressNotChecked
         }
         if let reason = followLimitStopExplanation(in: output) {
             return reason

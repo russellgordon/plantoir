@@ -112,7 +112,7 @@ struct ProblemsTableView: View {
                 row: row,
                 state: SectionProblemsRules.state(of: row, in: record, others: others),
                 kindLabel: SectionProblemsWording.label(ofKind: row.kind),
-                page: SectionProblemsWording.pageColumn(for: row),
+                page: SectionProblemsWording.pageColumn(for: row, section: sectionNumber),
                 firstFound: row.firstSeen ?? .distantPast,
                 lastFound: row.lastSeen ?? .distantPast
             ))

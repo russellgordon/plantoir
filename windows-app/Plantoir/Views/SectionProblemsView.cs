@@ -210,7 +210,7 @@ internal sealed class SectionProblemsView : UserControl
         _rows.Clear();
         _list.Items.Clear();
         var duplicates = record.Rows
-            .GroupBy(problem => (problem.Kind, SectionProblemsWording.PageColumn(problem)))
+            .GroupBy(problem => (problem.Kind, SectionProblemsWording.PageColumn(problem, record.Section)))
             .Where(group => group.Count() > 1)
             .Select(group => group.Key)
             .ToHashSet();
@@ -220,7 +220,7 @@ internal sealed class SectionProblemsView : UserControl
             var problem = record.Rows[order];
             var state = SectionProblemsRules.State(problem, record, others);
             string kind = SectionProblemsWording.LabelOfKind(problem.Kind);
-            string page = SectionProblemsWording.PageColumn(problem);
+            string page = SectionProblemsWording.PageColumn(problem, record.Section);
             string said = SectionProblemsWording.ProblemColumn(problem, state);
             // Unique, and naming its row: kind and page, and the problem's own
             // words when another row has the same kind on the same page.
@@ -302,7 +302,7 @@ internal sealed class SectionProblemsView : UserControl
         };
         if (help.Length > 0) ToolTipService.SetToolTip(item, help);
         AutomationProperties.SetAutomationId(item, "problemRow-" + problem.Id);
-        AutomationProperties.SetName(item, SectionProblemsWording.SpokenName(problem, state));
+        AutomationProperties.SetName(item, SectionProblemsWording.SpokenName(problem, state, _sectionNumber));
         // The whole of what the folder problem says, where Narrator reads it.
         AutomationProperties.SetHelpText(item, help);
         TickTable.Status(item, box);

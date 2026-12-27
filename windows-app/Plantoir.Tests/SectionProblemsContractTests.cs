@@ -312,8 +312,8 @@ public class SectionProblemsContractTests
         Assert.NotNull(read.Rows[0].FirstSeen);
         Assert.Equal(new[] { "figuresCouldNotBeDrawn|Unit 1/Graphs|tikz|k1" }, read.NewIds);
         Assert.Equal("B2", read.AlertKey);
-        Assert.Equal(SectionProblemsWording.WholeSection, SectionProblemsWording.PageColumn(read.Rows[1]));
-        Assert.Equal(SectionProblemsWording.WholeCourse, SectionProblemsWording.PageColumn(new SectionProblemRow { Id = "mediaFolderMissing", Kind = "mediaFolderMissing" }));
+        Assert.Equal(SectionProblemsWording.WholeSection, SectionProblemsWording.PageColumn(read.Rows[1], read.Section));
+        Assert.Equal(SectionProblemsWording.WholeCourse, SectionProblemsWording.PageColumn(new SectionProblemRow { Id = "mediaFolderMissing", Kind = "mediaFolderMissing" }, 1));
         Assert.Null(SectionProblemsRecord.Parse(RecordJson.Replace("\"version\": 1", "\"version\": 2")));
         Assert.Null(SectionProblemsRecord.Parse("{not"));
         Assert.Null(SectionProblemsRecord.Parse(""));
@@ -376,7 +376,7 @@ public class SectionProblemsContractTests
         Assert.All(read.Rows, row =>
         {
             Assert.Equal(label, SectionProblemsWording.LabelOfKind(row.Kind));
-            Assert.Equal(page, SectionProblemsWording.PageColumn(row));
+            Assert.Equal(page, SectionProblemsWording.PageColumn(row, read.Section));
             Assert.StartsWith(sentence, SectionProblemsWording.Help(row), StringComparison.Ordinal);
         });
     }
@@ -392,7 +392,7 @@ public class SectionProblemsContractTests
     {
         string awkward = "Unit 1/50% & more | <yes> ^ \"quoted\"; x\ny";
         var row = new SectionProblemRow { Id = "pageSettingsUnreadable|" + awkward, Kind = "pageSettingsUnreadable", Page = awkward, Item = "“" + awkward + "”" };
-        Assert.Equal(awkward, SectionProblemsWording.PageColumn(row));
+        Assert.Equal(awkward, SectionProblemsWording.PageColumn(row, 1));
         Assert.Equal("“" + awkward + "”", SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.RowState.Current));
         Assert.Contains("50% & more Section 1", SectionProblemsWording.IntroFor("50% & more", 1));
     }
@@ -410,7 +410,55 @@ public class SectionProblemsContractTests
     {
         var row = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = page, Item = item };
         string kind = SectionProblemsWording.LabelOfKind(row.Kind);
-        Assert.Equal($"{kind}, {expected}", SectionProblemsWording.SpokenName(row, SectionProblemsRules.RowState.Current));
+        Assert.Equal($"{kind}, {expected}", SectionProblemsWording.SpokenName(row, SectionProblemsRules.RowState.Current, 1));
+    }
+
+    /// <summary>
+    /// <c>theFrontPage.cases</c> (ruling 274.5): the Page column calls the
+    /// section's own front page "Front page"; an index inside a folder keeps
+    /// its place, and the row keeps its page.
+    /// </summary>
+    [Fact]
+    public void ThePageColumnCallsTheFrontPageByItsName()
+    {
+        var cases = Section()["theFrontPage"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 5, $"only {cases.Count} cases");
+        foreach (var testCase in cases)
+        {
+            string name = testCase!["name"]!.ToString(), page = testCase["page"]!.ToString();
+            int section = testCase["section"]!.GetValue<int>();
+            var row = new SectionProblemRow { Id = "pageSettingsUnreadable|" + page, Kind = "pageSettingsUnreadable", Page = page, Item = "i" };
+            string shown = SectionProblemsWording.PageColumn(row, section);
+            Assert.True(testCase["shows"]!.ToString() == shown, $"{name}: {shown}");
+            Assert.Equal(page, row.Page);
+        }
+    }
+
+    /// <summary>
+    /// The front page by ear (ruling 274.5, in #777's order): "Front page" and
+    /// never "index", once, and its place last. The first two items are the
+    /// ones <c>rowCases</c> says the build writes.
+    /// </summary>
+    [Theory]
+    [InlineData("Front page (near line 3)", "Front page (near line 3), section1/index")]
+    [InlineData("Front page → “Unit 3/Day 4”", "Front page → “Unit 3/Day 4”, section1/index")]
+    [InlineData("Front page", "Front page, section1/index")]
+    public void TheFrontPagesSpokenNameSaysItOnce(string item, string expected)
+    {
+        var row = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = "section1/index", Item = item };
+        string kind = SectionProblemsWording.LabelOfKind(row.Kind);
+        Assert.Equal($"{kind}, {expected}", SectionProblemsWording.SpokenName(row, SectionProblemsRules.RowState.Current, 1));
+        Assert.Equal($"{kind}, Front page, {SectionProblemsWording.FixedInTheSource}, section1/index",
+                     SectionProblemsWording.SpokenName(row, SectionProblemsRules.RowState.FixedInTheSource, 1));
+    }
+
+    /// <summary>The table shows and says a row with its record's own section (the window, read as source: this suite cannot open it).</summary>
+    [Fact]
+    public void TheTableNamesTheFrontPageOfItsOwnSection()
+    {
+        string view = System.IO.File.ReadAllText(System.IO.Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionProblemsView.cs"));
+        Assert.Contains("string page = SectionProblemsWording.PageColumn(problem, record.Section);", view);
+        Assert.Contains("SectionProblemsWording.SpokenName(problem, state, _sectionNumber)", view);
     }
 
     /// <summary>#777: a row fixed in the source says so before its path, and a row with no page says what it is about.</summary>
@@ -419,10 +467,10 @@ public class SectionProblemsContractTests
     {
         var page = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = "Unit 1/Graphs", Item = "“Unit 1/Graphs”" };
         Assert.Equal($"{SectionProblemsWording.LabelOfKind(page.Kind)}, Graphs, {SectionProblemsWording.FixedInTheSource}, Unit 1/Graphs",
-                     SectionProblemsWording.SpokenName(page, SectionProblemsRules.RowState.FixedInTheSource));
+                     SectionProblemsWording.SpokenName(page, SectionProblemsRules.RowState.FixedInTheSource, 1));
         var course = new SectionProblemRow { Id = "mediaFolderMissing", Kind = "mediaFolderMissing", Sentence = "The Media folder is missing." };
         Assert.Equal($"{SectionProblemsWording.LabelOfKind(course.Kind)}, {SectionProblemsWording.WholeCourse}, The Media folder is missing.",
-                     SectionProblemsWording.SpokenName(course, SectionProblemsRules.RowState.Current));
+                     SectionProblemsWording.SpokenName(course, SectionProblemsRules.RowState.Current, 1));
     }
 
     internal const string RecordJson = """

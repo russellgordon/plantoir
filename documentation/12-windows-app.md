@@ -1175,7 +1175,11 @@ only "Space" when it changed, and Microsoft's ListItem page requires the Toggle
 pattern of a list item that can be checked apart from being selected. The row
 raises the toggle state's property-changed event, once per change, and no
 notification beside it. Its spoken name is `SectionProblemsWording.SpokenName`:
-kind, page title, what is wrong, path last. The
+kind, page title, what is wrong, path last. The section's own front page is
+"Front page" in the Page column and in that name
+(`sectionProblems.theFrontPage`, ruling 274.5); its item, which the shared
+Python writes, begins with the same words, so they are said once, and the row's
+`id`, `page` and `prompt` keep "section1/index". The
 builder was NOT generalised — this table's first column is a box with no title,
 its Problem cell carries a button and its headers sort — which is a deviation
 from the plan, made so the three existing tables' builder did not change. A
@@ -1755,7 +1759,9 @@ problem — **nobody answers a question at 6 a.m.**
   asked a question, it did not finish for some other reason, and it WORKED.
   (Eight since 2026-09-30, bundle 3: a build that failed outright is
   `buildDidNotFinish`, naming no destination, and a run that stood down is
-  `tooLateToRun`, `courseWasBusy` or `couldNotRunAsSetNow` — the run is
+  `tooLateToRun` (whose sentence on a PC names three reasons: off, asleep, or
+  signed out; ruling 274.6, `onlyOnWindows.sentencesInPlaceOfTheShared`),
+  `courseWasBusy` or `couldNotRunAsSetNow` — the run is
   Plantoir itself now; see 07-deployment → "On Windows since bundle 3".)
   The last is there for the same reason as the failures read backwards — a
   scheduled publish that leaves no trace cannot be told from one that never
@@ -2964,7 +2970,14 @@ button; the tables' view is kept meanwhile, so what was moved, searched for or
 selected is still there. A run that fails says what did not happen
 (`PlanShareRunner.WhatDidNotHappen`), why (`WhyItFailed`), and offers Try Again,
 which begins the new tables with the moves already made. A share that did reach
-the website is never said not to have been shared.
+the website is never said not to have been shared. One never proved, and put
+back by itself, says `words.addressNotChecked` (ruling 274.4): `share_plan.py`
+prints its three paragraphs a line each, `WhyItFailed` and
+`FailureExplainer.PlansPutBackExplanation` know it by the first
+(`AddressNotCheckedReason`) and show all three. It is looked for before a
+network that was out of reach, since the plans were sent. The Planning tab keeps
+`PutBackAfterStopping` until the next share, and so does a share that something
+else ended.
 
 **A share past taking back, a later try, and Cancel (#992, #1153, rulings
 209.11 to 209.13, 209.24I and 211.2, 2026-12-24).** Two or more kinds are a row

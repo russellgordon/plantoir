@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Plantoir.Core.Assist;
 
 namespace Plantoir.Core.Models;
 
@@ -131,9 +132,19 @@ public static class SectionProblemsWording
     /// <summary>A kind's label; a kind this app does not know yet reads as its name rather than as nothing.</summary>
     public static string LabelOfKind(string kind) => KindLabels.TryGetValue(kind, out var label) ? label : kind;
 
-    /// <summary>What the Page column shows for a row.</summary>
-    public static string PageColumn(SectionProblemRow row)
+    /// <summary>Whether a page is the front page of <paramref name="section"/> itself; an index inside another folder is not.</summary>
+    private static bool IsTheFrontPage(string page, int section) =>
+        page == $"section{section.ToString(System.Globalization.CultureInfo.InvariantCulture)}/index";
+
+    /// <summary>
+    /// What the Page column shows for a row of <paramref name="section"/>'s
+    /// record: the section's own front page by its name
+    /// (<c>sectionProblems.theFrontPage</c>, ruling 274.5), any other page by
+    /// its place in the course folder.
+    /// </summary>
+    public static string PageColumn(SectionProblemRow row, int section)
     {
+        if (IsTheFrontPage(row.Page, section)) return SaveThatStopped.FrontPage;
         if (row.Page.Length > 0) return row.Page;
         return KindScopes.TryGetValue(row.Kind, out var scope) && scope == "course" ? WholeCourse : WholeSection;
     }
@@ -166,14 +177,18 @@ public static class SectionProblemsWording
     /// kept because two pages can share a title. The record holds the page's
     /// place and no title, so the title here is the last part of the place.
     /// The item's own words name the page by its whole path; here they name it
-    /// by its title, and are left out when they say nothing else.
+    /// by its title, and are left out when they say nothing else. The section's
+    /// own front page has a name for a title, "Front page" (ruling 274.5), and
+    /// its item begins with it, so there the title is not said before it.
     /// </summary>
-    public static string SpokenName(SectionProblemRow row, SectionProblemsRules.RowState state)
+    public static string SpokenName(SectionProblemRow row, SectionProblemsRules.RowState state, int section)
     {
         string kind = LabelOfKind(row.Kind);
         string said = ProblemColumn(row, state);
-        if (row.Page.Length == 0) return $"{kind}, {PageColumn(row)}, {said}";
-        string title = row.Page[(row.Page.LastIndexOf('/') + 1)..];
+        if (row.Page.Length == 0) return $"{kind}, {PageColumn(row, section)}, {said}";
+        bool isTheFrontPage = IsTheFrontPage(row.Page, section);
+        if (isTheFrontPage && said.StartsWith(SaveThatStopped.FrontPage, StringComparison.Ordinal)) return $"{kind}, {said}, {row.Page}";
+        string title = isTheFrontPage ? SaveThatStopped.FrontPage : row.Page[(row.Page.LastIndexOf('/') + 1)..];
         string wrong = said.Replace(row.Page, title, StringComparison.Ordinal);
         var parts = new List<string> { kind, title };
         if (wrong != title && wrong != $"“{title}”") parts.Add(wrong);
