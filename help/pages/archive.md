@@ -85,7 +85,7 @@ For an archive that another service, such as Dropbox, keeps online only, the que
 If you go ahead, the archive is deleted, and {{menu:editUndo}} cannot bring it back. If you cancel, it stays where it is.
 {{/windows}}
 
-Deleting a group you removed deletes every archive in it. While the group's row is selected, the command names how many archives that is. If a question asks first, it asks once for the whole group. To bring back the group and all of its archives, choose {{menu:editUndo}} once.
+Deleting a group you removed deletes every archive in it. While the group's row is selected, the command names how many archives that is. To bring back the group and all of its archives, choose {{menu:editUndo}} once. If a question asks first, it asks once for the whole group.
 
 ## What else is under Archived
 

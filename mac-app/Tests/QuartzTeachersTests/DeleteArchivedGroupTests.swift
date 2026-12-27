@@ -155,6 +155,29 @@ final class DeleteArchivedGroupTests: XCTestCase {
         XCTAssertEqual(removal.freshWorkspace().archivedRows, [])
     }
 
+    /// The next change to the groups takes the deleted group's entries out of
+    /// the shelf's file, in its own step: two Undos bring the group back.
+    func testTheGroupComesBackAfterAnotherGroupWasRenamedToo() async throws {
+        let workspace: WorkspaceModel = try await workspaceWithTheGroupSelected()
+        let before: ArchivedGroup = try group(in: workspace)
+        workspace.deleteArchivedGroup(before)
+        let kept: ReferenceShelfGroup = try UndoActionStepsTests.shelfGroup(named: "Kept", in: workspace)
+
+        XCTAssertNil(workspace.renameReferenceGroup(kept, to: "Kept for next year"))
+
+        XCTAssertEqual(removal.arrangement.archivedGroups.count, 0, "the change took the entries out, or this proves nothing")
+        let renameUndone: UndoOutcome = await removal.move(.backward)
+        XCTAssertEqual(renameUndone, .undone(seq: 3))
+        XCTAssertEqual(removal.arrangement.archivedGroups.count, 2)
+        let deleteUndone: UndoOutcome = await removal.move(.backward)
+        XCTAssertEqual(deleteUndone, .undone(seq: 2))
+        let again: WorkspaceModel = removal.freshWorkspace()
+        let back: ArchivedGroup = try group(in: again)
+        XCTAssertEqual(back.group, before.group)
+        XCTAssertEqual(names(of: back).sorted(), names(of: before).sorted())
+        XCTAssertNoThrow(try UndoActionStepsTests.shelfGroup(named: "Kept", in: again))
+    }
+
     /// One archive that cannot be moved: the other goes, and the group stays
     /// with the one that is left.
     func testOneThatCannotBeMovedStaysInTheGroupAndIsSaid() async throws {

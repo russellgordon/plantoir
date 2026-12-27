@@ -11,4 +11,4 @@ HIG, read 2026-12-27:
 
 Classes to run: DeleteArchivedGroupTests (new), RestoreGroupTests, RemoveGroupTests, UndoDeleteArchiveStepTests, UndoDeleteBackupStepTests, UndoWriterScanTests, SubjectMenuRulesTests, SidebarDeleteKeyTests, SidebarMinusButtonTests, SidebarRowInTheListTests, BackupProblemTitleTests, CommandWhileTheFolderIsAwayTests, RowMenusLeaveOutTests, AlertLookTests, WorkingFolderSelectionTests, MenuBarTreeTests, UnitWordRenameHoldsTests, ArchivedCourseSectionsTests, ArchivedShelfTests, BackupSpaceTests.
 
-Must-fail rows: `d27-N-mustfail.json` (12, each `find` checked to occur once; none run).
+Must-fail rows: `d27-N-mustfail.json` (12, each `find` checked to occur once; none run). `testTheGroupComesBackAfterAnotherGroupWasRenamedToo` has no row: no one product line breaks it, since `ReferenceShelfStore.planWrite` records the whole file when a member cannot be moved exactly.
