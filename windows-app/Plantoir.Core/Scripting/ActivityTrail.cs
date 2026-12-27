@@ -902,8 +902,8 @@ public static class ActivityTrail
         /// </summary>
         DeployRefusedForTheCloudflareAccountId,
         /// <summary>
-        /// Help ▸ Plantoir Help (or F1) opened the support page in the browser
-        /// (#491). A teacher who looked for help just before something went
+        /// Help was asked for (#491, #886), and what came of it: shown in the
+        /// Help window, not shown, or opened in the browser instead. A teacher who looked for help just before something went
         /// wrong is a teacher whose report should say so.
         /// </summary>
         PlantoirHelpOpened,

@@ -16,7 +16,15 @@ public static class PlantoirHelp
     /// <summary>The search box's words (<c>help/interface-words.json</c> → <c>searchLabel</c>).</summary>
     public const string SearchPrompt = "Search Help";
 
-    /// <summary>What a dialog's round "?" is called, to Narrator and under the pointer (the owner's ruling of 2026-11-20).</summary>
+    // When Help cannot be shown (#886, ruling 274.1): shared-rules.json,
+    // plantoirHelp.whenHelpCannotBeShown.words. Windows alone, so "this PC" is
+    // written there.
+    public const string CannotShowTitle = "Help Can’t Be Shown";
+    public const string CannotShowDescription =
+        "Plantoir could not get ready to show Help on this PC. Quitting Plantoir and opening it again may be enough.";
+    public const string OpenInBrowser = "Open in Browser";
+
+    /// <summary>What a round "?" is called, to Narrator and under the pointer (the owner's ruling of 2026-11-20).</summary>
     public const string HelpButtonName = "Help";
 
     /// <summary>What the contents page is called on the trail: its own anchor, on both platforms.</summary>
@@ -35,4 +43,19 @@ public static class PlantoirHelp
     /// Help"), the mac's (<c>PlantoirHelpPage.open</c>).
     /// </summary>
     public static string TrailLineFor(string id) => $"opened Plantoir Help at the page {id}";
+
+    /// <summary>The trail's line when the window says <see cref="CannotShowTitle"/> instead.</summary>
+    public static string CouldNotShowTrailLineFor(string id) => $"could not show Plantoir Help at the page {id}";
+
+    /// <summary>The trail's line after Open in Browser was pressed there.</summary>
+    public static string InTheBrowserTrailLineFor(string id, bool opened) =>
+        (opened ? "opened" : "could not open") + $" Plantoir Help in the browser at the page {id}";
+
+    /// <summary>What the alert says when the browser did not take the page, in the Planning tab's words; null when it did.</summary>
+    public static string? BrowserAlertFor(PlanInTheBrowser.Opening opening) => opening switch
+    {
+        PlanInTheBrowser.Opening.Opened => null,
+        PlanInTheBrowser.Opening.NoBrowser => PlanningTabWording.OpenInBrowserNoBrowser,
+        _ => PlanningTabWording.OpenInBrowserCouldNotOpen,
+    };
 }

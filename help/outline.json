@@ -4269,6 +4269,7 @@
       "#785"
      ],
      "opensFrom": [
+      "settings: Settings > Backups pane",
       "sheet: AllBackupsView"
      ],
      "assistant": false,

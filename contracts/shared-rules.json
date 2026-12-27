@@ -201,6 +201,13 @@
       {
         "carries": "which page of Help, by its id in help/outline.json ({anchor}, such as set-up-assistant or github-education); the contents page, which Help > Plantoir Help opens, is plantoir-help, its own anchor. On Windows the line is 'opened Plantoir Help at the page {anchor}' for every page, and the page is shown in Plantoir's own Help window, from the files installed with the app (#886). On the mac a page asked for by its anchor has the same line once the app carries its Help book; until then the browser opens plantoir.app's support page, and the line says that. Never anything the teacher typed, a search included.",
         "event": "opened Plantoir Help",
+        "linesOnWindows": {
+          "note": "Written when Plantoir knows what happened, never before (#886, ruling 274.1, 2026-12-27): `opened` once the page is in the Help window; `couldNotShow` when the window shows plantoirHelp.whenHelpCannotBeShown's words instead; then, if the teacher presses Open in Browser there, one of the last two. A search that could not be shown says plantoir-help and never the words typed.",
+          "opened": "opened Plantoir Help at the page {anchor}",
+          "couldNotShow": "could not show Plantoir Help at the page {anchor}",
+          "openedInTheBrowser": "opened Plantoir Help in the browser at the page {anchor}",
+          "couldNotOpenInTheBrowser": "could not open Plantoir Help in the browser at the page {anchor}"
+        },
         "why": "GitHub #457 item 4 (the HIG sweep; Russell, 2026-10-08) and #886 (Russell, 2026-11-13: Help on Windows opens in Plantoir's own window, with no route to the internet). Help ▸ Plantoir Help used to be the system's item, which said 'Help isn't available for Plantoir'. A teacher who looked for help just before something went wrong is a teacher whose report should say so, and which page they were after; the line is the only trace the app has that they did."
       },
       {
@@ -67594,6 +67601,22 @@
     "why": "Russell, 2026-12-27, ruling 269.3: \"Show Details\" and \"Hide Details\" everywhere, on both computers. It replaces the small d the panel had, which ruling 221.3 had kept.",
     "show": "Show Details",
     "hide": "Hide Details"
+  },
+  "plantoirHelp": {
+    "note": "GitHub #886. AUTHORED, 2026-12-27, from ruling 274.1 (page thirty-one, question 1, choice 1a). On a Mac, Help opens in Apple's Help Viewer or the browser, not in a window of Plantoir's, so nothing here is owed there.",
+    "whenHelpCannotBeShown": {
+      "appliesOn": [
+        "windows"
+      ],
+      "rule": "When the PC cannot show Help's pages, the Help window stays open and says so in the page's place, with cannotShowTitle, cannotShowDescription and one button. It never closes by itself. No red or yellow mark (ruling 273). Back and Forward are greyed; a search, and asking for Help again, try once more, and the words go when a page can be shown.",
+      "openInBrowser": "Opens the installed file of the page last asked for in the teacher's default web browser, asked by name as the Planning tab's button does (unitPlanning.tab.openInBrowser). A file address carries no search, so after a search it is the contents page. When the browser does not take the page, an alert says unitPlanning.tab.words' openInBrowserCouldNotOpenTitle with openInBrowserNoBrowser when no browser is set, and openInBrowserCouldNotOpen otherwise.",
+      "words": {
+        "cannotShowTitle": "Help Can’t Be Shown",
+        "cannotShowDescription": "Plantoir could not get ready to show Help on this PC. Quitting Plantoir and opening it again may be enough.",
+        "openInBrowser": "Open in Browser"
+      },
+      "trail": "activityTrail.mustRecord, 'opened Plantoir Help', linesOnWindows."
+    }
   },
   "tips": {
     "appliesOn": [

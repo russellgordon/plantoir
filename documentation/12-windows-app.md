@@ -17302,8 +17302,9 @@ already runs it on the real `help/` in the gate.
 - **886d**, after all the Mac's pages are in and Windows' #897/#900 menu
   items have merged: the menu table, the Windows golden and the Windows
   columns, then the Windows runs written by Fable.
-- **886e** is built: "The dialogs' Help buttons", below.
-- **886f**, last before the cut: Windows' own pictures at 200%, and Help's
+- **886e** and **886f** are built: "The dialogs' Help buttons" and "A Help
+  button on each pane of Settings", below.
+- **886g**, last before the cut: Windows' own pictures at 200%, and Help's
   lines in the one Narrator sitting.
 
 ### 886b: the Windows form of Help, carried beside Plantoir.exe
@@ -17360,11 +17361,32 @@ anchor). One window for the app, brought forward when asked again.
 - **Updating** empties `{app}\Help` first (`installer.iss`, `[InstallDelete]`),
   so a page a later release drops does not stay.
 
+- **When it cannot be shown** (ruling 274.1; `shared-rules.json` →
+  `plantoirHelp.whenHelpCannotBeShown`) the window stays, with a title, two
+  sentences and Open in Browser in the page's place, and no mark (ruling 273).
+  The button hands the installed file of the page asked for to the teacher's
+  browser, asked by name as the Planning tab's button does
+  (`HelpBook.OpenInTheBrowser`, `WindowsDefaultBrowser`). A browser can show
+  it: the pages name their two style sheets and two classic scripts by plain
+  names beside them, and the search index is a script, not a fetched file. A
+  `file:` address is handed on without a `?`, so after a search it is the
+  contents page. A search, or asking again, tries once more. "Cannot be shown"
+  is a view that could not be made, and also a page that did not load: the
+  outcome is the view's `NavigationCompleted` for the load of the page asked for
+  (by its id; a load dropped for a newer one is no outcome). That load is told
+  by its page, never by `IsUserInitiated`, which WebView2 sets for the app's own
+  `Navigate` too. The trail's line and
+  the new teacher's tip are written there, never where Help is asked for:
+  `Navigate` only begins a load, and does not throw for a page that is missing.
+
 Rejected: mapping the folder to a host (`SetVirtualHostNameToFolderMapping`),
 which serves without the app's own check of each file; a Contents button, since
 every page's first line links to the contents.
 Tests: `HelpBookTests`, `HelpWindowWiringTests`, `HelpInTheGuardedViewTests`
-(the real web view, through `Plantoir.GuardProbe`), `PlantoirHelpUiTests`.
+(the real web view, through `Plantoir.GuardProbe`), `PlantoirHelpUiTests`,
+`HelpCannotBeShownTests`, `HelpCannotBeShownUiTests` (WebView2 sent to an empty
+folder by its own variable, so it really cannot be made) and
+`HelpPageMissingUiTests`, beside it (the installed page moved away).
 
 ### 886e: the dialogs' Help buttons, and F1 in a dialog (D9c)
 
@@ -17418,6 +17440,21 @@ Rejected: a copy of ContentDialog's whole template with a fourth button, which
 would stop following WinUI's; Help as a link in the content, which scrolls out
 of sight; one F1 handler on each window, which is a key with nothing to see.
 Tests: `DialogHelpPagesTests`, `DialogHelpUiTests`.
+
+### 886f: a Help button on each pane of Settings (rulings 274.2 and 271)
+
+The same round "?" (`DialogHelp.ButtonFor`), with F1 on it, at the lower right
+of the pane. `SettingsWindow` draws it once, under the pane and outside its
+scrolling, so it is always seen and Tab reaches it after the pane. Choosing
+another pane replaces it with that pane's own, so F1 always belongs to the pane
+showing. Which page is `Core/Models/SettingsHelpPages.cs`, held both ways to the
+"settings:" lines of `help/outline.json`. General has none until its page
+(`tips`) is written; the day it is, `SettingsHelpPagesTests` fails until the
+pane has its button.
+
+Rejected: a button in each pane's own content, seven copies that scroll out of
+sight; one button that is hidden for General, since a key on a hidden control is
+an invisible one. Tests: `SettingsHelpPagesTests`, `SettingsHelpUiTests`.
 
 ## How late a scheduled deploy may still run (#1172)
 

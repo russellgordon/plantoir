@@ -53,7 +53,8 @@ public class HelpWindowWiringTests
     {
         int environment = Window.IndexOf("await LocalPagesEnvironment.GetAsync()", StringComparison.Ordinal);
         int attach = Window.IndexOf("GuardedSite.Attach(core, environment, _book.Guard,", StringComparison.Ordinal);
-        int first = Window.IndexOf("core.Navigate(_wanted", StringComparison.Ordinal);
+        int first = Window.IndexOf("            AskForThePage(core);", StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(Window, @"\.Navigate\("));
         Assert.True(environment > 0 && attach > environment && first > attach, "the page is asked for before the guards");
         Assert.DoesNotContain("SetVirtualHostNameToFolderMapping(", Window);
     }
@@ -72,7 +73,7 @@ public class HelpWindowWiringTests
     {
         Assert.Contains("private void GoBack() => GoOrComeBack(", Window);
         Assert.Contains("private void GoForward() => GoOrComeBack(", Window);
-        Assert.Contains("if (!InTheView(go)) GoTo(_wanted);", Window);
+        Assert.Contains("if (!InTheView(go)) GoTo(_wanted, _wantedId);", Window);
     }
 
     /// <summary>Scripts and the browser's own keys are the installed Help's alone: no plan and no coverage map is ever given them.</summary>

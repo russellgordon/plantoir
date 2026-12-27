@@ -52,6 +52,7 @@ public class DialogTitleScanTests
         ["Views/FolderProblemsDialog.cs"] = 1,   // -1 with #991: new problems are a line in the band; what a repair did stays
         ["Views/FrontPageStillShowsDialog.cs"] = 1,   // #1175: a front page left behind by the classes hidden for a deploy, its title the contract's, its sentence and steps the message
         ["Views/HideStoppedAtDeployDialog.cs"] = 1,   // #1068, ruling 225.10: the classes unticked at Deploy could not be hidden, its title the plain string Hide Pages' own message has, no explanation under it
+        ["Views/HelpWindow.cs"] = 1,   // #886, ruling 274.1: the browser did not take a page of Help, its title the plain string the Planning tab's alert has
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,
         ["Views/ObsidianWorld.cs"] = 5,   // the add-ons offer and the reopen question (#581); the closing question (#1003), the wait and the alert (#1008)
