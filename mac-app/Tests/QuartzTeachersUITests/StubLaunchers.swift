@@ -72,6 +72,17 @@ enum StubLaunchers {
         }
     }
 
+    /// The first lines of a stand-in `deploy.sh`, after its `#!` line. The app
+    /// also asks which tokens are saved, as the folder opens and around a
+    /// deploy (#1129). The real launcher answers that before anything of a
+    /// deploy, so a stand-in that does not would take the question for one.
+    static let answerWhichTokensAreSaved: String = """
+        if [ "$1" = "--token" ]; then
+            echo '{"saved":true,"answer":"notChecked","endsOn":null,"problem":null,"unreachable":[],"unchecked":[]}'
+            exit 0
+        fi
+        """
+
     /// Writes a fake `preview.sh` into a fixture workspace: it reports
     /// the same milestones a real preview does, builds a one-page site
     /// where a real build would put it, and serves that folder over HTTP

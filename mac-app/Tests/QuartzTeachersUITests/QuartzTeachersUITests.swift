@@ -722,6 +722,7 @@ final class QuartzTeachersUITests: XCTestCase {
 
         let stubDeploy: String = """
         #!/bin/bash
+        \(StubLaunchers.answerWhichTokensAreSaved)
         echo "Getting this folder's website builder ready…"
         echo "Deploying from local build"
         for step in $(seq 1 300); do
@@ -776,6 +777,7 @@ final class QuartzTeachersUITests: XCTestCase {
         let callsURL: URL = fixtureURL.appendingPathComponent("deploy-calls.txt")
         let stubDeploy: String = """
         #!/bin/bash
+        \(StubLaunchers.answerWhichTokensAreSaved)
         echo "$*" >> "$(dirname "$0")/deploy-calls.txt"
         echo "Getting this folder's website builder ready…"
         echo "Deploying from local build"
