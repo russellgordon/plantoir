@@ -227,7 +227,7 @@ public sealed class PictureNamesWindowsAllows
         }
         foreach (string page in Directory.EnumerateFiles(courseFolder, "*.md", SearchOption.AllDirectories))
         {
-            string text = File.ReadAllText(page);
+            if (PageToRewrite.TextAt(page) is not { } text) continue; // not UTF-8 (#1187)
             string changed = text;
             foreach ((string oldName, string newName, bool isFolder) in _renames)
             {

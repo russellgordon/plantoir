@@ -347,8 +347,8 @@ public class ReuseTheLastBuildTests : IDisposable
 }
 
 /// <summary>
-/// A fact that needs a deny rule to stop this account listing a folder:
-/// SKIPPED, saying why, when it does not (an administrator's token, as over
+/// A fact that needs a deny rule on a folder to stop this account (listing it,
+/// or taking a file out of it): SKIPPED, saying why, when it does not (an administrator's token, as over
 /// SSH), by the probe of <see cref="DenyBitesFactAttribute"/>. Nothing stands
 /// in for it there: <see cref="BuildFreshness"/> has no seam for its listing.
 /// </summary>
@@ -357,7 +357,7 @@ public sealed class ClosedFolderFactAttribute : FactAttribute
     public ClosedFolderFactAttribute()
     {
         if (!DenyBitesFactAttribute.Bites)
-            Skip = "A deny rule does not stop this account listing a folder (an administrator's token, as over SSH), so "
-                 + "a folder that cannot be listed cannot be made here. It runs in a VM.";
+            Skip = "A deny rule does not stop this account (an administrator's token, as over SSH), so "
+                 + "a folder closed to it cannot be made here. It runs for an ordinary user, as in a VM.";
     }
 }

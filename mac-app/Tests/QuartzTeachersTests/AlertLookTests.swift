@@ -351,14 +351,9 @@ final class AlertLookTests: XCTestCase {
         let sidebar: String = try String(
             contentsOf: AlertLookTests.appFolder().appendingPathComponent("Views/SidebarView.swift"), encoding: .utf8
         )
-        let start = try XCTUnwrap(sidebar.range(of: ".alert(workspace.renameProblem?.title ?? \"\", "))
-        let end = try XCTUnwrap(
-            sidebar.range(of: ".alertLook(.couldNotRename)", range: start.upperBound..<sidebar.endIndex)
-        )
-        // OK alone, as drawn: no report is offered here.
-        let alert: String = String(sidebar[start.lowerBound..<end.lowerBound])
-        XCTAssertEqual(alert.components(separatedBy: "Button(").count, 2)
-        XCTAssertTrue(alert.contains("Button(\"OK\")"))
+        // The one alert that says a stopped change says it: no report is
+        // offered here.
+        XCTAssertTrue(sidebar.contains(".stoppedChangeAlert(workspace.renameProblem?.said"))
         let report: String = try String(
             contentsOf: AlertLookTests.appFolder().appendingPathComponent("App/ProblemReportCommands.swift"), encoding: .utf8
         )

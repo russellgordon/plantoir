@@ -29,6 +29,7 @@ public sealed class DeployTokenRows
     private readonly ProgressRing _ring;
     private readonly FontIcon _tick;
     private readonly TextBlock _status;
+    private string _statusSaid = "";
     private bool _asking;
 
     public DeployTokenRows(DeployTokenPanel panel)
@@ -103,10 +104,9 @@ public sealed class DeployTokenRows
         _ring.Visibility = Shown(checking);
         _tick.Visibility = Shown(_panel.IsConnected(now, TimeZoneInfo.Local));
         string words = _panel.StatusLine(now, TimeZoneInfo.Local);
-        bool changed = _status.Text != words;
-        _status.Text = words;
-        if (_panel.NeedsAttention(now, TimeZoneInfo.Local)) _status.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        else _status.ClearValue(TextBlock.ForegroundProperty);
+        bool changed = _statusSaid != words;
+        _statusSaid = words;
+        StatusColour.Say(_status, words, _panel.NeedsAttention(now, TimeZoneInfo.Local) ? StatusKind.Warning : null);
         _checkAgain.IsEnabled = !checking;
         if (changed && _status.IsLoaded)
             FrameworkElementAutomationPeer.CreatePeerForElement(_status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

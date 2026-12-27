@@ -41,6 +41,12 @@ final class SectionDeployRun {
     /// `SectionDetailView.deployAndWait`, which clears it on every return.
     var isPreparing: Bool = false
 
+    /// True from the moment the deploy claims the section until it gives the
+    /// section back (#1148): the launchers, the deploy's Undo step after them,
+    /// and what `deployAndWait` still reads once that is made. Cleared in the
+    /// same breath as the claim, with nothing awaited between.
+    var holdsTheSection: Bool = false
+
     /// The working folder this deploy's work belongs to, so a Cancel pressed
     /// on a view that came back later is aimed at the right place.
     var folder: URL?
@@ -68,11 +74,19 @@ final class SectionDeployRun {
     /// (#706 review, M1).
     var previewLastStartedAt: Date?
 
+    /// Deploy's question is up in a window of the section, or its Cancel is
+    /// still publishing the classes again (#1068): another window of the
+    /// same section must not deploy meanwhile.
+    var waitsForAnAnswer: Bool = false
+
     // MARK: - Computed properties
 
-    /// True while this run is doing anything at all.
+    /// True while this run is doing anything at all. The one answer to "has
+    /// this section's deploy finished?": the Deploy button is greyed by it
+    /// (`SectionDetailView.deployIsUnderWay`) and the panel says "Done" by it
+    /// (`TaskProgressView.showsAsWorking`), so the two change together (#1148).
     var isBusy: Bool {
-        return isPreparing || runner.isRunning
+        return holdsTheSection || isPreparing || runner.isRunning
     }
 
     // MARK: - Functions
@@ -118,6 +132,14 @@ final class SectionDeployRun {
             return nil
         }
         return CourseFolderNotOpened.reading(theEndOf: runner.activeRunner)
+    }
+
+    /// Whether the latest ending is the one a view keeps off its screen.
+    func isHidden(_ hidingEnding: Int?) -> Bool {
+        guard let hidingEnding, !isBusy, endings > 0 else {
+            return false
+        }
+        return hidingEnding == endings
     }
 
     /// Whether a view should give its console to this run: always while it

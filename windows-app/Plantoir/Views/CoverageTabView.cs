@@ -290,8 +290,8 @@ public sealed class CoverageTabView : UserControl
         var symbol = new FontIcon
         {
             Glyph = Glyphs.Warning, FontSize = 14, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0),
-            Foreground = Themed("SystemFillColorCautionBrush"),
         };
+        StatusColour.Wear(symbol, StatusKind.Warning);
         AutomationProperties.SetAccessibilityView(symbol, AccessibilityView.Raw);
         TextBlock sentence = Line(words, "coverageCaution", isSecondary: false);
         AutomationProperties.SetName(sentence, CoverageTabWording.Sentence("cautionLabel") + ": " + words);

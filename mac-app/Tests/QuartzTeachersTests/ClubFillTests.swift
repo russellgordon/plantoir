@@ -8,6 +8,81 @@ final class ClubFillTests: XCTestCase {
 
     // MARK: - Functions
 
+    /// "Show the grade in the site title" starts off for a new club (ruling
+    /// 238.6, #1185): every case, and the window asks it.
+    func testANewClubsTitleStartsWithNoGrade() throws {
+        let rule: [String: Any] = try XCTUnwrap(clubToggle()["gradeInTitle"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 5)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let isClub: Bool = try XCTUnwrap(testCase["isClub"] as? Bool)
+            let starts: Bool = ClubFill.showsGradeInTitle(
+                isClub: isClub, teachersChoice: testCase["teachersChoice"] as? Bool
+            )
+            XCTAssertEqual(starts, try XCTUnwrap(testCase["expect"] as? Bool), name)
+        }
+        XCTAssertFalse(NewCourseWizardView(courseCode: "FRC2026", isClubCourse: true).showsGradeInTitle)
+        XCTAssertFalse(NewCourseWizardView(courseCode: "ROBOT12").showsGradeInTitle, "a club by its code")
+        XCTAssertTrue(NewCourseWizardView(courseCode: "ICS3U").showsGradeInTitle)
+    }
+
+    /// A section added to a new club has no grade in its title either, and one
+    /// added to a club already made is as it was (ruling 238.6, #1185).
+    func testASectionAddedToANewClubHasNoGradeEither() throws {
+        let rule: [String: Any] = try XCTUnwrap(clubToggle()["gradeInTitle"] as? [String: Any])
+        let added: [String: Any] = try XCTUnwrap(rule["addingASection"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(added["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 7)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let sections: [Int] = try XCTUnwrap(testCase["sections"] as? [Int])
+            let adding: Int = try XCTUnwrap(testCase["adding"] as? Int)
+            let saves: Bool? = testCase["saves"] as? Bool
+            let root: URL = URL(fileURLWithPath: NSTemporaryDirectory())
+                .appendingPathComponent("club-section-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let courseURL: URL = root.appendingPathComponent("courses/FRC2026")
+            for number in sections {
+                try FileManager.default.createDirectory(
+                    at: courseURL.appendingPathComponent("section\(number)"), withIntermediateDirectories: true
+                )
+            }
+            var settings: [String: Any] = [
+                "course_code": "FRC2026", "course_name": "Robotics Club", "class_page_scheme": "numbered",
+                "section_numbers": sections, "num_sections": sections.count,
+            ]
+            if let saved = testCase["saved"], !(saved is NSNull) {
+                settings["show_grade_in_title"] = saved
+            }
+            let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+            try JSONSerialization.data(withJSONObject: settings).write(to: configURL)
+            let before: CourseConfiguration = try CourseConfiguration(contentsOf: configURL)
+            let shownBefore: Bool = before.showsGradeInTitle(forSection: adding)
+            let course: Course = Course(code: "FRC2026", directoryURL: courseURL, configuration: before)
+
+            try SectionAdder.addSection(adding, to: course)
+
+            let after: CourseConfiguration = try CourseConfiguration(contentsOf: configURL)
+            let shows: Bool = saves ?? shownBefore
+            XCTAssertEqual(after.showsGradeInTitle(forSection: adding), shows, name)
+            for number in sections {
+                XCTAssertEqual(
+                    after.showsGradeInTitle(forSection: number), before.showsGradeInTitle(forSection: number), name
+                )
+            }
+            if saves == nil {
+                let earlier: NSObject? = settings["show_grade_in_title"] as? NSObject
+                let kept: NSObject? = after.values["show_grade_in_title"] as? NSObject
+                XCTAssertEqual(kept, earlier, name)
+            }
+            let frontPageURL: URL = courseURL.appendingPathComponent("section\(adding)/index.md")
+            let frontPage: String = try String(contentsOf: frontPageURL, encoding: .utf8)
+            XCTAssertEqual(frontPage.contains("Grade 10 Robotics Club, Section \(adding)"), shows, name)
+            XCTAssertTrue(frontPage.contains("Robotics Club, Section \(adding)"), name)
+        }
+    }
+
     private func clubToggle() throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()

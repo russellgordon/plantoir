@@ -863,7 +863,7 @@ final class CourseManagementContractTests: XCTestCase {
         return ""
     }
 
-    private static func section(_ name: String) throws -> [String: Any] {
+    static func section(_ name: String) throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()

@@ -588,8 +588,6 @@ internal static class NamedGapLedger
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
 
-    private const string Reason903 = "setting up Claude Code, Codex or GitHub Copilot from Settings (the mac's #855) is #903's piece of v2.0.0; Windows has no set-up yet, so none can be under way, recorded or quit through";
-
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
     // the Windows copy of U4c
@@ -643,22 +641,10 @@ internal static class NamedGapLedger
         // their rows, and #854's two "later" sentences, their rows and the
         // "later" trail line all landed with 828a (2026-11-13).
 
-        // #1002 f: the facts of a question this app has no screen for yet.
-        Owed(QuestionRowLists, 903, V200, Reason903, "app-rules.json:outsideAgents.setUp.removeQuestionRows"),
-
         // UndoWordingAheadOfTheContract's eight keys left with the mac's half
         // (#899 Mac A): TheWordsDroppedOn1217Tests compares them now.
         // E3d's three rows (the later classes notes, Make Room's four
         // sentences, the make-room scenario) left with the mac's half (#899 Mac A).
-
-        // ---- #868's held-by-name piece (2026-11-13): what the mac's #835
-        // part 3 (holds narrow to the section) and #855 (Set Up an
-        // Assistant…) brought. #839's Help and #902 turned nothing red here.
-        Owed(ActivityTrailEvents, 903, V200, Reason903,
-             "outside assistant set-up opened", "outside assistant set-up record set aside", "outside assistant set-up started",
-             "outside assistant set up", "outside assistant could not be set up", "outside assistant set-up settled",
-             "outside assistant sign-in opened", "outside assistant sign-in checked", "outside assistant removed"),
-        Owed(QuitKindsNotRecordedHere, 903, V200, Reason903, "setUps"),
 
         // ---- the fourth hold (2026-11-14): what the mac's fourteen pieces
         // brought at cadd8eb11 (#920's three sample-name sheets are said here

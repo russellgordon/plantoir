@@ -684,6 +684,25 @@ final class EditUndoCommandsModel {
         let result: EditUndoForTheWindow = await moveTheJudgedStep(
             direction, judged: judged, journal: journal, judgedFolderPath: judgedFolderPath, title: chosen.title, chosenIn: chosenIn
         )
+        switch result {
+        case .moved, .cancelled:
+            return
+        case .refused, .refusedWithoutWords, .movedNothing, .greyed:
+            break
+        }
+        // Nothing moved: the working folder may have been moved or unplugged
+        // since the item was judged (#1068, ruling 225.5). Asked only now,
+        // since a change in Settings needs no folder, and a folder that was
+        // moved can still be reached through Open Recent. Try Again judges the
+        // item afresh first: it is greyed while the folder is away.
+        if let chosenIn, chosenIn.stopsBecauseTheFolderIsAway(goingOnWith: {
+            Task { @MainActor in
+                await self.menuState.refresh()
+                await self.choose(direction)
+            }
+        }) {
+            return
+        }
         if case .refused(let words) = result {
             sayTitled(words.title, words.message)
         }
@@ -1035,7 +1054,7 @@ final class EditUndoCommandsModel {
         // question is about that alone.
         var namedSeq: Int? = nil
         switch named {
-        case .numbered(let seq):
+        case .numbered(let seq), .takingBack(let seq):
             namedSeq = seq
         case .noStep:
             return UndoObsidianHold.Answer.notTheNamedStep

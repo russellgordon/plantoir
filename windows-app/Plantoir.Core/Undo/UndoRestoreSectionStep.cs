@@ -12,7 +12,8 @@ namespace Plantoir.Core.Undo;
 /// by outcome. Its ops: one <c>replaceContents</c> at
 /// <c>courses/&lt;CODE&gt;/section&lt;N&gt;</c> with the restore's own
 /// <c>outside</c> list (before: the safety archive, what it leaves out held;
-/// after: the backup), then each shared page the restore will write, as
+/// after: the backup, or a held zip of what comes back when its pages took
+/// the course's form, #1070), then each shared page the restore will write, as
 /// planned before the swap.
 ///
 /// <para>#949 S5d (the mac's M6, Round 27 number 1): the assistant window's
@@ -101,7 +102,9 @@ internal sealed class UndoRestoreSectionStep
     /// the step refuses the restore with nothing moved.
     /// </summary>
     /// <param name="scratch">A folder of the restore's own staging (the assistant window's): the after side is laid out there, and removed again.</param>
-    internal string Begin(string courseFolder, string payload, IReadOnlyList<CourseRestorer.PlannedPage> pages, string? scratch = null)
+    /// <param name="backupHoldsWhatComesBack">False when pages of the unpacked copy took the course's form (#1070): the menu's after side is then a held zip of that copy, as the backup would make Redo bring back the other form.</param>
+    internal string Begin(string courseFolder, string payload, IReadOnlyList<CourseRestorer.PlannedPage> pages, string? scratch = null,
+                          bool backupHoldsWhatComesBack = true)
     {
         if (!IsInsideTheWorkingFolder(_backup) || (_archive is not null && !IsInsideTheWorkingFolder(_archive)))
         {
@@ -117,7 +120,7 @@ internal sealed class UndoRestoreSectionStep
         {
             (op, blobs) = _archive is null
                 ? TheAssistantWindowsSection(courseFolder, payload, scratch ?? throw new ArgumentNullException(nameof(scratch)))
-                : TheMenusSection(courseFolder, payload, _archive);
+                : TheMenusSection(courseFolder, payload, _archive, backupHoldsWhatComesBack);
         }
         catch (UndoStepRefusedException)
         {
@@ -242,15 +245,18 @@ internal sealed class UndoRestoreSectionStep
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>The menu's section op: before, the safety archive with what it leaves out INSIDE the section held; after, the backup.</summary>
-    private (JsonObject Op, List<byte[]> Blobs) TheMenusSection(string courseFolder, string payload, string archive)
+    /// <summary>The menu's section op: before, the safety archive with what it leaves out INSIDE the section held; after, the backup, or a held zip of the unpacked copy when it is no longer what the backup holds.</summary>
+    private (JsonObject Op, List<byte[]> Blobs) TheMenusSection(string courseFolder, string payload, string archive, bool backupHoldsWhatComesBack)
     {
         (UndoTreeListing before, UndoTreeListing after) = Listings(courseFolder, payload);
+        JsonObject afterSide = backupHoldsWhatComesBack
+            ? Side(_backup, Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)), after.Sha)
+            : Side(HoldInAZip(WhatComesBack(payload), payload, _code + "-section" + _section + "-after-" + Guid.NewGuid().ToString("N")), _code, after.Sha);
         var op = new JsonObject
         {
             ["kind"] = UndoOp.ReplaceContents, ["path"] = Place,
             ["before"] = Side(archive, Path.GetFileName(Path.TrimEndingDirectorySeparator(courseFolder)), before.Sha),
-            ["after"] = Side(_backup, Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)), after.Sha),
+            ["after"] = afterSide,
             ["blobs"] = new JsonArray(before.Sha, after.Sha),
         };
         // Only what lies inside this section: the swap moves nothing else (the mac's sectionPrefix filter).
@@ -260,6 +266,20 @@ internal sealed class UndoRestoreSectionStep
         if (held.Zip is not null)
             op["leftOut"] = new JsonObject { ["zip"] = CourseArchiver.RelativeTo(_root, held.Zip), ["identity"] = CourseArchiver.IdentityOf(held.Zip) };
         return (op, [before.Bytes, after.Bytes]);
+    }
+
+    /// <summary>What a section restore brings back of the unpacked copy: the section's folder, and each file outside it that the copy has.</summary>
+    private List<string> WhatComesBack(string payload)
+    {
+        var names = new List<string> { "section" + _section };
+        string coursePrefix = "courses/" + _code + "/";
+        foreach (string path in UndoReplaceContents.OutsidePaths(_code, _section))
+        {
+            string name = path[coursePrefix.Length..];
+            string full = Path.Combine(payload, name.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(full) || Directory.Exists(full)) names.Add(name);
+        }
+        return names;
     }
 
     /// <summary>

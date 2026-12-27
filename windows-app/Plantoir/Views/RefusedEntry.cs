@@ -68,12 +68,7 @@ public sealed class RefusedEntry : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Children.Add(box);
 
-        _outline = new Border
-        {
-            BorderBrush = Red(),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(4),
-        };
+        _outline = StatusColour.Wear(new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) }, StatusKind.Blocking);
         _mark = Mark(MarkSize, "refusedEntryMark");
         // A Canvas asks for no room, so the box is as big marked as not.
         _overTheBox = new Canvas { IsHitTestVisible = false, Visibility = Visibility.Collapsed, Children = { _outline, _mark } };
@@ -110,10 +105,10 @@ public sealed class RefusedEntry : Grid
     /// <summary>The mark itself: a filled red circle with an exclamation mark. A screen reader is given the words beside it, not the mark.</summary>
     public static Grid Mark(double size, string? automationId = null)
     {
-        // InfoBar's own pair, red and its inverse in light and dark. In High
+        // InfoBar's pair, the one red (App.xaml) and its inverse in light and dark. In High
         // Contrast those two are one colour, and InfoBar's pair is not.
-        var circleColour = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconBackground"];
-        var exclamationColour = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconForeground"];
+        const string circleColour = "InfoBarErrorSeverityIconBackground";
+        const string exclamationColour = "InfoBarErrorSeverityIconForeground";
         var mark = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
         mark.Children.Add(Glyph(CircleGlyph, circleColour, size));
         TextBlock exclamation = Glyph(ExclamationGlyph, exclamationColour, size);
@@ -137,9 +132,9 @@ public sealed class RefusedEntry : Grid
         {
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Red(),
             Visibility = Visibility.Collapsed,
         };
+        StatusColour.Wear(sentence, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(sentence, automationId);
         AutomationProperties.SetLiveSetting(sentence, AutomationLiveSetting.Assertive);
         return sentence;
@@ -222,21 +217,20 @@ public sealed class RefusedEntry : Grid
         return null;
     }
 
-    private static TextBlock Glyph(string glyph, Brush colour, double size)
+    private static TextBlock Glyph(string glyph, string colour, double size)
     {
         var drawn = new TextBlock
         {
             Text = glyph,
             FontFamily = (FontFamily)Application.Current.Resources["SymbolThemeFontFamily"],
             FontSize = size,
-            Foreground = colour,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        StatusColour.FollowTheTheme(drawn, () => drawn.Foreground = (Brush)Application.Current.Resources[colour]);
         // The sentence says it.
         AutomationProperties.SetAccessibilityView(drawn, AccessibilityView.Raw);
         return drawn;
     }
 
-    private static Brush Red() => (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
 }

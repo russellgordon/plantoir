@@ -4,6 +4,7 @@ checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/WorkspacePickerView.swift
 - mac-app/QuartzTeachers/Models/WorkspaceModel.swift
+- mac-app/QuartzTeachers/Models/WorkspaceModel+TheFolderIsAway.swift
 - mac-app/QuartzTeachers/App/FileCommands.swift
 - contracts/shared-rules.json
 - mac-app/Tests/Goldens/menu-bar.txt
@@ -17,6 +18,9 @@ keywords:
 - open recent
 - home folder
 - external drive
+- drive unplugged
+- commands are greyed
+- greyed
 - could not be opened
 - Desktop
 - Documents
@@ -87,6 +91,28 @@ To move a working folder, move the whole folder in Finder. Then use {{menu:openW
 
 {{windows}}
 To move a working folder, move the whole folder in File Explorer. Then use {{menu:openWorkingFolder}} to choose it again from its new place. Until you do, Plantoir says that the folder cannot be found.
+{{/windows}}
+
+## If the folder goes away while Plantoir is open
+
+**A message says that your working folder could not be opened.** You chose a command, and Plantoir could not reach the folder, so it has not started the command. When the folder was moved or renamed, the message says:
+
+{{say:shared-rules#aCommandWhileTheFolderIsAway.wording.gone.what}}
+
+{{say:shared-rules#aCommandWhileTheFolderIsAway.wording.gone.whatToDo}}
+
+Once the folder is open again, choose your command again.
+
+{{windows}}
+When the folder is on a drive that was disconnected, the message says:
+
+{{say:shared-rules#aCommandWhileTheFolderIsAway.wording.driveNotConnected.what}}
+
+{{say:shared-rules#aCommandWhileTheFolderIsAway.wording.driveNotConnected.whatToDo}}
+
+Plantoir then goes on with the command you chose.
+
+**Many commands are greyed at once.** The drive that holds your working folder is not connected. Plantoir greys the commands that need the folder, and your courses stay in the sidebar. Connect the drive, and the commands can be used again. You can also choose {{menu:openWorkingFolder}} to work in another folder meanwhile.
 {{/windows}}
 
 ## If it does not work

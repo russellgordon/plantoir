@@ -356,7 +356,7 @@ public sealed class SettingsChangeOffTheWindowTests : IDisposable
     [Fact]
     public void EverySettingsControlPutsBackThroughTheOneGuard()
     {
-        foreach (string pane in new[] { "DeployingSettingsPane.cs", "PreviewSettingsPane.cs", "AssistantSettingsPane.cs", "ObsidianSettingsPane.cs" })
+        foreach (string pane in new[] { "GeneralSettingsPane.cs", "DeployingSettingsPane.cs", "PreviewSettingsPane.cs", "AssistantSettingsPane.cs", "ObsidianSettingsPane.cs" })
         {
             string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", pane));
             Assert.Contains("SettingsControlPutBack<", source);

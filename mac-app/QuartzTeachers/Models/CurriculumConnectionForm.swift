@@ -22,10 +22,55 @@ nonisolated enum CurriculumConnectionForm: String, CaseIterable {
     /// The heading that opens a connection listed in full.
     static let heading: String = "## Curriculum connection"
 
+    /// Where a course's settings record its form.
+    static let settingKey: String = "curriculum_connections"
+
     /// The line that opens a connection folded into a box.
     static let boxTitle: String = "> [!INFO]- Curriculum connection"
 
+    /// The words that name a connection, singular or plural
+    /// (`printablePages.curriculumConnection.headingWords`).
+    static let headingWords: [String] = ["curriculum connection"]
+
     // MARK: - Functions
+
+    /// Whether these words, of a heading or on a box, are a Curriculum
+    /// connection's: the handout's own test (`isCurriculumHeading` in
+    /// `printRules.ts`, `printablePages.curriculumConnection`). Any capitals,
+    /// hyphens and underscores read as spaces, and a closing colon or full
+    /// stop allowed. Words that only hold them are the teacher's own.
+    static func namesAConnection(_ words: String) -> Bool {
+        var title: String = plain(words)
+        while let last = title.unicodeScalars.last, last == ":" || last == "." {
+            title.unicodeScalars.removeLast()
+        }
+        title = plain(title)
+        for name in headingWords {
+            if title == name || title == name + "s" {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// In small letters, each run of spaces, hyphens and underscores one
+    /// space, and none at the ends.
+    private static func plain(_ words: String) -> String {
+        var result: String.UnicodeScalarView = String.UnicodeScalarView()
+        var spaceIsWaiting: Bool = false
+        for scalar in words.lowercased().unicodeScalars {
+            if scalar.properties.isWhitespace || scalar == "-" || scalar == "_" {
+                spaceIsWaiting = true
+                continue
+            }
+            if spaceIsWaiting && !result.isEmpty {
+                result.append(" ")
+            }
+            spaceIsWaiting = false
+            result.append(scalar)
+        }
+        return String(result)
+    }
 
     /// A page Plantoir ships, with each marked Curriculum connection in this
     /// form. Shipped pages are kept listed in full, so listed is the page as
@@ -79,6 +124,24 @@ nonisolated enum CurriculumConnectionForm: String, CaseIterable {
             index = end
         }
         return result.joined(separator: "\n")
+    }
+
+    /// A teacher's own page, with every connection on it in this form: the
+    /// Course Settings rewrite (`connectionForms.rewrite`). The page's own
+    /// words, those in a connection's heading among them, line ends and
+    /// byte-order mark are kept, so folding a page and
+    /// then listing it in full gives back the same bytes. A page already in
+    /// this form comes back as it is.
+    ///
+    /// Class pages are not for this: whoever changes a course leaves them out.
+    func rewriting(_ page: String) -> String {
+        let read: CurriculumConnectionPage = CurriculumConnectionPage(page)
+        switch self {
+        case .listed:
+            return read.listedInFull()
+        case .folded:
+            return read.foldedIntoABox()
+        }
     }
 
     /// The line without the spaces around it.

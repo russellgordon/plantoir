@@ -122,8 +122,12 @@ struct AllBackupsView: View {
     // MARK: - Functions
 
     /// Whether anything in `items` can be deleted: not a backup an open
-    /// assistant conversation or a Claude, Codex or GitHub Copilot session holds.
+    /// assistant conversation or a Claude, Codex or GitHub Copilot session holds,
+    /// and none while the folder's drive is not connected (#1068).
     func canDelete(_ items: [BackupItem]) -> Bool {
+        if workspace.folderIsAway {
+            return false
+        }
         return WorkspaceModel.deletableCount(
             of: items,
             heldPaths: WorkspaceModel.everyHeldBackupPath(inWorkingFolder: workspace.workspaceURL)
@@ -152,16 +156,22 @@ struct AllBackupsView: View {
             if chosen.count == 1 && !workspace.restoreOfABackupWaits(chosen[0].courseCode) {
                 Button("Restore…", systemImage: "arrow.uturn.backward") {
                     selectedIdentifiers = identifiers
-                    workspace.backupRestoreRequest = chosen[0]
+                    workspace.whenTheFolderIsThere {
+                        workspace.backupRestoreRequest = chosen[0]
+                    }
                 }
             }
-            Button("Show in Finder", systemImage: "finder") {
-                selectedIdentifiers = identifiers
-                var urls: [URL] = []
-                for item in chosen {
-                    urls.append(item.fileURL)
+            if !workspace.folderIsAway {
+                Button("Show in Finder", systemImage: "finder") {
+                    selectedIdentifiers = identifiers
+                    var urls: [URL] = []
+                    for item in chosen {
+                        urls.append(item.fileURL)
+                    }
+                    workspace.whenTheFolderIsThere {
+                        NSWorkspace.shared.activateFileViewerSelecting(urls)
+                    }
                 }
-                NSWorkspace.shared.activateFileViewerSelecting(urls)
             }
             if canDelete(chosen) {
                 Divider()
@@ -187,8 +197,10 @@ struct AllBackupsView: View {
     /// Moves `chosen` to the Trash as one Undo step, nothing asked (#899
     /// U5b, round 6 Q2), and lets the selection go.
     func deleteChosen(_ chosen: [BackupItem]) {
-        workspace.deleteBackups(chosen)
-        selectedIdentifiers = []
+        workspace.whenTheFolderIsThere {
+            workspace.deleteBackups(chosen)
+            selectedIdentifiers = []
+        }
     }
 
     /// Who made a backup, short enough for a column. `noun` is what the

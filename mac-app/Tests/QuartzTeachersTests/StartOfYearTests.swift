@@ -318,7 +318,7 @@ final class StartOfYearTests: XCTestCase {
     /// progress indicator").
     func testTheWheelSpeaksTheContractsWords() throws {
         let sheet: String = try AccessibilityNamesTests.source("Views/Section/StartOfYearSheet.swift")
-        let named: String = "case .reading, .working, .settled:\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
+        let named: String = "case .reading, .working, .settled, .folderAway(nil):\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
         XCTAssertNotNil(sheet.range(of: named), "Both wheels speak StartOfYearWording.wheel")
     }
 

@@ -30,13 +30,14 @@ final class PlanAddressLookTests: XCTestCase {
         let beganAt: Date
 
         /// Run on the main actor as each turn ends, with how many have ended.
-        let afterTurn: @MainActor @Sendable (Int) -> Void
+        /// The look goes no further until it returns.
+        let afterTurn: @MainActor @Sendable (Int) async -> Void
 
         // MARK: - Initializer
 
         init(
             mainAddress: String, answers: [String: [String]], beganAt: Date = Date(),
-            afterTurn: @escaping @MainActor @Sendable (Int) -> Void = { (_: Int) in }
+            afterTurn: @escaping @MainActor @Sendable (Int) async -> Void = { (_: Int) in }
         ) {
             self.mainAddress = mainAddress
             self.beganAt = beganAt
@@ -436,32 +437,50 @@ final class PlanAddressLookTests: XCTestCase {
         XCTAssertEqual(looksAtEachRest, [1, 2, 3])
     }
 
-    /// Two windows' rounds follow one another.
+    /// Two windows' rounds follow one another. The first is held part way
+    /// while the second is begun. A third, of another watcher, begins after
+    /// the second and waits for nobody: once it has run to its end, the
+    /// second would have looked too, were it not waiting for the first.
     func testTwoRoundsNeverRunAtOnce() async throws {
         let first: Course = course("SNC1D")
         let second: Course = course("SNC2D")
-        _ = try write(PlanAddressLookTests.stoppedMarker(), for: first)
-        _ = try write(PlanAddressLookTests.stoppedMarker(), for: second)
+        let third: Course = course("SNC3U")
+        for one in [first, second, third] {
+            _ = try write(PlanAddressLookTests.stoppedMarker(), for: one)
+        }
         let watcher: PlanShareWatcher = PlanShareWatcher()
-        var order: [String] = []
+        let otherWatcher: PlanShareWatcher = PlanShareWatcher()
         let answers: [String: [String]] = [PlanAddressLookTests.mainAddress: ["530"]]
-        let one: StandIn = StandIn(mainAddress: PlanAddressLookTests.mainAddress, answers: answers) { (_: Int) in
-            order.append("one")
+        let (firstIsHeld, sayFirstIsHeld) = AsyncStream<Void>.makeStream()
+        let (firstMayGoOn, letFirstGoOn) = AsyncStream<Void>.makeStream()
+        let askedByFirst: StandIn = StandIn(mainAddress: PlanAddressLookTests.mainAddress, answers: answers) { (_: Int) in
+            sayFirstIsHeld.finish()
+            for await _ in firstMayGoOn {}
         }
-        let two: StandIn = StandIn(mainAddress: PlanAddressLookTests.mainAddress, answers: answers) { (_: Int) in
-            order.append("two")
-        }
+        let askedBySecond: StandIn = StandIn(mainAddress: PlanAddressLookTests.mainAddress, answers: answers)
+        let askedByThird: StandIn = StandIn(mainAddress: PlanAddressLookTests.mainAddress, answers: answers)
         let folder: URL = folderURL
-        async let firstRound: Void = watcher.round(folder: folder, courses: [first], asking: one)
-        async let secondRound: Void = watcher.round(folder: folder, courses: [second], asking: two)
-        _ = await (firstRound, secondRound)
-        var changes: Int = 0
-        for place in 1..<order.count {
-            if order[place] != order[place - 1] {
-                changes += 1
-            }
+
+        let firstRound: Task<Void, Never> = Task { @MainActor in
+            await watcher.round(folder: folder, courses: [first], asking: askedByFirst)
         }
-        XCTAssertEqual(changes, 1, "one round ends before the other starts")
+        for await _ in firstIsHeld {}
+        let secondRound: Task<Void, Never> = Task { @MainActor in
+            await watcher.round(folder: folder, courses: [second], asking: askedBySecond)
+        }
+        // A round marks its rows as it is begun.
+        while watcher.courseRowMark(for: second) == nil {
+            await Task.yield()
+        }
+        await otherWatcher.round(folder: folder, courses: [third], asking: askedByThird)
+        XCTAssertEqual(otherWatcher.noticesCleared, 1, "the round that waits for nobody ran to its end")
+        XCTAssertEqual(askedByFirst.visits.count, 1, "the first round is still part way")
+        XCTAssertEqual(askedBySecond.visits, [], "the second round looked while the first was under way")
+
+        letFirstGoOn.finish()
+        await firstRound.value
+        await secondRound.value
+        XCTAssertFalse(askedBySecond.visits.isEmpty)
         XCTAssertEqual(watcher.noticesCleared, 2)
     }
 

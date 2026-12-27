@@ -381,6 +381,7 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
     /// and kept a scroll bar (#1028, seen in the running app).
     func testEverySettingsPaneAsksForWholePoints() {
         let heights: [String: CGFloat] = [
+            "General": LayoutAndSmallBehaviourTests.exactHeight(of: GeneralSettingsView(), width: SettingsPane.general.width),
             "Assistant": LayoutAndSmallBehaviourTests.exactHeight(of: AssistantSettingsView(), width: SettingsPane.assistant.width),
             "Preview": LayoutAndSmallBehaviourTests.exactHeight(of: PreviewSettingsView(), width: SettingsPane.preview.width),
             "Obsidian": LayoutAndSmallBehaviourTests.exactHeight(of: ObsidianSettingsView(), width: SettingsPane.obsidian.width),
@@ -391,8 +392,8 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         ]
         print("LayoutAndSmallBehaviourTests: exact heights \(heights)")
         for (name, height) in heights {
-            // Backups is one row, 78 pt (#1063).
-            XCTAssertGreaterThan(height, name == "Backups" ? 70 : 100, "\(name) folded to nothing")
+            // Backups is one row, 78 pt (#1063), and so is General (#851).
+            XCTAssertGreaterThan(height, name == "Backups" || name == "General" ? 70 : 100, "\(name) folded to nothing")
             XCTAssertEqual(height, height.rounded(.up), "\(name) asks for part of a point")
         }
         XCTAssertEqual(heights["a view 151.5 points tall"], 152)

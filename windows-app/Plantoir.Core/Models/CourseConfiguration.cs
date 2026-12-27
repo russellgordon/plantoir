@@ -1841,14 +1841,15 @@ public sealed class CourseConfiguration
         SharedFolders.Concat(SharedFiles).Concat(PerSectionFolders).Concat(PerSectionFiles).ToList();
 
     /// <summary>
-    /// Whether this course's code names a club rather than a course —
-    /// delegates to ClubCodeRule, the shared rule both apps ask
-    /// (contracts/course-management.json -> courseCode.clubDetection): the
-    /// catalog is asked first and its answer is final, and only a code the
-    /// catalog has never heard of falls back to the fourth-character guess.
+    /// Whether this is a club (<see cref="ClubShortLabel"/>). Only "This is a
+    /// club" writes a numbered scheme, so that records one.
     /// </summary>
-    public bool IsClub(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
-        ClubCodeRule.IsClub(CourseCode, catalog);
+    public bool IsAClub(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
+        ClubShortLabel.IsAClub(CourseCode, Naming.IsNumbered, catalog);
+
+    /// <summary>Whether Course Settings has the box for the short label.</summary>
+    public bool HasAShortLabelBox(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
+        ClubShortLabel.HasABox(CourseCode, Naming.IsNumbered, CustomShortName, catalog);
 
     // ---- Section numbers (matching the mac app's three tiers) -----------
 
@@ -2020,6 +2021,21 @@ public sealed class CourseConfiguration
         if (_values["show_grade_in_title"] is JValue { Type: JTokenType.Boolean } legacy)
             return (bool)legacy;
         return NestedBool("show_grade_in_title", "sections", SectionKey(section), true);
+    }
+
+    /// <summary>
+    /// What to save about the grade for a section about to be added: false when every section the course has
+    /// is saved as off, as a new club's are, and otherwise null, for nothing (<c>shared-rules.json</c> →
+    /// <c>wizard.clubToggle.gradeInTitle.addingASection</c>).
+    /// </summary>
+    public bool? GradeSwitchForAnAddedSection(int section)
+    {
+        var sections = SectionNumbers;
+        if (_values["show_grade_in_title"] is not JObject switches || switches["sections"] is not JObject saved) return null;
+        if (sections.Count == 0 || sections.Contains(section) || saved.ContainsKey(SectionKey(section))) return null;
+        foreach (int each in sections)
+            if (saved[SectionKey(each)] is not JValue { Type: JTokenType.Boolean } stored || (bool)stored) return null;
+        return false;
     }
 
     public void SetShowsGradeInTitle(int section, bool value)

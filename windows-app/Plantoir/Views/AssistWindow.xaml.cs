@@ -267,7 +267,7 @@ public sealed partial class AssistWindow : Window
         try { AssistSectionRestore.CheckBeforeRestoring(_conversationBackupPath, _course.Code, _section, coursesDirectory); }
         catch (AssistSectionRestore.Problem problem)
         {
-            Say("Assistant", "Nothing was put back: " + problem.Message);
+            SayWhatFailed("Nothing was put back: " + problem.Message);
             return;
         }
 
@@ -285,12 +285,12 @@ public sealed partial class AssistWindow : Window
         {
             // Something WAS changed, so "Nothing was put back:" would not be
             // true (#911; the mac's window says it the same way).
-            Say("Assistant", stopped.Message);
+            SayWhatFailed(stopped.Message);
             return;
         }
         catch (Exception error)
         {
-            Say("Assistant", "Nothing was put back: " + error.Message);
+            SayWhatFailed("Nothing was put back: " + error.Message);
             return;
         }
         finally
@@ -425,8 +425,8 @@ public sealed partial class AssistWindow : Window
         {
             ActivityTrail.Note(ActivityTrail.Event.AssistantWouldNotStart,
                 "the assistant’s tools were missing", _course.Code, _section);
-            Say("Assistant", "The Plantoir tools couldn’t be found, so there is nothing for the " +
-                            "assistant to work with. Reinstalling Plantoir should put them back.");
+            SayWhatFailed("The Plantoir tools couldn’t be found, so there is nothing for the " +
+                          "assistant to work with. Reinstalling Plantoir should put them back.");
             return;
         }
 
@@ -529,6 +529,8 @@ public sealed partial class AssistWindow : Window
             if (!store.IsReady)
             {
                 note.Text.Text = "The download didn’t finish. Check the network and try opening this window again.";
+                StatusColour.Wear(note.Text, StatusKind.Blocking);
+                StatusColour.PutItsMarkBefore(note.Row, note.Text);
                 return;
             }
             note.Text.Text = "The assistant is downloaded.";
@@ -544,7 +546,7 @@ public sealed partial class AssistWindow : Window
             // write before giving up is the diagnosis — the ordinary filter
             // would be wrong here.
             RecordWhatTheEngineSaid(keepingEverything: true);
-            Say("Assistant", "The assistant wouldn’t start. Restarting Plantoir usually settles it.");
+            SayWhatFailed("The assistant wouldn’t start. Restarting Plantoir usually settles it.");
             return;
         }
 
@@ -556,7 +558,7 @@ public sealed partial class AssistWindow : Window
             ActivityTrail.Note(ActivityTrail.Event.AssistantWouldNotStart,
                 "the assistant’s tools did not answer", _course.Code, _section);
             RecordWhatTheEngineSaid(keepingEverything: true);
-            Say("Assistant", "The assistant started, but Plantoir’s tools didn’t answer. Try opening this window again.");
+            SayWhatFailed("The assistant started, but Plantoir’s tools didn’t answer. Try opening this window again.");
             return;
         }
 
@@ -586,9 +588,11 @@ public sealed partial class AssistWindow : Window
             // Building and deploying automate the main window's own flows —
             // once, on screen — rather than running again behind the chat.
             ShowPreviewInApp = () => MainWindowForBuilds()?.ShowPreviewFor(_course.Code, _section),
+            ShowPreviewAskedForInApp = () => MainWindowForBuilds()?.ShowPreviewFor(_course.Code, _section, isAskedFor: true),
             // "Rebuild" means rebuild (#489, Q1): a serving preview is stopped
             // and started again, where ShowPreviewFor would leave it as it was.
             RebuildPreviewInApp = () => MainWindowForBuilds()?.RebuildPreviewFor(_course.Code, _section) ?? Task.FromResult<string?>(null),
+            RebuildPreviewAskedForInApp = () => MainWindowForBuilds()?.RebuildPreviewFor(_course.Code, _section, isAskedFor: true) ?? Task.FromResult<string?>(null),
             // #949 E5: "undo that" and "redo that" are Edit > Undo and Redo on
             // this window's folder (Round 24), through a window on it.
             EditUndoFromThisWindow = EditUndoFromThisWindow,
@@ -867,13 +871,14 @@ public sealed partial class AssistWindow : Window
                 // Either noun's question offers the sheet: a club's teacher copy
                 // asks for meeting dates (#1027 round 4).
                 if (line.Text.Contains(AssistWording.MayIAskForYourDates)
-                    || line.Text.Contains(AssistWording.MayIAskForYourDatesForAMeeting)) ShowDatesOffer();
+                    || line.Text.Contains(AssistWording.MayIAskForYourDatesForAMeeting))
+                    ShowDatesOffer(ClassDatesDialogWords.ReasonFor(line.Text, _course, _section));
             }
         }
         catch (OperationCanceledException) { /* the window is closing */ }
         catch (Exception error)
         {
-            Say("Assistant", $"Something went wrong there: {error.Message}");
+            SayWhatFailed($"Something went wrong there: {error.Message}");
         }
         finally
         {
@@ -907,6 +912,15 @@ public sealed partial class AssistWindow : Window
         Write(body, text);
         AddCard(speaker, body);
         return body;
+    }
+
+    /// <summary>Say that something failed: in red, after the red circle, as every status line does (#1029).</summary>
+    private void SayWhatFailed(string text)
+    {
+        var body = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        Write(body, text);
+        StatusColour.Wear(body, StatusKind.Blocking);
+        AddCard("Assistant", StatusColour.WithItsMark(body));
     }
 
     /// <summary>
@@ -1129,7 +1143,7 @@ public sealed partial class AssistWindow : Window
     }
 
     /// <summary>A turn that carries a progress bar as well as words.</summary>
-    private sealed record Reporting(TextBlock Text, ProgressBar Bar);
+    private sealed record Reporting(Grid Row, TextBlock Text, ProgressBar Bar);
 
     /// <summary>
     /// Say something that will take a while, with a bar under it.
@@ -1156,8 +1170,10 @@ public sealed partial class AssistWindow : Window
             Margin = new Thickness(0, 8, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        AddCard(speaker, body, bar);
-        return new Reporting(body, bar);
+        // The grid is there for the red circle, should it fail.
+        var row = new Grid { Children = { body } };
+        AddCard(speaker, row, bar);
+        return new Reporting(row, body, bar);
     }
 
     private void ShowApproval(string question)
@@ -1178,7 +1194,8 @@ public sealed partial class AssistWindow : Window
     /// with Add Dates… (opens SectionScheduleDialog; "Enter Class Dates" until #987) and Not Now buttons, title case
     /// and on the trailing end (#491 item 9), the commit button first as Windows orders them.
     /// </summary>
-    private void ShowDatesOffer()
+    /// <param name="reason">Why the dates are needed, which Class Dates then says (#1192).</param>
+    private void ShowDatesOffer(string reason)
     {
         var box = new StackPanel { Spacing = 10, Margin = new Thickness(0, 4, 0, 4) };
 
@@ -1222,10 +1239,10 @@ public sealed partial class AssistWindow : Window
             var xamlRoot = Root.XamlRoot ?? Content?.XamlRoot;
             if (xamlRoot is null)
             {
-                Say("Assistant", ClassDatesDialogWords.CouldNotOpen(_course));
+                SayWhatFailed(ClassDatesDialogWords.CouldNotOpen(_course));
                 return;
             }
-            var dialog = new SectionScheduleDialog(_folder, _course, _section, hwnd)
+            var dialog = new SectionScheduleDialog(_folder, _course, _section, hwnd, reason)
             {
                 XamlRoot = xamlRoot,
             };

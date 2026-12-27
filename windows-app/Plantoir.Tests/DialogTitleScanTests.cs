@@ -6,7 +6,7 @@ namespace Plantoir.Tests;
 /// One dialog title shape (#491 item 3; the mac's <c>SheetTitleScanTests</c>).
 /// Every ContentDialog's title is a plain string in WinUI's own title style —
 /// no <c>TitleTemplate</c>, no element as a title — so size and weight cannot
-/// differ. The five dialogs with an explanation under the title draw it with
+/// differ. The four dialogs with an explanation under the title draw it with
 /// <c>FormBuilders.DialogExplanation</c>, first in their content. Titles stay
 /// in sentence case (Russell, on the mac's half).
 /// </summary>
@@ -45,11 +45,17 @@ public class DialogTitleScanTests
         ["Views/CopyAPageDialog.cs"] = 1,
         ["Views/CourseFolderNotOpenedDialog.cs"] = 1,   // #870: a deploy or a preview that stopped at a folder it could not open; its title the contract's, its reason and advice the message, a paragraph each (no explanation under the title)
         ["Views/CourseSettingsView.xaml.cs"] = 5,   // +1 with #986: the settings that could not be saved, title and message the contract's; +1 with #899 W8b-19a2: Preview Again's "Cannot Preview Yet" while a Rename folder holds the course; +1 with #1182: the word for a unit could not be changed, title and message the contract's
+        ["Views/CourseSettingsView.Connections.cs"] = 1,   // #1070: the curriculum connections could not be changed, title and message the contract's
+        ["Views/DeleteAnOldWebsiteDialog.cs"] = 1,   // #723: the list of old websites, its title a plain string of the contract
         ["Views/FactsQuestionDialog.cs"] = 1,   // #1000, #992: a question with facts as rows, its title the question's plain string, its message a sentence beside Plantoir's icon
+        ["Views/FolderAwayDialog.cs"] = 1,   // #1068, ruling 225.5: a command while the working folder is away, its title Open Recent's, a plain string
         ["Views/FolderProblemsDialog.cs"] = 1,   // -1 with #991: new problems are a line in the band; what a repair did stays
+        ["Views/FrontPageStillShowsDialog.cs"] = 1,   // #1175: a front page left behind by the classes hidden for a deploy, its title the contract's, its sentence and steps the message
+        ["Views/HideStoppedAtDeployDialog.cs"] = 1,   // #1068, ruling 225.10: the classes unticked at Deploy could not be hidden, its title the plain string Hide Pages' own message has, no explanation under it
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,
         ["Views/ObsidianWorld.cs"] = 5,   // the add-ons offer and the reopen question (#581); the closing question (#1003), the wait and the alert (#1008)
+        ["Views/OtherAssistantsSettingsPane.cs"] = 1,   // #903: the confirmation before a set-up, its title the contract's, its words under FormBuilders.DialogExplanation (Remove's question is FactsQuestionDialog's)
         ["Views/PlanningTabView.cs"] = 1,   // #801, #820: one alert, for Plan a Unit's refusal and its door, and for Open in Browser
         ["Views/PicturesMissingDialog.cs"] = 1,   // #912 night 3w: a restore that could not find some pictures, its title a plain string, its message the alert's own words (no explanation under the title)
         ["Views/PlanShareBarView.cs"] = 1,   // #824: the course that is busy, its title the contract's, its words under FormBuilders.DialogExplanation (Stop Sharing's question is FactsQuestionDialog's)
@@ -95,12 +101,26 @@ public class DialogTitleScanTests
         Assert.True(offenders.Count == 0, "A dialog title must be a plain string:\n" + string.Join("\n", offenders));
     }
 
+    /// <summary>
+    /// WinUI cuts a dialog's title off after two lines, and a question can need
+    /// more (#826): every question with facts lifts that limit once it is laid
+    /// out. This reads our own source alone: that WinUI's template still has the
+    /// part, and the words are drawn, is <c>ReferenceNameTakenUiTests</c>'.
+    /// </summary>
+    [Fact]
+    public void AQuestionsTitleIsNotCutOffAfterTwoLines()
+    {
+        string dialog = File.ReadAllText(Path.Combine(AppFolder, "Views", "FactsQuestionDialog.cs"));
+        Assert.Contains("body.Loaded += (_, _) => ShowTheWholeTitle(dialog);", dialog);
+        Assert.Contains("DialogButtons.TemplatePart(dialog, \"Title\")", dialog);
+        Assert.Contains("words.MaxLines = 0;", dialog);
+    }
+
     [Theory]
     [InlineData("Views/AddSectionDialog.cs")]
     [InlineData("Views/SidebarPane.Reference.cs")]   // Keep a Copy for Reference
-    [InlineData("Views/SectionScheduleDialog.cs")]   // Class Dates
     [InlineData("Views/SpecialFoldersHelpDialog.cs")]
     [InlineData("Views/CredentialRequestPanel.cs")]  // every credential request
-    public void TheFiveWithAnExplanation_UseTheOneShape(string file) =>
+    public void TheFourWithAnExplanation_UseTheOneShape(string file) =>
         Assert.Contains("FormBuilders.DialogExplanation(", File.ReadAllText(Path.Combine(AppFolder, file)));
 }

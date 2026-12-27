@@ -25,19 +25,21 @@ public class ReferenceNameTakenUiTests
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>A live ICS3U, and one kept for reference this school year: every door finds its name taken.</summary>
-    private static void WriteCourses(string courses)
+    private static void WriteCourses(string courses) => WriteCourses(courses, "ICS3U");
+
+    private static void WriteCourses(string courses, string code)
     {
         foreach (var (folder, page, extra) in new[]
                  {
-                     ("ICS3U", "# This year\n", ""),
-                     (Old, OldPage, $", \"kept_for_reference\": true, \"reference_school_year\": {Year}"),
+                     (code, "# This year\n", ""),
+                     ($"{code}-{Year}", OldPage, $", \"kept_for_reference\": true, \"reference_school_year\": {Year}"),
                  })
         {
             string directory = Path.Combine(courses, folder);
             Directory.CreateDirectory(Path.Combine(directory, "section1"));
             File.WriteAllText(Path.Combine(directory, "section1", "index.md"), page);
             File.WriteAllText(Path.Combine(directory, "course_config.json"),
-                "{\"course_code\": \"ICS3U\", \"course_name\": \"Computer Science\", \"num_sections\": 1, \"section_numbers\": [1], " +
+                "{\"course_code\": \"" + code + "\", \"course_name\": \"Computer Science\", \"num_sections\": 1, \"section_numbers\": [1], " +
                 "\"shared_folders\": [], \"per_section_folders\": [], \"shared_files\": [], \"per_section_files\": []" + extra + "}");
         }
     }
@@ -68,6 +70,7 @@ public class ReferenceNameTakenUiTests
         List<string> said = DrivenApp.TextsUnder(asked);
         string title = ReferenceReplaceWording.Title("ICS3U", SchoolYear.Label(Year));
         Assert.Contains(title, said.Append(asked.Name));
+        TheWholeTitleIsDrawn(app, title);
         Assert.Contains(ReferenceReplaceWording.Message, said);
         Assert.Contains(said, line => line.Contains(keepBothAdds, StringComparison.Ordinal));
         Assert.Contains(said, line => line.Contains(ReferenceReplaceWording.BackedUpValue(Old), StringComparison.Ordinal));
@@ -78,6 +81,42 @@ public class ReferenceNameTakenUiTests
         Assert.True(Becomes(() => stop.Properties.HasKeyboardFocus.ValueOrDefault, seconds: 30), "the focus is not on Stop");
         app.Find(button, "the answer").AsButton().Invoke();
         Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(200)) is null), "the question did not close");
+    }
+
+    /// <summary>
+    /// The title is drawn on more than two lines, above the sentence under it.
+    /// Its name proves nothing: a title cut off after two lines still has every
+    /// word in its name (#826). Measured against that sentence, which is one
+    /// line of 14 to the title's 20: two lines of title are under three times
+    /// its height, and three are over four.
+    /// </summary>
+    private static void TheWholeTitleIsDrawn(DrivenApp app, string title)
+    {
+        string seen = "the title was not found";
+        bool IsDrawn()
+        {
+            if (app.OpenDialog() is not { } dialog || TextNamed(app, dialog, title) is not { } words) return false;
+            var box = words.BoundingRectangle;
+            var sentence = app.Find("replaceReferenceCourseMessage", "the sentence under the title").BoundingRectangle;
+            seen = $"the title is at {box}, the sentence under it at {sentence}";
+            // Every title here needs three lines or more at the dialog's one width.
+            return sentence.Height > 0 && box.Height > 3.5 * sentence.Height && box.Bottom <= sentence.Top
+                   && box.Top >= app.Window.BoundingRectangle.Top;
+        }
+        Assert.True(Becomes(IsDrawn), "the title is cut off: " + seen);
+    }
+
+    /// <summary>The words drawn with that name. Looked for in the raw view: a part of a dialog's own template may be in no other.</summary>
+    private static AutomationElement? TextNamed(DrivenApp app, AutomationElement parent, string name)
+    {
+        var walker = app.Window.Automation.TreeWalkerFactory.GetRawViewWalker();
+        for (var child = walker.GetFirstChild(parent); child is not null; child = walker.GetNextSibling(child))
+        {
+            if (child.Properties.ControlType.ValueOrDefault == FlaUI.Core.Definitions.ControlType.Text
+                && child.Properties.Name.ValueOrDefault == name) return child;
+            if (TextNamed(app, child, name) is { } found) return found;
+        }
+        return null;
     }
 
     private static bool IsSelected(DrivenApp app, string folder) =>
@@ -222,6 +261,27 @@ public class ReferenceNameTakenUiTests
         Assert.Equal("# This year\n", TheOldOnesPage(app));
         Assert.True(HasABackup(app), "the old course has no backup");
         Assert.True(Becomes(() => IsSelected(app, Old)), "the new copy is not selected on the shelf");
+    }
+
+    /// <summary>The window at its smallest and a course with a long name: the whole question is read, and its buttons are in the window.</summary>
+    [UiFact]
+    public void InTheSmallestWindowTheWholeQuestionIsReadForALongName()
+    {
+        const string LongCode = "WWWWWWWWWWWW";
+        using var app = new DrivenApp(courses => WriteCourses(courses, LongCode));
+        app.Window.Patterns.Transform.Pattern.Resize(400, 400);
+        WindowMinimumUiTests.Settle(app.Window);
+        WindowMinimumUiTests.IsAtItsSmallest(app.Window);
+        app.PressRowMenuItem("sidebar-" + LongCode, EndToEnd.ReferenceWording["keepACopyMenuItem"]!.ToString());
+        PressKeepACopy(app);
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "Keep Both, Stop or Replace was never asked");
+        TheWholeTitleIsDrawn(app, ReferenceReplaceWording.Title(LongCode, SchoolYear.Label(Year)));
+        AutomationElement stop = app.Find("CloseButton", "Stop");
+        var lastFact = app.Find("replaceReferenceCourseRow3", "what Keep Both adds").BoundingRectangle;
+        Assert.True(lastFact.Height > 0 && lastFact.Bottom <= stop.BoundingRectangle.Top, $"the last fact ({lastFact}) is cut off");
+        Assert.True(!stop.IsOffscreen && stop.BoundingRectangle.Bottom <= app.Window.BoundingRectangle.Bottom, $"Stop ({stop.BoundingRectangle}) is cut off");
+        stop.AsButton().Invoke();
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(200)) is null), "the question did not close");
     }
 
     /// <summary>A real File Explorer window shows a folder of the course being replaced: the dialog comes back and says so, and pressing again once it is closed replaces.</summary>

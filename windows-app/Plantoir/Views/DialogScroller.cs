@@ -18,7 +18,8 @@ internal static class DialogScroller
     /// as the dialog is laid out, as anything beside it changes height, and as
     /// the window changes size while the dialog is up.
     /// </summary>
-    public static void KeepTheRestOnScreen(ContentDialog dialog, StackPanel body, ScrollViewer scrolled)
+    /// <param name="mostTall">The most the scroller may be even when the window leaves more, asked at each fit; null for no such limit.</param>
+    public static void KeepTheRestOnScreen(ContentDialog dialog, StackPanel body, ScrollViewer scrolled, Func<double>? mostTall = null)
     {
         void Fit()
         {
@@ -30,6 +31,7 @@ internal static class DialogScroller
                 taken += part.DesiredSize.Height + body.Spacing;
             }
             double most = PlanTableLayout.LeftToScroll(root.Size.Height, taken);
+            if (mostTall is not null) most = Math.Min(most, mostTall());
             if (scrolled.MaxHeight != most) scrolled.MaxHeight = most;
         }
 
@@ -42,6 +44,8 @@ internal static class DialogScroller
 
         Windows.Foundation.TypedEventHandler<XamlRoot, XamlRootChangedEventArgs> refit = (_, _) => Fit();
         dialog.Opened += (_, _) => { if (dialog.XamlRoot is { } root) { root.Changed += refit; Fit(); } };
+        // A body made while the dialog is already up has missed its opening.
+        if (dialog.IsLoaded && dialog.XamlRoot is { } shownIn) shownIn.Changed += refit;
         dialog.Closed += (_, _) => { if (dialog.XamlRoot is { } root) root.Changed -= refit; };
     }
 }

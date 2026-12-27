@@ -54,6 +54,9 @@ extension SectionDetailView {
         return Binding(
             get: { selectedTab },
             set: { chosen in
+                if chosen == .coverage {
+                    TipsModel.shared.noteUse(ofTheFeatureOf: .seeWhatYourCourseCovers)
+                }
                 if let folder = workspace.workspaceURL {
                     SectionProblems.shared.show(chosen, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
                 }
@@ -109,7 +112,13 @@ extension SectionDetailView {
             // which is what dragged the progress header under the
             // window's toolbar when a preview was restarted.
             VStack(spacing: 0) {
-                if isWaitingForServer || isBusy || !previewRunner.transcript.lines.isEmpty || deployRun.isShown(hidingEnding: deployEndingHiddenHere) {
+                if SectionDetailView.consoleIsShown(
+                    isBusy: isWaitingForServer || isBusy,
+                    previewHasOutput: !previewRunner.transcript.lines.isEmpty,
+                    showsDeployProgress: showsDeployProgress,
+                    deployRun: deployRun,
+                    hidingEnding: deployEndingHiddenHere
+                ) {
                     consoleArea
                 } else {
                     // Fills the height it is offered, which is what keeps
@@ -169,8 +178,9 @@ extension SectionDetailView {
                 otherWindow: anotherWindowHoldsThePreview,
                 previewIsShowing: previewRunner.isRunning && previewURL != nil,
                 browserHasThePreview: previewIsInTheBrowser,
-                folderIsReady: !(workspace.isBeingCopied(course.code) || workspace.folderIsGettingReady),
+                folderIsReady: !(workspace.isBeingCopied(course.code) || workspace.folderIsGettingReady || workspace.folderIsAway),
                 folderNotReadyReason: workspace.folderReadinessReason,
+                folderIsAway: workspace.folderIsAway,
                 makeAgain: makeTheCoverageMapAgain,
                 openCode: openCoverageCode
             )
@@ -249,9 +259,11 @@ extension SectionDetailView {
             }
     }
 
-    /// Reads this section's map record again.
+    /// Reads this section's map record again. Left as it is while the
+    /// folder's drive is not connected (#1068): a folder that is not there
+    /// says nothing about its map.
     func reloadTheCoverage(afterThisRunsMarker: Bool) {
-        guard let folder = workspace.workspaceURL else {
+        guard let folder = workspace.workspaceURL, !workspace.folderIsAway else {
             return
         }
         SectionCoverage.shared.reload(
@@ -286,6 +298,10 @@ extension SectionDetailView {
     /// start never runs from a view that has gone.
     func makeTheCoverageMapAgain() {
         guard let folder = workspace.workspaceURL else {
+            return
+        }
+        // Before a preview that works is stopped (#1068, ruling 225.5).
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: makeTheCoverageMapAgain) {
             return
         }
         let previewIsRunning: Bool = previewLease != nil || previewRunner.isRunning
@@ -357,9 +373,15 @@ extension SectionDetailView {
     /// A click on a code in the map: the record read again, the file it
     /// names checked again (`CoverageItem.resolve`), then opened through
     /// Open in Obsidian's own route. Anything else says why in the tab and
-    /// on the trail, and opens nothing.
+    /// on the trail, and opens nothing. While the folder's drive is not
+    /// connected (#1068) it does nothing, as the greyed Open in Obsidian
+    /// does: the page is not gone from the course.
     func openCoverageCode(_ url: URL) {
-        guard let link = CoverageLink.parse(url), let folder = workspace.workspaceURL else {
+        guard let link = CoverageLink.parse(url), let folder = workspace.workspaceURL, !workspace.folderIsAway else {
+            return
+        }
+        // Nor is it gone when the whole folder is, unseen until now.
+        if workspace.stopsBecauseTheFolderIsAway(goingOnWith: { openCoverageCode(url) }) {
             return
         }
         let coverage: SectionCoverage = SectionCoverage.shared

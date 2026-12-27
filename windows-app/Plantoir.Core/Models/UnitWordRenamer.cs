@@ -114,12 +114,13 @@ public static class UnitWordRenamer
         var texts = new List<string>();
         foreach (var rename in plan.Renames)
         {
-            try { texts.Add(File.ReadAllText(rename.FromPath)); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
+            string? text;
+            try { text = PageToRewrite.TextAt(rename.FromPath); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { text = null; }
+            if (text is null)
                 throw new UnitWordRenameProblem(
                     UnitWordRenameWording.ProblemPageUnreadable(plan.CourseCode, rename.Section, rename.From), 0, 0, false);
-            }
+            texts.Add(text);
         }
         return texts;
     }
@@ -244,6 +245,9 @@ public static class UnitWordRenamer
         // The rename holds its course for every Undo of it while it runs (#949 E2, the mac's M2).
         string? workingFolder = HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath);
         using IDisposable? renaming = workingFolder is null ? null : CourseActivity.BeginUnitWordRename(workingFolder, course.Code);
+        // A change outside Undo of the course (#1070), asked with the rename's own hold up: before a page is read or a backup made.
+        if (workingFolder is not null && CourseActivity.CourseIsChangingOutsideUndo(workingFolder, course.Code))
+            throw new UnitWordRenameProblem(RefusedForAnotherChange.Said(RefusedForAnotherChange.UnitWord(course.Code, listIsBusy: false)), 0, 0, false);
         string pathsAreFrom = workingFolder ?? coursesDirectory;
         List<byte[]> read = ReadEveryPageAsBytes(plan, pathsAreFrom, programs);
         if (plan.Problems.Count > 0) throw new UnitWordRenameProblem(plan.Problems[0], 0, 0, false);
@@ -353,7 +357,8 @@ public static class UnitWordRenamer
         foreach (var rename in plan.Renames)
         {
             HeldFiles.FileBytes page = HeldFiles.ReadBytes(rename.FromPath);
-            if (page.Outcome == HeldFiles.ReadOutcome.Read)
+            // One that is not UTF-8 is one that cannot be read, as on the mac (#1187).
+            if (page.Outcome == HeldFiles.ReadOutcome.Read && PageToRewrite.TextOf(page.Data!) is not null)
             {
                 read.Add(page.Data!);
                 continue;
@@ -377,12 +382,19 @@ public static class UnitWordRenamer
     private static int PlanPages(UnitWordRenamePlan plan, IReadOnlyList<byte[]> read, UnitWordRenameCourseFacts facts, UndoActionStep step)
     {
         int links = 0;
+        var asTheyCame = new PagesAsTheyCameInAStep(facts.DirectoryPath);
+        void Write(string path, string updated, byte[] was)
+        {
+            byte[] bytes = SectionAdder.BytesOf(updated);
+            step.WriteBytes(path, bytes, plannedFrom: was);
+            asTheyCame.Changed(was, bytes);
+        }
         var moving = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int index = 0; index < plan.Renames.Count; index++)
         {
             var rename = plan.Renames[index];
             moving.Add(Path.GetFullPath(rename.FromPath));
-            string text = SectionAdder.TextOf(read[index]);
+            string text = PageToRewrite.TextOf(read[index])!; // ReadEveryPageAsBytes refused any other
             string updated = PageFrontmatter.SetTitle(text, rename.To);
             if (plan.LinkMap.Count > 0)
             {
@@ -392,7 +404,7 @@ public static class UnitWordRenamer
                 updated = relinked;
             }
             step.MoveAFile(rename.FromPath, rename.ToPath);
-            if (updated != text) step.WriteBytes(rename.ToPath, SectionAdder.BytesOf(updated), plannedFrom: read[index]);
+            if (updated != text) Write(rename.ToPath, updated, read[index]);
         }
         if (plan.LinkMap.Count == 0) return links;
         foreach (string pagePath in PagePaths.MarkdownPages(facts.DirectoryPath))
@@ -401,14 +413,15 @@ public static class UnitWordRenamer
             byte[] bytes;
             try { bytes = File.ReadAllBytes(pagePath); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
-            string text = SectionAdder.TextOf(bytes);
+            if (PageToRewrite.TextOf(bytes) is not { } text) continue;
             int here = WikiLinks.CountLinksTo(plan.LinkMap.Keys, text);
             if (here == 0) continue;
             string updated = WikiLinks.Rewriting(text, plan.LinkMap);
             if (updated == text) continue;
-            step.WriteBytes(pagePath, SectionAdder.BytesOf(updated), plannedFrom: bytes);
+            Write(pagePath, updated, bytes);
             links += here;
         }
+        asTheyCame.PlanInto(step);
         return links;
     }
 
@@ -545,7 +558,7 @@ public static class UnitWordRenamer
         int total = 0;
         foreach (string page in PagePaths.MarkdownPages(facts.DirectoryPath))
         {
-            try { total += WikiLinks.CountLinksTo(linkMap.Keys, File.ReadAllText(page)); }
+            try { if (PageToRewrite.TextAt(page) is { } text) total += WikiLinks.CountLinksTo(linkMap.Keys, text); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
         return total;

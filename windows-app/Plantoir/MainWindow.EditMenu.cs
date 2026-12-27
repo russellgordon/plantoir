@@ -116,8 +116,8 @@ public sealed partial class MainWindow
                 or nameof(WorkspaceViewModel.State)) JudgeTheEditMenuAgain();
         };
         // E3c: every focus move in this window, whatever route opens the
-        // menus (Tab to a title, or the pointer; Alt and F10 open nothing until
-        // the menus have access keys): the move carries the box it left.
+        // menus (Alt and a letter, Tab to a title, or the pointer): the move
+        // carries the box it left.
         FocusManager.GettingFocus += KeyboardMoving;
         Workspace.UndoResultShownHere += ShowTheUndoResultHere;
         Workspace.SettingsReadAgain += ShowTheSettingsReadAgainHere;
@@ -221,6 +221,8 @@ public sealed partial class MainWindow
     {
         if (IsClosed) return;
         if (!InThisWindow(args.NewFocusedElement) && !InThisWindow(args.OldFocusedElement)) return;
+        // #1088: into a dialog (its popup is open before it takes the keyboard), the menus' letters go.
+        if (DialogGate.IsOpen(Content?.XamlRoot)) TheLettersGiveWayToTheDialog();
         // To nothing (an item being chosen, the window losing the keyboard): where it was stands.
         if (args.NewFocusedElement is null) return;
         bool intoTheMenus = IsInTheMenus(args.NewFocusedElement);
@@ -349,6 +351,23 @@ public sealed partial class MainWindow
         try
         {
             choice = await _editUndo.Choose(backward, item, box);
+            // Nothing moved: said when that is because the folder is away (#1068, ruling
+            // 225.5). Asked after, since a step in Settings needs no folder.
+            while (!IsClosed && box is null && item.IsEnabled && !choice.MovedTheStep && !choice.ChoseCancel)
+            {
+                WhereTheFolderIs asked = await AskForTheFolderAsync();
+                if (asked == WhereTheFolderIs.Here) break;
+                if (asked == WhereTheFolderIs.Away)
+                {
+                    ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+                    return;
+                }
+                // Back again: judged again first, or the step still reads as one that cannot be moved.
+                await _editUndo.Refresh();
+                (EditMenuItemShown undoNow, EditMenuItemShown redoNow) = _editUndo.Shown(Workspace.WorkspacePath, SelectedCourseCode(), null);
+                item = backward ? undoNow : redoNow;
+                choice = await _editUndo.Choose(backward, item, null);
+            }
         }
         catch (Exception ex)
         {

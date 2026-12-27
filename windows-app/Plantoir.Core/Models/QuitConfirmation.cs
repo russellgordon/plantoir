@@ -88,11 +88,6 @@ public static class QuitConfirmation
     /// the name a teacher reads (#992, ruling 207). Two are equal when they
     /// name the same things in the same order.
     /// </summary>
-    /// <remarks>
-    /// Nothing here fills <see cref="SetUps"/> until Windows sets up an
-    /// assistant (#903): <c>NamedGapLedger.QuitKindsNotRecordedHere</c>. The
-    /// rule and its words are whole, and every contract case runs through them.
-    /// </remarks>
     public sealed record UnderWay
     {
         public IReadOnlyList<SectionAtWork> Deploys { get; init; } = Array.Empty<SectionAtWork>();

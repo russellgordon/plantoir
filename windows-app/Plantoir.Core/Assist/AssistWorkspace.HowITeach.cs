@@ -315,7 +315,10 @@ public sealed partial class AssistWorkspace
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 // All or none: the mac's nothing: "Nothing was saved", the
-                // How I Teach family's opening (review 1, LOW 1).
+                // How I Teach family's opening (review 1, LOW 1). A full disk,
+                // or the page and what to do (rulings 222.1 and 222.15).
+                if (SaveThatStopped.WhatToDoAndAskAgain(error, _folder) is { } whatToDo)
+                    throw new AssistRefusal($"{SaveThatStopped.NothingSaved} {whatToDo}");
                 throw new AssistRefusal(NothingWasSaved(error));
             }
             recording.Done();

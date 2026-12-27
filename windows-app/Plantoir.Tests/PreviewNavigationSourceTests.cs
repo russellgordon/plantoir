@@ -46,6 +46,27 @@ public class PreviewNavigationSourceTests
         Assert.DoesNotMatch(@"\.Reload\(", outside);
     }
 
+    /// <summary>#1206: a link the site follows raises no load, only a change of history, and that judges Back and Forward again.</summary>
+    [Fact]
+    public void AChangeOfHistoryJudgesBackAndForwardAgain()
+    {
+        string code = WithoutComments(Source);
+        Assert.Contains("core.HistoryChanged += OnPreviewHistoryChanged;", Body(code, "private void WatchTheTeachersNavigations("));
+        Assert.Single(Regex.Matches(code, @"HistoryChanged \+="));
+        Assert.Contains("RefreshChrome();", Body(code, "private void OnPreviewHistoryChanged("));
+        Assert.Contains("core.HistoryChanged -= OnPreviewHistoryChanged;", Body(code, "private void StopWatchingTheHistory("));
+        Assert.Contains("StopWatchingTheHistory();", Body(code, "private void OnUnloaded("));
+    }
+
+    /// <summary>#1206: a browser made after the first died is watched too, and the one before it let go.</summary>
+    [Fact]
+    public void EachBrowserThePaneMakesIsWatched()
+    {
+        string watch = Body(WithoutComments(Source), "private void WatchTheTeachersNavigations(");
+        Assert.Contains("core == _watchedBrowser) return;", watch);
+        Assert.Matches(@"StopWatchingTheHistory\(\);\s*_watchedBrowser = core;", watch);
+    }
+
     [Fact]
     public void ThePreviewUrlHoldsTheRootOrNothing()
     {
@@ -65,7 +86,7 @@ public class PreviewNavigationSourceTests
         // The automated starts and the smoke hook: the front page. Make the
         // Map (Again) stopped the preview itself and hands in its own (#811).
         Assert.Contains("await WaitForPreviewServer(forTheMap?.OpensAt);", Body(code, "private async void RunTheAutomatedStart("));
-        Assert.Contains("RunTheAutomatedStart(decided, forTheMap: null);", Body(code, "private Task<string?> StartAutomatedPreview("));
+        Assert.Contains("RunTheAutomatedStart(decided, forTheMap: null, isAskedFor);", Body(code, "private Task<string?> StartAutomatedPreview("));
         Assert.Contains("PressPreviewAsync(atLastViewed: false)", code);
     }
 

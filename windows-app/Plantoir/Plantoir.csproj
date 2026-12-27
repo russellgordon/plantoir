@@ -204,7 +204,8 @@
        machine. So a runtime whose
        manifest lacks any of the vendor keys stops the build and says what to
        run (the batch 5 plan review's M5). GeoGebra (#687) joined the keys in
-       v1.9.0, and Mermaid (#566) in v2.0.0. And since #675 a runtime on any Node but the pin's stops it
+       v1.9.0, and Mermaid (#566) and
+       Vega with Vega-Lite (#1093) in v2.0.0. And since #675 a runtime on any Node but the pin's stops it
        too: the fetch script refuses to replace Node in place, so a build PC
        that never re-fetched would otherwise ship Node 20 under a release
        that says 22. A regex, not Contains: Windows PowerShell 5.1's
@@ -261,8 +262,8 @@
            Text="windows-app\Vendor\runtime does not carry wrangler $(_PlantoirRuntimeWrangler) (its manifest.json names another). Delete windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a full fetch, about 600 MB) and build again." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimeQuartzPackagesPattern)))"
            Text="windows-app\Vendor\runtime does not carry Quartz's packages as pinned, $(_PlantoirRuntimeQuartzPackages) (#1119; its manifest.json records others, or none). Delete windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a full fetch, about 600 MB) and build again." />
-    <Error Condition="!$(_PlantoirRuntimeManifest.Contains('&quot;pagedjs&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;latinModern&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;functionPlot&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;mermaid&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;nodeTikzjax&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;pyodide&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;geogebra&quot;'))"
-           Text="windows-app\Vendor\runtime predates the page features (Paged.js, Latin Modern, function-plot, Mermaid, the TikZ engine, Pyodide, GeoGebra): its manifest.json lacks their keys. Re-run windows-app\Vendor\fetch-runtime.ps1 and build again: it fetches only runtime\vendor, unless it says the runtime's Node (or another base part) differs from the pin, and then delete windows-app\Vendor\runtime first." />
+    <Error Condition="!$(_PlantoirRuntimeManifest.Contains('&quot;pagedjs&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;latinModern&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;functionPlot&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;mermaid&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;vega&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;vegaLite&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;nodeTikzjax&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;pyodide&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;geogebra&quot;'))"
+           Text="windows-app\Vendor\runtime predates the page features (Paged.js, Latin Modern, function-plot, Mermaid, Vega and Vega-Lite, the TikZ engine, Pyodide, GeoGebra): its manifest.json lacks their keys. Re-run windows-app\Vendor\fetch-runtime.ps1 and build again: it fetches only runtime\vendor, unless it says the runtime's Node (or another base part) differs from the pin, and then delete windows-app\Vendor\runtime first." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimeTikzLockfilePattern)))"
            Text="windows-app\Vendor\runtime carries a TikZ engine installed from another support\figures\package-lock.json (#1119; its manifest.json has no such tikzLockfile). Re-run windows-app\Vendor\fetch-runtime.ps1 (it fetches only runtime\vendor) and build again." />
   </Target>

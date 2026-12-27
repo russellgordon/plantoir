@@ -28,9 +28,10 @@ public static class CourseSettingsWording
     // ScheduledDeployLatenessSettingTests.
 
     public const string MayRunLateTitle = "How late a scheduled deploy may still run";
+    /// <summary><c>settingCaptionOnWindows</c> (ruling 223.16): the Mac's caption is its own, because a Mac runs a missed deploy when it wakes.</summary>
     public const string MayRunLateCaption =
         "A scheduled deploy runs at the time you chose. If this " + MachineWord.Name + " was off or asleep then, " +
-        "the deploy runs when it next wakes, unless more time than this has passed. " +
+        "the deploy runs the next time the " + MachineWord.Name + " is on and you are signed in, unless more time than this has passed. " +
         "After that, Plantoir cancels the scheduled deploy.";
 
     /// <summary>What one of <see cref="CourseConfiguration.OfferedMayRunLateDays"/> is called: "1 week" for 7.</summary>
@@ -56,6 +57,18 @@ public static class CourseSettingsWording
 
     /// <summary>The name of one section, in "Settings for" and under its preview.</summary>
     public static string SectionName(int section) => $"Section {section}";
+
+    // ---- Curriculum connections (#1070) ----
+
+    /// <summary>A course's two forms of a Curriculum connection (#1070; <c>curriculumRules.connectionForms.courseSettings</c>).</summary>
+    public const string ConnectionsLabel = "Curriculum connections";
+    public const string ConnectionsListed = "Listed in full";
+    public const string ConnectionsFolded = "Folded into a box";
+    public const string ConnectionsInformation = "Each page's curriculum connection lists the expectations it addresses. Plantoir builds the course's curriculum map from these, so the section stays on every page. This setting changes only how it looks.";
+
+    /// <summary>The button that gives a course this form.</summary>
+    public static string ConnectionsButton(CurriculumConnectionForm form) =>
+        form == CurriculumConnectionForm.Folded ? ConnectionsFolded : ConnectionsListed;
 
     // ---- My progress (#595), and a custom domain that cannot be one (#1154) ----
 

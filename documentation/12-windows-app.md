@@ -1666,7 +1666,8 @@ The task is registered from XML (`TaskScheduling.TaskXml`) so that it carries
 four settings the command-line switches cannot set: it may start on battery
 (`DisallowStartIfOnBatteries` false), is not stopped by going onto battery
 (`StopIfGoingOnBatteries` false), starts as soon as possible after a missed
-start (`StartWhenAvailable` true), and — since #470 — QUEUES a start that
+start (`StartWhenAvailable` true, which holds after a switched-off PC only
+because the trigger has an `EndBoundary`, a year on: #1179), and — since #470 — QUEUES a start that
 comes while the earlier run still works (`MultipleInstancesPolicy` `Queue`;
 it was `IgnoreNew`, which refused that start and lost the deploy). The
 measurements and what was rejected are in 07 → "Set again while the run
@@ -1871,7 +1872,12 @@ destination (#668)", and the rules are `contracts/app-rules.json` →
 - **Schedule a deploy** (`SidebarPane.AskWhenToDeploy`) adds
   `netlifyScheduleNote` (`netlifyScheduleNote`) when the SAVED settings deploy
   to Netlify, primary or additional, absent key included
-  (`PublishingDestinations.ScheduleNote`).
+  (`PublishingDestinations.ScheduleNote`). What it says of the deploy is six
+  rows (`ScheduledDeploy.DialogRows`, ruling 222.11), in the one part that
+  scrolls (`scheduleDeployFacts`), under the day, the time, the reason and
+  this note. Its title names the section (`ScheduledDeploy.DialogTitle`, ruling
+  223.15), which no row does. Should the facts have given all they can, as with
+  Windows' largest text in the smallest window, the whole of it scrolls.
 - **The Deploy button's refusal** (`SectionDetailView.DeployAsync`, the one
   path the button and the in-app assistant share) keeps its title, "This
   section can't be deployed yet" (the mac's alert is "Cannot Deploy Yet"),
@@ -6732,13 +6738,24 @@ another plan when the section has changed. Which sentence Get Ready says goes by
 who asked: an assistant keeps `startOfYearNeedsABackup`. Roll Over's own sheet for
 a held record or class page still comes first (`RollOverStoppedAt`).
 
+A change refused because another change is still being made (rulings 220.2 and
+223.10) offers Try Again, which saves a new backup in place of the one the refused
+attempt saved: that one does not hold the other change
+(`undo.savesOfSeveralPages.theCopyOfTheCourse`). One backup belongs to the change
+however often it is refused. `CourseArchiver.BackUpCourse` deletes the old one
+(`replacing`) once the new one is saved, before the five newest are counted, and
+unless something still needs it (`RemoveTheReplaced`). The links checklist and Get
+Ready save theirs in the app. The menus' are saved by their server, which deletes
+no backup: its answer names the old one (`AssistToolAnswer.ReplacedCopyKey`) and
+the app deletes it as the call ends (`CopiesSavedByAServer.StartTheirPasses`). The
+dialog tells the server which kind of Try Again it is (`TryingAgainMetaKey`).
+
 Every other change in the contract's `places` stops the same way before anything is written (rulings 223.2,
 224.G4 and 224.2: an assistant's How I Teach page is no longer saved without
 its backup), and an assistant's Roll Over says "nothing was changed" as the
 menu's does. `BackupStoppedTests.EachPlaceSaysTheRuledMessage` replays the
-contract's `places`, leaving out only the two rows whose `appliesOn` is the
-Mac: an assistant's Duplicate, and its class dates, before which Windows makes
-no backup.
+contract's `places`, leaving out only the row whose `appliesOn` is the
+Mac: an assistant's class dates, before which Windows makes no backup.
 
 Get Ready has no undo of its own (#949 E10b, Round 33 number 3): Edit ▸ Undo
 takes it back through the one step Go writes, and after that the backup
@@ -7364,6 +7381,15 @@ from one course into another", and its "On Windows" subsection has the numbers.
   close (`args.Cancel = true` at once, holding no deferral: #1064, below) so one
   dialog walks the three stages; the picker is an `AutoSuggestBox` fed only on
   `AutoSuggestionBoxTextChangeReason.UserInput`, so nothing opens on focus.
+- **A full disk leaves the dialog where Copy was pressed (#1068, ruling
+  222.1).** `CoursePageCopy` gives each page it stopped the reason
+  `thePageCouldNotBeWrittenTheDiskIsFull`, told by the system's error; the
+  dialog then puts back the very panel that was on it (a checklist made again
+  would lose its ticks) with `CopyPageStoppedPanel` as its last child: four
+  rows and then scrolling, and the red sentence under them. The checklist gives
+  up height for it through `DialogScroller`, from 380 to 200 at most. Copy tries
+  again with no second backup. **Pinned** by `CopyAPageFullDiskTests` and, on a
+  disk really filled, `CopyAPageFullDiskUiTests`.
 
 ## Clubs, Course Settings and today's class on Windows (parity bundle 7: #274, #390, #387, #269, #406)
 
@@ -7499,6 +7525,51 @@ question has gone. Findings and the links checklist wait while it is up.
 ten characters of `created` as written; `cannotTell` visibility is not offered;
 a front page that is a reparse point or read-only, or a course kept for
 reference, is not asked about.
+
+### A front page a change could not write is put right later (#1175, the mac's)
+
+The rule is `class-planning.json` → `sectionIndexPointer.whenItCannotFollow.afterDone`
+(rulings 227.5, 230.1 and 230.2); the mac's half is in
+[09](09-mac-app.md), "A front page a change could not write is put right later".
+A front page left refused is changed at the section's next preview or deploy,
+with nothing said, so that a teacher who cleared Read-only after pressing Done
+does not have to ask for the change again.
+
+- **The record.** `FrontPageLeftBehind` keeps the class the front page still
+  showed in `.publish_state/section<N>.front-page-left-behind.json`. It is
+  written by the sheets at Done, Escape or the window closing
+  (`SectionVerbDialog.LeaveTheFrontPage`, `StartOfYearDialog`), and by an
+  assistant's refusal as it is said (`AssistWorkspace.Remember`), because an
+  assistant has no Done. It never makes a course folder that has gone.
+- **The change.** `AssistWorkspace.ChangeTheFrontPageLeftBehind` writes only
+  while the front page still shows the class it was refused with; another class
+  there is the teacher's own choice, and the record goes. The class to show is
+  decided again by the rule. Refused again, it is tried the time after. Every
+  error is caught: nothing here may stop the preview or deploy that follows.
+- **Who calls it, before anything is built.** The section's page
+  (`AFrontPageLeftBehindIsChangedAsync`): at Preview, before the question about
+  today's class; at Deploy, after the question about later classes and any hide,
+  and before `BuildFreshness.WhyRebuild`; and at a preview somebody asked for by
+  another way (Rebuild Preview, Preview Again, an assistant inside Plantoir). An
+  outside assistant's `Deploy` and `RebuildPreview`, once they hold the section.
+  `ScheduledRun`, once it is sure to deploy. A preview Plantoir starts by itself
+  after a change does not look, nor does Make the Map.
+- **Undo.** It makes no step on the Edit menu's list. Undo of the change it was
+  refused after forgets the record
+  (`UndoSectionFrontPage.ForgetWhatWasLeftBehind`), and once the front page has
+  been put right, that Undo takes it back by the rule. Cancel at Deploy forgets
+  nothing, since nothing was remembered of that hide. An outside assistant's own
+  "undo that" keeps a separate list (`UndoHistory`): there the change joins the
+  newest entry, and only when that entry is about the same section.
+- **The trail** has "changed a front page left behind", with the two classes.
+
+Rejected: keeping it in the app's preferences, since an outside assistant is
+another process and a scheduled deploy has no window, and both must read it; and
+writing over whatever class is there, which would undo the teacher's own choice.
+
+Tests: `FrontPageLeftBehindTests` (the nine cases in
+`EveryCaseEndsAsTheContractSays`; the order in the windows, read from source, in
+`TheWindowsDoItInThisOrder`; `OnlyAPreviewSomebodyAskedForLooks`).
 
 ## Bundle 8: test hygiene, backups, the toast, accelerators, updates (2026-10-01)
 
@@ -9145,9 +9216,8 @@ Stop Showing Deployed Folder, a group of their own in the section row's menu).
   menus kept theirs until #1014, which took them out. Windows never drew the
   mac's other grey rows (Open in Browser's reason,
   "Available once deploy completed", the Revise notes in the menu bar).
-- **Set Up an Assistant… only under Revise With ▸** (Q10): Windows has neither
-  item (the set-up is #903), so there was no Help-menu item to take out and
-  nothing is drawn under Revise With; #903 adds it there and only there.
+- **Set Up an Assistant… only under Revise With ▸** (Q10): Windows
+  never had the Help-menu item; #903 added it under Revise With, there and only there.
 
 **Shortcuts: none changed on Windows tonight.** The mac moved Preview / Stop
 Preview from ⇧⌘P to ⌘Y (the HIG keeps ⇧⌘P for Page Setup), its Option
@@ -10098,7 +10168,7 @@ ticked to go out, it only repeated Return. The split is
 `ClassesDatedLater.AnswerAtDeploy` (ticked → kept at its date, unticked →
 hidden), so the direction is unit-tested rather than read off the view
 (`ClassesDatedLaterAtDeployTests.TickedIsKept_UntickedIsHidden`). Deploy
-Ticked records the ticked as kept, then hides the unticked with Hide Pages…'s
+Ticked hides the unticked with Hide Pages…'s
 OWN call through this window's `plantoir-mcp`
 (`MainWindow.HideClassesForTheDeploy` → `SectionVerbs.Perform`) — so it is
 backed up as `_menu-section<N>`, Section ▸ Undo Last Change takes it back, and
@@ -10108,11 +10178,53 @@ restart (the plan review's M1; a hide that failed would otherwise leave the
 teacher with no preview for a deploy that never happened). Its "ran from a
 menu" line names Hide Pages…, whose call it is, with "N classes dated later,
 unticked at Deploy" as its counts (`ClassesDatedLater.UntickedAtDeployCounts`)
-— the mac's own words since #694. An unticked class still visible
-afterwards stops the deploy, and the teacher is shown what the hide said. The
-"asked about…" line is written AFTER the hide, so a hide that left a class
-visible is recorded as cancelled rather than as hidden (the mac writes it
-before the hide, so its line can count a class as hidden that is not).
+— the mac's own words since #694. The ticked are recorded as kept only once the
+hide has worked.
+
+**A hide stopped with nothing changed keeps the deploy waiting** (#1068, ruling
+225.10): the backup, a page in use, or another change still being made is said
+as Hide Pages says it, with Try Again (the default) and Cancel
+(`HideStoppedAtDeployDialog`, through `DialogGate.ShowInTurnAsync`). Try Again
+hides the same classes and the deploy goes on
+(`ClassesDatedLater.HideUntilAnswered`); Cancel ends both, with nothing hidden,
+kept or deployed. They are called the classes unticked, or the meetings (ruling
+226.1), never the pages ticked: the window tells its server so in the call's
+`_meta` (`AssistWorkspace.UntickedAtDeployMetaKey`), as it tells it Try Again.
+Any other unticked class that the hide left visible stops the deploy, and the
+teacher is shown what the hide said. One seen again later (after a Finish,
+another program's message or the front page's Try Again) is asked about by its
+title alone, with Try Again and Cancel (`classesDatedLater.seenAgain`). The
+order of the messages is `ClassesDatedLater.WhatComesAfterTheHide`'s. The "asked about…" line is written once,
+at the end, not at each try, so a hide that left a class visible is recorded as
+cancelled.
+
+**The deploy waits until every unticked class is hidden and the front page has
+followed** (#1068, rulings 227.2 and 228.2). A hide left part way is the table
+with Finish, Put Everything Back and Not Now
+(`SectionVerbDialog.ShowTheHideLeftPartWay`, which answers `TheRestAtDeploy`):
+only a Finish that worked goes on. A front page that could not follow, after
+the hide or after Finish (`SectionVerbs.TheFrontPageAfterTheHide`), is said
+BEFORE anything is deployed (`FrontPageStillShowsDialog`): Try Again changes the
+front page alone and goes on, and Cancel takes back the hide
+(`UndoTakenBack`: the step the hide made, named in the answer's `_meta`
+(`AssistToolAnswer.StepMadeKey`), is undone and dropped from the list, so
+neither Undo nor Redo offers it; later steps, such as another section's deploy
+that ended meanwhile, stay as they are, and only one that wrote a file of the
+hide's stops it, `UndoTakenBack.Answer`; a refusal never clears the list).
+The trail then says how many were published again, or how many are still hidden
+and which (`ClassesDatedLater.NoteAfterCancel`, ruling 240.3). A
+front page that cannot be READ has not followed: its message names the class it
+showed before the hide, and where that is not known either the deploy is
+cancelled with nothing said, unless the working folder is away, which is said
+(`ClassesDatedLater.TheFrontPageAfterTheHide`). A hide that moved no page leaves
+the front page alone. Each message comes up over its own section
+(`MainWindow.ShowTheSection`, at its turn). `DeployThatWaits` is the one answer: the
+question's `finally` cancels whatever has not gone on, and so does the window
+closing (`DeploysThatWait`, one list a window, since two sections can wait at
+once), on its own thread and before `App.QuitTime`. A dialog's `ShowAsync` is
+never waited on alone (`MainWindow.UnlessItCloses`), since nothing promises
+that it ends with its window. No preview is built beside the deploy, by Finish
+or by Try Again.
 
 **The in-app assistant always gets a window here.** `AssistWindow.MainWindowForBuilds`
 opens a main window on the section's folder when none shows it, so
@@ -10465,7 +10577,35 @@ reason, as Ctrl+Alt was for #488's keys.
 
 ### Alt
 
-MEASURED (same probe): Alt alone, with no `AccessKey` anywhere in the app,
+**Since #1088 the menu bar has access keys, so what follows was measured
+before them and is OWED again** (`PreviewStartPageUiTests`,
+`MenuAccessKeyUiTests`). Read in WinUI's source on 2026-12-24
+(`KeyboardInputProcessor.cpp`, `InputInterceptor.h`, `ModeContainer.cpp`,
+`ScopeTree.h`), not measured:
+
+- Alt going DOWN still arrives as a `KeyDown`. The letters show when Alt is
+  let go with no other key pressed since, not while it is held, and that release is taken
+  before any `KeyUp` is raised. So the window also re-reads the keyboard on
+  `AccessKeyManager.IsDisplayModeEnabledChanged`, raised by that same release.
+- A pointer press does not count as another key, so WinUI would also show the
+  letters after an Alt+click on Preview. The window remembers a click made with
+  Alt held and ends the mode when the letters come on from it.
+- Letters are looked for in the page behind an open dialog too, and a title
+  that has one opens its menu whatever a handler says. So the seven titles have
+  no letter while a dialog is open (`TheLettersGiveWayToTheDialog`): taken as
+  the keyboard goes into it, given back when its popup closes.
+- Alt+C pressed together runs the title and leaves no letters live, unless the
+  title is an access key SCOPE; so each title is one, and each submenu, whose
+  items would otherwise be counted among those of the menu it is in.
+- A greyed or hidden item's letter is not pressed, and letters appear or go as
+  an item is greyed or freed while its menu is open.
+- Ctrl+Alt (AltGr) and Alt with an arrow key are left to the app.
+
+The letters are `MenuAccessKeys` (Core), worked out from the words: no letter
+is typed at an item, and one that an item could not keep while its words change
+is not used. A new item needs a line there; without it, the window cannot be built.
+
+MEASURED (same probe), before #1088: Alt alone, with no `AccessKey` anywhere in the app,
 arrives as `VirtualKey.Menu` KeyDown/KeyUp (unhandled), never raises
 `AccessKeyManager.IsDisplayModeEnabledChanged` (no KeyTips), sends no
 `WM_SYSCOMMAND`/`SC_KEYMENU` to any of the window's HWNDs, and swallows
@@ -10508,6 +10648,17 @@ MEASURED event orders (WebView2 runtime 155.0.4283.45, SDK 1.0.3179.45):
 | pushState link, fragment click, Back after a fragment | ONLY SourceChanged (IsNewDocument false) + HistoryChanged — and each silently CONSUMES a NavigationId |
 | A 404 | IsSuccess false, status 404; ContentLoading IsErrorPage false |
 | A dead port | ContentLoading IsErrorPage true, status 0; Source names the dead address |
+
+So a followed link raises no `NavigationCompleted`: Back and Forward are judged
+again on `HistoryChanged` (#1206; `OnPreviewHistoryChanged`), as the mac does by
+observing `canGoBack` and `canGoForward`.
+Before that, Back was lit only by luck. The preview's server prints a line for
+each page it sends and every line draws the toolbar again, so Back lit when that
+line came after the move and stayed grey when it came before. A link to a heading
+of the same page asks the server for nothing, and never lit it: that link is what
+`BackIsLitByALinkThatAsksTheServerForNothing` clicks. The pane makes a new browser
+after its browser process has died, so each browser is watched as it comes
+(`_watchedBrowser`), not only the first.
 
 So an app load ends at the `ContentLoading` of the NavigationId CAPTURED from
 the first `NavigationStarting` after the request — never "the next id", which
@@ -10815,6 +10966,10 @@ and Remember These Dates is greyed (`NothingWouldChange`). From
 follows the source box as it is typed in. The words are the mac's:
 `schedule-rules.json`, `rowsBeforeRemembering`.
 
+**Nothing explains the dialog** (ruling 225.4). Its form begins with the route
+picker, or with the line that says which command asked for the dates
+(`sectionScheduleReason`).
+
 ### Escape is never trapped (item 1)
 
 **Measured: an AutoSuggestBox in a ContentDialog TRAPS Escape.** With its list
@@ -10841,19 +10996,27 @@ window has it — the flake `SpecialFoldersHelpUiTests` records.
 ### One dialog title shape (item 3)
 
 Every title was already a plain string in WinUI's own title style; what
-differed was the explanation under it in the five dialogs that carry one — 12
+differed was the explanation under it in the five dialogs that carried one — 12
 at 70%, 13 at 80%, the default at 70%, and Keep a Copy's at the BOTTOM.
 `FormBuilders.DialogExplanation(text)` (14, `TextFillColorSecondaryBrush`,
 wrapped at 460, 12 below) is now FIRST in the content of Add Section, Keep a
 Copy for Reference (what the copy IS moved to the top; what it leaves behind
-and why it never deploys stay below the form), Class Dates, Special Folders
+and why it never deploys stay below the form), Special Folders
 and every credential request (`CredentialRequestPanel`, so the Deploying
-pane's inline instructions use it too). Titles stay in sentence case — and
+pane's inline instructions use it too). Class Dates was the fifth until ruling
+225.4 took its explanation out. Titles stay in sentence case — and
 stay as they were: "Add a Section to ICS3U" is the mac's title too.
 `DialogTitleScanTests` holds a per-file census of every ContentDialog made (64
 on 2026-10-15) the way the mac's `SheetTitleScanTests` censuses sheets, so a
 new dialog arrives having been looked at; it also refuses a `TitleTemplate` or
-an element as a title, and checks the five call the helper.
+an element as a title, and checks the four call the helper.
+
+WinUI's dialog draws at most two lines of its title and cuts the rest off with
+no sign of it (`MaxLines="2"` on the presenter in its own template). A question
+with facts lifts that once it is laid out (`FactsQuestionDialog.ShowTheWholeTitle`),
+since the one about a reference course's name that is taken needs three or more
+(#826). The name a test reads is whole either way: only where the words are
+drawn shows a cut (`ReferenceNameTakenUiTests`).
 
 ### Open in Obsidian locks a reference course again first (item 4)
 
@@ -10903,7 +11066,9 @@ on what the teacher sees highlighted. Measured too: Delete reaches
 bar's enablement — every trigger `ApplyMenuEnablement` hears — and not greyed
 for a dialog, whose overlay covers it anyway): greyed on a backup, an archive
 and a section of a course kept for reference. A group the teacher made is
-removed too (ruling 213.9).
+removed too (ruling 213.9). When it greys with the keyboard in it, the list
+gets the keyboard first: WinUI would give it to the Filter box, whose own
+empty undo then stood in Edit ▸ Undo in place of the removal's (#827).
 
 **Both act only on a row that is in the list** (ruling 213.10, #1164): one the
 Filter box shows, under headings that are all open (`RowInTheList`, over
@@ -11070,8 +11235,7 @@ Whole Course and Cancel (Primary, Secondary, Close); Remove a downloaded
 assistant; and the quit question when two or more kinds of work are under way
 (#992, ruling 207), a row for each kind. Restore was the default in both restore questions until then, and is
 no longer: Enter is Cancel. Stop Sharing (#824) and removing an assistant
-Plantoir set up (#903) join when Windows has those screens; their rows are held
-in `NamedGapLedger.cs`. The helper keeps the first
+Plantoir set up (#903) are asked the same way. The helper keeps the first
 focus from both go-ahead buttons ("The go-ahead never holds the first focus",
 below), or an Enter already queued would have restored the whole course.
 
@@ -11213,6 +11377,7 @@ phase that mirrors the Dockerfile's `/opt/vendor` into `runtime\vendor`:
 | `pagedjs\fonts\` | Latin Modern's six OTFs + `LICENSE-Latin-Modern.txt` (#499) | the `.deb`'s SHA-256, then each font against `latinModern.files` |
 | `function-plot\` | function-plot 1.25.4's `function-plot.js` + `LICENSE` | the tarball's SHA-256, then the file's and its 202,953 bytes |
 | `mermaid\` | Mermaid 11.4.0's `mermaid.min.js` + `LICENSE` (#566, 2026-12-25; a runtime without it stops the app's build until `fetch-runtime.ps1` is run again) | the tarball's SHA-256, then the file's and its 2,571,838 bytes |
+| `vega\` | Vega 6.4.4's `vega.min.js`, Vega-Lite 6.5.0's `vega-lite.min.js`, `LICENSE-vega`, `LICENSE-vega-lite` and `NOTICES-vega.txt` (#1093, 2026-12-25; run at build time only, never in a site; a runtime without them stops the app's build until `fetch-runtime.ps1` is run again) | each tarball's SHA-256, then each file's and its bytes (528,249 and 257,954), then one small plot drawn with the runtime's own node |
 | `pyodide\` | Pyodide 314.0.7's five runtime files + `README.txt` naming MPL-2.0 (#455, #568) | the tarball's SHA-256 and its 6,757,104 bytes, then each file against `pyodide.files` — "Runnable code (#455)" below |
 | `tikz-engine\` | node-tikzjax 1.0.5 from `support\figures\package-lock.json` (`npm ci --omit=dev`) | `npm ls node-tikzjax@1.0.5`, then the three `tex\*.gz` against `nodeTikzjax.files` |
 
@@ -13191,6 +13356,36 @@ was all that kept a box apart from the words beside it. Tests:
 `CurriculumConnectionFormTests` (`mapCases`, `turnCases`, `installCases`, the
 setting, and both kinds of folder through the real write) and
 `FolderScaffoldContractTests.EveryFolderAddedLaterInAFoldedCourseCase`.
+
+**What the assistant adds (#1070).** `CurriculumConnectionForms.WithExpectations`
+puts each expectation at the end of the connection the page has, in that
+connection's own form, and above an end mark; a page with none gets one in the
+course's form, between markers. What counts as a connection, and where it ends,
+is `PageLines`, the Course Settings rewrite's own test. On a class page
+`AssistWorkspace.PlanCurriculumMentions` refuses in ruling 145's words, before
+any copy or step; both tools plan first, so both answer it. Tests:
+`CurriculumMentionsTests` (`assistant.cases`, each with Undo and Redo to the
+byte, and `classPageCases` through both tools).
+
+**The two choices on screen (#1070).** Course Settings' "Curriculum
+connections" is the last row of Content Structure.
+`CurriculumConnectionsSettingsView` draws it: WinUI's own `RadioButtons` in two
+columns, each button as wide as the picture under it, the line that says why
+they are greyed right under them, and two pictures only to look at (no press,
+nothing for Narrator). The page owns the `CurriculumConnectionsChoice`
+(`CourseSettingsView.Connections.cs`), so drawing the form again loses nothing.
+- *What greys them* is `MayChoose`, *the line* is `WhyGreyed`
+  (`CourseActivity.WhyAWholeCourseChangeWaits`). Not `BusyReason`: that knows
+  nothing of a copy being saved, and names an assistant's open session, which
+  greys nothing here.
+- *The pictures* are `CurriculumConnectionExample`: the course's first three
+  expectations in the coverage map's order, read off the window's thread, again
+  when the form is drawn and when the window comes to the front.
+- *A stop* is shown over the window in its turn (`DialogGate.ShowInTurnAsync`),
+  never over the form, which is away while Planning shows. A change left part
+  way says nothing yet: its title is owed (`connectionForms.owed`).
+Tests: `CurriculumConnectionChangeTests`, `CurriculumConnectionExampleTests`,
+and, in the window, `CurriculumConnectionsSettingsUiTests`.
 
 **Testing.** `FolderScaffoldContractTests` (all 7 `foldersAddedLater.cases`
 as bytes, the 15 `titleQuoting.cases`, the 6 `frontPages` cases twice each
@@ -15835,7 +16030,10 @@ two-folder UI test, red: "taken down when destination 1 finished").
 `Render` drew leg 1's ending ("Done", or "Something went wrong" since no leg
 had yet been marked finished) beside a Cancel that still stopped the
 deploy; it now draws the working state by
-`MultiDestinationDeployRunner.ShownTaskShowsAsWorking`. *A throw in the
+`MultiDestinationDeployRunner.ShownTaskShowsAsWorking`. The same rule holds
+the ending back, for one destination too, until the run has ended: its Undo
+step reads every file it wrote (about 70 seconds for 1,200 pages in a VM),
+Deploy is greyed until then, and "Done" says it can be pressed (#1148). *A throw in the
 ending.* `RunAsync`'s `finally` stamped, cleared the marks and set
 `IsRunning` false in sequence, so a throw from the stamp or from a listener
 skipped the rest and left the run going for good; each step now runs in a
@@ -16830,6 +17028,27 @@ what was read and what is still to be measured on a Windows machine.
 - **The greeting:** `SidebarPane.UnitPlansToMention` hands the plans, read at
   the click, to both Revise doors.
 
+### The bar over a plan is greyed while the folder's drive is away (#1068)
+
+While the working folder's drive is not connected, every command that needs the
+folder is greyed (ruling 225.5; `shared-rules.json` →
+`subjectMenus.whileTheFolderIsAway`), as `WorkingFolderDrive` last found it. The
+five controls over a plan are one group in that rule (`planningBar`, ruling
+228.1): the list of units, Back, Forward, Reload and Open in Browser go grey
+together and come back together, because a plan is read from that drive. All five
+are set in one place, `PlanningTabView.ShowWhatTheButtonsCanDo`. Back and Forward
+come back only where there is a page to go to.
+
+The plan being read stays, and the list goes on naming its unit. `LookAgain` reads
+nothing meanwhile: a folder that is not there would say that the course has no
+plans. A unit pressed in a list still open as the drive went changes nothing
+(`Choose`). A preview's Back, Forward, Reload and Open in Browser stay live, since
+a preview is not read from that drive. Rejected: greying Reload and Open in
+Browser alone, as first built, which left three controls that led to a page that
+could not be read.
+
+Tests: `WorkingFolderDriveTests.TheWholeBarOverAPlanFollowsTheDrive`.
+
 ## Sharing unit plans (#709): what Windows owes
 
 **Written since (#824, 2026-12-24):** all of it but the plans leg of
@@ -17002,7 +17221,8 @@ would stop every Windows build).
 
 Course Settings, at the end of Deploying, has the mac's
 `ScheduledDeployLatenessPicker`: a combo box of `theSetting.offered` in
-`wording.settingChoices`' words, its caption under it. It sets
+`wording.settingChoices`' words, its caption under it. The caption is Windows'
+own (`settingCaptionOnWindows`, ruling 223.16). It sets
 `CourseConfiguration.ScheduledDeployMayRunLateDays`, written at once by the
 page's autosave, so it is one Save Course Settings step for Edit > Undo.
 Nothing greys it, as on the mac. The New Course window does not have it: a
@@ -19107,7 +19327,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 - A refused swap leaves no empty folder it made.
 - Re-date Classes and Roll Over are each one step on Windows: one Undo puts back the pages and the timetable they were re-dated onto.
 
-**A new page's bytes are the Mac's (#1039, #1040).** A page Windows writes from a C# raw string literal (the class page skeleton) is made LF by `AssistWorkspace.PageTextFromLiteral` before it is saved, because a raw literal takes its line ends from the checkout that compiled it: built from a `core.autocrlf true` checkout, the skeleton was CRLF on every line but the unit tag's two. A new curriculum block opens with `## Curriculum connection`, the Mac's heading (the Mac's output is the `addCurriculumMentions` step in `contracts/undo-action-steps.json`, which `CurriculumMentionsTests` reads). Until #1039 Windows opened it with "Today's work points here:"; pages that carry that line keep it, since a block is found by its `%%curriculum-start%%` and `%%curriculum-end%%` markers, never by its first line. The only other raw literal in `Plantoir.Core` that reaches a file, `TaskScheduling.TaskXml`, is Task Scheduler's own XML, not a teacher's page.
+**A new page's bytes are the Mac's (#1039, #1040).** A page Windows writes from a C# raw string literal (the class page skeleton) is made LF by `AssistWorkspace.PageTextFromLiteral` before it is saved, because a raw literal takes its line ends from the checkout that compiled it: built from a `core.autocrlf true` checkout, the skeleton was CRLF on every line but the unit tag's two. A new curriculum block opens with `## Curriculum connection`, the Mac's heading (the Mac's output is the `addCurriculumMentions` step in `contracts/undo-action-steps.json`, which `CurriculumMentionsTests` reads). Until #1039 Windows opened it with "Today's work points here:"; pages that carry that line keep it. Since #1070 a connection is found by the words of its heading or its box, not by its markers, so such a block is no connection and is left as it is. The only other raw literal in `Plantoir.Core` that reaches a file, `TaskScheduling.TaskXml`, is Task Scheduler's own XML, not a teacher's page.
 
 ### What Windows has built: W7b2-4, the How I Teach page (#899, #949)
 
@@ -19168,12 +19388,12 @@ The links checklist's Publish wrote the kept record plainly (`LaterClassesKept.K
 
 ### What Windows has built: W7b2-8, the links checklist's Publish as one step (#899, #949)
 
-**W7b2-8: the links checklist's press.** `LinksChecklistDialog.OfferAsync` → `AssistWorkspace.PublishAndRemember(sheet)`: refuses while a deploy holds the course, saves the Section menu's copy of the course (`MenuBackup`, a fresh one each press, as the mac's pm-8; the assistant's copy until #1079, with a small named wheel beside Publish and Publish and Not Now greyed meanwhile), opens today's-undo recording, makes ONE step `NewUndoStep("answerTheLinksChecklist", …, madeBy: "sheet")`, and `PlanThePress` plans into it: the class plan's pages (`SetDraft`), the pages a ticked class brings dated by it (`SetCreated`, read through the step so a page planned twice is read as planned), the going page rows with the offer's dates, then `LinksChecklist.PlanAnswered`, then `KeepTheClassesItPublished` (`LaterClassesKept.PlanInto`, reading the classes as the step leaves them). Both records are `todaysUndoKeepsIt: false`, as they were never in today's undo. No `KeepsTheFrontPageTrue`: the mac's `AssistPublishPlanner.planWrites` names no recompute and the checklist never repoints the front page. A refusal before anything is written says the mac's sentences since W7b2-3 (below): a page that cannot be read is the unreadable-page sentence naming the course, a section page changed since it was checked is `linksChecklist.wording.pageChangedSince`, a backup that could not be saved is `BackupStopped` (ruling 222.2), and anything else is "Nothing was changed: …". A step left part way is `wording.publishStoppedPartWay` with "the pages you ticked" (`LinksChecklistWording.PagesYouTicked`, read from `shared-rules.json` → `linksChecklist.wording.pagesYouTicked` since U4b2-9 put the words in the contract), with no Restore Section sentence after it, as the mac's sheet says none. Not Now writes no answer and makes no step (#991); the band's Dismiss does: `DismissTheHiddenPagesLine` → `LinksChecklist.RecordTheAnswer(step, …)`, one step of the record under its own key `dismissHiddenPagesLine` (Edit reads Undo Dismiss, ruling 152); a record that cannot be written costs only the record (the line stays), as the mac's `try?`. Windows' answered-record bytes are its own (System.Text.Json, indented, members version, answeredAt, offered, leftUnticked in that order); every member holds the mac's value, named in `WindowsOwnJson`.
+**W7b2-8: the links checklist's press.** `LinksChecklistDialog.OfferAsync` → `AssistWorkspace.PublishAndRemember(sheet)`: refuses while a deploy holds the course, saves the Section menu's copy of the course (`MenuBackup`, a fresh one each press, as the mac's pm-8; the assistant's copy until #1079, with a small named wheel beside Publish and Publish and Not Now greyed meanwhile), opens today's-undo recording, makes ONE step `NewUndoStep("answerTheLinksChecklist", …, madeBy: "sheet")`, and `PlanThePress` plans into it: the class plan's pages (`SetDraft`), the pages a ticked class brings dated by it (`SetCreated`, read through the step so a page planned twice is read as planned), the going page rows with the offer's dates, then `LinksChecklist.PlanAnswered`, then `KeepTheClassesItPublished` (`LaterClassesKept.PlanInto`, reading the classes as the step leaves them). Both records are `todaysUndoKeepsIt: false`, as they were never in today's undo. No `KeepsTheFrontPageTrue`: the mac's `AssistPublishPlanner.planWrites` names no recompute and the checklist never repoints the front page. A refusal before anything is written says the mac's sentences since W7b2-3 (below): a page that cannot be read is the unreadable-page sentence naming the course, a section page changed since it was checked is `linksChecklist.wording.pageChangedSince`, a backup that could not be saved is `BackupStopped` (ruling 222.2), and anything else is "Nothing was changed: …". A step left part way is Publish Pages' own table and its three buttons, in the same dialog (#1184, ruling 225.G2; `AssistRefusal.LeftPartWay`, `LinksChecklistDialog.ShowThatItIsLeftPartWay`): the pages a ticked class brings are rows too, one page alone is the message that names it, and Not Now, Escape and the window closing hand it to the section's banner. Its trail lines are written once Finish has worked, from the dialog or the banner (`ChangeLeftPartWay.NoteOnceFinished`), and never for Put Everything Back; the hidden pages' line is read again when the banner comes and when it goes. Not Now writes no answer and makes no step (#991); the band's Dismiss does: `DismissTheHiddenPagesLine` → `LinksChecklist.RecordTheAnswer(step, …)`, one step of the record under its own key `dismissHiddenPagesLine` (Edit reads Undo Dismiss, ruling 152); a record that cannot be written costs only the record (the line stays), as the mac's `try?`. Windows' answered-record bytes are its own (System.Text.Json, indented, members version, answeredAt, offered, leftUnticked in that order); every member holds the mac's value, named in `WindowsOwnJson`.
 
 ### What Windows has built: W7b2-1, Make Room for Classes as one step (#899, #949)
 
 - Make Room's step: file order is the order first planned. For the mac's fixture (unit 1, at day 2) that is `Unit 1, Day 4.md` (the first rename's new name), `Unit 1, Day 3.md` (its old name, removed, then the second rename's new name), `Unit 1, Day 2.md` (removed, then the new blank page), `Unit 2, Day 1.md` (its link, then its date). This is the mac's order exactly; no difference to name. Four `writeFile`, no recompute.
-- One difference from the mac's `ClassInsertionPlanner.apply`, sanctioned by the brief's invariant (review 1, L1). (There were two until 2026-12-24: a CLASS Make Room could not READ refused the whole action. It is carried past now, as the mac's `JournaledStep.readText` giving nil does (but a page that is not UTF-8 gives nil on the Mac alone; `File.ReadAllText` puts a replacement character for each bad byte): one to be renamed is named as not finished, one only to be re-dated keeps its day and is named too (ruling 223.11, on both platforms; one deleted since the plan is not), a page read only for its links is passed over uncounted (#1068), and the rest is made in the one step. The links are followed in every page of the section, the How I Teach page and pages kept by Undo included.) The link pass reads the section's pages in `Pages()` order and then the planned ones, where the mac reads `step.markdownFiles` sorted by path (review 1, L2): a page already planned by a rename keeps its place, so the begin line's order can differ from the mac's only when two link pages not otherwise planned are listed in a different order by `PagePaths.MarkdownPages` than by path; the fixture has one such page, so this is unproven either way.
+- One difference from the mac's `ClassInsertionPlanner.apply`, sanctioned by the brief's invariant (review 1, L1). (There were two until 2026-12-24: a CLASS Make Room could not READ refused the whole action. It is carried past now, as the mac's `JournaledStep.readText` giving nil does, a page that is not UTF-8 included (#1187, `Models/PageToRewrite.cs`): one to be renamed is named as not finished, one only to be re-dated keeps its day and is named too (ruling 223.11, on both platforms; one deleted since the plan is not), a page read only for its links is passed over uncounted (#1068), and the rest is made in the one step. The links are followed in every page of the section, the How I Teach page and pages kept by Undo included.) The link pass reads the section's pages in `Pages()` order and then the planned ones, where the mac reads `step.markdownFiles` sorted by path (review 1, L2): a page already planned by a rename keeps its place, so the begin line's order can differ from the mac's only when two link pages not otherwise planned are listed in a different order by `PagePaths.MarkdownPages` than by path; the fixture has one such page, so this is unproven either way.
 - Shadow, killed part way through the swap (harness `beforeSwap@1`): the second process leaves a shadow step alone (no list is offered in shadow), so the folder can be left with some pages made and some not, which for Make Room can be one lesson under two names (old Day 4's lesson at both Day 4 and Day 5) until the teacher restores the backup the reply named (review 1, L4). Live, recovery puts every page one way. Each page is always whole. The file-by-file path left the same mix after a crash.
 - #550's carried-past failed write and #422's "with links not updated" count are gone for Make Room: a write that would fail now refuses the whole step. The trail line `MakingRoomDidNotFinishEveryPage` still says what was carried past at plan time; its "with links not updated" count is always 0 now.
 - Shadow, a later class that is a symbolic link: Windows writes the step plainly (no step recorded), a plain copy at the new name and the link itself removed, the file it led to untouched. **Removed by #1055 (2026-11-27), pieces M1 and M3: the Mac now refuses this step before anything changes by the door's general guard (a file a step removes must be a plain file), with the door's existing sentence; the rest of this item records what U4b3 and mac-2 built.** The Mac's clause of `undo.rule.shadow` (U4b3, 2026-11-26) moves the link itself to the new name as one op of its one step (`opKinds.move`'s `linkSha`), writes only the moved date into the file it leads to (never a title: Russell, 2026-11-26, "Shared pages never have day 'x' titles in them"), under the key the FILE's own place calls for (`created` inside the section's folder, `createdSection<N>` for this section only for a file anywhere else: a course-level page, another section's folder, or outside the course; every other date line byte for byte; resolve the link link by link and ask `IsSectionLocal` of the file reached, never of the link's place), and hands the place it leaves to the class below it or the new class in the same step. A later class whose link leads, at any of its hops (each hop by the volume and file id of the place it names, a link or a file, never by name), to another class page of the same section is NOT refused on the Mac any more (U4b3 relink-5, Russell, 2026-11-26): its own text names a page the plan renames, so the link is renamed AND re-pointed in one relinking move (`Reason899W8RelinkedLink`), the new text the old text with only its last path part replaced; it reaches such a page only through a link outside the working folder, so the link is re-pointed straight at the page's new place; it reaches a page the plan leaves (an earlier class), so it is moved as itself with its text kept; nothing is written through any of the three. Insert Class never refuses for where a later class's link leads: a renamed class reaching a renamed class page through an in-between link inside the working folder is renamed as itself and the in-between link re-pointed where it stands (its text with only the last path part changed, once per link); a class only re-dated is re-pointed where it stands (its own text, the in-between link inside, or its own link straight at the page's new place when the link in between is outside). (mac-2, 2026-11-27.) It NEVER refuses a later class whose link leads nowhere (Russell, 2026-11-26, "Never refuse"): that link is moved as itself, its target byte for byte, and nothing else is written for it, no date and never a write through it, so no file is made where it points. Compare the link's place with the place the class below is written to by one spelling, or the class below is written THROUGH the broken link and makes a stray file where it points. Held by name in `UndoMakeRoomStepTests.ALinkedLaterClassIsWrittenPlainlyWithTheLinkRemovedAndItsFileUntouched_WhereTheMacRefusesBeforeAnythingChanges`, which reads the clause, and in the ledger's ten stackCases rows once held under `Reason899W8bLinkedClassPage`, a constant since removed by #1055 (call `makeRoomWithALaterClassThatIsABrokenLink` for the two rows of a link leading nowhere; the six relink-5 rows use `makeRoomWithALaterClassLinkedToAClassItRenames`, `makeRoomWithALaterClassLinkedToALinkedClass` and `makeRoomWithALaterClassLinkedToAnEarlierClass`). W8b piece 22 was to build the Mac's behaviour and retire the test: Struck by Russell's ruling of 2026-11-27: a class page is never a symbolic link; not built. Windows keeps what it does today (a plain copy at the new name, the link removed), the rows stay held.
@@ -19387,7 +19607,6 @@ What Windows must do (W8), with the numbers measured here:
 - **`listedAs` in checkCases.** For a move's `current`: a spelling, neither `from` nor `to`, that the folder lists the item under; what `atTo` describes is made at that spelling instead of at `to`. On NTFS (case-insensitive) that is one item under a third spelling; judged by the spelling listed, that is neither side, so changed since both ways.
 - **Which held rows fail on Windows today, and why** (the PC run at the gate must show each FAILING; rewritten by W8-7, 2026-11-26, against the tree as W8-7 leaves it): none of the rows this section names is held any longer. Since W8-5 a capitalisation-only move is readable (`UndoOp.IsCaseOnlyMove`; `PlacesOverlap` no longer refuses it), so the case-only `checkCases` rows come to the verdicts they expect, never `notReadable`, and the U4b case-only `stackCases` pass, since the stack replay knows `renameAFolderInCaseOnly`. Since W8-7 the U4b `recoveryCases` rows (`withAMovedFolder`, `movedFolder`, `keptCopyLeftInsideTheFolder`) pass too, and so does the U4b2-13 row whose hand edit is a page outside the folder (`handEdit: second`). Since W8-8 the U4b2-13 row whose hand edit is the page inside the moved folder (`handEdit: carried`) passes too, and is out of the ledger. What is still held near here, and fails by name: the two U4b2-15 `stackCases` of a linked section folder (`Reason899W8U4b2LinkedFolder`, W8b), which stop at the unknown call `renameAPerSectionFolderThatIsALink`; and Rename folder's two recorded steps and their twelve traces (`Reason899W8U4b`, W8b).
 - **Record bytes.** Windows writes the rename record with Newtonsoft `Formatting.Indented`, whose line ends are CRLF on Windows, then one LF; `folderRenameRecord`'s first example now says so. When W8 writes the Mac's keys it need not match the Mac's bytes (the Mac escapes `/` as `\/`); both parse alike, and only the Mac compares its own bytes.
-- **`linksChecklist.wording.pagesYouTicked`.** Windows reads it since 7edb554d2 (`LinksChecklistWording.PagesYouTicked`; `UndoLinksChecklistStepTests.APressLeftPartWaySaysTheChecklistsPartWaySentence` compares it with the contract). Until then that test took "the pages you ticked" out of the Mac's `LinksChecklistPublisher.swift`.
 - **`renameFolderUnderWaySpinner`**: W8's rename sheet's progress ring gets this accessible name.
 - Review 1: W8's listing override (a step's override keys matched to the moved folder's listing), its writer's carried place and the case-only side must use the same part-by-part comparison. A capitalisation-only move tells its two sides apart by the moved item's own part alone, as spelled, and the parts above it without regard to case.
 
@@ -19606,13 +19825,41 @@ A whole unit or the pages ticked or named, published or hidden, Get Ready, Dupli
 - **The step stays in flight on its own Undo list**, so both buttons work from what the list kept, never from the backup. The window settles a step its server made: the answer carries it in `_meta` (`AssistToolAnswer.LeftPartWayKey`), and each call to the server carries what still waits (`ChangesLeftPartWay.MetaKey`), so a later change made there is never taken back (`UndoLaterChange`).
 - **Told to the teacher, a step is settled by nothing else in that process** (`UndoProcessMemory.NoteLeftToTheTeacher`); at the next launch recovery settles it as any other.
 
-- **A publish or a hide is a table** (ruling 224.1): in the same dialog, a row for each page and what it is now, Published or Hidden, in File Explorer's order (`ChangeLeftPartWay.PageRows`). Eight rows and part of the next show, then it scrolls, the headings outside it; in a short window or with large text the rows give way, so the buttons stay in view (`PageTableLayout.ListMostTall`). `PageListTable` is the one maker of a list of names in a message, with one column (the missing pictures) or two. The names are joined only for an assistant. Closing the window is Not Now. At Deploy, the hide of the classes unticked there says the same in a dialog that follows the question, and nothing is deployed.
+- **A publish or a hide is a table** (ruling 224.1): in the same dialog, a row for each page and what it is now, Published or Hidden, in File Explorer's order (`ChangeLeftPartWay.PageRows`). Eight rows and part of the next show, then it scrolls, the headings outside it; in a short window or with large text the rows give way, so the buttons stay in view (`PageTableLayout.ListMostTall`). `PageListTable` is the one maker of a list of names in a message, with one column (the missing pictures) or two. An assistant is told how many pages, never their names (rulings 225.8 and 227.8). Closing the window is Not Now. At Deploy, the hide of the classes unticked there says the same in a dialog that follows the question, under its own title (the classes you unticked, ruling 226.1; one class by its name, even with a page it links to), and the deploy waits for the answer: a Finish that worked goes on with it, once the front page has followed too, and every other way out deploys nothing (ruling 228.2; `TheRestAtDeploy`). Its Try Again, once another window has put the pages back, hides the same classes and still calls them unticked.
 - **A page is counted once.** A page with a new name is two files on the Undo list: the planner says which (`UndoActionStep.Remove(path, nowAt)`), and `UndoDoor.StandingOf` counts the one under its new name, done once the old name is gone.
 - **One page alone** (ruling 224.G3; 225.6): what the step changes decides, not what was asked for (`UndoLeftPartWay.PagesChanged`). Its title names the page and the only fact is the likely cause, which on Windows also names a program using the page (`onWindows.onePageCauseCases`).
-- **Another program saved a page at the same moment** (rulings 223.7, 223.9, 224.G1, 224.G2; `whenAnotherProgramChangedAPage`): its version is never left in a hidden file once the step is closed. A button, a recovery or a later change gives it its visible name (`UndoVersionsKept.NameEach`), except where a recovery ends `couldNotPutBack`: there the contract keeps the hidden name, and a button gives it the visible one. Only Finish and Put Everything Back tell the teacher, once; Plantoir's own tries leave the step, or keep the banner, while one is untold (`Settle(wish, silently: true)`). What is untold is never held in one process: the change carries each version's page and SHA (`VersionsSeen`), and the button looks for that content beside the page (`UndoVersionsKept.Told`), so a step closed by the menu's server or by another window is told all the same. One page alone that was raced is finished at once and said over the answer (`UndoActionStep.SettlesARaceOnItsOnePage`). An assistant says the same as sentences.
+- **Another program saved a page at the same moment** (rulings 223.7, 223.9, 224.G1, 224.G2; `whenAnotherProgramChangedAPage`): its version is never left in a hidden file once the step is closed. A button, a recovery or a later change gives it its visible name (`UndoVersionsKept.NameEach`), except where a recovery ends `couldNotPutBack`: there the contract keeps the hidden name, and a button gives it the visible one. Only Finish and Put Everything Back tell the teacher, once; Plantoir's own tries leave the step, or keep the banner, while one is untold (`Settle(wish, silently: true)`). What is untold is never held in one process: the change carries each version's page and SHA (`VersionsSeen`), and the button looks for that content beside the page (`UndoVersionsKept.Told`), so a step closed by the menu's server or by another window is told all the same. One page alone that was raced is finished at once and said over the answer (`UndoActionStep.SettlesARaceOnItsOnePage`). When the front page could not follow as well, both are read (#1175): the front page's message first, and once it is over, by Done or a Try Again that worked, this one, then the answer (`SectionVerbDialog.ShowWhatFollowsTheFrontPage`). An assistant says the same as sentences.
 - **Still the old sentence:** Links to Hidden Pages, Class Dates, the curriculum mentions, page dates, and Roll Over.
 
 Notes: `windows-app/notes/1068-b2c-only-partly-done-win.md`, `1068-left-part-way-windows.md`, `1068-another-programs-version-is-said-win.md`.
+
+### A rename that was stopped says why, with Try Again (#1031, the mac's)
+
+The rule and the words are `course-management.json` → `renameCourseThatStopped`
+(rulings 227.6 and 227.7). `CourseRenamer` throws `CourseRenameStopped`, which
+carries the cause as data: another change, a full disk, in use, or any other. It
+replaced one opening sentence followed by the system's own message, which told a
+teacher neither the cause nor the cure. What differs from the mac:
+
+- **In use, where the mac has locked.** Windows answers "access denied" both for
+  want of permission and for a folder with something open in it. So without
+  Windows' own "in use", the course's folder is looked in for an open file or an
+  open folder (`ReferenceReplacer.OpenFilesIn`, `AFolderIsOpenIn`); nothing found
+  is any other cause.
+- **Try Again starts from the start** (`SidebarPane.OpenRenameCourseDialog`) with
+  the code typed, so everything that can stand in a rename's way, Obsidian
+  included, is asked about again. Refused at the click, for a unit word still
+  being renamed, no code is typed yet: Try Again then opens the Rename dialog, or
+  says the same again.
+- **The message comes once Obsidian's vaults are open again**, so Try Again finds
+  Obsidian as the teacher had it.
+- The refusals that trying again would not help (a code that cannot be used, a
+  course that is previewing or deploying, an assistant's session, a folder of the
+  course being renamed) keep their own words and OK.
+
+Rejected: telling the cause from the error's words, which change with Windows'
+language. Tests: `CourseRenameStoppedTests`, `RefusedForAnotherChangeTests`; in a
+real window, `RenameCourseStoppedUiTests`.
 
 ### While a folder is renamed, the app refuses its course's other work at the click (#899, W8b pieces 19a1 and 19a2)
 
@@ -19633,6 +19880,7 @@ Notes: `windows-app/notes/899-w8b-19a3-*.md`, `19a4a-*`, `19a4b-*`, `19a4c-*`, `
 - **U4b2-8 is built (20a1).** A rename's plan and make run on their own thread (`SpecialFolderRenamer.OnItsOwnThread`, never `Task.Run`), and the walk checks a `CancellationToken` between folders and before and after each page (`StopIfThePlanIsHalted`). Measured in VM A with sixteen held plans: 36 threads before, on the pool, 38 on their own threads; after release 37 against 23; 34 s against 2 s. The Mac's numbers (U4b2-8) are 7 / 10 before, 23 / 26 held.
 - **Cancel and the page going away (20a2).** `FolderRenameRun` (one per press) halts a planning rename through `HaltIfStillPlanning()`, which decides in one `lock (_gate)` entry (`EndFolderRenameIfStillPlanning`): the sheet's `Closing` (Cancel, Escape) and the page's `Unloaded` when `!IsLoaded` call it; a swap that has begun refuses the halt, Cancel is disabled from the swap's mark and Escape is refused.
 - **The close and a Rename folder (20b1, 20b2).** When the last window's close goes ahead (THE flag, `QuitGoingAhead.HasGoneAhead`), every rename still planning is halted through the one halt and the close goes through; a rename whose swap has begun is waited for, asking nothing, on `CourseActivity.WhenEveryFolderRenameSwapEnds` (`FolderRenameRun.CloseWaitsAfterHaltingWhatOnlyPlans`); a second close asks nothing. A closing window also halts its own planning rename (`CourseSettingsView.HaltTheRenameStillPlanningAsTheWindowCloses`). From the flag until it is taken back no rename starts (Rename disabled on `QuitGoingAhead.HasGoneAheadChanged`, the press refuses) and none begins its swap: `RenameSwapBegins` reads the flag in the same gate entry as its restore check and mark, so a swap lands either before the close's question (waited for) or after it (refused, nothing written). Windows differs from the Mac in that a window opened while the close waited takes the quit back (#928), so the flag clears and Rename comes back; the Mac's "nothing clears the flag" does not hold on Windows. A session ending is not waited for (the copy's rule); planning renames are still halted.
+- **The disk's answer about the working folder, held (Debug only, #770).** `--folder-check-holds-for-tests <release file>`: every command that asks waits until the file exists, so `SidebarDeleteKeyUiTests` can select another course before the answer. What a command acts on (the row, the ticks, the unit chosen) is read at the press, never after the answer.
 - **Debug-only seams.** `--rename-folder-holds-its-plan-for-tests <release file>` (19a4a) and `--rename-folder-holds-its-swap-for-tests <release file>` (20b2; after the swap's mark, before `record.RenameIsStarting`), both inside `#if DEBUG`, both waiting on a file watcher. UI classes: `RenameFolderBusyUiTests`, `RenameFolderUnderWayUiTests`, `RenameFolderCancelUiTests`, `RenameFolderWindowCloseUiTests`, `RenameFolderCloseUiTests`.
 - **Parked, for Russell.** Signing out during a swap (Windows may end the process mid-swap; recovery takes over at the next launch); the Put It Back alert when the last window's close waited for a swap that then could not finish; a non-last window closed mid-swap (the swap finishes with no sheet to show its result); a Rename sheet in a window opened while the close waits; other ContentDialogs that hold a deferral across a long await are not surveyed.
 

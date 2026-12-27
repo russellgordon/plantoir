@@ -45,6 +45,7 @@ REPOSITORY = HERE.parent
 sys.path.insert(0, str(HERE))
 
 import build_site  # noqa: E402
+import scheme_colours  # noqa: E402
 import setup_course  # noqa: E402
 import social_card  # noqa: E402
 
@@ -117,7 +118,10 @@ class EveryReaderDrawsTheSameColours(unittest.TestCase):
     def setUp(self):
         self.schemes = read_json(SCHEMES_FILE)
         self.old_id = unlisted_twin_of(self.schemes, NEW_ID)["id"]
-        self.colours = build_site.find_scheme_by_id(self.schemes, NEW_ID)["colors"]
+        # As a site wears them: the dark green is lifted a little, so links
+        # can be read (#1195; test_scheme_colours.py holds how far).
+        readable = scheme_colours.readable_schemes(self.schemes)
+        self.colours = build_site.find_scheme_by_id(readable, NEW_ID)["colors"]
 
     def test_the_build_finds_both_ids(self):
         for scheme_id in (self.old_id, NEW_ID):
@@ -133,6 +137,13 @@ class EveryReaderDrawsTheSameColours(unittest.TestCase):
     def test_the_sharing_card_finds_both_ids(self):
         for scheme_id in (self.old_id, NEW_ID):
             self.assertEqual(social_card._load_scheme_colors(scheme_id), self.colours["lightMode"], scheme_id)
+
+    def test_the_sharing_card_wears_the_sites_colours_in_every_scheme(self):
+        """Its title is the colour of the site's links, made readable when
+        the scheme's own is too faint (#1195)."""
+        for scheme in build_site.load_colour_schemes():
+            self.assertEqual(social_card._load_scheme_colors(scheme["id"]),
+                             scheme["colors"]["lightMode"], scheme["id"])
 
 
 class ThePickerRule(unittest.TestCase):

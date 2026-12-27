@@ -52,6 +52,24 @@ final class StartOfYearLeftPartWayTests: XCTestCase {
             }
         }
 
+        /// The drive goes as the first page goes in: the page is written,
+        /// what it held cannot be read, and nothing more can be saved.
+        static func theDriveGoes() {
+            let isGone: Mutex<Bool> = Mutex(false)
+            UndoKillPoints.beforeTheRename = { (_: Int, url: URL) in
+                try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+                isGone.withLock { (gone: inout Bool) in
+                    gone = true
+                }
+            }
+            UndoKillPoints.fileInUseAtSwap = { (_: Int) -> Bool in
+                return isGone.withLock { (gone: inout Bool) -> Bool in
+                    return gone
+                }
+            }
+            UndoKillPoints.putBackFailsAt = { (_: Int) -> Bool in true }
+        }
+
         static func open() {
             UndoKillPoints.fileInUseAtSwap = nil
             UndoKillPoints.putBackFailsAt = nil
@@ -237,6 +255,28 @@ final class StartOfYearLeftPartWayTests: XCTestCase {
         await stopped.model.settle(try stopped.left(), .everythingMade)
         try assertSettled(stopped, "Finish, the page let go")
         XCTAssertEqual(try stopped.hiddenCount(), 3)
+    }
+
+    /// Another program's versions of two pages were kept (ruling 224.G1): the
+    /// sheet stays, with a table in place of the plan, and no alert.
+    func testVersionsOfTwoPagesAreTheNextStepOfTheSheet() async throws {
+        for wish in [UndoSettleWish.everythingBack, .everythingMade] {
+            let stopped: Stopped = try makeAtItsPlan()
+            defer { try? FileManager.default.removeItem(at: stopped.root) }
+            try await stopped.goAhead()
+            let left: ChangeLeftPartWay = try stopped.left()
+            for title in stopped.planned.prefix(2) {
+                try AnotherProgramChangedAPageTests.keepAVersion(beside: try XCTUnwrap(stopped.urls[title]), of: left)
+            }
+            await stopped.model.settle(left, wish)
+            let kept: AnotherProgramChangedAPage = try XCTUnwrap(stopped.model.versionsKept, "\(stopped.model.stage)")
+            XCTAssertEqual(stopped.model.title, "Another program changed 2 pages at the same moment.")
+            XCTAssertEqual(kept.tableRows.count, 2)
+            XCTAssertNil(stopped.model.stoppedChange, "said twice")
+            XCTAssertNil(stopped.model.planShown)
+            XCTAssertNil(banner(of: stopped))
+            XCTAssertEqual(try stopped.hiddenCount(), wish == .everythingMade ? 3 : 0)
+        }
     }
 
     /// The list cannot be read again once the step has stopped part way:

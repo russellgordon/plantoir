@@ -55,6 +55,9 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
     /// <summary>The list the step is on: a test's own, or an outside assistant's; otherwise the working folder's in this process.</summary>
     internal UndoDoor? GivenDoor { get; init; }
 
+    /// <summary>A whole-course change outside Undo (#1070): its list is taken away once the step is settled. Null for every other step.</summary>
+    internal Action? OnceSettled { get; init; }
+
     // ---- Computed properties ---------------------------------------------------------
 
     /// <summary>The same step of the same folder's list.</summary>
@@ -106,7 +109,14 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
     /// (<c>mayPutBackSilently</c>, looked at again at each try). A version it answers all the same was written during the try, and is still to be told.</param>
     internal IReadOnlyList<UndoKeptVersion>? Settle(UndoSettleWish wish, bool silently = false)
     {
-        try { return Door.SettleTheOneLeft(this, wish, silently); }
+        try
+        {
+            IReadOnlyList<UndoKeptVersion>? versions = Door.SettleTheOneLeft(this, wish, silently);
+            if (versions is not null) OnceSettled?.Invoke();
+            return versions;
+        }
+        // Settled since by an opening or the course's next change, which took its list away.
+        catch (UndoJournalException gone) when (gone.Failure == UndoJournalFailure.ListIsGone) { return []; }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { return null; }
     }
 

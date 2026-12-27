@@ -108,3 +108,5 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
   Plantoir Help
   Publishing and Deploying
   Report a Problem…
+  ----
+  Show Tips Again

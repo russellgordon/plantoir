@@ -62,9 +62,9 @@ public sealed class PlanShareBarView : UserControl
 
     private PlanShareMarker? Current => _markers.FirstOrDefault(marker => marker.Year == ThisYear);
 
-    /// <summary>While a run is under way, or a later try puts one back by itself, nothing here can start another.</summary>
+    /// <summary>While a run is under way, or a later try puts one back by itself, nothing here can start another; nor while the folder's drive is not connected (#1068).</summary>
     private bool IsBusy =>
-        _isAsking || _share.IsUnderWay
+        WorkingFolderDrive.IsAway(_folder) || _isAsking || _share.IsUnderWay
         || string.Equals(PlanShareLaterTries.Shared.CourseFolder, _course.DirectoryPath, StringComparison.OrdinalIgnoreCase);
 
     // MARK: - Initializer
@@ -153,8 +153,12 @@ public sealed class PlanShareBarView : UserControl
 
     private void ReadTheFiles()
     {
-        _markers = PlanSharing.Markers(_course.DirectoryPath);
-        _befores = PlanShareBefore.All(_course.DirectoryPath);
+        // A folder that is not there says nothing about its shares: they stay as last read.
+        if (!WorkingFolderDrive.IsAway(_folder))
+        {
+            _markers = PlanSharing.Markers(_course.DirectoryPath);
+            _befores = PlanShareBefore.All(_course.DirectoryPath);
+        }
         string says = WhatItSays();
         if (says == _drawn) return;
         // A drawing that throws leaves some rows out: forgotten first, so that
@@ -208,7 +212,7 @@ public sealed class PlanShareBarView : UserControl
     {
         if (marker is not null) AddAddress(marker);
         AddNotice(PlanSharing.NotPutBackNotice(Before(year)?.AskedForProtection ?? false, inTheSheet: false),
-                  () => Run(share => share.PutBack(Work(year)), warns: false));
+                  ticks => Run(share => share.PutBack(Work(year)), warns: false, ticks));
         if (marker is not null) _rows.Children.Add(Row(Array.Empty<UIElement>(), StopButton(marker)));
     }
 
@@ -228,7 +232,7 @@ public sealed class PlanShareBarView : UserControl
             keys.Visibility = _protects ? Visibility.Collapsed : Visibility.Visible;
         };
         _rows.Children.Add(Row(new UIElement[] { protect, keys }, ActionButton(PlanSharingWording.Share, "planShareButton",
-            () => Choose(_protects ? PlanShareChoice.ShareProtected : PlanShareChoice.ShareOpen))));
+            ticks => Choose(ticks.Protects ? PlanShareChoice.ShareProtected : PlanShareChoice.ShareOpen, ticks))));
     }
 
     /// <summary>Once shared this school year.</summary>
@@ -244,18 +248,18 @@ public sealed class PlanShareBarView : UserControl
             AddLine((marker.AnswerKeysLeftOut == 1 ? PlanSharingWording.AnswerKeysLeftOutOne
                 : PlanSharingWording.AnswerKeysLeftOut).Replace("{n}", PlanSharing.Written(marker.AnswerKeysLeftOut)), isSecondary: true);
 
-        var actions = new List<Button> { ActionButton(PlanSharingWording.ShareAgain, "planShareAgain", () => Choose(PlanShareChoice.ShareAgain)) };
+        var actions = new List<Button> { ActionButton(PlanSharingWording.ShareAgain, "planShareAgain", ticks => Choose(PlanShareChoice.ShareAgain, ticks)) };
         if (marker.AskedForProtection)
         {
-            Button change = ActionButton(PlanSharingWording.ChangePassword, "planShareChangePassword", () => Choose(PlanShareChoice.ChangePassword));
+            Button change = ActionButton(PlanSharingWording.ChangePassword, "planShareChangePassword", ticks => Choose(PlanShareChoice.ChangePassword, ticks));
             ToolTipService.SetToolTip(change, PlanSharingWording.ChangePasswordNote);
             AutomationProperties.SetHelpText(change, PlanSharingWording.ChangePasswordNote);
             actions.Add(change);
-            actions.Add(ActionButton(PlanSharingWording.RemovePassword, "planShareRemovePassword", () => Choose(PlanShareChoice.RemovePassword)));
+            actions.Add(ActionButton(PlanSharingWording.RemovePassword, "planShareRemovePassword", ticks => Choose(PlanShareChoice.RemovePassword, ticks)));
         }
         else
         {
-            actions.Add(ActionButton(PlanSharingWording.AddPassword, "planShareAddPassword", () => Choose(PlanShareChoice.AddPassword)));
+            actions.Add(ActionButton(PlanSharingWording.AddPassword, "planShareAddPassword", ticks => Choose(PlanShareChoice.AddPassword, ticks)));
         }
         actions.Add(StopButton(marker));
         _rows.Children.Add(Row(marker.AskedForProtection ? Array.Empty<UIElement>() : new UIElement[] { AnswerKeysBox() }, actions.ToArray()));
@@ -296,7 +300,7 @@ public sealed class PlanShareBarView : UserControl
     private void AddStatus(PlanShareMarker marker)
     {
         if (NoticeFor(marker) is { } notice)
-            AddNotice(notice, notice.TryAgain is { } choice ? () => TryAgain(choice, marker) : null);
+            AddNotice(notice, notice.TryAgain is { } choice ? ticks => TryAgain(choice, marker, ticks) : null);
         else if (marker.Bar == PlanShareBar.Unfinished)
             AddWarning(PlanSharingWording.LastShareUnfinished, "planShareUnfinished");
         else
@@ -323,7 +327,7 @@ public sealed class PlanShareBarView : UserControl
 
     // ---- Pieces --------------------------------------------------------------
 
-    private void AddNotice(PlanShareNotice notice, Action? tryAgain) =>
+    private void AddNotice(PlanShareNotice notice, Action<Ticks>? tryAgain) =>
         _rows.Children.Add(PlanShareNoticeView.Make(notice, "planShareNotice",
             tryAgain is null ? null : ActionButton(PlanSharingWording.TryAgain, "planShareTryAgain", tryAgain)));
 
@@ -332,7 +336,7 @@ public sealed class PlanShareBarView : UserControl
         var line = new Grid { ColumnSpacing = 8 };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var symbol = new FontIcon { Glyph = Glyphs.Warning, FontSize = 14, IsTextScaleFactorEnabled = false, Foreground = Themed("SystemFillColorCautionBrush") };
+        var symbol = StatusColour.Wear(new FontIcon { Glyph = Glyphs.Warning, FontSize = 14, IsTextScaleFactorEnabled = false }, StatusKind.Warning);
         AutomationProperties.SetAccessibilityView(symbol, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         TextBlock sentence = Line(words, isSecondary: false, identifier);
         Grid.SetColumn(sentence, 1);
@@ -360,13 +364,21 @@ public sealed class PlanShareBarView : UserControl
     }
 
     private Button StopButton(PlanShareMarker marker) =>
-        ActionButton(PlanSharingWording.StopSharing, "planShareStop", async () => await AskAboutStopping(marker));
+        ActionButton(PlanSharingWording.StopSharing, "planShareStop", async ticks => await AskAboutStopping(marker, ticks));
 
-    private Button ActionButton(string words, string identifier, Action press)
+    /// <summary>Protect with a password and Include answer keys, as they stand when a button is pressed.</summary>
+    private readonly record struct Ticks(bool Protects, bool IncludesAnswerKeys);
+
+    /// <param name="press">Given the ticks of the press: one changed while the disk is asked must not change what is shared (#770).</param>
+    private Button ActionButton(string words, string identifier, Action<Ticks> press)
     {
         Button button = WrapRow.Saying(new Button { IsEnabled = !IsBusy }, words, TextAlignment.Center);
         AutomationProperties.SetAutomationId(button, identifier);
-        button.Click += (_, _) => press();
+        button.Click += async (_, _) =>
+        {
+            var ticks = new Ticks(_protects, _includesAnswerKeys);
+            if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) press(ticks);   // #1068, ruling 225.5
+        };
         return button;
     }
 
@@ -380,29 +392,29 @@ public sealed class PlanShareBarView : UserControl
     private PlanShareWork Work(int year) => new(_folder, _course, year, App.Settings.CloudflareAccountId);
 
     /// <summary>The public-address question, when it is owed, comes after the two tables, so it can say what goes.</summary>
-    private void Choose(PlanShareChoice choice) =>
-        Run(share => share.Start(Work(ThisYear), choice, _includesAnswerKeys), PlanSharing.Warns(Current?.AskedForProtection, choice));
+    private void Choose(PlanShareChoice choice, Ticks ticks) =>
+        Run(share => share.Start(Work(ThisYear), choice, ticks.IncludesAnswerKeys), PlanSharing.Warns(Current?.AskedForProtection, choice), ticks);
 
     /// <summary>A Stop Sharing was agreed to already, so its Try Again asks nothing.</summary>
-    private void TryAgain(PlanShareChoice choice, PlanShareMarker marker)
+    private void TryAgain(PlanShareChoice choice, PlanShareMarker marker, Ticks ticks)
     {
-        if (choice == PlanShareChoice.Stop) Stop(marker);
-        else Choose(choice);
+        if (choice == PlanShareChoice.Stop) Stop(marker, ticks);
+        else Choose(choice, ticks);
     }
 
-    private void Stop(PlanShareMarker marker) =>
-        Run(share => share.Start(Work(marker.Year), PlanShareChoice.Stop, includeAnswerKeys: false), warns: false);
+    private void Stop(PlanShareMarker marker, Ticks ticks) =>
+        Run(share => share.Start(Work(marker.Year), PlanShareChoice.Stop, includeAnswerKeys: false), warns: false, ticks);
 
     /// <summary>An address that is stopped is gone for good, and Undo does not bring it back: this asks first, with no default.</summary>
-    private async Task AskAboutStopping(PlanShareMarker marker)
+    private async Task AskAboutStopping(PlanShareMarker marker, Ticks ticks)
     {
         if (IsBusy || DialogGate.IsOpen(XamlRoot)) return;
         var dialog = FactsQuestionDialog.Make(PlanSharing.StopQuestion(marker.YearLabel, marker.Address), "planShareStopQuestion");
         dialog.XamlRoot = XamlRoot;
-        if (await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary) Stop(marker);
+        if (await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary) Stop(marker, ticks);
     }
 
-    private async void Run(Func<PlanShareRunner, bool> start, bool warns)
+    private async void Run(Func<PlanShareRunner, bool> start, bool warns, Ticks ticks)
     {
         if (IsBusy || DialogGate.IsOpen(XamlRoot)) return;
         _isAsking = true;
@@ -413,7 +425,7 @@ public sealed class PlanShareBarView : UserControl
             if (!_share.CourseWasBusy && !_share.IsUnderWay && _share.Ending is null) return;
             if (!_share.CourseWasBusy)
             {
-                var dialog = new PlanShareDialog(_share, XamlRoot, warns, _includesAnswerKeys,
+                var dialog = new PlanShareDialog(_share, XamlRoot, warns, ticks.IncludesAnswerKeys,
                                                  earlierYearShared: _markers.Any(marker => marker.Year != ThisYear));
                 await dialog.ShowUntilDone();
             }

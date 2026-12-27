@@ -11,6 +11,9 @@ covers:
 - mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift
 - contracts/shared-rules.json
 - contracts/assist-wording.json
+- contracts/class-planning.json
+- mac-app/QuartzTeachers/Models/FrontPageStillShows.swift
+- mac-app/QuartzTeachers/Models/FrontPageLeftBehind.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
 - roll over
@@ -28,6 +31,7 @@ keywords:
 - same address
 - old website
 - custom domain
+- disk full
 - last year's website
 description: Roll Over moves a section's classes onto its new class dates and settles which website address the new class uses.
 ---
@@ -128,6 +132,8 @@ After a new address, schedule the deploy again once you have deployed the new we
 
 If the section's front page no longer shows the newest class students can see, Plantoir points it there again.
 
+If the front page could not be changed and still shows another class, Plantoir says so. See the part on the front page under If it does not work, below.
+
 ## Take it back
 
 Choose {{menu:editUndo}}. Roll Over is one change. If the new website has not been deployed, the dates, the website and the custom domain all go back. If it has, the dates go back, and the website and the custom domain depend on your answer to the question below.
@@ -169,15 +175,48 @@ When a new address needs a short word, the assistant asks you for it. Until it h
 - **The class dates {{sheet}} opens first.** The section has no dates on file. Give the dates, and Roll Over carries on.
 
 {{mac}}
-- **An alert says the section was not rolled over.** Nothing was changed, and the sheet stays open behind the alert. The alert names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The alert then ends:
+- **An alert says the section was not rolled over.** Nothing was changed, and the sheet stays open behind the alert. When the disk is full, it says:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.mac}}
+  For any other reason, the alert names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The alert then ends:
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to close the sheet and leave the section as it was.
 {{/mac}}
 
 {{windows}}
-- **The dialog says the section was not rolled over.** Nothing was changed. The dialog names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The dialog then ends:
+- **The dialog says the section was not rolled over.** Nothing was changed. When the disk is full, it says:
+  {{say:shared-rules#undo.savesOfSeveralPages.aFullDisk.sentences.windows}}
+  For any other reason, the dialog names what Plantoir could not change, and says what to do. When a page is locked or read-only, it says how to change that. Otherwise, the likely cause is another program using it, such as one that syncs your files. The dialog then ends:
   {{say:assist-wording#wording.rollOverWaitAndTryAgain}}
   Press {{control:rollOverTryAgain}}, or press {{control:rollOverDone}} to leave the section as it was.
+{{/windows}}
+
+{{mac}}
+- **An alert says which class the section's front page still shows.** The section was rolled over, and it stays rolled over. Only the front page could not be changed. The alert's title names the class the front page shows.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
+  Under the title is the reason. When the front page is locked, the alert says what to do.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.locked.mac ; course = ICS3U ; section = 1}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.locked.mac}}
+  When the front page is read-only, the alert says how to change that.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.readOnly ; course = ICS3U ; section = 1}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.readOnly.mac}}
+  For any other reason, the alert says this, and then gives the likely cause.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.anyOther ; course = ICS3U ; section = 1}}
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
+  When the front page is locked or read-only, follow the alert's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is moved again, and {{menu:editUndo}} still takes the whole of Roll Over back as one. If the front page still cannot be changed, the alert comes back.
+  {{control:frontPageStillShowsDone}} closes the alert and leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The {{sheet}} stays open, with its answer to read.
+{{/mac}}
+
+{{windows}}
+- **The dialog says which class the section's front page still shows.** The section was rolled over, and it stays rolled over. Only the front page could not be changed. The dialog's title names the class the front page shows.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.title ; class = Unit 3, Day 1}}
+  Under the title is the reason. When the front page is read-only, the dialog says how to change that.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.readOnly ; course = ICS3U ; section = 1}}
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.steps.readOnly.windows}}
+  For any other reason, the dialog says this, and then gives the likely cause.
+  {{say:class-planning#sectionIndexPointer.whenItCannotFollow.sentences.rolledOver.anyOther ; course = ICS3U ; section = 1}}
+  {{say:class-planning#todaysClassOnTheFrontPage.wording.couldNotSaveCause}}
+  When the front page is read-only, follow the dialog's steps first. Otherwise, wait until the other program has finished with the page. Then press {{control:frontPageStillShowsTryAgain}}. It changes the front page only. No class is moved again, and {{menu:editUndo}} still takes the whole of Roll Over back as one. If the front page still cannot be changed, the dialog says so again.
+  {{control:frontPageStillShowsDone}} leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The dialog shows its answer to read.
 {{/windows}}
 
 - **The new website was not deleted after Undo.** Cloudflare or Netlify did not answer. Check your internet connection, then press {{control:undoRollOverTryAgain}} in the alert. You can also delete the website yourself at Cloudflare or Netlify.

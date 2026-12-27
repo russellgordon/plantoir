@@ -853,16 +853,26 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
     /// LOW 3): nil when deleted (a site already gone counts as deleted),
     /// else the kind of error for the support log (`whyNotDeleted`).
     func whyTheSiteWasNotDeleted(destination: String, site: String) async -> String? {
+        return await askForTheDeletion(destination: destination, site: site).whyNot
+    }
+
+    /// The one DELETE of a whole website: why it was not deleted, or nil
+    /// (`whyNotDeleted`), and the host's answer when there was one (#723:
+    /// the list of old websites reads its body).
+    func askForTheDeletion(
+        destination: String, site: String
+    ) async -> (whyNot: String?, answer: (status: Int, data: Data)?) {
         let token: String? = token(for: destination)
         let address: String? = liveAddress(destination: destination, site: site)
         guard let token, let address, let request = request("DELETE", address, token: token) else {
-            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: token != nil, hasAddress: address != nil, status: nil)
+            return (UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: token != nil, hasAddress: address != nil, status: nil), nil)
         }
-        guard let (_, response) = try? await UndoWebsiteHostOverHTTPS.session.data(for: request),
+        guard let (data, response) = try? await UndoWebsiteHostOverHTTPS.session.data(for: request),
               let http = response as? HTTPURLResponse else {
-            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: nil)
+            return (UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: nil), nil)
         }
-        return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: http.statusCode)
+        let whyNot: String? = UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: http.statusCode)
+        return (whyNot: whyNot, answer: (status: http.statusCode, data: data))
     }
 
     /// Why a website was not deleted, in the support log's words: "no

@@ -125,14 +125,13 @@ public class MenuBarReachUiTests
         app.SelectSection("ICS3U", 1);
         EndToEnd.PressMenuBarItem(app, "Section", "sectionScheduleDeploy");
         var schedule = MenuBar.Dialog(app, "Section > Schedule Deploy…");
-        Assert.Equal("Schedule a deploy", schedule.Name);
-        // #547: the battery line is RENDERED, as its own text under the opening.
+        Assert.Equal("Schedule a deploy of ICS3U Section 1", schedule.Name);   // ruling 223.15
         List<string> said = DrivenApp.TextsUnder(schedule);
-        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, said);
-        // As on the Mac: the label, what becomes of it on a PC asleep then, and what goes out.
+        // The label, and each fact as a row, its label read with its value (ruling 222.11).
         Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.DeployAtLabel, said);
-        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.WhenAsleepAtThatTime(Plantoir.Core.Models.CourseConfiguration.DefaultMayRunLateDays), said);
-        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.WhatYouWriteGoesOutWithIt, said);
+        Assert.Contains("Until then, Leave this PC on and awake, plugged in, with the lid open", said);
+        Assert.Contains("If it is off or asleep, Windows deploys the next time the PC is on and you are signed in", said);
+        Assert.DoesNotContain(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, said);
         MenuBar.CloseDialog(app);
     }
 }
@@ -150,21 +149,27 @@ public class MenuGreysUnderADialogUiTests
 {
     private const string Code = "UIMENU";
 
-    private static List<string> Arrivals(DrivenApp app)
-    {
-        string record = Path.Combine(app.StateDirectory, "accelerators-arrived.txt");
-        return File.Exists(record) ? File.ReadAllLines(record).Where(l => l.Length > 0).ToList() : new List<string>();
-    }
+    private static List<string> Arrivals(DrivenApp app) => AcceleratorUnderDialogUiTests.Arrivals(app);
 
     [UiFact]
     public void EveryCourseAndSectionItemIsGreyedUnderADialog_AndDeploysKeyRunsNothing()
     {
-        // Cloudflare Pages with no Account ID on this PC: Deploy is live, and the
-        // press refuses before anything is built. Not a deploy folder that is
-        // gone, which greys Deploy (#986).
+        // A deploy folder that is there, and a class dated after the next one: Deploy is live,
+        // and the press asks about that class before anything is built. Not a missing account
+        // (#1129) or a folder that is gone (#986): both grey Deploy.
         using var app = new DrivenApp(courses =>
-            EndToEnd.WriteCourse(courses, Code, "Menu Course", new[] { "Concepts" },
-                                 config => config["deploy_target"] = "cloudflare_pages"));
+        {
+            string published = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(courses)!)!, "published");
+            Directory.CreateDirectory(published);
+            string classes = Path.Combine(EndToEnd.WriteCourse(courses, Code, "Menu Course", new[] { "Concepts" },
+                                                               EndToEnd.PublishesTo(published)), "section1", "All Classes");
+            for (int day = 0; day < 4; day++)
+            {
+                string date = DateTime.Now.Date.AddDays(day).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                EndToEnd.WritePage(Path.Combine(classes, $"Unit 1, Day {day + 1}.md"),
+                                   $"title: Unit 1, Day {day + 1}\npublish: true\ncreated: {date}T07:00:00.000-0400", "Lesson");
+            }
+        });
         app.SelectSection(Code, 1);
 
         // With no dialog: Section ▸ Deploy… is live (the control for the greying).
@@ -173,23 +178,23 @@ public class MenuGreysUnderADialogUiTests
         MenuBar.Close();
 
         // The key's control: Ctrl+Shift+D with no dialog arrives, and the
-        // deploy refuses (there is no Account ID) in a dialog of its own.
+        // deploy asks its question in a dialog, which is cancelled at the end.
         app.Window.Focus();
         int before = Arrivals(app).Count;
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_D);
         Assert.True(Retry.WhileFalse(() => Arrivals(app).Skip(before).Contains("Ctrl+Shift+D passed"),
                                      TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(200)).Result,
                     $"Ctrl+Shift+D, pressed with no dialog up, never reached Section > Deploy… Recorded: {string.Join(", ", Arrivals(app))}");
-        var refusal = MenuBar.Dialog(app, "Ctrl+Shift+D");
-        string refusalTitle = refusal.Name;
-        Assert.Equal("This section can't be deployed yet.", refusalTitle);
+        Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250));   // the saved pages are read first
+        string question = MenuBar.Dialog(app, "Ctrl+Shift+D").Name;
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.LaterClassesTitle, question);
 
         // Under that dialog: the key again, and nothing passes.
         int under = Arrivals(app).Count;
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_D);
         Thread.Sleep(1200);
         Assert.DoesNotContain(Arrivals(app).Skip(under), line => line.EndsWith(" passed", StringComparison.Ordinal));
-        Assert.Equal(refusalTitle, app.OpenDialog()?.Name);   // the same one dialog, not a second deploy's
+        Assert.Equal(question, app.OpenDialog()?.Name);   // the same one dialog, not a second deploy's
 
         // And every Course and Section item greyed while it is up.
         foreach (var (menu, anyId) in new[] { ("Course", "courseAddSection"), ("Section", "sectionDeploy") })
@@ -468,18 +473,21 @@ public class SectionAndClassesUiTests
         MenuBar.Close();
         CaptureIfAsked(app, "Meetings", "classesClassDates", "windows-meetings-menu.png");
 
-        // #1027's review, MEDIUM 1: Meeting Dates… opens the Class Dates
-        // dialog, and its purpose line, as RENDERED, says meeting
-        // (classDatesPurposeForAMeeting). MUST FAIL with the dialog's line
-        // written in the ordinary noun.
+        // Meeting Dates… opens the Class Dates dialog on the club, with its
+        // title and no sentence that explains, as RENDERED (ruling 225.4,
+        // #886). MUST FAIL with either sentence back.
         app.SelectSection(CourseFixtures.Club, 1);
         EndToEnd.PressMenuBarItem(app, "Meetings", "classesClassDates");
         var dates = MenuBar.Dialog(app, "Meetings > Meeting Dates…");
-        string purpose = Plantoir.Core.Assist.AssistWording.ClassDatesPurposeForAMeeting();
-        Assert.True(Retry.WhileFalse(() => dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Properties.Name.ValueOrDefault == purpose),
-                                     TimeSpan.FromSeconds(10)).Result,
-                    "the Meeting Dates dialog does not show its purpose line in the club's noun: " +
-                    string.Join(" | ", dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(text => text.Properties.Name.ValueOrDefault ?? "")));
+        string[] Texts() => dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(text => text.Properties.Name.ValueOrDefault ?? "").ToArray();
+        string clubTitle = $"When does {CourseFixtures.Club} Section 1 meet?";
+        Assert.True(Retry.WhileFalse(() => Texts().Contains(clubTitle), TimeSpan.FromSeconds(10)).Result,
+                    "the Meeting Dates dialog does not show the club's title: " + string.Join(" | ", Texts()));
+        // The first line of the form is drawn, so the form is all there to read.
+        Assert.True(Retry.WhileFalse(() => Texts().Contains("One date per line. A heading row and blank lines are fine."), TimeSpan.FromSeconds(10)).Result,
+                    "the Meeting Dates dialog does not show its form: " + string.Join(" | ", Texts()));
+        Assert.DoesNotContain(Texts(), text => text.Contains("Give Plantoir the", StringComparison.Ordinal)
+                                               || text.Contains("kept inside the course folder", StringComparison.Ordinal));
         if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is { Length: > 0 } captures)
             FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(captures, "windows-meeting-dates-dialog.png"));
         MenuBar.CloseDialog(app);

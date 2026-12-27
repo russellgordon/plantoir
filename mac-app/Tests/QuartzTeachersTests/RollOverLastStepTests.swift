@@ -269,13 +269,13 @@ final class RollOverLastStepTests: XCTestCase {
                 record: record, page: record == .aPage ? "Unit 1, Day 3" : ""
             )
             let said: String = try sentence(keys[0]).replacingOccurrences(of: "{page}", with: "Unit 1, Day 3")
-            XCTAssertEqual(stop.sentence(noun: .class), said)
+            XCTAssertEqual(stop.sentence(for: record, noun: .class), said)
             if record == .classesKeptPublished {
-                XCTAssertEqual(stop.sentence(noun: .meeting), try sentence(keys[0] + "ForAMeeting"))
+                XCTAssertEqual(stop.sentence(for: record, noun: .meeting), try sentence(keys[0] + "ForAMeeting"))
             } else {
-                XCTAssertEqual(stop.sentence(noun: .meeting), said)
+                XCTAssertEqual(stop.sentence(for: record, noun: .meeting), said)
             }
-            XCTAssertEqual(stop.likelyCause, try sentence(keys[1]))
+            XCTAssertEqual(stop.likelyCause(for: record), try sentence(keys[1]))
         }
         for contractCase in try XCTUnwrap(rule["cases"] as? [[String: Any]]) {
             let held: String = try XCTUnwrap(contractCase["held"] as? String)
@@ -303,9 +303,12 @@ final class RollOverLastStepTests: XCTestCase {
             let stopped: AssistToolOutcome = await made.runner.run(call: call)
             print("RollOverLastStepTests: held \(held): \(stopped.summary)")
             let record: String = try XCTUnwrap(contractCase["record"] as? String, held)
-            XCTAssertEqual(stopped.rollOverStoppedAt?.record.rawValue, record, "\(held): \(stopped.summary)")
+            XCTAssertEqual(stopped.rollOverStoppedAt?.record?.rawValue, record, "\(held): \(stopped.summary)")
             XCTAssertEqual(stopped.rollOverStoppedAt?.page, held == "aClassPage" ? "Unit 1, Day 1" : "", held)
-            XCTAssertTrue(stopped.summary.hasPrefix("Nothing was changed"), "\(held): \(stopped.summary)")
+            // An assistant names the teacher's own page (ruling 222.15).
+            let opening: String = held == "aClassPage"
+                ? "ICS3U Section 1 was not rolled over, and your pages are as they were." : "Nothing was changed"
+            XCTAssertTrue(stopped.summary.hasPrefix(opening), "\(held): \(stopped.summary)")
             XCTAssertEqual(rollovers.text(UndoRolloverStepTests.pagePath, in: made), page, held)
             XCTAssertEqual(rollovers.text(UndoRolloverStepTests.markerPath, in: made), UndoRolloverStepTests.lastYear, held)
             XCTAssertEqual(rollovers.fragmentsSetAside(in: made), 0, held)
@@ -446,7 +449,7 @@ final class RollOverLastStepTests: XCTestCase {
 
     /// Another section's record, and a step left part way, are not this sheet.
     /// A page is named only when the rollover would give it a new date, and
-    /// never for a full disk.
+    /// never for a full disk, which names nothing (ruling 222.1).
     func testNothingElseIsTakenForAHeldRecord() throws {
         let concept: String = "courses/ICS3U/Concepts/Variables.md"
         let pages: [ReDatedPage] = [ReDatedPage(
@@ -456,7 +459,7 @@ final class RollOverLastStepTests: XCTestCase {
         let rows: [(refusal: UndoRefusal, stop: RollOverLastStep.Stop?)] = [
             (.fileIsInUse(path: concept), RollOverLastStep.Stop(record: .aPage, page: "Variables")),
             (.couldNotWrite(path: concept), RollOverLastStep.Stop(record: .aPage, page: "Variables")),
-            (.couldNotWrite(path: concept, diskIsFull: true), nil),
+            (.couldNotWrite(path: concept, diskIsFull: true), RollOverLastStep.Stop.aFullDisk),
             (.fileIsInUse(path: "courses/ICS3U/Concepts/Loops.md"), nil),
         ]
         for row in rows {

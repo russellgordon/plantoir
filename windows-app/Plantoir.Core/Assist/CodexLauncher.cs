@@ -57,24 +57,32 @@ public static class CodexLauncher
     public static bool IsAvailable => FindCodex() is not null && ClaudeCodeLauncher.FindServer() is not null;
 
     /// <summary>
+    /// Where OpenAI's own Windows set-up puts Codex, under the home folder. It
+    /// adds it to the search path too, which a Plantoir already open does not see.
+    /// </summary>
+    internal const string InstallersFolder = "AppData/Local/Programs/OpenAI/Codex/bin";
+
+    /// <summary>
     /// Where Codex is, or null: PATH first, then where its installers put it
-    /// (<c>outsideAgents.searchedForInOrder</c>, the Windows half of it).
+    /// (<see cref="InstalledPlaces"/>).
     /// </summary>
     public static string? FindCodex()
     {
         foreach (string name in new[] { "codex.exe", "codex.cmd", "codex.bat" })
             if (OnPath(name) is { } found) return found;
 
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (string candidate in new[]
-                 {
-                     Path.Combine(home, ".local", "bin", "codex.exe"),
-                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "codex.cmd"),
-                     Path.Combine(home, ".bun", "bin", "codex.exe"),
-                 })
-            if (File.Exists(candidate)) return candidate;
-        return null;
+        return InstalledPlaces(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                               Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)).FirstOrDefault(File.Exists);
     }
+
+    /// <summary>Where it is looked for after PATH, in order: OpenAI's own set-up, then the older places, npm's and Bun's.</summary>
+    internal static IReadOnlyList<string> InstalledPlaces(string home, string appData) =>
+    [
+        Path.Combine(home, InstallersFolder.Replace('/', Path.DirectorySeparatorChar), "codex.exe"),
+        Path.Combine(home, ".local", "bin", "codex.exe"),
+        Path.Combine(appData, "npm", "codex.cmd"),
+        Path.Combine(home, ".bun", "bin", "codex.exe"),
+    ];
 
     /// <summary>
     /// Open a session for one course. False when it could not be started, so

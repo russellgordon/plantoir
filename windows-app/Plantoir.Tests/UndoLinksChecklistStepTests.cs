@@ -35,6 +35,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
     private readonly JsonObject _case;
     private readonly Dictionary<string, string> _pages;
     private readonly Dictionary<string, byte[]> _pagesBefore = new(StringComparer.Ordinal);
+    private readonly List<ChangesLeftPartWay> _registries = [];
 
     // ---- Computed properties -------------------------------------------------------
 
@@ -69,6 +70,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
 
     public void Dispose()
     {
+        foreach (ChangesLeftPartWay registry in _registries) registry.ForgetAll();
         ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
         try
         {
@@ -87,11 +89,12 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
             Surface = AssistSurface.LocalWindow,
             UndoList = List(),
             UndoSeams = seams,
+            Patience = seams is null ? SavePatience.AFewSeconds : EverythingStaysInUse.Brief,
             Today = () => new DateOnly(2026, 9, 1),
         };
 
-    /// <summary>The sheet opened on the case's offer, ticked as the case ticks it.</summary>
-    private LinksChecklistSheet Sheet(AssistWorkspace workspace)
+    /// <summary>The sheet opened on the case's offer, ticked as the case ticks it, or at <paramref name="ticks"/> alone.</summary>
+    private LinksChecklistSheet Sheet(AssistWorkspace workspace, IReadOnlyList<string>? ticks = null)
     {
         var rows = new List<LinksChecklistRow>();
         foreach (JsonNode? row in _case["offer"]!.AsArray())
@@ -103,7 +106,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         }
         LinksChecklistSheet sheet = workspace.OpenLinksChecklist(new LinksChecklistOffer(Course, 1, "build-1", rows));
         var ticked = new HashSet<string>(StringComparer.Ordinal);
-        foreach (JsonNode? place in _case["tick"]!.AsArray()) ticked.Add(LinksChecklist.Key(place!.ToString()));
+        foreach (string place in ticks ?? [.. _case["tick"]!.AsArray().Select(place => place!.ToString())]) ticked.Add(LinksChecklist.Key(place));
         foreach (LinksChecklistRow row in sheet.Rows) sheet.Ticks[LinksChecklist.Key(row.Place)] = ticked.Contains(LinksChecklist.Key(row.Place));
         return sheet;
     }
@@ -292,20 +295,198 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
     }
 
+    // ---- Functions: only some of the ticked pages published (#1184, ruling 225.G2) -------
+
+    /// <summary>What the trail says of a Publish from the list, without the time.</summary>
+    private static List<string> PublishLinesOf(string trail)
+    {
+        var said = new List<string>();
+        if (!File.Exists(trail)) return said;
+        foreach (string line in File.ReadAllLines(trail))
+        {
+            if (!line.Contains("that links led to") && !line.Contains("hidden that links lead to")) continue;
+            int from = line.Contains("that links led to") ? line.IndexOf("published ", StringComparison.Ordinal) : line.IndexOf("left ", StringComparison.Ordinal);
+            said.Add(line[from..]);
+        }
+        return said;
+    }
+
+    private List<string> PublishLines() => PublishLinesOf(Path.Combine(_root, "trail.txt"));
+
+    /// <summary>The lines of the same press when nothing stops it.</summary>
+    private List<string> LinesOfAnUnstoppedPress(IReadOnlyList<string>? ticks = null)
+    {
+        List<string> lines;
+        using (var other = new UndoLinksChecklistStepTests())
+        {
+            AssistWorkspace workspace = other.Open();
+            workspace.PublishAndRemember(other.Sheet(workspace, ticks));
+            lines = other.PublishLines();
+        }
+        ActivityTrail.SetCustomLogPathForTesting(Path.Combine(_root, "trail.txt"));
+        Assert.Equal(2, lines.Count);   // published, and left unticked
+        return lines;
+    }
+
+    private ChangeLeftPartWay PressAndStopPartWay(EverythingStaysInUse door, IReadOnlyList<string>? ticks = null)
+    {
+        AssistWorkspace workspace = Open(seams: door.Seams);
+        AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(Sheet(workspace, ticks)));
+        return Assert.IsType<ChangeLeftPartWay>(refusal.LeftPartWay);
+    }
+
+    /// <summary>The first page is in, the second in use, and the first cannot be put back.</summary>
+    private static EverythingStaysInUse TheDoor(Action<int, string>? anotherProgramSaves = null) =>
+        new(fileInUseAtSwap: 1, putBackFailsAt: 0, anotherProgramSaves: anotherProgramSaves);
+
+    /// <summary>One that never tries by itself while a test runs.</summary>
+    private ChangesLeftPartWay Registry()
+    {
+        var registry = new ChangesLeftPartWay { KeepsTryingEvery = TimeSpan.FromHours(1) };
+        _registries.Add(registry);
+        return registry;
+    }
+
+    private static readonly string[] ThePages = ["Unit 2, Day 5", "Class Notes", "Worksheet"];
+
+    private List<string> PublishedPages() =>
+        [.. ThePages.Where(title => PageFrontmatter.Visibility(File.ReadAllText(_pages[title]), 1) == PageVisibility.Visible)];
+
+    /// <summary>Publish Pages' own table: a row for each page, those the ticked class brings among them, and nothing of the records or the front page.</summary>
+    [Fact]
+    public void SomeOfTheTickedPagesPublishedIsThePublishTable()
+    {
+        using EverythingStaysInUse door = TheDoor();
+        ChangeLeftPartWay left = PressAndStopPartWay(door);
+
+        Assert.Equal("Only some of the pages you ticked were published.", left.Title);
+        Assert.True(left.IsSaidInATable);
+        Assert.Equal(ThePages.Order(StringComparer.Ordinal), left.PageRows.Select(row => row.Page).Order(StringComparer.Ordinal));
+        List<string> published = PublishedPages();
+        Assert.Single(published);
+        foreach (ChangeLeftPartWay.PageRow row in left.PageRows)
+            Assert.Equal(published.Contains(row.Page) ? ChangeLeftPartWay.PublishedLabel : ChangeLeftPartWay.HiddenLabel, row.Now);
+        Assert.Contains("Published: 1 page. Hidden: 2 pages. ", left.AsSentences);
+        Assert.Equal((Course, 1), (left.CourseCode, left.Section));
+        Assert.False(File.Exists(Answered));
+        Assert.Empty(PublishLines());
+    }
+
+    /// <summary>Finish, from the sheet or from the banner after Not Now, publishes every page, keeps the answer, and leaves once what an unstopped Publish leaves. A Finish that did not work leaves nothing.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FinishPublishesTheRestAndLeavesTheLinesOfAPublish(bool fromTheBanner)
+    {
+        List<string> expected = LinesOfAnUnstoppedPress();
+        using EverythingStaysInUse door = TheDoor();
+        ChangesLeftPartWay registry = Registry();
+        ChangeLeftPartWay left = PressAndStopPartWay(door);
+        if (fromTheBanner)
+        {
+            registry.NotNow(left);
+            left = Assert.IsType<ChangeLeftPartWay>(registry.ChangeOf(Folder, Course, 1));
+        }
+
+        ChangeLeftPartWay still = Assert.IsType<ChangeLeftPartWay>(await registry.Finish(left));
+        Assert.Empty(PublishLines());
+
+        door.LetGo();
+        Assert.Null(await registry.Finish(still));
+        Assert.Equal(ThePages, PublishedPages());
+        Assert.True(File.Exists(Answered));
+        Assert.Equal(expected, PublishLines());
+        // Another window's Finish finds it done, and says nothing more.
+        await registry.Finish(still);
+        Assert.Equal(expected, PublishLines());
+    }
+
+    /// <summary>Another program's version of a page was kept: Finish worked all the same, and the trail says so.</summary>
+    [Fact]
+    public async Task AFinishThatKeptAnotherProgramsVersionLeavesTheLinesToo()
+    {
+        List<string> expected = LinesOfAnUnstoppedPress();
+        using EverythingStaysInUse door = TheDoor((index, page) =>
+        {
+            if (index != 0) return;
+            using var inPlace = new FileStream(page, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            inPlace.Write("Saved in Obsidian.\n"u8);
+            inPlace.SetLength(inPlace.Position);
+        });
+        ChangeLeftPartWay left = PressAndStopPartWay(door);
+        door.LetGo();
+        ChangeLeftPartWay now = Assert.IsType<ChangeLeftPartWay>(await Registry().Finish(left));
+        Assert.NotNull(now.AnotherProgramsVersion);
+        Assert.Equal(expected, PublishLines());
+    }
+
+    [Fact]
+    public async Task PutEverythingBackRestoresEveryPageAndLeavesNoLineOfAPublish()
+    {
+        using EverythingStaysInUse door = TheDoor();
+        ChangeLeftPartWay left = PressAndStopPartWay(door);
+        door.LetGo();
+        Assert.Null(await Registry().PutEverythingBack(left));
+        AssertNoPageChanged();
+        Assert.False(File.Exists(Answered));
+        Assert.Empty(PublishLines());
+    }
+
+    /// <summary>Put back from another window first: Finish made nothing, so the ordinary stop is said and the trail is silent.</summary>
+    [Fact]
+    public async Task FinishOnAPressPutBackElsewhereIsTheOrdinaryStop()
+    {
+        using EverythingStaysInUse door = TheDoor();
+        ChangeLeftPartWay left = PressAndStopPartWay(door);
+        door.LetGo();
+        Assert.Null(await Registry().PutEverythingBack(left));
+        ChangeLeftPartWay now = Assert.IsType<ChangeLeftPartWay>(await Registry().Finish(left));
+        Assert.True(now.WasPutBackElsewhere);
+        Assert.Equal("The pages you ticked were not published.", now.NotMade.Title);
+        Assert.Empty(PublishLines());
+    }
+
+    /// <summary>One page alone is named, with the likely cause and no table (ruling 224.G3); Finish leaves its lines.</summary>
+    [Fact]
+    public async Task OnePageAloneIsNamedAndHasNoTable()
+    {
+        string[] one = ["Concepts/Published Once"];
+        List<string> expected = LinesOfAnUnstoppedPress(one);
+        using EverythingStaysInUse door = TheDoor();
+        ChangeLeftPartWay left = PressAndStopPartWay(door, one);
+        Assert.Equal("Plantoir could not finish publishing “Published Once”.", left.Title);
+        Assert.False(left.IsSaidInATable);
+        Assert.Empty(left.PageRows);
+        Assert.Equal((ChangeLeftPartWay.LikelyCause, ChangeLeftPartWay.DriveDisconnectedOrPageInUse), Assert.Single(left.Rows.Select(row => (row.Label, row.Value))));
+        door.LetGo();
+        Assert.Null(await Registry().Finish(left));
+        Assert.Equal(expected, PublishLines());
+    }
+
+    /// <summary>The step cannot be found again to be put right: the title alone, and never "Nothing was changed".</summary>
+    [Fact]
+    public void AStepThatCannotBeFoundAgainIsTheTitleAlone()
+    {
+        AssistWorkspace workspace = Open();
+        AssistRefusal refusal = workspace.RefusalForAPressThatStopped(new UndoStepCouldNotFinishException(1, null), Sheet(workspace), planning: false);
+        Assert.Null(refusal.LeftPartWay);
+        Assert.Equal("Only some of the pages you ticked were published.", refusal.ForTheTeacher);
+
+        // With its pages known, one page alone is named.
+        string Said(params string[] places) => workspace.RefusalForAPressThatStopped(new UndoStepCouldNotFinishException(1, null), Sheet(workspace), planning: false,
+            publishing: new LinksChecklistPublished(places, [], [], [], 0, 0, 0)).ForTheTeacher;
+        Assert.Equal("Plantoir could not finish publishing “Worksheet”.", Said("Concepts/Worksheet"));
+        Assert.Equal("Only some of the pages you ticked were published.", Said("Concepts/Worksheet", "Concepts/Class Notes"));
+    }
+
     /// <summary>
-    /// The answered record cannot be written over (read-only) after the
-    /// pages went in, and the first page cannot be put back: some of the
-    /// press went in, and it says the mac's checklist part-way sentence,
-    /// never "Nothing was changed". The words are read
-    /// from <c>shared-rules.json</c> → <c>linksChecklist.wording.pagesYouTicked</c>,
-    /// never retyped.
+    /// The answered record cannot be written over (read-only) after the pages
+    /// went in, and the first page cannot be put back: said the same, and
+    /// naming no hidden file.
     /// </summary>
     [Fact]
-    public void APressLeftPartWaySaysTheChecklistsPartWaySentence()
+    public void ARecordThatCannotBeWrittenLeavesThePressPartWayToo()
     {
-        string contractWords = ContractLoader.LoadJson("shared-rules.json")!["linksChecklist"]!["wording"]!["pagesYouTicked"]!.GetValue<string>();
-        Assert.Equal(contractWords, LinksChecklistWording.PagesYouTicked);
-
         // The first page stays in use, so Plantoir's own tries cannot put it back either (#1068).
         using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
         AssistWorkspace workspace = Open(seams: inUse.Seams);
@@ -316,10 +497,74 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
 
         var refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
 
-        Assert.StartsWith(AssistWording.PublishStoppedPartWay(contractWords, ""), refusal.Message, StringComparison.Ordinal);
+        Assert.NotNull(refusal.LeftPartWay);
+        Assert.StartsWith("Only some of the pages you ticked were published. ", refusal.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Nothing was", refusal.Message, StringComparison.Ordinal);
-        // The kept copy went with Plantoir's own tries, so it is not named (#1068).
         Assert.DoesNotContain(UndoSwap.StagedMarker, refusal.Message, StringComparison.Ordinal);
+    }
+
+    // ---- Functions: the sheet and the section, read from source --------------------------
+
+    private static string AppSource(string file) =>
+        File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file)).Replace("\r\n", "\n");
+
+    /// <summary>From a signature to the end of its method.</summary>
+    private static string Method(string source, string signature)
+    {
+        int from = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(from >= 0, $"no {signature}");
+        return source[from..source.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
+    }
+
+    /// <summary>The table is put in the sheet itself with the three buttons, and the window closing, or Escape, is Not Now.</summary>
+    [Fact]
+    public void TheSheetSaysItInItselfAndClosingItIsNotNow()
+    {
+        string sheet = AppSource("LinksChecklistDialog.cs");
+        string shows = Method(sheet, "    private void ShowThatItIsLeftPartWay(");
+        Assert.Contains("ChangeLeftPartWayDialog.PutTheTableIn(body, left, LeftPartWayIdentifier)", shows);
+        Assert.Contains("ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);", shows);
+        Assert.Contains("ChangeLeftPartWayDialog.KeepTheButtonsInView(", shows);
+        Assert.Contains("_dialog.Content = body;", shows);
+        Assert.Matches(@"if \(_windowHasGone\)\s*\{\s*_left = null;\s*ChangesLeftPartWay\.Current\.NotNow\(left\);\s*return;", shows);
+        Assert.DoesNotContain("new ContentDialog", shows);
+        Assert.Matches(@"_windowHasGone = true;\s*LeaveItForNow\(\);", sheet);
+        Assert.Contains("_window.Closed += TheWindowWent;", sheet);
+        Assert.Contains("_window.Closed -= TheWindowWent;", sheet);
+        Assert.Matches(@"var choice = await show\(ui\._dialog\);\s*ui\.LeaveItForNow\(\);", sheet);
+        Assert.Contains("ChangesLeftPartWay.Current.NotNow(left);", Method(sheet, "    private void LeaveItForNow("));
+        // The list's own Not Now is never noted for a press that published some of it.
+        Assert.True(sheet.IndexOf("if (ui._beforeItStopped is not null) return null;", StringComparison.Ordinal)
+                    < sheet.IndexOf("AssistWorkspace.NotNow(sheet);", StringComparison.Ordinal));
+    }
+
+    /// <summary>While Finish or Put Everything Back works, nothing closes the sheet and its three buttons are greyed: a state, never a time.</summary>
+    [Fact]
+    public void NothingClosesTheSheetWhileAButtonWorks()
+    {
+        string sheet = AppSource("LinksChecklistDialog.cs");
+        Assert.Contains("if (_settling) args.Cancel = true;", sheet);
+        string shows = Method(sheet, "    private void ShowSettling(");
+        Assert.Contains("_settling = settling;", shows);
+        Assert.Contains("ChangeLeftPartWayDialog.CanBeSettled(_dialog, !settling);", shows);
+        Assert.Contains("DialogButtons.EnableClose(_dialog, !settling);", shows);
+        string settles = Method(sheet, "    private async Task SettleWhatIsLeft(");
+        Assert.True(settles.IndexOf("ShowSettling(true);", StringComparison.Ordinal) is > 0 and var greyed
+                    && greyed < settles.IndexOf("ChangesLeftPartWay.Current.Finish(left)", StringComparison.Ordinal));
+        Assert.DoesNotContain("Delay(", settles);
+    }
+
+    /// <summary>The section reads its hidden pages' line again when the banner comes and when it goes (<c>offeredWhen.whenItIsRead</c>).</summary>
+    [Fact]
+    public void TheHiddenPagesLineIsReadAgainWithTheBanner()
+    {
+        string shows = Method(AppSource("SectionDetailView.LeftPartWay.cs"), "    private void ShowTheChangeLeftPartWay(");
+        int read = shows.IndexOf("if (before?.Id != _changeLeftPartWay?.Id) ReadTheHiddenPages();", StringComparison.Ordinal);
+        Assert.InRange(read, 1, shows.IndexOf("if (_changeLeftPartWay is not { } change)", StringComparison.Ordinal));
+        // And reading it never shows the banner again, which would read it again.
+        string view = AppSource("SectionDetailView.xaml.cs");
+        Assert.DoesNotContain("ShowTheChangeLeftPartWay", Method(view, "    private void ReadTheHiddenPages("));
+        Assert.DoesNotContain("ShowTheChangeLeftPartWay", Method(view, "    private void ShowTheFindingsBand("));
     }
 
     /// <summary>
@@ -458,6 +703,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
 
         Assert.DoesNotMatch(@"[^\w.]Save\(", press);
         Assert.DoesNotContain("LaterClassesKept.Keep(", press, StringComparison.Ordinal);
-        Assert.Contains("catch (AssistRefusal refusal) { return (refusal.SaveStopped is null && refusal.BackupStopped is null ? refusal.ForTheTeacher : null, refusal.SaveStopped, refusal.BackupStopped); }", dialog, StringComparison.Ordinal);
+        Assert.Contains("bool isSaidInTheSheet = refusal.SaveStopped is not null || refusal.BackupStopped is not null || refusal.LeftPartWay is not null;", dialog, StringComparison.Ordinal);
+        Assert.Contains("return (isSaidInTheSheet ? null : refusal.ForTheTeacher, refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);", dialog, StringComparison.Ordinal);
     }
 }

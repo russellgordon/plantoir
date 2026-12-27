@@ -446,6 +446,16 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    `TEST_RUNNER_PLANTOIR_RELEASE_CHECK=1 xcodebuild ... test -only-testing:QuartzTeachersTests/UndoWriterScanTests/testNoWriterWaitsBeforeARelease`
    must pass, not skip: a teacher's change that is not yet a step would let a
    later Undo pass over it. The suite skips it while v2.0.0 is being built.
+1c. **No statistical plot can fail without words (#1093).** On either
+   computer, from the repository:
+   `PLANTOIR_RELEASE_CHECK=1 python3 -B scripts/test_plots_contract.py`
+   must pass with nothing skipped (PowerShell: set
+   `$env:PLANTOIR_RELEASE_CHECK = "1"` first). While
+   `contracts/shared-rules.json` → `plotFences.errors`, or the word for a plot
+   in `figuresCouldNotBeDrawn`, has no words, or a rule of `plotFences` still
+   has an `owed` mark (ruled and not built), a plot that is not drawn puts
+   nothing on the Problems tab, and the teacher is never told. The suite skips
+   it while v2.0.0 is being built.
 1a. **Cloudflare Pages vs Workers — every minor release (x.y.0), skip for
    patches.** Plantoir publishes to Cloudflare **Pages** (the default
    destination for new courses since #668). Cloudflare steers new projects
@@ -577,7 +587,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    **On Windows, the same audit over the runtime** (#685): run
    `.\windows-app\audit-runtime.ps1` from the repository root, against the
    runtime the installer will carry (`-Runtime <folder>` for another one).
-   It audits the same six trees with the runtime's own npm and compares
+   It audits the same eight trees with the runtime's own npm and compares
    them through the same `scripts/npm_audit.py` and the same accepted list:
    exit 0 clean, 1 a blocking advisory or a tree not audited, 2 SKIPPED
    (offline — run it again with the network). It is opt-in and in no

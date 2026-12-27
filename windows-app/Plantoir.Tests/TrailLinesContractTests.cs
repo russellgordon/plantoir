@@ -242,7 +242,7 @@ public sealed class TrailLinesContractTests : IDisposable
         Assert.Equal("📚", CourseConfiguration.NewCourseSectionLabel("📚\u202e"));
 
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
-        Assert.Contains("CourseConfiguration.NewCourseShortLabel(_shortBox.Text, IsClubCode(code))", window);
+        Assert.Contains("CourseConfiguration.NewCourseShortLabel(_shortBox.Text, HasAShortLabelBox(code))", window);
         Assert.Contains("PerSection(_ => CourseConfiguration.NewCourseSectionLabel(_emoji))", window);
     }
 

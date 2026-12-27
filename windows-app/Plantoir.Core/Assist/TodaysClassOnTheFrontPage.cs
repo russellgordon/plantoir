@@ -290,14 +290,16 @@ public static class TodaysClassOnTheFrontPage
         }
         catch { return null; }
 
-        string indexText;
-        try { indexText = File.ReadAllText(indexPath); } catch { return null; }
+        // Not UTF-8: it could not be changed, so nothing is offered (#1187, the mac's offer(forSection:in:today:)).
+        string? indexText;
+        try { indexText = PageToRewrite.TextAt(indexPath); } catch { return null; }
+        if (indexText is null) return null;
 
         var naming = course.Configuration.Naming;
         var classes = classPages.Select(path =>
         {
             string text;
-            try { text = File.ReadAllText(path); } catch { text = ""; }
+            try { text = PageToRewrite.TextAt(path) ?? ""; } catch { text = ""; }
             bool local = PagePaths.IsSectionLocal(course.DirectoryPath, path);
             string name = System.IO.Path.GetFileNameWithoutExtension(path);
             return new ClassFacts(path, name,
@@ -426,7 +428,8 @@ public static class TodaysClassOnTheFrontPage
             // the teacher's own choice of class, so the page is the step's
             // content (writeFile), never the front page's rule (recompute).
             // Its before is read now, at plan time, by the step's Write.
-            string text = File.ReadAllText(indexPath);
+            // Not UTF-8: written back, it would lose the letters that cannot be read (#1187).
+            string text = PageToRewrite.TextAt(indexPath) ?? throw new IOException("the front page is not UTF-8");
             var day = DayAsWritten(File.ReadAllText(again.ShowPath), section, PagePaths.IsSectionLocal(course.DirectoryPath, again.ShowPath))!.Value;
             if (SectionIndex.PointedAndDated(text, pointerFor(again.ShowPath), day, tail) is not { } written)
                 throw new IOException("the front page's class line could not be rewritten");
@@ -468,7 +471,8 @@ public static class TodaysClassOnTheFrontPage
         {
             var names = new List<string>();
             foreach (string page in classPages) names.Add(System.IO.Path.GetFileNameWithoutExtension(page));
-            return string.Equals(SectionIndex.CurrentlyShowing(File.ReadAllText(indexPath), names), @class, StringComparison.OrdinalIgnoreCase);
+            return PageToRewrite.TextAt(indexPath) is { } text
+                && string.Equals(SectionIndex.CurrentlyShowing(text, names), @class, StringComparison.OrdinalIgnoreCase);
         }
         catch { return false; }
     }

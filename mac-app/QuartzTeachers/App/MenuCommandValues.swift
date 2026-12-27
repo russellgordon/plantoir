@@ -111,6 +111,7 @@ enum MenuSituation {
         }
         var situation: SubjectMenuRules.Situation = sidebar?.situation ?? SubjectMenuRules.Situation()
         situation.hasFolder = workspace.workspaceURL != nil && !workspace.isShowingPicker
+        situation.folderIsAway = workspace.folderIsAway
         situation.folderGettingReady = workspace.folderIsGettingReady
         situation.sheetIsUp = workspace.sheetIsUp
         if let site {
@@ -161,15 +162,43 @@ enum MenuRoute {
         return true
     }
 
-    /// Runs `item` in `window`, unless a sheet or modal window is up.
-    static func run(_ item: SubjectMenuRules.Item, in window: NSWindow?, action: () -> Void) {
-        if !windowIsFree(window) {
+    /// Whether `item` needs the working folder of `window`, and that
+    /// folder's drive is not connected (#1068, ruling 225.5). By the last
+    /// look. The door that follows (`whenTheFolderIsThere`) asks the disk
+    /// itself, for a folder that went since, so a slow network drive can hold
+    /// the window for a moment there.
+    static func waitsForTheDrive(_ item: SubjectMenuRules.Item, in window: NSWindow?) -> Bool {
+        guard let window else {
+            return false
+        }
+        for model in WorkspaceModel.windowModels where model.window === window {
+            return model.folderIsAway && !SubjectMenuRules.needNoFolder.contains(item)
+        }
+        return false
+    }
+
+    /// The items that never ask whether the folder is there: those that need
+    /// none, and Back Up Now, whose own message is true
+    /// (`aCommandWhileTheFolderIsAway.keepTheirOwn`; Preview is among the first).
+    static let askNoDoor: Set<SubjectMenuRules.Item> = SubjectMenuRules.needNoFolder.union([.backUpNow])
+
+    /// Runs `item` in `window`, unless a sheet or modal window is up, or the
+    /// item needs a folder whose drive is not connected. An item that needs
+    /// the folder begins only when it is there (#1068, ruling 225.5).
+    static func run(_ item: SubjectMenuRules.Item, in window: NSWindow?, action: @escaping @MainActor () -> Void) {
+        if !windowIsFree(window) || waitsForTheDrive(item, in: window) {
             NSSound.beep()
             return
         }
         if let interceptForTests {
             interceptForTests(item)
             return
+        }
+        if !askNoDoor.contains(item), let window {
+            for model in WorkspaceModel.windowModels where model.window === window {
+                model.whenTheFolderIsThere(action)
+                return
+            }
         }
         action()
     }

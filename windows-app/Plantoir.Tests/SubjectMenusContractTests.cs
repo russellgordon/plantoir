@@ -97,12 +97,32 @@ public class SubjectMenusContractTests
                 failures.Add($"{c["why"]}\n  missing: {string.Join(", ", expected.Except(actual))}\n  extra: {string.Join(", ", actual.Except(expected))}");
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
-        Assert.True(cases.Count - notRun >= 38, $"only {cases.Count - notRun} cases run ({notRun} name a situation held open)");
+        Assert.True(cases.Count - notRun >= 43, $"only {cases.Count - notRun} cases run ({notRun} name a situation held open)");
         // Add Class… is enabled in five cases (#927: cases 7, 8, 16, 21 and
         // 22), three of them run here while #889's two situation keys are
         // held: a held rename that no case run enabled would hold nothing.
         if (olderNames.Count > 0)
             Assert.True(renamedEnabled >= 3, $"a renamed item held under its older name is enabled in only {renamedEnabled} of the cases run here (3 when this was written)");
+    }
+
+    /// <summary>
+    /// Ruling 225.5 (#1068): what needs nothing from the folder is the
+    /// contract's list, and in every situation of the contract no other item is
+    /// live while the folder's drive is not connected.
+    /// </summary>
+    [Fact]
+    public void OnlyTheContractsListStaysLiveWhileTheDriveIsNotConnected()
+    {
+        var staysLive = Rule["whileTheFolderIsAway"]!["staysLive"]!.AsArray().Select(n => SubjectMenuRules.ItemNamed(n!.ToString())!.Value).ToHashSet();
+        Assert.True(staysLive.SetEquals(SubjectMenuRules.NeedNoFolder));
+        foreach (var c in Rule["cases"]!.AsArray())
+        {
+            if (!CanBeIn(c!["situation"]!.AsObject())) continue;
+            var situation = Situation(c["situation"]!.AsObject());
+            var expected = SubjectMenuRules.Enabled(situation with { FolderIsAway = false }).Where(staysLive.Contains).ToHashSet();
+            if (!situation.PreviewIsRunning) expected.Remove(SubjectMenuRules.Item.Preview);
+            Assert.True(expected.SetEquals(SubjectMenuRules.Enabled(situation with { FolderIsAway = true })), c["why"]!.ToString());
+        }
     }
 
     /// <summary>
@@ -165,6 +185,7 @@ public class SubjectMenusContractTests
         return new SubjectMenuRules.Situation
         {
             HasFolder = Flag("hasFolder"),
+            FolderIsAway = Flag("folderIsAway"),
             FolderGettingReady = Flag("folderGettingReady"),
             SheetIsUp = Flag("sheetIsUp"),
             Row = row,

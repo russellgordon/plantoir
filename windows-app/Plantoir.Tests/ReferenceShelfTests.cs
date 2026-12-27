@@ -638,6 +638,37 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.False(ReferenceGroupActions.IsBusy(folder, code));
     }
 
+    /// <summary>Asked again after the zips (#1070): a whole-course change outside Undo that began meanwhile stops it, and what was zipped goes.</summary>
+    [Fact]
+    public void AChangeOutsideUndoThatBeganDuringTheZipsStopsRemoveGroup()
+    {
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        List<Course> both = TwoInAGroup(courses);
+        byte[]? before = ShelfBytes(courses);
+        string folder = Path.GetDirectoryName(courses)!;
+        string backups = Path.Combine(courses, "_backups");
+        IDisposable? claim = null;
+        // Once the first course is zipped, a change of the second begins.
+        void BeginOnceZipped()
+        {
+            if (claim is null && Directory.Exists(backups) && Directory.GetFiles(backups, "*.zip", SearchOption.AllDirectories).Length > 0)
+                claim = CourseActivity.BeginChangeOutsideUndo(folder, both[1].Code);
+        }
+        CourseActivity.UndoHoldsChanged += BeginOnceZipped;
+        string? refusal;
+        try { refusal = CourseArchiver.RemoveReferenceGroup("g-1", both, courses, list).Refusal; }
+        finally
+        {
+            CourseActivity.UndoHoldsChanged -= BeginOnceZipped;
+            claim?.Dispose();
+        }
+        Assert.NotNull(claim);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveGroup("From colleagues", listIsBusy: false)), refusal);
+        Assert.True(before.AsSpan().SequenceEqual(ShelfBytes(courses)));
+        foreach (Course course in both) Assert.True(File.Exists(Path.Combine(course.DirectoryPath, "section1", "index.md")));
+        Assert.Empty(Directory.GetFiles(backups, "*.zip", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public void AGroupHoldingAnotherCourseThanWasGivenIsNotRemovedAndLeavesNoArchive()
     {
