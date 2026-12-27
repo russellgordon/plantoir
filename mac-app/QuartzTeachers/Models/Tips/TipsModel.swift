@@ -353,9 +353,9 @@ final class TipsModel {
         if !window.isVisible || window.attachedSheet != nil {
             return
         }
-        // A window that opens with its sidebar hidden hides it in its first
-        // layout. Asked before that, the sidebar is not hidden yet, and a tip
-        // would come there, go at once, and be seen for good.
+        // SwiftUI makes the window's split view in the first layout. Asked
+        // before it, a sidebar that opens hidden does not look hidden, and a
+        // tip would come there, go at once, and be seen for good.
         window.layoutIfNeeded()
         var placeOfTip: [PlantoirTip: UUID] = [:]
         for (number, place) in places {
