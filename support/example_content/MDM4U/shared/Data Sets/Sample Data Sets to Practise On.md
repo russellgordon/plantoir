@@ -21,7 +21,7 @@ understand, and that is worth more in this course than size.
 | --- | --- | --- |
 | Reaction time, ruler-drop or on-screen, 30+ trials each | Time (ms), and hand used | Histograms, mean and standard deviation, roughly normal shape |
 | 200 rolls of two number cubes | The sum | Experimental vs theoretical probability, probability histograms |
-| 50 shots at a target or a hoop, fixed number of attempts | Successes out of $n$ | [[The Binomial Distribution]] against real trials |
+| 50 darts thrown at a board, fixed number of attempts | Successes out of $n$ | [[The Binomial Distribution]] against real trials |
 | Draws from a bag of two colours, without replacement | Count of one colour | [[The Hypergeometric Distribution]] |
 | Handspan and height for everyone present | Two lengths (cm) | Scatter plot, $r$, regression — and a common-cause discussion |
 | Word length in the first 100 words of two different texts | Letters per word, source | Comparing two one-variable distributions with boxplots |
