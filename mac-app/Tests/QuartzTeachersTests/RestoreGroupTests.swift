@@ -45,6 +45,27 @@ final class RestoreGroupTests: XCTestCase {
         }
     }
 
+    /// Every course byte for byte, and the shelf's file saying the same: the
+    /// group is written after the groups already there, and the sidebar
+    /// draws them A to Z wherever the file has them.
+    func assertSameButForTheOrderOfTheGroups(_ now: [String: Data], _ then: [String: Data]) {
+        var coursesNow: [String: Data] = now
+        var coursesThen: [String: Data] = then
+        let shelfNow: ReferenceShelf.Arrangement = arrangement(coursesNow.removeValue(forKey: "the shelf"))
+        let shelfThen: ReferenceShelf.Arrangement = arrangement(coursesThen.removeValue(forKey: "the shelf"))
+        removal.assertSame(coursesNow, coursesThen, "every byte of every course is back")
+        XCTAssertEqual(shelfNow.placements, shelfThen.placements)
+        XCTAssertEqual(shelfNow.archivedGroups, shelfThen.archivedGroups)
+        XCTAssertEqual(shelfNow.groups.count, shelfThen.groups.count)
+        for group in shelfThen.groups {
+            XCTAssertEqual(shelfNow.group(withID: group.id), group)
+        }
+    }
+
+    private func arrangement(_ data: Data?) -> ReferenceShelf.Arrangement {
+        return ReferenceShelf.reading(data).arrangement
+    }
+
     /// The folders of `courses` that are not courses: what a restore stages
     /// must be gone when it ends.
     func leftBehind() throws -> [String] {
@@ -102,7 +123,8 @@ final class RestoreGroupTests: XCTestCase {
         await workspace.restoreArchivedGroup(try archivedGroup(in: workspace))
 
         XCTAssertNil(workspace.restoreProblem)
-        removal.assertSame(try removal.snapshot(), before, "every byte is back, the shelf's file with it")
+        let restored: [String: Data] = try removal.snapshot()
+        assertSameButForTheOrderOfTheGroups(restored, before)
         XCTAssertEqual(try leftBehind(), [])
         let back: WorkspaceModel = removal.freshWorkspace()
         XCTAssertEqual(removal.courseCodes(in: back).count, 3)
@@ -129,7 +151,7 @@ final class RestoreGroupTests: XCTestCase {
 
         let redone: UndoOutcome = await removal.move(.forward)
         XCTAssertEqual(redone, .redone(seq: 2))
-        removal.assertSame(try removal.snapshot(), before)
+        removal.assertSame(try removal.snapshot(), restored)
         XCTAssertEqual(try removal.group(in: removal.freshWorkspace()).courses.count, 2)
         removal.assertIsLocked(RemoveGroupTests.firstFolder)
         removal.assertIsLocked(RemoveGroupTests.secondFolder)
