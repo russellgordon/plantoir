@@ -17289,15 +17289,24 @@ contents page) does not arrive under a dialog ("Accelerators under a dialog").
   the PC's dialog has its button or a reason it has no dialog.
 - **The button** is `Views/DialogHelp.cs`. A dialog asks for it once, where it
   is made: `DialogHelp.Give(dialog, DialogHelpPages.X)`. WinUI's dialog has no
-  place for a fourth button, so it goes into the template's button row
-  (`CommandSpace`), whose left padding grows by the button's width; the row's
-  columns, which the template's states change, are left alone. It is put there
-  at Opened, or at the layout that brings the row when that comes later. It is
-  the row's last child: WinUI gives a dialog's first focus to the row's first
-  button when nothing before it takes it, and that must not be Help.
-- A dialog that is working and shows no buttons has no Help button either:
-  WinUI hides the whole row. The token dialog, whose row stays, greys Help
-  while the token is checked, as it does its link.
+  place for a fourth button, so it goes beside the template's button row
+  (`CommandSpace`), in the same row of the same grid, and the others' left
+  padding grows by the button's width; their columns, which the template's
+  states change, are left alone (read in WinUI's
+  `ContentDialog_themeresources.xaml`, 2026-12-27). It is put there at the
+  layout that brings the template's parts, before the dialog is drawn.
+- **Always there** (the ruling): WinUI hides the whole row while a dialog
+  works and has no buttons, so Help is beside the row, not in it, and is never
+  greyed. The height it keeps comes off what a section command holds (#655,
+  `HeightToHoldWhileWorking`).
+- **The keyboard** does not move to Help by itself. It comes after the others
+  in the tree, since WinUI gives a dialog's first focus to the first button
+  when nothing before it takes it; and while a dialog works it is no tab stop
+  (`TakesTheKeyboard`), or the focus would go to it from the button just
+  pressed and Enter would open Help. A click and F1 always work.
+- **No label is cut for it.** It takes 44 from the others, and "Remember These
+  Dates" already filled its button: in every dialog with Help the buttons'
+  labels wrap onto a second line (`ChangeLeftPartWayDialog.WordsWhole`).
 - **No page of Help is on the web.** `DialogHelpPagesTests` allows the app
   three addresses of plantoir.app: About's link (written twice) and the feed.
 

@@ -60,6 +60,8 @@ public class DialogHelpPagesTests
         ("Views/SidebarPane.ReferenceGroups.cs", "Title = Said(renaming is null ? \"newGroupTitle\"", "ReferenceGroups"),
         ("Views/SidebarPane.xaml.cs", "Title = ScheduledDeploy.DialogTitle(course.Code, number),", "ScheduleDeploy"),
         ("Views/SpecialFoldersHelpDialog.cs", "\"specialFoldersHelpDialog\"", "SpecialFolders"),
+        ("Views/SidebarPane.xaml.cs", "Title = \"All Backups\",", "Backups"),
+        ("Views/SidebarPane.xaml.cs", "Title = $\"Rename {course.Code}\",", "RenameCourse"),
         ("Views/StartOfYearDialog.cs", "\"startOfYearDialog\"", "StartOfYear"),
         ("Views/TaskProgressView.xaml.cs", "Title = req.Title,", "ForCredential(req.Name)"),
     ];
@@ -140,7 +142,8 @@ public class DialogHelpPagesTests
         var owed = new List<string>();
         foreach (List<string> opens in Outline.Values)
             foreach (string line in opens)
-                if (line.StartsWith("sheet: ", StringComparison.Ordinal) || line.StartsWith("alert: ", StringComparison.Ordinal)) owed.Add(line);
+                foreach (string kind in new[] { "sheet: ", "alert: ", "dialog: " })
+                    if (line.StartsWith(kind, StringComparison.Ordinal)) owed.Add(line);
 
         here.Sort(StringComparer.Ordinal);
         owed.Sort(StringComparer.Ordinal);
@@ -171,8 +174,7 @@ public class DialogHelpPagesTests
         Assert.Same(DialogHelpPages.Preview, DialogHelpPages.ForCommand(Item.RebuildPreview));
         Assert.Same(DialogHelpPages.ReDateClasses, DialogHelpPages.ForCommand(Item.ReDateClasses));
         Assert.Same(DialogHelpPages.MakeRoom, DialogHelpPages.ForCommand(Item.MakeRoomForClasses));
-        // The outline names no sheet for Roll Over's page: no button until it does.
-        Assert.Null(DialogHelpPages.ForCommand(Item.RollOverToANewYear));
+        Assert.Same(DialogHelpPages.RollOver, DialogHelpPages.ForCommand(Item.RollOverToANewYear));
     }
 
     /// <summary>Each dialog is given its own page, and no dialog is given one that is not in the table above.</summary>
@@ -211,15 +213,42 @@ public class DialogHelpPagesTests
         Assert.Contains("help.KeyboardAccelerators.Add(key);", help);
         Assert.DoesNotContain("KeyDown", help);
         Assert.DoesNotContain("Opacity", help);
-        // Last in the row: a dialog's first focus must not be Help's.
-        Assert.Contains("row.Children.Add(help);", help);
     }
 
-    /// <summary>While a token is checked its box is greyed, and Help with it: the keyboard would move to Help, and Enter open it.</summary>
+    /// <summary>
+    /// Always there (the owner's ruling of 2026-11-20): beside the row WinUI
+    /// hides while a dialog works, not in it, and never greyed. After that row,
+    /// so a dialog's first focus is not Help's; and there from the dialog's
+    /// first layout, so nothing moves as it opens.
+    /// </summary>
     [Fact]
-    public void HelpWaitsWithTheTokenBox()
+    public void TheButtonIsThereWhileADialogWorks()
     {
-        Assert.Contains("DialogHelp.Enable(dialog, !saving);", Source("Views/DeployTokenRows.cs"));
+        string help = Source("Views/DialogHelp.cs");
+        Assert.Contains("space.Children.Add(help);", help);
+        Assert.DoesNotContain("row.Children.Add(", help);
+        Assert.DoesNotContain("IsEnabled", help);
+        Assert.Contains("dialog.Loading += (_, _) =>", help);
+        Assert.DoesNotContain("dialog.Opened", help);
+        Assert.Contains("- DialogHelp.HeightKept(_dialog)", Source("Views/SectionVerbDialog.cs"));
+    }
+
+    /// <summary>The button takes room from the others, so in every dialog that has it a long label goes onto a second line and is never cut.</summary>
+    [Fact]
+    public void NoLabelIsCutForTheButtonsRoom()
+    {
+        Assert.Contains("if (child is Button other) other.ContentTemplate = ChangeLeftPartWayDialog.WordsWhole();", Source("Views/DialogHelp.cs"));
+        Assert.Contains("<TextBlock Text=\"{Binding}\" TextWrapping=\"Wrap\" TextAlignment=\"Center\" />", Source("Views/ChangeLeftPartWayDialog.cs"));
+    }
+
+    /// <summary>While a dialog works, the button just pressed is grey or gone: the keyboard must not move to Help, or Enter would open it.</summary>
+    [Fact]
+    public void TheKeyboardDoesNotMoveToHelpWhileADialogWorks()
+    {
+        Assert.Contains("DialogHelp.TakesTheKeyboard(dialog, !saving);", Source("Views/DeployTokenRows.cs"));
+        string verbs = Source("Views/SectionVerbDialog.cs");
+        int kept = verbs.IndexOf("DialogHelp.TakesTheKeyboard(_dialog, false);", StringComparison.Ordinal);
+        Assert.True(kept > 0 && kept < verbs.IndexOf("_dialog.PrimaryButtonText = \"\";", kept, StringComparison.Ordinal), "the buttons go first");
     }
 
     /// <summary>

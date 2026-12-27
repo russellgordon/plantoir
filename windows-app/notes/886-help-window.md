@@ -169,6 +169,7 @@ Every place, and the page it opens:
 | A deploy's questions: Cloudflare token and Account ID; Netlify token; surname, website address, address taken | cloudflare; netlify; site-address |
 | Add Class; Publish Pages and Hide Pages; Publish Class for a Date | add-next-class; publish-pages; publish-class-for-date |
 | Publish Linked Pages; a refused Rebuild Preview | links-checklist; preview |
+| Roll Over to a New Class; All Backups; Rename a course | roll-over; backups; rename-remove |
 | Classes dated later, at Deploy, and what its hide said | later-classes |
 | Schedule a deploy; Class Dates; Re-date Classes; Make Room | schedule-deploy; class-dates; redate; make-room |
 | Get Ready for the Start of the Year | start-of-year |
@@ -190,15 +191,15 @@ Read live, 2026-12-27:
 - HIG, Buttons, Help buttons: "Help buttons are circular, consistently sized buttons that contain a question mark."; "When possible, open the help topic that’s related to the current context."; "Include no more than one help button per window."; "Avoid displaying text that introduces a help button."; for a dialog with dismissal buttons, "Lower corner, opposite to the dismissal buttons and vertically aligned with them".
 - Microsoft, Keyboard accelerators: "Accelerators typically include the function keys F1 through F12"; its own example puts the key in the tooltip, "Rename (F2)", and here "Help (F1)".
 
-Left of D9c:
-1. The outline (`help/outline.json`, shared) gives no page to some dialogs a page is about: Roll Over to a New Class (`roll-over`), All Backups (`backups`), Rename a course (`rename-remove`). A line in `opensFrom` for each, then one line here.
-2. The Settings panes have no Help button, on either platform, though the outline lists five of them. For the owner.
+The review of D9c (one medium, four lows): labels wrap in every dialog with Help; Roll Over, All Backups and Rename a course have their pages, by three lines in the outline; Help stays while a dialog works; it is there from the dialog's first layout; the website's comment is corrected.
+
+Left of D9c: the Settings panes have no Help button, on either platform, though the outline lists five of them. For the owner.
 
 For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:
 1. The button in light, dark and a contrast theme: round, "?" centred, level with the others, not cut off at the left.
-2. Dialogs with one, two and three buttons (the special folders; Add a Section; Class Dates), and at the smallest window with Windows' largest text: the other buttons are 44 narrower between them, so look for a label cut off ("Remember These Dates", "Put Everything Back").
+2. Dialogs with one, two and three buttons (the special folders; Add a Section; Class Dates), and at the smallest window with Windows' largest text: the other buttons are 44 narrower between them. **Class Dates ("Remember These Dates") and Import Courses for Reference's first dialog ("Choose a Backup or Archive…")**: each label whole, on two lines if it needs them, and Help level with the others. Look at Share Unit Plans ("Share Without a Password") too.
 3. No jump as a dialog opens: the button should be there in the first picture.
-4. Section commands: Help goes while the dialog works and comes back with the answer, once and not twice, and the box does not change size (#655).
+4. Section commands: Help stays while the dialog works, once and not twice, a click on it and F1 still open Help, and the box does not change size (#655). At the answer, Enter presses Done and does not open Help.
 5. Keyboard: the first focus of each question is where it was (Cancel in Get Ready and in the quit question); Tab reaches Help last; Enter and Space on it open Help; F1 in the Settings window's token dialog. Narrator says "Help, button".
 6. The Help window comes in front of the dialog's window, and the dialog is still there behind it.
 

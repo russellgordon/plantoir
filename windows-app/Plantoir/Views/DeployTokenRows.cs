@@ -192,7 +192,7 @@ public sealed class DeployTokenRows
             bool saving = _panel.IsSaving;
             box.IsEnabled = !saving;
             foreach (HyperlinkButton link in links) link.IsEnabled = !saving;
-            DialogHelp.Enable(dialog, !saving);
+            DialogHelp.TakesTheKeyboard(dialog, !saving);
             ring.IsActive = saving;
             busy.Visibility = Shown(saving);
             entry.Show(_panel.SheetProblemIsTheToken ? _panel.SheetProblem : null);

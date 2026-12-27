@@ -969,8 +969,9 @@ def release_readiness_refusal(site: dict, shots: dict) -> str | None:
 HELP_BUILDER = REPO / "help" / "build_help.py"
 HELP_FOLDER = "help"
 # Addresses the released apps open (grep both apps for plantoir.app/help/):
-# each must be a page of the web copy, or a teacher's Help button lands on
-# nothing. The Windows app opens the PC's pages (#1189).
+# each must be a page of the web copy, or a teacher's Help link lands on
+# nothing. The PC's two pages are kept here (#1189), though the Windows app
+# has opened Help in its own window, never on the web, since #886.
 HELP_PAGES_THE_APPS_OPEN: list[str] = [
     "publish-and-deploy", "deploy-tokens", "windows/publish-and-deploy", "windows/deploy-tokens",
 ]

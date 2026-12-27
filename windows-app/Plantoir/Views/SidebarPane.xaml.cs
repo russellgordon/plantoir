@@ -882,6 +882,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.Close,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.Backups);
         dialog.Resources["ContentDialogMaxWidth"] = 780.0;
         // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
@@ -3406,6 +3407,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.RenameCourse);
 
         void Validate()
         {

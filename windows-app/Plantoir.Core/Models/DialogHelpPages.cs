@@ -44,10 +44,14 @@ public static class DialogHelpPages
         "sheet: SectionScheduleSheet", "sheet: SectionVerbSheet (.classDates)");
     public static readonly DialogHelpPage ReDateClasses = new("redate", "sheet: SectionVerbSheet (.reDateClasses)");
     public static readonly DialogHelpPage MakeRoom = new("make-room", "sheet: SectionVerbSheet (.makeRoom)");
+    public static readonly DialogHelpPage RollOver = new("roll-over", "sheet: SectionVerbSheet (.rollOver)");
     public static readonly DialogHelpPage StartOfYear = new("start-of-year", "sheet: StartOfYearSheet");
 
     public static readonly DialogHelpPage NewCourse = new("new-course", "sheet: NewCourseWizardView (a new course or club)");
     public static readonly DialogHelpPage AddSection = new("add-section", "sheet: AddSectionSheet");
+    public static readonly DialogHelpPage RenameCourse = new("rename-remove",
+        "dialog: the Windows app's Rename dialog (the Mac renames in the sidebar's row)");
+    public static readonly DialogHelpPage Backups = new("backups", "sheet: AllBackupsView");
     public static readonly DialogHelpPage CourseFolders = new("course-folders", "sheet: StringListEditorView renameSheet");
     public static readonly DialogHelpPage SpecialFolders = new("special-folders", "sheet: SpecialFoldersHelpView");
     public static readonly DialogHelpPage UnitWord = new("unit-word", "sheet: UnitWordRenameSheet");
@@ -88,7 +92,7 @@ public static class DialogHelpPages
 
     /// <summary>
     /// The page for a command of the Classes menu, the same at every step of
-    /// its dialog; null for one the outline gives no page (Roll Over).
+    /// its dialog; null for one with no such dialog.
     /// </summary>
     public static DialogHelpPage? ForCommand(SubjectMenuRules.Item item) => item switch
     {
@@ -98,6 +102,7 @@ public static class DialogHelpPages
         SubjectMenuRules.Item.RebuildPreview => Preview,
         SubjectMenuRules.Item.ReDateClasses => ReDateClasses,
         SubjectMenuRules.Item.MakeRoomForClasses => MakeRoom,
+        SubjectMenuRules.Item.RollOverToANewYear => RollOver,
         _ => null,
     };
 }

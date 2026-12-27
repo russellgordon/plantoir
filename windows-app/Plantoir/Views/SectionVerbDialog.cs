@@ -1027,6 +1027,9 @@ internal sealed class SectionVerbDialog
     {
         // Measured BEFORE the buttons go: their row collapses with them.
         double held = HeightToHoldWhileWorking();
+        // Before the pressed button goes, or the keyboard would move to Help,
+        // and Enter at the answer would open it in place of Done.
+        DialogHelp.TakesTheKeyboard(_dialog, false);
         double box = Named(_dialog, "BackgroundElement") is FrameworkElement b ? b.ActualHeight : 0;
         _stage = Stage.Working;
         // At the top of a held host (#655's implementation review): stretched,
@@ -1061,7 +1064,8 @@ internal sealed class SectionVerbDialog
     /// spinner and growing again. Holding the host's own height is not enough:
     /// Working clears both buttons, ContentDialog's "NoneVisible" state
     /// collapses the button row (<c>CommandSpace</c>), and the dialog would
-    /// still shrink by that row — so the row's height is added to the host's.
+    /// still shrink by that row — so the row's height is added to the host's,
+    /// less what the Help button keeps of it by staying (#886).
     /// The items with a table only, as <see cref="SizeTheHost"/>, Make Room
     /// among them (#1151). 0 is no hold.
     /// </summary>
@@ -1070,7 +1074,7 @@ internal sealed class SectionVerbDialog
         if (!IsWide(_item) || _host.ActualHeight <= 0) return 0;
         double commands = 0;
         if (Named(_dialog, "CommandSpace") is FrameworkElement row && row.Visibility == Visibility.Visible)
-            commands = row.ActualHeight + row.Margin.Top + row.Margin.Bottom;
+            commands = Math.Max(0, row.ActualHeight + row.Margin.Top + row.Margin.Bottom - DialogHelp.HeightKept(_dialog));
         return _host.ActualHeight + commands;
     }
 
