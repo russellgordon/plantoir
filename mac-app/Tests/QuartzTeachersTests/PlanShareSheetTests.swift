@@ -631,7 +631,9 @@ final class PlanShareSheetTests: XCTestCase {
             wait(for: .result, of: opened.planRunner, on: opened.screen)
             XCTAssertEqual(opened.planRunner.outcome, .failed(says: PlanSharingWording.notShared, why: each.why))
             XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen), each.marker)
-            // The details open once the step has appeared.
+            // The details open once the step has appeared, so closed ones prove
+            // little by themselves: what opens them is asked for as well.
+            XCTAssertEqual(opened.planRunner.theDetailsListWhatToFix, each.details == "Hide Details", each.marker)
             opened.screen.wait("\(each.marker): \(each.details)") {
                 let button: AccessibilityTree.Element? = AccessibilityTree.firstElement(
                     identifiedAs: "taskDetailsDisclosure", inWindowTitled: opened.screen.window.title
