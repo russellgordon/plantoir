@@ -250,6 +250,52 @@ public class CopyAPageTests : IDisposable
         Assert.Contains("publishForSection5: false", text);
     }
 
+    /// <summary>"Café" as an old editor saves it (Windows-1252) at the page's end, which is not UTF-8 (#1197); the page's bytes.</summary>
+    private static byte[] InAnOldEncoding(Course course, string page)
+    {
+        string path = Path.Combine(course.DirectoryPath, page.Replace('/', Path.DirectorySeparatorChar));
+        byte[] bytes = [.. File.ReadAllBytes(path), (byte)'C', (byte)'a', (byte)'f', 0xE9, (byte)'\n'];
+        File.WriteAllBytes(path, bytes);
+        return bytes;
+    }
+
+    /// <summary>#1197: a linked page that cannot be read is left out of the plan, named with its reason, and the page that links to it is still copied.</summary>
+    [Fact]
+    public void APageThatIsNotUtf8IsLeftOutOfThePlanAndTheRestIsCopied()
+    {
+        var source = Build(_root, JsonNode.Parse("""{"folder":"ICS4U-2025","sharedFolders":["Concepts"],"pages":[{"path":"Concepts/A.md","text":"See [[B]].\n"},{"path":"Concepts/B.md","text":"x\n"}],"media":[]}""")!);
+        var destination = Build(_root, JsonNode.Parse("""{"folder":"ICS4U","sharedFolders":["Concepts"],"pages":[],"media":[]}""")!);
+        byte[] before = InAnOldEncoding(source, "Concepts/B.md");
+        var request = new CoursePageCopy.Request(source, destination, "Concepts/A.md", "Concepts", AlsoCopiesLinkedPages: true);
+
+        var plan = CoursePageCopy.MakePlan(request);
+        var outcome = CoursePageCopy.Copy(plan, request, new CoursePageCopy.Session(_ => "B.zip"));
+
+        Assert.Equal("A", Assert.Single(plan.Pages).Name);
+        Assert.Equal(new CoursePageCopy.Skip("B", "thePageCouldNotBeRead"), Assert.Single(plan.Skipped));
+        Assert.Equal("Concepts/A.md", Assert.Single(outcome.PagesCreated));
+        Assert.False(File.Exists(Path.Combine(destination.DirectoryPath, "Concepts", "B.md")), "a damaged copy was made");
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(source.DirectoryPath, "Concepts", "B.md")));
+    }
+
+    /// <summary>#1197: a page saved in an old encoding between the plan and the press is left out as the copy is made.</summary>
+    [Fact]
+    public void APageThatIsNotUtf8AtThePressIsLeftOutOfTheCopy()
+    {
+        var source = Build(_root, JsonNode.Parse("""{"folder":"ICS4U-2025","sharedFolders":["Concepts"],"pages":[{"path":"Concepts/A.md","text":"x\n"}],"media":[]}""")!);
+        var destination = Build(_root, JsonNode.Parse("""{"folder":"ICS4U","sharedFolders":["Concepts"],"pages":[],"media":[]}""")!);
+        var request = new CoursePageCopy.Request(source, destination, "Concepts/A.md", "Concepts", false);
+        var plan = CoursePageCopy.MakePlan(request);
+        byte[] before = InAnOldEncoding(source, "Concepts/A.md");
+
+        var outcome = CoursePageCopy.Copy(plan, request, new CoursePageCopy.Session(_ => "B.zip"));
+
+        Assert.Empty(outcome.PagesCreated);
+        Assert.Equal(new CoursePageCopy.Skip("A", "thePageCouldNotBeRead"), Assert.Single(outcome.Skipped));
+        Assert.False(File.Exists(Path.Combine(destination.DirectoryPath, "Concepts", "A.md")), "a damaged copy was made");
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(source.DirectoryPath, "Concepts", "A.md")));
+    }
+
     [Fact]
     public void TheTrailLineNamesNoPageAndNoPicture()
     {

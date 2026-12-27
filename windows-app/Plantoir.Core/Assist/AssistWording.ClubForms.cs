@@ -131,8 +131,13 @@ public static partial class AssistWording
         NoNumberedClassPagesToReDate(code, number, ClassNoun.Meeting);
 
     public static string NoClassOnThatDay(string weekday, string date, string code, int number, ClassNoun noun = ClassNoun.Class) =>
-        $"I can't find a {One(noun)} on {weekday}, {date}, in {code} Section {number}. Ask me what dates you are " +
-        $"teaching to see the ones I know about, or tell me the name of the {One(noun)} page you meant.";
+        $"I can't find a {One(noun)} on {weekday}, {date}, " + NoClassOnThatDayEnds(code, number, noun);
+
+    /// <summary>The part of <see cref="NoClassOnThatDay"/> after the day, by which the assistant's window knows the answer (#1198).</summary>
+    internal static string NoClassOnThatDayEnds(string code, int number, ClassNoun noun) =>
+        $"in {code} Section {number}. Ask me what dates you are teaching to see the ones I know about, " +
+        $"or tell me the name of the {One(noun)} page you meant.";
+
     public static string NoClassOnThatDayForAMeeting(string weekday, string date, string code, int number) =>
         NoClassOnThatDay(weekday, date, code, number, ClassNoun.Meeting);
 

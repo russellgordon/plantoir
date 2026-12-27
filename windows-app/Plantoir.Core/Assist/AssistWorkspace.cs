@@ -1723,7 +1723,7 @@ public sealed partial class AssistWorkspace
                 ? AssistWording.NoClassOnFromTheMenuForAMeeting(date, course.Code, sectionNumber.ToString())
                 : AssistWording.NoClassOnFromTheMenu(date, course.Code, sectionNumber.ToString()));
         throw new AssistRefusal(
-            $"{course.Code} Section {sectionNumber} has no class on {DateText.Iso(date)}. {nearby}",
+            $"{ClassDatesDialogWords.HasNoClassOn(course.Code, sectionNumber)}{DateText.Iso(date)}. {nearby}",
             course.Configuration.ClassNoun == ClassNoun.Meeting
                 ? AssistWording.NoClassOnThatDayForAMeeting(date.DayOfWeek.ToString(), DateText.Iso(date), course.Code, sectionNumber)
                 : null);
@@ -5767,9 +5767,11 @@ public sealed partial class AssistWorkspace
                 whyForTheTeacher.Length > 0 ? whyForTheTeacher : AssistWording.NoClassDateLeftForTheCopy(nounOfTheCourse));
         }
 
-        string sourceText;
-        try { sourceText = File.ReadAllText(path); }
-        catch { throw new AssistRefusal(ClassChangeWording.CouldNotBeRead(sourceTitle)); }
+        // A page that is not UTF-8 cannot be read either: a copy would lose its letters (#1197).
+        string? sourceText;
+        try { sourceText = PageToRewrite.TextAt(path); }
+        catch { sourceText = null; }
+        if (sourceText is null) throw new AssistRefusal(ClassChangeWording.CouldNotBeRead(sourceTitle));
 
         var added = insertion.Added[0];
         return new DuplicateClassPlan

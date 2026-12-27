@@ -2252,8 +2252,8 @@ public sealed class AssistAgent
     /// <para><b>A probe, and nothing else.</b> No progress callback, so the
     /// window shows no "working" line; no conversation-backup hand-off; not
     /// added to the model's messages; never rendered — and the dates sheet is
-    /// offered only for a RENDERED line carrying
-    /// <see cref="AssistWording.MayIAskForYourDates"/>, so a refusal here
+    /// offered only for a RENDERED line
+    /// (<see cref="ClassDatesDialogWords.OffersTheDates"/>), so a refusal here
     /// offers nothing and the real call asks once. plan_add_next_class is
     /// read-only, so no backup is taken and no outside-change gate writes.</para>
     ///

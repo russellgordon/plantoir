@@ -868,10 +868,8 @@ public sealed partial class AssistWindow : Window
             {
                 Say(Speaker(line.Speaker), line.Text);
                 if (line.NeedsApproval) ShowApproval(line.Text);
-                // Either noun's question offers the sheet: a club's teacher copy
-                // asks for meeting dates (#1027 round 4).
-                if (line.Text.Contains(AssistWording.MayIAskForYourDates)
-                    || line.Text.Contains(AssistWording.MayIAskForYourDatesForAMeeting))
+                // In either noun (#1027 round 4), and for Duplicate and a day's class too (#1198).
+                if (ClassDatesDialogWords.OffersTheDates(line.Text, _folder, _course, _section))
                     ShowDatesOffer(ClassDatesDialogWords.ReasonFor(line.Text, _course, _section));
             }
         }
