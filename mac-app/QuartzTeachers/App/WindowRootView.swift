@@ -187,6 +187,7 @@ struct WindowRootView: View {
             workspace.expandedCourseCodes = Set(entry.expandedCourses)
             workspace.isShowingArchived = entry.archivedExpanded
             workspace.expandedArchivedGroups = Set(entry.expandedArchivedGroups)
+            workspace.expandedArchivedCourses = Set(entry.expandedArchivedCourses)
             workspace.isShowingBackups = entry.backupsExpanded
             workspace.isShowingReferenceCourses = entry.referenceExpanded
             workspace.expandedReferenceYears = Set(entry.expandedReferenceYears)

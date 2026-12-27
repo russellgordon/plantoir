@@ -31,6 +31,10 @@ enum WindowFolderMemory {
 
         /// The groups in Archived that are folded open, by id (#1002).
         var expandedArchivedGroups: [String] = []
+
+        /// The courses in Archived that are folded open, by their archives'
+        /// file names (#1002).
+        var expandedArchivedCourses: [String] = []
         var backupsExpanded: Bool = false
 
         /// The "Reference Courses" group and each school-year group inside
@@ -185,6 +189,7 @@ enum WindowFolderMemory {
                 "expanded": entry.expandedCourses.joined(separator: ","),
                 "archived": entry.archivedExpanded ? "1" : "0",
                 "archivedGroups": entry.expandedArchivedGroups.sorted().joined(separator: ","),
+                "archivedCourses": entry.expandedArchivedCourses.sorted().joined(separator: ","),
                 "backups": entry.backupsExpanded ? "1" : "0",
                 "reference": entry.referenceExpanded ? "1" : "0",
                 "referenceYears": WindowFolderMemory.joined(entry.expandedReferenceYears),
@@ -268,6 +273,7 @@ enum WindowFolderMemory {
                         expandedCourses: expandedCourses,
                         archivedExpanded: pair["archived"] == "1",
                         expandedArchivedGroups: WindowFolderMemory.groupIDs(pair["archivedGroups"]),
+                        expandedArchivedCourses: WindowFolderMemory.groupIDs(pair["archivedCourses"]),
                         backupsExpanded: pair["backups"] == "1",
                         referenceExpanded: pair["reference"] == "1",
                         expandedReferenceYears: WindowFolderMemory.years(pair["referenceYears"]),
