@@ -109,6 +109,84 @@ public class MenuAccessKeyUiTests
         MenuBar.Close();
     }
 
+    /// <summary>With a section selected, in every menu and in Open Recent's own: a letter is on the row it presses.</summary>
+    [UiFact]
+    public void EveryLetterIsDrawnOnItsOwnRow()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        app.SelectSection(CourseFixtures.Renamed, 1);
+        app.BringToFront();
+        var titles = MenuAccessKeys.ForTheBar(ClassNoun.Class);
+        foreach (var (menu, anItem) in new[]
+                 {
+                     ("File", "fileNewWindow"), ("Edit", "editUndo"), ("Course", "courseKeepACopy"), ("Section", "sectionDeploy"),
+                     ("Classes", "classesAddClass"), ("View", "viewBack"), ("Help", "helpPlantoirHelp"),
+                 })
+        {
+            AltAnd(char.ToLowerInvariant(titles[menu][0]));
+            EachLiveRowHasItsLetter(app, TheMenuShows(app, anItem, "Alt and " + titles[menu]), menu);
+            if (menu == "File")
+            {
+                Keyboard.Type(char.ToLowerInvariant(MenuAccessKeys.For("fileOpenRecent")[0]));
+                EachLiveRowHasItsLetter(app, TheMenuShows(app, "openRecentClearMenu", "Open Recent's letter"), "Open Recent");
+                MenuBar.Close();
+            }
+            MenuBar.Close();
+            MenuBar.Close();
+        }
+    }
+
+    /// <summary>With a course's row selected other rows are live, and its settings, full of fields, are behind the menu.</summary>
+    [UiFact]
+    public void EveryLetterIsDrawnOnItsOwnRowWithACourseSelected()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        app.SelectCourse(CourseFixtures.Renamed);
+        app.BringToFront();
+        AltAnd('c');
+        AutomationElement keepACopy = TheMenuShows(app, "courseKeepACopy", "Alt+C");
+        Assert.True(keepACopy.IsEnabled, "Keep a Copy for Reference… was greyed, so its letter was not looked at");
+        EachLiveRowHasItsLetter(app, keepACopy, "Course");
+        MenuBar.Close();
+        MenuBar.Close();
+    }
+
+    /// <summary>
+    /// Every row of the menu <paramref name="one"/> is in that can be used and
+    /// has a letter shows that letter once, level with the row. A letter is a
+    /// one-character text in a popup of its own.
+    /// </summary>
+    private static void EachLiveRowHasItsLetter(DrivenApp app, AutomationElement one, string menu)
+    {
+        string wrong = "nothing was read";
+        Assert.True(Retry.WhileFalse(() => DrivenApp.Once(menu, () => (wrong = Misplaced()) is "" ? "right" : null) is not null,
+                                     Patience, TimeSpan.FromMilliseconds(200)).Result,
+                    $"the {menu} menu's letters: {wrong}");
+
+        string Misplaced()
+        {
+            var letters = app.Desktop.FindAllDescendants(cf => cf.ByControlType(ControlType.Text).And(cf.ByProcessId(app.ProcessId)))
+                .Select(text => (Text: text, Name: text.Properties.Name.ValueOrDefault ?? ""))
+                .Where(text => text.Name.Length == 1 && text.Text.Parent?.Properties.ClassName.ValueOrDefault == "Popup")
+                .Select(text => (text.Name, text.Text.BoundingRectangle)).ToList();
+            var problems = new List<string>();
+            foreach (var row in one.Parent.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem)))
+            {
+                // "Alt, K".
+                string key = row.Properties.AccessKey.ValueOrDefault ?? "";
+                if (!row.IsEnabled || key.Length == 0) continue;
+                var box = row.BoundingRectangle;
+                var drawn = letters.Where(letter => letter.Name == key[^1..]).ToList();
+                if (drawn.Count != 1) problems.Add($"{row.Name} shows {key[^1..]} {drawn.Count} times");
+                else if (Middle(drawn[0].BoundingRectangle) is var middle && (middle < box.Top || middle > box.Bottom))
+                    problems.Add($"{key[^1..]} is drawn at {middle}, and its row, {row.Name}, is {box.Top} to {box.Bottom}");
+            }
+            return string.Join("; ", problems);
+        }
+
+        static int Middle(System.Drawing.Rectangle box) => box.Top + box.Height / 2;
+    }
+
     /// <summary>Ctrl+Alt is AltGr, a character a teacher may be typing.</summary>
     [UiFact]
     public void AltGrOpensNothing()
