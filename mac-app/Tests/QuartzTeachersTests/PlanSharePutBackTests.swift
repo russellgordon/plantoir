@@ -187,15 +187,15 @@ final class PlanSharePutBackTests: XCTestCase {
     // MARK: - Tests: what is said
 
     func testTheSheetsLines() {
-        XCTAssertEqual(PlanSharing.statusLines(steps: [], isPuttingBack: false), [])
-        XCTAssertEqual(PlanSharing.statusLines(steps: [.sending], isPuttingBack: false), [PlanSharingWording.sendingThePlans])
+        XCTAssertEqual(PlanSharing.statusLines(steps: [], isPuttingBack: false, isAShare: false), [])
+        XCTAssertEqual(PlanSharing.statusLines(steps: [.sending], isPuttingBack: false, isAShare: false), [PlanSharingWording.sendingThePlans])
         XCTAssertEqual(
-            PlanSharing.statusLines(steps: [.sending, .tooLateToCancel, .closingOlderCopy], isPuttingBack: false),
+            PlanSharing.statusLines(steps: [.sending, .tooLateToCancel, .closingOlderCopy], isPuttingBack: false, isAShare: false),
             [PlanSharingWording.closingOlderCopy]
         )
-        XCTAssertEqual(PlanSharing.statusLines(steps: [.sending], isPuttingBack: true), [PlanSharingWording.puttingBack])
+        XCTAssertEqual(PlanSharing.statusLines(steps: [.sending], isPuttingBack: true, isAShare: false), [PlanSharingWording.puttingBack])
         XCTAssertEqual(
-            PlanSharing.statusLines(steps: [.puttingBack, .newVersionWasLive], isPuttingBack: true),
+            PlanSharing.statusLines(steps: [.puttingBack, .newVersionWasLive], isPuttingBack: true, isAShare: false),
             [PlanSharingWording.puttingBack, PlanSharingWording.puttingBackMinute]
         )
     }
@@ -978,7 +978,7 @@ final class PlanSharePutBackTests: XCTestCase {
                     }
             """), what)
         }
-        let sheet: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareConsoleSheet.swift")
+        let sheet: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareSteps.swift")
         XCTAssertTrue(sheet.contains(".defaultButton(isEnabled: !planRunner.aLaterTryHasTheCourse)"))
     }
 
@@ -1002,11 +1002,11 @@ final class PlanSharePutBackTests: XCTestCase {
             "The new version may be open to anyone with the address.",
             "Plantoir also tries again every few minutes while it is open.",
         ])
-        let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
+        let panel: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareSteps.swift")
         XCTAssertTrue(panel.contains("""
-                                PlanNotPutBackSummary(notice: notPutBackNotice)
-                                if let builderTrouble {
-                                    BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
+                    PlanNotPutBackSummary(notice: notPutBackNotice)
+                    if let builderTrouble {
+                        BuilderTroubleView(trouble: builderTrouble, task: .other)
         """))
     }
 

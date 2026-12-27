@@ -41,11 +41,9 @@ final class SheetTitleScanTests: XCTestCase {
         // #454: asking before adding Plantoir's section to a teacher's own
         // AGENTS.md or CLAUDE.md; the file it found is said under the title.
         ("AgentGuidanceSheet", "AgentGuidanceSheet.swift", true),
-        // #709: a share of unit plans, its console in a sheet of its own,
-        // and the open share's lists, with the by-name sentence under the
-        // title.
-        ("PlanShareConsoleSheet", "Planning/PlanShareConsoleSheet.swift", false),
-        ("PlanShareListsSheet", "Planning/PlanShareListsSheet.swift", true),
+        // #992: a share of unit plans is one sheet with one title; each step
+        // puts its own question under it.
+        ("PlanShareSheet", "Planning/PlanShareSheet.swift", false),
         // #834: the question about a taken name, Remove Group and Start the Groups Again, one
         // sentence under the title and the facts as rows.
         ("FactsQuestionSheet", "Helpers/FactsQuestionSheet.swift", true),
@@ -71,13 +69,13 @@ final class SheetTitleScanTests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Twenty-seven sheets (#723's old websites, #1068's versions kept, #870's folder that could not be opened, #1008's wait for Obsidian, #785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
+    /// Twenty-six sheets (#723's old websites, #1068's versions kept, #870's folder that could not be opened, #1008's wait for Obsidian, #785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #992's one, #572's
     /// New Group and Rename Group sheet, and #834's facts sheet), each titled through `SheetTitle`
     /// (the facts sheet apart, `questionSheet`), in
     /// the shape it is listed with — and no title in those files at `.title2`
     /// or larger.
     func testEverySheetIsTitledByTheOneShape() throws {
-        XCTAssertEqual(SheetTitleScanTests.sheets.count, 27)
+        XCTAssertEqual(SheetTitleScanTests.sheets.count, 26)
         var problems: [String] = []
         for sheet in SheetTitleScanTests.sheets {
             let source: String = try SheetTitleScanTests.source(of: sheet.file)

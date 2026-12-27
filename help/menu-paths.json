@@ -247,6 +247,21 @@
    "system": true,
    "windowsKey": "Ctrl+Z"
   },
+  "editFindFind": {
+   "mac": "Edit \u25b8 Find \u25b8 Find\u2026",
+   "windows": null,
+   "system": true
+  },
+  "editMoveToShared": {
+   "mac": "Edit \u25b8 Move to Shared",
+   "windows": null,
+   "system": true
+  },
+  "editMoveToNotShared": {
+   "mac": "Edit \u25b8 Move to Not Shared",
+   "windows": null,
+   "system": true
+  },
   "editRedo": {
    "mac": "Edit \u25b8 Redo",
    "windows": "Edit \u25b8 Redo",

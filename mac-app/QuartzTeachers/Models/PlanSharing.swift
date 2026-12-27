@@ -880,14 +880,25 @@ nonisolated enum PlanSharingWording {
     static let courseRowMark: String = "The {year} unit plans may still be open. See the Planning tab."
     static let stoppingSheetTitle: String = "Stopping Sharing the {year} Unit Plans"
     static let sharingSheetTitle: String = "Sharing the {year} Unit Plans"
+    static let changingPasswordSheetTitle: String = "Changing the Password for the {year} Unit Plans"
+    static let checkingThePlans: String = "Checking the plans…"
+    static let back: String = "Back"
+    static let notShared: String = "The unit plans were not shared."
+    static let notSharedAgain: String = "The unit plans were not shared again. What you shared before is still there."
+    static let passwordNotChanged: String = "The password was not changed."
+    static let stillShared: String = "The unit plans are still shared."
+    static let couldNotReachCloudflare: String = "Plantoir could not reach Cloudflare. Check that this computer is online, then try again."
+
+    /// unitPlanning.share.refusals.notProtectedYet, as `share_plan.py` says it.
+    static let notProtectedYet: String = "These plans were sent, but Plantoir could not confirm that the address asks for the password, so they are not shown as protected and may be open to anyone with the address. Share Again in a minute."
     static let tryAgain: String = "Try Again"
     /// unitPlanning.share.refusals.oldCopyStillThere, shown on the bar while
     /// the marker's oldCopies is above 0 (review M2).
     static let oldCopyStillThere: String = "These plans are shared as you asked, but an earlier copy could not be removed and may still open at its own address. Share Again to try once more."
     static let listsSheetTitle: String = "Share these files?"
-    static let consoleSheetTitle: String = "Sharing unit plans"
     static let listsByName: String = "Both lists are by file name only. Plantoir has not read the files, so an answer written inside a page or a PDF is shared with it."
     static let listsShareButton: String = "Share"
+    static let listsContinueButton: String = "Continue"
     static let courseBusy: String = "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished."
     static let changePasswordNote: String = "A new password applies to this school year's plans once they are shared again; an earlier year keeps the password it was shared with."
     static let newPasswordSavedTitle: String = "Share the plans again with the new password?"
@@ -946,7 +957,6 @@ nonisolated enum PlanSharingWording {
             "earlierYear": earlierYear,
             "changePasswordNote": changePasswordNote,
             "courseBusy": courseBusy,
-            "consoleSheetTitle": consoleSheetTitle,
             "lastShareUnfinished": lastShareUnfinished,
             "sendingThePlans": sendingThePlans,
             "puttingBack": puttingBack,
@@ -974,6 +984,14 @@ nonisolated enum PlanSharingWording {
             "courseRowMark": courseRowMark,
             "stoppingSheetTitle": stoppingSheetTitle,
             "sharingSheetTitle": sharingSheetTitle,
+            "changingPasswordSheetTitle": changingPasswordSheetTitle,
+            "checkingThePlans": checkingThePlans,
+            "back": back,
+            "notShared": notShared,
+            "notSharedAgain": notSharedAgain,
+            "passwordNotChanged": passwordNotChanged,
+            "stillShared": stillShared,
+            "couldNotReachCloudflare": couldNotReachCloudflare,
             "tryAgain": tryAgain,
             "newPasswordSavedTitle": newPasswordSavedTitle,
             "newPasswordSavedMessage": newPasswordSavedMessage,

@@ -3523,7 +3523,7 @@
   "progressViewWhyMightThisTakeAWhileLink": {
    "label": "Why might this take a while?",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift"
+    "file": "mac-app/QuartzTeachers/Views/Console/TaskPanelParts.swift"
    },
    "windows": {
     "label": "Why might this take a while?",
@@ -4081,17 +4081,6 @@
     "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },
-  "sharePlanConsoleTitle": {
-   "label": "Sharing unit plans",
-   "mac": {
-    "say": "shared-rules#unitPlanning.share.words.consoleSheetTitle"
-   },
-   "windows": {
-    "label": "Sharing unit plans",
-    "say": "shared-rules#unitPlanning.share.words.consoleSheetTitle",
-    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
-   }
-  },
   "sharePlanListsTitle": {
    "label": "Share these files?",
    "mac": {
@@ -4114,25 +4103,41 @@
     "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },
+  "sharePlanListsContinueButton": {
+   "label": "Continue",
+   "mac": {
+    "say": "shared-rules#unitPlanning.share.openShareLists.continueButton"
+   },
+   "windows": {
+    "none": "Windows still shows a share as dialogs one over another (#992)."
+   }
+  },
+  "sharePlanBack": {
+   "label": "Back",
+   "mac": {
+    "say": "shared-rules#unitPlanning.share.words.back"
+   },
+   "windows": {
+    "none": "Windows still shows a share as dialogs one over another (#992)."
+   }
+  },
   "sharePlanDontShare": {
-   "label": "Don't Share",
+   "label": "Move to Not Shared",
    "mac": {
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToNotShared"
    },
    "windows": {
     "label": "Don't Share",
-    "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToNotShared",
     "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },
   "sharePlanMoveToShared": {
-   "label": "Share",
+   "label": "Move to Shared",
    "mac": {
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToShared"
    },
    "windows": {
     "label": "Share",
-    "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToShared",
     "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },

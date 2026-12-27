@@ -309,9 +309,9 @@ struct PlanShareDocumentTable: NSViewRepresentable {
 
         // MARK: - Functions: the context menu
 
-        /// One item, "Don't Share" in Shared and "Share" in Not shared, for
-        /// the clicked row, with the rest of the selection when it is part
-        /// of it.
+        /// One item, "Move to Not Shared" in Shared and "Move to Shared" in Not
+        /// shared, for the clicked row, with the rest of the selection when it
+        /// is part of it.
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             guard let tableView = tableView else {
@@ -322,12 +322,12 @@ struct PlanShareDocumentTable: NSViewRepresentable {
                 return
             }
             let title: String = table == .shared ? PlanShareTableWording.moveToNotShared : PlanShareTableWording.moveToShared
-            // The key the sheet answers for the same move, shown on the item
-            // so it can be found (#457: shortcuts are discovered on menus).
+            // The Edit menu's key for the same move, shown here too (ruling 12
+            // of round 42).
             let arrow: Int = table == .shared ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey
             let key: String = String(Character(UnicodeScalar(UInt16(arrow)) ?? " "))
             let item: NSMenuItem = NSMenuItem(title: title, action: #selector(moveFromTheMenu(_:)), keyEquivalent: key)
-            item.keyEquivalentModifierMask = .command
+            item.keyEquivalentModifierMask = [.option, .command]
             item.target = self
             menu.addItem(item)
         }
@@ -376,47 +376,57 @@ enum PlanShareAnnouncer {
     }
 }
 
-/// The sheet's search field: the system's own (a magnifying glass and a
-/// clear button), filtering both tables as the teacher types. While its
-/// window has the keys, ⌘F puts the cursor in it and ⌘→ and ⌘← move the
-/// selected rows (`onMove`, true toward Not shared): a watcher on that
-/// window's key presses, removed with the field, because a shortcut is never
-/// hung on a button in a view (#457) and these are the sheet's own keys.
+/// The search field of the share's files: the system's own (a magnifying
+/// glass and a clear button), filtering both tables as the teacher types.
+/// Edit ▸ Find ▸ Find… puts the cursor in it (`PlanShareFilesInFront`).
 struct PlanShareSearchField: NSViewRepresentable {
 
     // MARK: - Stored properties
 
     @Binding var text: String
-    let onMove: (Bool) -> Void
+
+    /// Told of the field once it is made, for Find….
+    let made: (NSSearchField) -> Void
 
     // MARK: - Functions
 
     func makeCoordinator() -> Coordinator {
-        return Coordinator(text: $text, onMove: onMove)
+        return Coordinator(text: $text)
     }
 
     func makeNSView(context: Context) -> NSSearchField {
-        let field: NSSearchField = NSSearchField()
+        let field: FieldThatTakesTheKeys = FieldThatTakesTheKeys()
         field.placeholderString = PlanShareTableWording.searchPrompt
         field.setAccessibilityLabel(PlanShareTableWording.searchPrompt)
         field.setAccessibilityIdentifier("planShareSearch")
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
-        context.coordinator.field = field
-        context.coordinator.watchTheKeys()
+        made(field)
         return field
     }
 
     func updateNSView(_ field: NSSearchField, context: Context) {
         context.coordinator.text = $text
-        context.coordinator.onMove = onMove
         if field.stringValue != text {
             field.stringValue = text
         }
     }
 
-    static func dismantleNSView(_ field: NSSearchField, coordinator: Coordinator) {
-        coordinator.stopWatching()
+    // MARK: - Types
+
+    /// Takes the keys as it appears. A window gives them to its first box by
+    /// itself; a step that changes in place has to ask. Search fields,
+    /// https://developer.apple.com/design/human-interface-guidelines/search-fields:
+    /// "consider immediately focusing the field when a person navigates to
+    /// the area".
+    final class FieldThatTakesTheKeys: NSSearchField {
+
+        // MARK: - Functions
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.makeFirstResponder(self)
+        }
     }
 
     final class Coordinator: NSObject, NSSearchFieldDelegate {
@@ -424,15 +434,11 @@ struct PlanShareSearchField: NSViewRepresentable {
         // MARK: - Stored properties
 
         var text: Binding<String>
-        var onMove: (Bool) -> Void
-        weak var field: NSSearchField?
-        private var watcher: Any?
 
         // MARK: - Initializer
 
-        init(text: Binding<String>, onMove: @escaping (Bool) -> Void) {
+        init(text: Binding<String>) {
             self.text = text
-            self.onMove = onMove
         }
 
         // MARK: - Functions
@@ -441,70 +447,6 @@ struct PlanShareSearchField: NSViewRepresentable {
             if let field = notification.object as? NSSearchField {
                 text.wrappedValue = field.stringValue
             }
-        }
-
-        func watchTheKeys() {
-            watcher = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] (event: NSEvent) -> NSEvent? in
-                guard let self = self else {
-                    return event
-                }
-                return self.handle(event)
-            }
-        }
-
-        func stopWatching() {
-            if let watcher = watcher {
-                NSEvent.removeMonitor(watcher)
-            }
-            watcher = nil
-        }
-
-        /// Whether the cursor is in this search field.
-        func isTyping(in window: NSWindow) -> Bool {
-            guard let field = field, let editor = window.firstResponder as? NSText else {
-                return false
-            }
-            return editor.delegate === field
-        }
-
-        /// ⌘F, ⌘→ and ⌘← in this sheet's window, and Return while the
-        /// cursor is in the search field, which stays there rather than
-        /// press Cancel, the sheet's default button (review L5: the search
-        /// is made as the teacher types, so Return has nothing left to do).
-        /// Every other key passes.
-        func handle(_ event: NSEvent) -> NSEvent? {
-            guard let field = field, let window = field.window, event.window === window else {
-                return event
-            }
-            let modifiers: NSEvent.ModifierFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            let isReturn: Bool = event.keyCode == 36 || event.keyCode == 76
-            if isReturn && !modifiers.contains(.command) && isTyping(in: window) {
-                return nil
-            }
-            guard modifiers.contains(.command), !modifiers.contains(.option), !modifiers.contains(.control) else {
-                return event
-            }
-            let characters: String = event.charactersIgnoringModifiers ?? ""
-            if characters.lowercased() == "f" && !modifiers.contains(.shift) {
-                window.makeFirstResponder(field)
-                return nil
-            }
-            // In the search field ⌘→ and ⌘← keep their meaning there: the
-            // start and the end of the line.
-            if window.firstResponder is NSText {
-                return event
-            }
-            if let scalar = characters.unicodeScalars.first {
-                if scalar.value == UInt32(NSRightArrowFunctionKey) {
-                    onMove(true)
-                    return nil
-                }
-                if scalar.value == UInt32(NSLeftArrowFunctionKey) {
-                    onMove(false)
-                    return nil
-                }
-            }
-            return event
         }
     }
 }

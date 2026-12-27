@@ -41,7 +41,7 @@ final class PlanSharingTests: XCTestCase {
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    private static func share() throws -> [String: Any] {
+    static func share() throws -> [String: Any] {
         let planning: [String: Any] = try XCTUnwrap(try contract("shared-rules")["unitPlanning"] as? [String: Any])
         return try XCTUnwrap(planning["share"] as? [String: Any])
     }
@@ -340,21 +340,11 @@ final class PlanSharingTests: XCTestCase {
         }
     }
 
-    /// The sheet's title and buttons for that ending, and only then.
-    func testTheSheetIsNamedForTheRunOnlyWhenAnAddressIsStillOpen() throws {
-        let planRunner: PlanShareRunner = PlanShareRunner()
-        planRunner.year = 2026
-        planRunner.choice = .stop
-        XCTAssertEqual(planRunner.sheetTitle, PlanSharingWording.consoleSheetTitle)
-        planRunner.runner.planStillOpenNotice = PlanSharing.sheetNotice(
-            for: try PlanSharingTests.marker(PlanSharingTests.stillOpenMarker)
-        )
-        XCTAssertEqual(planRunner.sheetTitle, "Stopping Sharing the 2026-27 Unit Plans")
-        planRunner.choice = .shareAgain
-        XCTAssertEqual(planRunner.sheetTitle, "Sharing the 2026-27 Unit Plans")
-        let sheet: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareConsoleSheet.swift")
-        XCTAssertTrue(sheet.contains("planRunner.startAgain(choice)"))
-        XCTAssertTrue(sheet.contains(".keyboardShortcut(.cancelAction)"))
+    /// The sheet's button for that ending. Its title is the run's one title,
+    /// whatever the ending (`PlanShareSheetTests`).
+    func testTheSheetsTryAgainForAnOpenAddressIsTheNoticesOwn() throws {
+        let steps: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareSteps.swift")
+        XCTAssertTrue(steps.contains("planRunner.startAgain(choice)"))
     }
 
     /// Every reason `share_plan.py` can print reaches the trail.
@@ -502,6 +492,7 @@ final class PlanSharingTests: XCTestCase {
         XCTAssertEqual(section["sheetTitle"] as? String, PlanSharingWording.listsSheetTitle)
         XCTAssertEqual(section["byName"] as? String, PlanSharingWording.listsByName)
         XCTAssertEqual(section["shareButton"] as? String, PlanSharingWording.listsShareButton)
+        XCTAssertEqual(section["continueButton"] as? String, PlanSharingWording.listsContinueButton)
         for key in ["question", "questionProtected"] {
             let question: String = try XCTUnwrap(section[key] as? String)
             XCTAssertTrue(PlanShareLists.isTheListsQuestion(
@@ -538,8 +529,8 @@ final class PlanSharingTests: XCTestCase {
         XCTAssertFalse(runner.transcript.displayText.contains("PLANTOIR_PLAN_LISTS"))
     }
 
-    /// The share's question is answered only in the tables' sheet: the
-    /// plain question alert and the credential sheet never take it.
+    /// The share's question is answered only in the tables: the plain
+    /// question and the credential never take it.
     func testTheListsQuestionCanOnlyBeAnsweredInTheListsSheet() {
         for line in ["Share these files with anyone who has the address? [y/N]:",
                      "Share these files with anyone who has the address and the password? [y/N]:"] {
@@ -547,15 +538,17 @@ final class PlanSharingTests: XCTestCase {
             XCTAssertTrue(PlanShareLists.isTheListsQuestion(asked.question), line)
             XCTAssertNil(CredentialRequest.matching(asked.question))
         }
-        let runner: ScriptRunner = ScriptRunner()
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        let runner: ScriptRunner = planRunner.runner
+        runner.isRunning = true
         runner.isAwaitingInput = true
         runner.isAskingAboutPlanShareLists = true
-        XCTAssertEqual(TaskProgressView.questionSurface(for: runner), .planShareLists)
+        XCTAssertEqual(planRunner.step, .files)
         runner.pendingCredentialRequest = CredentialRequest.unitPlanPassword
-        XCTAssertEqual(TaskProgressView.questionSurface(for: runner), .planShareLists)
+        XCTAssertEqual(planRunner.step, .files)
         runner.isAskingAboutPlanShareLists = false
         runner.pendingCredentialRequest = nil
-        XCTAssertEqual(TaskProgressView.questionSurface(for: runner), .plainQuestion)
+        XCTAssertEqual(planRunner.step, .plainQuestion)
         XCTAssertFalse(PlanShareLists.isTheListsQuestion("Fix course code to 'ICS3O'?"))
     }
 
