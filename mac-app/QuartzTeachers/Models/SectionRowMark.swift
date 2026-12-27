@@ -169,6 +169,8 @@ nonisolated enum SectionRowMarkWording {
     static let previewOpen: String = "Preview is open"
     static let deployedToday: String = "Deployed at {time}"
     static let deployedOnAnotherDay: String = "Deployed on {day} at {time}"
+    static let deployFailed: String = "A deploy that was set to happen on its own failed. Open this section to see what happened."
+    static let deployNotStarted: String = "A deploy that was set to happen on its own was not started. Open this section to see why."
 
     // MARK: - Functions
 

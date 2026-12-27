@@ -1235,7 +1235,7 @@ final class ScheduledDeployTests: XCTestCase {
         for failed in [true, false] {
             let tooltip: String = SidebarView.stoppedPublishTooltip(failed: failed)
             XCTAssertTrue(
-                tooltip.contains("did not get through"),
+                tooltip.contains(failed ? "on its own failed." : "on its own was not started."),
                 "The hover text has to say what went wrong in words a teacher would use"
             )
             XCTAssertTrue(

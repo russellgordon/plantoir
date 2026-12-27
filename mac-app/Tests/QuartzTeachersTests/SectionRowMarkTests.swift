@@ -116,8 +116,8 @@ final class SectionRowMarkTests: XCTestCase {
     }
 
     /// A deploy set for later that failed has a mark of another shape than one
-    /// Plantoir did not start (ruling 278.2), and either one's words and name
-    /// are the stopped deploy's.
+    /// Plantoir did not start (ruling 278.2), and a sentence of its own (279).
+    /// Either one's name is the stopped deploy's.
     func testTheStoppedDeploysTwoMarksAreTheContracts() throws {
         let marks: [String: Any] = try XCTUnwrap(rule()["marks"] as? [String: Any])
         let stopped: [String: Any] = try XCTUnwrap(marks["deployStopped"] as? [String: Any])
@@ -133,7 +133,7 @@ final class SectionRowMarkTests: XCTestCase {
             )
             XCTAssertEqual(
                 SidebarView.markHelp(mark, hasProblems: true),
-                SidebarView.stoppedPublishTooltip(failed: failed) + " " + SectionProblemsWording.markerHelp
+                (failed ? SectionRowMarkWording.deployFailed : SectionRowMarkWording.deployNotStarted) + " " + SectionProblemsWording.markerHelp
             )
         }
     }
@@ -171,6 +171,8 @@ final class SectionRowMarkTests: XCTestCase {
         XCTAssertEqual(SectionRowMarkWording.previewOpen, words["previewOpen"] as? String)
         XCTAssertEqual(SectionRowMarkWording.deployedToday, words["deployedToday"] as? String)
         XCTAssertEqual(SectionRowMarkWording.deployedOnAnotherDay, words["deployedOnAnotherDay"] as? String)
+        XCTAssertEqual(SectionRowMarkWording.deployFailed, words["deployFailed"] as? String)
+        XCTAssertEqual(SectionRowMarkWording.deployNotStarted, words["deployNotStarted"] as? String)
 
         let reader: DateFormatter = DateFormatter()
         reader.locale = Locale(identifier: "en_US_POSIX")
