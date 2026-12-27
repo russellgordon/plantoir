@@ -51,8 +51,8 @@ public sealed record AssistantSetUpButtonShown(AssistantSetUpButton Button, stri
 public sealed record AssistantSetUpRow(string Line, bool IsUnderWay, string? WaitingLine, IReadOnlyList<AssistantSetUpButtonShown> Buttons);
 
 /// <summary>The confirmation before anything is downloaded.</summary>
-/// <param name="EducationPage">Help's page on the maker's education benefits, or null: then neither education line is drawn.</param>
-public sealed record AssistantSetUpConfirmation(string Title, string Body, string PlansLink, Uri PlansPage, Uri? EducationPage);
+/// <param name="EducationPage">The id of Help's page on the maker's education benefits, or null: then neither education line is drawn.</param>
+public sealed record AssistantSetUpConfirmation(string Title, string Body, string PlansLink, Uri PlansPage, string? EducationPage);
 
 /// <summary>
 /// Settings, Other Assistants (#903; the mac's <c>OtherAssistantsSettingsView</c>):
@@ -119,7 +119,7 @@ public static class AssistantSetUpPane
         AssistantSetUpWording.Filled(AssistantSetUpWording.ConfirmBody, agent),
         AssistantSetUpWording.Filled(AssistantSetUpWording.ConfirmPlansLink, agent),
         agent.PlansPage,
-        agent.EducationHelpAnchor is { } anchor ? PlantoirHelp.PageFor(anchor) : null);
+        agent.EducationHelpAnchor);
 
     /// <summary>Its rows are <c>outsideAgents.setUp.removeQuestionRows</c>, pinned by <c>QuestionRowsContractTests</c>.</summary>
     public static FactsQuestion RemoveQuestion(AssistantSetUpAgent agent) => new(

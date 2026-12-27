@@ -82,7 +82,9 @@ internal static class Program
         string root = Arg(args, "--root") ?? throw new ArgumentException("--root");
         string udf = Arg(args, "--udf") ?? throw new ArgumentException("--udf");
         string mode = Arg(args, "--mode") ?? "proxy";
-        string host = Arg(args, "--host") ?? LocalSiteGuard.PlansHost;
+        // The installed Help's pages (#886): its host, its file types, its policy, and its own scripts.
+        bool helpBook = Array.IndexOf(args, "--help-book") >= 0;
+        string host = Arg(args, "--host") ?? (helpBook ? HelpBook.Host : LocalSiteGuard.PlansHost);
         bool hand = Array.IndexOf(args, "--hand") >= 0;
 
         var options = mode == "proxy" ? LocalPagesEnvironment.Options() : new CoreWebView2EnvironmentOptions();
@@ -95,15 +97,17 @@ internal static class Program
         controller.IsVisible = true;
         var core = controller.CoreWebView2;
 
-        var guard = new LocalSiteGuard(root, host, LocalSiteGuard.PlanContentTypes);
+        var guard = new LocalSiteGuard(root, host, helpBook ? HelpBook.ContentTypes : LocalSiteGuard.PlanContentTypes);
         var site = GuardedSite.Attach(core, environment, guard, new GuardedSite.Options(
             (address, newWindow, clicked) => hand && address.StartsWith("plantoir-coverage:", StringComparison.OrdinalIgnoreCase)
                 ? (clicked ? LocalPageDecision.HandToTheApp : LocalPageDecision.Refuse)
                 : PlanNavigation.Decide(address, newWindow, clicked, guard),
             uri => Say("OUTSIDE " + uri.AbsoluteUri),
             hand ? raw => Say("APP " + raw) : null,
-            Arg(args, "--csp") is { } csp ? (csp == "none" ? "" : csp) : GuardedSite.PlansContentSecurityPolicy,
-            AllowPrint: true), message => Say("ERROR " + message));
+            Arg(args, "--csp") is { } csp ? (csp == "none" ? "" : csp)
+                : helpBook ? HelpBook.ContentSecurityPolicy : GuardedSite.PlansContentSecurityPolicy,
+            AllowPrint: true,
+            PagesArePlantoirsOwn: helpBook), message => Say("ERROR " + message));
         if (site is null) return 2;
         Say("ATTACHED");
         site.Answered += (address, served) => Say((served ? "REQ served " : "REQ refused ") + address);
@@ -128,7 +132,7 @@ internal static class Program
         var steps = new List<string>();
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--hand") continue;
+            if (args[i] is "--hand" or "--help-book") continue;
             if (args[i].StartsWith("--", StringComparison.Ordinal)) { i++; continue; }
             steps.Add(args[i]);
         }

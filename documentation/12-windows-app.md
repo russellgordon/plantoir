@@ -10512,14 +10512,13 @@ same. The publishing path changed, so `verify-deploy.ps1` runs at the cut
 
 **Help ▸ Plantoir Help**, first in Help, with F1 — Windows' Help key —
 through `MainWindow.Invoke` like every menu key, so `DialogGate.Holds(…,
-"F1")` keeps it from acting under a dialog. It opens
-https://plantoir.app/support/ (`Core/Models/PlantoirHelp.cs`, the mac's
-address) through `Services/ExternalLinks.Open`, which in a redirected run
+"F1")` keeps it from acting under a dialog. Until #886 it opened
+https://plantoir.app/support/ in the browser; it now opens the app's own Help
+window ("Plantoir Help on Windows", below). `Services/ExternalLinks.Open`,
+written for it, opens a web address in the browser, and in a redirected run
 (`--state-dir`) appends the address to `links-opened.txt` in the state folder
-instead of opening a browser — a UI test reads what WOULD have opened and
-never puts a browser in front of the person at the desk. Trail: `opened
-Plantoir Help`, "Help ▸ Plantoir Help — opened the support page in the
-browser". Both events left the `NamedGapLedger` with this batch.
+instead: a UI test reads what WOULD have opened and never puts a browser in
+front of the person at the desk. Both events left the `NamedGapLedger` with this batch.
 
 **Testing it**: unit — `CloudflareAccountInSettingsTests` (the three lines,
 nothing-changed, never the ID, the pane's problem rule, "Not set yet", the
@@ -17211,10 +17210,7 @@ already runs it on the real `help/` in the gate.
 ### What follows 886a, and what each waits for
 
 - **886b** is built: the next section.
-- **886c**, after #790's 790b (`GuardedSite`, its proxied environment and
-  the headless probe): the Help window, `Help.Open(pageId, from)`, Help ▸
-  Plantoir Help and F1, the bundle target and its prerequisite, the trail
-  lines.
+- **886c** is built: "The Help window", below.
 - **886d**, after all the Mac's pages are in and Windows' #897/#900 menu
   items have merged: the menu table, the Windows golden and the Windows
   columns, then the Windows runs written by Fable.
@@ -17244,6 +17240,39 @@ Rejected: committing the built folder (it would go stale silently); building
 it only in `publish.ps1` (a developer's build would then have no Help to
 open); failing the app's build on a missing name (a page written on the mac
 would stop every Windows build).
+
+### 886c: the Help window (D9b)
+
+Help ▸ Plantoir Help and F1 open `Plantoir/Views/HelpWindow.cs` on the contents
+page; Help ▸ Publishing and Deploying, a tip's button and the links of Settings
+▸ Other Assistants open it on a page, through the one door
+`HelpWindow.ShowPage(id)`, which writes the trail's line ("opened Plantoir Help
+at the page <id>", the mac's; the contents page is `plantoir-help`, its own
+anchor). One window for the app, brought forward when asked again.
+
+- **What it shows** is `Core/Models/HelpBook.cs`: the `Help` folder beside
+  Plantoir.exe, served file by file through `LocalSiteGuard` and `GuardedSite`
+  in `LocalPagesEnvironment` (the dead proxy), exactly as a unit plan is.
+  Nothing is fetched. A link the teacher clicks to the web opens in their
+  browser (`PlanNavigation`'s rule).
+- **Help's own pages run their own script files**, which a plan's never do:
+  the search is the contents page's script, asked with `?q=`.
+  `GuardedSite.Options.PagesArePlantoirsOwn` says so, and the page policy
+  (`HelpBook.ContentSecurityPolicy`) runs no script written into a page and lets
+  none connect anywhere.
+- **Keys.** The same option leaves the web view its own keys, because no key of
+  the app arrives while the keyboard is in a page: Alt+Left, Alt+Right, find on
+  the page, zoom and print. On the row above the page, Alt+Left and Alt+Right
+  are the buttons' and Ctrl+F the search box's.
+- **Updating** empties `{app}\Help` first (`installer.iss`, `[InstallDelete]`),
+  so a page a later release drops does not stay.
+
+Rejected: mapping the folder to a host (`SetVirtualHostNameToFolderMapping`),
+which serves without the app's own check of each file; a Contents button, since
+every page's first line links to the contents. The Help link beside a deploy
+token still opens the web copy: it is in a dialog, whose Help button is 886e.
+Tests: `HelpBookTests`, `HelpWindowWiringTests`, `HelpInTheGuardedViewTests`
+(the real web view, through `Plantoir.GuardProbe`), `PlantoirHelpUiTests`.
 
 ## How late a scheduled deploy may still run (#1172)
 

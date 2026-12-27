@@ -118,6 +118,7 @@ Type: filesandordirs; Name: "{app}\runtime\vendor\geogebra"
 Type: filesandordirs; Name: "{app}\runtime\wrangler"
 Type: filesandordirs; Name: "{app}\runtime\python"
 Type: filesandordirs; Name: "{app}\Toolchain\scripts\__pycache__"
+Type: filesandordirs; Name: "{app}\Help"
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

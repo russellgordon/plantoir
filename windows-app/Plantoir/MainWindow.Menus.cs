@@ -973,20 +973,15 @@ public sealed partial class MainWindow
 
     // ---- Help ▸ Plantoir Help -------------------------------------------------
 
-    /// <summary>The support page, in the browser (#491; the mac's item and address).</summary>
-    private void OpenPlantoirHelp()
+    /// <summary>Help's contents page, in Plantoir's own Help window (#886).</summary>
+    private static void OpenPlantoirHelp()
     {
-        if (!ExternalLinks.Open(new Uri(PlantoirHelp.SupportPage))) return;
-        ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.TrailLine);
+        HelpWindow.ShowContents();
         App.Tips.Used("findAnswersInHelp");
     }
 
     // ---- Help ▸ Publishing and Deploying ----------------------------------
 
-    /// <summary>Help's page about the two words, in the browser as Plantoir Help is (#991, HIG D14).</summary>
-    private static void OpenPublishingAndDeploying()
-    {
-        if (ExternalLinks.Open(new Uri(PlantoirHelp.PublishingAndDeployingPage)))
-            ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.PublishingAndDeployingTrailLine);
-    }
+    /// <summary>Help's page about the two words, in the same window (#991, HIG D14).</summary>
+    private static void OpenPublishingAndDeploying() => HelpWindow.ShowPage(PlantoirHelp.PublishingAndDeployingPageId);
 }
