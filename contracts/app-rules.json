@@ -5621,6 +5621,19 @@
                 "--version"
               ],
               "settingsFolderVariable" : "COPILOT_HOME",
+              "checksums" : {
+                "publishedAt" : "https://github.com/github/copilot-cli/releases/latest/download/SHA256SUMS.txt",
+                "algorithm" : "SHA-256",
+                "line" : "One file a line: 64 hexadecimal digits in either case, a space, a space or *, and the file's name to the end of the line. The line read is the one whose name is the last part of installerURL, exactly.",
+                "steps" : "Fetched from publishedAt before the archive is, through the same allowedAddresses. When it cannot be fetched, or names no such file, the archive is not downloaded and the end is couldNotFetch: there is no set-up without the check. Once the archive is in the work folder its SHA-256 is worked out and compared, before it is opened or anything in it is unpacked. When the two differ the end is notAsPublished (setUp.onWindows): nothing is unpacked, started, recorded or put in the home folder, and the work folder goes with the download in it.",
+                "keptCurrent" : "No value is written here or in the app, so nothing changes with a release. Both addresses are GitHub's newest release, and the value is read at each set-up, a moment before the archive is asked for.",
+                "whatItProves" : "That the archive arrived whole and as GitHub published it. It comes from the same host as the archive, so whose program it is stays the signature's question, asked as before once the program is unpacked and before it is put in its place or started. Both have to pass.",
+                "why" : "#903, 2026-12-27. GitHub's own set-up for the Mac and Linux (install.sh, read that day) checks its archive against the same file at the same address, but goes on without the check when the file cannot be fetched. SHA256SUMS.txt was in each of the four releases looked at (1.0.100, 1.0.120, 1.0.128 and 1.0.129), and its two Windows lines for 1.0.129 match the digests GitHub's releases listing gives.",
+                "rejected" : [
+                  "A value written in the contract or the app: it would be wrong at GitHub's next release, and a set-up would then fail for every teacher until Plantoir's.",
+                  "The digest in GitHub's releases listing: another host (api.github.com) for a school to allow, which limits how often one network may ask, for the same value."
+                ]
+              },
               "steps" : "GitHub has no set-up for Windows, so installerURL is its own program in an archive, {architecture} being this PC's kind, and in steps the fetch is of the archive, into Plantoir's work folder, before the record is written. There Plantoir also unpacks holds, and nothing else, and checks that its maker signed it: a program that is not there or not its maker's ends the set-up with nothing put in place. In place of the run, Plantoir moves it to the one path in programs, never over a file already there, and starts it once with startedOnceWith, in childEnvironment, with settingsFolderVariable naming the work folder. The checks after a run follow as for the others.",
               "why" : "Russell, ruling 245.2, 2026-12-25: GitHub's own program and nothing else. Started once because the program unpacks itself into AppData/Local/copilot the first time (8 s on a PC, measured): done here, that folder is this set-up's, so Remove takes it, and a school PC that does not let the program start says so now. Without settingsFolderVariable that start would make an empty .copilot in the home folder.",
               "rejected" : [
@@ -6260,6 +6273,29 @@
         "Checking the signature on every app activation (review M1): up to 2.3 s each time Plantoir comes to the front; it is checked after the set-up, and the door finds the program as it always did.",
         "Prompting the teacher to add ~/.local/bin to their start-up file for Claude Code or GitHub Copilot: Plantoir adds no line it was not asked to add (review H4); Help says what the teacher's own Terminal finds."
       ],
+      "onWindows" : {
+        "why" : "#903, 2026-12-27. On a PC Plantoir downloads GitHub's program itself, so it can find that the download is not the file GitHub published (agents[copilot].onWindows.archive.checksums). A Mac runs the maker's own set-up, which makes that check inside itself and ends with a status, so a Mac never has this end, state or sentence. They are kept here, apart from wording and stateCases, which both apps run whole; a PC runs both together.",
+        "outcome" : "lastOutcome has one more value on a PC: notAsPublished. On the trail: {the archive's file name} was not the file its maker published, so it was taken away.",
+        "wording" : {
+          "failedNotAsPublished" : "Plantoir didn’t set up {tool}: the download isn’t the same as the one {maker} published, so Plantoir took it away again. It was probably damaged on the way. Try again, or try on another network."
+        },
+        "stateCases" : [
+          {
+            "name" : "the download is not the file its maker published",
+            "given" : {
+              "found" : false,
+              "recorded" : null,
+              "activity" : "idle",
+              "lastOutcome" : "notAsPublished",
+              "signIn" : "notAsked",
+              "status" : "notAsked",
+              "hasSignedInCheck" : false,
+              "recordSetAside" : false
+            },
+            "expect" : "failedNotAsPublished"
+          }
+        ]
+      },
       "wordingHow" : "{tool} is the agent's displayName, {maker} its maker, {menuItem} its item in Revise With (agents[].menuItem). Each state's sentence is the wording key of the same name; a Remove that could not take everything away shows removeIncomplete in its place. signInWindowIntro and signInWindowDone are the sign-in window's own first and last lines. Rule 1 holds for every one: no installer, script, terminal, PATH, shell, binary or signature."
     },
     "whatADoorIs" : "Plantoir finds the assistant's command-line tool and starts it in a terminal, in the teacher's working folder, with Plantoir's MCP server already connected and an opening message already sent. The teacher types no command and watches a real session in a real terminal window. Nothing is left in the folder Obsidian is watching, and nothing global is touched."
