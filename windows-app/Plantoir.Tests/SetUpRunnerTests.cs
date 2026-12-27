@@ -67,10 +67,13 @@ public class SetUpRunnerTests : IDisposable
             return Task.FromResult(host != Silent);
         }
 
-        public Task<SetUpFetched> FetchAsync(Uri address, IReadOnlyList<string> allowedAddresses, CancellationToken stop)
+        public Func<CancellationToken, Task> WhileFetching = _ => Task.CompletedTask;
+
+        public async Task<SetUpFetched> FetchAsync(Uri address, IReadOnlyList<string> allowedAddresses, CancellationToken stop)
         {
             Asked.Add("fetch " + address);
-            return Task.FromResult(address == Copilot.Recipe!.Archive!.Checksums ? Checksums() : Fetched);
+            await WhileFetching(stop);
+            return address == Copilot.Recipe!.Archive!.Checksums ? Checksums() : Fetched;
         }
 
         private byte[]? _packed;
@@ -448,23 +451,29 @@ public class SetUpRunnerTests : IDisposable
         Assert.Empty(Record.Read()!);
     }
 
-    [Fact]
-    public async Task AStopWhileCopilotIsDownloadingLeavesNothing()
+    [Theory]
+    [InlineData(true)]    // its published checksum is being asked for
+    [InlineData(false)]   // the archive itself is on its way
+    public async Task AStopWhileCopilotIsDownloadingLeavesNothing(bool isTheChecksum)
     {
         string[] before = InTheHome();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _world.WhileDownloading = async stop =>
+        async Task UntilStopped(CancellationToken stop)
         {
             var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using CancellationTokenRegistration whenStopped = stop.Register(() => ended.TrySetCanceled(stop));
             started.SetResult();
             await ended.Task;
-        };
+        }
+        if (isTheChecksum) _world.WhileFetching = UntilStopped;
+        else _world.WhileDownloading = UntilStopped;
         SetUpRunner runner = Runner(Copilot);
         Task<SetUpOutcome> performing = runner.PerformAsync(_ => { });
         await started.Task;
         runner.Stop();
-        Assert.Equal(new SetUpOutcome(SetUpEnding.Stopped), await performing);
+        // The bound is for a stop that never arrives, which would otherwise be waited on for ever.
+        Assert.Equal(new SetUpOutcome(SetUpEnding.Stopped), await performing.WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal(!isTheChecksum, _world.Asked.Contains("download copilot"));
         Assert.Equal(before, InTheHome());
         Assert.Empty(_world.Commands);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));

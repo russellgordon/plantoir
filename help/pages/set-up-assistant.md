@@ -183,5 +183,5 @@ A set-up that fails leaves nothing behind: Plantoir takes away what it had added
 - **The assistant opens, but its maker turns you away.** Your account may not include the tool. The maker's page, linked above, says which accounts do.
 
 {{windows}}
-- **The download is not the same as the one GitHub published.** This line is for GitHub Copilot. The download was probably damaged on the way. Plantoir took it away again and set nothing up. Press {{control:otherAssistantsTryAgain}}. If it happens again, use another network.
+- **The download is not the same as the one GitHub published.** This line is for GitHub Copilot. Plantoir took it away again and set nothing up. Press {{control:otherAssistantsTryAgain}}. If it happens again, use another network.
 {{/windows}}
