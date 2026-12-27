@@ -342,6 +342,12 @@ nonisolated enum RestoreWholeCourseWording {
         return "\(course) is not in Courses & Clubs. Restore the course first, then restore this section into it."
     }
 
+    /// The end of the line on the page of a section inside an archived course,
+    /// after when the course was archived (#1002, ruling 269.1).
+    static func restoreTheCourseForThisSection(course: String) -> String {
+        return "To bring this section back, restore \(course)."
+    }
+
     /// Said once per opening when another computer's restore of a course
     /// has not settled and the course has no settings here, so it is
     /// missing from the sidebar (the implementation review's I2), and again

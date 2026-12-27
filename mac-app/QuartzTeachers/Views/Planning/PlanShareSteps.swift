@@ -103,10 +103,7 @@ struct PlanShareDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TaskDetailsButton(
-                isShowingDetails: $isShowingDetails,
-                title: isShowingDetails ? "Hide Details" : "Show Details"
-            )
+            TaskDetailsButton(isShowingDetails: $isShowingDetails)
             // The row's own side margin, so its arrow lines up with the text.
             .padding(.leading, -12)
             if isShowingDetails {
@@ -350,7 +347,7 @@ struct PlanShareResultStep: View {
                 }
             }
             .onAppear {
-                openTheDetailsWhenNothingElseSaysWhy()
+                openTheDetailsWhenTheyListWhatToFix()
             }
         }
     }
@@ -389,19 +386,24 @@ struct PlanShareResultStep: View {
 
     // MARK: - Functions
 
-    /// A failure is worth reading about, when Plantoir has no words for it.
-    func openTheDetailsWhenNothingElseSaysWhy() {
+    /// Only the details hold the things in the plans that need fixing first.
+    /// After any other failure they stay closed, one with no known cause
+    /// included (ruling 269.5). Disclosure controls: "Use a disclosure control
+    /// to hide details until they're relevant."
+    func openTheDetailsWhenTheyListWhatToFix() {
         if planRunner.notPutBackNotice != nil || builderTrouble != nil || planRunner.runner.planStillOpenNotice != nil {
             return
         }
-        if case .failed(_, let why) = planRunner.outcome, why == nil || planRunner.theDetailsListWhatToFix {
+        if planRunner.theDetailsListWhatToFix {
             isShowingDetails = true
         }
     }
 }
 
 /// What did not happen, with the sign of something wrong, then why
-/// (unitPlanning.share.oneSheet.failed).
+/// (unitPlanning.share.oneSheet.failed). When Plantoir does not know why, what
+/// to do instead, a line each (`noKnownCause`, ruling 269.5). Writing: "be
+/// clear about what someone can do to fix it."
 struct PlanShareFailureSummary: View {
 
     // MARK: - Stored properties
@@ -428,6 +430,13 @@ struct PlanShareFailureSummary: View {
                 Text(why)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("planShareFailureWhy")
+            } else {
+                Text(PlanSharingWording.tryAgainAdvice)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("planShareFailureTryAgain")
+                Text(PlanSharingWording.reportIfItHappensAgain)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("planShareFailureReport")
             }
         }
         .accessibilityElement(children: .contain)

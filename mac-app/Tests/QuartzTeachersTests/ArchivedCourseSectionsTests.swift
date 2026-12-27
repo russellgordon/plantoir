@@ -202,9 +202,10 @@ final class ArchivedCourseSectionsTests: XCTestCase {
 
     // MARK: - Functions: tests, the window
 
-    /// The section's page says whose it is and when it was archived, and has
-    /// no button; its course's page has both of its own.
-    func testTheSectionsPageHasNoButton() async throws {
+    /// The section's page says whose it is, when it was archived and how to
+    /// bring it back (ruling 269.1), and has no button; its course's page has
+    /// both of its own.
+    func testTheSectionsPageSaysHowToBringItBackAndHasNoButton() async throws {
         let (workspace, item) = try await archivedCourse(sections: [1, 2])
         workspace.selection = .archived(item.id)
         let coursePage: AccessibilityTree = try read(workspace)
@@ -213,7 +214,9 @@ final class ArchivedCourseSectionsTests: XCTestCase {
         workspace.selection = .archivedSection(item.id, 2)
         let sectionPage: AccessibilityTree = try read(workspace)
         XCTAssertTrue(says("ICS3U — Section 2", in: sectionPage), sectionPage.described())
-        XCTAssertTrue(says(item.subtitle, in: sectionPage), sectionPage.described())
+        XCTAssertTrue(
+            says("\(item.subtitle). To bring this section back, restore ICS3U.", in: sectionPage), sectionPage.described()
+        )
         XCTAssertEqual(sectionPage.elements(identifiedAs: "restoreArchivedButton").count, 0)
         XCTAssertEqual(sectionPage.elements(identifiedAs: "deleteArchivedButton").count, 0)
     }

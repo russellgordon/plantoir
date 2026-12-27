@@ -208,7 +208,7 @@ folders on purpose, and one of them publishes a real website.
 attention"**, naming the Media folder and the missing front page in plain words,
 with buttons **Put them back** and **OK**.
 
-**Also check** — press **Show details** in the console and scroll: you should
+**Also check** — press **Show Details** in the console and scroll: you should
 see the two ⚠️ sentences and NOT see any line beginning `PLANTOIR_HEALTH:`.
 That JSON line is how the app hears about the problem, and a teacher should
 never see it. It was visible until last night.

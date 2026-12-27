@@ -25,14 +25,32 @@ struct WhyTakingLongButton: View {
     }
 }
 
-/// The row that shows and hides a task's own output.
+/// `contracts/shared-rules.json` → `taskDetails` (Russell's ruling 269.3).
+///
+/// Buttons, https://developer.apple.com/design/human-interface-guidelines/buttons:
+/// "Using title-style capitalization, consider starting the label with a verb
+/// to help convey the button's action". Disk Utility says the same two.
+enum TaskDetailsWording {
+
+    // MARK: - Stored properties
+
+    static let show: String = "Show Details"
+    static let hide: String = "Hide Details"
+}
+
+/// The row that shows and hides a task's own output. Its words are its own, so
+/// every panel and sheet that has it says the same.
 struct TaskDetailsButton: View {
 
     // MARK: - Stored properties
 
     @Binding var isShowingDetails: Bool
 
-    let title: String
+    // MARK: - Computed properties
+
+    var title: String {
+        return isShowingDetails ? TaskDetailsWording.hide : TaskDetailsWording.show
+    }
 
     // MARK: - Body
 

@@ -529,6 +529,10 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.folderInTheWayTitle(course: "ICS3U"), try filled("folderInTheWayTitle"))
         XCTAssertEqual(RestoreWholeCourseWording.folderInTheWay(course: "ICS3U"), try filled("folderInTheWay"))
         XCTAssertEqual(RestoreWholeCourseWording.sectionNeedsItsCourse(course: "ICS3U"), try filled("sectionNeedsItsCourse"))
+        // Russell's ruling 269.1, word for word.
+        XCTAssertEqual(
+            RestoreWholeCourseWording.restoreTheCourseForThisSection(course: "ICS3U"), try filled("restoreTheCourseForThisSection")
+        )
         XCTAssertEqual(RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"), try filled("unfinishedOnAnotherComputer"))
         XCTAssertEqual(RestoreWholeCourseWording.leftAsItWasInUse(course: "ICS3U", name: "index.md"), try filled("leftAsItWasInUse", name: "index.md"))
         // #873 R5m, Russell's ruling 5 of 2026-12-07 and his answer to the

@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// Rendered INSIDE `TaskProgressView`, in the exact spot a single
 /// destination's own "Your website is live." section would sit — above
-/// "Show details", never pushed down past the (variable-height) console.
+/// "Show Details", never pushed down past the (variable-height) console.
 /// `TaskProgressView` itself is bound to `activeRunner` — whichever leg ran
 /// LAST — so its OWN link section only ever names one destination; a
 /// teacher who deployed to Netlify AND Cloudflare needs to see BOTH
