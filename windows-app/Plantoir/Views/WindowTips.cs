@@ -210,11 +210,7 @@ internal sealed class WindowTips
     {
         App.Tips.Close(tip, TipWentBy.ItsButton);
         if (tip.ButtonOpensSettings) SettingsWindow.Show(SettingsSection.General);
-        else if (tip.ButtonOpensHelpPage is { } page && ExternalLinks.Open(new Uri(PlantoirHelp.PageAddress(page))))
-        {
-            ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.PageTrailLine(page));
-            if (page == PlantoirHelp.QuickStartPageId) App.Tips.Used("newToPlantoir");
-        }
+        else if (tip.ButtonOpensHelpPage is { } page) HelpWindow.ShowPage(page);
     }
 
     // ---- Opening, and Escape ---------------------------------------------------------

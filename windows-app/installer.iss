@@ -111,6 +111,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; scripts wrote beside them, which no version ships; measured over 1.9.0, 12
 ; .pyc files for three Pythons (cpython-311, -312 and -314) were the only
 ; files an upgrade left that the new version does not carry.
+; Help (#886): a page a later release drops would otherwise stay beside the
+; new ones.
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\runtime\vendor\tikz-engine\node_modules"
 Type: filesandordirs; Name: "{app}\runtime\node"
@@ -118,6 +120,7 @@ Type: filesandordirs; Name: "{app}\runtime\vendor\geogebra"
 Type: filesandordirs; Name: "{app}\runtime\wrangler"
 Type: filesandordirs; Name: "{app}\runtime\python"
 Type: filesandordirs; Name: "{app}\Toolchain\scripts\__pycache__"
+Type: filesandordirs; Name: "{app}\Help"
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

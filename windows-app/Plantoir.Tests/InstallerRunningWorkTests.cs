@@ -154,6 +154,13 @@ public sealed class InstallerRunningWorkTests
         Assert.Matches(new Regex(@"(?m)^Type: filesandordirs; Name: ""\{app\}\\Toolchain\\scripts\\__pycache__""\r?$"), InstallDeleteSection(Installer));
     }
 
+    /// <summary>A page a later release no longer has does not stay on a PC that updates (#886).</summary>
+    [Fact]
+    public void AnUpgradeEmptiesTheHelpFolder()
+    {
+        Assert.Matches(new Regex(@"(?m)^Type: filesandordirs; Name: ""\{app\}\\Help""\r?$"), InstallDeleteSection(Installer));
+    }
+
     private static string InstallDeleteSection(string script)
     {
         var header = Regex.Match(script, @"(?m)^\[InstallDelete\]\r?$");

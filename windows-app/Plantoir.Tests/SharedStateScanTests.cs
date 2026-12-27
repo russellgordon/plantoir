@@ -33,6 +33,7 @@ public class SharedStateScanTests
         ["Plantoir/Views/DeleteAnOldWebsiteDialog.cs"] = (1, "a UI test's hook, null in the app; a Debug build only"),
         ["Plantoir/Views/FolderActions.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/FolderIcons.cs"] = (1, "the interface thread's own"),
+        ["Plantoir/Views/HelpWindow.cs"] = (2, "the interface thread's own"),
         ["Plantoir/Views/LicenceAgreementWindow.cs"] = (2, "the interface thread's own"),
         ["Plantoir/MainWindow.TheFolderIsAway.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/LinksChecklistDialog.cs"] = (1, "a test's hook, null in the app"),

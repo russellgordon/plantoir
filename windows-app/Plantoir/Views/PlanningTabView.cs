@@ -218,8 +218,8 @@ public sealed class PlanningTabView : UserControl
         }
     }
 
-    /// <summary>Drawn as the section page's own Back, Forward and Reload are; greyed until it can act.</summary>
-    private static Button IconButton(string glyph, string name, string automationId)
+    /// <summary>Drawn as the section page's own Back, Forward and Reload are; greyed until it can act. The Help window's too (#886).</summary>
+    internal static Button IconButton(string glyph, string name, string automationId)
     {
         var button = new Button
         {

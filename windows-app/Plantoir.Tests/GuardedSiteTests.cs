@@ -613,11 +613,12 @@ public static class GuardProbe
 
     /// <summary>Runs the probe over <paramref name="root"/> and returns what it printed; fails on a run that did not finish.</summary>
     public static Output Run(string root, string mode, string userData, IEnumerable<string> steps, string? host = null, bool hand = false,
-                             string? csp = null)
+                             string? csp = null, bool helpBook = false)
     {
         var arguments = new List<string> { "--root", root, "--udf", userData, "--mode", mode };
         if (host is not null) arguments.AddRange(new[] { "--host", host });
         if (hand) arguments.Add("--hand");
+        if (helpBook) arguments.Add("--help-book");
         if (csp is not null) arguments.AddRange(new[] { "--csp", csp });
         arguments.AddRange(steps);
         var lines = RunWith(arguments);

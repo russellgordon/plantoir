@@ -145,42 +145,76 @@ public class SettingsUiTests
 }
 
 /// <summary>
-/// Help ▸ Plantoir Help (#491): the support page, in the browser — which a
-/// redirected run records in <c>links-opened.txt</c> instead of opening — and
-/// the trail line.
+/// Help ▸ Plantoir Help (#886): Plantoir's own Help, in one window of the app,
+/// from the files installed with it. <c>helpBack</c>'s status says which page
+/// the window is on, in a test run only.
 /// </summary>
 [Collection("drives the real app")]
 public class PlantoirHelpUiTests
 {
+    // MARK: - Functions
+
+    private static AutomationElement Part(AutomationElement help, string id) =>
+        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+        ?? throw new Xunit.Sdk.XunitException($"the Help window has no {id}");
+
+    private static void IsAt(AutomationElement help, string ending)
+    {
+        string at = "";
+        Assert.True(Retry.WhileFalse(() => (at = Part(help, "helpBack").Properties.ItemStatus.ValueOrDefault ?? "").EndsWith(ending, StringComparison.Ordinal),
+                                     TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result,
+                    $"Help is at \"{at}\", not at {ending}");
+    }
+
+    private static void SaysOnTheTrail(DrivenApp app, string line) =>
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                    $"the trail never said \"{line}\"");
+
+    /// <summary>The contents page, a search, Back and Forward; no browser is asked for anything.</summary>
     [UiFact]
-    public void PlantoirHelpOpensTheSupportPage()
+    public void PlantoirHelpOpensItsOwnWindowAndSearches()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
 
         EndToEnd.PressMenuBarItem(app, "Help", "helpPlantoirHelp");
+        AutomationElement help = app.FindTopLevel("helpSearch", "the Help window");
+        Assert.Equal(PlantoirHelp.Title, help.Name);
+        IsAt(help, "/Help/index.html");
+        Assert.False(Part(help, "helpBack").IsEnabled);
+        Assert.False(Part(help, "helpForward").IsEnabled);
+        WindowPicture.IfAsked(help, "help-contents");
+        SaysOnTheTrail(app, PlantoirHelp.TrailLineFor(PlantoirHelp.ContentsId));
 
-        string opened = Path.Combine(app.StateDirectory, "links-opened.txt");
-        Assert.True(Retry.WhileFalse(() => File.Exists(opened) && File.ReadAllText(opened).Contains(PlantoirHelp.SupportPage),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "Plantoir Help opened no page (links-opened.txt never named the support page)");
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(PlantoirHelp.TrailLine),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    $"the trail never said \"{PlantoirHelp.TrailLine}\"");
+        AutomationElement field = Part(help, "helpSearch").FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit))
+                                  ?? throw new Xunit.Sdk.XunitException("the search box has no field");
+        app.BringToFront(help);
+        field.Focus();
+        field.Patterns.Value.Pattern.SetValue("snow day");
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.RETURN);
+        IsAt(help, "/Help/index.html?q=snow%20day");
+        WindowPicture.IfAsked(help, "help-search");
+
+        Part(help, "helpBack").AsButton().Invoke();
+        IsAt(help, "/Help/index.html");
+        Part(help, "helpForward").AsButton().Invoke();
+        IsAt(help, "?q=snow%20day");
+        Assert.False(File.Exists(Path.Combine(app.StateDirectory, "links-opened.txt")), "Help asked for the browser");
     }
 
-    /// <summary>Help ▸ Publishing and Deploying asks for Help's own page (#991), recorded and not opened, and puts up no dialog.</summary>
+    /// <summary>Help ▸ Publishing and Deploying shows Help's own page (#991) in the window already open, and puts up no dialog.</summary>
     [UiFact]
-    public void PublishingAndDeployingOpensHelpsPage()
+    public void PublishingAndDeployingOpensHelpsPageInTheSameWindow()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
 
+        EndToEnd.PressMenuBarItem(app, "Help", "helpPlantoirHelp");
+        IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/index.html");
+        app.BringToFront();
         EndToEnd.PressMenuBarItem(app, "Help", "helpPublishingAndDeploying");
 
-        string opened = Path.Combine(app.StateDirectory, "links-opened.txt");
-        Assert.True(Retry.WhileFalse(() => File.Exists(opened) && File.ReadAllText(opened).Contains("https://plantoir.app/help/windows/publish-and-deploy.html"),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "Publishing and Deploying opened no page (links-opened.txt never named Help's page)");
-        Assert.Single(File.ReadAllLines(opened), line => line.Trim().Length > 0);
+        IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/publish-and-deploy.html");
+        Assert.Single(app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId)), top => top.Name == PlantoirHelp.Title);
+        SaysOnTheTrail(app, PlantoirHelp.TrailLineFor(PlantoirHelp.PublishingAndDeployingPageId));
         Assert.Null(app.OpenDialog());
     }
 }

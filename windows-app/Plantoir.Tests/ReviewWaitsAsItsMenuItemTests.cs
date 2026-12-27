@@ -234,7 +234,7 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
         Assert.Contains("\"windows/publish-and-deploy\", \"windows/deploy-tokens\"", website);
     }
 
-    /// <summary>Help ▸ Publishing and Deploying opens Help's own page (HIG D14), at the address the web copy gives a page.</summary>
+    /// <summary>Help ▸ Publishing and Deploying opens Help's own page (HIG D14), in Help's window (#886).</summary>
     [Fact]
     public void PublishingAndDeployingOpensHelpsPage()
     {
@@ -242,8 +242,7 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
         string outline = File.ReadAllText(Path.Combine(root, "help", "outline.json"));
         Assert.Contains("\"id\": \"publish-and-deploy\"", outline);
         Assert.True(File.Exists(Path.Combine(root, "help", "pages", "publish-and-deploy.md")));
-        Assert.Contains("`windows/<id>.html`", File.ReadAllText(Path.Combine(root, "help", "README.md")));
-        Assert.Equal("https://plantoir.app/help/windows/publish-and-deploy.html", PlantoirHelp.PublishingAndDeployingPage);
+        Assert.Equal("publish-and-deploy", PlantoirHelp.PublishingAndDeployingPageId);
         string menus = File.ReadAllText(Path.Combine(root, "windows-app", "Plantoir", "MainWindow.Menus.cs"));
         Assert.Contains("Add(help, AssistWording.PublishingAndDeployingTitle, \"helpPublishingAndDeploying\"", menus);
     }

@@ -97,7 +97,7 @@ public sealed class OtherAssistantsSettingsPane
                     await _presses.RemoveAsync(agent);
                 break;
             case AssistantSetUpButton.ShowMeHow:
-                OpenHelpAt(AssistantSetUp.HelpAnchor);
+                HelpWindow.ShowPage(AssistantSetUp.HelpAnchor);
                 break;
             default:
                 await _presses.PressAsync(button, agent);
@@ -134,11 +134,11 @@ public sealed class OtherAssistantsSettingsPane
         AutomationProperties.SetAutomationId(body, "assistantSetUpMessage");
         content.Children.Add(body);
         content.Children.Add(Link(words.PlansLink, "assistantSetUpPlansLink", () => ExternalLinks.Open(words.PlansPage)));
-        if (words.EducationPage is not null)
+        if (words.EducationPage is { } educationPage)
         {
             content.Children.Add(new TextBlock { Text = AssistantSetUpWording.ConfirmEducation, TextWrapping = TextWrapping.Wrap });
             content.Children.Add(Link(AssistantSetUpWording.ConfirmEducationLink, "assistantSetUpEducationLink",
-                                      () => OpenHelpAt(agent.EducationHelpAnchor!)));
+                                      () => HelpWindow.ShowPage(educationPage)));
         }
         var dialog = new ContentDialog
         {
@@ -158,13 +158,6 @@ public sealed class OtherAssistantsSettingsPane
         AutomationProperties.SetAutomationId(link, automationId);
         link.Click += (_, _) => open();
         return link;
-    }
-
-    private static void OpenHelpAt(string page)
-    {
-        if (ExternalLinks.Open(PlantoirHelp.PageFor(page)))
-            Plantoir.Core.Scripting.ActivityTrail.Note(
-                Plantoir.Core.Scripting.ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.TrailLineFor(page));
     }
 
     // ---- One assistant ----------------------------------------------------------
