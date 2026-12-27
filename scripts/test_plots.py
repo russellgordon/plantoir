@@ -381,6 +381,12 @@ class ReadingABlock(PlotsTestCase):
 
 class NothingThatWaitsIsBuilt(PlotsTestCase):
 
+    def test_a_kind(self):
+        for kind in contracts.section("shared-rules", "plotFences", "kinds"):
+            if kind["type"] == "dotplot":
+                kind["owed"] = "later"
+        self.waits("type: dotplot\n---\n1, 2", "later")
+
     def test_a_setting(self):
         for setting in contracts.section("shared-rules", "plotFences", "settings"):
             if setting["name"] == "groupColumn":
