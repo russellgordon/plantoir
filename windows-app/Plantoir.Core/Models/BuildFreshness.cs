@@ -92,10 +92,15 @@ public static class BuildFreshness
     /// calls it, and so can any other reader that needs "has the course
     /// changed since this time" (the Coverage tab, #811).
     /// </summary>
-    public static string? ChangedSince(string courseDirectory, DateTime referenceUtc, DateTime nowUtc)
+    /// <param name="topNames">
+    /// The names at the top of the course at <paramref name="referenceUtc"/>,
+    /// when the reader kept them: see <see cref="SomethingInTheCourseIsNewer"/>.
+    /// </param>
+    public static string? ChangedSince(string courseDirectory, DateTime referenceUtc, DateTime nowUtc,
+                                       IReadOnlyCollection<string>? topNames = null)
     {
         if (referenceUtc > nowUtc) return ReasonClock;
-        if (SomethingInTheCourseIsNewer(courseDirectory, referenceUtc)) return ReasonPages;
+        if (SomethingInTheCourseIsNewer(courseDirectory, referenceUtc, topNames)) return ReasonPages;
         return null;
     }
 
@@ -134,15 +139,36 @@ public static class BuildFreshness
     /// last build's copy of it. Every reader answers the same (#870). A course folder whose own times cannot be read, or
     /// that does not exist, answers "nothing newer", as the Python does.
     /// </summary>
-    internal static bool SomethingInTheCourseIsNewer(string courseDirectory, DateTime referenceUtc)
+    /// <param name="topNames">
+    /// The names at the top of the course, hidden ones left out, as they were
+    /// at the reference, or null when nobody kept them (every deploy). With
+    /// them the question is whether PAGES changed (#811,
+    /// <c>coverageTab.tab.freshness</c>), so what Plantoir writes there itself
+    /// does not count. The course folder's own times are not asked: Windows
+    /// moves them for a hidden entry too, and a build makes
+    /// <c>.publish_state</c>. What they are asked for, a page gone from the top
+    /// or renamed there, is any difference between these names and the ones
+    /// there now. And the settings (<see cref="SettingsFiles"/>) are passed
+    /// over: a build that finds a new folder adds it to them.
+    /// </param>
+    internal static bool SomethingInTheCourseIsNewer(string courseDirectory, DateTime referenceUtc,
+                                                     IReadOnlyCollection<string>? topNames = null)
     {
+        // The names not met yet; one met that is not here is new at the top.
+        HashSet<string>? namesStillToMeet = null;
+        if (topNames is not null)
+        {
+            namesStillToMeet = new HashSet<string>(topNames, StringComparer.Ordinal);
+            namesStillToMeet.ExceptWith(SettingsFiles);
+        }
+
         // The link's own times (for a real folder, the folder's).
         DirectoryInfo course;
         try
         {
             course = new DirectoryInfo(courseDirectory);
             if (!course.Exists) return false;
-            if (LaterOf(course) > referenceUtc) return true;
+            if (topNames is null && LaterOf(course) > referenceUtc) return true;
         }
         catch { return false; }
 
@@ -154,7 +180,7 @@ public static class BuildFreshness
             {
                 if (course.ResolveLinkTarget(returnFinalTarget: true) is DirectoryInfo target)
                 {
-                    if (LaterOf(target) > referenceUtc) return true;
+                    if (topNames is null && LaterOf(target) > referenceUtc) return true;
                     root = target.FullName;
                 }
             }
@@ -179,6 +205,11 @@ public static class BuildFreshness
                 foreach (var entry in entries)
                 {
                     if (entry.Name.StartsWith('.')) continue;
+                    if (depth == 0 && namesStillToMeet is not null)
+                    {
+                        if (SettingsFiles.Contains(entry.Name)) continue;
+                        if (!namesStillToMeet.Remove(entry.Name)) return true;
+                    }
                     try
                     {
                         entry.Refresh();
@@ -210,9 +241,14 @@ public static class BuildFreshness
                 // what is in it is unknown, so it counts as changed (above).
                 return true;
             }
+            // The top of the course is walked first: a name not met there has gone.
+            if (depth == 0 && namesStillToMeet is { Count: > 0 }) return true;
         }
         return false;
     }
+
+    /// <summary>The course's settings and the copy a build keeps beside them, at the top of the course: no pages.</summary>
+    private static readonly string[] SettingsFiles = { "course_config.json", "course_config.backup.json" };
 
     /// <summary>A belt beside the junction set: no course is this deep.</summary>
     private const int MostFoldersDeep = 128;

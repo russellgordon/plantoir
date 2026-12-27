@@ -2375,6 +2375,20 @@ could not be made again and shows its own date. A deploy that reuses the last
 build (#768) runs no Python, so the map and its date are left exactly as they
 were, which is true.
 
+The tab does not ask the course folder's OWN time (#811). A build makes the
+course's first `.publish_state` after its map has started, which moves that
+time, so a map just made said pages had changed. The tab hands `changedSince`
+the record's `topNames`, the names at the top of the course as the build
+started, and they are compared with the names there now: a page gone from the
+top, or renamed there, is still told. A record without them (made before they
+were kept) asks the folder's own time as before, and so does every deploy.
+With the names, `course_config.json` and `course_config.backup.json` at the top
+of the course are passed over too, in the names and in the walk: a build that
+finds a new folder adds it to the settings after its map has started, and
+neither file is a page.
+Names compare as Swift strings, so an accent spelled two ways in Unicode is one
+name, as it is to the Mac's disk.
+
 **Make the Map (Again)** (Russell's rulings, 2026-11-12; the plan review's H2).
 It runs the section's ordinary preview build in the background, with no
 map-only run: a preview already running is stopped and waited for (a second

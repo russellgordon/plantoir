@@ -713,6 +713,35 @@ class WhereItIsWritten(unittest.TestCase):
             self.assertEqual(record["startedNs"], os.stat(marker).st_mtime_ns)
             self.assertEqual(record["startedAt"], "2025-11-13T02:13:20Z")
 
+    def test_the_record_keeps_the_names_at_the_top_of_the_course(self):
+        """#811: as they were when the build started, hidden ones left out."""
+        with tempfile.TemporaryDirectory() as temp:
+            course = the_anti_drift_course(temp)
+            write(course.course_dir / "Welcome.md", "Hello")
+            write(course.course_dir / ".obsidian" / "app.json", "{}")
+            names = build_site._names_at_the_top(course.course_dir)
+            self.assertIn("Welcome.md", names)
+            self.assertIn("Curriculum", names)
+            self.assertNotIn(".obsidian", names)
+            before = build_site._this_build_top_names
+            build_site._this_build_top_names = names
+            try:
+                # Deleted while the build runs: the record still names it.
+                (course.course_dir / "Welcome.md").unlink()
+                record = course.write_tab()
+            finally:
+                build_site._this_build_top_names = before
+            self.assertEqual(record["topNames"], names)
+            self.assertIsNone(build_site._names_at_the_top(Path(temp) / "no course here"))
+
+    def test_the_build_reads_the_names_after_its_start_and_before_any_page(self):
+        source = Path(build_site.__file__).read_text(encoding="utf-8")
+        started = source.index("    _mark_build_starting(host_output_dir)\n")
+        names = source.index("    _this_build_top_names = _names_at_the_top(course_dir)\n")
+        settings = source.index("    build_settings = BuildSettings.read_from(config_file)\n")
+        self.assertLess(started, names)
+        self.assertLess(names, settings)
+
     def test_no_marker_means_no_start(self):
         with tempfile.TemporaryDirectory() as temp:
             _, record, _ = a_page(temp)

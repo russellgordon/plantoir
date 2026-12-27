@@ -71,6 +71,14 @@ public sealed record CoverageTabRecord
     /// <summary>When the build that made the map STARTED, in nanoseconds since 1970; null when it could not be noted.</summary>
     public long? StartedNs { get; private init; }
 
+    /// <summary>
+    /// The names at the top of the course, hidden ones left out, as that build
+    /// started; null in a record made before they were kept, or when they could
+    /// not be read. What <see cref="BuildFreshness.ChangedSince"/> asks in place
+    /// of the course folder's own time.
+    /// </summary>
+    public IReadOnlyCollection<string>? TopNames { get; private init; }
+
     /// <summary>The page's file name in the folder, or null when there is no map.</summary>
     public string? Page { get; private init; }
 
@@ -110,6 +118,7 @@ public sealed record CoverageTabRecord
                 BuildId = TextIn(root, "buildId"),
                 StartedNs = root.TryGetProperty("startedNs", out var started) && started.ValueKind == JsonValueKind.Number
                             && started.TryGetInt64(out long nanoseconds) ? nanoseconds : null,
+                TopNames = NamesIn(root, "topNames"),
                 Page = TextIn(root, "page"),
                 Maps = maps,
             };
@@ -135,6 +144,19 @@ public sealed record CoverageTabRecord
 
     private static string? TextIn(JsonElement owner, string key) =>
         owner.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>The list of names under <paramref name="key"/>, or null unless it is a list of nothing but text.</summary>
+    private static IReadOnlyCollection<string>? NamesIn(JsonElement owner, string key)
+    {
+        if (!owner.TryGetProperty(key, out var listed) || listed.ValueKind != JsonValueKind.Array) return null;
+        var names = new List<string>();
+        foreach (JsonElement name in listed.EnumerateArray())
+        {
+            if (name.ValueKind != JsonValueKind.String) return null;
+            names.Add(name.GetString()!);
+        }
+        return names;
+    }
 
     private static int CountIn(JsonElement owner, string key) =>
         owner.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number
@@ -460,6 +482,36 @@ public static class CoverageTabDisplay
         StartKnown = entry.Reading?.Record?.StartedAtUtc is not null,
         RestartingThePreview = entry.RestartsThePreview && entry.Refresh.IsUnderWay,
     };
+
+    /// <summary>Where the keyboard goes when the tab is drawn again.</summary>
+    public enum KeyboardGoes
+    {
+        /// <summary>It was on neither button, or its button is still there to press: it is left alone.</summary>
+        Nowhere,
+        /// <summary>Its button gave way to the other one, which can be pressed.</summary>
+        ToTheOtherButton,
+        /// <summary>No button can be pressed: to Coverage in the section's bar, which shows the focus ring.</summary>
+        ToTheCoverageTab,
+    }
+
+    /// <summary>
+    /// Where the keyboard goes when it is on one of the two buttons, Make the
+    /// Map (the empty tab's) and Make the Map Again (the map's), and the tab is
+    /// drawn again. A greyed button never keeps it: Windows takes a disabled
+    /// control out of the Tab order and draws no focus ring on it, so a teacher
+    /// using the keyboard could not see where they were (#811).
+    /// </summary>
+    /// <param name="wasOnMakeTheMap">The keyboard was on Make the Map.</param>
+    /// <param name="wasOnMakeAgain">The keyboard was on Make the Map Again.</param>
+    /// <param name="shows">What the tab shows now.</param>
+    /// <param name="canBePressed">Whether the button it shows can be pressed.</param>
+    public static KeyboardGoes KeyboardAfter(bool wasOnMakeTheMap, bool wasOnMakeAgain, FaceKind shows, bool canBePressed)
+    {
+        if (!wasOnMakeTheMap && !wasOnMakeAgain) return KeyboardGoes.Nowhere;
+        if (shows == FaceKind.CannotShow || !canBePressed) return KeyboardGoes.ToTheCoverageTab;
+        bool itsButtonIsStillThere = shows == FaceKind.Map ? wasOnMakeAgain : wasOnMakeTheMap;
+        return itsButtonIsStillThere ? KeyboardGoes.Nowhere : KeyboardGoes.ToTheOtherButton;
+    }
 
     /// <summary>The face: its description when it is empty, its lines in order, and its one button.</summary>
     public sealed record Face(FaceKind Kind, string? Description, IReadOnlyList<string> Lines, string? Button, bool ButtonEnabled);

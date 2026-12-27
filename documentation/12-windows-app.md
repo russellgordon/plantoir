@@ -1119,7 +1119,10 @@ or a quit that went ahead, meanwhile launches nothing. It keeps each refusal for
 the tab at the place its dialog would have shown it, a launcher that could not
 start included, rather than catching a dialog on its way. And the button is
 greyed, with the reason, for everything that would refuse the build, another
-program's preview or copy included. The build is settled by
+program's preview or copy included. A greyed button does not keep the keyboard:
+WinUI draws no focus ring on a disabled control, so the keyboard goes to
+Coverage in the bar before the button greys (`CoverageTabDisplay.KeyboardAfter`),
+not to whatever is next, which would be the map's web view. The build is settled by
 `NoteTheMapsBuildEnded` wherever the page's wait for its preview ends. While the
 tab shows, "the preview did not appear" and the folder that could not be opened
 wait (`alertsWait`) until the teacher leaves it; the one exception is
