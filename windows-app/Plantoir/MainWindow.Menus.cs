@@ -658,6 +658,9 @@ public sealed partial class MainWindow
             ? Workspace.BackupItems.FirstOrDefault(b => b.Id == backupId) : null;
         var archived = row == Row.Archived && selection is SidebarSelection.ArchivedEntry(var archivedId)
             ? Workspace.ArchivedItems.FirstOrDefault(a => a.Id == archivedId) : null;
+        // A group in Archived (#1002): its Restore waits as its own menu's and its page's does.
+        var archivedGroup = row == Row.ArchivedGroup ? Sidebar.ArchivedGroupNamed(selection) : null;
+        if (row == Row.ArchivedGroup && archivedGroup is null) row = Row.None;
         string? code = course?.Code ?? backup?.CourseCode;
         int? sectionNumber = (selection as SidebarSelection.SectionItem)?.Number;
         bool isTheSelection = Equals(selection, Workspace.Selection);
@@ -688,7 +691,8 @@ public sealed partial class MainWindow
             KeptForReference = course is not null && ReferenceCourse.IsKeptForReference(course),
             // A course or section row's hold, or a backup or archived row's
             // course under a Rename folder (#899 W8b-19b1): one function.
-            StructuralHold = folder is not null && (code ?? archived?.CourseCode) is { } heldCode
+            StructuralHold = (archivedGroup is not null && Sidebar.RestoreOfAnArchivedGroupWaits(archivedGroup))
+                             || folder is not null && (code ?? archived?.CourseCode) is { } heldCode
                              && (CourseActivity.StructuralHoldOn(row, folder, heldCode)
                                  // #1162: a copy of the archived row's course being made in this app.
                                  || (row == Row.Archived && SidebarPane.IsZipping(folder, heldCode))

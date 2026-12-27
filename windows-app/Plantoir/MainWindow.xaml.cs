@@ -316,7 +316,7 @@ public sealed partial class MainWindow : Window
                 RefreshReadiness();   // + and the menus, − with them
                 if (DetailHost.Content is ReferenceSummaryView reference) reference.ShowWhetherTheFolderIsThere();
                 Picker.ShowWhetherTheFolderIsThere();   // Set Up This Folder
-                if (Workspace.Selection is SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry
+                if (Workspace.Selection is SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry or SidebarSelection.ArchivedGroup
                     || (Workspace.Selection is null && Workspace.Courses.Count == 0)) ShowDetailForSelection();
             });
         }
@@ -1681,6 +1681,10 @@ public sealed partial class MainWindow : Window
                 when Workspace.ArchivedItems.Any(a => a.Id == id):
                 Workspace.Selection = new SidebarSelection.ArchivedEntry(id);
                 break;
+            case SidebarSelection.ArchivedGroup archivedGroup
+                when Sidebar.ArchivedGroupNamed(archivedGroup) is not null:
+                Workspace.Selection = archivedGroup;
+                break;
             case SidebarSelection.BackupEntry(var id)
                 when Workspace.BackupItems.Any(b => b.Id == id):
                 Workspace.Selection = new SidebarSelection.BackupEntry(id);
@@ -1846,7 +1850,7 @@ public sealed partial class MainWindow : Window
 
     public void ShowDetailForSelection()
     {
-        if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry)) ForgetRestoreFocus();
+        if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry or SidebarSelection.ArchivedGroup)) ForgetRestoreFocus();
         // A group of the shelf has no page of its own (ruling 210): what
         // nothing selected shows, never "Course Not Found".
         switch ((Workspace.Selection is SidebarSelection.ReferenceGroup) ? null : Workspace.Selection)
@@ -1899,6 +1903,16 @@ public sealed partial class MainWindow : Window
                     BackupDeleteWording.DeleteArchiveTitle, () => Sidebar.DeleteArchive(item),
                     actionEnabled: archivedEnabled,
                     secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
+                    actionMade: made));
+                break;
+            case SidebarSelection.ArchivedGroup
+                when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:
+                // An archived course's page with the group's name, and Restore alone (#1002).
+                bool groupEnabled = !Sidebar.RestoreOfAnArchivedGroupWaits(group);
+                ShowRestorePane("archivedGroup:" + group.Id, groupEnabled, made => EmptyState(group.Title,
+                    $"{group.Subtitle}. It is not part of your courses until you restore it.",
+                    "Restore", () => Sidebar.RestoreArchivedGroup(group),
+                    actionEnabled: groupEnabled,
                     actionMade: made));
                 break;
             case SidebarSelection.BackupEntry(var backupId)
@@ -2019,6 +2033,10 @@ public sealed partial class MainWindow : Window
             case SidebarSelection.ArchivedEntry(var id)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
                 enabled = ArchivedRestoreEnabled(item);
+                break;
+            case SidebarSelection.ArchivedGroup
+                when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:
+                enabled = !Sidebar.RestoreOfAnArchivedGroupWaits(group);
                 break;
             default:
                 return false;

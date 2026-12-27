@@ -11,7 +11,7 @@ namespace Plantoir.Core.Models;
 /// Brings an archived course or section back. Nothing is ever written over —
 /// what is in the way may be newer work, so the restore refuses and explains.
 /// </summary>
-public static class CourseRestorer
+public static partial class CourseRestorer
 {
     public class RestoreException(string message) : Exception(message);
 
@@ -462,35 +462,65 @@ public static class CourseRestorer
         WholeCourseRestoreTrail.NoteDidNotGoAhead(why, courseCode, archiveName, detail: unpackerSaid);
     }
 
+    /// <summary>A staging folder for one archive, not made yet, where a restore that was killed is swept (<see cref="RestoreSettle"/>).</summary>
+    private static string NewArchivedStaging(string courses) =>
+        Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+
+    /// <summary>The archive unpacked into <paramref name="staging"/>, whose record is written first; returns the folder it held.</summary>
+    private static string UnpackFromArchived(ArchivedItem item, string expectedName, string staging)
+    {
+        Directory.CreateDirectory(staging);
+        var record = new RestoreRecord
+        {
+            Course = item.CourseCode,
+            Backup = Path.GetFileName(item.FilePath),
+            From = "archived",
+            Phase = RestoreRecord.Unpacking,
+            Computer = ThisComputer.Id,
+            Owner = Assist.WorkLease.LeaseBody(withStart: true),
+            WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
+        };
+        RestoreRecord.Write(record, staging); // unpacking, before the unpack
+        WhileStaged?.Invoke(staging);
+        return RestoreSwap.UnpackBesideTheCourses(
+            item.FilePath, expectedName, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
+    }
+
+    /// <summary>Throws unless <paramref name="payload"/>, unpacked from Archived, is a copy of the course with settings that can be read.</summary>
+    private static void CheckAnArchivedCourse(string payload, string courseCode)
+    {
+        RefuseADifferentCourse(payload, courseCode);
+        try { CourseConfiguration.Load(Path.Combine(payload, RestoreSwap.SettingsFileName)); }
+        catch (Exception error) when (error is not RestoreException) { throw new BackupSettingsUnreadable(); }
+    }
+
+    /// <summary>
+    /// Where <paramref name="item"/>'s archive goes in a restore's step, the
+    /// held place made for it, and the <c>heldBy</c> of the folder that comes
+    /// out of it. Read before the move: a rename keeps the identity.
+    /// </summary>
+    private static (string HeldZip, System.Text.Json.Nodes.JsonObject HeldBy) HeldByItsArchive(ArchivedItem item, string workingFolder, string payload)
+    {
+        string heldPlace = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(heldPlace);
+        string heldZip = Path.Combine(heldPlace, Path.GetFileName(item.FilePath));
+        return (heldZip, new System.Text.Json.Nodes.JsonObject
+        {
+            ["zip"] = CourseArchiver.RelativeTo(workingFolder, heldZip),
+            ["identity"] = CourseArchiver.IdentityOf(item.FilePath),
+            ["inZip"] = Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)),
+        });
+    }
+
     /// <summary>The unpack into staging, its checks, and the one step (#949 S3).</summary>
     private static void RestoreAsOneStep(ArchivedItem item, string coursesDirectory, string workingFolder, string expectedName, string place,
                                          Course? course, UndoForThisProcess? undo, UndoDoor? door, Action<string>? beforeTheStep)
     {
-        string courses = Path.GetFullPath(coursesDirectory);
-        string staging = Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+        string staging = NewArchivedStaging(Path.GetFullPath(coursesDirectory));
         try
         {
-            Directory.CreateDirectory(staging);
-            var record = new RestoreRecord
-            {
-                Course = item.CourseCode,
-                Backup = Path.GetFileName(item.FilePath),
-                From = "archived",
-                Phase = RestoreRecord.Unpacking,
-                Computer = ThisComputer.Id,
-                Owner = Assist.WorkLease.LeaseBody(withStart: true),
-                WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
-            };
-            RestoreRecord.Write(record, staging); // unpacking, before the unpack
-            WhileStaged?.Invoke(staging);
-            string payload = RestoreSwap.UnpackBesideTheCourses(
-                item.FilePath, expectedName, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
-            if (course is null)
-            {
-                RefuseADifferentCourse(payload, item.CourseCode);
-                try { CourseConfiguration.Load(Path.Combine(payload, RestoreSwap.SettingsFileName)); }
-                catch (Exception error) when (error is not RestoreException) { throw new BackupSettingsUnreadable(); }
-            }
+            string payload = UnpackFromArchived(item, expectedName, staging);
+            if (course is null) CheckAnArchivedCourse(payload, item.CourseCode);
             bool pagesTookTheCoursesForm = course is not null && item.SectionNumber is int itsNumber
                                            && PutInTheCoursesForm(course.Code, course.DirectoryPath, payload, itsNumber);
             beforeTheStep?.Invoke(staging);
@@ -524,16 +554,8 @@ public static class CourseRestorer
                                        bool pagesTookTheCoursesForm, UndoForThisProcess? undo, UndoDoor? door)
     {
         int? section = item.SectionNumber;
-        string heldPlace = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(heldPlace);
-        string heldZip = Path.Combine(heldPlace, Path.GetFileName(item.FilePath));
-        // Read before the move: a rename keeps it.
-        var heldBy = new System.Text.Json.Nodes.JsonObject
-        {
-            ["zip"] = CourseArchiver.RelativeTo(workingFolder, heldZip),
-            ["identity"] = CourseArchiver.IdentityOf(item.FilePath),
-            ["inZip"] = Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)),
-        };
+        (string heldZip, System.Text.Json.Nodes.JsonObject heldBy) = HeldByItsArchive(item, workingFolder, payload);
+        string heldPlace = Path.GetDirectoryName(heldZip)!;
         // A whole course's own folder name, which a course kept for reference may come back under the next of (#1162).
         string landsAs = section is null ? Path.GetFileName(Path.TrimEndingDirectorySeparator(place)) : item.CourseCode;
         // What comes back is no longer what the archive holds when a course took a new number or a section's
