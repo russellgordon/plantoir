@@ -37434,7 +37434,7 @@
       }
     },
     "stop": {
-      "rule": "A build whose pages students can see use something of a kind that is not kept, and that cannot be downloaded now (asking: offline; or the kind's checks fail: damaged), STOPS before Quartz runs, exit 1, with nothing written to the site: `first` for the reason, after the cross, filled with {course}, {section}, {what} (kinds' one or several, counting each name once however many pages use it) and {source}; then one line per place it is used, `item`, indented three spaces, at most listedAtMost, then andMore. Then the marker. The previous site is left as it was. A preview stops, a deploy stops, and a scheduled deploy stops (scheduledPublishStopped's 'the pages could not be built' line is what the trail already says). A kind's other faults (a misspelt name) are folder problems and never stop. A fault in the kind's pass itself, not in a download, stops too when a page students can see uses the kind (notReady; phetFences.stop.passFails); {what} is then the kind's several, with no number, when nothing can be named.",
+      "rule": "A build whose pages students can see use something of a kind that is not kept, and that cannot be downloaded now (asking: offline; or the kind's checks fail: damaged), STOPS before Quartz runs, exit 1, with nothing written to the site: `first` for the reason, after the cross, filled with {course}, {section}, {what} (kinds' one or several, counting each name once however many pages use it) and {source}; then one line per place it is used, `item`, indented three spaces, at most listedAtMost, then andMore. {page} is the page's place in the course folder without .md, but the section's own front page is undo.savesOfSeveralPages.wording.frontPage, as in every other message (ruling 221.6, #1213): a teacher knows no page called section1/index. An index inside a folder is not the front page and keeps its place. Then the marker. The previous site is left as it was. A preview stops, a deploy stops, and a scheduled deploy stops (scheduledPublishStopped's 'the pages could not be built' line is what the trail already says). A kind's other faults (a misspelt name) are folder problems and never stop. A fault in the kind's pass itself, not in a download, stops too when a page students can see uses the kind (notReady; phetFences.stop.passFails); {what} is then the kind's several, with no number, when nothing can be named.",
       "first": {
         "offline": "{course} Section {section} was not built: this computer could not reach {source} to download {what} that its pages use for the first time. Connect to the internet, then build again.",
         "damaged": "{course} Section {section} was not built: {what} that its pages use for the first time did not arrive from {source} as expected, so nothing was kept. Build again while connected to the internet; a school network that sends a sign-in page in place of a download can cause this.",
@@ -37463,6 +37463,28 @@
           "lines": [
             "❌ SPH3U Section 1 was not built: this computer could not reach PhET to download a science simulation that its pages use for the first time. Connect to the internet, then build again.",
             "   “gas-properties” on “Unit 3/Gas Laws”"
+          ]
+        },
+        {
+          "name": "on the section's front page and on a folder's own index, offline",
+          "kind": "phet",
+          "course": "SPH3U",
+          "section": 1,
+          "reason": "offline",
+          "missing": [
+            {
+              "item": "ph-scale",
+              "page": "section1/index"
+            },
+            {
+              "item": "ph-scale",
+              "page": "Unit 3/index"
+            }
+          ],
+          "lines": [
+            "❌ SPH3U Section 1 was not built: this computer could not reach PhET to download a science simulation that its pages use for the first time. Connect to the internet, then build again.",
+            "   “ph-scale” on “Front page”",
+            "   “ph-scale” on “Unit 3/index”"
           ]
         },
         {
@@ -38261,6 +38283,21 @@
               "lines": [
                 "❌ SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu.",
                 "   “gas-properties” on “Unit 3/Gas Laws”",
+                "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}"
+              ]
+            }
+          },
+          {
+            "name": "the pass fails on the section's front page",
+            "fails": "prepare",
+            "pages": {
+              "index.md": "Welcome.\n\n```phet\nsim: gas-properties\nalt: Pump gas into a box.\n```\n"
+            },
+            "expect": {
+              "stop": "notReady",
+              "lines": [
+                "❌ SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu.",
+                "   “gas-properties” on “Front page”",
                 "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}"
               ]
             }
@@ -49352,7 +49389,7 @@
         "continueButton": "Continue"
       },
       "stopPutsBack": {
-        "rule": "A share ends in one of two states, fully shared or exactly as before it began, and Plantoir says so whenever it has not got there yet (#992, ruling 191). After Cancel, Quit or a power cut the launcher runs share_plan.py --put-back: it ends what is left of the share, takes this share's own copy back (Cloudflare's roll-back to the copy that was live, then the delete of the new one; or the delete of a project the share made), and puts the marker back byte for byte. It relies on nothing the stopped share did on its way out. A copy is this share's own only when it carries `Plantoir share <share id>`, so another computer's share is never taken back. `putBack` is said only for what was seen: Cloudflare's record as before for ten seconds with no new copy, and, when the new version had been live, the main address giving the version before at the end of a full minute, which three agreeing answers never end early (24 s of good answers came between bad ones). Otherwise notPutBack is said and the record stays for the next try. A share that fails before its point of no return is put back by the share itself. So is one never proved: a new version whose address does not give this share's own answers within proof's 60 s is taken back at once (Russell, 2026-12-23, ruling 204), the older copy never having been touched, and the Planning tab says words.putBackAfterStopping until the next share.",
+        "rule": "A share ends in one of two states, fully shared or exactly as before it began, and Plantoir says so whenever it has not got there yet (#992, ruling 191). After Cancel, Quit or a power cut the launcher runs share_plan.py --put-back: it ends what is left of the share, takes this share's own copy back (Cloudflare's roll-back to the copy that was live, then the delete of the new one; or the delete of a project the share made), and puts the marker back byte for byte. It relies on nothing the stopped share did on its way out. A copy is this share's own only when it carries `Plantoir share <share id>`, so another computer's share is never taken back. `putBack` is said only for what was seen: Cloudflare's record as before for ten seconds with no new copy, and, when the new version had been live, the main address giving the version before at the end of a full minute, which three agreeing answers never end early (24 s of good answers came between bad ones). Otherwise notPutBack is said and the record stays for the next try. A share that fails before its point of no return is put back by the share itself. So is one never proved: a new version whose address does not give this share's own answers within the time proof gives it is taken back at once (Russell, 2026-12-23, ruling 204), the older copy never having been touched, and the Planning tab says words.putBackAfterStopping until the next share.",
         "launcher": "deploy.sh <CODE> --plans --put-back [--cancelled] [--do-not-wait] [--year YYYY]. --cancelled after Cancel, Quit and every later try of either; --do-not-wait for Quit alone, which does not wait out the minute. It asks nothing.",
         "beforeFile": {
           "path": "courses/<CODE>/.cloudflare_sites/plans-<year>.before",
@@ -50604,8 +50641,29 @@
         ]
       },
       "proof": {
-        "rule": "Nothing is called shared until the address answers as the share promises, and only an answer from THIS share's deployment counts: each share writes a fresh random id into its worker, which sends it as X-Plantoir-Share on every answer, and the proof requires it (review M1: when the old and the new deployment answer alike, the status codes cannot tell them apart). Fetched without a password every 2 s for up to 60 s: a protected share needs 401 with a WWW-Authenticate: Basic header, then 200 with the password, and the project's canonical_deployment.uses_functions true; an open share needs 200. A share that fails any of these by 60 s was never proved: it is put back as it was (stopPutsBack, ruling 204), words.putBackAfterStopping is said, and the trail's reason is refusals' notProtectedYet for one with a password and notAnsweringYet for one without. notProtectedYet's own sentence is only for a share that WAS proved and whose older copies were then not all seen closed (oldDeployments).",
-        "measured": "The main address answered the new deployment 0.2 to 2.2 s after wrangler returned, every time (2026-11-12); one open re-share still met the old protected deployment for 2.2 s."
+        "rule": "Nothing is called shared until the address answers as the share promises, and only an answer from THIS share's deployment counts: each share writes a fresh random id into its worker, which sends it as X-Plantoir-Share on every answer, and the proof requires it (review M1: when the old and the new deployment answer alike, the status codes cannot tell them apart). Fetched without a password every 2 s for up to 60 s: a protected share needs 401 with a WWW-Authenticate: Basic header, then 200 with the password, and the project's canonical_deployment.uses_functions true; an open share needs 200. A share that fails any of these by 60 s, or by the later moment aNewWebsite gives, was never proved: it is put back as it was (stopPutsBack, ruling 204), words.putBackAfterStopping is said, and the trail's reason is refusals' notProtectedYet for one with a password and notAnsweringYet for one without. notProtectedYet's own sentence is only for a share that WAS proved and whose older copies were then not all seen closed (oldDeployments).",
+        "measured": "The main address answered the new deployment 0.2 to 2.2 s after wrangler returned, every time (2026-11-12); one open re-share still met the old protected deployment for 2.2 s. A first open share was not proved in 60 s once (2026-12-27, #1212), though Cloudflare's record already showed its copy as the live one; the next run passed with nothing changed. What the address answered in that minute was not recorded.",
+        "aNewWebsite": {
+          "rule": "A website Cloudflare has only just made can take longer than the 60 s to answer at its address, and until it does the share has not failed (#1212). So when the 60 s are up and the look just taken met an answer in notReadyYet, the address goes on being asked every 2 s until the project is watchedAddresses.aNewProject.settledAt seconds old, by the created_on Cloudflare gives for it (an age that cannot be read counts from the start of the proof). It ends at once when every check holds, which is shared, and at the first look that fails on any other answer, which is not proved. A project already that old is given the 60 s alone. notReadyYet is about each of the proof's fetches: noAnswer (none that can be read: silence, a timeout, a failed lookup), nameNotFound, handshakeRefused, a 5xx, and a 404 without X-Plantoir-Share, which is Cloudflare's own and not the share's worker's. Any answer with X-Plantoir-Share, and any other status without it, is an answer: waiting longer would not change it.",
+          "notReadyYet": [
+            "noAnswer",
+            "nameNotFound",
+            "handshakeRefused",
+            "404",
+            "500",
+            "502",
+            "503",
+            "522",
+            "530"
+          ],
+          "answered": [
+            "200",
+            "302",
+            "401",
+            "403"
+          ],
+          "rejected": "A longer wait for every share: an address that has answered with something else, or a website that has long been up, would keep the teacher waiting for nothing before the share is put back."
+        }
       },
       "oldDeployments": {
         "rule": "After the proof, every deployment of the project but the canonical one is deleted (GET .../deployments, then DELETE .../deployments/{id}?force=true); each one's own address is written to the marker's `notSeenClosed` BEFORE its delete, because Cloudflare then lists it no longer. A delete that fails: refusals.oldCopyStillThere is said, the marker keeps oldCopies, and the next share tries again. Since #1087 a protected share then looks, every 2 s, at its main address and at every address in `notSeenClosed` (a copy whose delete was refused, and one from an earlier share, included), as a visitor with no password, until all are closed together: three closed answers in a row from a copy, and from the main address the longer watch of watchedAddresses.mainAddress when the marker had an address that did not ask for a password (a first share, and a protected one over a protected one, need three answers only, for up to 60 s), because a delete Cloudflare has accepted can take a while to reach all of its servers. All closed: shared, protected true. Otherwise the marker says state sending and protected false and keeps every address not seen closed: with an address that last opened, `stillOpen` names it and refusals.stillOpenWithoutPassword is the reason; with none that did, or when Cloudflare did not list the copies, refusals.notProtectedYet. A share without a password looks at the listed copies for about 4 s, only to take off the list those that give three closed answers. The current deployment's own address is not looked at: it is the same deployment, with the same worker, that the proof has just seen ask for the password.",
