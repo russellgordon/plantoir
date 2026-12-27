@@ -160,6 +160,19 @@ def _identity(kind: str, spec: dict, fact: dict) -> str:
     return "|".join(parts)
 
 
+def _item_as_shown(item: str, fact: dict, section) -> str:
+    """The item as the table shows it: the section's own front page by its
+    name, without quotation marks, in place of “section1/index”
+    (sectionProblems.theFrontPage, ruling 274.5). Every maker puts a page's
+    place between those marks, at either end of a link."""
+    for field in ("page", "from", "to"):
+        place = str(fact.get(field) or "")
+        name = site_health.page_as_the_teacher_knows_it(place, section)
+        if name != place:
+            item = item.replace(f"“{place}”", name)
+    return item
+
+
 def _row(kind: str, spec: dict, fact: dict, made, item: str) -> dict:
     page_field = spec.get("page")
     page = str(fact.get(page_field) or "") if page_field else ""
@@ -180,18 +193,27 @@ def _row(kind: str, spec: dict, fact: dict, made, item: str) -> dict:
 def _list_rows(kind: str, items: list, course: str, section, table: dict) -> list:
     """One row per item of a list check, worded by its own maker with that
     item alone. The piece the detail names (`item`) is the maker's detail
-    with the contract's detail replaced by its list placeholder alone, so it
-    is the very piece the folder problem names - never a copy of its rule."""
+    with each of the contract's details replaced by its list placeholder
+    alone, so it is the very piece the folder problem names - never a copy of
+    its rule.
+    Only the section's front page is then named as the table names it."""
     spec = kinds()[kind]
     make = _MAKERS[kind]
     item_table = dict(table)
-    item_table[kind] = dict(table[kind], detail="{" + spec["item"] + "}")
+    item_table[kind] = dict(table[kind])
+    for key in table[kind]:
+        # The front page has details of its own (pageSettingsUnreadable).
+        if key.startswith("detail"):
+            item_table[kind][key] = "{" + spec["item"] + "}"
     found = []
     for fact in items:
         single = {spec["facts"]: [fact]}
         made = make(single, course, section, table)
         piece = make(single, course, section, item_table).detail
-        found.append(_row(kind, spec, fact, made, piece))
+        row = _row(kind, spec, fact, made, piece)
+        # After the prompt is made from it: an assistant needs the page's place.
+        row["item"] = _item_as_shown(piece, fact, section)
+        found.append(row)
     return found
 
 

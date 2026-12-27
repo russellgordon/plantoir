@@ -410,7 +410,10 @@ rejected.
 Then, once per section build, ONE `pageSettingsUnreadable` site-health finding
 names every such page (at most ten, then "and N more"), each with the line the
 reader stopped near where it can tell. Its words are
-`contracts/shared-rules.json` → `siteHealth.checks[pageSettingsUnreadable]`;
+`contracts/shared-rules.json` → `siteHealth.checks[pageSettingsUnreadable]`,
+with a sentence and a detail of their own when the only page is the section's
+front page (`…ForTheFrontPage`, ruling 274.5): "the front page" where it says
+what is wrong, "section1/index" where it sends the teacher to Obsidian;
 the cases are `unreadablePageSettings.cases`, run by
 `scripts/test_unreadable_page_settings.py` through the real
 `process_frontmatter`, and by `check_visibility_against_the_site.py` on down

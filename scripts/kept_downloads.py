@@ -68,6 +68,7 @@ from pathlib import Path
 
 import contracts
 import figures
+import site_health
 
 FOLDER = ".downloaded"
 RECORD = "kept.json"
@@ -399,16 +400,6 @@ def marker_line(kind: str, course: str, section, *, downloaded=None, failed=None
     return MARKER + " " + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
-def page_as_the_teacher_knows_it(place: str, section) -> str:
-    """A page's place in the course folder without .md, but the section's own
-    front page by the name every other message gives it (ruling 221.6,
-    #1213). Its place is `index` alone when it was read from the build's copy
-    with nothing to say where that came from."""
-    if place in ("index", f"section{section}/index"):
-        return contracts.section("shared-rules", "undo", "savesOfSeveralPages", "wording", "frontPage")
-    return place
-
-
 def stop_lines(kind: str, course: str, section, missing: list, reason: str) -> list:
     """
     What a build that STOPS prints (keptDownloads.stop): the first line, which
@@ -429,7 +420,7 @@ def stop_lines(kind: str, course: str, section, missing: list, reason: str) -> l
     most = int(stop["listedAtMost"])
     for item in missing[:most]:
         lines.append("   " + _filled(stop["item"], {
-            "item": item["item"], "page": page_as_the_teacher_knows_it(item["page"], section)}))
+            "item": item["item"], "page": site_health.page_as_the_teacher_knows_it(item["page"], section)}))
     if len(missing) > most:
         lines.append("   " + _filled(stop["andMore"], {"count": len(missing) - most}))
     return lines
