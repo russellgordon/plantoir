@@ -295,13 +295,7 @@ public sealed class StatusColourTests
             }
         foreach (var (file, text) in code)
         {
-            foreach (Match made in Regex.Matches(text, @"(?:\bvar (\w+) = )?new InfoBar\b(.*?);", RegexOptions.Singleline))
-            {
-                string name = made.Groups[1].Value;
-                Match written = Regex.Match(made.Groups[2].Value, @"\bSeverity = ([^,\n]+)");
-                if ((written.Success && !IsQuiet(written.Groups[1].Value)) || (name.Length > 0 && IsSetToWarn(text, name)))
-                    canWarn.Add(Page(file) + ": " + name);
-            }
+            foreach (string name in BarsMadeInCodeThatCanWarn(text)) canWarn.Add(Page(file) + ": " + name);
             foreach (Match given in Regex.Matches(text, @"StatusColour\.WearItsSign\((\w+)\)")) worn.Add(Page(file) + ": " + given.Groups[1].Value);
         }
         Assert.Equal(new[]
@@ -315,6 +309,19 @@ public sealed class StatusColourTests
         }.Order(StringComparer.Ordinal), canWarn.Order(StringComparer.Ordinal));
         Assert.Equal(canWarn.Order(StringComparer.Ordinal), worn.Order(StringComparer.Ordinal));
     }
+
+    /// <summary>However a bar is written in code, the rule above finds it, and one that only informs is let be.</summary>
+    [Theory]
+    [InlineData("var b = new InfoBar { Severity = InfoBarSeverity.Error };", "b")]
+    [InlineData("InfoBar b = new() { Severity = InfoBarSeverity.Error };", "b")]
+    [InlineData("InfoBar b = new InfoBar() { Severity = InfoBarSeverity.Warning };", "b")]
+    [InlineData("_b = new InfoBar { Message = \"a; b\", Severity = InfoBarSeverity.Error };", "_b")]
+    [InlineData("var b = new InfoBar { ActionButton = Made(() => { Go(); }), Severity = InfoBarSeverity.Error };", "b")]
+    [InlineData("var b = new InfoBar();\nb.Severity = InfoBarSeverity.Warning;", "b")]
+    [InlineData("Show(new InfoBar { Severity = InfoBarSeverity.Error });", "")]
+    [InlineData("var b = new InfoBar { Severity = InfoBarSeverity.Informational };", null)]
+    public void ABarThatCanWarnIsFoundHoweverItIsWritten(string code, string? name) =>
+        Assert.Equal(name is null ? Array.Empty<string>() : new[] { name }, BarsMadeInCodeThatCanWarn(code).ToArray());
 
     /// <summary>The two warning lines drawn in an InfoBar's colours, which are not InfoBars, have the triangle too.</summary>
     [Fact]
@@ -366,6 +373,34 @@ public sealed class StatusColourTests
 
     /// <summary>A severity that neither warns nor stops, written out. Anything else, a choice between two included, can.</summary>
     private static bool IsQuiet(string severity) => severity.Trim() is "InfoBarSeverity.Informational" or "InfoBarSeverity.Success";
+
+    /// <summary>The name of each InfoBar made in <paramref name="code"/> that can warn or stop: empty for one made without a name.</summary>
+    private static List<string> BarsMadeInCodeThatCanWarn(string code)
+    {
+        List<string> names = [];
+        // Words can hold a semicolon or a brace, so they are taken out first.
+        string wordless = Regex.Replace(code, @"""(?:\\.|[^""\\\n])*""", "\"\"");
+        foreach (Match made in Regex.Matches(wordless, @"(?:(?<name>\w+) = )?new InfoBar\b|\bInfoBar\?? (?<name>\w+) = new\b"))
+        {
+            string name = made.Groups["name"].Value;
+            Match written = Regex.Match(RestOfTheStatement(wordless, made.Index + made.Length), @"\bSeverity = ([^,;}\n]+)");
+            if ((written.Success && !IsQuiet(written.Groups[1].Value)) || (name.Length > 0 && IsSetToWarn(wordless, name))) names.Add(name);
+        }
+        return names;
+    }
+
+    /// <summary>From <paramref name="start"/> to the semicolon that ends the statement, past any inside braces.</summary>
+    private static string RestOfTheStatement(string code, int start)
+    {
+        int depth = 0, end = start;
+        while (end < code.Length && (code[end] != ';' || depth > 0))
+        {
+            if (code[end] == '{') depth++;
+            if (code[end] == '}') depth--;
+            end++;
+        }
+        return code[start..end];
+    }
 
     private static bool IsSetToWarn(string code, string bar) =>
         Regex.Matches(code, $@"\b{bar}\.Severity = ([^;]+);").Any(set => !IsQuiet(set.Groups[1].Value));

@@ -201,15 +201,16 @@ public static class StatusColour
     /// <summary>
     /// <see cref="RefusedEntry.Mark"/> as one shape, because an InfoBar takes a
     /// sign of one colour: the exclamation mark is cut out of the circle, and
-    /// the bar shows through it.
+    /// the bar shows through it. Its proportions are measured from a picture of
+    /// that mark. The circle fills the box, because InfoBar sizes a sign by its shape.
     /// </summary>
     private static IconSource RedCircle()
     {
         const double middle = BarSignSize / 2;
         var circleWithoutItsMark = new GeometryGroup { FillRule = FillRule.EvenOdd };
         circleWithoutItsMark.Children.Add(new EllipseGeometry { Center = new Windows.Foundation.Point(middle, middle), RadiusX = middle, RadiusY = middle });
-        circleWithoutItsMark.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(middle - 0.75, 3.75, 1.5, 5.25) });
-        circleWithoutItsMark.Children.Add(new EllipseGeometry { Center = new Windows.Foundation.Point(middle, 11.25), RadiusX = 1, RadiusY = 1 });
+        circleWithoutItsMark.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(middle - 0.6, 4.8, 1.2, 3.85) });
+        circleWithoutItsMark.Children.Add(new EllipseGeometry { Center = new Windows.Foundation.Point(middle, 10.95), RadiusX = 0.82, RadiusY = 0.82 });
         return new PathIconSource
         {
             Data = circleWithoutItsMark,
