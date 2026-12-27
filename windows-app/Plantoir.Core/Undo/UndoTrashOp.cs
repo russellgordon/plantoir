@@ -262,9 +262,7 @@ internal sealed partial class UndoDoor
                         // The size check (Round 15 ruling 1): never a delete for
                         // good, and never past what the drive's Recycle Bin
                         // takes with this step's earlier files in it.
-                        string drive = bin.VolumeFor(place) ?? "";
-                        sentToTheDrive.TryGetValue(drive, out long alreadySent);
-                        if (bin.LimitFor(place) is not { } limit || identity.Size > limit - alreadySent)
+                        if (!TheRecycleBinTakes(bin, place, identity.Size, sentToTheDrive, out string drive, out long alreadySent))
                         {
                             notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
                             continue;
@@ -386,6 +384,41 @@ internal sealed partial class UndoDoor
         result.Sent.AddRange(sent);
         result.Outcome = new UndoOutcome(UndoOutcomeKind.Applied, made);
         return result;
+    }
+
+    /// <summary>
+    /// Whether the Recycle Bin of the drive holding <paramref name="place"/>
+    /// takes a file of <paramref name="size"/> bytes with what
+    /// <paramref name="sentToTheDrive"/> says of the step's earlier files in it.
+    /// </summary>
+    private static bool TheRecycleBinTakes(IUndoRecycleBin bin, string place, long size, Dictionary<string, long> sentToTheDrive,
+                                           out string drive, out long alreadySent)
+    {
+        drive = bin.VolumeFor(place) ?? "";
+        sentToTheDrive.TryGetValue(drive, out alreadySent);
+        return bin.LimitFor(place) is { } limit && size <= limit - alreadySent;
+    }
+
+    /// <summary>
+    /// Which of <paramref name="paths"/> <see cref="PerformTrashingEach"/> would
+    /// leave out as <see cref="UndoNotSentCase.NoRecycleBin"/>, by its own size
+    /// check and in its order, with nothing sent: what a group in Archived is
+    /// asked about before anything goes (#1002). A path with no file to read is
+    /// the door's to refuse.
+    /// </summary>
+    internal static List<string> NotTakenByTheRecycleBin(string root, IReadOnlyList<string> paths, IUndoRecycleBin bin)
+    {
+        var notTaken = new List<string>();
+        var sentToTheDrive = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in paths)
+        {
+            string place = FullPath(root, path);
+            if (UndoFileIdentity.ReadingAt(place).Identity is not { } identity) continue;
+            if (TheRecycleBinTakes(bin, place, identity.Size, sentToTheDrive, out string drive, out long alreadySent))
+                sentToTheDrive[drive] = alreadySent + identity.Size;
+            else notTaken.Add(path);
+        }
+        return notTaken;
     }
 
     /// <summary>No step and nothing sent: each candidate left out with <paramref name="why"/>, the step's outcome <paramref name="kind"/>.</summary>

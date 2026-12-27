@@ -623,6 +623,7 @@ public sealed partial class SidebarPane
                 return true;
             case Item.DeleteArchive:
                 if (Workspace.ArchivedItemOf(row) is { } archiveToDelete) DeleteArchive(archiveToDelete);
+                else if (ArchivedGroupNamed(row) is { } groupToDelete) DeleteArchivedGroup(groupToDelete);
                 return true;
             case Item.CourseShowInFinder:
                 if (Workspace.BackupItemOf(row) is { } shownBackup) FolderActions.ShowInFileExplorer(shownBackup.FilePath);

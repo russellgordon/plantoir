@@ -417,7 +417,8 @@ nonisolated enum SubjectMenuRules {
         if situation.row == .backup {
             enabled.insert(.deleteBackup)
         }
-        if situation.row == .archived {
+        // A group in Archived is deleted whole (#1002, ruling 269.2).
+        if situation.row == .archived || situation.row == .archivedGroup {
             enabled.insert(.deleteArchive)
         }
         if isCourse && !situation.copying {
@@ -667,11 +668,11 @@ nonisolated enum SubjectMenuRules {
             return .removeSection
         case .backup:
             return .deleteBackup
-        case .archived:
+        case .archived, .archivedGroup:
             return .deleteArchive
         case .referenceGroup:
             return .removeGroup
-        case .archivedGroup, .archivedSection, .allBackups, .none:
+        case .archivedSection, .allBackups, .none:
             return nil
         }
     }

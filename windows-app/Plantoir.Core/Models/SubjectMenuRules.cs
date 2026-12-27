@@ -297,7 +297,8 @@ public static class SubjectMenuRules
         if (isCourse || situation.Row == Row.Backup || situation.Row == Row.Archived) enabled.Add(Item.CourseShowInFinder);
         if (isCourse) enabled.Add(Item.CourseNewTerminalAtFolder);
         if (situation.Row == Row.Backup) enabled.Add(Item.DeleteBackup);
-        if (situation.Row == Row.Archived) enabled.Add(Item.DeleteArchive);
+        // A group in Archived is deleted whole (#1002, ruling 269.2).
+        if (situation.Row is Row.Archived or Row.ArchivedGroup) enabled.Add(Item.DeleteArchive);
         if (isCourse && !situation.Copying) enabled.Add(Item.RemoveCourse);
 
         // Section

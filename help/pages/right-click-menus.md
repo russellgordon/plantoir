@@ -147,7 +147,7 @@ A group you made has a menu too, for renaming and removing it. A group for a sch
 
 - A backup's row offers {{control:sidebarRowRestoreMenuItem}}, {{control:sidebarRowImportForReferenceMenuItem}} and {{control:sidebarRowDeleteBackupMenuItem}}. See [Back up a course and restore it](page:backups).
 - The row of an archived course or section offers {{control:sidebarArchivedRestoreMenuItem}} and an item that deletes the archive. The menu bar names that item {{menu:courseDeleteArchive}}. An archived course also offers {{control:sidebarRowImportForReferenceMenuItem}}. An archived section does not. See [Bring back a removed course](page:archive).
-- The row of a group under {{control:sidebarArchived}} offers {{control:sidebarArchivedRestoreMenuItem}} only. It brings back the group and every course in it.
+- The row of a group under {{control:sidebarArchived}} offers {{control:sidebarArchivedRestoreMenuItem}}, which brings back the group and every course in it. It also offers an item that deletes every archive in the group, and names how many that is.
 - A section inside an archived course has no menu. It comes back only with its course.
 
 The item that restores cannot be used while a folder of its course is being renamed or a copy of that course is being saved. An archived row's also waits while that course is being previewed, deployed or restored, and while an Undo or a Redo is running. A section you removed has none while its course is not in {{control:sidebarCoursesAndClubsGroup}}.
@@ -158,13 +158,7 @@ An archived row's item waits as well while Claude Code, Codex or GitHub Copilot,
 
 For a group under {{control:sidebarArchived}}, {{control:sidebarArchivedRestoreMenuItem}} waits until every course in it can be restored.
 
-{{mac}}
 While it waits, the item is not in the group's menu.
-{{/mac}}
-
-{{windows}}
-While it waits, the item stays in the group's menu, greyed.
-{{/windows}}
 
 {{mac}}
 The menu of a backup, and of an archived course or section, also holds {{control:showInFinder}}. It shows the backup or the archive in the Finder.

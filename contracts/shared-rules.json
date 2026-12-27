@@ -819,7 +819,7 @@
       {
         "carries": "whether the archive was moved to the Trash as one Undo step ('moved the archive of ICS3U Section 2 to the Trash: ICS3U-section2_2026-12-01_090000.zip', #899 U5c) or, on a drive with no Trash after the teacher chose Delete, deleted for good ('deleted the archive of ICS3U Section 2: ...'), the course code, the section number for a section's archive, and the file's NAME - a course code and a moment, never anything written on a page",
         "event": "archive deleted",
-        "why": "#899 U5c: Delete Archive changes what a teacher has, and until U5c it left no line at all (CLAUDE.md rule 5), so 'my archive is gone' could not be answered. The file NAME is recorded for the reason 'backups deleted' records names: it answers 'which one' exactly and carries no content. One line per delete, none when nothing went."
+        "why": "#899 U5c: Delete Archive changes what a teacher has, and until U5c it left no line at all (CLAUDE.md rule 5), so 'my archive is gone' could not be answered. The file NAME is recorded for the reason 'backups deleted' records names: it answers 'which one' exactly and carries no content. One line for each archive that went, so a group deleted whole (#1002, ruling 269.2) leaves one for each of its archives; none when nothing went."
       },
       {
         "carries": "whether they were moved to the Trash as one Undo step ('moved 1 backup of ICS3U to the Trash: ...', #899 U5b) or, on a drive with no Trash after the teacher chose Delete, deleted for good ('deleted 1 backup of ICS3U: ...'), the course code or codes, how many were deleted, each file's NAME - a course code, a moment and who made it, never anything written on a page - and, when some were asked for and kept, which ones the open assistant conversation could still restore from and, separately, which ones a session from an outside door still open made (#458), and how many could not be deleted. Since #1083 (Round 30) a delete that deleted nothing is written too: 'could not move 1 backup of ICS3U to the Trash: {file name}: NSCocoaErrorDomain 513' (on a drive with no Trash, 'could not delete 1 backup of ICS3U: …'), each file with the kind of error it met, its domain and code, never the system's sentence; and a backup already gone from the disk adds '1 backup of ICS3U was already gone: {file name}' (the teacher is told nothing of it)",
@@ -24921,7 +24921,8 @@
           { "name": "settings with only a count, as the sidebar reads them", "settings": { "num_sections": 2 }, "expect": [1, 2] },
           { "name": "no settings to read: no sections", "settings": null, "expect": [] }
         ],
-        "theGroupsRow": "It can be selected (subjectMenus and sidebarDeleteKey, row archivedGroup). Its one command is Restore: in its right-click menu, on its page, and as File > Restore from Archive. Its page is an archived course's page with the group's name and picture and the same line under it, and Restore alone: a group has no Delete Archive and no Show in Finder, since it is no file. Restore waits, grey, while any one of its courses' own Restore waits (course-management.json -> backups.restoreWholeCourse.fromArchivedWaitsCases), and while the groups cannot be changed (wording.arrangedByANewerPlantoir). Meanwhile the mac leaves it out of the group's right-click menu, and Windows keeps it there, grey, since it is that menu's only item.",
+        "theGroupsRow": "It can be selected (subjectMenus and sidebarDeleteKey, row archivedGroup). It has two commands: Restore, in its right-click menu, on its page, and as File > Restore from Archive; and Delete {count} Archives (delete, below; ruling 269.2). Its page is an archived course's page with the group's name and picture, the same line under it and the same two buttons: a group has no Show in Finder, since it is no file. Restore waits, grey, while any one of its courses' own Restore waits (course-management.json -> backups.restoreWholeCourse.fromArchivedWaitsCases), and while the groups cannot be changed (wording.arrangedByANewerPlantoir). Meanwhile a right-click leaves it out, as of an archived course's menu, and Delete stays.",
+        "delete": "Ruling 269.2 (Russell, 2026-12-27, page thirty, 2a). Delete {count} Archives, naming how many archives the group holds now (Delete Archive for one): on the group's page after Restore, in its right-click menu after Restore and a separator, as the Course menu's Delete Archive item, whose title it becomes while such a group is selected, and by the Delete key, which runs that item (course-management.json -> deleteArchive.title and .titleSeveral). Nothing is asked: every archive goes to the Trash (the Recycle Bin on Windows) as ONE Undo step, action deleteArchive, one trash op for each archive, with the course named only when all of them are of one course. Edit says Undo Delete Archive whatever the number. Undo puts every archive back, and with them the group, since its archivedGroups entries were left as they are: nothing is written in the shelf's file. Redo sends them all to the Trash again. An archive that cannot be moved never stops the rest, as with several backups: it stays in the group, and one alert says how many are left and why (deleteArchive.severalNotDeleted); one already gone from the disk leaves the list and nothing is said. The questions already approved come first, asked ONCE for the group and before anything goes: where the drive has no Trash (on Windows, also an archive too big for the Recycle Bin), deleteBackup.noTrashQuestion with the group's name as {fileName}, as the Finder names a folder, or the archive's file name when only one archive is asked about; Delete then removes those for good with no step and sends any others to the Trash as one step, Cancel leaves every one. On Windows an archive kept online only is asked about in deleteArchive's onlineOnlySeveral words. It does not wait while Restore waits, as an archived course's own Delete Archive does not; it is grey only while the working folder's drive is not connected (subjectMenus.whileTheFolderIsAway) and under a sheet. The trail writes 'archive deleted' once for each archive that went. Afterwards nothing is selected, unless part of the group is still there.",
         "restore": "Nothing is asked. ONE step with no course, action restoreFromArchive (Undo Restore from Archive): for each course the createTree and the archive's move to the held place that the restore of one course makes, then the shelf file's groups, placements and archivedGroups, planned as ONE change. The group comes back with its own id and name and every course that is still in it, never to a school year, and its entries go. Every archive is unpacked and checked BEFORE anything moves; all or none, so a failure on the way, a shelf file that cannot be changed included, leaves Archived and the shelf as they were. The courses are held until it ends, as Remove Group holds them. A course whose folder's name is taken comes back in the next free folder, as fromArchivedReferenceCases says; its name is judged in its group, where no other course can have it. A deploy that Remove Group turned off stays off, as when one course is restored. Undo takes every course out again and puts the archives and the group back in Archived; Redo does it again. The trail writes 'course restored from a backup' once for each course. Afterwards the group is open on the shelf and is the selected row. Refused because another change is under way: undo.wording's restoreCourse sentences with the group's name, as ruling 57 has it for Remove Group; every other failure says what the restore of the one course it happened to says.",
         "shownNote": "archives are in Archived's own order, newest first; a section number makes it a section's archive. archivedGroups is by the archive's folder, for the file name it stands for. expect is Archived's rows from the top: a string is an archive on its own, an object a group and what it holds.",
         "shownCases": [
@@ -34477,13 +34478,14 @@
         ]
       },
       {
-        "why": "A group in Archived (#1002 c, ruling 79): Restore from Archive brings back every course in it, and nothing else acts on it, since it is no file and no course.",
+        "why": "A group in Archived (#1002 c, ruling 79): Restore from Archive brings back every course in it, and Course ▸ Delete Archive, titled with their number, deletes every archive in it (ruling 269.2). Nothing else acts on it, since it is no file and no course.",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
           "row": "archivedGroup"
         },
         "enabled": [
+          "deleteArchive",
           "importCoursesForReference",
           "newCourse",
           "openRecent",
@@ -34493,7 +34495,7 @@
         ]
       },
       {
-        "why": "A group in Archived while the restore of any one of its courses waits (referenceCourses.groups.archived.theGroupsRow).",
+        "why": "A group in Archived while the restore of any one of its courses waits (referenceCourses.groups.archived.theGroupsRow): Delete stays live, as an archived course's does.",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -34501,6 +34503,7 @@
           "structuralHold": true
         },
         "enabled": [
+          "deleteArchive",
           "importCoursesForReference",
           "newCourse",
           "openRecent",
@@ -36200,7 +36203,7 @@
       { "row": "backup", "item": "deleteBackup" },
       { "row": "archived", "item": "deleteArchive" },
       { "row": "referenceGroup", "item": "removeGroup" },
-      { "row": "archivedGroup", "item": null },
+      { "row": "archivedGroup", "item": "deleteArchive" },
       { "row": "archivedSection", "item": null },
       { "row": "allBackups", "item": null },
       { "row": "none", "item": null }

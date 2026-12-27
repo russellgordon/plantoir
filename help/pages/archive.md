@@ -22,6 +22,7 @@ keywords:
 - restore from archive
 - undo remove
 - delete archive
+- delete a group
 description: A removed course, section or group is moved to Archived in the sidebar, not deleted. You can put it back, keep a course for reference, or delete an archive.
 ---
 Removing a course, a section or a group of reference courses does not delete it. Plantoir moves it to {{control:sidebarArchived}} in the sidebar, and you can put it back.
@@ -58,7 +59,7 @@ Right-click the archived course and choose {{control:sidebarRowImportForReferenc
 
 ## Delete an archive
 
-1. Select the row of the course or section under {{control:sidebarArchived}}.
+1. Select the row of the course, section or group under {{control:sidebarArchived}}.
 
 {{mac}}
 2. Choose {{menu:courseDeleteArchive}}. Nothing is asked: the archive moves to the Trash.
@@ -84,7 +85,7 @@ For an archive that another service, such as Dropbox, keeps online only, the que
 If you go ahead, the archive is deleted, and {{menu:editUndo}} cannot bring it back. If you cancel, it stays where it is.
 {{/windows}}
 
-A group you removed cannot be deleted in one step. Delete the archive of each course inside it.
+Deleting a group you removed deletes every archive in it. While the group's row is selected, the command names how many archives that is. To bring back the group and all of its archives, choose {{menu:editUndo}} once. If a question asks first, it asks once for the whole group.
 
 ## What else is under Archived
 

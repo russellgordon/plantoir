@@ -1,7 +1,7 @@
 import Foundation
 
-/// A group in Archived, as the window shows it and brings it back (#1002,
-/// Russell's rulings 23 and 79).
+/// A group in Archived, as the window shows it, brings it back and deletes
+/// it (#1002, Russell's rulings 23, 79 and 269.2).
 extension WorkspaceModel {
 
     // MARK: - Computed properties
@@ -135,6 +135,93 @@ extension WorkspaceModel {
         openReferenceGroup(.made(group.id))
         selection = .referenceGroup(ReferenceShelf.identifier(for: .made(group.id)))
         WorkspaceModel.rememberOpenFolders()
+    }
+
+    /// Delete on a group in Archived: every archive in it goes to the Trash
+    /// as ONE Undo step (action `deleteArchive`, one `trash` op for each),
+    /// with nothing asked, and Undo brings the group back with all of them:
+    /// `reference-shelf.json` still says which group each was in, since
+    /// nothing is written there. A group of one is the delete of that
+    /// archive. A drive with no Trash asks once, with the group's name.
+    func deleteArchivedGroup(_ group: ArchivedGroup) {
+        if group.items.count == 1 {
+            deleteArchive(group.items[0])
+            return
+        }
+        archiveDeleteForGoodRequest = nil
+        guard let root = workspaceURL?.standardizedFileURL else {
+            return
+        }
+        var paths: [String] = []
+        var itemOfPath: [String: ArchivedItem] = [:]
+        var courses: Set<String> = []
+        var reasons: [String] = []
+        for item in group.items {
+            guard let path = UndoFolderPlaces.relativePath(of: item.fileURL, under: root) else {
+                reasons.append(CocoaError(.fileNoSuchFile).localizedDescription)
+                continue
+            }
+            paths.append(path)
+            itemOfPath[path] = item
+            courses.insert(item.courseCode)
+        }
+        // The step names a course only when every archive is of that one.
+        let course: String? = courses.count == 1 ? courses.first : nil
+        let draft: UndoOpsDraft = UndoOpsDraft(
+            action: UndoAction(key: "deleteArchive", arguments: [:]),
+            madeBy: "menu",
+            workingFolderURL: root,
+            workingFolderPath: FolderIdentity.canonicalPath(root.path),
+            course: course,
+            section: nil,
+            actionClass: "A",
+            holds: course == nil ? nil : "course",
+            ops: [],
+            blobs: []
+        )
+        let each: UndoTrashEachOutcome = JournaledWrite.perform(
+            trashingEach: paths, draft: draft, in: nil,
+            trashing: UndoTrashLocation.forThisProcess
+        )
+        let went: PathsToTheTrash = WorkspaceModel.whatWentToTheTrash(
+            each, asked: paths, under: root, thing: "archive", command: BackupDeleteWording.deleteArchivesCommand(count:)
+        )
+        var moved: [ArchivedItem] = []
+        for path in went.moved {
+            if let item = itemOfPath[path] {
+                moved.append(item)
+            }
+        }
+        var withNoTrash: [ArchivedItem] = []
+        for failure in went.failed {
+            guard let item = itemOfPath[failure.path] else {
+                continue
+            }
+            if WorkspaceModel.isNoTrashOnThatDrive(failure.error) {
+                withNoTrash.append(item)
+            } else if FileManager.default.fileExists(atPath: item.fileURL.path) {
+                // One already gone from the disk leaves the list, and
+                // nothing is said.
+                reasons.append(failure.error.localizedDescription)
+            }
+        }
+        if withNoTrash.isEmpty {
+            showArchivesProblem(reasons)
+        } else {
+            archiveDeleteForGoodRequest = ArchivesToDeleteForGood(items: withNoTrash, groupName: group.title)
+        }
+        finishArchiveDeletion(moved, deletedForGood: false)
+    }
+
+    /// Lets the selection go when it is a group in Archived with no archive
+    /// left, so the window does not say that a course was not found.
+    func letGoOfAnArchivedGroupThatIsGone() {
+        guard case .archivedGroup(let identifier) = selection else {
+            return
+        }
+        if archivedGroup(withIdentifier: identifier) == nil {
+            selection = nil
+        }
     }
 
     /// Tells the menu bar about the selected group in Archived. With no such

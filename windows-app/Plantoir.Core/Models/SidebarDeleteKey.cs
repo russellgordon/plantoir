@@ -16,13 +16,13 @@ namespace Plantoir.Core.Models;
 /// </summary>
 public static class SidebarDeleteKey
 {
-    /// <summary>The item the Delete key runs on a row of this kind, or null (All Backups, a group or a course's section in Archived, nothing selected).</summary>
+    /// <summary>The item the Delete key runs on a row of this kind, or null (All Backups, a course's section in Archived, nothing selected).</summary>
     public static Item? ItemFor(Row row) => row switch
     {
         Row.Course => Item.RemoveCourse,
         Row.Section => Item.RemoveSection,
         Row.Backup => Item.DeleteBackup,
-        Row.Archived => Item.DeleteArchive,
+        Row.Archived or Row.ArchivedGroup => Item.DeleteArchive,
         Row.ReferenceGroup => Item.RemoveGroup,
         _ => null,
     };

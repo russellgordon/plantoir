@@ -306,6 +306,13 @@ struct MainWindowView: View {
                     }
                     .prominentButton(isEnabled: !workspace.restoreArchivedGroupWaits(group))
                     .accessibilityIdentifier("restoreArchivedGroupButton")
+                    Button(group.deleteCommand) {
+                        workspace.whenTheFolderIsThere {
+                            workspace.deleteArchivedGroup(group)
+                        }
+                    }
+                    .disabled(workspace.folderIsAway)
+                    .accessibilityIdentifier("deleteArchivedGroupButton")
                 }
                 .navigationTitle(noneSelectedTitle)
             } else {

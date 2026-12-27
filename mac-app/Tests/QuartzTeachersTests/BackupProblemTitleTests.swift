@@ -14,6 +14,7 @@ final class BackupProblemTitleTests: XCTestCase {
         XCTAssertEqual(BackupProblemTitle.deletingBackups(count: 1), "Could not delete the backup")
         XCTAssertEqual(BackupProblemTitle.deletingBackups(count: 3), "Could not delete the backups")
         XCTAssertEqual(BackupProblemTitle.deletingArchive, "Could not delete the archive")
+        XCTAssertEqual(BackupProblemTitle.deletingArchives, "Could not delete the archives")
     }
 
     /// Every place the model reports a problem names the act on the line

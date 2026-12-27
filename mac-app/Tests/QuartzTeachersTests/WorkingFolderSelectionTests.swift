@@ -159,7 +159,7 @@ final class WorkingFolderSelectionTests: XCTestCase {
             courseCode: "EXC2O", title: "EXC2O is open in Obsidian", message: "", openVaultPaths: []
         )
         workspace.turnedOffDeployBanners = [TurnedOffDeployBanner(course: "EXC2O", sectionNumber: nil)]
-        workspace.archiveDeleteForGoodRequest = archive
+        workspace.archiveDeleteForGoodRequest = ArchivesToDeleteForGood(items: [archive], groupName: "")
         workspace.backupRestoreRequest = backup
         workspace.backupDeleteForGoodRequest = backup
         workspace.obsidianRenameRequest = CourseRenamer.ObsidianRequest(

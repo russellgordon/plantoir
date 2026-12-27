@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
@@ -17,13 +18,13 @@ namespace Plantoir.Core.Models;
 /// <see cref="DeleteForGood"/>, with no step. Any other failure is named with
 /// the ruled reason (<c>deleteBackup.notMoved</c>, {thing} archive, the one
 /// form, {action} Delete Archive) or the call's own sentence.
+///
+/// <para>A group in Archived is deleted whole by <see cref="DeleteGroup(ArchivedShelf.Group, string, GroupQuestion)"/>
+/// (#1002, ruling 269.2), through the same door as ONE step.</para>
 /// </summary>
 public static class ArchiveDeleter
 {
-    // ---- Stored properties ---------------------------------------------------------
-
-    /// <summary>The command, as the reasons name it (<c>deleteArchive.title</c>).</summary>
-    private static string Action => BackupDeleteWording.DeleteArchiveTitle;
+    // ---- The shapes ----------------------------------------------------------------
 
     /// <summary>What one Delete Archive did.</summary>
     public sealed record Outcome(bool Deleted, string? Problem)
@@ -45,6 +46,28 @@ public static class ArchiveDeleter
         public string? OnlineOnlyMessage { get; init; }
     }
 
+    /// <summary>
+    /// What is asked, ONCE, before anything of a group goes: the archives
+    /// Undo could not bring back, and the words.
+    /// </summary>
+    /// <param name="ForGood">The archives Delete removes for good, with no Undo step; the rest go as one step.</param>
+    /// <param name="Name">What the no-Recycle-Bin question names: the file when it is about one archive, the group when about several.</param>
+    /// <param name="OnlineOnlyMessage">The question for archives kept online only, or null for the no-Recycle-Bin one.</param>
+    public sealed record GroupQuestion(IReadOnlyList<ArchivedItem> ForGood, string Name, string? OnlineOnlyMessage);
+
+    /// <summary>What deleting a group in Archived did.</summary>
+    /// <param name="Moved">Sent to the Recycle Bin, as one Undo step.</param>
+    /// <param name="DeletedForGood">Deleted after the question, with no Undo step.</param>
+    /// <param name="Reasons">Why each archive still there was not deleted, one for each. One already gone from disk is in none of the three (Round 27 item 6).</param>
+    public sealed record GroupOutcome(IReadOnlyList<ArchivedItem> Moved, IReadOnlyList<ArchivedItem> DeletedForGood, IReadOnlyList<string> Reasons)
+    {
+        /// <summary>Set when the teacher must be asked first: nothing was done.</summary>
+        public GroupQuestion? Question { get; init; }
+
+        /// <summary>The alert's sentence: how many are still there and the first one's reason; null when none is.</summary>
+        public string? Problem => Reasons.Count == 0 ? null : BackupDeleteWording.ArchivesNotDeleted(Reasons.Count, Reasons[0]);
+    }
+
     // ---- Functions -----------------------------------------------------------------
 
     /// <summary>Delete Archive through this process's Undo list and Recycle Bin.</summary>
@@ -56,27 +79,14 @@ public static class ArchiveDeleter
     internal static Outcome Delete(ArchivedItem item, string workingFolder, UndoDoor door, IUndoRecycleBin bin,
                                    Func<string, bool>? keptOnlineOnly = null, Func<string, bool>? keptOnlineOnlyElsewhere = null)
     {
-        string relative = Path.GetRelativePath(workingFolder, Path.GetFullPath(item.FilePath));
-        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
-            return new Outcome(false, NoSuchFileSentence);
+        if (PathInTheFolder(item, workingFolder) is not { } relative) return new Outcome(false, NoSuchFileSentence);
         // Kept online only (Round 28 numbers 1 and 3): asked first, nothing
         // sent through the door; Delete then removes it for good.
         if ((keptOnlineOnly ?? OneDriveFile.IsKeptOnlineOnly)(item.FilePath))
             return new Outcome(false, null) { AskAboutDeletingForGood = true, OnlineOnlyMessage = BackupDeleteWording.ArchiveOneDriveMessage };
         if ((keptOnlineOnlyElsewhere ?? OneDriveFile.IsKeptOnlineOnlyByAnotherService)(item.FilePath))
             return new Outcome(false, null) { AskAboutDeletingForGood = true, OnlineOnlyMessage = BackupDeleteWording.ArchiveAnotherServiceMessage };
-        relative = relative.Replace(Path.DirectorySeparatorChar, '/');
-        var draft = new UndoOpsDraft
-        {
-            ActionKey = "deleteArchive",
-            MadeBy = "menu",
-            WorkingFolder = workingFolder,
-            Course = item.CourseCode,
-            Class = "A",
-            Holds = "course",
-            Ops = [],
-        };
-        UndoTrashEachOutcome each = door.PerformTrashingEach([relative], draft, bin);
+        UndoTrashEachOutcome each = door.PerformTrashingEach([relative], Draft(workingFolder, item.CourseCode), bin);
         if (each.Sent.Contains(relative)) return new Outcome(true, null);
         foreach (UndoNotSent notSent in each.NotSent)
         {
@@ -84,12 +94,137 @@ public static class ArchiveDeleter
             // Round 15 ruling 1): never for a permission error.
             if (notSent.Case == UndoNotSentCase.NoRecycleBin) return new Outcome(false, null) { AskAboutDeletingForGood = true };
             if (notSent.Case == UndoNotSentCase.NoLongerAtItsPlace) return new Outcome(false, null) { WasAlreadyGone = true };
-            return new Outcome(false, WhyNotSent(notSent));
+            return new Outcome(false, WhyNotSent(notSent, 1));
         }
         // Left in the Recycle Bin without a step: gone from its place, a delete (the mac's .inTheTrashWithoutAStep).
         if (!File.Exists(item.FilePath)) return new Outcome(true, null);
         return new Outcome(false, NoSuchFileSentence);
     }
+
+    /// <summary>
+    /// Delete on a group in Archived that holds several archives (#1002, ruling
+    /// 269.2; <c>shared-rules.json → referenceCourses.groups.archived.delete</c>):
+    /// every one goes to the Recycle Bin as ONE step, and Undo brings the group
+    /// back with them, since the shelf's file is not written. The questions
+    /// already approved come first (<see cref="GroupOutcome.Question"/>), once
+    /// for the group and with nothing done yet: archives kept online only, else
+    /// ones the drive's Recycle Bin cannot take. The caller asks, and on Delete
+    /// calls again with that question as <paramref name="answered"/>. A group of
+    /// one archive is <see cref="Delete(ArchivedItem, string)"/> on it.
+    /// </summary>
+    public static GroupOutcome DeleteGroup(ArchivedShelf.Group group, string workingFolder, GroupQuestion? answered) =>
+        DeleteGroup(group, workingFolder, answered, UndoLists.Current.ForWorkingFolder(workingFolder).Door(), UndoRecycleBinForThisProcess.Current);
+
+    /// <summary>The same through a given door and Recycle Bin (a test's own).</summary>
+    internal static GroupOutcome DeleteGroup(ArchivedShelf.Group group, string workingFolder, GroupQuestion? answered, UndoDoor door, IUndoRecycleBin bin,
+                                             Func<string, bool>? keptOnlineOnly = null, Func<string, bool>? keptOnlineOnlyElsewhere = null)
+    {
+        IReadOnlyList<ArchivedItem> forGood = answered?.ForGood ?? [];
+        var reasons = new List<string>();
+        var paths = new List<string>();
+        var itemOfPath = new Dictionary<string, ArchivedItem>(StringComparer.Ordinal);
+        foreach (ArchivedItem item in group.Items)
+        {
+            if (forGood.Contains(item)) continue;
+            if (PathInTheFolder(item, workingFolder) is not { } path)
+            {
+                reasons.Add(NoSuchFileSentence);
+                continue;
+            }
+            paths.Add(path);
+            itemOfPath[path] = item;
+        }
+        if (answered is null)
+        {
+            GroupQuestion? first = AskedOnlineOnly(group, keptOnlineOnly ?? OneDriveFile.IsKeptOnlineOnly, anotherService: false)
+                ?? AskedOnlineOnly(group, keptOnlineOnlyElsewhere ?? OneDriveFile.IsKeptOnlineOnlyByAnotherService, anotherService: true);
+            if (first is null)
+            {
+                var notTaken = new List<ArchivedItem>();
+                foreach (string path in UndoDoor.NotTakenByTheRecycleBin(workingFolder, paths, bin)) notTaken.Add(itemOfPath[path]);
+                if (notTaken.Count > 0)
+                    first = new GroupQuestion(notTaken, notTaken.Count == 1 ? Path.GetFileName(notTaken[0].FilePath) : group.Title, null);
+            }
+            if (first is not null) return new GroupOutcome([], [], []) { Question = first };
+        }
+
+        var moved = new List<ArchivedItem>();
+        var left = new List<UndoNotSent>();
+        if (paths.Count > 0)
+        {
+            // The step names a course only when every archive is of that one, as several backups' does.
+            var courses = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ArchivedItem item in itemOfPath.Values) courses.Add(item.CourseCode);
+            UndoTrashEachOutcome each = door.PerformTrashingEach(paths, Draft(workingFolder, courses.Count == 1 ? courses.First() : null), bin);
+            foreach (string path in paths)
+            {
+                if (each.Sent.Contains(path))
+                {
+                    moved.Add(itemOfPath[path]);
+                    continue;
+                }
+                UndoNotSent? notSent = each.NotSent.Find(one => one.Path == path);
+                // One already gone from disk leaves the list and nothing is said.
+                if (notSent?.Case == UndoNotSentCase.NoLongerAtItsPlace) continue;
+                if (notSent is not null) left.Add(notSent);
+                // A step that could not be recorded and could not be put back whole: this one is in the
+                // Recycle Bin without a step, a delete, or back at its place.
+                else if (File.Exists(itemOfPath[path].FilePath)) left.Add(new UndoNotSent(path, UndoNotSentCase.CouldNotBeRecorded));
+                else moved.Add(itemOfPath[path]);
+            }
+        }
+        // Refused for a moment: the ones that would go for good are left too, so the same command again
+        // deletes all of them, and one count is said for both.
+        bool refusedForAMoment = left.Exists(one => one.Case is UndoNotSentCase.CouldNotBeRecorded or UndoNotSentCase.AnotherChangeIsUnderWay
+                                                        or UndoNotSentCase.CouldNotBeReadJustNow);
+        int notMoved = left.Count + (refusedForAMoment ? forGood.Count : 0);
+        foreach (UndoNotSent one in left) reasons.Add(WhyNotSent(one, notMoved));
+        var deletedForGood = new List<ArchivedItem>();
+        foreach (ArchivedItem item in forGood)
+        {
+            if (refusedForAMoment)
+            {
+                reasons.Add(BackupDeleteWording.NotMovedForAMoment("archive", notMoved, BackupDeleteWording.DeleteArchivesCommand(notMoved)));
+                continue;
+            }
+            Outcome outcome = DeleteForGood(item);
+            if (outcome.Problem is { } problem) reasons.Add(problem);
+            else deletedForGood.Add(item);
+        }
+        return new GroupOutcome(moved, deletedForGood, reasons);
+    }
+
+    /// <summary>The question for the group's archives <paramref name="isKeptOnlineOnly"/> finds; null when it finds none.</summary>
+    private static GroupQuestion? AskedOnlineOnly(ArchivedShelf.Group group, Func<string, bool> isKeptOnlineOnly, bool anotherService)
+    {
+        var found = new List<ArchivedItem>();
+        foreach (ArchivedItem item in group.Items)
+        {
+            if (isKeptOnlineOnly(item.FilePath)) found.Add(item);
+        }
+        return found.Count == 0 ? null
+            : new GroupQuestion(found, group.Title, BackupDeleteWording.ArchivesOnlineOnlyMessage(found.Count, group.Items.Count, anotherService));
+    }
+
+    /// <summary>The archive's path in the working folder as a step spells it; null when it is not inside.</summary>
+    private static string? PathInTheFolder(ArchivedItem item, string workingFolder)
+    {
+        string relative = Path.GetRelativePath(workingFolder, Path.GetFullPath(item.FilePath));
+        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative)) return null;
+        return relative.Replace(Path.DirectorySeparatorChar, '/');
+    }
+
+    /// <summary>The step every delete of archives is, of <paramref name="course"/> or, for a group's of several courses, of none.</summary>
+    private static UndoOpsDraft Draft(string workingFolder, string? course) => new()
+    {
+        ActionKey = "deleteArchive",
+        MadeBy = "menu",
+        WorkingFolder = workingFolder,
+        Course = course,
+        Class = "A",
+        Holds = course is null ? null : "course",
+        Ops = [],
+    };
 
     /// <summary>
     /// Deletes the archive for good, with no Undo step: only after the teacher
@@ -134,15 +269,26 @@ public static class ArchiveDeleter
         return line + ": " + Path.GetFileName(item.FilePath);
     }
 
+    /// <summary>A group's lines: one for each archive that went, none when none did.</summary>
+    public static IReadOnlyList<string> TrailLines(GroupOutcome outcome)
+    {
+        var lines = new List<string>();
+        foreach (ArchivedItem item in outcome.Moved) lines.Add(TrailLine(item, new Outcome(true, null)));
+        foreach (ArchivedItem item in outcome.DeletedForGood) lines.Add(TrailLine(item, new Outcome(true, null) { DeletedForGood = true }));
+        return lines;
+    }
+
     /// <summary>The system's own sentence for a file no longer at its place (ERROR_FILE_NOT_FOUND).</summary>
     private static string NoSuchFileSentence => new Win32Exception(2).Message;
 
-    /// <summary>Why the archive was not sent, in the ruled words (round 11 with round 13), the one form.</summary>
-    private static string WhyNotSent(UndoNotSent notSent) => notSent.Case switch
+    /// <summary>Why one archive was not sent, in the ruled words (round 11 with round 13), by how many were left.</summary>
+    private static string WhyNotSent(UndoNotSent notSent, int count) => notSent.Case switch
     {
         UndoNotSentCase.CouldNotBeRecorded or UndoNotSentCase.AnotherChangeIsUnderWay or UndoNotSentCase.CouldNotBeReadJustNow =>
-            BackupDeleteWording.NotMovedForAMoment("archive", 1, Action),
-        UndoNotSentCase.NotAFileUndoCanBringBack => BackupDeleteWording.NotMovedRecycleBinCannotTakeIt("archive", 1),
+            BackupDeleteWording.NotMovedForAMoment("archive", count, BackupDeleteWording.DeleteArchivesCommand(count)),
+        // No Recycle Bin only among several, as with several backups: one archive is asked about.
+        UndoNotSentCase.NotAFileUndoCanBringBack or UndoNotSentCase.NoRecycleBin =>
+            BackupDeleteWording.NotMovedRecycleBinCannotTakeIt("archive", count),
         UndoNotSentCase.NoLongerAtItsPlace => NoSuchFileSentence,
         _ => notSent.Error?.Message ?? NoSuchFileSentence,
     };

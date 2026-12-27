@@ -480,12 +480,12 @@ struct SidebarView: View {
         // Undo step (#899 U5c). Only a drive with no Trash asks, in the
         // Finder's words (round 6 Q2), with a plain Delete (HIG, Alerts).
         .alert(
-            BackupDeleteWording.noTrashTitle(fileName: workspace.archiveDeleteForGoodRequest?.fileURL.lastPathComponent ?? ""),
+            BackupDeleteWording.noTrashTitle(fileName: workspace.archiveDeleteForGoodRequest?.name ?? ""),
             isPresented: archiveDeleteForGoodRequestIsPresented,
             presenting: workspace.archiveDeleteForGoodRequest
-        ) { item in
+        ) { asked in
             Button(BackupDeleteWording.noTrashDelete) {
-                workspace.deleteArchiveForGood(item)
+                workspace.deleteArchivesForGood(asked)
             }
             Button(BackupDeleteWording.noTrashCancel, role: .cancel) {
             }
@@ -1482,9 +1482,10 @@ struct SidebarView: View {
     }
 
     /// A group in Archived, holding its courses as it does on the shelf
-    /// above (#1002, Russell's ruling 23). Its one command is Restore, which
-    /// is on its page and in the File menu too; left out here, not dimmed,
-    /// while it must wait (#1014).
+    /// above (#1002, Russell's ruling 23). Restore, which is on its
+    /// page and in the File menu too, is left out here, not dimmed, while it
+    /// must wait (#1014). Delete does not wait, as an archived course's does
+    /// not (ruling 269.2).
     func archivedGroupRow(_ group: ArchivedGroup) -> some View {
         DisclosureGroup(isExpanded: archivedGroupFoldBinding(for: group.id)) {
             ForEach(group.items) { item in
@@ -1506,6 +1507,18 @@ struct SidebarView: View {
                             }
                         }
                         .accessibilityIdentifier("restoreArchivedGroup-\(group.id)")
+                        Divider()
+                    }
+                    // Nothing here can be used while the folder's drive is
+                    // not connected (#1068, ruling 225.5).
+                    if !workspace.folderIsAway {
+                        Button(group.deleteCommand, systemImage: "trash", role: .destructive) {
+                            select(SidebarSelection.archivedGroup(group.id))
+                            workspace.whenTheFolderIsThere {
+                                workspace.deleteArchivedGroup(group)
+                            }
+                        }
+                        .accessibilityIdentifier("deleteArchivedGroup-\(group.id)")
                     }
                 }
         }
@@ -2513,6 +2526,8 @@ struct SidebarView: View {
         case .deleteArchive:
             if let archived = workspace.selectedArchivedItem {
                 workspace.deleteArchive(archived)
+            } else if let group = workspace.selectedArchivedGroup {
+                workspace.deleteArchivedGroup(group)
             }
         case .removeCourse, .removeSection:
             removeTheSelection()

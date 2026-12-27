@@ -2683,6 +2683,7 @@ public sealed partial class SidebarPane : UserControl
                 {
                     if (ArchivedShelf.IsAtOrUnder(item, Workspace.Selection)) Workspace.Selection = null;
                     Workspace.Reload();
+                    LetGoOfAnArchivedGroupThatIsGone();   // a group of one, deleted from its own row (#1002)
                     _window.ApplyState();
                 }
                 RefreshTheOtherWindowsOn(askedIn);

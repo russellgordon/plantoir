@@ -13,6 +13,7 @@ public class BackupProblemTitleTests
         Assert.Equal("Could not delete the backup", BackupProblemTitle.DeletingBackups(1));
         Assert.Equal("Could not delete the backups", BackupProblemTitle.DeletingBackups(2));
         Assert.Equal("Could not delete the archive", BackupProblemTitle.DeletingArchive);
+        Assert.Equal("Could not delete the archives", BackupProblemTitle.DeletingArchives);
         Assert.Equal("Could not remove EXC2O", BackupProblemTitle.Removing("EXC2O"));
     }
 

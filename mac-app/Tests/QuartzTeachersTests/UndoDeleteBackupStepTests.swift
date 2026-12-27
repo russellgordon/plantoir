@@ -362,7 +362,7 @@ final class UndoDeleteBackupStepTests: XCTestCase {
         func said(_ key: String, _ count: Int, _ thing: String, _ action: String) throws -> String {
             return try UndoDeleteBackupStepTests.notMovedSentence(key, count: count, thing: thing, action: action)
         }
-        for (count, thing, action) in [(1, "backup", "Delete Backup"), (3, "backup", "Delete 3 Backups"), (1, "archive", "Delete Archive")] {
+        for (count, thing, action) in [(1, "backup", "Delete Backup"), (3, "backup", "Delete 3 Backups"), (1, "archive", "Delete Archive"), (2, "archive", "Delete 2 Archives")] {
             XCTAssertEqual(
                 WorkspaceModel.whyNotMoved(outcome: .couldNotRecordTheStep, thing: thing, count: count, action: action),
                 try said("couldNotRecord", count, thing, action)

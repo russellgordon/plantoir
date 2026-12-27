@@ -428,7 +428,7 @@ public sealed class ArchivedGroupTests : IDisposable
         Assert.Contains("restore.IsEnabled = !RestoreOfAnArchivedGroupWaits(group)", pane);
         Assert.Contains("|| RestoreOfAnArchivedGroupWaits(group)) return;", pane);
         Assert.Contains("bool groupEnabled = !Sidebar.RestoreOfAnArchivedGroupWaits(group);", window);
-        Assert.Contains("\"Restore\", () => Sidebar.RestoreArchivedGroup(group), actionEnabled: groupEnabled,", window);
+        Assert.Contains("\"Restore\", () => Sidebar.RestoreArchivedGroup(group), BackupDeleteWording.DeleteArchivesCommand(group.Items.Count),", window);
         Assert.Contains("(archivedGroup is not null && Sidebar.RestoreOfAnArchivedGroupWaits(archivedGroup))", Source("MainWindow.Menus.cs"));
         Assert.Contains("else if (ArchivedGroupNamed(row) is { } archivedGroup) RestoreArchivedGroup(archivedGroup);", Source("Views", "SidebarPane.Menus.cs"));
     }

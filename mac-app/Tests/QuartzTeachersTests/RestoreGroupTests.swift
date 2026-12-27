@@ -310,8 +310,8 @@ final class RestoreGroupTests: XCTestCase {
 
     // MARK: - Functions: tests, the window
 
-    /// The window's real sidebar: the group's row offers Restore and nothing
-    /// else, its triangle opens it on its courses, and Restore brings the
+    /// The window's real sidebar: the group's row offers Restore and Delete 2
+    /// Archives and nothing else, its triangle opens it on its courses, and Restore brings the
     /// group back.
     func testTheRealRowHoldsItsCoursesAndItsMenuRestoresThem() async throws {
         let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "the interface is not on screen")
@@ -328,7 +328,11 @@ final class RestoreGroupTests: XCTestCase {
         }
         let index: Int = try XCTUnwrap(ReferenceGroupRowTests.row(offering: "Restore", in: list, of: window))
         let menu: NSMenu = try XCTUnwrap(ReferenceGroupRowTests.menu(ofRow: index, in: list, of: window))
-        XCTAssertEqual(menu.items.count, 1, "a group's one command is Restore")
+        var titles: [String] = []
+        for item in menu.items where !item.isSeparatorItem {
+            titles.append(item.title)
+        }
+        XCTAssertEqual(titles, ["Restore", "Delete 2 Archives"], "a group's two commands")
         XCTAssertEqual(list.numberOfRows, index + 1, "its courses are drawn while it is folded")
 
         outlineOpens(list, row: index)

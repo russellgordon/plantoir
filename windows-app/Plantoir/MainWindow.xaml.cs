@@ -1918,12 +1918,14 @@ public sealed partial class MainWindow : Window
                 break;
             case SidebarSelection.ArchivedGroup
                 when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:
-                // An archived course's page with the group's name, and Restore alone (#1002).
+                // An archived course's page with the group's name, and Delete with the number of archives (#1002, ruling 269.2).
                 bool groupEnabled = !Sidebar.RestoreOfAnArchivedGroupWaits(group);
                 ShowRestorePane("archivedGroup:" + group.Id, groupEnabled, made => EmptyState(group.Title,
                     $"{group.Subtitle}. It is not part of your courses until you restore it.",
                     "Restore", () => Sidebar.RestoreArchivedGroup(group),
+                    BackupDeleteWording.DeleteArchivesCommand(group.Items.Count), () => Sidebar.DeleteArchivedGroup(group),
                     actionEnabled: groupEnabled,
+                    secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
                     actionMade: made));
                 break;
             case SidebarSelection.BackupEntry(var backupId)
