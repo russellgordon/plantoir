@@ -59,6 +59,35 @@ public class CoverageTabUiTests
         }.ToJsonString(), Utf8);
     }
 
+    /// <summary>
+    /// The same map, made an hour ago of a course whose pages are two hours old,
+    /// with what it was made with in its record: nothing has changed since.
+    /// </summary>
+    private static void SeedAMapThatIsUpToDate(string workspace)
+    {
+        SeedAMap(workspace);
+        string course = Path.Combine(workspace, "courses", Code);
+        DateTime then = DateTime.UtcNow.AddHours(-2);
+        var names = new JsonArray();
+        foreach (string path in Directory.EnumerateFileSystemEntries(course, "*", SearchOption.AllDirectories))
+        {
+            if (File.Exists(path)) { File.SetCreationTimeUtc(path, then); File.SetLastWriteTimeUtc(path, then); }
+            else { Directory.SetCreationTimeUtc(path, then); Directory.SetLastWriteTimeUtc(path, then); }
+        }
+        foreach (string path in Directory.EnumerateFileSystemEntries(course))
+            if (!Path.GetFileName(path).StartsWith('.')) names.Add(JsonValue.Create(Path.GetFileName(path)));
+
+        string about = Path.Combine(SectionOutput(workspace), CoverageTab.FolderName, CoverageTab.RecordName);
+        var record = JsonNode.Parse(File.ReadAllText(about))!;
+        record["startedNs"] = (DateTime.UtcNow.AddHours(-1) - DateTime.UnixEpoch).Ticks * 100;
+        record["topNames"] = names;
+        record["madeWith"] = JsonNode.Parse("""
+            {"marks": {"chosen": null, "used": []}, "curriculum": {"chosen": null, "used": ["Curriculum"]},
+             "classPages": {"chosen": null, "used": ["All Classes"]}, "takenOut": {"shared": [], "perSection": []}}
+            """);
+        File.WriteAllText(about, record.ToJsonString(), Utf8);
+    }
+
     private static bool Showing(DrivenApp app, string id)
     {
         try { return app.FindOrNull(id, TimeSpan.FromMilliseconds(200)) is { } found && !found.IsOffscreen; }
@@ -144,6 +173,37 @@ public class CoverageTabUiTests
 
         app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
         Assert.True(Retry.WhileFalse(() => !Showing(app, "coverageLine-asOf"), Patience).Result, "the map's lines stay over Website");
+    }
+
+    /// <summary>
+    /// Ruling 269.6: a folder taken out of the website in Course Settings, and
+    /// straight on to the section, brings the line about settings, drawn as a
+    /// caution; Undo, chosen with the tab showing, takes it away again.
+    /// </summary>
+    [UiFact]
+    public void AFolderTakenOutOfTheWebsite_IsSaidOnTheMap_AndUndoTakesTheLineAway()
+    {
+        using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMapThatIsUpToDate);
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        WaitToShow(app, "coverageLine-asOf");
+        string Caution() => app.FindOrNull("coverageCaution", TimeSpan.FromMilliseconds(200)) is { IsOffscreen: false } line ? line.Name : "";
+        // Long enough for the walk that would have said something: the map loads after it is asked for.
+        Assert.True(Retry.WhileFalse(() => (app.FindOrNull("coverageMakeAgainButton", TimeSpan.FromMilliseconds(300))?.Properties.ItemStatus.ValueOrDefault ?? "")
+                                               .StartsWith("loaded ", StringComparison.Ordinal), Patience).Result, "the map never loaded");
+        Assert.Equal("", Caution());
+
+        app.SelectCourse(Code);
+        app.Find("row:Shared folders (all sections):Concepts", "the shared folder Concepts").AsListBoxItem().Select();
+        app.Find("remove:Shared folders (all sections)", "the minus under the shared folders").AsButton().Invoke();
+        app.SelectSection(Code, 1);
+        if (!Showing(app, "coverageLine-asOf")) app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        string expected = CoverageTabWording.Sentence("cautionLabel") + ": " + CoverageTabWording.Sentence("settingsChangedSince");
+        Assert.True(Retry.WhileFalse(() => Caution() == expected, Patience).Result, $"the caution reads \"{Caution()}\"");
+
+        EndToEnd.PressEditItemOnceLit(app, "editUndo", "Undo");
+        Assert.True(Retry.WhileFalse(() => Showing(app, "coverageLine-asOf") && Caution() == "", Patience).Result, $"after Undo the caution reads \"{Caution()}\"");
     }
 
     /// <summary>
