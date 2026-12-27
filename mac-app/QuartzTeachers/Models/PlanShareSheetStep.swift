@@ -106,6 +106,10 @@ nonisolated enum PlanShareOutcome: Equatable, Sendable {
             // They were shared, so nothing says that they were not.
             return .failed(says: nil, why: PlanSharingWording.notProtectedYet)
         }
+        if output.contains(PlanSharingWording.addressNotCheckedReason) {
+            // They were sent, so a request that failed on the way is not why.
+            return .failed(says: sentence, why: PlanSharingWording.addressNotChecked)
+        }
         if let refusal = PlanShareOutcome.refusal(in: output) {
             return .failed(says: sentence, why: refusal)
         }

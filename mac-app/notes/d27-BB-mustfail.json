@@ -1,0 +1,82 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/PlanSharing.swift",
+  "find": "        + \"Cloudflare may be slow right now. Try again.\\n\\n\"\n",
+  "replace": "        + \"Try again.\\n\\n\"\n",
+  "classes": [
+   "PlanSharingTests",
+   "PlanSharePutBackTests"
+  ],
+  "mustFail": [
+   "testEveryWordIsTheContractsOwn",
+   "testAShareNeverProvedSaysWhyAndWhatToDo"
+  ],
+  "breaks": "a share whose address could not be checked does not say that Cloudflare may be slow (ruling 274.4)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Scripting/FailureExplainer.swift",
+  "find": "            return PlanSharingWording.addressNotChecked\n",
+  "replace": "            return PlanSharingWording.addressNotCheckedReason\n",
+  "classes": [
+   "PlanSharePutBackTests"
+  ],
+  "mustFail": [
+   "testAShareNeverProvedSaysWhyAndWhatToDo"
+  ],
+  "breaks": "only why is said, not what to do"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/PlanShareSheetStep.swift",
+  "find": "        if output.contains(PlanSharingWording.addressNotCheckedReason) {\n",
+  "replace": "        if output.contains(PlanSharingWording.addressNotChecked) {\n",
+  "classes": [
+   "PlanSharePutBackTests"
+  ],
+  "mustFail": [
+   "testAShareNeverProvedSaysWhyAndWhatToDo"
+  ],
+  "breaks": "a share that was sent and could not be checked is blamed on an earlier request that failed"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Views/Planning/PlanShareBar.swift",
+  "find": "            Text(PlanSharingWording.putBackAfterStopping)\n",
+  "replace": "            Text(PlanSharingWording.addressNotChecked)\n",
+  "classes": [
+   "PlanSharePutBackTests"
+  ],
+  "mustFail": [
+   "testThePlanningTabKeepsItsOwnSentence"
+  ],
+  "breaks": "the Planning tab says what the sheet says, in place of its own sentence"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/SectionProblemsWording.swift",
+  "find": "            return SaveThatStopped.Wording.frontPage\n",
+  "replace": "            return row.page\n",
+  "classes": [
+   "SectionProblemsTests"
+  ],
+  "mustFail": [
+   "testThePageColumnCallsTheFrontPageByItsName"
+  ],
+  "breaks": "the Page column says section1/index for a section's front page (ruling 274.5)"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/SectionProblemsWording.swift",
+  "find": "        if row.page == \"section\\(section)/index\" {\n",
+  "replace": "        if row.page.hasSuffix(\"/index\") {\n",
+  "classes": [
+   "SectionProblemsTests"
+  ],
+  "mustFail": [
+   "testThePageColumnCallsTheFrontPageByItsName"
+  ],
+  "breaks": "an index inside a folder is called the front page"
+ }
+]

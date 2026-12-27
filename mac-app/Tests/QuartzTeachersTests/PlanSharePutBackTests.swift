@@ -982,13 +982,44 @@ final class PlanSharePutBackTests: XCTestCase {
         XCTAssertTrue(sheet.contains(".defaultButton(isEnabled: !planRunner.aLaterTryHasTheCourse)"))
     }
 
-    /// L2: a share never proved and put back says so in its sheet.
-    func testAShareNeverProvedSaysThePlansAreAsTheyWere() {
+    /// L2, in ruling 274.4's words: a share never proved and put back says
+    /// why and what to do, under the line for what did not happen, which is
+    /// what was pressed's own. `share_plan.py` prints a paragraph a line.
+    func testAShareNeverProvedSaysWhyAndWhatToDo() {
+        let printed: String = """
+            Sending…
+            ❌ Plantoir could not check that the address works, so it put the unit plans back as they were.
+               Cloudflare may be slow right now. Try again.
+               If it happens again, choose Report a Problem… from the Help menu.
+            PLANTOIR_PLAN_REFUSED: SNC2D notAnsweringYet
+
+            """
+        let threeParagraphs: String = "Plantoir could not check that the address works, so it put the unit plans back as they were."
+            + "\n\nCloudflare may be slow right now. Try again."
+            + "\n\nIf it happens again, choose Report a Problem… from the Help menu."
+        XCTAssertEqual(FailureExplainer.explanation(in: printed), threeParagraphs)
+        let pressed: [(choice: PlanSharing.Choice, wasShared: Bool, says: String)] = [
+            (.shareOpen, false, "The unit plans were not shared."),
+            (.shareAgain, true, "The unit plans were not shared again. What you shared before is still there."),
+            (.changePassword, true, "The password was not changed."),
+        ]
+        for each in pressed {
+            XCTAssertEqual(
+                PlanShareOutcome.failure(choice: each.choice, wasShared: each.wasShared, output: printed),
+                .failed(says: each.says, why: threeParagraphs), each.choice.rawValue
+            )
+        }
         XCTAssertEqual(
-            FailureExplainer.explanation(in: "Sending…\n❌ " + PlanSharingWording.putBackAfterStopping
-                + "\nPLANTOIR_PLAN_REFUSED: SNC2D notAnsweringYet\n"),
-            "The last share did not finish, so the unit plans are as they were before it."
+            PlanShareOutcome.failure(choice: .shareOpen, wasShared: false, output: "<urlopen error timed out>\n" + printed),
+            .failed(says: "The unit plans were not shared.", why: threeParagraphs), "they did reach Cloudflare"
         )
+    }
+
+    /// The Planning tab keeps its own sentence until the next share.
+    func testThePlanningTabKeepsItsOwnSentence() throws {
+        let bar: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareBar.swift")
+        XCTAssertTrue(bar.contains("Text(PlanSharingWording.putBackAfterStopping)"))
+        XCTAssertFalse(bar.contains("addressNotChecked"))
     }
 
     /// L3: the website builder did not start, so Cloudflare is not blamed; the
