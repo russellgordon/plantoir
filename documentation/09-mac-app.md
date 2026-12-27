@@ -2368,9 +2368,7 @@ build started (`startedNs`), off the main actor. That reference differs on
 purpose from the site's (the earlier of `.build-started` and `index.html`):
 the map is written mid-build, so its own start is its reference. `.clock` (the
 start is still later than now) and a null `startedNs` both say the map may be
-out of date. A first build after a class date moves writes dates back into
-pages after it starts, so the map it makes reads "changed since" at once: true,
-and errs safe. A map that is another build's, with nothing building, says it
+out of date. A map that is another build's, with nothing building, says it
 could not be made again and shows its own date. A deploy that reuses the last
 build (#768) runs no Python, so the map and its date are left exactly as they
 were, which is true.

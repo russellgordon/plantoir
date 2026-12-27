@@ -2199,8 +2199,8 @@ that was gone. A reader still treats a named page that is missing as no map. A c
 `"page": null`, and its last page removed, so a stale map never outlives the
 curriculum.
 
-**When.** In the ALWAYS part, straight after the site's maps and the Backlinks
-edits, and **whatever the section's coverage-map setting says** (Russell's
+**When.** In the ALWAYS part, after the date passes and the page-changes report
+(#811), and **whatever the section's coverage-map setting says** (Russell's
 ruling, 2026-11-12: the setting decides what students see, not the teacher's
 planning view; the page's last paragraph changes to say the site's map is off,
 and `siteMapSwitchedOn` records it). After the How I Teach sweep, the #246
