@@ -179,6 +179,17 @@
     break-inside: avoid;
   }
 
+  // What only a screen reader reads has no box on paper: hidden with one, it was
+  // taken for a piece cut off at the end of a sheet, and a handout was refused
+  // (#1196; a plot's own rule below says how). A sketch with no picture prints
+  // its description all the same: geogebra.scss shows it.
+  .pl-figure.pl-tikz > .pl-sr-only,
+  .pl-figure.pl-functionplot > .pl-sr-only,
+  .pl-figure.pl-geogebra > .pl-sr-only,
+  .pl-figure.pl-phet > .pl-sr-only {
+    display: none;
+  }
+
   // A plot's own colour is black too, or one printed from a dark page keeps
   // the dark page's.
   .pl-figure.pl-statplot {

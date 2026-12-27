@@ -1435,7 +1435,12 @@ Safari does not, and there a pinch zooms the page) — so a plain scroll
   ⌘P in landscape split it (E1 implementation review B1). Measured after the
   fix, a 30 cm TikZ ladder in Chrome for Testing: the handout prints on both
   papers (854 px and 614 px tall, whole, 5 of 5 pieces), and ⌘P keeps all 29
-  rungs on one page in portrait and landscape. **Safari not measured**: it
+  rungs on one page in portrait and landscape. What only a screen reader
+  reads (`.pl-sr-only`) has no box on paper in any figure: hidden but still
+  laid out, it counted as a piece cut off when the figure's foot came within
+  about 14 px of a sheet's end, and the handout was refused (#1196). A GeoGebra
+  sketch with no picture prints that description, so `geogebra.scss` shows it
+  there and it is measured like any other piece. **Safari not measured**: it
   needs "Allow remote automation", which only `safaridriver --enable` (an
   administrator's password) and a restart of the running Safari turn on. Measured: the handout of a
   printable fixture with 11 figures, from dark mode, in all three modes and

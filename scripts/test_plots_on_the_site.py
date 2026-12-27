@@ -393,6 +393,17 @@ class PlotsOnTheSiteTests(WithQuartz):
             for colour in re.findall(r'(?:fill|stroke)="([^"]+)"', self.plots(name)[0]):
                 self.assertRegex(colour, r"^(none|transparent|var\(--\w+\)|color-mix\(.*var\(--\w+\).*\))$")
 
+    def test_what_a_screen_reader_reads_of_any_figure_has_no_box_on_paper(self) -> None:
+        """Or a handout is refused when the figure falls at the end of a sheet (#1196;
+        print_handout.mjs prints one there). A sketch with no picture is the one
+        whose description prints."""
+        css = (self.public / "index.css").read_text(encoding="utf-8")
+        hidden = set()
+        for engines in re.findall(r"((?:\.pl-figure\.pl-\w+\s*>\s*\.pl-sr-only,?\s*)+)\{display:none\}", css):
+            hidden.update(re.findall(r"\.pl-figure\.pl-(\w+)", engines))
+        self.assertEqual(hidden, {"tikz", "functionplot", "geogebra", "phet"})
+        self.assertRegex(css, r"\.pl-geogebra:not\(:has\(\.pl-geogebra-thumbnail\)\)[^{}]*>\s*figcaption\.pl-sr-only\{[^}]*display:block")
+
 
 if __name__ == "__main__":
     unittest.main()
