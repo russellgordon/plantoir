@@ -23,7 +23,7 @@ public class SidebarDeleteKeyContractTests
     public void EveryRowRunsTheItemTheContractNames()
     {
         var cases = Rule["cases"]!.AsArray().Select(c => c!).ToList();
-        Assert.Equal(7, cases.Count);
+        Assert.Equal(8, cases.Count);
         foreach (var c in cases)
         {
             var row = RowNamed(c["row"]!.ToString());
