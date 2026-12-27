@@ -37638,6 +37638,16 @@
         "becomes": "Intro.\n\n\n```phet\nsim: ph-scale\nlocale: en\n```\n\n\nAfter.\n"
       },
       {
+        "name": "the five lines PhET's Embed button gives",
+        "page": "Intro.\n\n<iframe src=\"https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_en.html\"\nwidth=\"800\"\nheight=\"600\"\nallowfullscreen>\n</iframe>\n\nAfter.\n",
+        "becomes": "Intro.\n\n\n```phet\nsim: ph-scale\nlocale: en\n```\n\n\nAfter.\n"
+      },
+      {
+        "name": "the five lines PhET's Embed button gives, in a callout",
+        "page": "> [!note] Try it\n> <iframe src=\"https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_en.html\"\n> width=\"800\"\n> height=\"600\"\n> allowfullscreen>\n> </iframe>\n> After.\n",
+        "becomes": "> [!note] Try it\n>\n> ```phet\n> sim: ph-scale\n> locale: en\n> ```\n>\n> After.\n"
+      },
+      {
         "name": "words before and after it on its line",
         "page": "Try this: <iframe src=\"https://www.geogebra.org/m/ju3f2kbg?embed\" width=\"640\" height=\"360\" title=\"Slope Angle Conjecture\"></iframe> Then stop.\n",
         "becomes": "Try this:\n\n```geogebra\nmaterial_id: ju3f2kbg\nalt: Slope Angle Conjecture\n```\n\nThen stop.\n"
