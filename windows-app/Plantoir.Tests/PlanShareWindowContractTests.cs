@@ -81,6 +81,8 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(Share["openShareLists"]!["shareButton"]!.ToString(), PlanSharingWording.ListsShareButton);
         Assert.Equal(Share["openShareLists"]!["continueButton"]!.ToString(), PlanSharingWording.ListsContinueButton);
         Assert.Equal(Share["refusals"]!["notProtectedYet"]!.ToString(), PlanSharingWording.NotProtectedYet);
+        // The run prints a paragraph a line, so the text is known by its first (ruling 274.4).
+        Assert.Equal(Share["words"]!["addressNotChecked"]!.ToString().Split("\n\n")[0], PlanSharingWording.AddressNotCheckedReason);
     }
 
     /// <summary><c>oneSheet.failed</c>: a refusal Plantoir has words for is the why. The other keys have no why here.</summary>
@@ -96,7 +98,7 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(Share["refusalsOfOne"]!["checkFound"]!.ToString(), PlanShareReport.WhyItWasRefused(prefix + "checkFound 1"));
         // deploy.ps1 says this one itself, with no machine line.
         Assert.Equal(Said("stillSharing"), PlanShareReport.WhyItWasRefused("   " + Said("stillSharing")));
-        foreach (string key in new[] { "cloudflareSaidNo", "notConfirmed", "notProtectedYet", "stillOpenWithoutPassword" })
+        foreach (string key in new[] { "cloudflareSaidNo", "notConfirmed", "notProtectedYet", "notAnsweringYet", "stillOpenWithoutPassword" })
             Assert.Null(PlanShareReport.WhyItWasRefused(prefix + key));
     }
 
