@@ -128,8 +128,22 @@ final class DialogHelpButtonTests: XCTestCase {
         "sheet: AllBackupsView": ("AllBackupsView", .backups),
         "sheet: the set-up sheet (#855)": ("AssistantSetUpSheet", .setUpAssistant),
         "sheet: AgentGuidanceSheet": ("AgentGuidanceSheet", .reviseWith),
-        "sheet: PlanShareSheet": ("PlanShareWorkingStep", .sharePlan),
+        "sheet: PlanShareSheet": ("PlanShareSheet", .sharePlan),
     ]
+
+    /// The views that draw one step of a sheet, and the sheet.
+    static let sheetOfStep: [String: String] = [
+        "PlanShareFilesStep": "PlanShareSheet",
+        "PlanShareWorkingStep": "PlanShareSheet",
+        "PlanShareCredentialStep": "PlanShareSheet",
+        "PlanSharePlainQuestionStep": "PlanShareSheet",
+        "PlanShareQuestionStep": "PlanShareSheet",
+        "PlanShareResultStep": "PlanShareSheet",
+    ]
+
+    /// The files that write the system's Help button themselves: the one for
+    /// sheets, and the one for the panes of Settings.
+    static let filesWithTheSystemsButton: [String] = ["DialogHelpButton.swift", "SettingsHelpButton.swift"]
 
     /// The outline's sheets the Mac does not have, and why.
     static let noSheetHere: [String: String] = [
@@ -189,6 +203,12 @@ final class DialogHelpButtonTests: XCTestCase {
             }
         }
         return lines
+    }
+
+    /// The sheet a view draws its Help button on: its own, or the one it is a
+    /// step of.
+    static func sheet(drawnBy view: String) -> String {
+        return sheetOfStep[view] ?? view
     }
 
     static func timesSaid(_ text: String, in code: String) -> Int {
@@ -275,7 +295,7 @@ final class DialogHelpButtonTests: XCTestCase {
             XCTAssertEqual(known.page.rawValue, page, line)
             var drawsHelp: Bool = false
             for place in DialogHelpButtonTests.places {
-                if place.view == known.view {
+                if DialogHelpButtonTests.sheet(drawnBy: place.view) == known.view {
                     drawsHelp = true
                 }
             }
@@ -335,6 +355,37 @@ final class DialogHelpButtonTests: XCTestCase {
             drawn += DialogHelpButtonTests.timesSaid("DialogHelpButton(", in: code)
         }
         XCTAssertEqual(drawn, DialogHelpButtonTests.places.count, "a Help button is drawn somewhere this list does not name")
+    }
+
+    /// A view that draws a Help button is a sheet the outline names, or a
+    /// step of one: a new sheet needs its line in the outline first, which
+    /// gives the Windows app its button too.
+    func testEveryHelpButtonIsOnASheetTheOutlineNames() {
+        var named: Set<String> = []
+        for known in DialogHelpButtonTests.sheetOfLine.values {
+            named.insert(known.view)
+        }
+        for place in DialogHelpButtonTests.places {
+            let sheet: String = DialogHelpButtonTests.sheet(drawnBy: place.view)
+            XCTAssertTrue(named.contains(sheet), "\(place.view) has a Help button and no line in the outline")
+        }
+    }
+
+    /// The system's button is written in two files only, so no sheet can have
+    /// a Help button of its own that the lists here do not see.
+    func testTheSystemsHelpButtonIsWrittenInTwoFilesOnly() throws {
+        var files: [String] = []
+        let app: URL = TextFieldStyleScanTests.viewsURL().deletingLastPathComponent()
+        for file in UserFacingLabelWordsTests.swiftFiles(under: app) {
+            let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: file, encoding: .utf8))
+            var times: Int = DialogHelpButtonTests.timesSaid("HelpLink", in: code)
+            while times > 0 {
+                files.append(file.lastPathComponent)
+                times -= 1
+            }
+        }
+        files.sort()
+        XCTAssertEqual(files, DialogHelpButtonTests.filesWithTheSystemsButton, "use DialogHelpButton in a sheet")
     }
 
     // MARK: - Tests: the sheets that are several

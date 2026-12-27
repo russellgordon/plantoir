@@ -177,5 +177,31 @@
    "testEachHelpButtonLeadsItsSheetsRowOfButtons"
   ],
   "breaks": "All Backups has no Help button"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+  "find": "                DialogHelpButton(.addSection)\n",
+  "replace": "                DialogHelpButton(.addSection)\n                HelpLink {\n                }\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testTheSystemsHelpButtonIsWrittenInTwoFilesOnly"
+  ],
+  "breaks": "a sheet writes the system's Help button itself"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/Tests/QuartzTeachersTests/DialogHelpButtonTests.swift",
+  "find": "        \"PlanShareResultStep\": \"PlanShareSheet\",\n",
+  "replace": "",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEveryHelpButtonIsOnASheetTheOutlineNames"
+  ],
+  "breaks": "a listed view has a Help button and no line in the outline"
  }
 ]
