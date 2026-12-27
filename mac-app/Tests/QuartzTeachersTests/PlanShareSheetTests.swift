@@ -490,6 +490,11 @@ final class PlanShareSheetTests: XCTestCase {
         tables.query = "quiz"
         screen.press("planShareListsShare")
         wait(for: .passwordQuestion, of: planRunner, on: screen)
+        // Return shares nothing (#973), and by then a sheet over this one would
+        // be up.
+        try pressReturn(on: screen)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        XCTAssertEqual(planRunner.step, .passwordQuestion, "Return shared the plans")
         assertOneSheet(sheet, on: screen, "the question about a password")
         XCTAssertFalse(answers().contains("lists"), "Continue shared the plans")
         screen.press("planShareWarningBack")
@@ -499,11 +504,6 @@ final class PlanShareSheetTests: XCTestCase {
         XCTAssertEqual(tables.query, "quiz", "Back lost the search")
         screen.press("planShareListsShare")
         wait(for: .passwordQuestion, of: planRunner, on: screen)
-        // Return shares nothing (#973).
-        try pressReturn(on: screen)
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
-        XCTAssertEqual(planRunner.step, .passwordQuestion, "Return shared the plans")
-        assertOneSheet(sheet, on: screen, "the question about a password, after a while")
         screen.press("planShareWarningGoAhead")
 
         screen.wait("the plans are sent") { return planRunner.statusLines == [PlanSharingWording.sendingThePlans] }
