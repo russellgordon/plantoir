@@ -45,7 +45,7 @@
 // force (a computed style, or a font the page has). Every case must show the
 // same, with the stylesheets in the same order.
 //
-// The gate runs 22 of the 61 cases (IN_THE_GATE), about 2 minutes: at least
+// The gate runs 22 of the 62 cases (IN_THE_GATE), about 2 minutes: at least
 // one for every way a second tap has been seen to fail (#818 and its review),
 // with the five stylesheets spoiled together, since they share one path. The
 // rest take the same paths again with another file. RUN THEM ALL, about 5
@@ -64,7 +64,14 @@
 // the loader's source, so a loader without it fails here.
 //
 // Loads nothing but the site it is given, from [::1]: a request to any other
-// host once a sketch has been tapped is a failure.
+// host once a sketch has been tapped is a failure. The one exception is a font
+// file asked for by the theme's own stylesheet, the one the page's HTML links
+// to: the page changed to may use a face the first page did not.
+//
+// The site must be one the image built, or its postscript.js must be loaded as
+// that one is, as a module: a module runs in strict mode, where deleting a name
+// GeoGebra declared with `var` throws. With a plain script the same loader
+// opened every sketch, while on every real site its second tap failed.
 //
 //   node browser-checks/geogebra_second_tap.mjs <chrome> <site folder> <page> <second page>
 //
@@ -73,7 +80,7 @@
 // (GeoGebra Second). One line per case; the last starts
 // "OK:" or "FAIL:". No packages: Node 22's own WebSocket.
 
-import { mkdtempSync, readFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
@@ -111,15 +118,39 @@ const isEngine = (path) => /\/web3d\/[0-9A-F]{32}\.cache\.js$/.test(path)
 // What the engine asks for as it starts, once each.
 const STYLES = ["simple-bundle.css", "bundle.css", "keyboard-styles.css", "fonts.css", "greek-font.css"]
 const isStyleNamed = (name) => (path) => path.includes("/static/geogebra/HTML5/5.0/css/") && path.endsWith(`/${name}`)
-const isPart = (path) => /\/web3d\/deferredjs\/[0-9A-F]{32}\/\d+\.cache\.js$/.test(path)
+// The engine asks for seven parts of itself at once, and which request comes
+// first changes from run to run, so each case names its part. They differ:
+//   15        refused, the engine recovers by itself and the first tap opens
+//             the sketch; never answered, the next tap asks at an address of
+//             its own (askForPartsAnew);
+//   5 to 10   refused, the first tap fails; never answered, the next tap opens
+//             the sketch too, but only after Chrome's own 20 s wait when the
+//             browser has a copy of the part from an earlier visit.
+const isPartNumbered = (number) => (path) => /\/web3d\/deferredjs\/[0-9A-F]{32}\/\d+\.cache\.js$/.test(path) && path.endsWith(`/${number}.cache.js`)
+const partFor = (how) => isPartNumbered(how === "refused" ? 5 : 15)
 const isSketch = (path) => path.endsWith(".ggb")
 
+// The stylesheets of other sites that a page's HTML links to: the theme's
+// fonts. Read from the site's files, so nothing added to the page counts.
+const themeSheets = new Set()
+for (const address of [page, secondPage]) {
+  const file = join(siteFolder, decodeURIComponent(address))
+  // A page that is not there is reported by the case that opens it.
+  const html = existsSync(file) ? readFileSync(file, "utf-8") : ""
+  for (const [tag] of html.matchAll(/<link\b[^>]*>/g)) {
+    const href = /\bhref="(https:[^"]+)"/.exec(tag)?.[1]
+    if (href && /\brel="stylesheet"/.test(tag)) themeSheets.add(new URL(href.replaceAll("&amp;", "&")).href)
+  }
+}
+
 const CASES = []
-const SCRIPTS = [["deployggb.js", isDeploy], ["web3d.nocache.js", isStarter], ["the engine's main file", isEngine], ["a part of the engine", isPart]]
+const SCRIPTS = [["deployggb.js", isDeploy], ["web3d.nocache.js", isStarter], ["the engine's main file", isEngine], ["a part of the engine", null]]
+// What a case's file is: for a part of the engine, the one its fault is for.
+const fileFor = (matches, how) => matches ?? partFor(how)
 const SHEETS = STYLES.map((name) => [name, isStyleNamed(name)])
 const OF_GEOGEBRA = [...SCRIPTS, ...SHEETS]
 for (const [file, matches] of [...OF_GEOGEBRA, ["the sketch's own file", isSketch]]) {
-  for (const how of ["refused", "silent"]) CASES.push({ name: `${file} ${how}`, matches, how })
+  for (const how of ["refused", "silent"]) CASES.push({ name: `${file} ${how}`, matches: fileFor(matches, how), how })
 }
 for (const [file, matches] of SHEETS) CASES.push({ name: `${file} dropped`, matches, how: "dropped" })
 // The first request for EACH of the five, not only the first request.
@@ -128,17 +159,19 @@ for (const how of ["refused", "silent", "dropped"]) CASES.push({ name: `all five
 // One stylesheet stands for the five from here on.
 const EACH_KIND = [...SCRIPTS, SHEETS[0]]
 for (const [file, matches] of EACH_KIND) {
-  CASES.push({ name: `${file} late`, matches, how: "late" })
-  CASES.push({ name: `${file} between the taps`, matches, how: "between" })
+  CASES.push({ name: `${file} late`, matches: fileFor(matches, "late"), how: "late" })
+  CASES.push({ name: `${file} between the taps`, matches: fileFor(matches, "between"), how: "between" })
   for (const how of ["refused", "silent"]) {
-    CASES.push({ name: `${file} ${how}, still down at the second tap`, matches, how, stillDown: true })
-    CASES.push({ name: `${file} ${how}, then the page changed`, matches, how, changePage: true })
+    CASES.push({ name: `${file} ${how}, still down at the second tap`, matches: fileFor(matches, how), how, stillDown: true })
+    CASES.push({ name: `${file} ${how}, then the page changed`, matches: fileFor(matches, how), how, changePage: true })
   }
 }
 // One that is not the first, for its place among the others.
 CASES.push({ name: `${STYLES[1]} silent, then the page changed`, matches: SHEETS[1][1], how: "silent", changePage: true })
 CASES.push({ name: "the engine's main file slow", matches: isEngine, how: "slow" })
 CASES.push({ name: "another sketch open, the sketch's own file silent", matches: isSketch, how: "silent", sketch: 3, openFirst: true })
+
+CASES.push({ name: "a part the engine asks for by itself silent", matches: isPartNumbered(5), how: "silent", chromeMayWait: true })
 
 // The cases the gate runs, by name (see the top of this file).
 const IN_THE_GATE = [
@@ -282,7 +315,8 @@ async function drive(port) {
     }
     if (message.method === "Network.requestWillBeSent" && offSite !== null) {
       const url = message.params.request.url
-      if (!url.startsWith(server.origin) && !/^(data|blob|about):/.test(url)) offSite.push(url)
+      const themeFont = message.params.type === "Font" && themeSheets.has(message.params.initiator?.url)
+      if (!themeFont && !url.startsWith(server.origin) && !/^(data|blob|about):/.test(url)) offSite.push(url)
     }
   }
   await new Promise((resolve, reject) => {
@@ -413,7 +447,7 @@ async function drive(port) {
     if (!second.now.loaded) return { why: `the next tap did not open it in ${second.ms} ms: ${JSON.stringify(second.now)}` }
     // Not after a wait of the browser's own on a request that is still open
     // (Chrome gives up on sharing one after 20 s, measured).
-    if (item.how !== "slow" && second.ms > SHARED_WAIT_MS) return { why: `the second tap opened it only after ${second.ms} ms, as long as Chrome waits for the first tap's request` }
+    if (item.how !== "slow" && !item.chromeMayWait && second.ms > SHARED_WAIT_MS) return { why: `the second tap opened it only after ${second.ms} ms, as long as Chrome waits for the first tap's request` }
     if (second.now.message !== "" || second.now.opening || !second.now.boxShown || second.now.words !== "") return { why: `opened on the second tap, but it does not show as loaded: ${JSON.stringify(second.now)}` }
     // An abandoned first tap that turns up now must leave the sketch alone,
     // so it is given a moment to: the only wait here on the clock, and one

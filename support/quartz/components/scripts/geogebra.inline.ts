@@ -218,7 +218,10 @@ function startAfresh() {
   }
   const names = window as unknown as Record<string, unknown>
   for (const name of ["GGBApplet", "web3d", "webSimple", "renderGGBElement", "renderGGBElementReady"]) {
-    delete names[name]
+    // Not `delete`: GeoGebra declares some of them with `var` or `function`,
+    // and in this script, which runs in strict mode, deleting one is an error
+    // that ended the tap at once.
+    names[name] = undefined
   }
   document.querySelector("iframe#web3d")?.remove()
   deploy = null
