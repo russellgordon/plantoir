@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 using Plantoir.Services;
+using Plantoir.Views;
 
 namespace Plantoir;
 
