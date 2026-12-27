@@ -44,8 +44,8 @@
  {
   "row": 4,
   "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
-  "find": "        return groupName\n",
-  "replace": "        return items[0].fileURL.lastPathComponent\n",
+  "find": "        return BackupDeleteWording.deleteSeveralArchivesTitle(count: items.count, groupName: groupName)\n",
+  "replace": "        return BackupDeleteWording.noTrashTitle(fileName: items[0].fileURL.lastPathComponent)\n",
   "classes": [
    "DeleteArchivedGroupTests"
   ],

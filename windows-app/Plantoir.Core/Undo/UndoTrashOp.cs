@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -262,7 +265,7 @@ internal sealed partial class UndoDoor
                         // The size check (Round 15 ruling 1): never a delete for
                         // good, and never past what the drive's Recycle Bin
                         // takes with this step's earlier files in it.
-                        if (!TheRecycleBinTakes(bin, place, identity.Size, sentToTheDrive, out string drive, out long alreadySent))
+                        if (WhyNotTaken(bin, place, identity.Size, sentToTheDrive, out string drive, out long alreadySent) is not null)
                         {
                             notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
                             continue;
@@ -387,36 +390,38 @@ internal sealed partial class UndoDoor
     }
 
     /// <summary>
-    /// Whether the Recycle Bin of the drive holding <paramref name="place"/>
-    /// takes a file of <paramref name="size"/> bytes with what
-    /// <paramref name="sentToTheDrive"/> says of the step's earlier files in it.
+    /// Why the Recycle Bin of the drive holding <paramref name="place"/> does not
+    /// take a file of <paramref name="size"/> bytes with what
+    /// <paramref name="sentToTheDrive"/> says of the step's earlier files in it;
+    /// null when it takes it.
     /// </summary>
-    private static bool TheRecycleBinTakes(IUndoRecycleBin bin, string place, long size, Dictionary<string, long> sentToTheDrive,
-                                           out string drive, out long alreadySent)
+    private static WhyNotInTheRecycleBin? WhyNotTaken(IUndoRecycleBin bin, string place, long size, Dictionary<string, long> sentToTheDrive,
+                                                      out string drive, out long alreadySent)
     {
         drive = bin.VolumeFor(place) ?? "";
         sentToTheDrive.TryGetValue(drive, out alreadySent);
-        return bin.LimitFor(place) is { } limit && size <= limit - alreadySent;
+        if (bin.LimitFor(place) is not { } limit) return WhyNotInTheRecycleBin.DriveDoesNotUseIt;
+        return size <= limit - alreadySent ? null : WhyNotInTheRecycleBin.TooBig;
     }
 
     /// <summary>
     /// Which of <paramref name="paths"/> <see cref="PerformTrashingEach"/> would
     /// leave out as <see cref="UndoNotSentCase.NoRecycleBin"/>, by its own size
-    /// check and in its order, with nothing sent: what a group in Archived is
+    /// check and in its order, each with why, and with nothing sent: what a group in Archived is
     /// asked about before anything goes (#1002). A path with no file to read is
     /// the door's to refuse.
     /// </summary>
-    internal static List<string> NotTakenByTheRecycleBin(string root, IReadOnlyList<string> paths, IUndoRecycleBin bin)
+    internal static List<UndoNotTaken> NotTakenByTheRecycleBin(string root, IReadOnlyList<string> paths, IUndoRecycleBin bin)
     {
-        var notTaken = new List<string>();
+        var notTaken = new List<UndoNotTaken>();
         var sentToTheDrive = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         foreach (string path in paths)
         {
             string place = FullPath(root, path);
             if (UndoFileIdentity.ReadingAt(place).Identity is not { } identity) continue;
-            if (TheRecycleBinTakes(bin, place, identity.Size, sentToTheDrive, out string drive, out long alreadySent))
-                sentToTheDrive[drive] = alreadySent + identity.Size;
-            else notTaken.Add(path);
+            if (WhyNotTaken(bin, place, identity.Size, sentToTheDrive, out string drive, out long alreadySent) is { } why)
+                notTaken.Add(new UndoNotTaken(path, why));
+            else sentToTheDrive[drive] = alreadySent + identity.Size;
         }
         return notTaken;
     }
@@ -490,6 +495,18 @@ internal enum UndoNotSentCase
     /// <summary>The Recycle Bin call failed, having moved nothing; <see cref="UndoNotSent.Error"/> is its error, unchanged.</summary>
     CallFailed,
 }
+
+/// <summary>Why a drive's Recycle Bin does not take a file, read before anything is sent (rulings 272 and 277): what the teacher is told.</summary>
+public enum WhyNotInTheRecycleBin
+{
+    /// <summary>There is no limit to read (<see cref="IUndoRecycleBin.LimitFor"/> null): the drive keeps no Recycle Bin, or it is turned off.</summary>
+    DriveDoesNotUseIt,
+    /// <summary>There is a limit, and the file does not fit in it with what goes before it.</summary>
+    TooBig,
+}
+
+/// <summary>One file the Recycle Bin would not take, and why.</summary>
+internal sealed record UndoNotTaken(string Path, WhyNotInTheRecycleBin Why);
 
 /// <summary>One file asked for and not sent, with its case (and the refusal or the call's error behind it).</summary>
 internal sealed record UndoNotSent(string Path, UndoNotSentCase Case, Exception? Error = null, UndoRefusal? Refusal = null)

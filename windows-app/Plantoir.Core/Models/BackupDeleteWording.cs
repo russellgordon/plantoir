@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -91,11 +92,26 @@ public static class BackupDeleteWording
             "These {total} archives are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring them back.",
     };
 
+    /// <summary>
+    /// Windows' words of <c>deletingForGood</c>, by dotted key (rulings 272, 274.3
+    /// and 277): its reasons are written for each computer, so nothing is substituted.
+    /// </summary>
+    private static readonly Dictionary<string, string> s_forGoodWords = new(StringComparer.Ordinal)
+    {
+        ["severalArchives.title"] = "Are you sure you want to delete the {count} archives in “{group}”?",
+        ["severalArchives.then"] = "They will be deleted immediately.",
+        ["reasons.driveDoesNotUseTheRecycleBin.severalArchives"] = "This drive does not use the Recycle Bin, so Undo can’t bring the archives back.",
+        ["reasons.tooBigForTheRecycleBin.severalArchives"] = "The archives are too big for the Recycle Bin, so Undo can’t bring them back.",
+    };
+
     private const string ForAMomentOne =
         "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.";
 
     private const string ForAMomentSeveral =
         "Another change was still being saved, so the {thing}s were left where they were. Try {action} again in a moment.";
+
+    /// <summary>A question's title and what stands under it.</summary>
+    public sealed record QuestionWords(string Title, string Message);
 
     // ---- Computed properties -------------------------------------------------------
 
@@ -116,6 +132,22 @@ public static class BackupDeleteWording
     /// <summary>Windows' words for a word key of <c>deleteArchive</c>; null for a key it does not hold.</summary>
     internal static string? ForArchiveKey(string key) =>
         s_contractArchiveWords.TryGetValue(key, out string? words) ? ForWindows(words) : null;
+
+    /// <summary>The words of a dotted key of <c>deletingForGood</c>; null for a key Windows does not hold.</summary>
+    internal static string? ForGoodKey(string key) => s_forGoodWords.TryGetValue(key, out string? words) ? words : null;
+
+    /// <summary>
+    /// The question before <paramref name="count"/> archives of a group go where
+    /// Undo cannot bring them back: how many and which group, then why, then what
+    /// will happen (<c>deletingForGood</c>; the mac's <c>noTrashForSeveralArchives</c>).
+    /// </summary>
+    public static QuestionWords SeveralArchivesForGood(int count, string group, WhyNotInTheRecycleBin why)
+    {
+        string reason = why == WhyNotInTheRecycleBin.TooBig ? "tooBigForTheRecycleBin" : "driveDoesNotUseTheRecycleBin";
+        return new QuestionWords(
+            ForGoodKey("severalArchives.title")!.Replace("{count}", Said(count)).Replace("{group}", group),
+            ForGoodKey($"reasons.{reason}.severalArchives")! + "\n\n" + ForGoodKey("severalArchives.then")!);
+    }
 
     /// <summary>Round 13's two substitutions, the only place they are made.</summary>
     internal static string ForWindows(string contractWords) =>
