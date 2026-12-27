@@ -4868,7 +4868,7 @@
       },
       "driveDoesNotUseTheRecycleBin": {
         "platform": "windows",
-        "when": "the drive holding the archives gives no size limit for its Recycle Bin: it keeps none, or it is turned off for the drive or by the school",
+        "when": "the drive holding the archives gives no size limit for its Recycle Bin: it keeps none, it is turned off for the drive or by the school, or its settings cannot be read, which is told the same",
         "severalArchives": "This drive does not use the Recycle Bin, so Undo can’t bring the archives back."
       },
       "tooBigForTheRecycleBin": {
