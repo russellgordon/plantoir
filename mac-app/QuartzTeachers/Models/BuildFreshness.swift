@@ -97,20 +97,27 @@ enum BuildFreshness {
     /// and in the walk (`settingsFileNames`): a build adds a folder it finds
     /// to them after its map has started, and neither is a page.
     /// `contracts/shared-rules.json` → `coverageTab.tab.freshness`.
+    ///
+    /// `writtenByTheBuild` is the pages that build wrote itself after that
+    /// moment, from the same record; nil for every deploy. One that still
+    /// holds what the build left is passed over, and the folder it is in is
+    /// asked by its names (`coverageTab.tab.whatTheBuildWrote`).
     nonisolated static func changedSince(
-        reference: Date, courseFolder: URL, now: Date, topNames: [String]? = nil
+        reference: Date, courseFolder: URL, now: Date, topNames: [String]? = nil,
+        writtenByTheBuild: PagesTheBuildWrote? = nil
     ) -> RebuildReason? {
         if reference > now {
             return .clock
         }
-        if let topNames, let namesNow = namesAtTheTop(of: courseFolder) {
+        if let topNames, let namesNow = visibleNames(in: courseFolder) {
             let namesThen: Set<String> = Set(topNames)
             if namesNow.subtracting(settingsFileNames) != namesThen.subtracting(settingsFileNames) {
                 return .pages
             }
         }
         guard let changeDate = newestChangeDate(
-            courseFolder: courseFolder, countsWhatPlantoirWritesAtTheTop: topNames == nil
+            courseFolder: courseFolder, countsWhatPlantoirWritesAtTheTop: topNames == nil,
+            writtenByTheBuild: writtenByTheBuild
         ) else {
             // No readable content: nothing to rebuild for.
             return nil
@@ -125,11 +132,11 @@ enum BuildFreshness {
     /// top of the course: Plantoir writes both, and neither is a page.
     nonisolated static let settingsFileNames: Set<String> = ["course_config.json", "course_config.backup.json"]
 
-    /// The names at the top of the course now, hidden ones left out, or nil
-    /// when they cannot be read: `newestChangeDate` then answers for the
-    /// folder, as it does for any folder it cannot list.
-    nonisolated private static func namesAtTheTop(of courseFolder: URL) -> Set<String>? {
-        guard let entryNames = try? FileManager.default.contentsOfDirectory(atPath: courseFolder.path) else {
+    /// The names in a folder now, hidden ones left out, or nil when they
+    /// cannot be read: `newestChangeDate` then answers for the folder, as it
+    /// does for any folder it cannot list.
+    nonisolated private static func visibleNames(in folder: URL) -> Set<String>? {
+        guard let entryNames = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
             return nil
         }
         var names: Set<String> = []
@@ -375,8 +382,13 @@ enum BuildFreshness {
     /// `countsWhatPlantoirWritesAtTheTop` is false only for a reader that
     /// compares the names at the top of the course instead (`changedSince`):
     /// the course folder's own time and `settingsFileNames` are left out.
+    /// `writtenByTheBuild` is given only by such a reader too: a page that
+    /// still holds what the build left in it is left out, and a folder whose
+    /// names were kept is asked by them, any difference being later than
+    /// every build.
     nonisolated static func newestChangeDate(
-        courseFolder courseDirectory: URL, countsWhatPlantoirWritesAtTheTop: Bool = true
+        courseFolder courseDirectory: URL, countsWhatPlantoirWritesAtTheTop: Bool = true,
+        writtenByTheBuild: PagesTheBuildWrote? = nil
     ) -> Date? {
         let fileManager: FileManager = FileManager.default
         let keys: [URLResourceKey] = [
@@ -432,6 +444,18 @@ enum BuildFreshness {
             if !countsWhatPlantoirWritesAtTheTop && enumerator.level == 1
                 && settingsFileNames.contains(entryURL.lastPathComponent) {
                 continue
+            }
+            if let writtenByTheBuild {
+                let place: String = entryURL.pathComponents.suffix(enumerator.level).joined(separator: "/")
+                if let namesThen = writtenByTheBuild.folders[place], let namesNow = visibleNames(in: entryURL) {
+                    if namesNow != namesThen {
+                        return Date.distantFuture
+                    }
+                    continue
+                }
+                if writtenByTheBuild.stillHoldsWhatTheBuildLeft(place, at: entryURL) {
+                    continue
+                }
             }
             guard let date = latestChangeDate(of: entryURL) else {
                 continue

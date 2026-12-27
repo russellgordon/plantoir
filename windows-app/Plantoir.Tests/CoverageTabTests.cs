@@ -130,7 +130,7 @@ public sealed class CoverageTabTests : IDisposable
     public static IEnumerable<object[]> StateCaseNames() => Cases("stateCases").Select(c => new object[] { Name(c) });
 
     [Fact]
-    public void ThereAreAtLeastTheThirtyTwoStateCases() => Assert.True(Cases("stateCases").Count >= 32);
+    public void ThereAreAtLeastTheThirtyFiveStateCases() => Assert.True(Cases("stateCases").Count >= 35);
 
     [Theory]
     [MemberData(nameof(StateCaseNames))]

@@ -154,6 +154,9 @@ public sealed partial class SectionDetailView
         DispatcherQueue?.TryEnqueue(() => ReadTheCoverage());
     }
 
+    /// <summary>The course's settings were saved while this page is up: one the map is made from may have changed (ruling 269.6).</summary>
+    internal void TheCoursesSettingsWereSaved() => ReadTheCoverage();
+
     // ---- The tab ----------------------------------------------------------------------
 
     /// <summary>

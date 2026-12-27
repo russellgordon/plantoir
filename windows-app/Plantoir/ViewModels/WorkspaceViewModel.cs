@@ -30,7 +30,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     /// After a write of one course's settings: every OTHER window's copy of
     /// that course (the same file) with nothing unwritten reads it again
     /// (#272 / mac #265, <c>savingSettings.rule</c>), off the window's thread,
-    /// and its page shows it.
+    /// and its page shows it. Every window that lists the course is then told
+    /// its settings were saved, the one that wrote them too.
     /// </summary>
     public static async Task OtherCopiesReread(string configPath, CourseConfiguration written)
     {
@@ -38,16 +39,24 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         {
             foreach (var course in model.Courses.ToList())
             {
-                if (ReferenceEquals(course.Configuration, written)) continue;
                 if (!string.Equals(Path.GetFullPath(course.ConfigFilePath), Path.GetFullPath(configPath),
                                    StringComparison.OrdinalIgnoreCase)) continue;
-                if (await course.Configuration.RereadIfNothingUnsavedAsync(course.ConfigFilePath)) model.SettingsReadAgain?.Invoke(course);
+                if (!ReferenceEquals(course.Configuration, written)
+                    && await course.Configuration.RereadIfNothingUnsavedAsync(course.ConfigFilePath)) model.SettingsReadAgain?.Invoke(course);
+                model.SettingsSaved?.Invoke(course);
             }
         }
     }
 
     /// <summary>This window's copy of a course read its settings again after another window wrote them.</summary>
     public event Action<Course>? SettingsReadAgain;
+
+    /// <summary>
+    /// A course this window lists had its settings saved, by any window, this
+    /// one too: a change made just before Course Settings was left is written
+    /// after another page has come up here.
+    /// </summary>
+    public event Action<Course>? SettingsSaved;
 
     private static string? _mostRecentKeyFolderPath;
     public static bool IsTerminating { get; set; }

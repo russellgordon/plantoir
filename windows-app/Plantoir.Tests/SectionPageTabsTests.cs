@@ -71,6 +71,28 @@ public class SectionPageTabsTests
                 Assert.DoesNotContain(forbidden, source);
     }
 
+    /// <summary>
+    /// <c>readingTheRecord</c>'s last moment (ruling 269.6): the course's
+    /// settings saved while the page is up. Every window is told, the one whose
+    /// Course Settings wrote them too: its last change can be written after the
+    /// teacher has gone on to the section. An Undo tells the page itself.
+    /// </summary>
+    [Fact]
+    public void TheRecordIsReadAgainWhenTheCoursesSettingsAreSaved()
+    {
+        string App(string file) =>
+            File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", file)).Replace("\r\n", "\n");
+        string told = Body(App("ViewModels/WorkspaceViewModel.cs"), "    public static async Task OtherCopiesReread(");
+        Assert.DoesNotContain("written)) continue;", told);
+        Assert.Contains("model.SettingsSaved?.Invoke(course);", told);
+        string window = App("MainWindow.EditMenu.cs");
+        Assert.Contains("Workspace.SettingsSaved += ShowTheSavedSettingsHere;", window);
+        Assert.Contains("Workspace.SettingsSaved -= ShowTheSavedSettingsHere;", window);
+        Assert.Contains("section.TheCoursesSettingsWereSaved();", Body(window, "    private void ShowTheSavedSettingsHere("));
+        Assert.Contains("    internal void TheCoursesSettingsWereSaved() => ReadTheCoverage();", Tabs);
+        Assert.Contains("ReadTheCoverage();", Body(Page, "    internal void ShowTheUndoResult("));
+    }
+
     /// <summary><c>whatAPageMayRead</c>: the shared guarded view, the map's own profile and policy, and no door to the outside.</summary>
     [Fact]
     public void TheMapIsShownByTheGuardedView()

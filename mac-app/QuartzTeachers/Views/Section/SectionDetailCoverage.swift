@@ -207,8 +207,9 @@ extension SectionDetailView {
 
     /// What the section watches for its Coverage tab: a run starting or
     /// ending (the map is read again, and a refresh still waiting is settled
-    /// when this window's build ends), the app coming to the front, and the
-    /// teacher leaving the tab, which raises whatever waited while it showed.
+    /// when this window's build ends), the app coming to the front, the
+    /// course's settings being saved, and the teacher leaving the tab, which
+    /// raises whatever waited while it showed.
     func watchingTheCoverageTab(_ content: some View) -> some View {
         content
             .onChange(of: isBusy) { _, _ in
@@ -230,6 +231,11 @@ extension SectionDetailView {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 // A build this window did not watch (a scheduled deploy, an
                 // outside assistant) may have made the map again.
+                reloadTheCoverage(afterThisRunsMarker: false)
+            }
+            // The settings changed while this page is up: an Undo or a Redo,
+            // or Course Settings in another window (#811).
+            .onChange(of: course.configuration.lastSavedData) { _, _ in
                 reloadTheCoverage(afterThisRunsMarker: false)
             }
             .onChange(of: selectedTab) { previous, now in

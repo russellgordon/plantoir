@@ -2199,8 +2199,8 @@ that was gone. A reader still treats a named page that is missing as no map. A c
 `"page": null`, and its last page removed, so a stale map never outlives the
 curriculum.
 
-**When.** In the ALWAYS part, straight after the site's maps and the Backlinks
-edits, and **whatever the section's coverage-map setting says** (Russell's
+**When.** In the ALWAYS part, after the date passes and the page-changes report
+(#811), and **whatever the section's coverage-map setting says** (Russell's
 ruling, 2026-11-12: the setting decides what students see, not the teacher's
 planning view; the page's last paragraph changes to say the site's map is off,
 and `siteMapSwitchedOn` records it). After the How I Teach sweep, the #246
@@ -2262,9 +2262,39 @@ notes the names at the top right after its start (`_names_at_the_top`), and a
 reader that has them compares them with the names there now and leaves the
 folder's times alone. With them it also passes over `course_config.json` and
 `course_config.backup.json` at the top: a build that finds a new folder adds it
-to the settings after its start, and the line is about pages. So a Save in
-Course Settings does not bring the line either. A deploy is not told apart this way: it builds once more than it need, which is
-the safe direction.
+to the settings after its start, and the line is about pages. A deploy is not
+told apart this way: it builds once more than it need, which is the safe
+direction.
+
+**The pages the build wrote itself** (`writtenByTheBuild`, #811). A build
+writes pages of the course after its start, or the app does from its report:
+the note in a folder taken out of the website or put back, the quotes round a
+front page's title, and the dates pages take from their classes. Each made a map
+just made say that pages had changed. The build therefore names those pages in
+the record, with the SHA-256 of what it left in them, and the names in the
+folders they are in, because putting a page in place moves its folder's time
+(`WhatTheBuildWrote`). A reader passes over a page that still holds those bytes,
+so a teacher's own change to it is still told. A page saved while the build ran
+is not named. The map is made after the date passes for this reason: by then
+every page the build writes is known. `coverageTab.tab.whatTheBuildWrote` is the
+rule and the cases. Rejected: allowing a few seconds, and putting a page's old
+time back.
+
+**The settings the map is made from** (`madeWith`, #811, ruling 269.6). A few
+settings do change the map: the folders ticked under Marks, the curriculum
+folders, the folder that holds class pages, and what is taken out of the
+website. The build writes those into the record as it used them
+(`settings_the_map_is_made_from`), with the folders it went by where a setting
+said nothing, so a tick taken back is no change. The tab compares them with
+the settings now, and says so in a line of its own when no page has changed.
+`coverageTab.tab.settingsTheMapIsMadeFrom` is the list, the comparison and the
+cases. The copy lists (`shared_folders` and the like) are left out: a build
+adds what it finds to them after its map has started, and beyond that they say
+nothing `excluded_items` and the folder itself do not. `test_coverage_tab.py`
+reads the build's source and fails when it reads a setting before its map that
+the contract does not name, so a new one must be put on one side or the other.
+Rejected: the settings file's own time, which every Save moves, and so does a
+build.
 
 **What clears it.** Every build replaces it. The launchers' clearing of a
 course's built output (`link_course_build_output`: no link, a wrong link,

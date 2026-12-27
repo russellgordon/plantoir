@@ -7233,8 +7233,1559 @@
         }
       ],
       "tabRule": "Website, then Coverage, then Problems; no bar when Website would be the only tab. Coverage is in the bar when the course has a curriculum folder holding an expectation page (curriculumRules, the build's own rule) or the section's record names at least one map, WHATEVER the section's website coverage setting says (Russell, 2026-11-12). It needs no assistant. A course with neither has no Coverage tab and no line about it (absent, never disabled, #708's ruling). The tab showing is the one chosen while it is in the bar, otherwise Website, never a neighbour.",
-      "readingTheRecord": "The tab reads about.json and the page it names, never the HTML, against the section's .build-id (mapOfThisBuild). noRecord: no record, one that cannot be read, a page name that is not a plain file name, or the named page not there. otherVersion: a record whose version is there and is not 1 (said in its own words; no map is shown). noMaps: version 1 with page null (the build found no curriculum to map). thisBuild and anotherBuild as mapOfThisBuild says. A record a later build of the section wrote is read when the tab appears, when any run in the app prints its PLANTOIR_PROBLEMS: line (the map is written before it), when a run of the section starts or ends, and when the app comes to the front (a scheduled deploy's or an outside assistant's build). No polling, no folder watch.",
-      "freshness": "changedSince and mayBeOutOfDate come from #768's own rule, BuildFreshness.changedSince (mac) / its Windows twin, asked of the moment the MAP's build started (record startedNs), not of the site's .build-started or public/index.html: the map, unlike the site, is written mid-build, so its own start is its reference (the plan review's M1). pages: something in the course changed after it (changedSince). clock: it is still dated later than now. A null startedNs: nobody can tell. Both of the last two say mayBeOutOfDate. When the record has topNames (#811), two things in that walk differ. First, none of the course folder's OWN times is asked, a link's or its folder's: they move when a hidden entry appears beside the pages, and Plantoir makes some there itself, the first of them .publish_state, which a build makes after its map has started, so a map just made said pages had changed. What that time is for, a page or folder gone from the top of the course or renamed there, is told by the names instead: topNames against the names there now, hidden ones (a leading dot) left out, compared as written; any difference is pages, and the names are compared even when the course has no visible entry left. Second, course_config.json and course_config.backup.json at the TOP of the course are passed over, in the walk and on both sides of the names comparison (topNames may list them): the question is about PAGES, and neither is one. A build that finds a new folder or page the settings do not list writes both itself, or the app does from its report, after the map has started, so the map a teacher made because they had added a page said pages had changed. So a Save in Course Settings after the map does not bring the caution either (the director's decision on the review's M1, 2026-12-27). Files of those names deeper in the course are asked like any other. Everything else in the walk is as it was, and a record with no topNames, or null, is asked exactly as before, the folder's own times and the settings included. This is the tab's question alone: a deploy still asks the folder's own time (app-rules.json -> buildFreshness.reuseTheLastBuild), where an extra build is the safe answer. Rejected: allowing a few seconds, which hides a real change made in them; and making .publish_state before the build starts, which leaves every other hidden entry (a first deploy's own among them) to do the same later. The walk runs off the main thread. A first build after a class date moves rewrites dates in pages after it starts (build_site's write-back), so the map made by that build reads changedSince straight away: true, and errs safe.",
+      "readingTheRecord": "The tab reads about.json and the page it names, never the HTML, against the section's .build-id (mapOfThisBuild). noRecord: no record, one that cannot be read, a page name that is not a plain file name, or the named page not there. otherVersion: a record whose version is there and is not 1 (said in its own words; no map is shown). noMaps: version 1 with page null (the build found no curriculum to map). thisBuild and anotherBuild as mapOfThisBuild says. A record a later build of the section wrote is read when the tab appears, when any run in the app prints its PLANTOIR_PROBLEMS: line (the map is written before it), when a run of the section starts or ends, when the app comes to the front (a scheduled deploy's or an outside assistant's build), and when the course's saved settings change while the section's page is up (an Undo, another window: settingsTheMapIsMadeFrom). No polling, no folder watch.",
+      "freshness": "changedSince and mayBeOutOfDate come from #768's own rule, BuildFreshness.changedSince (mac) / its Windows twin, asked of the moment the MAP's build started (record startedNs), not of the site's .build-started or public/index.html: the map, unlike the site, is written mid-build, so its own start is its reference (the plan review's M1). pages: something in the course changed after it (changedSince). clock: it is still dated later than now. A null startedNs: nobody can tell. Both of the last two say mayBeOutOfDate. When the record has topNames (#811), two things in that walk differ. First, none of the course folder's OWN times is asked, a link's or its folder's: they move when a hidden entry appears beside the pages, and Plantoir makes some there itself, the first of them .publish_state, which a build makes after its map has started, so a map just made said pages had changed. What that time is for, a page or folder gone from the top of the course or renamed there, is told by the names instead: topNames against the names there now, hidden ones (a leading dot) left out, compared as written; any difference is pages, and the names are compared even when the course has no visible entry left. Second, course_config.json and course_config.backup.json at the TOP of the course are passed over, in the walk and on both sides of the names comparison (topNames may list them): the question is about PAGES, and neither is one. A build that finds a new folder or page the settings do not list writes both itself, or the app does from its report, after the map has started, so the map a teacher made because they had added a page said pages had changed. So writing the settings is never itself a change; a setting the map is made from is told by comparing the settings, never by the file's time (settingsTheMapIsMadeFrom). Files of those names deeper in the course are asked like any other. Everything else in the walk is as it was, and a record with no topNames, or null, is asked exactly as before, the folder's own times and the settings included. This is the tab's question alone: a deploy still asks the folder's own time (app-rules.json -> buildFreshness.reuseTheLastBuild), where an extra build is the safe answer. Rejected: allowing a few seconds, which hides a real change made in them; and making .publish_state before the build starts, which leaves every other hidden entry (a first deploy's own among them) to do the same later. The walk runs off the main thread. The pages the build itself wrote after that start are no change: whatTheBuildWrote.",
+      "settingsTheMapIsMadeFrom": {
+        "note": "#811, ruling 269.6 (Russell, 2026-12-27). Which of the course's settings the map is made from, and how the tab knows that one has changed: settingsChangedSince shows only then. Both apps, the build and these cases use this one list.",
+        "keys": {
+          "graded_folders": "the folders ticked under Marks",
+          "curriculum_folders": "the curriculum folders",
+          "curriculum_folder": "the curriculum folders: the older key for one name, read with the list (specialNames.curriculumFoldersResolution)",
+          "class_folder": "the folder that holds class pages",
+          "excluded_items": "folders and files taken out of the website, shared and per_section"
+        },
+        "readButNotCompared": {
+          "shared_folders": "What the build copies, but it lists every folder it finds that excluded_items does not name, so this says nothing excluded_items and the course folder do not. A build also adds to it after its map has started, or the app does from its report, so comparing it would call a map just made out of date.",
+          "shared_files": "as shared_folders",
+          "per_section_folders": "as shared_folders; the class folders it gives when class_folder names none are in madeWith.classPages.used",
+          "per_section_files": "as shared_folders",
+          "expandable": "the website's sidebar; a build adds to it",
+          "hidden": "the website's sidebar: a hidden folder's pages are still built",
+          "color_schemes": "the map's look",
+          "fonts": "the website's look",
+          "course_code": "the name the map's page shows",
+          "kept_for_reference": "which name the map's page shows",
+          "unit_word": "what a class page is called; a class page is one in a class folder, whatever it is called",
+          "class_page_scheme": "as unit_word",
+          "class_noun": "the words of the build's findings",
+          "include_curriculum_coverage": "whether the WEBSITE carries a map; this one is made either way",
+          "include_coverage_notes": "the website's own map",
+          "show_reading_time": "the website's pages",
+          "show_section_marker": "the website's title",
+          "show_section_in_title": "as show_section_marker, an older name",
+          "showSectionMarkerInTitle": "as show_section_marker, an older name",
+          "showSectionMarker": "as show_section_marker, an older name",
+          "section_numbers": "which sections the course has",
+          "num_sections": "which sections the course has",
+          "locale": "the language of a simulation",
+          "course_name": "the front page's title",
+          "show_grade_in_title": "the front page's title"
+        },
+        "rule": "The build writes what it was made with into the map's record (file-formats.json -> coverageTabMap.keys.madeWith), from the one reading of the settings it built with. The tab compares that with course_config.json as it is on disk now, whenever it asks what changed since the map, off the main thread. Only when the answer about pages is none does it ask about the settings: pages, clock and unknown each come first, so one line at most is shown. A record with no madeWith, or settings that cannot be read, brings no line. No file's time is asked.",
+        "howEachIsCompared": {
+          "chosen": "What the setting says, null when it says nothing. null in both is the same; two answers are compared as below; null then and an answer now is the same when the answer names what was used (below), so a tick taken back is no change; an answer then and null now is a change.",
+          "marks": "graded_folders, null when the key is absent ([] is an answer: gradedFolders.absentIsNotEmpty). Two answers: the same names, in any order and any capitals. null then: the same when every name in used is in the answer and every name in the answer mentions \"task\", in any capitals (gradedFolders' rule for a course never asked).",
+          "curriculum": "the declared names (specialNames.curriculumFoldersResolution), null when there is none. Two answers: the same names in the same order, in any capitals; the first one's map has the plain title. null then: the same when the answer is used, in order.",
+          "classPages": "class_folder trimmed, null when it is absent or empty. Two answers: the same in any capitals. null then: the same when the answer is one of used.",
+          "takenOut": "excluded_items.shared and excluded_items.per_section, [] when absent: the same names in each, in any order, compared as written (excludedItems.matching)."
+        },
+        "howToRunACase": "settingsWhenMade and settingsNow are each laid over commonSettings, a key in them replacing the common one. madeWith is what the build writes from settingsWhenMade for section 1 of a course with an expectation page in Curriculum and in College Board, a page in Tasks, Tests and Concepts, Welcome.md at its top, and a page in All Classes and Labs in its section (the script's test makes it so). An app writes madeWith into a record and settingsNow as the course's course_config.json, and answers whether a setting the map is made from has changed.",
+        "commonSettings": {
+          "shared_folders": [
+            "Curriculum",
+            "College Board",
+            "Tasks",
+            "Tests",
+            "Concepts"
+          ],
+          "shared_files": [
+            "Welcome.md"
+          ],
+          "per_section_folders": [
+            "All Classes",
+            "Labs"
+          ],
+          "per_section_files": []
+        },
+        "cases": [
+          {
+            "name": "nothing changed",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {},
+            "changed": false
+          },
+          {
+            "name": "a new website colour, a place to deploy to, the hidden list, the emoji and the fonts are not what the map is made from",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "color_schemes": {
+                "section1": "ocean"
+              },
+              "deploy_destinations": {
+                "section1": []
+              },
+              "hidden": [
+                "Tasks"
+              ],
+              "emojis": {
+                "section1": "x"
+              },
+              "fonts": {
+                "default": {
+                  "header": "Lato"
+                }
+              },
+              "footer_html": "Hello",
+              "show_reading_time": true
+            },
+            "changed": false
+          },
+          {
+            "name": "whether the website carries the map is not what this map is made from",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "include_curriculum_coverage": {
+                "sections": {
+                  "section1": false
+                }
+              },
+              "include_coverage_notes": false
+            },
+            "changed": false
+          },
+          {
+            "name": "the build found a new folder and page and wrote them in the lists: not a setting the teacher changed",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "shared_folders": [
+                "Curriculum",
+                "College Board",
+                "Tasks",
+                "Tests",
+                "Concepts",
+                "Projects"
+              ],
+              "shared_files": [
+                "Welcome.md",
+                "New page.md"
+              ],
+              "expandable": [
+                "Projects"
+              ]
+            },
+            "changed": false
+          },
+          {
+            "name": "the lists in another order",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "shared_folders": [
+                "Concepts",
+                "Tests",
+                "Tasks",
+                "College Board",
+                "Curriculum"
+              ]
+            },
+            "changed": false
+          },
+          {
+            "name": "a folder ticked under Marks",
+            "settingsWhenMade": {
+              "graded_folders": [
+                "Tasks"
+              ]
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": [
+                  "Tasks"
+                ],
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "graded_folders": [
+                "Tasks",
+                "Tests"
+              ]
+            },
+            "changed": true
+          },
+          {
+            "name": "a folder unticked under Marks",
+            "settingsWhenMade": {
+              "graded_folders": [
+                "Tasks",
+                "Tests"
+              ]
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": [
+                  "Tasks",
+                  "Tests"
+                ],
+                "used": [
+                  "Tasks",
+                  "Tests"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "graded_folders": [
+                "Tasks"
+              ]
+            },
+            "changed": true
+          },
+          {
+            "name": "every folder unticked under Marks",
+            "settingsWhenMade": {
+              "graded_folders": [
+                "Tasks"
+              ]
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": [
+                  "Tasks"
+                ],
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "graded_folders": []
+            },
+            "changed": true
+          },
+          {
+            "name": "the same folders ticked, in another order and other capitals",
+            "settingsWhenMade": {
+              "graded_folders": [
+                "Tasks",
+                "Tests"
+              ]
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": [
+                  "Tasks",
+                  "Tests"
+                ],
+                "used": [
+                  "Tasks",
+                  "Tests"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "graded_folders": [
+                "tests",
+                "Tasks"
+              ]
+            },
+            "changed": false
+          },
+          {
+            "name": "never asked about Marks, and a folder ticked",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "graded_folders": [
+                "Tasks",
+                "Tests"
+              ]
+            },
+            "changed": true
+          },
+          {
+            "name": "never asked about Marks, a folder ticked and unticked again: the same folders count",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "graded_folders": [
+                "Tasks"
+              ]
+            },
+            "changed": false
+          },
+          {
+            "name": "never asked about Marks, and the one that counted unticked",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "graded_folders": []
+            },
+            "changed": true
+          },
+          {
+            "name": "asked about Marks when the map was made, and that answer undone since",
+            "settingsWhenMade": {
+              "graded_folders": [
+                "Tasks",
+                "Tests"
+              ]
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": [
+                  "Tasks",
+                  "Tests"
+                ],
+                "used": [
+                  "Tasks",
+                  "Tests"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {},
+            "changed": true
+          },
+          {
+            "name": "another curriculum folder ticked",
+            "settingsWhenMade": {
+              "curriculum_folders": [
+                "Curriculum"
+              ],
+              "curriculum_folder": "Curriculum"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": [
+                  "Curriculum"
+                ],
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "curriculum_folders": [
+                "Curriculum",
+                "College Board"
+              ],
+              "curriculum_folder": "Curriculum"
+            },
+            "changed": true
+          },
+          {
+            "name": "a curriculum folder unticked",
+            "settingsWhenMade": {
+              "curriculum_folders": [
+                "Curriculum",
+                "College Board"
+              ],
+              "curriculum_folder": "Curriculum"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": [
+                  "Curriculum",
+                  "College Board"
+                ],
+                "used": [
+                  "Curriculum",
+                  "College Board"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "curriculum_folders": [
+                "College Board"
+              ],
+              "curriculum_folder": "College Board"
+            },
+            "changed": true
+          },
+          {
+            "name": "the curriculum folders in another order: the first one's map has the plain title",
+            "settingsWhenMade": {
+              "curriculum_folders": [
+                "Curriculum",
+                "College Board"
+              ],
+              "curriculum_folder": "Curriculum"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": [
+                  "Curriculum",
+                  "College Board"
+                ],
+                "used": [
+                  "Curriculum",
+                  "College Board"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "curriculum_folders": [
+                "College Board",
+                "Curriculum"
+              ],
+              "curriculum_folder": "College Board"
+            },
+            "changed": true
+          },
+          {
+            "name": "the one-name key alone says the same as the list",
+            "settingsWhenMade": {
+              "curriculum_folder": "Curriculum"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": [
+                  "Curriculum"
+                ],
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "curriculum_folders": [
+                "curriculum"
+              ],
+              "curriculum_folder": "curriculum"
+            },
+            "changed": false
+          },
+          {
+            "name": "no curriculum folder chosen, and another ticked",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "curriculum_folders": [
+                "Curriculum",
+                "College Board"
+              ],
+              "curriculum_folder": "Curriculum"
+            },
+            "changed": true
+          },
+          {
+            "name": "no curriculum folder chosen, another ticked and unticked again: the same map",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "curriculum_folders": [
+                "Curriculum"
+              ],
+              "curriculum_folder": "Curriculum"
+            },
+            "changed": false
+          },
+          {
+            "name": "the folder that holds class pages is another one",
+            "settingsWhenMade": {
+              "class_folder": "All Classes"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": "All Classes",
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "class_folder": "Labs"
+            },
+            "changed": true
+          },
+          {
+            "name": "the folder that holds class pages written down as the one that was used",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "class_folder": "all classes"
+            },
+            "changed": false
+          },
+          {
+            "name": "no folder written down for class pages, and another one now",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "class_folder": "Labs"
+            },
+            "changed": true
+          },
+          {
+            "name": "a folder taken out of the website",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "shared_folders": [
+                "Curriculum",
+                "College Board",
+                "Tasks",
+                "Tests"
+              ],
+              "excluded_items": {
+                "shared": [
+                  "Concepts"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a folder put back",
+            "settingsWhenMade": {
+              "excluded_items": {
+                "shared": [
+                  "Concepts"
+                ]
+              }
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [
+                  "Concepts"
+                ],
+                "perSection": []
+              }
+            },
+            "settingsNow": {},
+            "changed": true
+          },
+          {
+            "name": "a page taken out of the website",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "shared_files": [],
+              "excluded_items": {
+                "shared": [
+                  "Welcome.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a folder of the sections taken out of the website",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "per_section_folders": [
+                "All Classes"
+              ],
+              "excluded_items": {
+                "per_section": [
+                  "Labs"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a folder taken out and put back since the map was made",
+            "settingsWhenMade": {},
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "excluded_items": {}
+            },
+            "changed": false
+          },
+          {
+            "name": "the same names taken out, in another order",
+            "settingsWhenMade": {
+              "excluded_items": {
+                "shared": [
+                  "Concepts",
+                  "Tests"
+                ]
+              }
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [
+                  "Concepts",
+                  "Tests"
+                ],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "excluded_items": {
+                "shared": [
+                  "Tests",
+                  "Concepts"
+                ]
+              }
+            },
+            "changed": false
+          },
+          {
+            "name": "the same name taken out of the course instead of its sections",
+            "settingsWhenMade": {
+              "excluded_items": {
+                "per_section": [
+                  "Labs"
+                ]
+              }
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": [
+                  "Labs"
+                ]
+              }
+            },
+            "settingsNow": {
+              "excluded_items": {
+                "shared": [
+                  "Labs"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "curriculum folders chosen when the map was made, and none now",
+            "settingsWhenMade": {
+              "curriculum_folders": [
+                "Curriculum",
+                "College Board"
+              ],
+              "curriculum_folder": "Curriculum"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": [
+                  "Curriculum",
+                  "College Board"
+                ],
+                "used": [
+                  "Curriculum",
+                  "College Board"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {},
+            "changed": true
+          },
+          {
+            "name": "a folder written down for class pages when the map was made, and none now",
+            "settingsWhenMade": {
+              "class_folder": "Labs"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": "Labs",
+                "used": [
+                  "Labs",
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {},
+            "changed": true
+          },
+          {
+            "name": "the folder that holds class pages written in other capitals",
+            "settingsWhenMade": {
+              "class_folder": "All Classes"
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": "All Classes",
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "class_folder": "all classes"
+            },
+            "changed": false
+          },
+          {
+            "name": "a name taken out of the website written in other capitals: another name",
+            "settingsWhenMade": {
+              "excluded_items": {
+                "shared": [
+                  "Concepts"
+                ]
+              }
+            },
+            "madeWith": {
+              "marks": {
+                "chosen": null,
+                "used": [
+                  "Tasks"
+                ]
+              },
+              "curriculum": {
+                "chosen": null,
+                "used": [
+                  "Curriculum"
+                ]
+              },
+              "classPages": {
+                "chosen": null,
+                "used": [
+                  "All Classes"
+                ]
+              },
+              "takenOut": {
+                "shared": [
+                  "Concepts"
+                ],
+                "perSection": []
+              }
+            },
+            "settingsNow": {
+              "excluded_items": {
+                "shared": [
+                  "concepts"
+                ]
+              }
+            },
+            "changed": true
+          }
+        ],
+        "rejected": [
+          "The time of course_config.json: every Save moves it, a new colour too, and so does a build that writes down a folder it found.",
+          "A date kept beside each setting: an Undo that puts a setting back would still say it had changed.",
+          "Comparing the copy lists: see readButNotCompared.shared_folders."
+        ]
+      },
+      "whatTheBuildWrote": {
+        "note": "#811. A build writes pages of the course itself after its map has started, or the app does from the build's report (--report-preflight-changes): the note in the index.md of a folder taken out of the website, taken away again when the folder is put back; the quotes round a front page's title (buildRepairs.frontPageTitleQuoted); and the dates pages take from their classes. None of them is a change to the map just made, so the record says which pages they are and what they hold.",
+        "rule": "The record's writtenByTheBuild (file-formats.json -> coverageTabMap.keys.writtenByTheBuild) names each page the build wrote or reported, with the SHA-256 of the bytes it leaves there, and, for each folder below the top of the course that holds such a page, the names in it when the build started. In the walk of freshness, two things then differ. A page it names, met later than the map's start, is passed over when its bytes still have that SHA-256, and is pages otherwise, one that cannot be read included. A folder it names is never asked its OWN time, because putting a page in place moves it: the names in it now, hidden ones (a leading dot) left out, are compared as written with the names kept, and any difference is pages; everything in it is still walked. Paths are below the course folder, with /. The names at the top of the course are topNames, as before. A record with no writtenByTheBuild, null, or one not of this form is asked as if there were none. Like topNames this is the tab's question alone: a deploy asks every page's time.",
+        "whatTheBuildLeavesOut": "A page saved after the build started and before the build wrote it (its later time, of changed and modified, is after startedNs, or it no longer holds what the build last left there) is not named, so it is still told: the map may have been made from it as it was before. A folder whose own time had already moved after the start when the build first came to write in it is not named, and its time is asked.",
+        "howToRunACase": "onDisk is every page of a course made now, below its folder; the record's start is an hour ago, so everything on the disk is newer than the map, and its topNames are the names at the top of onDisk. changed is whether the tab's answer about pages is pages (true) or none (false). The course's settings may be there too: they are passed over.",
+        "cases": [
+          {
+            "name": "the page is as the build left it",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": false
+          },
+          {
+            "name": "the page has been changed since",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\nMore.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a page the build did not write is in the same folder and is new to it",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n",
+              "Concepts/Decimals.md": "A page.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a page has gone from the same folder",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "Fractions.md",
+                  "index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a page the build did not write, known to the folder, is newer than the start",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n",
+              "Concepts/Fractions.md": "A page.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "Fractions.md",
+                  "index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "a hidden entry is new in the folder",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n",
+              "Concepts/.hidden.md": "Not a page.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": false
+          },
+          {
+            "name": "a folder whose names were not kept is asked its own time",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {}
+            },
+            "changed": true
+          },
+          {
+            "name": "a page at the top of the course, whose names are topNames",
+            "onDisk": {
+              "Key Links.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Key Links.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {}
+            },
+            "changed": false
+          },
+          {
+            "name": "a page further down, every folder above it known",
+            "onDisk": {
+              "section1/Labs/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "section1/Labs/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "section1": [
+                  "Labs"
+                ],
+                "section1/Labs": [
+                  "index.md"
+                ]
+              }
+            },
+            "changed": false
+          },
+          {
+            "name": "the names are compared as written",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {
+                "Concepts/index.md": "df6f07f71d719695971952d7962850fee3918823c73651ef4a9dc2aa30540671"
+              },
+              "folders": {
+                "Concepts": [
+                  "Index.md"
+                ]
+              }
+            },
+            "changed": true
+          },
+          {
+            "name": "the build wrote nothing",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": {
+              "pages": {},
+              "folders": {}
+            },
+            "changed": true
+          },
+          {
+            "name": "a record that does not say",
+            "onDisk": {
+              "Concepts/index.md": "---\ntitle: Concepts\n---\n<!-- plantoir:excluded-folder-note:start -->\nTaken out.\n<!-- plantoir:excluded-folder-note:end -->\n\nWhat we use.\n"
+            },
+            "writtenByTheBuild": null,
+            "changed": true
+          }
+        ],
+        "rejected": [
+          "Allowing a few seconds after the start: it hides a real change made in them.",
+          "Giving a page its old time back: it hides the write from a deploy's own question and from a service that copies the folder.",
+          "Leaving a page out by its path alone: a teacher's change to it after the map would never be told."
+        ]
+      },
       "stateCases": [
         {
           "name": "this build's map, nothing changed since",
@@ -7292,6 +8843,96 @@
             ],
             "button": "makeTheMapAgain",
             "buttonEnabled": true,
+            "description": null
+          }
+        },
+        {
+          "name": "a setting the map is made from changed since it was made, and no page did (#811, ruling 269.6)",
+          "facts": {
+            "record": "thisBuild",
+            "refresh": "none",
+            "ownBuildBeforeItsMap": false,
+            "ownBuildRunning": false,
+            "deploying": false,
+            "elsewhere": false,
+            "otherWindow": false,
+            "changed": "settings",
+            "startKnown": true,
+            "previewIsShowing": false,
+            "restartingThePreview": false,
+            "browserHasThePreview": false,
+            "rulesCompiled": true,
+            "obsidianInstalled": true
+          },
+          "expect": {
+            "kind": "map",
+            "lines": [
+              "asOf",
+              "settingsChangedSince",
+              "clickHint"
+            ],
+            "button": "makeTheMapAgain",
+            "buttonEnabled": true,
+            "description": null
+          }
+        },
+        {
+          "name": "the same on an earlier build's map",
+          "facts": {
+            "record": "anotherBuild",
+            "refresh": "none",
+            "ownBuildBeforeItsMap": false,
+            "ownBuildRunning": false,
+            "deploying": false,
+            "elsewhere": false,
+            "otherWindow": false,
+            "changed": "settings",
+            "startKnown": true,
+            "previewIsShowing": false,
+            "restartingThePreview": false,
+            "browserHasThePreview": false,
+            "rulesCompiled": true,
+            "obsidianInstalled": true
+          },
+          "expect": {
+            "kind": "map",
+            "lines": [
+              "olderMap",
+              "settingsChangedSince",
+              "clickHint"
+            ],
+            "button": "makeTheMapAgain",
+            "buttonEnabled": true,
+            "description": null
+          }
+        },
+        {
+          "name": "the same while the map is being made again: not said",
+          "facts": {
+            "record": "thisBuild",
+            "refresh": "pending",
+            "ownBuildBeforeItsMap": true,
+            "ownBuildRunning": true,
+            "deploying": false,
+            "elsewhere": false,
+            "otherWindow": false,
+            "changed": "settings",
+            "startKnown": true,
+            "previewIsShowing": false,
+            "restartingThePreview": false,
+            "browserHasThePreview": false,
+            "rulesCompiled": true,
+            "obsidianInstalled": true
+          },
+          "expect": {
+            "kind": "map",
+            "lines": [
+              "asOf",
+              "making",
+              "clickHint"
+            ],
+            "button": "makeTheMapAgain",
+            "buttonEnabled": false,
             "description": null
           }
         },
@@ -8174,7 +9815,7 @@
           }
         }
       ],
-      "stateRule": "making: a refresh is pending, or this window's own build has not yet printed its problems line, or the map is another build's while a build of the section is running (this window's, a deploy's, or another program's). When not making: couldNotMakeAgain (with a map) or couldNotMake (without) when the refresh did not finish or was refused (refused adds the refusal's own sentence, refusedReason), or when the map is another build's and nothing is building, except that couldNotMakeAgain is left out under olderMap or olderMapNoTime, which already say the latest build could not make a new one and name the button (#831, Russell 2026-11-13: one sentence, never the same thing twice); then changedSince or mayBeOutOfDate (with a map); then one of deploying, elsewhere or otherWindow, first that holds. With a map, the first line is asOf (thisBuild), olderMapWhileBuilding while making (a build in progress has already written .build-id, so 'the latest build could not make a new one' would be false), or olderMap otherwise, each in a NoTime form when the record has no start time (startKnown); the last is clickHint, or noObsidian when Obsidian is not installed. The button is makeTheMapAgain with a map and makeTheMap without, and is disabled while making, while this window's build runs, while the section deploys, while another program builds the course, and while another window holds the section's preview (and, outside these cases, while the folder is being copied or made ready, with that reason as its help).",
+      "stateRule": "making: a refresh is pending, or this window's own build has not yet printed its problems line, or the map is another build's while a build of the section is running (this window's, a deploy's, or another program's). When not making: couldNotMakeAgain (with a map) or couldNotMake (without) when the refresh did not finish or was refused (refused adds the refusal's own sentence, refusedReason), or when the map is another build's and nothing is building, except that couldNotMakeAgain is left out under olderMap or olderMapNoTime, which already say the latest build could not make a new one and name the button (#831, Russell 2026-11-13: one sentence, never the same thing twice); then, with a map, one of changedSince (changed is pages), mayBeOutOfDate (clock or unknown) or settingsChangedSince (settings), never two of them; then one of deploying, elsewhere or otherWindow, first that holds. With a map, the first line is asOf (thisBuild), olderMapWhileBuilding while making (a build in progress has already written .build-id, so 'the latest build could not make a new one' would be false), or olderMap otherwise, each in a NoTime form when the record has no start time (startKnown); the last is clickHint, or noObsidian when Obsidian is not installed. The button is makeTheMapAgain with a map and makeTheMap without, and is disabled while making, while this window's build runs, while the section deploys, while another program builds the course, and while another window holds the section's preview (and, outside these cases, while the folder is being copied or made ready, with that reason as its help).",
       "sequenceCases": [
         {
           "name": "one press with no preview running: the build starts at once",
@@ -8759,6 +10400,7 @@
         "couldNotMakeAgain": "The map could not be made again this time.",
         "couldNotMake": "The map could not be made this time.",
         "changedSince": "Pages in the course have changed since then, so the map may be out of date.",
+        "settingsChangedSince": "The course’s settings have changed since then, so the map may be out of date.",
         "mayBeOutOfDate": "Plantoir cannot tell whether pages have changed since then, so the map may be out of date.",
         "deploying": "This section is being deployed. If its website is built again, the map is made again with it.",
         "elsewhere": "Another program is building this course just now. If it builds this section, the map is made again with it.",
@@ -8782,9 +10424,10 @@
         "olderMap",
         "olderMapNoTime",
         "changedSince",
+        "settingsChangedSince",
         "mayBeOutOfDate"
       ],
-      "cautionRule": "#831 (Russell, 2026-11-13): a line saying the map on screen may be out of date is drawn as a caution, with a caution symbol before it whose accessibility label is cautionLabel: an earlier build's map that the latest build could not replace (olderMap, olderMapNoTime) and a map made before pages changed or that cannot be dated (changedSince, mayBeOutOfDate). Every other line, asOf among them, is plain. The words say it too, so the symbol is never the only signal.",
+      "cautionRule": "#831 (Russell, 2026-11-13): a line saying the map on screen may be out of date is drawn as a caution, with a caution symbol before it whose accessibility label is cautionLabel: an earlier build's map that the latest build could not replace (olderMap, olderMapNoTime) and a map made before pages changed, before a setting it is made from changed, or that cannot be dated (changedSince, settingsChangedSince, mayBeOutOfDate). Every other line, asOf among them, is plain. The words say it too, so the symbol is never the only signal.",
       "trailWords": {
         "looked": "looked at the Coverage tab: {what}",
         "oneMap": "1 map",

@@ -125,6 +125,96 @@ final class CoverageRefreshInThePageTests: XCTestCase {
 
     // MARK: - Tests
 
+    /// #811: the course's settings change while the section's page is up, as
+    /// an Undo or another window's Course Settings changes them, and the tab
+    /// says so without the app being left and come back to.
+    ///
+    /// To see it fail: delete the `lastSavedData` watcher in
+    /// `watchingTheCoverageTab`.
+    func testASettingSavedWhileThePageIsUpIsSaid() throws {
+        let root: URL = try FixtureWorkspace.materialize()
+        rootURL = root
+        let courses: [Course] = try WorkspaceModel.discoverCourses(in: root.appendingPathComponent("courses"))
+        let course: Course = try XCTUnwrap(courses.first)
+        let settings: URL = course.directoryURL.appendingPathComponent("course_config.json")
+        var values: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(contentsOf: settings)) as? [String: Any]
+        )
+        values["graded_folders"] = ["Tasks"]
+        for key in ["curriculum_folders", "curriculum_folder", "class_folder", "excluded_items"] {
+            values.removeValue(forKey: key)
+        }
+        try JSONSerialization.data(withJSONObject: values).write(to: settings)
+        try course.configuration.reloadFromDisk(url: settings)
+
+        let output: URL = CoverageTab.sectionOutput(courseFolder: course.directoryURL, sectionNumber: 1)
+        try? FileManager.default.removeItem(at: course.directoryURL.appendingPathComponent(BuildOutputLocation.linkName))
+        let coverageFolder: URL = output.appendingPathComponent(CoverageTab.folderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: coverageFolder, withIntermediateDirectories: true)
+        try Data("build-1\n".utf8).write(to: output.appendingPathComponent(CoverageTab.buildIdName))
+        try Data("<p>map</p>".utf8).write(to: coverageFolder.appendingPathComponent("map-build-1.html"))
+        var names: [String] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: course.directoryURL.path) {
+            if !name.hasPrefix(".") {
+                names.append(name)
+            }
+        }
+        let marker: URL = output.appendingPathComponent(".build-started.pending")
+        try Data().write(to: marker)
+        let attributes: [FileAttributeKey: Any] = try FileManager.default.attributesOfItem(atPath: marker.path)
+        let started: Date = try XCTUnwrap(attributes[.modificationDate] as? Date)
+        let record: [String: Any] = [
+            "version": 1, "buildId": "build-1", "page": "map-build-1.html",
+            "startedNs": NSNumber(value: Int64(started.timeIntervalSince1970 * 1_000_000_000)),
+            "topNames": names,
+            "madeWith": [
+                "marks": ["chosen": ["Tasks"], "used": ["Tasks"]],
+                "curriculum": ["chosen": NSNull(), "used": ["Curriculum"]],
+                "classPages": ["chosen": NSNull(), "used": ["All Classes"]],
+                "takenOut": ["shared": [String](), "perSection": [String]()],
+            ],
+            "maps": [
+                ["title": "Curriculum Coverage", "folder": "Curriculum", "expectations": 2, "notYetAddressed": 2,
+                 "pages": [String: String]()],
+            ],
+        ]
+        try JSONSerialization.data(withJSONObject: record)
+            .write(to: coverageFolder.appendingPathComponent(CoverageTab.recordName))
+
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = root
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: -7000, y: -7000, width: 900, height: 700),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        let host: NSHostingView<Page> = NSHostingView(rootView: Page(course: course, workspace: workspace))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+
+        let coverage: SectionCoverage = SectionCoverage.shared
+        let key: String = coverage.key(folder: root, course: course, sectionNumber: 1)
+        XCTAssertTrue(runUntil(timeout: 20) {
+            host.layoutSubtreeIfNeeded()
+            return coverage.entry(key).walkedFor == "build-1"
+        }, "the page read its map")
+        XCTAssertEqual(coverage.entry(key).changed, CoverageChange.none, "nothing has changed yet")
+
+        values["graded_folders"] = ["Tasks", "Tests"]
+        try JSONSerialization.data(withJSONObject: values).write(to: settings)
+        try course.configuration.reloadFromDisk(url: settings)
+        XCTAssertTrue(runUntil(timeout: 20) {
+            host.layoutSubtreeIfNeeded()
+            return coverage.entry(key).changed == .settings
+        }, "a folder ticked under Marks is said (\(coverage.entry(key).changed))")
+    }
+
     func testAPressWithAPreviewServingStopsItAndMakesTheMapAgain() throws {
         let root: URL = try FixtureWorkspace.materialize()
         rootURL = root

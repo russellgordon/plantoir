@@ -1,0 +1,57 @@
+[
+ {
+  "row": 1,
+  "what": "a page the build wrote is a change",
+  "file": "mac-app/QuartzTeachers/Models/BuildFreshness.swift",
+  "find": "if writtenByTheBuild.stillHoldsWhatTheBuildLeft(place, at: entryURL) {",
+  "replace": "if false {",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEveryCaseOfWhatTheBuildWrote"
+ },
+ {
+  "row": 2,
+  "what": "a page changed since the build wrote it is not told",
+  "file": "mac-app/QuartzTeachers/Models/PagesTheBuildWrote.swift",
+  "find": "        return now == left\n",
+  "replace": "        return true\n",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEveryCaseOfWhatTheBuildWrote"
+ },
+ {
+  "row": 3,
+  "what": "a folder the build wrote in is asked its own time",
+  "file": "mac-app/QuartzTeachers/Models/BuildFreshness.swift",
+  "find": "if let namesThen = writtenByTheBuild.folders[place], let",
+  "replace": "if let namesThen = writtenByTheBuild.folders[\"\"], let",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEveryCaseOfWhatTheBuildWrote"
+ },
+ {
+  "row": 4,
+  "what": "a name new or gone in a folder the build wrote in is not told",
+  "file": "mac-app/QuartzTeachers/Models/BuildFreshness.swift",
+  "find": "                    if namesNow != namesThen {\n",
+  "replace": "                    if false {\n",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEveryCaseOfWhatTheBuildWrote"
+ },
+ {
+  "row": 5,
+  "what": "the tab does not hand the record's pages to the walk",
+  "file": "mac-app/QuartzTeachers/Models/SectionCoverage.swift",
+  "find": "                writtenByTheBuild: writtenByTheBuild\n",
+  "replace": "                writtenByTheBuild: nil\n",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEveryCaseOfWhatTheBuildWrote"
+ }
+]
