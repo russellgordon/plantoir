@@ -284,6 +284,50 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     private static UndoDoor DoorStoppingAt(UndoForThisProcess list, string point) =>
         new(list.Journal, list.Maintainers, seams: new UndoSeams { StopsHere = (at, _) => at == point }, trail: list.Trail);
 
+    /// <summary>
+    /// #1193: once a Rename Course is undone, its Redo is held while the old
+    /// code is deployed, and not by a deploy under neither code. MUST FAIL
+    /// with the step holding its new code alone.
+    /// </summary>
+    [Fact]
+    public void RedoIsHeldWhileTheOldCodeIsDeployed()
+    {
+        UndoForThisProcess list = List();
+        Rename(list);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        UndoMenuJudged redo = list.Door().JudgeForTheMenu(backward: false);
+        Assert.True(redo.IsEnabled);
+
+        var deployingTheOldCode = new UndoHoldsInThisCopy([UndoStepLease.ForWork(Folder, "ICS3U", 1)]);
+        UndoMenuJudged held = UndoMenuReading.WithHolds(redo, deployingTheOldCode);
+        Assert.True(held.IsHeldElsewhere);
+        Assert.False(held.IsEnabled);
+        Assert.Equal(redo.Seq, held.Seq);
+
+        var deployingAnotherCourse = new UndoHoldsInThisCopy([UndoStepLease.ForWork(Folder, "SNC2D", 1)]);
+        Assert.True(UndoMenuReading.WithHolds(redo, deployingAnotherCourse).IsEnabled);
+    }
+
+    /// <summary>#1193: a recovery that may move a Rename Course holds both codes. MUST FAIL with the step holding its new code alone.</summary>
+    [Fact]
+    public void RecoveryOfAStoppedRenameHoldsBothCodes()
+    {
+        StopAt(List(), "rename", "beforeApplied");
+        var gone = new UndoJournal(ListFolder, TimeProvider.System, _ => false,
+                                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System),
+                                   memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+
+        var held = new List<string>();
+        foreach (UndoStepLease lease in UndoRecoveryLeases.StepsRecoveryMayMove(gone))
+        {
+            Assert.Null(lease.Section);
+            held.Add(lease.CourseCode);
+        }
+
+        held.Sort(StringComparer.Ordinal);
+        Assert.Equal(new[] { "ICS3U", "ICS3X" }, held);
+    }
+
     /// <summary>7. Undo carries the built site back to the old code, Redo forward again (the mac's <c>testUndoAndRedoCarryTheBuiltSiteWithTheCourse</c>).</summary>
     [Fact]
     public void UndoAndRedoCarryTheBuiltSiteWithTheCourse()

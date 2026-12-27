@@ -47,7 +47,7 @@ public sealed class UndoHoldCasesTests : IDisposable
     public async Task EveryHoldCaseIsTheWindowsAnswer()
     {
         var cases = ContractLoader.LoadJson("shared-rules.json")["undo"]!["holdCases"]!.AsArray();
-        Assert.True(cases.Count >= 35);
+        Assert.True(cases.Count >= 46);
         int replayed = 0;
         foreach (JsonNode? row in cases)
         {
@@ -220,7 +220,14 @@ public sealed class UndoHoldCasesTests : IDisposable
     }
 
     /// <summary>Every course a move of the step holds while it runs.</summary>
-    private static IReadOnlyList<string> CoursesHeld(JsonNode step) => Removes(step) is { Count: > 0 } removed ? removed : ["TST1O"];
+    private static IReadOnlyList<string> CoursesHeld(JsonNode step)
+    {
+        if (Removes(step) is { Count: > 0 } removed) return removed;
+        return RenamedFrom(step) is { } oldCode ? [oldCode, step["course"]!.ToString()] : ["TST1O"];
+    }
+
+    /// <summary>The old code of a Rename Course step, whose course is the new one (#1193); null when the row does not say.</summary>
+    private static string? RenamedFrom(JsonNode step) => step["renamedFrom"]?.ToString();
 
     private static bool ChangesTheShelf(JsonNode step) => step["shelf"] is JsonNode shelf && (bool)shelf!;
 
@@ -228,13 +235,15 @@ public sealed class UndoHoldCasesTests : IDisposable
     private static string TitleName(JsonNode step)
     {
         if (Removes(step).Count > 0) return "Remove Group";
+        if (RenamedFrom(step) is not null) return "Rename Course";
         return ChangesTheShelf(step) ? "New Group" : "Add Section";
     }
 
     /// <summary>
     /// The row's step, made through the door: a new page in section 1 of its
     /// course, or a step with no course; <c>removes</c>, those course folders
-    /// taken out; <c>shelf</c>, the working folder's own file. Answers the
+    /// taken out; <c>renamedFrom</c>, that course's folder moved to the
+    /// step's course; <c>shelf</c>, the working folder's own file. Answers the
     /// page a row changes by hand: the LAST removed course's, with <c>removes</c>.
     /// </summary>
     private static string MakeTheStep(EditUndoFolder folder, JsonNode step)
@@ -248,6 +257,19 @@ public sealed class UndoHoldCasesTests : IDisposable
             UndoOutcome made = folder.List.Door().Perform(UndoRemovalOfCourses.Draft(folder.Folder, [.. removed]));
             Assert.Equal(UndoOutcomeKind.Applied, made.Kind);
             return UndoRemovalOfCourses.Page(folder.Folder, removed[^1]);
+        }
+        if (RenamedFrom(step) is { } oldCode)
+        {
+            UndoRemovalOfCourses.WriteCourse(folder.Folder, oldCode);
+            string from = "courses/" + oldCode;
+            var tree = (UndoTreeReading.Tree)UndoTreeReading.Read(UndoRemovalOfCourses.CourseFolder(folder.Folder, oldCode), UndoListingRules.ForPlace(from), keepingContents: false);
+            UndoOutcome renamed = folder.List.Door().Perform(new UndoOpsDraft
+            {
+                ActionKey = "renameCourse", MadeBy = "menu", WorkingFolder = folder.Folder, Course = course, Class = "A", Holds = holds,
+                Ops = new JsonArray(new JsonObject { ["kind"] = "move", ["from"] = from, ["to"] = "courses/" + course, ["listingSha"] = tree.Listing.Sha }), Blobs = [],
+            });
+            Assert.Equal(UndoOutcomeKind.Applied, renamed.Kind);
+            return UndoRemovalOfCourses.Page(folder.Folder, course!);
         }
         bool shelf = ChangesTheShelf(step);
         string relative = shelf ? "courses/.internal/reference-shelf.json" : "courses/TST1O/section1/Held.md";

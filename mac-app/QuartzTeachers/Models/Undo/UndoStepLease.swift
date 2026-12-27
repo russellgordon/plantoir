@@ -3,7 +3,8 @@ import Foundation
 /// A work lease an Undo or Redo of a step takes while it runs (#899 u7-12,
 /// `shared-rules.json` → `undo.holdCases`): the step's `holds`
 /// (`undoJournal.stepKeys.holds`) names it, or, for a step with no course,
-/// each course folder the step removes does (#1127).
+/// each course folder the step removes does (#1127). A Rename Course's step
+/// takes one for each of its two codes (#1193).
 nonisolated struct UndoStepLease: Equatable, Sendable {
 
     // MARK: - Stored properties
@@ -20,7 +21,8 @@ nonisolated struct UndoStepLease: Equatable, Sendable {
 
     /// The leases `step` names, taken all or none: `section`, that section
     /// of its course; `course` (or a section step with no section), the
-    /// whole course; for a step with no course, the whole of every course
+    /// whole course; for a Rename Course, the whole course under its old code
+    /// and its new one (#1193); for a step with no course, the whole of every course
     /// its `removeTree` ops take out (#1127). None for a folder that cannot
     /// be reached.
     static func of(_ step: UndoStep, resolveRoot: (UndoWorkingFolder) -> URL?) -> [UndoStepLease] {
@@ -34,7 +36,19 @@ nonisolated struct UndoStepLease: Equatable, Sendable {
         if step.holds == "section", let stepSection = step.section, stepSection > 0 {
             section = stepSection
         }
-        return [UndoStepLease(folderPath: FolderIdentity.canonicalPath(root.path), courseCode: course.uppercased(), section: section)]
+        let folderPath: String = FolderIdentity.canonicalPath(root.path)
+        var leases: [UndoStepLease] = [UndoStepLease(folderPath: folderPath, courseCode: course.uppercased(), section: section)]
+        // Its course is the new code alone, and the course is under the old
+        // one whenever the rename is undone.
+        if let codes = BuildOutputLocation.codesOfARename(step.ops) {
+            for code in [codes.old, codes.new] {
+                let lease: UndoStepLease = UndoStepLease(folderPath: folderPath, courseCode: code.uppercased(), section: nil)
+                if !leases.contains(lease) {
+                    leases.append(lease)
+                }
+            }
+        }
+        return leases
     }
 
     /// The whole-course lease of each course a step with no course removes.

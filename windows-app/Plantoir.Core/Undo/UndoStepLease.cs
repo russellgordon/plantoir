@@ -8,7 +8,8 @@ namespace Plantoir.Core.Undo;
 /// <c>undo.holdCases</c>): a work lease an Undo or Redo of a step takes
 /// while it runs, as its step's <c>holds</c> names it: <c>section</c>, that
 /// section of its course; <c>course</c> (or no section), the whole course;
-/// for a step with no course, the whole of each course folder it removes
+/// for a Rename Course, the whole course under its old code and its new one
+/// (#1193); for a step with no course, the whole of each course folder it removes
 /// (#1127); none for a folder that cannot be reached.
 /// </summary>
 internal sealed record UndoStepLease(string FolderPath, string CourseCode, long? Section)
@@ -18,7 +19,8 @@ internal sealed record UndoStepLease(string FolderPath, string CourseCode, long?
     /// <summary>
     /// The leases <paramref name="step"/> names, taken all or none, its
     /// folder <paramref name="root"/> (null: not reached): one for a step with
-    /// a course; for a step with no course, one for each course it removes, no doubles.
+    /// a course, two for a Rename Course (its old code and its new, #1193);
+    /// for a step with no course, one for each course it removes; no doubles.
     /// </summary>
     internal static IReadOnlyList<UndoStepLease> Of(UndoStep step, string? root)
     {
@@ -31,6 +33,16 @@ internal sealed record UndoStepLease(string FolderPath, string CourseCode, long?
             long? section = null;
             if (step.Holds == "section" && step.Section is > 0) section = step.Section;
             leases.Add(new UndoStepLease(folder, course.ToUpperInvariant(), section));
+            // Its course is the new code alone, and the course is under the
+            // old one whenever the rename is undone.
+            if (BuildOutputLocation.CodesOfARename(step.Ops) is { } codes)
+            {
+                foreach (string code in new[] { codes.Old, codes.New })
+                {
+                    var lease = new UndoStepLease(folder, code.ToUpperInvariant(), null);
+                    if (!leases.Contains(lease)) leases.Add(lease);
+                }
+            }
             return leases;
         }
         foreach (string removed in CoursesRemoved(step))
