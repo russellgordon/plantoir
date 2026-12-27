@@ -6277,7 +6277,7 @@
         "why" : "#903, 2026-12-27. On a PC Plantoir downloads GitHub's program itself, so it can find that the download is not the file GitHub published (agents[copilot].onWindows.archive.checksums). A Mac runs the maker's own set-up, which makes that check inside itself and ends with a status, so a Mac never has this end, state or sentence. They are kept here, apart from wording and stateCases, which both apps run whole; a PC runs both together.",
         "outcome" : "lastOutcome has one more value on a PC: notAsPublished. On the trail: {the archive's file name} was not the file its maker published, so it was taken away.",
         "wording" : {
-          "failedNotAsPublished" : "Plantoir didn’t set up {tool}: the download isn’t the same as the one {maker} published, so Plantoir took it away again. It was probably damaged on the way. Try again, or try on another network."
+          "failedNotAsPublished" : "Plantoir didn’t set up {tool}: the download isn’t the same as the one {maker} published, so Plantoir took it away again. Your school’s network may have changed or replaced it. Try again, or try on another network."
         },
         "stateCases" : [
           {

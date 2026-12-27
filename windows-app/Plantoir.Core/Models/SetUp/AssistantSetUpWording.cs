@@ -35,7 +35,7 @@ public static class AssistantSetUpWording
         "Plantoir didn’t set up {tool}: what was downloaded wasn’t made by {maker}, so Plantoir took it away again.";
     /// <summary>A PC's alone: <c>outsideAgents.setUp.onWindows.wording</c>.</summary>
     public const string FailedNotAsPublished =
-        "Plantoir didn’t set up {tool}: the download isn’t the same as the one {maker} published, so Plantoir took it away again. It was probably damaged on the way. Try again, or try on another network.";
+        "Plantoir didn’t set up {tool}: the download isn’t the same as the one {maker} published, so Plantoir took it away again. Your school’s network may have changed or replaced it. Try again, or try on another network.";
     public const string FailedOther =
         "Plantoir couldn’t finish setting up {tool}, and took away what it had added. If your school looks after this computer, it may not allow new programs: the people who look after it can tell you.";
     public const string FailedTookTooLong =
