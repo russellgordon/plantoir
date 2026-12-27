@@ -57,6 +57,15 @@ internal sealed class SectionVerbDialog
     /// <summary>The window this dialog is in, while it is up, and whether it has closed under it.</summary>
     private MainWindow? _window;
     private bool _windowHasGone;
+
+#if DEBUG
+    /// <summary>
+    /// A UI test's (#886): when set, every plan holds, its wheel turning, until
+    /// this release file exists. Set only by the app's
+    /// <c>--section-command-holds-its-plan-for-tests</c>, in <c>App.xaml.cs</c>'s Debug block.
+    /// </summary>
+    public static string? PlanHoldsForTestsUntil { get; set; }
+#endif
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
     /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
@@ -1023,13 +1032,16 @@ internal sealed class SectionVerbDialog
         DialogButtons.EnablePrimary(_dialog, true);
     }
 
+    /// <summary>The step just shown has the focus on its own button (<see cref="DialogButtons.FocusTheAnswer(ContentDialog)"/>).</summary>
+    private void FocusTheAnswer()
+    {
+        if (!_windowHasGone) DialogButtons.FocusTheAnswer(_dialog);
+    }
+
     private void ShowWorking(string said)
     {
         // Measured BEFORE the buttons go: their row collapses with them.
         double held = HeightToHoldWhileWorking();
-        // Before the pressed button goes, or the keyboard would move to Help,
-        // and Enter at the answer would open it in place of Done.
-        DialogHelp.TakesTheKeyboard(_dialog, false);
         double box = Named(_dialog, "BackgroundElement") is FrameworkElement b ? b.ActualHeight : 0;
         _stage = Stage.Working;
         // At the top of a held host (#655's implementation review): stretched,
@@ -1126,6 +1138,7 @@ internal sealed class SectionVerbDialog
         AutomationProperties.SetAutomationId(words, "sectionVerbPlan");
         SetContent(new ScrollViewer { Content = words, MaxHeight = 420, MinWidth = 420 });
         ShowThePlansButtons();
+        FocusTheAnswer();
     }
 
     /// <summary>The verb's button and Cancel, with Back between them on the last step of Roll Over (#957).</summary>
@@ -1211,6 +1224,7 @@ internal sealed class SectionVerbDialog
         Fit();
         SetContent(scroller, Fit);
         ShowThePlansButtons();
+        if (list is null) FocusTheAnswer();   // a table takes the focus itself
         // Under this step's rows at once when the answer is in, else when it comes.
         if (others is not null && _cloudflare is { } cloudflare) _ = ShowCloudflaresRow(cloudflare, others, list, scroller, Fit);
     }
@@ -1725,6 +1739,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = AssistWording.RollOverDoneButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1745,6 +1760,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = BackupStopped.CancelButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1760,6 +1776,7 @@ internal sealed class SectionVerbDialog
         _waitsForTheFolder = again;
         SetContent(FolderAwayDialog.Body(away));
         FolderAwayDialog.SetTheButtons(_dialog, away);   // Working puts the item's own title back
+        FocusTheAnswer();
     }
 
     /// <summary>Try Again: the folder asked for again, then the same call, or the message by what is true now.</summary>
@@ -1793,6 +1810,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = SaveThatStopped.CancelButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1822,6 +1840,7 @@ internal sealed class SectionVerbDialog
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = FrontPageStillShows.DoneButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
+        FocusTheAnswer();
     }
 
     /// <summary>
@@ -1885,9 +1904,11 @@ internal sealed class SectionVerbDialog
         _changeThatStopped = change;
         var body = ChangeLeftPartWayDialog.Body(left, "sectionVerbLeftPartWay");
         body.MinWidth = 420;
-        if (ChangeLeftPartWayDialog.PutTheTableIn(body, left, "sectionVerbLeftPartWay") is { } table) KeepTheButtonsInView(body, table);
+        PageListTable? table = ChangeLeftPartWayDialog.PutTheTableIn(body, left, "sectionVerbLeftPartWay");
+        if (table is not null) KeepTheButtonsInView(body, table);
         SetContent(body);
         ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);
+        if (table is null) FocusTheAnswer();   // a table takes the focus itself
         _leftIsFollowed?.Dispose();
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
     }
@@ -2013,7 +2034,7 @@ internal sealed class SectionVerbDialog
         SetContent(body);
         AnotherProgramChangedAPageDialog.SetTheButtons(_dialog, told);
         // Return is OK, as in Get Ready's dialog; a table has the focus itself.
-        if (table is null && Named(_dialog, "CloseButton") is Control ok) ok.Focus(FocusState.Programmatic);
+        if (table is null) FocusTheAnswer();
     }
 
     /// <summary>Not Now, Escape, or the window went: the section's banner says it, and Plantoir keeps trying (drawing 25c).</summary>
@@ -2036,6 +2057,7 @@ internal sealed class SectionVerbDialog
         _dialog.PrimaryButtonText = "";
         _dialog.CloseButtonText = AssistWording.MenuDoneButton;
         _dialog.DefaultButton = ContentDialogButton.Close;
+        FocusTheAnswer();
     }
 
     private async void PrimaryPressed(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -2108,6 +2130,9 @@ internal sealed class SectionVerbDialog
     {
         _planAsked = planCall;
         ShowWorking(AssistWording.MenuWorking);
+#if DEBUG
+        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(PlanHoldsForTestsUntil));
+#endif
         var answer = await _verbs.Perform(planCall, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
                                           SubjectMenuLayout.MenuContaining(_item), Counts());
         if (answer.FolderAway is { } away)

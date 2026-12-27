@@ -241,14 +241,39 @@ public class DialogHelpPagesTests
         Assert.Contains("<TextBlock Text=\"{Binding}\" TextWrapping=\"Wrap\" TextAlignment=\"Center\" />", Source("Views/ChangeLeftPartWayDialog.cs"));
     }
 
-    /// <summary>While a dialog works, the button just pressed is grey or gone: the keyboard must not move to Help, or Enter would open it.</summary>
+    /// <summary>A control that is seen and enabled is reached by the keyboard, at every moment.</summary>
     [Fact]
-    public void TheKeyboardDoesNotMoveToHelpWhileADialogWorks()
+    public void TheKeyboardReachesTheButtonAtEveryMoment() =>
+        Assert.DoesNotContain("IsTabStop", Source("Views/DialogHelp.cs"));
+
+    /// <summary>
+    /// Help may hold the focus while a dialog works, so every step that
+    /// follows work puts it on its own button, or Enter would open Help. A
+    /// step with a table leaves it to the table.
+    /// </summary>
+    [Theory]
+    [InlineData("SectionVerbDialog", "private void ShowPlan(string card)", "FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowEveryChange(", "if (list is null) FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowThatItStopped(", "FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowThatTheBackupStopped(", "FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowThatTheFolderIsAway(", "FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowThatTheSaveStopped(", "FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowThatTheFrontPageIsBehind(", "FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowThatItIsLeftPartWay(", "if (table is null) FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowWhatAnotherProgramChanged(", "if (table is null) FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowResult(string said)", "FocusTheAnswer();")]
+    [InlineData("CopyAPageDialog", "private async Task CopyNow()", "DialogButtons.FocusTheAnswer(_dialog);")]
+    [InlineData("CopyAPageDialog", "private void ShowRefusal(string sentence)", "DialogButtons.FocusTheAnswer(_dialog);")]
+    [InlineData("NewCourseDialog", "private void FinishProgress()", "DialogButtons.FocusTheAnswer(this);")]
+    public void EachAnswerPutsTheFocusOnItsOwnButton(string dialog, string step, string moves)
     {
-        Assert.Contains("DialogHelp.TakesTheKeyboard(dialog, !saving);", Source("Views/DeployTokenRows.cs"));
-        string verbs = Source("Views/SectionVerbDialog.cs");
-        int kept = verbs.IndexOf("DialogHelp.TakesTheKeyboard(_dialog, false);", StringComparison.Ordinal);
-        Assert.True(kept > 0 && kept < verbs.IndexOf("_dialog.PrimaryButtonText = \"\";", kept, StringComparison.Ordinal), "the buttons go first");
+        string source = Source($"Views/{dialog}.cs").Replace("\r\n", "\n");
+        int begins = source.IndexOf(step, StringComparison.Ordinal);
+        Assert.True(begins > 0, $"{dialog} has no {step}");
+        string body = source[begins..source.IndexOf("\n    }\n", begins, StringComparison.Ordinal)];
+        int moved = body.LastIndexOf(moves, StringComparison.Ordinal);
+        Assert.True(moved > 0, $"{step} leaves the focus where it was");
+        Assert.True(moved > body.LastIndexOf("ButtonText = ", StringComparison.Ordinal), $"{step} moves the focus before its buttons are set");
     }
 
     /// <summary>

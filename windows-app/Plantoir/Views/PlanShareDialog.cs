@@ -283,9 +283,7 @@ public sealed class PlanShareDialog
         {
             DialogButtons.EnableClose(_dialog, enabled: true);
             if (!startsOnAButton) return;
-            _dialog.UpdateLayout();
-            bool goesAhead = action is not null && kind == PrimaryKind.TakesEnterWhenEnabled;
-            (DialogButtons.TemplatePart(_dialog, goesAhead ? "PrimaryButton" : "CloseButton") as Control)?.Focus(FocusState.Programmatic);
+            DialogButtons.FocusTheAnswer(_dialog, goesAhead: action is not null && kind == PrimaryKind.TakesEnterWhenEnabled);
         };
         _settleTheButtons();
     }

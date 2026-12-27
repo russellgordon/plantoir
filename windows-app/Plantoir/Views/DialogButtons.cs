@@ -87,6 +87,29 @@ public static class DialogButtons
         if (TemplatePart(dialog, "CloseButton") is Control close) close.IsEnabled = enabled;
     }
 
+    /// <summary>
+    /// The focus goes to the button that answers a step just shown: the
+    /// default one, or the one Escape presses when there is no default or it
+    /// is grey. Called where the step's buttons are set, never in a step
+    /// whose table or field takes the focus itself.
+    /// </summary>
+    /// <remarks>
+    /// While a dialog works its buttons are grey or gone, so WinUI moves the
+    /// focus from the one just pressed to Help (#886). Left there, Enter at
+    /// the answer would open Help: a focused button takes Enter before the
+    /// default one does.
+    /// </remarks>
+    public static void FocusTheAnswer(ContentDialog dialog) =>
+        FocusTheAnswer(dialog, dialog.DefaultButton == ContentDialogButton.Primary
+                               && dialog.IsPrimaryButtonEnabled && dialog.PrimaryButtonText.Length > 0);
+
+    /// <param name="goesAhead">Whether it is the main button; otherwise the one Escape presses.</param>
+    public static void FocusTheAnswer(ContentDialog dialog, bool goesAhead)
+    {
+        dialog.UpdateLayout();   // a button that has just come back takes no focus until it is laid out
+        (TemplatePart(dialog, goesAhead ? "PrimaryButton" : "CloseButton") as Control)?.Focus(FocusState.Programmatic);
+    }
+
     /// <summary>The questions <see cref="AskWithNoDefault"/> has marked; an entry goes with its dialog.</summary>
     private static readonly ConditionalWeakTable<ContentDialog, object> AskedWithNoDefault = new();
 

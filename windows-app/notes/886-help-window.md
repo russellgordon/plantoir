@@ -193,13 +193,15 @@ Read live, 2026-12-27:
 
 The review of D9c (one medium, four lows): labels wrap in every dialog with Help; Roll Over, All Backups and Rename a course have their pages, by three lines in the outline; Help stays while a dialog works; it is there from the dialog's first layout; the website's comment is corrected.
 
+Its confirmation (one medium): Help is a tab stop always, and each answer puts the focus on its own button, in section commands, Copy a Page and New Course. Microsoft, Keyboard interactions: "All interactive controls should have tab stops (unless they are in a group)".
+
 Left of D9c: the Settings panes have no Help button, on either platform, though the outline lists five of them. For the owner.
 
 For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:
 1. The button in light, dark and a contrast theme: round, "?" centred, level with the others, not cut off at the left.
 2. Dialogs with one, two and three buttons (the special folders; Add a Section; Class Dates), and at the smallest window with Windows' largest text: the other buttons are 44 narrower between them. **Class Dates ("Remember These Dates") and Import Courses for Reference's first dialog ("Choose a Backup or Archive…")**: each label whole, on two lines if it needs them, and Help level with the others. Look at Share Unit Plans ("Share Without a Password") too.
 3. No jump as a dialog opens: the button should be there in the first picture.
-4. Section commands: Help stays while the dialog works, once and not twice, a click on it and F1 still open Help, and the box does not change size (#655). At the answer, Enter presses Done and does not open Help.
+4. Section commands: Help stays while the dialog works, once and not twice, a click on it and F1 still open Help, and the box does not change size (#655). Tab reaches Help while it works. At the answer, Enter presses Done and does not open Help; the same at the end of Copy a Page (Copy another) and New Course (Close). With the Help window in front when the answer comes, it stays in front.
 5. Keyboard: the first focus of each question is where it was (Cancel in Get Ready and in the quit question); Tab reaches Help last; Enter and Space on it open Help; F1 in the Settings window's token dialog. Narrator says "Help, button".
 6. The Help window comes in front of the dialog's window, and the dialog is still there behind it.
 

@@ -24,6 +24,11 @@ namespace Plantoir.Views;
 /// <para>It comes after the others in the tree, though it is drawn first:
 /// WinUI gives a dialog's first focus to the first button when nothing before
 /// it takes it, and that must not be Help.</para>
+/// <para>The keyboard reaches it at every moment, as the pointer does. While a
+/// dialog works it is often the one control left, and holding the focus it
+/// keeps the keyboard, and F1, in the dialog. So each answer that follows work
+/// moves the focus to its own button
+/// (<see cref="DialogButtons.FocusTheAnswer(ContentDialog)"/>).</para>
 /// <para>What it takes from the others' width would cut a long label, so
 /// theirs wrap onto a second line (<c>WordsWhole</c>).</para>
 /// </remarks>
@@ -69,17 +74,6 @@ public static class DialogHelp
         return dialog;
     }
 
-    /// <summary>
-    /// Whether the keyboard may come to the button. Not while a dialog works
-    /// and its other buttons are grey or gone: the focus would move here from
-    /// the one just pressed, and Enter would open Help. A click and F1 always
-    /// work, and the button is never greyed.
-    /// </summary>
-    public static void TakesTheKeyboard(ContentDialog dialog, bool takes)
-    {
-        if (DialogButtons.TemplatePart(dialog, ButtonId) is Button help) help.IsTabStop = takes;
-    }
-
     /// <summary>The height the button keeps at the dialog's foot when the others are gone; 0 in a dialog that has none.</summary>
     public static double HeightKept(ContentDialog dialog) =>
         DialogButtons.TemplatePart(dialog, ButtonId) is Button help ? help.ActualHeight + help.Margin.Top + help.Margin.Bottom : 0;
@@ -101,8 +95,6 @@ public static class DialogHelp
         help.Margin = new Thickness(padding.Left, padding.Top, 0, padding.Bottom);
         Grid.SetRow(help, Grid.GetRow(row));
         space.Children.Add(help);
-        row.RegisterPropertyChangedCallback(UIElement.VisibilityProperty,
-            (_, _) => help.IsTabStop = row.Visibility == Visibility.Visible);
         return true;
     }
 

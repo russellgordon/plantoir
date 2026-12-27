@@ -467,6 +467,7 @@ public sealed class CopyAPageDialog
             if (_checklistScroll is not null) _checklistScroll.IsEnabled = true;
             // Back at the questions, Copy is as they say now: a deploy may have begun meanwhile.
             RefreshAsk();
+            DialogButtons.FocusTheAnswer(_dialog);   // last: both buttons were grey while it copied
         }
     }
 
@@ -543,6 +544,7 @@ public sealed class CopyAPageDialog
         _dialog.PrimaryButtonText = Say("copyAnother");
         DialogButtons.EnablePrimary(_dialog, true);
         _dialog.CloseButtonText = "Done";
+        DialogButtons.FocusTheAnswer(_dialog);
     }
 
     // ---- Plumbing --------------------------------------------------------------

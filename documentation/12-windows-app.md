@@ -17299,11 +17299,17 @@ contents page) does not arrive under a dialog ("Accelerators under a dialog").
   works and has no buttons, so Help is beside the row, not in it, and is never
   greyed. The height it keeps comes off what a section command holds (#655,
   `HeightToHoldWhileWorking`).
-- **The keyboard** does not move to Help by itself. It comes after the others
-  in the tree, since WinUI gives a dialog's first focus to the first button
-  when nothing before it takes it; and while a dialog works it is no tab stop
-  (`TakesTheKeyboard`), or the focus would go to it from the button just
-  pressed and Enter would open Help. A click and F1 always work.
+- **The keyboard** reaches Help at every moment. It comes after the others in
+  the tree, since WinUI gives a dialog's first focus to the first button when
+  nothing before it takes it. While a dialog works Help is often the one
+  control left, and holding the focus it keeps the keyboard in the dialog.
+  So every step that follows work puts the focus on its own button where it
+  sets its buttons (`DialogButtons.FocusTheAnswer`: section commands, Copy a
+  Page, New Course, Share Unit Plans), or Enter would open Help. A step with
+  a table leaves the focus to the table. REJECTED: Help as no tab stop while a
+  dialog works, a control seen and enabled that the keyboard cannot reach.
+  Window tests, not yet run: F1 while a section command works, and Enter at
+  the answer (`DialogHelpUiTests`, `CopyAPageDialogUiTests`).
 - **No label is cut for it.** It takes 44 from the others, and "Remember These
   Dates" already filled its button: in every dialog with Help the buttons'
   labels wrap onto a second line (`ChangeLeftPartWayDialog.WordsWhole`).

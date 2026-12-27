@@ -278,6 +278,13 @@ public class CopyAPageDialogUiTests
                                          TimeSpan.FromSeconds(60)).Result,
                         "the dialog never said what the copy did");
             Assert.True(File.Exists(copied), "nothing was copied");
+
+            // Enter presses the answer's own button, Copy Another, and does not open Help (#886).
+            Assert.NotEqual("Copy", Button(CopyAPageDialogIds.Primary)?.Properties.Name.ValueOrDefault);
+            CopyAPageEscapeUiTests.Front(app);
+            Keyboard.Type(VirtualKeyShort.RETURN);
+            Assert.True(Retry.WhileFalse(() => Button(CopyAPageDialogIds.Primary)?.Properties.Name.ValueOrDefault == "Copy", patience).Result,
+                        "Enter at the answer did not press Copy Another");
             Button(CopyAPageDialogIds.Close)!.AsButton().Invoke();
             Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, patience).Result, "Done did not close Copy a Page");
         }
