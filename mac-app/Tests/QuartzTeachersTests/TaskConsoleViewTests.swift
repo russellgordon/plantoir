@@ -1,7 +1,7 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// A multi-destination deploy's "Show details" console: every destination
+/// A multi-destination deploy's "Show Details" console: every destination
 /// that has produced output so far, concatenated in deploy order — not
 /// just whichever leg happens to be running right now.
 final class TaskConsoleViewTests: XCTestCase {

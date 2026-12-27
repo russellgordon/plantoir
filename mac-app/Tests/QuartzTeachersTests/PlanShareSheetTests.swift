@@ -132,6 +132,9 @@ final class PlanShareSheetTests: XCTestCase {
             cloudflareAccountID: "", warns: warns
         )
         XCTAssertTrue(planRunner.runner.isRunning, planRunner.runner.launchProblem ?? "")
+        // The bar settles the end of a run only when it has drawn that run,
+        // and a launcher here can end at once.
+        screen.window.layoutIfNeeded()
         screen.wait("the sheet comes up") { return screen.window.attachedSheet != nil }
         return (planRunner: planRunner, screen: screen)
     }
@@ -139,9 +142,35 @@ final class PlanShareSheetTests: XCTestCase {
     private func wait(
         for step: PlanShareSheetStep, of planRunner: PlanShareRunner, on screen: ScreenUnderTest, line: UInt = #line
     ) {
-        screen.wait("the step is \(step)", line: line) { return planRunner.step == step }
-        // The step is drawn on the next turn of the run loop.
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        let isShowing: Bool = screen.wait("the step is \(step), and drawn", line: line) {
+            return planRunner.step == step && isDrawn(controlOnlyOn(step), on: screen)
+        }
+        if !isShowing {
+            XCTAssertEqual(planRunner.step, step, "the step it stayed at", line: line)
+        }
+        // VoiceOver is told of a step before the window's own views are laid
+        // out from it; until they are, a key goes to the step before.
+        screen.window.attachedSheet?.layoutIfNeeded()
+    }
+
+    /// A control that this step draws and no other step does.
+    private func controlOnlyOn(_ step: PlanShareSheetStep) -> String {
+        switch step {
+        case .working:
+            return "taskCancelButton"
+        case .credential:
+            return "credentialSendButton"
+        case .files:
+            return "planShareListsShare"
+        case .passwordQuestion:
+            return "planShareWarningGoAhead"
+        case .plainQuestion:
+            return "taskAnswerField"
+        case .newPasswordQuestion:
+            return "planShareNewPasswordGoAhead"
+        case .result:
+            return "planShareDone"
+        }
     }
 
     /// Exactly one sheet, the one that opened, and nothing over it.
@@ -208,13 +237,25 @@ final class PlanShareSheetTests: XCTestCase {
     }
 
     private func isDrawn(_ identifier: String, on screen: ScreenUnderTest) -> Bool {
-        return !AccessibilityTree(ofWindowTitled: screen.window.title).elements(identifiedAs: identifier).isEmpty
+        return AccessibilityTree.firstElement(identifiedAs: identifier, inWindowTitled: screen.window.title) != nil
     }
 
-    /// Lets a putting back end, once the share bar has seen it begin.
+    /// Whether a control is drawn, and drawn as `enabled` says.
+    private func isDrawn(_ identifier: String, enabled: Bool, on screen: ScreenUnderTest) -> Bool {
+        let control: AccessibilityTree.Element? = AccessibilityTree.firstElement(
+            identifiedAs: identifier, inWindowTitled: screen.window.title
+        )
+        return control?.enabled == (enabled ? "1" : "0")
+    }
+
+    /// Lets a putting back end, once the share bar has seen it begin: its own
+    /// Share button is grey again. The bar settles the end of a run only when
+    /// it has drawn that run.
     private func letItPutThingsBack(_ planRunner: PlanShareRunner, on screen: ScreenUnderTest) throws {
-        screen.wait("things are put back") { return planRunner.stopping == .puttingBack && planRunner.runner.isRunning }
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        screen.wait("things are put back, and the share bar has seen it") {
+            return planRunner.stopping == .puttingBack && planRunner.runner.isRunning
+                && isDrawn("planShareButton", enabled: false, on: screen)
+        }
         try Data().write(to: folder.appendingPathComponent("back"))
     }
 
@@ -423,10 +464,9 @@ final class PlanShareSheetTests: XCTestCase {
         // A line of output takes the step away; what was typed stays.
         planRunner.typedAnswer = "science"
         planRunner.runner.isAwaitingInput = false
-        XCTAssertEqual(planRunner.step, .working)
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        wait(for: .working, of: planRunner, on: screen)
         planRunner.runner.isAwaitingInput = true
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        wait(for: .credential, of: planRunner, on: screen)
         XCTAssertEqual(planRunner.typedAnswer, "science", "what the teacher typed was lost")
         screen.press("credentialSendButton")
         screen.wait("the password is asked for") {
@@ -444,12 +484,17 @@ final class PlanShareSheetTests: XCTestCase {
         XCTAssertLessThanOrEqual(content.fittingSize.height, content.frame.height, "the files do not fit the sheet, so its title moves")
         let tables: PlanShareTablesModel = try XCTUnwrap(planRunner.runner.planShareTables)
         tables.selection[.notShared] = ["u/Notes.pdf"]
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        screen.wait("the file can be moved") { return isDrawn("planShareMoveToShared", enabled: true, on: screen) }
         screen.press("planShareMoveToShared")
         XCTAssertEqual(tables.places["u/Notes.pdf"], .shared)
         tables.query = "quiz"
         screen.press("planShareListsShare")
         wait(for: .passwordQuestion, of: planRunner, on: screen)
+        // Return shares nothing (#973), and by then a sheet over this one would
+        // be up.
+        try pressReturn(on: screen)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        XCTAssertEqual(planRunner.step, .passwordQuestion, "Return shared the plans")
         assertOneSheet(sheet, on: screen, "the question about a password")
         XCTAssertFalse(answers().contains("lists"), "Continue shared the plans")
         screen.press("planShareWarningBack")
@@ -459,10 +504,6 @@ final class PlanShareSheetTests: XCTestCase {
         XCTAssertEqual(tables.query, "quiz", "Back lost the search")
         screen.press("planShareListsShare")
         wait(for: .passwordQuestion, of: planRunner, on: screen)
-        // Return shares nothing (#973).
-        try pressReturn(on: screen)
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
-        XCTAssertEqual(planRunner.step, .passwordQuestion, "Return shared the plans")
         screen.press("planShareWarningGoAhead")
 
         screen.wait("the plans are sent") { return planRunner.statusLines == [PlanSharingWording.sendingThePlans] }
@@ -590,13 +631,101 @@ final class PlanShareSheetTests: XCTestCase {
             wait(for: .result, of: opened.planRunner, on: opened.screen)
             XCTAssertEqual(opened.planRunner.outcome, .failed(says: PlanSharingWording.notShared, why: each.why))
             XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen), each.marker)
-            let button: AccessibilityTree.Element = try XCTUnwrap(
-                AccessibilityTree(ofWindowTitled: opened.screen.window.title).elements(identifiedAs: "taskDetailsDisclosure").first
-            )
-            XCTAssertTrue((button.title + button.label).contains(each.details), each.marker)
+            // The details open once the step has appeared, so closed ones prove
+            // little by themselves: what opens them is asked for as well.
+            XCTAssertEqual(opened.planRunner.theDetailsListWhatToFix, each.details == "Hide Details", each.marker)
+            opened.screen.wait("\(each.marker): \(each.details)") {
+                let button: AccessibilityTree.Element? = AccessibilityTree.firstElement(
+                    identifiedAs: "taskDetailsDisclosure", inWindowTitled: opened.screen.window.title
+                )
+                return ((button?.title ?? "") + (button?.label ?? "")).contains(each.details)
+            }
             opened.planRunner.closeTheSheet()
             opened.screen.wait("the sheet closes") { return opened.screen.window.attachedSheet == nil }
         }
+    }
+
+    /// Ruling 269.5: with no known cause the sheet says what did not happen,
+    /// then the contract's two lines, and the details stay closed, whatever
+    /// was pressed.
+    func testAFailureWithNoKnownCauseSaysWhatToDoAndKeepsTheDetailsClosed() throws {
+        let failed: [String: Any] = try XCTUnwrap(try PlanShareSheetTests.oneSheet()["failed"] as? [String: Any])
+        let noKnownCause: [String: Any] = try XCTUnwrap(failed["noKnownCause"] as? [String: Any])
+        XCTAssertEqual(noKnownCause["words"] as? [String], ["tryAgainAdvice", "reportIfItHappensAgain"])
+        let words: [String: String] = try PlanShareSheetTests.words()
+        let lines: [(identifier: String, words: String)] = [
+            ("planShareFailureTryAgain", try XCTUnwrap(words["tryAgainAdvice"])),
+            ("planShareFailureReport", try XCTUnwrap(words["reportIfItHappensAgain"])),
+        ]
+        let choices: [PlanSharing.Choice] = [.shareOpen, .shareAgain, .changePassword, .stop]
+        for choice in choices {
+            let opened = try start(choice, warns: false, launcher: """
+                echo "Unexpected answer (code 8000013)"
+                exit 1
+                """)
+            wait(for: .result, of: opened.planRunner, on: opened.screen)
+            guard case .failed(let says, let why) = opened.planRunner.outcome else {
+                XCTFail("\(choice): \(opened.planRunner.outcome)")
+                continue
+            }
+            XCTAssertNotNil(says, choice.rawValue)
+            XCTAssertNil(why, choice.rawValue)
+            // The details would open once the step has appeared.
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
+            for line in lines {
+                let drawn: AccessibilityTree.Element? = AccessibilityTree.firstElement(
+                    identifiedAs: line.identifier, inWindowTitled: opened.screen.window.title
+                )
+                XCTAssertTrue(
+                    drawn?.value == line.words || drawn?.names.contains(line.words) == true,
+                    "\(choice): \(line.identifier) says \(String(describing: drawn))"
+                )
+            }
+            let button: AccessibilityTree.Element? = AccessibilityTree.firstElement(
+                identifiedAs: "taskDetailsDisclosure", inWindowTitled: opened.screen.window.title
+            )
+            XCTAssertTrue(((button?.title ?? "") + (button?.label ?? "")).contains("Show Details"), choice.rawValue)
+            opened.planRunner.closeTheSheet()
+            opened.screen.wait("the sheet closes") { return opened.screen.window.attachedSheet == nil }
+        }
+    }
+
+    /// The two lines are only for a failure Plantoir cannot explain.
+    func testAKnownCauseIsSaidAlone() throws {
+        let opened = try start(.shareOpen, warns: false, launcher: """
+            echo "getaddrinfo ENOTFOUND api.cloudflare.com"
+            exit 1
+            """)
+        wait(for: .result, of: opened.planRunner, on: opened.screen)
+        XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen))
+        XCTAssertFalse(isDrawn("planShareFailureTryAgain", on: opened.screen))
+        XCTAssertFalse(isDrawn("planShareFailureReport", on: opened.screen))
+    }
+
+    /// Ruling 269.4: under the sheet's title, which is `.headline`, the
+    /// question is bold and a little smaller, and the sentence under it is the
+    /// question's size. Measured by width, so a text style that changes nothing
+    /// on screen would not pass.
+    func testTheQuestionIsALittleSmallerThanTheTitle() {
+        let question: String = PlanSharingWording.crawlerWarningTitle
+        let asked: CGFloat = width(of: PlanShareStepHeading(question: question, explanation: "", identifier: "measured"))
+        XCTAssertLessThan(asked, width(of: Text(question).font(.headline)), "the question is as large as the title")
+        XCTAssertGreaterThan(asked, width(of: Text(question).font(.callout)), "the question is not bold")
+        XCTAssertEqual(asked, width(of: Text(question).font(.callout.bold())), accuracy: 0.5)
+
+        let sentence: String = PlanSharingWording.crawlerWarningMessage
+        XCTAssertEqual(
+            width(of: PlanShareStepHeading(question: "?", explanation: sentence, identifier: "measured")),
+            width(of: Text(sentence).font(.callout)), accuracy: 0.5, "the sentence is not the question's size"
+        )
+        XCTAssertLessThan(width(of: Text(sentence).font(.callout)), width(of: Text(sentence)), "the measure tells no sizes apart")
+    }
+
+    /// The width a view asks for.
+    private func width(of view: some View) -> CGFloat {
+        let host: NSHostingView = NSHostingView(rootView: AnyView(view))
+        host.layoutSubtreeIfNeeded()
+        return host.fittingSize.width
     }
 
     /// A Stop Sharing, a Change Password or a share that was cancelled closes
@@ -654,6 +783,7 @@ final class PlanShareSheetTests: XCTestCase {
             exit 0
             """)
         wait(for: .newPasswordQuestion, of: opened.planRunner, on: opened.screen)
+        opened.screen.wait("VoiceOver is told the question") { return !said.isEmpty }
         XCTAssertEqual(said, [PlanSharingWording.newPasswordSavedTitle])
         opened.screen.press("planShareNewPasswordCancel")
         opened.screen.wait("the sheet closes") { return opened.screen.window.attachedSheet == nil }
@@ -671,7 +801,7 @@ final class PlanShareSheetTests: XCTestCase {
         wait(for: .result, of: opened.planRunner, on: opened.screen)
         XCTAssertEqual(opened.planRunner.outcome, .done)
         XCTAssertTrue(isDrawn("planShareIsDone", on: opened.screen))
-        XCTAssertTrue(said.contains(PlanShareResultStep.done))
+        opened.screen.wait("VoiceOver is told Done") { return said.contains(PlanShareResultStep.done) }
     }
 
     /// "Stop this share?": Cancel lets the share go on; Stop Share ends it and
@@ -725,10 +855,13 @@ final class PlanShareSheetTests: XCTestCase {
         XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen))
         XCTAssertFalse(isDrawn("planShareFailure", on: opened.screen))
 
-        // The same over an ending with a notice of its own.
+        // The same over an ending with a notice of its own, which shows until
+        // something could not start.
+        planRunner.couldNotStart = nil
         planRunner.stopping = .notPutBack
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
-        XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen), "the old notice hides why nothing started")
+        opened.screen.wait("the ending's own notice") { return isDrawn("planShareNotPutBack", on: opened.screen) }
+        planRunner.couldNotStart = PlanSharingWording.courseBusy
+        opened.screen.wait("why nothing started, over the old notice") { return isDrawn("planShareFailureWhy", on: opened.screen) }
         XCTAssertFalse(isDrawn("planShareNotPutBack", on: opened.screen))
         planRunner.stopping = .no
     }
@@ -785,7 +918,7 @@ final class PlanShareSheetTests: XCTestCase {
         try pressReturn(on: opened.screen)
         wait(for: .files, of: opened.planRunner, on: opened.screen)
         assertOneSheet(sheet, on: opened.screen, "Share Again")
-        XCTAssertGreaterThanOrEqual(try XCTUnwrap(sheet).frame.width, 900, "the sheet did not grow for the tables")
+        opened.screen.wait("the sheet grows for the tables") { return (sheet?.frame.width ?? 0) >= 900 }
         try pressEscape(on: opened.screen)
         opened.screen.wait("the share ends") { return !opened.planRunner.runner.isRunning }
     }

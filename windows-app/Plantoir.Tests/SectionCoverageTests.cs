@@ -56,7 +56,7 @@ public sealed class SectionCoverageTests : IDisposable
     // ---- What the cases need ---------------------------------------------------
 
     /// <summary>A build of section 1 starting (<c>.build-id</c>) and, when asked, writing its map and record.</summary>
-    private void Build(string id, bool withMap, DateTime? startedUtc = null)
+    private void Build(string id, bool withMap, DateTime? startedUtc = null, string[]? topNames = null)
     {
         string section = BuildOutputLocation.ForSection(_builds, Code, 1);
         string folder = CoverageTab.FolderFor(_builds, Code, 1);
@@ -72,6 +72,12 @@ public sealed class SectionCoverageTests : IDisposable
             ["startedNs"] = ((startedUtc ?? DateTime.UtcNow) - DateTime.UnixEpoch).Ticks * 100,
             ["maps"] = new JsonArray(new JsonObject { ["title"] = "Curriculum Coverage", ["folder"] = "Curriculum", ["expectations"] = 3, ["notYetAddressed"] = 1 }),
         };
+        if (topNames is not null)
+        {
+            var names = new JsonArray();
+            foreach (string name in topNames) names.Add(JsonValue.Create(name));
+            record["topNames"] = names;
+        }
         File.WriteAllText(Path.Combine(folder, CoverageTab.RecordName), record.ToJsonString());
     }
 
@@ -470,6 +476,116 @@ public sealed class SectionCoverageTests : IDisposable
         File.WriteAllText(record, undated.ToJsonString());
         await store.ReloadAsync(_folder, _course, 1);
         Assert.Equal(CoverageChange.Unknown, store.EntryOf(_key).Changed);
+    }
+
+    /// <summary>Everything in the course, and the course folder, dated two hours ago.</summary>
+    private void DateTheCourseTwoHoursAgo()
+    {
+        DateTime then = DateTime.UtcNow.AddHours(-2);
+        foreach (string path in Directory.EnumerateFileSystemEntries(_course.DirectoryPath, "*", SearchOption.AllDirectories).Append(_course.DirectoryPath))
+        {
+            if (File.Exists(path)) { File.SetCreationTimeUtc(path, then); File.SetLastWriteTimeUtc(path, then); }
+            else { Directory.SetCreationTimeUtc(path, then); Directory.SetLastWriteTimeUtc(path, then); }
+        }
+    }
+
+    /// <summary>
+    /// #811: the build that made the map also made the course's first
+    /// <c>.publish_state</c>, after its start, which moves the course folder's
+    /// own time. No page changed, and the tab says nothing of the kind.
+    /// </summary>
+    [Fact]
+    public async Task WhatPlantoirMakesBesideThePagesIsNoChange()
+    {
+        File.WriteAllText(Path.Combine(_course.DirectoryPath, "Welcome.md"), "Hello.");
+        DateTheCourseTwoHoursAgo();
+        DateTime started = DateTime.UtcNow.AddHours(-1);
+        string state = Path.Combine(_course.DirectoryPath, ".publish_state");
+        Directory.CreateDirectory(state);
+        File.WriteAllText(Path.Combine(state, "section1.links-checklist.json"), "{}");
+        Assert.True(Directory.GetLastWriteTimeUtc(_course.DirectoryPath) > started, "the folder's time did not move, so this proves nothing");
+
+        var store = new SectionCoverage();
+        Build("b1", withMap: true, started, topNames: ["Welcome.md", "course_config.json"]);
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(CoverageChange.None, store.EntryOf(_key).Changed);
+
+        // A record from before the names were kept is asked as it was.
+        Build("b2", withMap: true, started);
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(CoverageChange.Pages, store.EntryOf(_key).Changed);
+    }
+
+    /// <summary>
+    /// #811: a teacher adds a folder and makes the map again. The build adds
+    /// the folder to the course's settings after its start, and keeps a copy
+    /// of them beside it. Neither is a page; a page changed as well still is,
+    /// and so is a file of the settings' name inside a folder.
+    /// </summary>
+    [Fact]
+    public async Task TheCoursesSettingsWrittenAfterTheMapAreNoChange()
+    {
+        string concepts = Path.Combine(_course.DirectoryPath, "Concepts");
+        Directory.CreateDirectory(concepts);
+        File.WriteAllText(Path.Combine(concepts, "Fractions.md"), "A page.");
+        File.WriteAllText(Path.Combine(concepts, "course_config.json"), "{}");
+        DateTheCourseTwoHoursAgo();
+        string settings = Path.Combine(_course.DirectoryPath, "course_config.json");
+        File.Copy(settings, Path.Combine(_course.DirectoryPath, "course_config.backup.json"));
+        File.WriteAllText(settings, "{}");
+        var store = new SectionCoverage();
+        DateTime started = DateTime.UtcNow.AddHours(-1);
+        async Task<CoverageChange> Asked()
+        {
+            await store.ReloadAsync(_folder, _course, 1);
+            return store.EntryOf(_key).Changed;
+        }
+        Build("b1", withMap: true, started, topNames: ["Concepts", "course_config.json"]);
+        Assert.Equal(CoverageChange.None, await Asked());
+        // A list with neither, or with a copy that has gone since, is the same list.
+        Build("b2", withMap: true, started, topNames: ["Concepts"]);
+        Assert.Equal(CoverageChange.None, await Asked());
+        File.Delete(Path.Combine(_course.DirectoryPath, "course_config.backup.json"));
+        Build("b3", withMap: true, started, topNames: ["Concepts", "course_config.json", "course_config.backup.json"]);
+        Assert.Equal(CoverageChange.None, await Asked());
+
+        File.WriteAllText(Path.Combine(concepts, "course_config.json"), "{ }");
+        Assert.Equal(CoverageChange.Pages, await Asked());
+        File.SetLastWriteTimeUtc(Path.Combine(concepts, "course_config.json"), DateTime.UtcNow.AddHours(-2));
+        Assert.Equal(CoverageChange.None, await Asked());
+        File.WriteAllText(Path.Combine(concepts, "Fractions.md"), "A page, changed.");
+        Assert.Equal(CoverageChange.Pages, await Asked());
+    }
+
+    /// <summary>What the course folder's own time was asked for is still told, by the names at its top.</summary>
+    [Theory]
+    [InlineData("deleted")]
+    [InlineData("renamed")]
+    [InlineData("moved in with its old dates")]
+    [InlineData("edited")]
+    public async Task APageChangedAtTheTopOfTheCourseIsAChange(string how)
+    {
+        string page = Path.Combine(_course.DirectoryPath, "Welcome.md");
+        File.WriteAllText(page, "Hello.");
+        string outside = Path.Combine(_root, "Another page.md");
+        File.WriteAllText(outside, "Hello again.");
+        File.SetCreationTimeUtc(outside, DateTime.UtcNow.AddHours(-2));
+        File.SetLastWriteTimeUtc(outside, DateTime.UtcNow.AddHours(-2));
+        DateTheCourseTwoHoursAgo();
+        var store = new SectionCoverage();
+        Build("b1", withMap: true, DateTime.UtcNow.AddHours(-1), topNames: ["Welcome.md", "course_config.json"]);
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(CoverageChange.None, store.EntryOf(_key).Changed);
+
+        switch (how)
+        {
+            case "deleted": File.Delete(page); break;
+            case "renamed": File.Move(page, Path.Combine(_course.DirectoryPath, "Start here.md")); break;
+            case "edited": File.WriteAllText(page, "Hello, everyone."); break;
+            default: File.Move(outside, Path.Combine(_course.DirectoryPath, "Another page.md")); break;
+        }
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(CoverageChange.Pages, store.EntryOf(_key).Changed);
     }
 
     /// <summary>A new map says nothing about change until its own walk is back, and is told to the listeners at once.</summary>

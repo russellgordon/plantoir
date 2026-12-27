@@ -3741,6 +3741,7 @@
         "folderInTheWayTitle": "{CODE} was not restored. Nothing was changed.",
         "folderInTheWay": "There is already a folder named “{CODE}” in the courses folder of your working folder, but it is not a course you teach. Rename that folder or move it somewhere else, then restore again.",
         "sectionNeedsItsCourse": "{CODE} is not in Courses & Clubs. Restore the course first, then restore this section into it.",
+        "restoreTheCourseForThisSection": "To bring this section back, restore {CODE}.",
         "unfinishedOnAnotherComputer": "{CODE} is being restored on another computer that shares this folder, and the restore has not finished yet. {CODE} will appear here when it has. If {CODE} does not appear, open Plantoir on the other computer and leave it open until the restore finishes.",
         "restoredTitle": "{CODE} is restored.",
         "backupCouldNotBeOpenedTitle": "This backup could not be opened.",

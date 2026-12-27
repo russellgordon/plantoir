@@ -9019,6 +9019,30 @@ def _mark_build_starting(host_output_dir: Path) -> None:
 _this_build_toolchain = None
 
 
+# The names at the top of the course as this build started (#811), for the
+# record of the Coverage tab's map (`topNames`). The course folder's own time
+# also moves when a HIDDEN entry appears in it, and this build makes one
+# itself: `.publish_state`, for the links checklist, after its map is made.
+# The names tell a page gone from the top, or renamed there, from that. A
+# reader passes over the settings files, whether or not they are listed here.
+_this_build_top_names = None
+
+
+def _names_at_the_top(course_dir: Path) -> list | None:
+    """Every entry at the top of the course that is not hidden, sorted, or
+    None when they cannot be read or written down as UTF-8."""
+    names = []
+    try:
+        for name in os.listdir(course_dir):
+            if name.startswith("."):
+                continue
+            name.encode("utf-8")
+            names.append(name)
+    except (OSError, UnicodeEncodeError):
+        return None
+    return sorted(names)
+
+
 def _mark_build_finished(host_output_dir: Path) -> None:
     """The site on the host is now this build's: its start time becomes the
     site's, and so does the toolchain that built it (#746). A rename keeps the
@@ -11855,6 +11879,7 @@ def write_coverage_tab(host_output_dir: Path, content_root: Path, course_dir: Pa
         "buildId": build_id,
         "startedNs": started_ns,
         "startedAt": started_at,
+        "topNames": _this_build_top_names,
         "occasion": occasion,
         "siteMapSwitchedOn": bool(site_map_on),
         "page": page_name,
@@ -12322,6 +12347,10 @@ def build_section_site(
     # this line, so a change made from here on is one this build cannot have
     # seen. See BUILD_STARTED_MARKER.
     _mark_build_starting(host_output_dir)
+    # Straight after the start, so a page deleted from here on is one the
+    # map's record still names (#811).
+    global _this_build_top_names
+    _this_build_top_names = _names_at_the_top(course_dir)
     global _this_build_toolchain
     _this_build_toolchain = toolchain_paths.current_toolchain_id()
     # This build's id (#379): printed with the links-checklist offer and

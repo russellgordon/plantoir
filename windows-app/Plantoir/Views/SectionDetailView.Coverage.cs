@@ -182,7 +182,8 @@ public sealed partial class SectionDetailView
         if (_window.Workspace.WorkspacePath is not { } folder) return;
         if (_coverageView is not { } tab)
         {
-            tab = new CoverageTabView(folder, _course.Code, _sectionNumber, WhatIsUnderWay, WhetherTheFolderWaits, OpenTheCode, MakeTheMapAgain);
+            tab = new CoverageTabView(folder, _course.Code, _sectionNumber, WhatIsUnderWay, WhetherTheFolderWaits, OpenTheCode, MakeTheMapAgain,
+                                      keyboardToTheTab: held => CoverageTabItem.Focus(held));
             AutomationProperties.SetAutomationId(tab, "coverageTab");
             ContentArea.Children.Add(tab);
             _coverageView = tab;

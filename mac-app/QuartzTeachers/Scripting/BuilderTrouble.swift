@@ -99,7 +99,7 @@ enum BuilderTrouble: Equatable {
             case .deploy, .other:
                 paragraphs.append("Restarting the Mac usually fixes this.")
             }
-            paragraphs.append("If it happens again, choose Report a Problem… from the Help menu.")
+            paragraphs.append(PlanSharingWording.reportIfItHappensAgain)
         case .cannotRunHere:
             paragraphs.append(
                 "The builder needs a feature that this Mac does not have. "

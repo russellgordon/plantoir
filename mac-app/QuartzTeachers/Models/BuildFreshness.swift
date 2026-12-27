@@ -85,11 +85,33 @@ enum BuildFreshness {
     /// made since (the #768 plan review's M1). Once real time passes it this
     /// no longer fires: `reuseTheLastBuild.knownLimits`. Off the main actor,
     /// because the walk reads the whole course.
-    nonisolated static func changedSince(reference: Date, courseFolder: URL, now: Date) -> RebuildReason? {
+    ///
+    /// `topNames` is the names at the top of the course at that moment, hidden
+    /// ones left out, when the reader kept them (the Coverage tab's record,
+    /// #811); nil for every deploy. With them the course folder's OWN time is
+    /// not asked: it moves for a hidden entry too, and a build makes one there
+    /// itself, `.publish_state`, so a map just made said that pages had
+    /// changed. What that time is asked for, a page gone from the top or
+    /// renamed there, is any difference between those names and the ones there
+    /// now. The settings files at the top are passed over too, in the names
+    /// and in the walk (`settingsFileNames`): a build adds a folder it finds
+    /// to them after its map has started, and neither is a page.
+    /// `contracts/shared-rules.json` → `coverageTab.tab.freshness`.
+    nonisolated static func changedSince(
+        reference: Date, courseFolder: URL, now: Date, topNames: [String]? = nil
+    ) -> RebuildReason? {
         if reference > now {
             return .clock
         }
-        guard let changeDate = newestChangeDate(courseFolder: courseFolder) else {
+        if let topNames, let namesNow = namesAtTheTop(of: courseFolder) {
+            let namesThen: Set<String> = Set(topNames)
+            if namesNow.subtracting(settingsFileNames) != namesThen.subtracting(settingsFileNames) {
+                return .pages
+            }
+        }
+        guard let changeDate = newestChangeDate(
+            courseFolder: courseFolder, countsWhatPlantoirWritesAtTheTop: topNames == nil
+        ) else {
             // No readable content: nothing to rebuild for.
             return nil
         }
@@ -97,6 +119,26 @@ enum BuildFreshness {
             return .pages
         }
         return nil
+    }
+
+    /// The course's settings and the copy the build keeps beside them, at the
+    /// top of the course: Plantoir writes both, and neither is a page.
+    nonisolated static let settingsFileNames: Set<String> = ["course_config.json", "course_config.backup.json"]
+
+    /// The names at the top of the course now, hidden ones left out, or nil
+    /// when they cannot be read: `newestChangeDate` then answers for the
+    /// folder, as it does for any folder it cannot list.
+    nonisolated private static func namesAtTheTop(of courseFolder: URL) -> Set<String>? {
+        guard let entryNames = try? FileManager.default.contentsOfDirectory(atPath: courseFolder.path) else {
+            return nil
+        }
+        var names: Set<String> = []
+        for entryName in entryNames {
+            if !entryName.hasPrefix(".") {
+                names.insert(entryName)
+            }
+        }
+        return names
     }
 
     /// The time the course's files are compared with: when the build that
@@ -330,7 +372,12 @@ enum BuildFreshness {
     }
 
     /// `newestChangeDate(course:)` for a course folder, off the main actor.
-    nonisolated static func newestChangeDate(courseFolder courseDirectory: URL) -> Date? {
+    /// `countsWhatPlantoirWritesAtTheTop` is false only for a reader that
+    /// compares the names at the top of the course instead (`changedSince`):
+    /// the course folder's own time and `settingsFileNames` are left out.
+    nonisolated static func newestChangeDate(
+        courseFolder courseDirectory: URL, countsWhatPlantoirWritesAtTheTop: Bool = true
+    ) -> Date? {
         let fileManager: FileManager = FileManager.default
         let keys: [URLResourceKey] = [
             .contentModificationDateKey, .attributeModificationDateKey, .isDirectoryKey, .isSymbolicLinkKey,
@@ -358,14 +405,17 @@ enum BuildFreshness {
             return nil
         }
 
-        var newestDate: Date? = latestChangeDate(of: courseFolder)
-        // A course folder that is a link: the link's own times too, read
-        // through the unresolved path. Pointing the link at another folder
-        // made before the build changes nothing behind it, only the link (the
-        // #768 fix review's M1). For a real folder it is the same folder.
-        let asNamed: URL = URL(fileURLWithPath: courseDirectory.path, isDirectory: false)
-        if let linkDate = latestChangeDate(of: asNamed), newestDate == nil || linkDate > newestDate! {
-            newestDate = linkDate
+        var newestDate: Date? = nil
+        if countsWhatPlantoirWritesAtTheTop {
+            newestDate = latestChangeDate(of: courseFolder)
+            // A course folder that is a link: the link's own times too, read
+            // through the unresolved path. Pointing the link at another folder
+            // made before the build changes nothing behind it, only the link (the
+            // #768 fix review's M1). For a real folder it is the same folder.
+            let asNamed: URL = URL(fileURLWithPath: courseDirectory.path, isDirectory: false)
+            if let linkDate = latestChangeDate(of: asNamed), newestDate == nil || linkDate > newestDate! {
+                newestDate = linkDate
+            }
         }
         for case let entryURL as URL in enumerator {
             if entryURL.lastPathComponent.hasPrefix(".") {
@@ -377,6 +427,10 @@ enum BuildFreshness {
                 if kind?.isDirectory == true && kind?.isSymbolicLink != true {
                     enumerator.skipDescendants()
                 }
+                continue
+            }
+            if !countsWhatPlantoirWritesAtTheTop && enumerator.level == 1
+                && settingsFileNames.contains(entryURL.lastPathComponent) {
                 continue
             }
             guard let date = latestChangeDate(of: entryURL) else {

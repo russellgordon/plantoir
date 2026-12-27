@@ -901,6 +901,10 @@ nonisolated enum PlanSharingWording {
     /// unitPlanning.share.refusalsOfOne.checkFound.
     static let checkFoundOne: String = "These plans were not shared, because 1 thing in them needs fixing first."
     static let tryAgain: String = "Try Again"
+    /// Ruling 269.5: what to do when Plantoir does not know why a run failed.
+    static let tryAgainAdvice: String = "Try again."
+    /// The website builder's trouble ends with it too (`BuilderTrouble`).
+    static let reportIfItHappensAgain: String = "If it happens again, choose Report a Problem… from the Help menu."
     /// unitPlanning.share.refusals.oldCopyStillThere, shown on the bar while
     /// the marker's oldCopies is above 0 (review M2).
     static let oldCopyStillThere: String = "These plans are shared as you asked, but an earlier copy could not be removed and may still open at its own address. Share Again to try once more."
@@ -1002,6 +1006,8 @@ nonisolated enum PlanSharingWording {
             "stillShared": stillShared,
             "couldNotReachCloudflare": couldNotReachCloudflare,
             "tryAgain": tryAgain,
+            "tryAgainAdvice": tryAgainAdvice,
+            "reportIfItHappensAgain": reportIfItHappensAgain,
             "newPasswordSavedTitle": newPasswordSavedTitle,
             "newPasswordSavedMessage": newPasswordSavedMessage,
             "askedForNowLabel": askedForNowLabel,

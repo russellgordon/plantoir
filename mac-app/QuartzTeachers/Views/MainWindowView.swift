@@ -271,14 +271,19 @@ struct MainWindowView: View {
         case .archivedSection(let identifier, let sectionNumber):
             if let item = archivedItem(withIdentifier: identifier) {
                 // Read about here, and restored only with its course, so the
-                // page has no button (#1002).
+                // page has no button and says what to do instead (#1002,
+                // ruling 269.1). Writing: "guide people on actions they can
+                // take".
                 ContentUnavailableView {
                     Label(
                         ArchivedItem.title(courseCode: item.courseCode, sectionNumber: sectionNumber),
                         systemImage: ArchivedItem.sectionSymbolName
                     )
                 } description: {
-                    Text(item.subtitle)
+                    Text(
+                        "\(item.subtitle). "
+                        + RestoreWholeCourseWording.restoreTheCourseForThisSection(course: item.courseCode)
+                    )
                 }
                 .navigationTitle(noneSelectedTitle)
             } else {

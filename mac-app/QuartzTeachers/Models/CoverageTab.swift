@@ -115,6 +115,12 @@ nonisolated struct CoverageTabRecord: Equatable, Sendable {
     /// be possibly out of date.
     let startedNs: Int64?
 
+    /// The names at the top of the course, hidden ones left out, as that
+    /// build started; nil in a record made before they were kept (#811), or
+    /// when they could not be read. `BuildFreshness.changedSince` compares
+    /// them in place of asking the course folder's own time.
+    let topNames: [String]?
+
     /// The page's file name in the folder, or nil when there is no map.
     let page: String?
 
@@ -169,6 +175,8 @@ nonisolated struct CoverageTabRecord: Equatable, Sendable {
         return CoverageTabRecord(
             buildId: object["buildId"] as? String,
             startedNs: startedNs,
+            // All or nothing: a list holding anything but text is no list.
+            topNames: object["topNames"] as? [String],
             page: object["page"] as? String,
             siteMapSwitchedOn: (object["siteMapSwitchedOn"] as? Bool) ?? true,
             hiddenPagesCounted: (object["hiddenPagesCounted"] as? Int) ?? 0,

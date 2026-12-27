@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The friendly face of a running task: an indeterminate progress bar
 /// with a plain-language phase description, and the detailed output
-/// tucked behind a "Show details" toggle.
+/// tucked behind a "Show Details" toggle.
 ///
 /// Layout contract: the header is pinned and fixed; the output area is
 /// a FIXED-HEIGHT scroll view that is clipped, so no amount of output
@@ -27,7 +27,7 @@ struct TaskProgressView: View {
     /// Every leg of a multi-destination deploy, in order — used TWICE:
     /// rendered as `DeployDestinationLinks` in place of the single-leg link
     /// section (right where `hidesSiteLink` skips it), and passed through
-    /// unchanged to `TaskConsoleView` so "Show details" can show EVERY
+    /// unchanged to `TaskConsoleView` so "Show Details" can show EVERY
     /// destination's own output so far, not just whichever leg happens to
     /// be `runner` right now. `nil` for everything else (a single
     /// destination, a preview), which looks exactly as it always has.
@@ -490,7 +490,7 @@ struct TaskProgressView: View {
                         // every succeeded destination's own link, not just
                         // this one (the last) leg's — in the SAME spot a
                         // single destination's own link would sit, above
-                        // "Show details", never down past the console.
+                        // "Show Details", never down past the console.
                         if hidesSiteLink {
                             if let allLegs {
                                 DeployDestinationLinks(legs: allLegs, openFolderInBrowser: openFolderInBrowser)
@@ -573,10 +573,7 @@ struct TaskProgressView: View {
 
             Divider()
 
-            TaskDetailsButton(
-                isShowingDetails: $isShowingDetails,
-                title: isShowingDetails ? "Hide details" : "Show details"
-            )
+            TaskDetailsButton(isShowingDetails: $isShowingDetails)
 
             if isShowingDetails {
                 // Fill the space below the pinned header — but declare a

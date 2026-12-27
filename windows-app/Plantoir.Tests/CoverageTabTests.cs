@@ -446,4 +446,34 @@ public sealed class CoverageTabTests : IDisposable
         Assert.Equal("asked Obsidian to open Curriculum/A1.1, curriculum expectation A1.1, from the Coverage tab",
                      CoverageTabTrail.ClickText(new CoverageItem.Outcome(CoverageItem.Result.Open, @"C:\c\Curriculum\A1.1.md", "Curriculum/A1.1"), "A1.1"));
     }
+
+    // ---- The keyboard, and the names at the top of the course (#811) -------------
+
+    /// <summary>A button that can no longer be pressed never keeps the keyboard; one that still can is left alone.</summary>
+    [Theory]
+    [InlineData(false, false, CoverageTabDisplay.FaceKind.Map, false, CoverageTabDisplay.KeyboardGoes.Nowhere)]
+    [InlineData(false, true, CoverageTabDisplay.FaceKind.Map, true, CoverageTabDisplay.KeyboardGoes.Nowhere)]
+    [InlineData(true, false, CoverageTabDisplay.FaceKind.Empty, true, CoverageTabDisplay.KeyboardGoes.Nowhere)]
+    [InlineData(false, true, CoverageTabDisplay.FaceKind.Map, false, CoverageTabDisplay.KeyboardGoes.ToTheCoverageTab)]
+    [InlineData(true, false, CoverageTabDisplay.FaceKind.Empty, false, CoverageTabDisplay.KeyboardGoes.ToTheCoverageTab)]
+    [InlineData(true, false, CoverageTabDisplay.FaceKind.Map, true, CoverageTabDisplay.KeyboardGoes.ToTheOtherButton)]
+    [InlineData(false, true, CoverageTabDisplay.FaceKind.Empty, true, CoverageTabDisplay.KeyboardGoes.ToTheOtherButton)]
+    [InlineData(true, false, CoverageTabDisplay.FaceKind.Map, false, CoverageTabDisplay.KeyboardGoes.ToTheCoverageTab)]
+    [InlineData(false, true, CoverageTabDisplay.FaceKind.CannotShow, false, CoverageTabDisplay.KeyboardGoes.ToTheCoverageTab)]
+    public void AGreyedButtonNeverKeepsTheKeyboard(bool onMakeTheMap, bool onMakeAgain, CoverageTabDisplay.FaceKind shows,
+                                                   bool canBePressed, CoverageTabDisplay.KeyboardGoes goes) =>
+        Assert.Equal(goes, CoverageTabDisplay.KeyboardAfter(onMakeTheMap, onMakeAgain, shows, canBePressed));
+
+    /// <summary>The names are read as written; anything but a list of text is a record without them.</summary>
+    [Theory]
+    [InlineData("""["Welcome.md", "Caf\u00e9"]""", new[] { "Welcome.md", "Caf\u00e9" })]
+    [InlineData("[]", new string[0])]
+    [InlineData("null", null)]
+    [InlineData("""["Welcome.md", 3]""", null)]
+    [InlineData("\"Welcome.md\"", null)]
+    public void TheNamesAtTheTopAreReadAsWritten(string written, string[]? names)
+    {
+        var record = CoverageTabRecord.Parse("""{"version": 1, "buildId": "b", "page": "m.html", "topNames": NAMES}""".Replace("NAMES", written))!;
+        Assert.Equal(names, record.TopNames);
+    }
 }
