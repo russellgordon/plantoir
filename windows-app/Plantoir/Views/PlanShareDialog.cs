@@ -589,16 +589,10 @@ public sealed class PlanShareDialog
         string? why = isWell ? null : _share.WhyItFailed;
         // A share that did reach the website: only the why is true of it.
         string? outcome = isWell ? "Done" : _share.WhatDidNotHappen ?? (why is null ? "Something went wrong" : null);
-        var line = new Grid { ColumnSpacing = 8 };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        if (isWell) line.Children.Add(new FontIcon { Glyph = Glyphs.CheckMark, FontSize = 14, Foreground = Themed("SystemFillColorSuccessBrush") });
-        else line.Children.Add(RefusedEntry.Mark(14));   // ruling 222.8
         TextBlock said = Paragraph(outcome ?? why!, "planShareOutcome", isStrong: outcome is not null);
-        Grid.SetColumn(said, 1);
-        line.Children.Add(said);
         var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
-        content.Children.Add(line);
+        // What went wrong is said in words alone, as an alert says it (ruling 273.1).
+        content.Children.Add(isWell ? AfterItsTick(said) : said);
         if (outcome is not null && why is not null) content.Children.Add(Paragraph(why, "planShareExplanation"));
         IReadOnlyList<string> toDo = isWell || why is not null ? Array.Empty<string>() : PlanSharingWording.NoKnownCause;
         for (int index = 0; index < toDo.Count; index++) content.Children.Add(Paragraph(toDo[index], $"planShareWhatToDo{index}"));
@@ -616,6 +610,18 @@ public sealed class PlanShareDialog
     }
 
     // ---- Pieces --------------------------------------------------------------
+
+    /// <summary>The words of a run that worked, after a green tick.</summary>
+    private static Grid AfterItsTick(TextBlock said)
+    {
+        var line = new Grid { ColumnSpacing = 8 };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.Children.Add(new FontIcon { Glyph = Glyphs.CheckMark, FontSize = 14, Foreground = Themed("SystemFillColorSuccessBrush") });
+        Grid.SetColumn(said, 1);
+        line.Children.Add(said);
+        return line;
+    }
 
     /// <summary>The words, then the button of the details, then the details, which take what height is left, 200 at most, and scroll.</summary>
     private Grid WithTheDetails(StackPanel content, bool isOpen)

@@ -2009,14 +2009,17 @@ before today, a domain that does not look like one, a page with no room for
 a key). A caution always carries its symbol, `exclamationmark.triangle`. A
 problem that stops carries the filled red circle with an exclamation mark,
 `exclamationmark.circle.fill`, **beside a row of a list and on a status line**
-(ruling 221.16: "Something went wrong", a course that cannot come across; a
+(ruling 221.16: "Something went wrong" in a section's window, a course that cannot come across; a
 place a deploy could not reach wears a plain cross instead, `xmark` in the
 primary label colour, as on Windows, ruling 223.14, beside a plain `checkmark`
 of the same bold weight and colour for a place that worked, ruling 225.G3), and **no sign in a sheet still being filled
 in** (ruling 221.2: Copy a Page, New Course, Schedule a Deploy) or **in a
 task's panel that says how it ended** (ruling 221.3: the website builder that
 could not start, a share not put back, plans that may still be open: the bold
-sentence, then the smaller text). There the words say that something is wrong,
+sentence, then the smaller text), nor before the line that says a finished
+sheet failed (ruling 273.1: "The unit plans were not shared.", and "Something
+went wrong" in New Course; `TaskProgressView` is told `isInASheet` by whoever
+shows it). There the words say that something is wrong,
 so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
 one place can be either, it asks which applies (Add Section: a number that
 cannot be added is red with no sign, a remark about one that can is orange

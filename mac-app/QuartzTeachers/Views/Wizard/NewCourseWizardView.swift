@@ -1047,7 +1047,8 @@ struct NewCourseWizardView: View {
                     runner: creator.runner,
                     title: progressTitle,
                     canCancel: false,
-                    taskForBuilderTrouble: creator.taskForBuilderTrouble
+                    taskForBuilderTrouble: creator.taskForBuilderTrouble,
+                    isInASheet: true
                 )
                 Spacer(minLength: 0)
             } else {

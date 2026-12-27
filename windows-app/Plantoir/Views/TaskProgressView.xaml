@@ -24,7 +24,8 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                     <FontIcon x:Name="OutcomeIcon" FontSize="14" Visibility="Collapsed" />
                     <!-- The red mark of an outcome that went wrong (ruling 222.8),
-                         drawn by RefusedEntry.Mark at each such outcome. -->
+                         drawn by RefusedEntry.Mark at each such outcome in a
+                         section's window; a dialog has none (ruling 273.1). -->
                     <Grid x:Name="OutcomeMark" Visibility="Collapsed" />
                     <TextBlock x:Name="PhaseText" Opacity="0.7"
                                AutomationProperties.AutomationId="taskPhaseLabel" />

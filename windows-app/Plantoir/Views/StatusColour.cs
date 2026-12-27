@@ -21,7 +21,8 @@ public enum StatusKind
 /// The one orange and the one red (#1029, the mac's <c>StatusColour</c>, #994).
 /// Red blocks, orange warns (Russell, 2026-11-18). A caution always carries its
 /// triangle. A problem that stops carries the red circle beside a row of a list
-/// and on a status line, and no sign in a sheet still being filled in
+/// and on a status line, and no sign in a sheet still being filled in or on the
+/// line that says a finished dialog failed
 /// (<c>shared-rules.json</c> → <c>savingSettings.refusedEntry.notMarked</c>).
 ///
 /// <para>The values are App.xaml's, for light and dark, and the system's own

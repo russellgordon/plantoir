@@ -59,6 +59,13 @@ public sealed partial class TaskProgressView : UserControl
     /// </summary>
     private ScriptRunner? _questionRefused;
 
+    /// <summary>
+    /// True where the panel stands in a dialog (New Course), whose last line has
+    /// no mark when it went wrong; in a section's window it has one (ruling
+    /// 273). Said by whoever makes the panel.
+    /// </summary>
+    internal bool IsInADialog { get; init; }
+
     public TaskProgressView()
     {
         InitializeComponent();
@@ -589,11 +596,12 @@ public sealed partial class TaskProgressView : UserControl
         OutcomeDetail.Visibility = detail is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 222.8).</summary>
+    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 222.8). In a dialog, the words alone (ruling 273.1).</summary>
     private void OutcomeWentWrong(string label, string? detail)
     {
         Outcome(label, "", Critical, detail);
         OutcomeIcon.Visibility = Visibility.Collapsed;
+        if (IsInADialog) return;   // Outcome has put the mark away
         OutcomeMark.Children.Clear();
         OutcomeMark.Children.Add(RefusedEntry.Mark(OutcomeIcon.FontSize));
         OutcomeMark.Visibility = Visibility.Visible;

@@ -25,6 +25,30 @@ struct WhyTakingLongButton: View {
     }
 }
 
+/// "Something went wrong", when Plantoir has no better words for how a task
+/// ended. In a section's window the red circle stands before it. In a sheet
+/// the words stand alone, as an alert says them (ruling 273.1). Alerts,
+/// https://developer.apple.com/design/human-interface-guidelines/alerts:
+/// "Use a caution symbol sparingly."
+struct TaskWentWrongLine: View {
+
+    // MARK: - Stored properties
+
+    let isInASheet: Bool
+
+    // MARK: - Body
+
+    var body: some View {
+        if isInASheet {
+            Text("Something went wrong")
+                .foregroundStyle(StatusColour.blocking.style)
+        } else {
+            Label("Something went wrong", systemImage: StatusColour.blocking.filledSymbolName)
+                .foregroundStyle(StatusColour.blocking.style)
+        }
+    }
+}
+
 /// `contracts/shared-rules.json` → `taskDetails` (Russell's ruling 269.3).
 ///
 /// Buttons, https://developer.apple.com/design/human-interface-guidelines/buttons:

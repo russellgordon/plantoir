@@ -400,8 +400,8 @@ struct PlanShareResultStep: View {
     }
 }
 
-/// What did not happen, with the sign of something wrong, then why
-/// (unitPlanning.share.oneSheet.failed). When Plantoir does not know why, what
+/// What did not happen, in bold with no mark before it, as an alert says it
+/// (ruling 273.1), then why (unitPlanning.share.oneSheet.failed). When Plantoir does not know why, what
 /// to do instead, a line each (`noKnownCause`, ruling 269.5). Writing: "be
 /// clear about what someone can do to fix it."
 struct PlanShareFailureSummary: View {
@@ -416,15 +416,10 @@ struct PlanShareFailureSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let says {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: StatusColour.blocking.filledSymbolName)
-                        .foregroundStyle(StatusColour.blocking.style)
-                        .accessibilityHidden(true)
-                    Text(says)
-                        .bold()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("planShareFailure")
-                }
+                Text(says)
+                    .bold()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("planShareFailure")
             }
             if let why {
                 Text(why)

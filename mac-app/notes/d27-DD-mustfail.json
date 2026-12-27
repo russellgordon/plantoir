@@ -1,0 +1,54 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/Planning/PlanShareSteps.swift",
+  "find": "                Text(says)\n                    .bold()\n                    .fixedSize(horizontal: false, vertical: true)\n",
+  "replace": "                Label(says, systemImage: StatusColour.blocking.filledSymbolName)\n                    .bold()\n                    .fixedSize(horizontal: false, vertical: true)\n",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testAShareThatFailedHasNoMark"
+  ],
+  "breaks": "the share sheet draws a mark before what did not happen"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Views/Console/TaskPanelParts.swift",
+  "find": "        if isInASheet {",
+  "replace": "        if !isInASheet {",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testSomethingWentWrongHasTheMarkInAWindowAndNotInASheet"
+  ],
+  "breaks": "the mark is in the sheet and not in the window"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift",
+  "find": "TaskWentWrongLine(isInASheet: isInASheet)",
+  "replace": "TaskWentWrongLine(isInASheet: false)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testThePanelDrawsTheMarkOnlyWhenItIsNotInASheet"
+  ],
+  "breaks": "the panel does not hand on that it is in a sheet"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift",
+  "find": "                    taskForBuilderTrouble: creator.taskForBuilderTrouble,\n                    isInASheet: true\n",
+  "replace": "                    taskForBuilderTrouble: creator.taskForBuilderTrouble\n",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testOnlyNewCourseShowsThePanelInASheet"
+  ],
+  "breaks": "New Course does not say that it is a sheet"
+ }
+]

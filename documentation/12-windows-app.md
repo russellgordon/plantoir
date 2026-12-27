@@ -11281,9 +11281,12 @@ message box over the folder picker had one until then. `FactsQuestionDialog.Body
 draws a question and a problem alike, so its caller says which
 (`reportsAProblem`): a question keeps Plantoir's icon. The banner on the
 planning bar (`PlanShareNoticeView`) is not a dialog and keeps its sign, as does
-the outcome line of a run that has ended: a tick, or, when it went wrong, the red
-circle with an exclamation mark that a refused box wears (ruling 222.8;
-`RefusedEntry.Mark`, in `TaskProgressView` and `PlanShareDialog.MakeEnded`).
+the outcome line of a run that has ended in a section's window: a tick, or, when
+it went wrong, the red circle with an exclamation mark that a refused box wears
+(ruling 222.8; `RefusedEntry.Mark`, in `TaskProgressView`). In a dialog that line
+has its tick when the run worked and no mark when it did not (ruling 273.1):
+`PlanShareDialog.MakeEnded`, and New Course, which makes its `TaskProgressView`
+with `IsInADialog`.
 "Cancelled" is no problem and keeps its own cross. `QuestionDialogScanTests` walks the
 contract's table; a new row there must be placed in it.
 

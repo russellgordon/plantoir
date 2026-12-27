@@ -15,7 +15,8 @@ namespace Plantoir.Views;
 /// in a circle at its trailing end, and under it the sentence that says why,
 /// in the same red with no sign of its own. This is the only place it is
 /// drawn: a box is put in one of these, and told <see cref="Show"/>; a status
-/// line that went wrong asks for the circle alone (<see cref="Mark"/>, ruling 222.8).
+/// line that went wrong asks for the circle alone (<see cref="Mark"/>, ruling 222.8); the line
+/// that says a finished dialog failed has none (ruling 273.1).
 /// </summary>
 /// <remarks>
 /// <para>The circle and the mark are the two glyphs WinUI's own InfoBar is

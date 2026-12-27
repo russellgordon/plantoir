@@ -84,6 +84,11 @@ struct TaskProgressView: View {
     /// Its ending is not drawn until this whole deploy has ended (#1148).
     let deployRun: SectionDeployRun?
 
+    /// True where the panel stands in a sheet (New Course), whose last line
+    /// has no mark when it went wrong; in a section's window it has one
+    /// (ruling 273). Said by whoever shows the panel.
+    let isInASheet: Bool
+
     @State var isShowingDetails: Bool = false
 
     // MARK: - Initializer
@@ -103,7 +108,8 @@ struct TaskProgressView: View {
         openFolderInBrowser: ((URL) -> Void)? = nil,
         taskForBuilderTrouble: BuilderTrouble.Task = .other,
         fullCloudflareAccount: FullCloudflareAccountPanel? = nil,
-        deployRun: SectionDeployRun? = nil
+        deployRun: SectionDeployRun? = nil,
+        isInASheet: Bool = false
     ) {
         self.runner = runner
         self.title = title
@@ -120,6 +126,7 @@ struct TaskProgressView: View {
         self.taskForBuilderTrouble = taskForBuilderTrouble
         self.fullCloudflareAccount = fullCloudflareAccount
         self.deployRun = deployRun
+        self.isInASheet = isInASheet
         _isShowingDetails = State(initialValue: showingDetailsForTesting)
     }
 
@@ -464,8 +471,7 @@ struct TaskProgressView: View {
                                 Label("Done", systemImage: "checkmark.circle.fill")
                                     .foregroundStyle(StatusColour.finished.style)
                             } else {
-                                Label("Something went wrong", systemImage: StatusColour.blocking.filledSymbolName)
-                                    .foregroundStyle(StatusColour.blocking.style)
+                                TaskWentWrongLine(isInASheet: isInASheet)
                             }
                         }
 

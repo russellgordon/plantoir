@@ -29,7 +29,7 @@ public sealed class NewCourseDialog : ContentDialog
 
     private readonly MainWindow _window;
     private readonly NewCourseCreator _creator;
-    private readonly TaskProgressView _progress = new();
+    private readonly TaskProgressView _progress = new() { IsInADialog = true };
 
     // A searchable picker, not a plain field: matches the mac wizard's own
     // course-code combo box (contracts don't cover this — it's visual, see

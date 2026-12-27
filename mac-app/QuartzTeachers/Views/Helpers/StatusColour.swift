@@ -127,7 +127,8 @@ enum StatusColour {
     /// sentence alone, exactly as before. Not for text a teacher can select
     /// and copy, because the symbol would be copied with it; and, for a
     /// problem that stops, only beside a row of a list or on a status line: in
-    /// a sheet still being filled in, use `RefusedEntry.sentence` (ruling 221.2).
+    /// a sheet still being filled in, use `RefusedEntry.sentence` (ruling 221.2),
+    /// and the line that says a finished sheet failed has no mark (ruling 273.1).
     func sentence(_ words: String) -> Text {
         let symbol: Image = Image(systemName: symbolName)
         return Text("\(symbol) \(words)")
