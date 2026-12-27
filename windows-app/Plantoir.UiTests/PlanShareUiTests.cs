@@ -185,6 +185,7 @@ public class PlanShareUiTests
         Assert.False(plantoir.WaitForExit(StaysUpFor), "Plantoir went before the share was put back; --put-back "
             + (File.Exists(began) ? "had begun" : "was never started"));
         Assert.True(DialogSaying(app, PlanSharingWording.PuttingBack) is not null, "nothing says that the plans are being put back");
+        WindowPicture.IfAsked(app.Window, "801-share-after-quit-anyway");
         Assert.True(Retry.WhileFalse(() => File.Exists(began), Patience).Result, "--put-back was never started");
         Assert.StartsWith($"{Code} --plans --put-back --cancelled --do-not-wait --year {year}", File.ReadAllText(began));
         Assert.True(File.Exists(record));
