@@ -141,6 +141,21 @@ public static partial class AssistWording
     public static string NoClassOnThatDayForAMeeting(string weekday, string date, string code, int number) =>
         NoClassOnThatDay(weekday, date, code, number, ClassNoun.Meeting);
 
+    // #1031: said only on Windows (shared-rules.json → clubWords.onWindows), each held to both its keys by ClubWordsTests.
+
+    /// <summary>A publish or a hide whose last day is not after its first.</summary>
+    internal static string NoClassBetweenTheseDays(string from, string until, ClassNoun noun) =>
+        $"No {One(noun)} can be on or after {from} and also before {until}.";
+
+    /// <summary>Another program has the dates a section remembers; said after "Nothing was changed: ", as the two below are.</summary>
+    internal static string ClassDatesInUseElsewhere(ClassNoun noun) =>
+        $"another program, such as a syncing service, is using this section’s {One(noun)} dates. Try again in a moment.";
+
+    internal static string ClassDatesNotRead(ClassNoun noun) => $"this section’s {One(noun)} dates could not be read.";
+
+    internal static string ClassDatesNotReadWindowsSaid(string reason, ClassNoun noun) =>
+        ClassDatesNotRead(noun) + " Windows said: " + reason;
+
     /// <summary>The section check's third group (mac #96): what it found.</summary>
     public static string LinkedOnlyFromHiddenClasses(int count, ClassNoun noun = ClassNoun.Class) =>
         $"{count} visible {(count == 1 ? "page is" : "pages are")} linked only from {Many(noun)} students cannot see yet, " +

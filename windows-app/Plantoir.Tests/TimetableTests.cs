@@ -989,6 +989,67 @@ public class ReDateTests : IDisposable
         Assert.Equal(timetableBefore, File.ReadAllBytes(timetable));
     }
 
+    /// <summary>One of <c>clubWords.onWindows</c>'s sentences (#1031).</summary>
+    private static string OnWindows(string key) =>
+        ContractLoader.LoadJson("shared-rules.json")["clubWords"]!["onWindows"]![key]!.ToString();
+
+    /// <summary>
+    /// #1031: a club's teacher reads "meeting" when the dates its section
+    /// remembers could not be read; the model reads the class form (#267).
+    /// </summary>
+    [Theory]
+    [InlineData(true, "classDatesInUseElsewhere")]
+    [InlineData(false, "classDatesNotRead")]
+    public void AClubsTeacherReadsMeetingWhenItsDatesCouldNotBeRead(bool heldByAnotherProgram, string key)
+    {
+        string settings = Path.Combine(_folder, "courses", "ICS3U", "course_config.json");
+        var config = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
+        config["class_noun"] = "meeting";
+        File.WriteAllText(settings, config.ToJsonString());
+        var (workspace, plan, _, timetable, _) = AReDateOntoANewTimetable(seams: null);
+        // The conversation's copy already made, as in the test of a held timetable above.
+        typeof(AssistWorkspace).GetMethod("BackUpOnceForThisConversation",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(workspace, [workspace.Course("ICS3U"), 1, null]);
+        AssistRefusal refused;
+        if (heldByAnotherProgram)
+        {
+            using (new FileStream(timetable, FileMode.Open, FileAccess.Read, FileShare.None))
+                refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyReDate(plan));
+        }
+        else
+        {
+            File.Delete(timetable);
+            Directory.CreateDirectory(timetable);
+            refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyReDate(plan));
+        }
+        Assert.Equal("Nothing was changed: " + OnWindows(key + "ForAMeeting"), refused.ForTheTeacher);
+        Assert.Equal("Nothing was changed: " + OnWindows(key), refused.Message);
+    }
+
+    /// <summary>
+    /// #1031: Windows' own refusal, and a rollover stopped by it whose older
+    /// website record could not go back, keep both copies apart too.
+    /// </summary>
+    [Fact]
+    public void ARolloverStoppedByItsDatesKeepsTheTeachersWordApart()
+    {
+        var denied = new IOException("Access to the path is denied.", unchecked((int)0x80070005));
+        var unread = new ClassDatesNotReadException(denied, ClassNoun.Meeting);
+        string forTheTeacher = OnWindows("classDatesNotReadWindowsSaidForAMeeting").Replace("{reason}", HeldFiles.SystemWords(denied));
+        string forTheModel = OnWindows("classDatesNotReadWindowsSaid").Replace("{reason}", HeldFiles.SystemWords(denied));
+        AssistWorkspace workspace = Open();
+
+        var stopped = workspace.RefusalForARolloverThatStopped(unread, PartWayWhat.TheSectionsClassDates, "ICS3U", 1, null, []);
+        Assert.Equal("Nothing was changed: " + forTheTeacher, stopped.ForTheTeacher);
+        Assert.Equal("Nothing was changed: " + forTheModel, stopped.Message);
+
+        var stillMoved = new AssistWorkspace.RolloverStoppedAfterARecordMovedException(unread.Message, unread);
+        var moved = workspace.RefusalForARolloverThatStopped(stillMoved, PartWayWhat.TheSectionsClassDates, "ICS3U", 1, null, []);
+        Assert.Equal(RolloverStillMovedWording.DidNotHappen("ICS3U", 1, forTheTeacher), moved.ForTheTeacher);
+        Assert.Equal(RolloverStillMovedWording.DidNotHappen("ICS3U", 1, forTheModel), moved.Message);
+    }
+
     /// <summary>
     /// A timetable Windows refuses to read (not held by another program)
     /// says Windows' own words after the curly apostrophe (W7b2-9 review 1,

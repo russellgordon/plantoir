@@ -335,17 +335,17 @@ public sealed class TimetableMemory
     /// "Nothing was changed: ". Another program holding it; the system's own
     /// words without the path when Windows refused the read; and, for
     /// Plantoir's own refusal (a folder where the file belongs, which carries
-    /// no Windows error), no "Windows said" (W7b2-11 review 1, LOW 2). In no
-    /// contract on either side: the mac's file system has no such lock.
+    /// no Windows error), no "Windows said" (W7b2-11 review 1, LOW 2). The
+    /// words are <c>shared-rules.json</c> → <c>clubWords.onWindows</c>, said
+    /// only here: the mac's file system has no such lock.
     /// </summary>
-    internal static string WhyTheClassDatesCouldNotBeRead(IOException error)
+    internal static string WhyTheClassDatesCouldNotBeRead(IOException error, ClassNoun noun = ClassNoun.Class)
     {
-        if (HeldFiles.IsSharingViolation(error))
-            return "another program, such as a syncing service, is using this section’s class dates. Try again in a moment.";
+        if (HeldFiles.IsSharingViolation(error)) return AssistWording.ClassDatesInUseElsewhere(noun);
         bool windowsRefusedIt = (error.HResult & unchecked((int)0xFFFF0000)) == unchecked((int)0x80070000);
         return windowsRefusedIt
-            ? "this section’s class dates could not be read. Windows said: " + HeldFiles.SystemWords(error)
-            : "this section’s class dates could not be read.";
+            ? AssistWording.ClassDatesNotReadWindowsSaid(HeldFiles.SystemWords(error), noun)
+            : AssistWording.ClassDatesNotRead(noun);
     }
 
     /// <summary>
@@ -421,4 +421,15 @@ public sealed class TimetableWriteOutcome
     // ---- Functions -------------------------------------------------------------------
 
     internal static TimetableWriteOutcome LeftPartWay(UndoStepLeftPartWayException partWay) => new(true, partWay);
+}
+
+/// <summary>
+/// The dates a section remembers could not be read as a re-date or a rollover
+/// was planned (#1031): the message is the model's copy, the class form;
+/// <see cref="ForTheTeacher"/> is in the course's noun.
+/// </summary>
+internal sealed class ClassDatesNotReadException(IOException underlying, ClassNoun noun)
+    : IOException(TimetableMemory.WhyTheClassDatesCouldNotBeRead(underlying), underlying)
+{
+    public string ForTheTeacher { get; } = TimetableMemory.WhyTheClassDatesCouldNotBeRead(underlying, noun);
 }

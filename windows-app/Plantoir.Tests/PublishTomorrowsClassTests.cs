@@ -175,17 +175,16 @@ public class PublishTomorrowsClassTests : IDisposable
     }
 
     /// <summary>
-    /// A day read correctly with no class on it is refused, with the days that
-    /// DO have one — rather than publishing the nearest thing.
+    /// A day read correctly with no class on it is refused, naming the day and
+    /// what to ask next, rather than publishing the nearest thing (#1214).
     /// </summary>
     [Fact]
-    public void ADayWithNoClassIsRefusedAndTheRealOnesAreNamed()
+    public void ADayWithNoClassIsRefusedNamingTheDay()
     {
         // Saturday: a real day, correctly read, with nothing taught on it.
         string said = Tools().PlanPublishClassOn("ICS3U", 1, "saturday").Detail();
 
-        Assert.Contains("has no class on 2026-09-12", said);
-        Assert.Contains("2026-09-08 to 2026-09-10", said);
+        Assert.Equal(AssistWording.NoClassOnThatDay("Saturday", "2026-09-12", "ICS3U", 1), said);
     }
 
     // ---- The fixture -----------------------------------------------------

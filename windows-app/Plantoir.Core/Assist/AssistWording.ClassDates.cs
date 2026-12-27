@@ -136,13 +136,9 @@ public static class ClassDatesDialogWords
     public static string DatesAreOpenForEditing(string code, int number) =>
         $"Here you are — the dates for {code} Section {number} are open for editing. ";
 
-    /// <summary>How the answer begins when no class is taught on the day asked for, up to the day.</summary>
-    internal static string HasNoClassOn(string code, int number) => $"{code} Section {number} has no class on ";
-
-    /// <summary>Whether <paramref name="said"/> is the answer that no class is taught on the day asked for, in either noun.</summary>
+    /// <summary>Whether <paramref name="said"/> is the answer that no class is taught on the day asked for, in the course's noun.</summary>
     private static bool SaysNoClassIsOnThatDay(string said, Course course, int section) =>
-        said.Contains(HasNoClassOn(course.Code, section), StringComparison.Ordinal)
-        || said.Contains(AssistWording.NoClassOnThatDayEnds(course.Code, section, ClassNoun.Meeting), StringComparison.Ordinal);
+        said.Contains(AssistWording.NoClassOnThatDayEnds(course.Code, section, course.Configuration.ClassNoun), StringComparison.Ordinal);
 
     /// <summary>
     /// Whether the assistant's window puts its dates card under

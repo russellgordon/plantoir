@@ -101,6 +101,53 @@ public sealed class ClassDatesSayWhyTests : IDisposable
     }
 
     /// <summary>
+    /// #1214: the answer for a day with no class is the contract's
+    /// <c>noClassOnThatDay</c>, planned or asked for outright: the teacher's in
+    /// the course's noun, the model's in the class form in every course (#267).
+    /// </summary>
+    [Theory]
+    [InlineData("class")]
+    [InlineData("meeting")]
+    public async Task ADayWithNoClassIsAnsweredInTheContractsWords(string noun)
+    {
+        var tools = new PlantoirTools(Open(noun));
+        var planned = tools.PlanPublishClassOn("ICS3U", 1, "2026-09-12");
+        var asked = await tools.PublishClassOn("ICS3U", 1, "2026-09-12", new Progress<ProgressNotificationValue>(), default, preview: false);
+
+        foreach (var answer in new[] { planned, asked })
+        {
+            Assert.Equal(NoClassOnTheTwelfth(noun), answer.Summary());
+            Assert.Equal(NoClassOnTheTwelfth("class"), answer.Detail());
+        }
+    }
+
+    /// <summary>#1031: a range that ends before it begins is refused in the course's noun; the model reads the class form.</summary>
+    [Theory]
+    [InlineData("class")]
+    [InlineData("meeting")]
+    public void ARangeThatEndsBeforeItBeginsIsRefusedInTheCoursesNoun(string noun)
+    {
+        var answer = new PlantoirTools(Open(noun)).PlanUnpublishPages("ICS3U", 1, onOrAfter: "2026-10-01", before: "2026-09-01");
+
+        Assert.Equal(NoClassBetween(noun), answer.Summary());
+        Assert.Equal(NoClassBetween("class"), answer.Detail());
+    }
+
+    private static string NoClassBetween(string noun) =>
+        ContractLoader.LoadJson("shared-rules.json")["clubWords"]!["onWindows"]!
+            [noun == "meeting" ? "noClassBetweenTheseDaysForAMeeting" : "noClassBetweenTheseDays"]!.ToString()
+            .Replace("{from}", "2026-10-01").Replace("{until}", "2026-09-01");
+
+    /// <summary>The contract's own example of the answer, with this section and this day in it.</summary>
+    private static string NoClassOnTheTwelfth(string noun)
+    {
+        string example = Sentence("noClassOnThatDay", noun);
+        Assert.Contains("Tuesday, 2026-12-08", example, StringComparison.Ordinal);
+        Assert.Contains("COMP Section 2", example, StringComparison.Ordinal);
+        return example.Replace("Tuesday, 2026-12-08", "Saturday, 2026-09-12").Replace("COMP Section 2", "ICS3U Section 1");
+    }
+
+    /// <summary>
     /// #1198: no class on the day asked for. With no dates on file the answer
     /// offers them and says what they are for; with dates on file it has
     /// another cause, and offers nothing (the mac's

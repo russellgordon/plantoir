@@ -64,6 +64,18 @@ public sealed class ClubWordsTests
         foreach (var (key, what) in words) Pair(Assist, key, noun => AssistWording.PartWay(what, noun));
     }
 
+    /// <summary>The four sentences only Windows says (<c>clubWords.onWindows</c>): the block holds these and no other.</summary>
+    [Fact]
+    public void TheWordsSaidOnlyOnWindowsAreTheCoursesOwn()
+    {
+        JsonObject words = Rules["clubWords"]!["onWindows"]!.AsObject();
+        Pair(words, "noClassBetweenTheseDays", noun => AssistWording.NoClassBetweenTheseDays("{from}", "{until}", noun));
+        Pair(words, "classDatesInUseElsewhere", AssistWording.ClassDatesInUseElsewhere);
+        Pair(words, "classDatesNotRead", AssistWording.ClassDatesNotRead);
+        Pair(words, "classDatesNotReadWindowsSaid", noun => AssistWording.ClassDatesNotReadWindowsSaid("{reason}", noun));
+        Assert.Equal(9, words.Count);
+    }
+
     [Fact]
     public void TheAssistantsOtherWordsAreTheCoursesOwn()
     {

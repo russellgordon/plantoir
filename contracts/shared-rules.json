@@ -3,6 +3,7 @@
     "note": "#1031: in a club (a course whose class_noun is \"meeting\") every sentence a teacher reads says the club's word. ONE rule, the one assist-wording.json has followed since #267 and #1027: a sentence that says class has a twin beside it, under the same key with ForAMeeting on the end, written out in full (articles and plurals agree). The app picks by the noun of the course the sentence is about. A course that is not a club reads the plain key, letter for letter as before. What the assistant's model reads stays the plain key.",
     "tables": [
       "activityTrail.mustRecord",
+      "clubWords.onWindows",
       "copyingAPageBetweenCourses.wording",
       "courseSettingsWording",
       "linksChecklist.wording",
@@ -29,7 +30,11 @@
       "reason",
       "rowCaptionNumbered",
       "pageNaming",
-      "blankClassNumber"
+      "blankClassNumber",
+      "noClassBetweenTheseDays",
+      "classDatesInUseElsewhere",
+      "classDatesNotRead",
+      "classDatesNotReadWindowsSaid"
     ],
     "keysNote": "In copyingAPageBetweenCourses.wording, courseSettingsWording and linksChecklist.wording every key is a sentence unless commentaryKeys names it. In the other tables only the keys named in keysThatAreSentences are, and in specialFoldersHelp.rows why is one too.",
     "commentaryKeys": [
@@ -42,6 +47,17 @@
     ],
     "staysClass": {
       "class website": "the product's name for any site it builds"
+    },
+    "onWindows": {
+      "note": "#1031. Four sentences said ONLY on Windows, for good, each with its twin; the mac reads none of them and owes nothing. noClassBetweenTheseDays refuses a publish or a hide whose last day is not after its first ({from} and {until}, both 2026-10-01); the mac does not refuse it, its plan says nothing would change. The other three follow \"Nothing was changed: \" when a re-date or a rollover could not read the dates a section remembers: another program has them (the mac has no such lock; the owner's words of 2026-11-25), Windows refused the read ({reason} is Windows' own words, without the path), or Plantoir refused it itself. They are not in assist-wording.json because that file is written from the mac's own sentences. What an assistant's model reads is the plain key.",
+      "noClassBetweenTheseDays": "No class can be on or after {from} and also before {until}.",
+      "noClassBetweenTheseDaysForAMeeting": "No meeting can be on or after {from} and also before {until}.",
+      "classDatesInUseElsewhere": "another program, such as a syncing service, is using this section’s class dates. Try again in a moment.",
+      "classDatesInUseElsewhereForAMeeting": "another program, such as a syncing service, is using this section’s meeting dates. Try again in a moment.",
+      "classDatesNotRead": "this section’s class dates could not be read.",
+      "classDatesNotReadForAMeeting": "this section’s meeting dates could not be read.",
+      "classDatesNotReadWindowsSaid": "this section’s class dates could not be read. Windows said: {reason}",
+      "classDatesNotReadWindowsSaidForAMeeting": "this section’s meeting dates could not be read. Windows said: {reason}"
     }
   },
   "activityTrail": {

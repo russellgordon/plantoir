@@ -197,7 +197,7 @@ public class SectionMenuServerTests : IDisposable
 
         Assert.Equal(AssistWording.NothingToUndo, tools.UndoLastChange().Summary());
         var answer = await tools.PublishClassOn("ICS3U", 1, "2026-10-05", NoProgress, default, preview: false);
-        Assert.StartsWith("ICS3U Section 1 has no class on 2026-10-05.", answer.Summary());
+        Assert.Equal(AssistWording.NoClassOnThatDay("Monday", "2026-10-05", "ICS3U", 1), answer.Summary());
         Assert.False(window.SpeaksFromTheMenu);
         Assert.True(window.ServesTheLocalWindow);
     }
