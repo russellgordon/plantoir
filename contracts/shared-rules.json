@@ -624,6 +624,14 @@
         "why": "Scheduling a section that already has a scheduled deploy removes the old one - deliberately, since a section has one per working folder (one per Mac until #237) - and until issue #195 (2026-09-23) nothing said so, before or after. The old job leaves nothing behind once it is replaced, so a teacher who set Friday and then Saturday and asks why it went on Saturday has no answer anywhere unless this line exists. The approval card and the schedule sheet now say it BEFORE anything is written (wording.scheduleReplaces); this is the record AFTERWARDS. Written where the replacement happens, in the one function every way of scheduling reaches, so it cannot be missing from one of them. Not written when the old deploy was set for the same minute, or had already gone by: neither is a promise being broken. Since #237 the old deploy is always THIS working folder's - another folder's deploy of the same section is a different alarm, left standing and not named - and that includes one this folder set before #237 under the old name, which scheduling again retires."
       },
       {
+        "event": "missed scheduled deploy started",
+        "carries": "the course and the section, and when the deploy had been set for",
+        "line": "{course}/{section} · asked Windows to start the deploy set for {when}, because its time had passed when Plantoir opened",
+        "why": "#1179, ruling 257.3. A site that changes a minute after Plantoir opens looks like something the teacher did. This says it was the deploy they had set, and that Windows had not started it by itself.",
+        "appliesOn": ["windows"],
+        "appliesOnWhy": "PERMANENT: scheduledDeployCancellation.missedOnWindows."
+      },
+      {
         "carries": "the course code, the section number, the moment asked for, and - when the section already had a scheduled deploy - whether that one still stands; or, since #322, for a deploy refused BEFORE anything was written, the destination it was refused for by kind (Netlify, Cloudflare Pages or a folder - never a folder's path) and the refusal's first sentence. Since #396 that destination is the one that CAUSED the refusal - for a course that also deploys to Cloudflare Pages, refused over the Account ID, 'deploying to Cloudflare Pages', where it used to name the primary whatever the cause; a refusal that is not about a destination (a time already passed, a course kept for reference) names every destination by kind, joined 'A and B' Since #439, when the re-set failed after ending an earlier run's app, a second line says that section's earlier deploy was still working and will finish on its own.",
         "event": "scheduled deploy could not be set",
         "why": "Added 2026-09-24 with issue #195's fix review. 'I set it for Friday and it never went' is otherwise answered only by the refusal that was on screen at the time, which nobody quotes a week later. The two ways it fails leave DIFFERENT things behind, and the line has to say which: when the new deploy's files could not be WRITTEN, the old deploy's plist is still on disk (the failed write is atomic and everything before it writes elsewhere), so it is handed back to macOS and the line says it still stands - saying 'turned off' there would be false, because the old job would still fire; when macOS REFUSED the new one after its plist was written, the old one's plist has been overwritten, so it is gone, and 'scheduled deploy turned off' says so beside this line - including when the old one was set for the same minute, which the card rightly leaves unsaid but whose loss is still a loss. Widened by #322 (2026-09-26) to a refusal at the ACT - the schedule sheet's button, or schedule_deploy from either assistant - because #322 took a code read to diagnose: the assistant refused a course the teacher had just saved as deploying to a folder, as 'never deployed', from a copy of the settings that still said Netlify, and nothing on the trail named the destination. With this line the contradiction would have sat two lines under 'saved the settings'. NOT written by the approval card or plan_scheduled_deploy, which are advisory and repeat; the destination is named by kind, so no path reaches the trail."
@@ -5608,6 +5616,23 @@
         }
       ]
     },
+    "missedOnWindows": {
+      "appliesOn": ["windows"],
+      "appliesOnWhy": "PERMANENT: launchd runs a missed job at the mac's next wake by itself. Task Scheduler gives up after one try when nobody is signed in.",
+      "rule": "Ruling 257.3 (2026-12-27, #1179): a deploy whose time passed while the PC was off or asleep, or while nobody was signed in, goes out by itself soon after the teacher next signs in, whether or not Plantoir is opened. The task keeps its start at the set time, and from then on is tried again every tryAgainEvery for as long as it stands. The run decides everything else, as at the set time: howLateIsTooLate first.",
+      "tryAgainEvery": "PT5M",
+      "once": "The job is run once only. A run removes its task when it ends. If Windows will not remove the task, the run takes the job away, so a later start finds nothing to do. A run that has begun to deploy says so beside its job, and a later start of the same job deploys nothing and removes the task.",
+      "whenPlantoirOpens": {
+        "rule": "For a PC that does not allow the start after a sign-in: when Plantoir opens, it asks Windows to start each scheduled deploy whose time has passed and that has not begun, in any working folder. One that is too late is started as well, since the run is what cancels it and tells the teacher.",
+        "cases": [
+          {"name": "its time passed twenty minutes ago and it has not begun", "minutesPast": 20, "hasBegun": false, "expectStarted": true},
+          {"name": "its time passed eight days ago: the run cancels it and says so", "minutesPast": 11520, "hasBegun": false, "expectStarted": true},
+          {"name": "its time is still to come", "minutesPast": -20, "hasBegun": false, "expectStarted": false},
+          {"name": "its run has begun to deploy", "minutesPast": 20, "hasBegun": true, "expectStarted": false}
+        ]
+      },
+      "shownAsSetFor": "A deploy whose time has passed is not shown as still to come: the next try is Windows' business, never the time beside the section."
+    },
     "theSetting": {
       "key": "scheduled_deploy_may_run_late_days",
       "where": "Course Settings, under Deploying, beside the other deploying settings. NOT in the new-course wizard: a brand-new course cannot have anything scheduled, because a section that has never been deployed cannot be scheduled at all.",
@@ -6364,10 +6389,22 @@
       "rows": [
         { "label": "Goes to", "value": "{destinations}" },
         { "label": "Includes", "value": "Everything you write before then" },
-        { "label": "Until then", "value": "Leave this PC on and awake, plugged in, with the lid open" },
+        { "label": "Until then", "value": "Stay signed in, and leave this PC on and awake, plugged in, with the lid open" },
         { "label": "If it is off or asleep", "value": "Windows deploys the next time the PC is on and you are signed in" },
         { "label": "If that is over {window} late", "value": "The deploy is cancelled, and the site stays as it is" },
         { "label": "If the build fails", "value": "Nothing is deployed, and the site stays as it is" }
+      ]
+    },
+    "staySignedInOnWindows": {
+      "appliesOn": ["windows"],
+      "appliesOnWhy": "PERMANENT: the mac's words stay (ruling 257.2). Task Scheduler starts the deploy only while the teacher is signed in; what the mac needs is said in the mac's own sentences.",
+      "rule": "Ruling 257.2 (2026-12-27, #1179): every place on a PC that says what the PC needs at the time also says to stay signed in. The dialog's own words are dialogRowsOnWindows, the row Until then. Tried on 2026-12-26: a PC that was on, with nobody signed in at the set time, did not deploy.",
+      "clockBesideASection": "This computer must be on and awake, with you signed in.",
+      "assistantAsksAndAnswers": "on and awake then, with the lid open and you signed in.",
+      "assistantPlanList": [
+        "switched on, and awake — not asleep, shut down, or hibernating",
+        "signed in to your own account",
+        "with the lid open, if closing it puts it to sleep"
       ]
     },
     "wording": {
