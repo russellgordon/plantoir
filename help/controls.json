@@ -4125,6 +4125,15 @@
     "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },
+  "sharePlanMenuFind": {
+   "label": "Find…",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/App/PlanShareCommands.swift"
+   },
+   "windows": {
+    "none": "Windows has no Find in its Edit menu; the search field is in the dialog."
+   }
+  },
   "sharePlanDontShare": {
    "label": "Move to Not Shared",
    "mac": {

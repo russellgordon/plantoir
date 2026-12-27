@@ -103,7 +103,7 @@ The {{sheet}} says this of its tables:
 - The plan's own pages, pictures, stylesheets and fonts always go, and are not listed.
 
 {{mac}}
-You can use the menus as well: {{menu:editFindFind}} goes to the search field, and {{menu:editMoveToShared}} and {{menu:editMoveToNotShared}} move the selected documents.
+You can use the Edit menu as well. {{control:sharePlanMoveToShared}} and {{control:sharePlanDontShare}} there move the selected documents. {{control:sharePlanMenuFind}}, in its Find submenu, goes to the search field.
 {{/mac}}
 
 ## What the warning says
