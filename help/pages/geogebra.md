@@ -4,6 +4,7 @@ checked: 2.0.0
 covers:
 - contracts/shared-rules.json
 - scripts/geogebra.py
+- scripts/pasted_frames.py
 - support/agent_guidance/skills/plantoir-page-authoring/SKILL.md
 keywords:
 - GeoGebra
