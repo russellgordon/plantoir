@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 
@@ -145,10 +146,13 @@ public sealed class HelpCannotBeShownTests : IDisposable
             Assert.DoesNotContain("@import", source);
             Assert.DoesNotContain("url(", source);
         }
-        Assert.DoesNotContain("type=\"module\"", File.ReadAllText(Path.Combine(help, "build_help.py")));
+        // Where the page's script lines are written.
+        string render = File.ReadAllText(Path.Combine(help, "helpbook", "render.py"));
+        Assert.Contains("<script src=\"assets/search-index.js\"></script>", render);
+        Assert.DoesNotContain("type=\"module\"", render);
     }
 
-    /// <summary>The window never closes itself: the one failure shows the words in the page's place.</summary>
+    /// <summary>The window never closes itself: every failure shows the words in the page's place.</summary>
     [Fact]
     public void TheWindowStaysAndSaysSo()
     {
@@ -175,10 +179,51 @@ public sealed class HelpCannotBeShownTests : IDisposable
         Assert.DoesNotContain("ActivityTrail", asked);
         Assert.DoesNotContain("Tips", Body("public static void ShowPage(string id)"));
 
+        Assert.Single(Regex.Matches(Window, @"\bItIsShown\(\);"));
+        string ended = Body("private void ALoadEnded(");
+        Assert.Matches(@"if \(load\.IsSuccess\)\s*\{[^}]*\bItIsShown\(\);", ended);
+        Assert.Contains("load.NavigationId != _navigation) return;", ended);
+        Assert.Contains("core.NavigationCompleted += Ended;", Window);
+        Assert.Contains("PlantoirHelp.CouldNotShowTrailLineFor(id)", Body("private void SayThatItCannotBeShown()"));
+    }
+
+    /// <summary>A page that is missing or did not load ends in the words too; a load dropped for a newer one does not.</summary>
+    [Fact]
+    public void APageThatDidNotLoadIsSaid()
+    {
+        string ended = Body("private void ALoadEnded(");
+        int dropped = ended.IndexOf("CoreWebView2WebErrorStatus.OperationCanceled) return;", StringComparison.Ordinal);
+        Assert.True(dropped > 0 && ended.IndexOf("SayThatItCannotBeShown();", StringComparison.Ordinal) > dropped, "a page that did not load says nothing");
+    }
+
+    /// <summary>A search typed while the first page loads does not take over that page's line.</summary>
+    [Fact]
+    public void TheLineIsAboutThePageTheAppAskedFor()
+    {
+        Assert.Contains("window._askedForId = id;", Body("private static void Show(Func<HelpBook, string?> address, string id)"));
+        Assert.DoesNotContain("_askedForId", Body("private void Search(string words)") + Body("private void GoTo(string address, string id)"));
+        string shown = Body("private void ItIsShown()");
+        Assert.Contains("if (_askedForId is not { } id) return;", shown);
+        Assert.Contains("PlantoirHelp.TrailLineFor(id)", shown);
+        Assert.Contains("TheTipIsUsed(id);", shown);
+    }
+
+    /// <summary>Whatever fails while the view is made ends in the words, and the next asking may try again.</summary>
+    [Fact]
+    public void TheViewIsMadeInsideTheTry()
+    {
         string make = Body("private async Task MakeTheViewAsync()");
-        int navigated = make.IndexOf("core.Navigate(_wanted);", StringComparison.Ordinal);
-        Assert.True(navigated > 0 && make.IndexOf("ItIsShown();", StringComparison.Ordinal) > navigated, "the trail speaks before the page is asked for");
-        Assert.Contains("PlantoirHelp.TrailLineFor(_wantedId)", Body("private void ItIsShown()"));
-        Assert.Contains("PlantoirHelp.CouldNotShowTrailLineFor(_wantedId)", Body("private void SayThatItCannotBeShown()"));
+        int begins = make.IndexOf("try\n", StringComparison.Ordinal);
+        Assert.True(begins > 0 && make.IndexOf("new WebView2", StringComparison.Ordinal) > begins, "a view that cannot be made is not caught");
+    }
+
+    /// <summary>The window's listeners go with the view, and the view with the window.</summary>
+    [Fact]
+    public void TheListenersAreTakenOff()
+    {
+        Assert.Contains("core.NavigationStarting -= Begins;", Window);
+        Assert.Contains("core.NavigationCompleted -= Ended;", Window);
+        Assert.Contains("stopListening?.Invoke();", Body("private void LetGoOfTheView()"));
+        Assert.Matches(@"Closed \+= \(_, _\) =>\s*\{[^}]*LetGoOfTheView\(\);", Window);
     }
 }

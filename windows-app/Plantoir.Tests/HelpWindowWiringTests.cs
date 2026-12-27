@@ -53,7 +53,8 @@ public class HelpWindowWiringTests
     {
         int environment = Window.IndexOf("await LocalPagesEnvironment.GetAsync()", StringComparison.Ordinal);
         int attach = Window.IndexOf("GuardedSite.Attach(core, environment, _book.Guard,", StringComparison.Ordinal);
-        int first = Window.IndexOf("core.Navigate(_wanted", StringComparison.Ordinal);
+        int first = Window.IndexOf("            AskForThePage(core);", StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(Window, @"\.Navigate\("));
         Assert.True(environment > 0 && attach > environment && first > attach, "the page is asked for before the guards");
         Assert.DoesNotContain("SetVirtualHostNameToFolderMapping(", Window);
     }

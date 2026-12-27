@@ -31,6 +31,17 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
         Assert.Contains("STYLE block", _run.Output.StepAfter("navigate=" + _run.Book.SearchAddress("snow day"), 1));
     }
 
+    /// <summary>
+    /// A page that is not in the book ends as a load that failed, which is what
+    /// the Help window waits to hear (<c>HelpCannotBeShownTests</c>); one that is there does not.
+    /// </summary>
+    [Fact]
+    public void APageThatIsNotThereIsALoadThatFailed()
+    {
+        Assert.Contains("DONE False 403", _run.NoPolicy.Step("navigate=" + _run.Book.PageAddress("gone")));
+        Assert.Contains("DONE True 200", _run.NoPolicy.Step("navigate=" + _run.Book.PageAddress("deploy")));
+    }
+
     /// <summary>A script written into a page itself does not run: only the book's files may.</summary>
     [Fact]
     public void AScriptInsideAPageDoesNotRun() => Assert.Contains("TITLE deploy", _run.Output.Step("title"));
@@ -126,7 +137,7 @@ public sealed class HelpInTheGuardedViewTests : IClassFixture<HelpInTheGuardedVi
 
                 NoPolicy = GuardProbe.Run(help, "proxy", Path.Combine(_folder, "webview-no-policy"), new[]
                 {
-                    "navigate=" + Book.PageAddress("deploy"), "title",
+                    "navigate=" + Book.PageAddress("deploy"), "title", "navigate=" + Book.PageAddress("gone"),
                 }, csp: "none", helpBook: true);
                 SomethingConnectedWithNoPolicy = _listener.Pending();
             }

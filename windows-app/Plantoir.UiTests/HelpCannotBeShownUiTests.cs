@@ -64,3 +64,48 @@ public sealed class HelpCannotBeShownUiTests : IDisposable
         Assert.NotNull(help.FindFirstDescendant(cf => cf.ByAutomationId("helpCannotShowTitle")));
     }
 }
+
+/// <summary>
+/// The page asked for is not in the installed Help (#886, ruling 274.1): the
+/// same words, and the trail does not say it opened. Asked for a page that is
+/// there, the same window shows it.
+/// </summary>
+[Collection("drives the real app")]
+public sealed class HelpPageMissingUiTests : IDisposable
+{
+    // MARK: - Stored properties
+
+    private const string Id = PlantoirHelp.PublishingAndDeployingPageId;
+
+    private static readonly string Page = Path.Combine(Path.GetDirectoryName(DrivenApp.ExecutablePath)!, "Help", Id + ".html");
+
+    private readonly string _aside = Path.GetTempFileName();
+
+    // MARK: - Initializer
+
+    public HelpPageMissingUiTests() => File.Move(Page, _aside, overwrite: true);
+
+    public void Dispose() => File.Move(_aside, Page, overwrite: true);
+
+    // MARK: - Functions
+
+    [UiFact]
+    public void AMissingPageIsSaidAndTheContentsStillOpen()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        EndToEnd.PressMenuBarItem(app, "Help", "helpPublishingAndDeploying");
+        AutomationElement help = app.FindTopLevel("helpSearch", "the Help window");
+        AutomationElement? title = Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId("helpCannotShowTitle")),
+                                                   TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result;
+        Assert.True(title is not null, "a missing page is not said");
+        Assert.Contains(PlantoirHelp.CouldNotShowTrailLineFor(Id), MenuBar.Trail(app));
+        Assert.DoesNotContain(PlantoirHelp.TrailLineFor(Id), MenuBar.Trail(app));
+
+        app.BringToFront();
+        EndToEnd.PressMenuBarItem(app, "Help", "helpPlantoirHelp");
+        PlantoirHelpUiTests.IsAt(help, "/Help/index.html");
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(PlantoirHelp.TrailLineFor(PlantoirHelp.ContentsId)),
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "the trail does not say the contents opened");
+        Assert.Null(help.FindFirstDescendant(cf => cf.ByAutomationId("helpCannotShowTitle")));
+    }
+}
