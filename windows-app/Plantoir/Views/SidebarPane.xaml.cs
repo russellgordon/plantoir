@@ -1369,8 +1369,8 @@ public sealed partial class SidebarPane : UserControl
         {
             if (_window.IsClosed) return;
             OpenIfItWantsToBe(row);
-            ShowTheChevronOf(row);
             HighlightTheSelection();
+            ShowTheChevronOf(row);
         });
     }
 

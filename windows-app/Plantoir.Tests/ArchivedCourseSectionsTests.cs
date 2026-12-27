@@ -147,7 +147,7 @@ public sealed class ArchivedCourseSectionsTests : IDisposable
         Assert.Single(sections.Split("ReadWhenOpened(").Skip(1));
         Assert.DoesNotContain("Menu =", sections);
         Assert.Contains("if (ArchivedShelf.IsAtOrUnder(item, Workspace.Selection)) Workspace.Selection = null;", pane);
-        Assert.Contains("OpenIfItWantsToBe(row); ShowTheChevronOf(row);", pane);
+        Assert.Contains("HighlightTheSelection(); ShowTheChevronOf(row);", pane);
         Assert.Contains("HasUnrealizedChildren=\"{x:Bind OpensOnRowsReadThen}\"", Source("Views", "SidebarPane.xaml"));
         Assert.Contains("EmptyState(ArchivedItem.TitleOf(itsCourse.CourseCode, archivedNumber), itsCourse.Subtitle, null, null);", Source("MainWindow.xaml.cs"));
     }
