@@ -23199,7 +23199,7 @@
         "why": "#1002 c, rulings 23 (2026-12-22: \"Archived should show the same hierarchy as unarchived courses.\") and 79 (2026-12-23: Restore on an archived group restores every course in it, as one Undo step: \"Yes to both\").",
         "rule": "Archived draws a group that Remove Group took there as a row of its own, with the shelf's own folder picture and a disclosure triangle, and its courses inside it. It is read from archivedGroups (file-formats.json -> referenceShelf.keys.archivedGroups): the WHOLE-COURSE archives in Archived whose entries carry one id are in that group, so two groups of the same name are two rows. The group stands where its newest archive would in Archived's own order (newest first), its courses inside keep that order, and every other archive is a row of its own, as it always was. A group with no archive left is not drawn, so an empty group that was removed is brought back by Undo alone. With no entry, or with the file unreadable, Archived is the flat list. A course inside the group keeps everything it has outside one: its page, its menu, its keys, and Restore, which brings it back alone, to its school year. Folded until the teacher opens it, and remembered with the window as the shelf's groups are. The Filter box narrows no part of Archived.",
         "theCoursesRow": "#1002 d, ruling 79 (2026-12-23), first half: an archived course opens to show its sections, which are restored only with it. EVERY whole-course archive in Archived, inside a group or not, has a disclosure triangle and opens on the sections it holds; a section archived on its own has none. Everything else about the course's row, its page, menu, keys and Restore, is as it was. The sections are the ones its own settings name (<FOLDER>/course_config.json inside the zip, the section numbers read as the sidebar reads a course's), in order; sectionCases. They are read from the zip without unpacking it, away from the interface, when the course is first open in the list (a window that comes back with it open included), and kept: an archive does not change, and a redraw never reads it. A zip that cannot be read shows no sections and is tried again the next time the course is opened; nothing is said. Folded until the teacher opens it, and which are open is remembered with the window by the archive's file name, as the groups are.",
-        "theSectionsRow": "The picture and the name a section has in the sidebar above ('Section 2'), with no mark after it. It can be selected (subjectMenus and sidebarDeleteKey, row archivedSection) and has NO command of its own: no right-click menu at all, nothing in the Course, Section or File menus that acts on it, no Delete, no Restore. Its page is headed as the page of a section archived on its own is ('ICS3U — Section 2') and says when the course was archived, the first sentence of the course's own line ('Archived 10 August 2026'), and has no button; the rest of that line and Restore are the course's.",
+        "theSectionsRow": "The picture and the name a section has in the sidebar above ('Section 2'), with no mark after it. It can be selected (subjectMenus and sidebarDeleteKey, row archivedSection) and has NO command of its own: no right-click menu at all, nothing in the Course, Section or File menus that acts on it, no Delete, no Restore. Its page is headed as the page of a section archived on its own is ('ICS3U — Section 2') and says when the course was archived, the first sentence of the course's own line, then course-management.json -> backups.restoreWholeCourse.wording.restoreTheCourseForThisSection, in one paragraph ('Archived 10 August 2026. To bring this section back, restore ICS3U.'; Russell, 2026-12-27, ruling 269.1). It has no button: Restore is the course's.",
         "sectionCasesNote": "settings is what course_config.json inside the zip holds of its sections, null when the zip has none; expect is the section rows, from the top.",
         "sectionCases": [
           { "name": "every section the settings name, in order", "settings": { "section_numbers": [3, 1] }, "expect": [1, 3] },
@@ -50028,7 +50028,7 @@
       },
       "oneSheet": {
         "rule": "One sheet from the press to the end (Russell, #992, 2026-11-18, and page five, J1 and J2, 2026-12-23, ruling 154). At most one sheet is ever on the window. It changes in place, and which step it shows is worked out from the running share every time; what the teacher has typed, moved, searched for or selected is kept outside the step, so a line of output or a trip to the next step and Back loses nothing. A question of any kind is a step in it, never a sheet over it; only the alert that asks before stopping a share stands in front of it.",
-        "title": "The sheet's title is one of `titles`, by what was pressed, and stays the same from the start to the end. A step that asks something says its own question under it.",
+        "title": "The sheet's title is one of `titles`, by what was pressed, and stays the same from the start to the end. A step that asks something says its own question under it, in bold and a little smaller than the title, and the sentence under the question is the same smaller size (Russell, 2026-12-27, ruling 269.4).",
         "titles": [
           {
             "choices": [
@@ -50066,7 +50066,14 @@
           }
         },
         "failed": {
-          "rule": "A run that fails says what did not happen (`says`, by what was pressed), then why, when Plantoir knows, then Show Details, Done (Escape) and words.tryAgain (the default). Try Again starts the same thing again in the same sheet with the teacher's choices kept: the options, and where each file was moved. words.couldNotReachCloudflare is the why when the computer could not reach it. `says` is left out when the share did reach the website and only its password could not be confirmed (refusals.notProtectedYet), because then it is not so. A sheet with words of its own keeps them: stillOpenSheet, a share that could not be put back (stopPutsBack), and the website builder's trouble.",
+          "rule": "A run that fails says what did not happen (`says`, by what was pressed), then why, when Plantoir knows, or `noKnownCause` when it does not, then taskDetails.show, Done (Escape) and words.tryAgain (the default). Try Again starts the same thing again in the same sheet with the teacher's choices kept: the options, and where each file was moved. words.couldNotReachCloudflare is the why when the computer could not reach it. `says` is left out when the share did reach the website and only its password could not be confirmed (refusals.notProtectedYet), because then it is not so. A sheet with words of its own keeps them: stillOpenSheet, a share that could not be put back (stopPutsBack), and the website builder's trouble. The details stay closed, with one exception: when the why is refusals.checkFound (or refusalsOfOne.checkFound), the things to fix are listed only there, so they open by themselves.",
+          "noKnownCause": {
+            "rule": "Russell, 2026-12-27, ruling 269.5: what a failed run says when Plantoir does not know why, after what did not happen: these words, each on a line of its own, in this order, with the details closed. The same for a share, sharing again, a change of password and a Stop Sharing.",
+            "words": [
+              "tryAgainAdvice",
+              "reportIfItHappensAgain"
+            ]
+          },
           "says": [
             {
               "choices": [
@@ -51060,6 +51067,8 @@
         "stillShared": "The unit plans are still shared.",
         "couldNotReachCloudflare": "Plantoir could not reach Cloudflare. Check that this computer is online, then try again.",
         "tryAgain": "Try Again",
+        "tryAgainAdvice": "Try again.",
+        "reportIfItHappensAgain": "If it happens again, choose Report a Problem… from the Help menu.",
         "newPasswordSavedTitle": "Share the plans again with the new password?",
         "newPasswordSavedMessage": "The new password is not in use yet.",
         "askedForNowLabel": "Asked for now",
@@ -65710,6 +65719,12 @@
     "knownLimits": [
       "The keys are not carried here: which key presses Cancel, and when a focused text box keeps the key, are each app's mechanics (the mac: Escape and Command-Period through TaskCancelButton; Windows: Escape through a KeyboardAccelerator on the visible Cancel). Both apps rule that while an editable text box has the focus, the key belongs to the box, and a click or an accessibility press on Cancel still stops the task."
     ]
+  },
+  "taskDetails": {
+    "rule": "The button that shows and hides what a task printed: in the panel of a preview, a deploy and a new course, and in the sheet of a share of unit plans. `show` while it is closed, `hide` while it is open. The notice about a synced folder says the same two (cloudSyncedFolders.wording.showDetailsButton and hideDetailsButton).",
+    "why": "Russell, 2026-12-27, ruling 269.3: \"Show Details\" and \"Hide Details\" everywhere, on both computers. It replaces the small d the panel had, which ruling 221.3 had kept.",
+    "show": "Show Details",
+    "hide": "Hide Details"
   },
   "tips": {
     "appliesOn": [
