@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
@@ -104,17 +105,30 @@ public sealed class RefusedEntryTests
     public void AnOutcomeInADialogHasNoMark()
     {
         string panel = Source("TaskProgressView.xaml.cs");
-        Assert.Contains("internal bool IsInADialog { get; init; }", panel);
+        // One that could not start has only its sentence, and that loses its mark too.
+        Assert.Contains("if (value) StatusColour.TakeItsMarkFrom(LaunchProblemRow);", panel);
+        string colours = Source("StatusColour.cs");
+        Assert.Contains("row.Children.Insert(0, mark);", colours);
+        Assert.Matches(@"public static void TakeItsMarkFrom\(Grid row\)\s*\{\s*row\.Children\.RemoveAt\(0\);[^\n]*\s*row\.ColumnSpacing = 0;", colours);
         // The glyph is put away in both; only a window goes on to draw the mark.
         Assert.Matches(@"private void OutcomeWentWrong\(string label, string\? detail\)\s*\{\s*Outcome\(label, """", Critical, detail\);\s*OutcomeIcon\.Visibility = Visibility\.Collapsed;\s*if \(IsInADialog\) return;[^\n]*\s*OutcomeMark\.Children\.Clear\(\);", panel);
         Assert.Contains("private readonly TaskProgressView _progress = new() { IsInADialog = true };", Source("NewCourseDialog.cs"));
-        // Every place that shows the panel: a new one is looked at first.
-        string[] inADialog = Directory.EnumerateFiles(ViewsFolder, "*.*", SearchOption.AllDirectories)
-            .Where(path => File.ReadAllText(path).Contains("IsInADialog = true", StringComparison.Ordinal))
-            .Select(path => Path.GetFileName(path)).ToArray();
-        Assert.Equal(new[] { "NewCourseDialog.cs" }, inADialog);
-        Assert.DoesNotContain("IsInADialog", Source("SectionDetailView.xaml"));
-        Assert.DoesNotContain("IsInADialog", Source("SectionDetailView.xaml.cs"));
+        // Every place that makes the panel, told or not: a new one is looked at, then added here.
+        string app = Path.GetDirectoryName(ViewsFolder)!;
+        var makesOne = new Regex(@"\bnew\s+(Views\.)?TaskProgressView\b|\bTaskProgressView\??\s+\w+\s*=\s*new\b|<\w+:TaskProgressView\b");
+        var makers = new List<string>();
+        foreach (string path in Directory.EnumerateFiles(app, "*.*", SearchOption.AllDirectories))
+        {
+            string file = Path.GetRelativePath(app, path).Replace('\\', '/');
+            if (file.StartsWith("bin/", StringComparison.Ordinal) || file.StartsWith("obj/", StringComparison.Ordinal)) continue;
+            if (!file.EndsWith(".cs", StringComparison.Ordinal) && !file.EndsWith(".xaml", StringComparison.Ordinal)) continue;
+            string source = File.ReadAllText(path);
+            bool isTold = source.Contains("IsInADialog = true", StringComparison.Ordinal) || source.Contains("IsInADialog=\"", StringComparison.Ordinal);
+            int count = makesOne.Matches(source).Count;
+            if (count > 0 || isTold) makers.Add($"{file}: {count}{(isTold ? ", in a dialog" : "")}");
+        }
+        Assert.Equal(new[] { "Services/MarketingShotCapturer.cs: 1", "Views/NewCourseDialog.cs: 1, in a dialog", "Views/SectionDetailView.xaml: 1" },
+            makers.Order(StringComparer.Ordinal));
         // The unit plans' dialog.
         Assert.DoesNotContain("RefusedEntry.Mark(", Source("PlanShareDialog.cs"));
         string notMarked = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["notMarked"]!.ToString();

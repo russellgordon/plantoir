@@ -162,6 +162,21 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertGreaterThan(inAWindow, inASheet + 20, "the mark is drawn in a window alone")
     }
 
+    /// A new course that could not start says only why: words alone in the
+    /// sheet, with the mark in a section's window (ruling 273.1).
+    func testATaskThatCouldNotStartHasNoMarkInASheet() throws {
+        let runner: ScriptRunner = ScriptRunner()
+        runner.launchProblem = ScriptRunner.couldNotGetStarted
+        let inASheet: Int = try colouredPixels(
+            in: AnyView(TaskProgressView(runner: runner, title: "Creating ICS3U", isInASheet: true))
+        )
+        let inAWindow: Int = try colouredPixels(
+            in: AnyView(TaskProgressView(runner: runner, title: "Creating ICS3U"))
+        )
+        XCTAssertGreaterThan(inASheet, 0, "the words are drawn")
+        XCTAssertGreaterThan(inAWindow, inASheet + 20, "the mark is drawn in a window alone")
+    }
+
     /// Every place that shows the panel, and whether it says it is a sheet: a
     /// new one is added here once it has been looked at.
     func testOnlyNewCourseShowsThePanelInASheet() throws {

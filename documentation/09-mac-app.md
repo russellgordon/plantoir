@@ -2018,7 +2018,7 @@ task's panel that says how it ended** (ruling 221.3: the website builder that
 could not start, a share not put back, plans that may still be open: the bold
 sentence, then the smaller text), nor before the line that says a finished
 sheet failed (ruling 273.1: "The unit plans were not shared.", and "Something
-went wrong" in New Course; `TaskProgressView` is told `isInASheet` by whoever
+went wrong" in New Course, or why it could not start; `TaskProgressView` is told `isInASheet` by whoever
 shows it). There the words say that something is wrong,
 so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
 one place can be either, it asks which applies (Add Section: a number that
@@ -2051,7 +2051,7 @@ each place had still apply; VoiceOver hears the words alone. Where the
 words can be selected and copied (Schedule a Deploy's plan, a section
 schedule's failure) it is `RefusedEntry.sentence`, which has no symbol to copy.
 One symbol per meaning, app-wide: the console's "Failed" and "Something went
-wrong" use the same red mark (a failed deploy leg does not, ruling 223.14). `filledSymbolName` adds
+wrong" in a section's window use the same red mark (a failed deploy leg does not, ruling 223.14). `filledSymbolName` adds
 ".fill" for the other two only, since the red mark is already the filled one.
 `OneRedMarkTests` holds where each may be used.
 

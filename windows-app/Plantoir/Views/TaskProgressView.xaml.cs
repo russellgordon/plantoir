@@ -61,10 +61,21 @@ public sealed partial class TaskProgressView : UserControl
 
     /// <summary>
     /// True where the panel stands in a dialog (New Course), whose last line has
-    /// no mark when it went wrong; in a section's window it has one (ruling
-    /// 273). Said by whoever makes the panel.
+    /// no mark when it went wrong, or could not start; in a section's window it
+    /// has one (ruling 273). Said by whoever makes the panel, so it is set once
+    /// the constructor has put the mark before the launch problem.
     /// </summary>
-    internal bool IsInADialog { get; init; }
+    internal bool IsInADialog
+    {
+        get => _isInADialog;
+        init
+        {
+            _isInADialog = value;
+            if (value) StatusColour.TakeItsMarkFrom(LaunchProblemRow);
+        }
+    }
+
+    private readonly bool _isInADialog;
 
     public TaskProgressView()
     {

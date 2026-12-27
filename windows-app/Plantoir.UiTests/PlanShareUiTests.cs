@@ -227,6 +227,7 @@ public class PlanShareUiTests
 
         AutomationElement failed = StepAsking(app, PlanSharingWording.NotShared);
         Assert.Contains(PlanSharingWording.CouldNotReachCloudflare, DrivenApp.TextsUnder(failed));
+        NothingStandsBeforeWhatDidNotHappen(app, "planShareExplanation");
         Assert.Equal(new[] { "y" }, Answers(app));
         WindowPicture.IfAsked(app.Window, "992-b-share-that-failed");
         AutomationElement again = ButtonOf(failed, "PrimaryButton");
@@ -257,6 +258,7 @@ public class PlanShareUiTests
         AutomationElement failed = StepAsking(app, PlanSharingWording.NotShared);
         AutomationElement first = app.Find("planShareWhatToDo0", "what to do"), second = app.Find("planShareWhatToDo1", "the second line");
         Assert.Equal(PlanSharingWording.TryAgainAdvice, first.Name);
+        NothingStandsBeforeWhatDidNotHappen(app, "planShareWhatToDo0");
         Assert.Equal(PlanSharingWording.ReportIfItHappensAgain, second.Name);
         Assert.True(first.BoundingRectangle.Bottom <= second.BoundingRectangle.Top, "the two are not on lines of their own");
         AutomationElement details = app.Find("planShareDetails", TaskDetailsWording.Show);
@@ -269,6 +271,16 @@ public class PlanShareUiTests
         ButtonOf(failed, "CloseButton").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Done did not close the dialog");
     });
+
+    /// <summary>
+    /// Ruling 273.1: what did not happen starts where the line under it does.
+    /// A mark is hidden from UI Automation, but it would push the words along.
+    /// </summary>
+    private static void NothingStandsBeforeWhatDidNotHappen(DrivenApp app, string lineUnderIt)
+    {
+        int words = app.Find("planShareOutcome", "what did not happen").BoundingRectangle.Left;
+        Assert.Equal(app.Find(lineUnderIt, "the line under it").BoundingRectangle.Left, words);
+    }
 
     // MARK: - Quitting
 

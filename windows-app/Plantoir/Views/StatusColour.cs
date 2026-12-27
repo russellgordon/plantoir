@@ -161,6 +161,17 @@ public static class StatusColour
     }
 
     /// <summary>
+    /// Takes away what <see cref="PutItsMarkBefore"/> put in
+    /// <paramref name="row"/>: a dialog's last line has no mark (ruling 273.1).
+    /// The row still shows exactly while its line does.
+    /// </summary>
+    public static void TakeItsMarkFrom(Grid row)
+    {
+        row.Children.RemoveAt(0);   // the mark goes in first
+        row.ColumnSpacing = 0;
+    }
+
+    /// <summary>
     /// A warning's triangle on a row that can be selected. In a contrast theme
     /// it keeps the row's own text colour, which changes as the row is selected.
     /// </summary>

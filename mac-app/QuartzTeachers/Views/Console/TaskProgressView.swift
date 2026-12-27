@@ -571,7 +571,13 @@ struct TaskProgressView: View {
                     }
 
                     if let problem = runner.launchProblem {
-                        StatusColour.blocking.sentence(problem)
+                        // All a task that could not start has to say, so in
+                        // a sheet it stands alone too (ruling 273.1).
+                        if isInASheet {
+                            RefusedEntry.sentence(problem)
+                        } else {
+                            StatusColour.blocking.sentence(problem)
+                        }
                     }
                 }
                 .padding(12)

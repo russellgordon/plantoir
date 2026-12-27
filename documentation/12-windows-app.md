@@ -11286,7 +11286,8 @@ it went wrong, the red circle with an exclamation mark that a refused box wears
 (ruling 222.8; `RefusedEntry.Mark`, in `TaskProgressView`). In a dialog that line
 has its tick when the run worked and no mark when it did not (ruling 273.1):
 `PlanShareDialog.MakeEnded`, and New Course, which makes its `TaskProgressView`
-with `IsInADialog`.
+with `IsInADialog`; the sentence that says a new course could not start has none
+there either.
 "Cancelled" is no problem and keeps its own cross. `QuestionDialogScanTests` walks the
 contract's table; a new row there must be placed in it.
 

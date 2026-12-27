@@ -50,5 +50,18 @@
    "testOnlyNewCourseShowsThePanelInASheet"
   ],
   "breaks": "New Course does not say that it is a sheet"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift",
+  "find": "                        if isInASheet {\n                            RefusedEntry.sentence(problem)",
+  "replace": "                        if false {\n                            RefusedEntry.sentence(problem)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testATaskThatCouldNotStartHasNoMarkInASheet"
+  ],
+  "breaks": "a new course that could not start says so after the mark"
  }
 ]
