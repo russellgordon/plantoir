@@ -79,52 +79,47 @@ public sealed class UndoLockTests : IDisposable
     /// (<c>LOCKFILE_FAIL_IMMEDIATELY</c> would refuse it: the must-fail proof).
     /// </summary>
     [Fact]
-    public async Task AWaiterIsWokenByTheRelease()
-    {
-        var memory = new UndoProcessMemory();
-        UndoLock held = UndoLock.Take(LockPath, UndoJournal.LiveWait, memory);
-        // A real signal that the waiter's request is queued and waiting (W2a's
-        // review, LOW 3): before it was a 300 ms delay, which on a busy PC could
-        // pass with the waiter not yet started.
-        var queued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<bool> waiter = Task.Run(() =>
-        {
-            using UndoLock granted = UndoLock.Take(LockPath, TimeSpan.FromSeconds(20), memory, whenQueued: queued.SetResult);
-            return true;
-        });
-        Task first = await Task.WhenAny(queued.Task, waiter);
-        Assert.True(first == queued.Task, "the waiter was answered without being queued: " + waiter.Exception?.InnerException?.Message);
-        Assert.False(waiter.IsCompleted, "the waiter was answered while the lock was held");
-        held.Dispose();
-        Task second = await Task.WhenAny(waiter, Task.Delay(TimeSpan.FromSeconds(20)));
-        Assert.True(second == waiter && await waiter, "the waiter was not woken by the release");
-    }
+    public void AWaiterIsWokenByTheRelease() => TheWaiterIsQueuedThenWokenByTheRelease(refuseAtOnce: null);
 
     /// <summary>
     /// #1077: a take that may wait, whose request the system refuses at once
-    /// (the PC's fault: <c>ERROR_LOCK_VIOLATION</c> on a request without
+    /// (<c>ERROR_LOCK_VIOLATION</c> on a request without
     /// <c>LOCKFILE_FAIL_IMMEDIATELY</c>), asks again and is queued and woken by
     /// the release, never answered "busy" while its wait runs.
     /// </summary>
     [Fact]
-    public async Task AWaitingTakeRefusedAtOnceAsksAgainAndIsWokenByTheRelease()
+    public void AWaitingTakeRefusedAtOnceAsksAgainAndIsWokenByTheRelease() =>
+        TheWaiterIsQueuedThenWokenByTheRelease(refuseAtOnce: request => request == 1);
+
+    /// <summary>
+    /// A second take while the lock is held, and what became of it. It runs on
+    /// a thread of its own and says it is queued through an event of the
+    /// system's, and this thread waits on that event itself (#1210). A task's
+    /// completion source would not do: what follows it is run by the thread
+    /// pool, and under the whole suite the pool can be so far behind that the
+    /// waiter's 20 seconds run out first, with the lock still held; a queued
+    /// waiter then reads as one refused without being queued. Nothing here has
+    /// a time limit of its own: the waiter always ends, granted or refused.
+    /// </summary>
+    private void TheWaiterIsQueuedThenWokenByTheRelease(Func<int, bool>? refuseAtOnce)
     {
         var memory = new UndoProcessMemory();
-        UndoLock held = UndoLock.Take(LockPath, UndoJournal.LiveWait, memory);
-        var queued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<bool> waiter = Task.Run(() =>
+        var queued = new ManualResetEvent(false);
+        using UndoLock held = UndoLock.Take(LockPath, UndoJournal.LiveWait, memory);
+        Task waiter = Task.Factory.StartNew(() =>
         {
             using UndoLock granted = UndoLock.Take(LockPath, TimeSpan.FromSeconds(20), memory,
-                                                   whenQueued: queued.SetResult,
-                                                   refuseAtOnce: request => request == 1);
-            return true;
-        });
-        Task first = await Task.WhenAny(queued.Task, waiter);
-        Assert.True(first == queued.Task, "the refused-at-once take was answered without asking again: " + waiter.Exception?.InnerException?.Message);
-        Assert.False(waiter.IsCompleted, "the waiter was answered while the lock was held");
+                                                   whenQueued: () => queued.Set(), refuseAtOnce: refuseAtOnce);
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        string Answer() => waiter.IsCompletedSuccessfully ? "it was granted" : waiter.Exception?.InnerException?.Message ?? "no answer";
+
+        WaitHandle.WaitAny([queued, ((IAsyncResult)waiter).AsyncWaitHandle]);
+        Assert.True(queued.WaitOne(TimeSpan.Zero), "the waiter was answered without being queued: " + Answer());
+        Assert.False(waiter.IsCompleted, "the waiter was answered while the lock was held: " + Answer());
+
         held.Dispose();
-        Task second = await Task.WhenAny(waiter, Task.Delay(TimeSpan.FromSeconds(20)));
-        Assert.True(second == waiter && await waiter, "the waiter was not woken by the release");
+        ((IAsyncResult)waiter).AsyncWaitHandle.WaitOne();
+        Assert.True(waiter.IsCompletedSuccessfully, "the waiter was not woken by the release: " + Answer());
     }
 
     /// <summary>#1077: a waiting take refused at once every time it asks is answered busy only once its wait is over.</summary>

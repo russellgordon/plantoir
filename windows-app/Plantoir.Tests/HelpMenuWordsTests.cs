@@ -21,12 +21,21 @@ public class HelpMenuWordsTests
     private const string Separator = " ▸ ";
 
     /// <summary>
-    /// The entries Windows has no menu item for: Plantoir has no Quit item on
-    /// Windows. An item that is built
-    /// leaves this list and gets its path in the same commit.
+    /// The names a page shows a PC's teacher although Windows has no such menu
+    /// item, so that the page has a hole there. <c>quitting.md</c> names Quit
+    /// Plantoir outside a <c>{{mac}}</c> run; Windows' own sentence for it is
+    /// ruled ("To quit Plantoir, close its last window.", #886) and
+    /// <c>build_help.py --release-windows</c> refuses the page until it is
+    /// written. Whoever writes it takes the name out of here. A name only Mac
+    /// readers see never belongs here (#1209): which those are is read from the pages.
     /// </summary>
-    private static readonly string[] NotOnWindows =
+    private static readonly string[] OwedByHelp =
         ["plantoirQuitPlantoir"];
+
+    private static readonly string HelpFolder = Path.Combine(ContractLoader.RepositoryRoot, "help");
+
+    /// <summary>A menu path or its shortcut, as a page names it: <c>{{menu:deploy}}</c>, <c>{{key:deploy}}</c>.</summary>
+    private static readonly Regex MenuName = new(@"\{\{(?:menu|key):([^{}\n]*)\}\}");
 
     /// <summary>What a title written as a name in the source says.</summary>
     internal static readonly Dictionary<string, string> NamedTitles = new()
@@ -125,20 +134,101 @@ public class HelpMenuWordsTests
     private static string? Text(JsonElement entry, string field) =>
         entry.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
+    /// <summary>
+    /// The names of menu paths and shortcuts on a page: every one, or, with
+    /// <paramref name="asAPcShowsIt"/>, without the <c>{{mac}}</c> runs, whose
+    /// markers are lines of their own (<c>help/helpbook/markdown.py</c>).
+    /// </summary>
+    private static HashSet<string> MenuNamesOn(string page, bool asAPcShowsIt)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        bool inAMacRun = false;
+        foreach (string written in page.Split('\n'))
+        {
+            string line = written.Trim();
+            if (line == "{{mac}}") inAMacRun = true;
+            if (line == "{{/mac}}") inAMacRun = false;
+            if (inAMacRun && asAPcShowsIt) continue;
+            foreach (Match name in MenuName.Matches(line)) names.Add(name.Groups[1].Value.Trim());
+        }
+        return names;
+    }
+
+    /// <summary>The pages the outline keeps out of Windows' Help (<c>platforms</c> without <c>windows</c>).</summary>
+    private static HashSet<string> PagesNotOnWindows()
+    {
+        var left = new HashSet<string>(StringComparer.Ordinal);
+        using var outline = JsonDocument.Parse(File.ReadAllText(Path.Combine(HelpFolder, "outline.json")));
+        foreach (var section in outline.RootElement.GetProperty("sections").EnumerateArray())
+            foreach (var page in section.GetProperty("pages").EnumerateArray())
+            {
+                if (!page.TryGetProperty("platforms", out var platforms)) continue;
+                bool onWindows = false;
+                foreach (var platform in platforms.EnumerateArray())
+                    if (platform.GetString() == "windows") onWindows = true;
+                if (!onWindows) left.Add(page.GetProperty("id").GetString()!);
+            }
+        return left;
+    }
+
+    /// <summary>#1209: who a name is shown to is read from the page: a <c>{{mac}}</c> run is not a PC's, and everything else is.</summary>
+    [Fact]
+    public void ANameOnlyInAMacRunIsNotShownToAPcsTeacher()
+    {
+        const string page = """
+            Choose {{menu:everyone}} ({{key:aShortcut}}).
+
+            {{mac}}
+            Choose {{menu:macOnly}}, or press {{key:macShortcut}}. Then {{menu:both}}.
+            {{/mac}}
+
+            {{windows}}
+            Choose {{menu:pcOnly}}, then {{menu:both}}.
+            {{/windows}}
+
+            {{assistant}}
+            Choose {{menu:assistant}}.
+            {{/assistant}}
+            """;
+        Assert.Equal(["aShortcut", "assistant", "both", "everyone", "pcOnly"], InOrder(MenuNamesOn(page, asAPcShowsIt: true)));
+        Assert.Equal(["aShortcut", "assistant", "both", "everyone", "macOnly", "macShortcut", "pcOnly"],
+                     InOrder(MenuNamesOn(page, asAPcShowsIt: false)));
+    }
+
+    private static List<string> InOrder(IEnumerable<string> names)
+    {
+        var ordered = new List<string>(names);
+        ordered.Sort(StringComparer.Ordinal);
+        return ordered;
+    }
+
     [Fact]
     public void EveryMenuPathAndKeyHelpShowsIsThisMenuBars()
     {
+        var shown = new HashSet<string>(StringComparer.Ordinal);
+        var shownOnAPc = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<string> notOnWindows = PagesNotOnWindows();
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(HelpFolder, "pages"), "*.md"))
+        {
+            string page = File.ReadAllText(file);
+            shown.UnionWith(MenuNamesOn(page, asAPcShowsIt: false));
+            if (!notOnWindows.Contains(Path.GetFileNameWithoutExtension(file)))
+                shownOnAPc.UnionWith(MenuNamesOn(page, asAPcShowsIt: true));
+        }
+        Assert.NotEmpty(shownOnAPc);
+
         var menuBar = MenuBar();
-        using var registry = JsonDocument.Parse(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "help", "menu-paths.json")));
+        using var registry = JsonDocument.Parse(File.ReadAllText(Path.Combine(HelpFolder, "menu-paths.json")));
         var wrong = new List<string>();
-        var absent = new List<string>();
+        var holes = new List<string>();
         foreach (var entry in registry.RootElement.GetProperty("entries").EnumerateObject())
         {
+            if (shown.Contains(entry.Name) && !shownOnAPc.Contains(entry.Name)) continue;   // only Mac readers see it
             string? path = Text(entry.Value, "windows");
             string? key = Text(entry.Value, "windowsKey");
             if (path is null)
             {
-                absent.Add(entry.Name);
+                if (shownOnAPc.Contains(entry.Name)) holes.Add(entry.Name);
                 continue;
             }
             if (!menuBar.TryGetValue(path, out string? drawnKey))
@@ -147,7 +237,9 @@ public class HelpMenuWordsTests
                 wrong.Add($"{entry.Name}: \"{path}\" carries {drawnKey ?? "no key"} in the menu bar and {key ?? "no key"} in Help");
         }
         Assert.True(wrong.Count == 0, "help/menu-paths.json is not this app's menu bar:\n" + string.Join("\n", wrong));
-        absent.Sort(StringComparer.Ordinal);
-        Assert.Equal(NotOnWindows, absent);
+        Assert.True(InOrder(OwedByHelp).SequenceEqual(InOrder(holes)),
+            "Names Help shows a PC's teacher that have no Windows menu path: " + string.Join(", ", InOrder(holes)) +
+            ". Expected: " + string.Join(", ", OwedByHelp) +
+            ". Give a new one its path, or put it in a {{mac}} run; take a mended one out of OwedByHelp.");
     }
 }

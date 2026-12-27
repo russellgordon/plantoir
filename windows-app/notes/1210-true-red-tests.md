@@ -1,0 +1,7 @@
+# A test that is red tells the truth: #1209, #1210, #770's row 4 (Windows)
+
+Written without a machine: nothing here has been compiled or run.
+
+- **#1209, `HelpMenuWordsTests`.** The names a PC's teacher is shown are read from `help/pages`: every `{{menu:}}` and `{{key:}}` outside a `{{mac}}` run, on a page the outline puts in Windows' Help. A name only Mac readers see is not checked against the Windows menu bar; any other is. `NotOnWindows` is gone. `OwedByHelp` is not a list of Mac names: it holds the one name a PC's teacher is shown that has no Windows path, Quit Plantoir on `quitting.md`. Windows' sentence is ruled; whoever writes it takes the name out (the test goes red and says so).
+- **#1210, `UndoLockTests`.** `UndoLock` does not miss a release; the test did not hear the waiter in time. `whenQueued` completed a `TaskCompletionSource` whose continuations are run by the thread pool, and `Task.WhenAny` hears it through such a continuation. With the pool behind for the waiter's 20 seconds, the lock still held, the waiter was refused first and `WhenAny` named it. The waiter now has a thread of its own and sets a system event that the test's thread waits on; no time limit was made longer. The same for `AWaitingTakeRefusedAtOnceAsksAgainAndIsWokenByTheRelease`.
+- **#770, `MenuAccessKeyUiTests.UnderADialogALetterDoesNothing`** says how many windows it found when it is not one, so a red names its reason.

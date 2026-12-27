@@ -150,7 +150,7 @@ public class AcceleratorUnderDialogUiTests
     }
 
     /// <summary>The window Ctrl+N opened, once its sidebar is there, or null.</summary>
-    private static AutomationElement? SecondWindowShowingItsCourses(DrivenApp app)
+    internal static AutomationElement? SecondWindowShowingItsCourses(DrivenApp app)
     {
         IntPtr first = app.Window.Properties.NativeWindowHandle.Value;
         try
