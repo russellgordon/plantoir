@@ -14,7 +14,7 @@ namespace Plantoir.UiTests;
 /// title pressed together with Alt leaves its items' letters live, that Alt
 /// still does what it did for Preview (<c>PreviewStartPageUiTests</c> too), what
 /// a dialog does to the letters, and that an Edit item reached this way acts
-/// on the box the keyboard was in (#949 E3c). WRITTEN 2026-12-24 AND NEVER RUN.
+/// on the box the keyboard was in (#949 E3c).
 /// </summary>
 [Collection("drives the real app")]
 public class MenuAccessKeyUiTests
@@ -107,6 +107,100 @@ public class MenuAccessKeyUiTests
         WindowPicture.IfAsked(app.Window, "access-keys-section");
         MenuBar.Close();
         MenuBar.Close();
+    }
+
+    /// <summary>With a section selected, in every menu and in Open Recent's own: a letter is beside the row it presses, and a greyed row has none.</summary>
+    [UiFact]
+    public void EveryLetterIsDrawnOnItsOwnRow()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        app.SelectSection(CourseFixtures.Renamed, 1);
+        app.BringToFront();
+        var titles = MenuAccessKeys.ForTheBar(ClassNoun.Class);
+        foreach (var (menu, anItem) in new[]
+                 {
+                     ("File", "fileNewWindow"), ("Edit", "editUndo"), ("Course", "courseKeepACopy"), ("Section", "sectionDeploy"),
+                     ("Classes", "classesAddClass"), ("View", "viewBack"), ("Help", "helpPlantoirHelp"),
+                 })
+        {
+            AltAnd(char.ToLowerInvariant(titles[menu][0]));
+            EachRowHasItsLetter(app, TheMenuShows(app, anItem, "Alt and " + titles[menu]), menu);
+            if (menu == "File")
+            {
+                Keyboard.Type(char.ToLowerInvariant(MenuAccessKeys.For("fileOpenRecent")[0]));
+                EachRowHasItsLetter(app, TheMenuShows(app, "openRecentClearMenu", "Open Recent's letter"), "Open Recent");
+                MenuBar.Close();
+            }
+            MenuBar.Close();
+            MenuBar.Close();
+        }
+    }
+
+    /// <summary>With a course's row selected other rows are live, and its settings, full of fields, are behind the menu.</summary>
+    [UiFact]
+    public void EveryLetterIsDrawnOnItsOwnRowWithACourseSelected()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        app.SelectCourse(CourseFixtures.Renamed);
+        app.BringToFront();
+        AltAnd('c');
+        AutomationElement keepACopy = TheMenuShows(app, "courseKeepACopy", "Alt+C");
+        Assert.True(keepACopy.IsEnabled, "Keep a Copy for Reference… was greyed, so its letter was not looked at");
+        EachRowHasItsLetter(app, keepACopy, "Course");
+        MenuBar.Close();
+        MenuBar.Close();
+    }
+
+    /// <summary>
+    /// Every row of the menu <paramref name="one"/> is in that can be used and
+    /// has a letter shows that letter once, level with the row and just past
+    /// its right-hand end; a greyed row shows none, which is all there is to
+    /// check in a menu whose every row is grey (View, with no preview running).
+    /// A letter is a one-character text in a popup of its own.
+    /// </summary>
+    private static void EachRowHasItsLetter(DrivenApp app, AutomationElement one, string menu)
+    {
+        string wrong = "nothing was read";
+        Assert.True(Retry.WhileFalse(() => DrivenApp.Once(menu, () => (wrong = Misplaced()) is "" ? "right" : null) is not null,
+                                     Patience, TimeSpan.FromMilliseconds(200)).Result,
+                    $"the {menu} menu's letters: {wrong}");
+
+        string Misplaced()
+        {
+            var letters = app.Desktop.FindAllDescendants(cf => cf.ByControlType(ControlType.Text).And(cf.ByProcessId(app.ProcessId)))
+                .Select(text => (Text: text, Name: text.Properties.Name.ValueOrDefault ?? ""))
+                .Where(text => text.Name.Length == 1 && text.Text.Parent?.Properties.ClassName.ValueOrDefault == "Popup")
+                .Select(text => (text.Name, text.Text.BoundingRectangle)).ToList();
+            var problems = new List<string>();
+            int looked = 0;
+            foreach (var row in one.Parent.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem)))
+            {
+                // "Alt, K".
+                string key = row.Properties.AccessKey.ValueOrDefault ?? "";
+                if (key.Length == 0) continue;
+                looked++;
+                var drawn = letters.Where(letter => letter.Name == key[^1..]).ToList();
+                int expected = row.IsEnabled ? 1 : 0;
+                if (drawn.Count != expected)
+                {
+                    problems.Add($"{row.Name} shows {key[^1..]} {drawn.Count} times, not {expected}");
+                    continue;
+                }
+                if (expected == 0) continue;
+                var box = row.BoundingRectangle;
+                var letterBox = drawn[0].BoundingRectangle;
+                int middle = Middle(letterBox);
+                if (middle < box.Top || middle > box.Bottom)
+                    problems.Add($"{key[^1..]} is drawn at {middle}, and its row, {row.Name}, is {box.Top} to {box.Bottom}");
+                // Not over the row's words, and nearer than a row's height.
+                if (letterBox.Left < box.Right || letterBox.Left > box.Right + box.Height)
+                    problems.Add($"{key[^1..]} is drawn {letterBox.Left - box.Right} past the end of its row, {row.Name}");
+            }
+            if (looked == 0) problems.Add("no row with a letter was found");
+            return string.Join("; ", problems);
+        }
+
+        static int Middle(System.Drawing.Rectangle box) => box.Top + box.Height / 2;
     }
 
     /// <summary>Ctrl+Alt is AltGr, a character a teacher may be typing.</summary>

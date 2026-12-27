@@ -179,6 +179,9 @@ public class MenuAccessKeysTests
         Assert.Contains("if (item is MenuFlyoutSubItem) item.IsAccessKeyScope = true;", menus);
         Assert.Contains("foreach (var title in AppMenuBar.Items) title.IsAccessKeyScope = true;", menus);
         Assert.Contains("if (MenuAccessKeys.ForAName(index) is { } number) item.AccessKey = number;", menus);
+        // Where the letter is drawn, given with the letter in both places a row gets one (EveryLetterIsDrawnOnItsOwnRow, in the window).
+        Assert.Equal(2, Regex.Matches(menus, @"\.AccessKey = [^;]*;[^}]*\bDrawTheLetterBesideTheRow\(item\);").Count);
+        Assert.Contains("item.KeyTipPlacementMode = KeyTipPlacementMode.Right;", menus);
         foreach (string title in new[] { "File", "Edit", "Course", "Section", "Classes", "View", "Help" })
             Assert.Contains($"{title}Menu.AccessKey = letters[\"{title}\"];", menus);
         // Classes to Meetings and back, with the title.

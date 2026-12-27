@@ -27,6 +27,12 @@ Right-click a row in the sidebar to open a menu for that row. The menu holds wha
 Holding the Control key as you click does the same as a right-click.
 {{/mac}}
 
+{{windows}}
+To open a menu of the menu bar from the keyboard, press the Alt key and let it go. A letter shows under each menu's name. Press that letter to open the menu, then press the letter beside the item you want. A greyed item has no letter.
+
+If you last clicked in the preview, no letters show.
+{{/windows}}
+
 ## Steps
 
 1. Right-click a row in the sidebar. A menu opens beside the pointer.

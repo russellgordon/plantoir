@@ -10606,6 +10606,17 @@ before them and is OWED again** (`PreviewStartPageUiTests`,
   items would otherwise be counted among those of the menu it is in.
 - A greyed or hidden item's letter is not pressed, and letters appear or go as
   an item is greyed or freed while its menu is open.
+- Left to itself, WinUI draws a letter where it covers least
+  (`KeytipAutomaticPlacementAlgorithm.cpp`): covering a field or a sidebar row
+  behind the menu costs something, covering a greyed row of the menu nothing.
+  So Keep a Copy for Reference…'s K stood on the greyed Move to Group above it
+  (seen 2026-12-27). Every row with a letter or a number therefore says
+  `KeyTipPlacementMode.Right` (`DrawTheLetterBesideTheRow`, called by
+  `GiveItsLetter` and `NumberTheName`): the letter is at the right-hand end of
+  its own row. Not Left: at the screen's left edge it is pushed in over the
+  words. The seven titles are left to WinUI, which puts theirs below. Measured
+  in a window by `MenuAccessKeyUiTests` (`EveryLetterIsDrawnOnItsOwnRow`, and
+  the same with a course selected).
 - Ctrl+Alt (AltGr) and Alt with an arrow key are left to the app.
 
 The letters are `MenuAccessKeys` (Core), worked out from the words: no letter
