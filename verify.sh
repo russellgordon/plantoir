@@ -3460,6 +3460,8 @@ restore_hit_fixture() {
         "$HIT_COURSE/Figures Math Heading.md" "$HIT_COURSE/Figures Exports Heading.md" \
         "$HIT_COURSE/Plots Fixture.md" "$HIT_COURSE/Plots Hidden.md" "$HIT_COURSE/Printable Plot.md" \
         "$HIT_COURSE/Printable Open Plot.md" "$HIT_COURSE/Plain Open Plot.md" \
+        "$HIT_COURSE/Printable Diagram.md" "$HIT_COURSE/Printable Graph.md" \
+        "$HIT_COURSE/Printable Sketch.md" "$HIT_COURSE/Printable Sketch No Picture.md" \
         "$HIT_COURSE/Investigations/GeoGebra Fixture.md" "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
         "$HIT_COURSE/Investigations/GeoGebra Missing.md" "$HIT_COURSE/Investigations/GeoGebra Hidden.md" \
         "$HIT_COURSE/Discussions/GeoGebra Second.md" "$HIT_COURSE/Discussions/GeoGebra Same Fence.md" \
@@ -4537,6 +4539,37 @@ sed 's/^title: Plots$/title: Plots Fixture/' "browser-checks/fixtures/rendered/P
 } > "$HIT_COURSE/Printable Open Plot.md"
 sed -e '/^printable: true$/d' -e 's/^title: Printable Open Plot$/title: Plain Open Plot/' \
     "$HIT_COURSE/Printable Open Plot.md" > "$HIT_COURSE/Plain Open Plot.md"
+# A page for each other figure, which opens with it, for the same check (#1196).
+# The sketch made of commands has no picture, so on paper its description prints.
+printable_figure_page() {
+  printf -- '---\ntitle: %s\nprintable: true\n---\n%s\n' "$1" "$2"
+  for number in $(seq 1 60); do
+    printf '\nLine %s after the figure.\n' "$number"
+  done
+}
+printable_figure_page "Printable Diagram" '```tikz
+% alt: A right triangle with legs 3 and 4
+\begin{document}
+\begin{tikzpicture}
+\draw[thick] (0,0) -- (4,0) node[midway, below]{$4$} -- (4,3) node[midway, right]{$3$} -- cycle;
+\end{tikzpicture}
+\end{document}
+```' > "$HIT_COURSE/Printable Diagram.md"
+printable_figure_page "Printable Graph" '```functionplot
+---
+bounds: [-4, 4, -2, 8]
+alt: The parabola y = x^2
+---
+y = x^2
+```' > "$HIT_COURSE/Printable Graph.md"
+printable_figure_page "Printable Sketch" '```geogebra
+file: Investigations/GeoGebra Fixture Lines.ggb
+alt: Two points and the segment between them.
+```' > "$HIT_COURSE/Printable Sketch.md"
+printable_figure_page "Printable Sketch No Picture" '```geogebra
+alt: A parabola that opens upward.
+f(x) = x^2
+```' > "$HIT_COURSE/Printable Sketch No Picture.md"
 printf -- '---\ntitle: Plots Hidden\npublish: false\n---\nA hidden plot (plantoir-plots-hidden-7f3a).\n\n```plot\ntype: dotplot\ntitle: plantoir-plots-hidden-7f3a\n---\n1, 2, 2, 3\n```\n' \
   > "$HIT_COURSE/Plots Hidden.md"
 
@@ -7072,10 +7105,14 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
        "http://127.0.0.1:$PRINT_PORT/Printable-Folded.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Plot.html" \
        "http://127.0.0.1:$PRINT_PORT/Printable-Open-Plot.html" \
-       "http://127.0.0.1:$PRINT_PORT/Printable-Listed.html" >/tmp/verify_print_handout.log 2>&1; then
-    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print, nor one listed in full, while the words, the smaller heading and the list after its end mark print (#1070); a statistical plot its picture alone, whole on one sheet, its Data line of 60 points open or closed (#1093); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
+       "http://127.0.0.1:$PRINT_PORT/Printable-Listed.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Diagram.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Graph.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Sketch.html" \
+       "http://127.0.0.1:$PRINT_PORT/Printable-Sketch-No-Picture.html" >/tmp/verify_print_handout.log 2>&1; then
+    pass "printable pages: each way of printing on portrait and landscape paper, printed to PDF and read back - the print layout ran and laid out every piece, nothing cut off; every question, answer, table row and the words around every picture, drawing, diagram and formula on paper; 110 lines of code each with its own number in a hairline box; page labels on every page where a printer reaches; Latin Modern; no boxes but the worked example's (#499); the diagram DRAWN (#454); no Curriculum connection in any handout or under ⌘P (#498), nor one folded into a box, while the words after the box print, nor one listed in full, while the words, the smaller heading and the list after its end mark print (#1070); a statistical plot its picture alone, whole on one sheet, its Data line of 60 points open or closed (#1093); a diagram, a graph and a sketch printed whole wherever the end of a sheet falls, and a caption that prints still measured (#1196); the menu prints nothing until a choice and remembers the paper; ⌘P leaves orientation to the browser's dialog (browser-checks/print_handout.mjs)"
   else
-    fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499)"
+    fail "printable pages: a handout or ⌘P lost something, printed something it should not, or did not look as it should on paper (browser-checks/print_handout.mjs, #454, #498, #499, #1196)"
     cat /tmp/verify_print_handout.log
   fi
   # #1070, ruling 234.3: that check proven to SEE. A copy of the site whose

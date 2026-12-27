@@ -310,6 +310,7 @@
 @media print {
   // Neither a picture nor a thumbnail: the description is what prints.
   .pl-figure.pl-geogebra:not(:has(.pl-geogebra-thumbnail)):not(:has(> .pl-geogebra-print)) > figcaption.pl-sr-only {
+    display: block;
     position: static !important;
     width: auto;
     height: auto;

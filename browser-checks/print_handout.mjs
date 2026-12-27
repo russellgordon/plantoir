@@ -38,8 +38,9 @@
 // verify.sh runs it when a Chrome for Testing is found and says SKIPPED when
 // not. No packages: Node 22's own WebSocket speaks to Chrome directly.
 //
-//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>] [<plot page url>] [<open plot page url>] [<listed page url>]
+//   node browser-checks/print_handout.mjs <chrome binary> <page url> [<not-opted page url>] [<too-tall page url>] [<folded page url>] [<plot page url>] [<open plot page url>] [<listed page url>] [<page of a figure url> ...]
 //   node browser-checks/print_handout.mjs --only-listed <chrome binary> <listed page url>
+//   node browser-checks/print_handout.mjs --only-figures <chrome binary> <page of a figure url> ...
 //
 // The too-tall page holds a 60-line formula and a 90-line table row, which
 // cannot print whole: every way of printing it, on both papers, must be
@@ -68,6 +69,16 @@
 // that alone: verify.sh runs it on broken copies of the page
 // (lib/spoil_listed_connection.py).
 //
+// A page of a figure (#1196) opens with one: a TikZ diagram, a graph, a sketch
+// with its picture, a sketch with none. It is moved down until its foot is a few
+// pixels above the end of the first sheet, then just past it. It must print each
+// time, whole, on the first sheet and then on the second: what only a screen
+// reader reads is not on paper, and once counted as a piece cut off there. Then
+// the figure's caption is made taller than a sheet. Hidden on paper, it changes
+// nothing; the sketch with no picture prints its caption, so there it is measured
+// like any other piece, and the page must be REFUSED. --only-figures asks this
+// alone.
+//
 // PLANTOIR_PRINT_CHECK_KEEP=<folder> keeps the PDFs there.
 
 import { execFileSync } from "node:child_process"
@@ -80,8 +91,10 @@ import { realPointer } from "./lib/real_press.mjs"
 import { endsWith } from "./lib/verdict.mjs"
 
 const onlyListed = process.argv[2] === "--only-listed"
-const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl, plotUrl, openPlotUrl, listedPage] = process.argv.slice(onlyListed ? 3 : 2)
+const onlyFigures = process.argv[2] === "--only-figures"
+const [chromePath, pageUrl, plainUrl, tooTallUrl, foldedUrl, plotUrl, openPlotUrl, listedPage, ...figurePages] = process.argv.slice(onlyListed || onlyFigures ? 3 : 2)
 const listedUrl = onlyListed ? pageUrl : listedPage
+const figureUrls = onlyFigures ? process.argv.slice(4) : figurePages
 if (!chromePath || !pageUrl) {
   console.error("usage: node print_handout.mjs <chrome> <url> [<not-opted url>]")
   process.exit(2)
@@ -135,18 +148,29 @@ const RUNS = [
 // How far past the last words of its sheet the plot's foot is pushed: from just
 // over, by steps smaller than a line is high.
 const PAST = [2, 10, 18, 26, 34, 42]
+// How far above the end of its sheet a figure's foot is put, in px (#1196): a
+// caption hidden on paper was counted as cut off from about 14 px down. The last
+// is past the end, where the figure goes to the next sheet.
+const ABOVE = [24, 18, 12, 6, 1, -6]
+// Taller than either paper.
+const TALL_CAPTION = 1500
 // The rows an open Data line of 60 points shows, its headings' among them.
 const OPEN_ROWS = 61
 
 const PROBE = `
 (() => {
-  // The space the plot page is given before its plot, from the address, put
-  // in as the page is read: the page prints before DOMContentLoaded.
-  const space = Number(new URLSearchParams(location.search).get("plantoir-check-space"))
-  if (space > 0) new MutationObserver((changes, reading) => {
-    const figure = document.querySelector("figure.pl-statplot")
-    if (!figure) return
+  // The space a page is given before its figure, and the height its figure's
+  // caption is given, from the address, put in as the page is read: the page
+  // prints before DOMContentLoaded.
+  const asked = new URLSearchParams(location.search)
+  const space = Number(asked.get("plantoir-check-space"))
+  const captionHeight = Number(asked.get("plantoir-check-caption"))
+  if (space > 0 || captionHeight > 0) new MutationObserver((changes, reading) => {
+    const figure = document.querySelector("figure.pl-figure")
+    const caption = document.querySelector("figure.pl-figure > figcaption")
+    if (!figure || !caption) return
     reading.disconnect()
+    if (captionHeight > 0) caption.style.minHeight = captionHeight + "px"
     // Short lines, as a teacher's page has, not one tall box.
     for (let left = space; left > 0; left -= 20) {
       const line = document.createElement("p")
@@ -214,6 +238,27 @@ const PROBE = `
             const before = view.getComputedStyle(line, "::before")
             return { lefts, line: before.borderRightWidth + " " + view.getComputedStyle(line).backgroundImage.slice(0, 40) }
           })()
+          // Where the page's first figure is (#1196): its sheet, how far its foot
+          // is above the end of that sheet, and whether its caption is shown.
+          const figure = (() => {
+            const sheets = Array.from(frame.querySelectorAll(".pagedjs_page"))
+            for (const [index, sheet] of sheets.entries()) {
+              const one = sheet.querySelector("figure.pl-figure")
+              if (!one) continue
+              const caption = one.querySelector(":scope > figcaption")
+              // What prints of it: a caption for a screen reader alone is out
+              // of the flow, or has no box.
+              const printing = Array.from(one.children).filter((part) => part.getBoundingClientRect().height > 1 && view.getComputedStyle(part).position !== "absolute")
+              return {
+                sheet: index + 1,
+                pieces: frame.querySelectorAll(".pagedjs_page figure.pl-figure").length,
+                drawn: Array.from(one.querySelectorAll("svg, img")).some((each) => each.getBoundingClientRect().height > 1),
+                above: sheet.querySelector(".pagedjs_page_content").getBoundingClientRect().bottom - Math.max(...printing.map((part) => part.getBoundingClientRect().bottom)),
+                captionShown: printing.includes(caption),
+              }
+            }
+            return null
+          })()
           const firstPage = frame.querySelector(".pagedjs_page")
           window.__plantoirPrinted = {
             html: frame.documentElement.outerHTML,
@@ -233,7 +278,7 @@ const PROBE = `
             sourceText: /-->/.test(frame.body.textContent || ""),
             theme: document.documentElement.getAttribute("saved-theme"),
             curriculum: ${CURRICULUM}.test(frame.body.textContent || ""),
-            boxes, icons, headingOnly, numbers, code, hang,
+            boxes, icons, headingOnly, numbers, code, hang, figure,
             example: !!frame.querySelector('blockquote.callout[data-callout="example"]'),
           }
           node.contentWindow.dispatchEvent(new Event("afterprint"))
@@ -450,6 +495,48 @@ async function connect(chunk) {
     }
   }
 
+  // A figure at the end of a sheet, and a caption taller than one (#1196).
+  const checkFigures = async (report, problems) => {
+    report.figuresAtTheEndOfASheet = {}
+    const printedWith = async (url, asked, paper) => {
+      await open(`${url}?${asked}#plantoir-print=questionsOnly&paper=${paper}`)
+      const printed = await waitForPrint()
+      const said = printed ? "" : (await evaluate("document.querySelector('.plantoir-print-status')?.textContent || ''")) ?? ""
+      return { printed, said }
+    }
+    for (const url of figureUrls) {
+      const name = decodeURIComponent(new URL(url).pathname.split("/").pop()).replace(/\.html$/, "")
+      for (const paper of ["portrait", "landscape"]) {
+        const page = `${name}, ${paper}`
+        // Where it stands with one short line before it.
+        const first = await printedWith(url, "plantoir-check-space=20", paper)
+        const figure = first.printed?.figure
+        if (!figure || figure.sheet !== 1) {
+          problems.push(`${page}: the figure is not on the first sheet to begin with, so the check would prove nothing${first.said ? " - the page said: " + first.said : ""}`)
+          continue
+        }
+        const seen = []
+        for (const above of ABOVE) {
+          const { printed, said } = await printedWith(url, `plantoir-check-space=${Math.round(20 + figure.above - above)}`, paper)
+          const run = `${page}, its foot ${above < 0 ? `${-above} px past` : `${above} px above`} the end of the sheet`
+          if (printed === null) {
+            problems.push(`${run}: nothing was printed${said ? " - the page said: " + said : ""}`)
+            continue
+          }
+          const there = printed.figure
+          if (there?.sheet !== (above < 0 ? 2 : 1) || there.pieces !== 1) problems.push(`${run}: the figure is on sheet ${there?.sheet}, in ${there?.pieces} pieces`)
+          seen.push(Math.round(there?.above))
+        }
+        const tall = await printedWith(url, `plantoir-check-caption=${TALL_CAPTION}`, paper)
+        const refused = tall.printed === null && tall.said === INCOMPLETE
+        if (figure.captionShown === figure.drawn) problems.push(`${page}: the caption is ${figure.captionShown ? "" : "not "}on paper, and the drawing is ${figure.drawn ? "" : "not "}`)
+        if (figure.captionShown && !refused) problems.push(`${page}: the caption prints, runs off its sheet and was not measured`)
+        if (!figure.captionShown && tall.printed === null) problems.push(`${page}: a caption hidden on paper was measured, and nothing was printed - the page said: ${tall.said}`)
+        report.figuresAtTheEndOfASheet[page] = { above: seen, captionShown: figure.captionShown, tallCaption: refused ? "refused" : "printed" }
+      }
+    }
+  }
+
   const sayAndFinish = (report, problems) => {
     const good = problems.length === 0
     finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
@@ -471,6 +558,11 @@ async function connect(chunk) {
     const problems = []
     if (onlyListed) {
       await checkListed(report, problems)
+      sayAndFinish(report, problems)
+      return
+    }
+    if (onlyFigures) {
+      await checkFigures(report, problems)
       sayAndFinish(report, problems)
       return
     }
@@ -704,6 +796,7 @@ async function connect(chunk) {
       }
     }
     if (listedUrl) await checkListed(report, problems)
+    if (figureUrls.length > 0) await checkFigures(report, problems)
     sayAndFinish(report, problems)
   }
   // A press no pointer could make, or any other error, ends in a FAIL line.
