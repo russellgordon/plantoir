@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
@@ -18,6 +20,7 @@ public class SetUpRunnerTests : IDisposable
     private static readonly AssistantSetUpAgent Claude = AssistantSetUp.Claude;
     private static readonly AssistantSetUpAgent Copilot = AssistantSetUp.Copilot;
     private const string CopilotProgram = ".local/bin/copilot.exe";
+    private static readonly string CopilotArchiveName = Path.GetFileName(Copilot.Recipe!.InstallerAddress.AbsolutePath);
     private const string CodexProgram = "AppData/Local/Programs/OpenAI/Codex/bin/codex.exe";
 
     private readonly string _root = RunOwnedTempFolders.Create("plantoir-set-up-");
@@ -52,7 +55,11 @@ public class SetUpRunnerTests : IDisposable
         public Func<string, string, bool> Signed = (_, _) => true;
         public string? UserPath = @"C:\Tools;%USERPROFILE%\bin";
 
-        public StandIn() => RunLater = _ => Task.FromResult(Run(Commands[^1]));
+        public StandIn()
+        {
+            RunLater = _ => Task.FromResult(Run(Commands[^1]));
+            Checksums = () => SetUpFetched.Of(Encoding.UTF8.GetBytes($"{new string('0', 64)}  another-{CopilotArchiveName}\n{ChecksumLine()}"));
+        }
 
         public Task<bool> AnswersAsync(string host, CancellationToken stop)
         {
@@ -63,7 +70,31 @@ public class SetUpRunnerTests : IDisposable
         public Task<SetUpFetched> FetchAsync(Uri address, IReadOnlyList<string> allowedAddresses, CancellationToken stop)
         {
             Asked.Add("fetch " + address);
-            return Task.FromResult(Fetched);
+            return Task.FromResult(address == Copilot.Recipe!.Archive!.Checksums ? Checksums() : Fetched);
+        }
+
+        private byte[]? _packed;
+
+        /// <summary>GitHub's SHA256SUMS.txt for <see cref="Archive"/>, in its own form (read 2026-12-27): the other PCs' archive first.</summary>
+        public Func<SetUpFetched> Checksums;
+
+        /// <summary>The archive's own checksum, and its name as the maker publishes it.</summary>
+        public string ChecksumLine()
+        {
+            _packed = Packed();
+            return $"{Convert.ToHexString(SHA256.HashData(_packed)).ToLowerInvariant()}  {CopilotArchiveName}\n";
+        }
+
+        private byte[] Packed()
+        {
+            using var whole = new MemoryStream();
+            using (var zip = new ZipArchive(whole, ZipArchiveMode.Create, leaveOpen: true))
+                foreach (string name in Archive ?? [])
+                {
+                    using var words = new StreamWriter(zip.CreateEntry(name).Open());
+                    words.Write("a program");
+                }
+            return whole.ToArray();
         }
 
         /// <summary>What the maker's archive holds, by name; null for a download that is refused.</summary>
@@ -71,17 +102,16 @@ public class SetUpRunnerTests : IDisposable
         public SetUpDownload NotDownloaded = new("answer 404");
         public Func<CancellationToken, Task> WhileDownloading = _ => Task.CompletedTask;
 
+        /// <summary>What happens to the archive between its maker and this PC.</summary>
+        public Func<byte[], byte[]> OnTheWay = bytes => bytes;
+
         public async Task<SetUpDownload> DownloadAsync(Uri address, IReadOnlyList<string> allowedAddresses, string toFile, TimeSpan longest, CancellationToken stop)
         {
             Asked.Add("download " + address.AbsolutePath.Split('/')[^1].Split('-')[0]);
             await WhileDownloading(stop);
             if (Archive is null) return NotDownloaded;
-            using ZipArchive zip = ZipFile.Open(toFile, ZipArchiveMode.Create);
-            foreach (string name in Archive)
-            {
-                using var words = new StreamWriter(zip.CreateEntry(name).Open());
-                words.Write("a program");
-            }
+            // The bytes the checksum was worked out from: an archive holds the time it was made.
+            await File.WriteAllBytesAsync(toFile, OnTheWay(_packed ?? Packed()), stop);
             return new SetUpDownload();
         }
 
@@ -209,7 +239,8 @@ public class SetUpRunnerTests : IDisposable
         Assert.Equal(new SetUpOutcome(SetUpEnding.Finished), await Runner(Copilot).PerformAsync(_ => { }));
 
         // GitHub's before it is started, not after; nothing of Windows PowerShell's is run.
-        Assert.Equal(["ask github.com", "ask release-assets.githubusercontent.com", "download copilot", "check copilot.exe", "run", "check copilot.exe"], _world.Asked);
+        Assert.Equal(["ask github.com", "ask release-assets.githubusercontent.com",
+                      "fetch https://github.com/github/copilot-cli/releases/latest/download/SHA256SUMS.txt", "download copilot", "check copilot.exe", "run", "check copilot.exe"], _world.Asked);
         SetUpCommand command = Assert.Single(_world.Commands);
         Assert.Equal((_places.InHome(CopilotProgram), "--version"), (command.Program, Assert.Single(command.Arguments)));
         Assert.Equal(SetUpRunner.ChildEnvironmentNames.Append("COPILOT_HOME").Order(StringComparer.Ordinal), command.Environment.Keys.Order(StringComparer.Ordinal));
@@ -285,6 +316,81 @@ public class SetUpRunnerTests : IDisposable
             Assert.Empty(Record.Read() ?? []);
             Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
         }
+    }
+
+    // ---- The archive is checked before it is opened (checksums) -----------------------------------
+
+    /// <summary>
+    /// One byte changed on the way, in an archive that still opens and whose
+    /// program still passes for GitHub's: only the checksum can tell.
+    /// </summary>
+    [Fact]
+    public async Task ACopilotArchiveThatIsNotAsPublishedIsNeverOpened()
+    {
+        string[] before = InTheHome();
+        _world.Run = _ => LikeCopilot();
+        _world.OnTheWay = bytes =>
+        {
+            byte[] changed = [.. bytes];
+            // The time the first entry was made, which nothing that opens it checks.
+            changed[10] ^= 1;
+            using var opened = new ZipArchive(new MemoryStream(changed));
+            using var words = new StreamReader(opened.GetEntry("copilot.exe")!.Open());
+            Assert.Equal("a program", words.ReadToEnd());
+            return changed;
+        };
+        AssistantSetUpCentre centre = Centre();
+
+        Assert.False(await centre.SetUpAsync(Copilot));
+
+        Assert.Equal(AssistantSetUpState.FailedNotAsPublished, centre.StateOf(Copilot));
+        Assert.Contains(_trail, line => line.Text.Contains($"{CopilotArchiveName} was not the file its maker published, so it was taken away", StringComparison.Ordinal));
+        Assert.Equal("download copilot", _world.Asked[^1]);   // its program's signature was never even asked
+        Assert.Empty(_world.Commands);
+        Assert.Equal(before, InTheHome());
+        Assert.Empty(Record.Read() ?? []);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
+
+        // Try Again, on a better network.
+        _world.OnTheWay = bytes => bytes;
+        Assert.True(await centre.SetUpAsync(Copilot));
+    }
+
+    /// <summary>No checksum, no download: GitHub's own set-up goes on without one, and Plantoir does not.</summary>
+    [Fact]
+    public async Task WithNoPublishedChecksumNothingIsDownloaded()
+    {
+        string[] before = InTheHome();
+        var given = new (Func<SetUpFetched> Published, string Why)[]
+        {
+            (() => SetUpFetched.Refused("answer 404"), "its published checksum: answer 404"),
+            (() => SetUpFetched.Of(Encoding.UTF8.GetBytes(_world.ChecksumLine().Replace(CopilotArchiveName, "another.zip"))), "no published checksum"),
+            (() => SetUpFetched.Of("<html>Sign in to the school network</html>"u8.ToArray()), "no published checksum"),
+        };
+        foreach (var (published, why) in given)
+        {
+            _world.Asked.Clear();
+            _world.Checksums = published;
+            Assert.Equal(new SetUpOutcome(SetUpEnding.CouldNotFetch, why), await Runner(Copilot).PerformAsync(_ => { }));
+            Assert.DoesNotContain("download copilot", _world.Asked);
+            Assert.Empty(_world.Commands);
+            Assert.Equal(before, InTheHome());
+            Assert.Empty(Directory.EnumerateFileSystemEntries(_places.Temporary));
+        }
+    }
+
+    /// <summary>The line's form is the contract's: the whole name, and nothing that is not a checksum.</summary>
+    [Fact]
+    public void ThePublishedChecksumIsTheOneBesideTheArchivesOwnName()
+    {
+        string one = new('a', 64), two = new('B', 64);
+        const string name = "copilot-win32-x64.zip";
+        Assert.Equal(one, SetUpRunner.PublishedChecksum($"{two}  copilot-win32-arm64.zip\n{one}  {name}\n", name));
+        Assert.Equal(two, SetUpRunner.PublishedChecksum($"{two} *{name}\r\n", name));
+        Assert.Equal(one, SetUpRunner.PublishedChecksum($"{one}  {name}", name));
+        Assert.Null(SetUpRunner.PublishedChecksum($"{one}  my-{name}\n{one}  {name}.sig\n", name));
+        Assert.Null(SetUpRunner.PublishedChecksum($"{one[1..]}  {name}\n{one[1..]}g  {name}\n{one}\n", name));
+        Assert.Null(SetUpRunner.PublishedChecksum("", name));
     }
 
     /// <summary>What GitHub did not sign is never in the home folder, not even while it is looked at.</summary>

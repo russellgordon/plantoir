@@ -181,3 +181,7 @@ A set-up that fails leaves nothing behind: Plantoir takes away what it had added
 - **Plantoir could not take away everything when you removed a tool.** The line says so. Press {{control:otherAssistantsRemove}} again.
 - **The assistant is still greyed under Revise With.** Look at its line in the {{control:plantoirSettingsOtherAssistantsPane}} pane. Only a tool that is set up can be chosen.
 - **The assistant opens, but its maker turns you away.** Your account may not include the tool. The maker's page, linked above, says which accounts do.
+
+{{windows}}
+- **The download is not the same as the one GitHub published.** This line is for GitHub Copilot. The download was probably damaged on the way. Plantoir took it away again and set nothing up. Press {{control:otherAssistantsTryAgain}}. If it happens again, use another network.
+{{/windows}}

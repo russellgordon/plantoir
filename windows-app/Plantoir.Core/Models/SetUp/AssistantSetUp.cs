@@ -41,6 +41,9 @@ public static class AssistantSetUp
     /// <summary>Copilot's <c>onWindows.installerURL</c>, before this PC's kind is put in it.</summary>
     internal const string CopilotArchive = "https://github.com/github/copilot-cli/releases/latest/download/copilot-win32-{architecture}.zip";
 
+    /// <summary>GitHub's checksums of the same release's files (<c>archive.checksums.publishedAt</c>), read at each set-up.</summary>
+    internal const string CopilotChecksums = "https://github.com/github/copilot-cli/releases/latest/download/SHA256SUMS.txt";
+
     private static readonly IReadOnlyDictionary<string, string> NothingMore = new Dictionary<string, string>();
 
     /// <summary>
@@ -60,7 +63,7 @@ public static class AssistantSetUp
             ],
             ReachabilityHosts = ["github.com", "release-assets.githubusercontent.com"],
             ExtraEnvironment = NothingMore,
-            Archive = new SetUpArchive("copilot.exe", ["--version"], "COPILOT_HOME"),
+            Archive = new SetUpArchive("copilot.exe", ["--version"], "COPILOT_HOME", new Uri(CopilotChecksums)),
             Programs = [new SetUpProgram(".local/bin/copilot.exe", CopilotIdentity.SignedOrganisation, Required: true, UpdatesLeave: "copilot.exe.old-<number>-<number>")],
             // The last is where the program unpacks itself and keeps its updates.
             Removes = [".local/bin/copilot.exe", "AppData/Local/copilot"],
@@ -137,6 +140,7 @@ public enum AssistantSetUpState
     Checking,
     FailedNoConnection,
     FailedNotFromMaker,
+    FailedNotAsPublished,
     FailedOther,
     FailedTookTooLong,
     Stopped,
@@ -209,6 +213,7 @@ public static class AssistantSetUpStates
             null or SetUpEnding.Finished => AssistantSetUpState.NotSetUp,
             SetUpEnding.NoConnection => AssistantSetUpState.FailedNoConnection,
             SetUpEnding.NotFromMaker => AssistantSetUpState.FailedNotFromMaker,
+            SetUpEnding.NotAsPublished => AssistantSetUpState.FailedNotAsPublished,
             SetUpEnding.TookTooLong => AssistantSetUpState.FailedTookTooLong,
             SetUpEnding.Stopped => AssistantSetUpState.Stopped,
             _ => AssistantSetUpState.FailedOther,
@@ -238,6 +243,6 @@ public static class AssistantSetUpStates
     /// <summary>Whether a row in this state draws Set Up or Try Again, the only rows the one-at-a-time line belongs under.</summary>
     public static bool OffersSetUp(AssistantSetUpState state) => state is
         AssistantSetUpState.NotSetUp or AssistantSetUpState.FailedNoConnection or AssistantSetUpState.FailedNotFromMaker
-        or AssistantSetUpState.FailedOther or AssistantSetUpState.FailedTookTooLong or AssistantSetUpState.Stopped
+        or AssistantSetUpState.FailedNotAsPublished or AssistantSetUpState.FailedOther or AssistantSetUpState.FailedTookTooLong or AssistantSetUpState.Stopped
         or AssistantSetUpState.Interrupted;
 }

@@ -14,7 +14,7 @@ namespace Plantoir.Tests;
 public class AssistantSetUpPaneTests
 {
     private static JsonNode SetUp => ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!["setUp"]!;
-    private static string Word(string key) => SetUp["wording"]![key]!.ToString();
+    private static string Word(string key) => (SetUp["wording"]![key] ?? SetUp["onWindows"]!["wording"]![key])!.ToString();
 
     private static string Source(params string[] place) =>
         File.ReadAllText(Path.Combine([ContractLoader.RepositoryRoot, "windows-app", .. place])).Replace("\r\n", "\n");
@@ -56,6 +56,7 @@ public class AssistantSetUpPaneTests
         ["checking"] = ["stopButton"],
         ["failedNoConnection"] = ["tryAgainButton", "showMeHowButton"],
         ["failedNotFromMaker"] = ["tryAgainButton", "showMeHowButton"],
+        ["failedNotAsPublished"] = ["tryAgainButton", "showMeHowButton"],
         ["failedOther"] = ["tryAgainButton", "showMeHowButton"],
         ["failedTookTooLong"] = ["tryAgainButton", "showMeHowButton"],
         ["stopped"] = ["tryAgainButton", "showMeHowButton"],
@@ -70,7 +71,7 @@ public class AssistantSetUpPaneTests
     [Fact]
     public void EveryStateOfTheContractShowsItsSentenceAndItsButtons()
     {
-        var named = SetUp["stateCases"]!["cases"]!.AsArray().Select(one => one!["expect"]!.ToString()).Distinct().Order(StringComparer.Ordinal);
+        var named = SetUp["stateCases"]!["cases"]!.AsArray().Concat(SetUp["onWindows"]!["stateCases"]!.AsArray()).Select(one => one!["expect"]!.ToString()).Distinct().Order(StringComparer.Ordinal);
         Assert.Equal(named, ButtonKeys.Keys.Order(StringComparer.Ordinal));
         foreach (var (key, buttons) in ButtonKeys)
             foreach (AssistantSetUpAgent agent in AssistantSetUpPane.Agents)
