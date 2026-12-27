@@ -1369,8 +1369,21 @@ public sealed partial class SidebarPane : UserControl
         {
             if (_window.IsClosed) return;
             OpenIfItWantsToBe(row);
+            ShowTheChevronOf(row);
             HighlightTheSelection();
         });
+    }
+
+    /// <summary>
+    /// WinUI gives a row's control to another row as the list scrolls and
+    /// folds, and works the chevron out while the control may still hold the
+    /// last row's <c>HasUnrealizedChildren</c>: a backup would keep an
+    /// archived course's chevron (#1002 d). Said again from the row itself.
+    /// </summary>
+    private void ShowTheChevronOf(SidebarRow row)
+    {
+        if (Tree.ContainerFromItem(row) is TreeViewItem container)
+            container.GlyphOpacity = row.OpensOnRowsReadThen || row.Children.Count > 0 ? 1 : 0;
     }
 
     private void RefreshNoMatches()
@@ -2657,9 +2670,7 @@ public sealed partial class SidebarPane : UserControl
                 // folder by now keeps its own selection and list.
                 if (!TheFolderMovedUnderThisConfirmation(askedIn))
                 {
-                    if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id
-                        || Workspace.Selection is SidebarSelection.ArchivedSection(var courseId, _) && courseId == item.Id)
-                        Workspace.Selection = null;
+                    if (ArchivedShelf.IsAtOrUnder(item, Workspace.Selection)) Workspace.Selection = null;
                     Workspace.Reload();
                     _window.ApplyState();
                 }

@@ -21,6 +21,12 @@ one are drawn. That this happens in the running app is what the window test is f
 
 **Owed.** The proof (`vm-tools/guest/1002-d-win-proof.json`), a review, Help (`archive.md`).
 
+**After the review (still not built).** The kept-reading test now writes a second zip
+that can be read; the window test asserts the closed row is not a leaf and opens it
+with the Right arrow; the selection let go with a deleted archive is
+`ArchivedShelf.IsAtOrUnder`; each row drawn says its own chevron
+(`ShowTheChevronOf`), which no picture has shown yet. 15 must-fail rows.
+
 ## Set aside
 
 - The working folder's drive is away when an archived course is opened: no sections until it is closed and opened again (as the Mac).

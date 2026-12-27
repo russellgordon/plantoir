@@ -69,7 +69,9 @@ public sealed class ArchivedCourseSectionsTests : IDisposable
         Assert.True(await sections.ReadWhenOpened(item));
         Assert.Equal(new[] { 1, 2 }, sections.Of(item));
 
-        File.WriteAllText(item.FilePath, "not a zip");
+        // One that can be read and names another section, so a second reading would show.
+        File.Delete(item.FilePath);
+        AnArchive("once", new JsonObject { ["section_numbers"] = new JsonArray(5) });
         Assert.False(await sections.ReadWhenOpened(item), "the zip was read again");
         Assert.Equal(new[] { 1, 2 }, sections.Of(item));
     }
@@ -119,6 +121,18 @@ public sealed class ArchivedCourseSectionsTests : IDisposable
         Assert.Null(SidebarSelection.Parse("archivedSection|a.zip|two"));
     }
 
+    /// <summary>Deleting an archive lets go of the selection on its row or on one of its sections, and of no other.</summary>
+    [Fact]
+    public void ADeletedArchiveTakesTheSelectionOnItsSectionsWithIt()
+    {
+        var item = new ArchivedItem("ICS3U", null, DateTime.Now, "a.zip");
+        Assert.True(ArchivedShelf.IsAtOrUnder(item, new SidebarSelection.ArchivedEntry("a.zip")));
+        Assert.True(ArchivedShelf.IsAtOrUnder(item, new SidebarSelection.ArchivedSection("a.zip", 2)));
+        Assert.False(ArchivedShelf.IsAtOrUnder(item, new SidebarSelection.ArchivedSection("b.zip", 2)));
+        Assert.False(ArchivedShelf.IsAtOrUnder(item, new SidebarSelection.CourseItem("ICS3U")));
+        Assert.False(ArchivedShelf.IsAtOrUnder(item, null));
+    }
+
     // ---- The window, read as source ----------------------------------------------------
 
     /// <summary>The zip is read when the course opens and never as the list is drawn; a section's row has no menu and its page no button.</summary>
@@ -132,6 +146,8 @@ public sealed class ArchivedCourseSectionsTests : IDisposable
         Assert.Equal(2, pane.Split("ReadTheSectionsOf(").Length);
         Assert.Single(sections.Split("ReadWhenOpened(").Skip(1));
         Assert.DoesNotContain("Menu =", sections);
+        Assert.Contains("if (ArchivedShelf.IsAtOrUnder(item, Workspace.Selection)) Workspace.Selection = null;", pane);
+        Assert.Contains("OpenIfItWantsToBe(row); ShowTheChevronOf(row);", pane);
         Assert.Contains("HasUnrealizedChildren=\"{x:Bind OpensOnRowsReadThen}\"", Source("Views", "SidebarPane.xaml"));
         Assert.Contains("EmptyState(ArchivedItem.TitleOf(itsCourse.CourseCode, archivedNumber), itsCourse.Subtitle, null, null);", Source("MainWindow.xaml.cs"));
     }

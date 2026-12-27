@@ -386,8 +386,15 @@ public class ReferenceGroupsUiTests
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Assert.True(Becomes(() => MenuItemNamed(app, "Restore") is null), "the course's menu did not close");
 
-        app.Find(course, "the archived course").Patterns.ExpandCollapse.Pattern.Expand();
+        // Opened as a teacher does, never by the pattern's Expand, which opens a row with no chevron too:
+        // a row WinUI thinks has nothing under it is a leaf, and the Right arrow does nothing on it.
+        ExpandCollapseState StateOf(string row) => app.Find(row, row).Patterns.ExpandCollapse.Pattern.ExpandCollapseState.ValueOrDefault;
+        Assert.Equal(ExpandCollapseState.Collapsed, StateOf(course));
+        SelectTheRow(app, course, "the archived course");
+        Keyboard.Type(VirtualKeyShort.RIGHT);
         Assert.True(Becomes(() => IsDrawnUnder(app, first, course) && IsDrawnUnder(app, second, first)), "the course does not open on its sections");
+
+        Assert.Equal(ExpandCollapseState.LeafNode, StateOf(second));
 
         SelectTheRow(app, second, "the section in Archived");
         Assert.True(Becomes(() => app.Window.FindFirstDescendant(cf => cf.ByName("ICS3U — Section 2").And(cf.ByControlType(ControlType.Text))) is not null),

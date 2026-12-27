@@ -60,6 +60,14 @@ public static class ArchivedShelf
     public static Group? Named(SidebarSelection? selection, IEnumerable<Row> rows) =>
         selection is SidebarSelection.ArchivedGroup(var id) ? rows.OfType<Group>().FirstOrDefault(group => group.Id == id) : null;
 
+    /// <summary>Whether <paramref name="selection"/> is <paramref name="item"/>'s row, or a section's under it: what goes with the archive when it is deleted.</summary>
+    public static bool IsAtOrUnder(ArchivedItem item, SidebarSelection? selection) => selection switch
+    {
+        SidebarSelection.ArchivedEntry(var id) => id == item.Id,
+        SidebarSelection.ArchivedSection(var id, _) => id == item.Id,
+        _ => false,
+    };
+
     /// <summary>
     /// Whether Restore on a group is grey, at every door: while the groups
     /// cannot be changed, and while any one of its courses' own Restore waits.

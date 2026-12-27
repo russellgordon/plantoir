@@ -20065,7 +20065,9 @@ Ruling 79, first half: `theCoursesRow` and `theSectionsRow` beside the rule abov
   could not be read is tried at the next opening. Drawing the list never reads.
 - The chevron is there before anything is under the row: `HasUnrealizedChildren`
   on the template's `TreeViewItem` is `SidebarRow.OpensOnRowsReadThen`. Without it
-  a row with no children cannot be opened.
+  a row with no children cannot be opened. `ShowTheChevronOf` says it again for
+  each row drawn, since WinUI can leave the last row's chevron on a control it
+  uses again.
 - A section's row (`SidebarSelection.ArchivedSection`) has no menu and its page no
   button. The fold is kept by the archive's file name, with the window's others.
 
