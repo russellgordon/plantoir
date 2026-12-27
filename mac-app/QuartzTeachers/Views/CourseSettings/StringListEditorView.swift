@@ -520,6 +520,7 @@ struct StringListEditorView: View {
                     .accessibilityIdentifier("renameProblem")
             }
             HStack {
+                DialogHelpButton(.courseFolders)
                 Spacer()
                 // Halts a rename that is only planning (it writes nothing);
                 // disabled, visibly, once its check and swap begin (#899

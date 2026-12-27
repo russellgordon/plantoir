@@ -1158,7 +1158,11 @@ struct SectionVerbSheet: View {
                     content
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
-                buttons
+                // Help leads the row at every stage.
+                HStack {
+                    DialogHelpButton(model.kind.helpPage)
+                    buttons
+                }
             }
             .padding([.horizontal, .bottom], 20)
             .sheetTitle(sheetTitle)
@@ -1642,8 +1646,8 @@ struct SectionVerbSheet: View {
     /// Cancel, Back where there is one, and the default button.
     var stepButtons: some View {
         HStack {
-            // Roll Over has steps: Cancel is at the leading edge on every
-            // one, apart from Back and Continue (#957).
+            // Roll Over has steps: Cancel is at the leading side on every
+            // one, beside Help and apart from Back and Continue (#957).
             if model.kind != .rollOver || model.stage == .finished {
                 Spacer()
             }

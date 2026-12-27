@@ -128,6 +128,7 @@ struct UnitWordRenameSheet: View {
             }
 
             HStack {
+                DialogHelpButton(.unitWord)
                 Spacer()
                 Button("Cancel", role: .cancel) {
                     dismiss()

@@ -45,13 +45,13 @@ struct PlantoirSettingsView: View {
         TabView(selection: $pane) {
             // First, before Assistant (#851, ruling 233.1).
             GeneralSettingsView()
-                .settingsPaneFitsItsContent(width: SettingsPane.general.width, tallest: placement.tallest)
+                .settingsPane(.general, tallest: placement.tallest)
                 .tabItem {
                     Label(TipsWording.paneTitle, systemImage: "gearshape")
                 }
                 .tag(SettingsPane.general.rawValue)
             AssistantSettingsView()
-                .settingsPaneFitsItsContent(width: SettingsPane.assistant.width, tallest: placement.tallest)
+                .settingsPane(.assistant, tallest: placement.tallest)
                 .tabItem {
                     Label("Assistant", systemImage: "sparkles")
                 }
@@ -60,7 +60,7 @@ struct PlantoirSettingsView: View {
             // were here, because it is neither about the assistant nor about
             // deploying (decision 504-5).
             PreviewSettingsView()
-                .settingsPaneFitsItsContent(width: SettingsPane.preview.width, tallest: placement.tallest)
+                .settingsPane(.preview, tallest: placement.tallest)
                 .tabItem {
                     Label(PreviewStartPageWording.paneTitle, systemImage: "play.rectangle")
                 }
@@ -68,20 +68,20 @@ struct PlantoirSettingsView: View {
             // Obsidian's add-ons for diagrams and graphs (#495): after
             // Preview, the one way back from "Don't ask again".
             ObsidianSettingsView()
-                .settingsPaneFitsItsContent(width: SettingsPane.obsidian.width, tallest: placement.tallest)
+                .settingsPane(.obsidian, tallest: placement.tallest)
                 .tabItem {
                     Label(ObsidianFigureAddOnsWording.paneTitle, systemImage: "square.and.pencil")
                 }
                 .tag(SettingsPane.obsidian.rawValue)
             DeployingSettingsView()
-                .settingsPaneFitsItsContent(width: SettingsPane.deploying.width, tallest: placement.tallest)
+                .settingsPane(.deploying, tallest: placement.tallest)
                 .tabItem {
                     Label("Deploying", systemImage: "paperplane")
                 }
                 .tag(SettingsPane.deploying.rawValue)
             // How much space backups may use (#1063, R43-92).
             BackupsSettingsView()
-                .settingsPaneFitsItsContent(width: SettingsPane.backups.width, tallest: placement.tallest)
+                .settingsPane(.backups, tallest: placement.tallest)
                 .tabItem {
                     Label(BackupSpaceWording.paneTitle, systemImage: "clock.arrow.circlepath")
                 }
@@ -89,7 +89,7 @@ struct PlantoirSettingsView: View {
             // The outside assistants Plantoir can set up (#855, ruling 3):
             // last, because Plantoir works without any of them.
             OtherAssistantsSettingsView()
-                .settingsPaneFitsItsContent(width: SettingsPane.otherAssistants.width, tallest: placement.tallest)
+                .settingsPane(.otherAssistants, tallest: placement.tallest)
                 .tabItem {
                     Label(AssistantSetUpWording.paneTitle, systemImage: "person.2")
                 }

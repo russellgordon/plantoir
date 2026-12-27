@@ -135,6 +135,10 @@ struct FactsQuestionSheet: View {
     /// answers (R43-83).
     var otherGoAhead: (() -> Void)? = nil
 
+    /// The page its Help button opens, before the buttons that share the
+    /// row; nil for a question Help has no page about (#886).
+    var helpPage: DialogHelpPage? = nil
+
     let goAhead: () -> Void
     let cancel: () -> Void
 
@@ -189,6 +193,9 @@ struct FactsQuestionSheet: View {
             // Two equal buttons, or three (R43-83). Cancel leads and the action trails, as the
             // Alerts page places them (#973).
             HStack(spacing: 9) {
+                if let helpPage {
+                    DialogHelpButton(helpPage)
+                }
                 if question.otherActionLeads {
                     otherGoAheadButton
                 }
@@ -403,6 +410,7 @@ extension FactsQuestionSheet {
             identifier: sheet.identifier,
             goAheadIsTheDefault: sheet.goAheadIsTheDefault,
             otherGoAhead: otherGoAhead,
+            helpPage: sheet.helpPage,
             goAhead: {
                 answered.wrappedValue = true
                 sheet.goAhead()

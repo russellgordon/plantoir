@@ -124,6 +124,7 @@ struct ScheduleDeploySheet: View {
             }
 
             HStack {
+                DialogHelpButton(.scheduleDeploy)
                 Spacer()
                 Button("Cancel", role: .cancel) {
                     dismiss()

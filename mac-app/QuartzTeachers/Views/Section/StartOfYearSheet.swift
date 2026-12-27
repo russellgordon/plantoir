@@ -712,6 +712,7 @@ struct StartOfYearSheet: View {
     @ViewBuilder
     var buttons: some View {
         HStack {
+            DialogHelpButton(.startOfYear)
             Spacer()
             switch model.stage {
             case .ready(let plan), .saveStopped(_, let plan), .backupStopped(_, let plan), .leftPartWay(_, let plan),

@@ -37,6 +37,7 @@ struct AgentGuidanceSheet: View {
             .accessibilityIdentifier("agentGuidanceShowText")
 
             HStack {
+                DialogHelpButton(.reviseWith)
                 Spacer()
                 Button(AgentGuidanceWording.notNow) {
                     ToolchainReadiness.shared.answer(pending, add: false, in: workspaceURL)

@@ -37,14 +37,15 @@ struct AllBackupsView: View {
     // MARK: - Computed properties
 
     var body: some View {
-        if workspace.backupItems.isEmpty {
-            ContentUnavailableView(
-                "No Backups",
-                systemImage: "clock.arrow.circlepath",
-                description: Text("Back Up Now, in a course’s menu, saves a copy of the whole course here.")
-            )
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
+            if workspace.backupItems.isEmpty {
+                ContentUnavailableView(
+                    "No Backups",
+                    systemImage: "clock.arrow.circlepath",
+                    description: Text("Back Up Now, in a course’s menu, saves a copy of the whole course here.")
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
                 Table(sortedRows, selection: $selectedIdentifiers, sortOrder: $sortOrder) {
                     TableColumn("Course", value: \.courseCode) { row in
                         Text(row.item.courseCode)
@@ -67,8 +68,15 @@ struct AllBackupsView: View {
                 // Delete does what the button does: to the Trash, nothing asked.
                 .onDeleteCommand(perform: requestDeletingTheSelection)
                 .accessibilityIdentifier("allBackupsTable")
-                HStack {
-                    Spacer()
+            }
+            // No row of dismissal buttons here, so Help is at the lower left,
+            // level with Delete and opposite to it (HIG, Buttons ▸ Help
+            // buttons: "Dialog without dismissal buttons: Lower-left or
+            // lower-right corner"), with backups in the list or none (#886).
+            HStack {
+                DialogHelpButton(.backups)
+                Spacer()
+                if !workspace.backupItems.isEmpty {
                     Button(deleteButtonTitle, role: .destructive) {
                         deleteChosen(selectedItems)
                     }
@@ -82,10 +90,10 @@ struct AllBackupsView: View {
                     .accessibilityIdentifier("deleteSelectedBackupsButton")
                 }
             }
-            .padding()
-            .onChange(of: workspace.backupItems) {
-                keepOnlyListedSelections()
-            }
+        }
+        .padding()
+        .onChange(of: workspace.backupItems) {
+            keepOnlyListedSelections()
         }
     }
 

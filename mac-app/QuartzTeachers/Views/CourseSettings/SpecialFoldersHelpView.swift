@@ -231,6 +231,7 @@ struct SpecialFoldersHelpView: View {
             Divider()
 
             HStack {
+                DialogHelpButton(.specialFolders)
                 Spacer()
                 Button(SpecialFoldersHelpView.dismissedBy) { dismiss() }
                     .keyboardShortcut(.defaultAction)

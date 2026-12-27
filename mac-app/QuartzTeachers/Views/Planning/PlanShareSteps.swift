@@ -52,6 +52,7 @@ struct PlanShareWorkingStep: View {
             WhyTakingLongButton()
             PlanShareDetails(runner: planRunner.runner, isShowingDetails: $isShowingDetails)
             HStack {
+                DialogHelpButton(.sharePlan)
                 TaskCancelButton(
                     title: "Cancel",
                     accessibilityIdentifier: "taskCancelButton",
@@ -159,6 +160,7 @@ struct PlanShareCredentialStep: View {
             }
             Spacer(minLength: 0)
             HStack {
+                DialogHelpButton(.sharePlan)
                 Button("Cancel", role: .cancel) {
                     planRunner.cancelAtAQuestion()
                 }
@@ -205,6 +207,7 @@ struct PlanSharePlainQuestionStep: View {
                 .accessibilityIdentifier("taskAnswerField")
             Spacer(minLength: 0)
             HStack {
+                DialogHelpButton(.sharePlan)
                 Button("Cancel", role: .cancel) {
                     planRunner.cancelAtAQuestion()
                 }
@@ -247,6 +250,7 @@ struct PlanShareQuestionStep: View {
                 .frame(maxWidth: FactsQuestionSheet.width, alignment: .leading)
             Spacer(minLength: 0)
             HStack {
+                DialogHelpButton(.sharePlan)
                 Button(question.cancel, role: .cancel) {
                     cancel()
                 }
@@ -323,6 +327,7 @@ struct PlanShareResultStep: View {
                 howItEnded
                 PlanShareDetails(runner: planRunner.runner, isShowingDetails: $isShowingDetails)
                 HStack {
+                    DialogHelpButton(.sharePlan)
                     Spacer()
                     if let tryAgain {
                         Button(PlanShareResultStep.done) {

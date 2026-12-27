@@ -1058,7 +1058,9 @@ struct NewCourseWizardView: View {
             Divider()
 
             HStack {
-                // Cancel lives bottom-left while there is something to
+                DialogHelpButton(cameForReference ? .importForReference : .newCourse)
+
+                // Cancel lives bottom-left, after Help, while there is something to
                 // cancel; the affirmative action (Create Course / Done)
                 // is always bottom-right, per macOS convention.
                 if !hasStarted || creator.isCreating {

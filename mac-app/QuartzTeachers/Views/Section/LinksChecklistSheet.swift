@@ -635,7 +635,11 @@ struct LinksChecklistSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             content
-            buttons
+            // Help leads the row at every stage.
+            HStack {
+                DialogHelpButton(.linksChecklist)
+                buttons
+            }
         }
         .padding([.horizontal, .bottom], 20)
         .sheetTitle(model.title)

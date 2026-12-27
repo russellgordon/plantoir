@@ -259,7 +259,7 @@ struct DeployingSettingsView: View {
 
 /// Which pane Plantoir ▸ Settings shows, remembered, so a course's Open
 /// Settings… button can ask for Deploying before the window opens.
-nonisolated enum SettingsPane: String, Sendable {
+nonisolated enum SettingsPane: String, CaseIterable, Sendable {
 
     /// What is about all of Plantoir: whether tips are shown (#851).
     case general
@@ -303,6 +303,29 @@ nonisolated enum SettingsPane: String, Sendable {
             return 540
         case .otherAssistants:
             return 560
+        }
+    }
+
+    /// The Help page this pane's Help button opens (#886, ruling 274.2), by
+    /// the "settings:" lines of `help/outline.json`, or nil while that page
+    /// is not written (General's, `tips`).
+    /// `SettingsHelpButtonTests` holds the two to each other.
+    var helpPage: String? {
+        switch self {
+        case .general:
+            return nil
+        case .assistant:
+            return "local-assistant"
+        case .preview:
+            return "preview"
+        case .obsidian:
+            return "obsidian-addons"
+        case .deploying:
+            return DeployTokenWording.helpAnchor
+        case .backups:
+            return "backups"
+        case .otherAssistants:
+            return AssistantSetUp.helpAnchor
         }
     }
 

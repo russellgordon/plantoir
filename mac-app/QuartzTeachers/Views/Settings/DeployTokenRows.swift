@@ -144,7 +144,7 @@ struct DeployTokenRows: View {
                     isBusy: panel.isSaving,
                     busyMessage: DeployTokenWording.filled(DeployTokenWording.checkingNewToken, ["service": service]),
                     keepsTheAnswer: true,
-                    helpAnchor: DeployTokenWording.helpAnchor,
+                    helpPage: .deployTokens,
                     onSend: { pasted in
                         Task { @MainActor in
                             await panel.save(pasted: pasted)

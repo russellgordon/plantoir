@@ -34,6 +34,7 @@ struct ReplaceReferenceCourseAlert: ViewModifier {
                         nameIsTaken = nil
                         onAnswer(.keepBoth)
                     },
+                    helpPage: .replaceReferenceCourse,
                     goAhead: {
                         nameIsTaken = nil
                         onAnswer(.replace(folderName: shown.folderName, folderNumber: shown.folderNumber))

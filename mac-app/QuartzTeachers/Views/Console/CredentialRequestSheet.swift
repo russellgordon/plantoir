@@ -48,9 +48,10 @@ struct CredentialRequestSheet: View {
     /// ends a token that could not be checked with "choose Save again".
     var keepsTheAnswer: Bool = false
 
-    /// The Help page a Help button at the foot of the sheet opens, or nil
-    /// for none (#696, the plan's #839 P5 button on the settings sheet).
-    var helpAnchor: String? = nil
+    /// The Help page the Help button opens, when it is not the request's own
+    /// (`DialogHelpPage.forCredential`): Settings' Change Token… opens the
+    /// page about changing one (#696).
+    var helpPage: DialogHelpPage? = nil
 
     /// What to do with the finished answer, and with a change of mind.
     let onSend: (String) -> Void
@@ -59,6 +60,12 @@ struct CredentialRequestSheet: View {
     @State var answer: String = ""
 
     // MARK: - Computed properties
+
+    /// The page the Help button opens; nil, and no button, for a request
+    /// Help has no page about.
+    var pageOfHelp: DialogHelpPage? {
+        return helpPage ?? DialogHelpPage.forCredential(named: request.name)
+    }
 
     /// Why what was typed is refused, for the box's mark.
     var refusedAnswer: String? {
@@ -124,11 +131,8 @@ struct CredentialRequestSheet: View {
             }
 
             HStack {
-                if let helpAnchor {
-                    HelpLink {
-                        PlantoirHelpPage.open(anchor: helpAnchor)
-                    }
-                    .accessibilityIdentifier("credentialHelpButton")
+                if let pageOfHelp {
+                    DialogHelpButton(pageOfHelp)
                 }
                 Spacer()
                 // Waits while the answer is being checked (#696, review W2):

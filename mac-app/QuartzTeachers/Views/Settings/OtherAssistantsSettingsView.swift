@@ -228,6 +228,7 @@ struct AssistantSetUpSheet: View {
                 .accessibilityIdentifier("assistantSetUpEducationLink")
             }
             HStack {
+                DialogHelpButton(.setUpAssistant)
                 Spacer()
                 Button(AssistantSetUpWording.cancelButton, role: .cancel) {
                     cancel()

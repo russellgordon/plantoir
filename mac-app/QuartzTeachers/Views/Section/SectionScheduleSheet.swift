@@ -413,6 +413,7 @@ struct SectionScheduleSheet: View {
 
     var buttons: some View {
         HStack {
+            DialogHelpButton(.classDates)
             if isFetching {
                 ProgressView()
                     .controlSize(.small)
@@ -856,6 +857,7 @@ struct SectionScheduleCourseMissingView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sectionScheduleCourseMissing")
             HStack {
+                DialogHelpButton(.classDates)
                 Spacer()
                 Button("OK") {
                     dismiss()
