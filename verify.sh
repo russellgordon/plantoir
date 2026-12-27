@@ -5775,7 +5775,7 @@ for relative, wanted in pins["geogebra"]["files"].items():
         problems.append(f"static/geogebra/{relative} is not the pinned, adapted file")
 thumbnails = list((public / "static" / "geogebra-sketches").glob("*.png"))
 if len(thumbnails) != 1:
-    problems.append(f"{len(thumbnails)} thumbnails in static/geogebra-sketches, not 1 (one file, named by three fences on two pages)")
+    problems.append(f"{len(thumbnails)} thumbnails in static/geogebra-sketches, not 1 (every planted sketch file carries the same picture)")
 description = re.search(r'<meta name="description" content="([^"]*)"', page)
 if not description or "f(x)" in description.group(1) or "plantoir-geogebra-sentinel-5e1c" not in description.group(1):
     problems.append(f"the page's description is not its words: {description and description.group(1)!r}")

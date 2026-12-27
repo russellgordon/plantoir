@@ -46,7 +46,7 @@ public sealed partial class SidebarPane
         return row;
     }
 
-    /// <summary>Restore, a group's one command; left out while it must wait. It is on the group's page and in the File menu too.</summary>
+    /// <summary>Restore, a group's one command; grey while it must wait. It is on the group's page and in the File menu too.</summary>
     private MenuFlyout ArchivedGroupMenu(ArchivedShelf.Group group)
     {
         var row = new SidebarSelection.ArchivedGroup(group.Id);
