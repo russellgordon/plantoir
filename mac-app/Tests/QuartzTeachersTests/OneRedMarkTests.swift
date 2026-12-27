@@ -122,8 +122,9 @@ final class OneRedMarkTests: XCTestCase {
         let rules: [String: Any] = try SharedRulesContractTests.section("problemMarks")
         let resultLine: [String: Any] = try XCTUnwrap(rules["resultLine"] as? [String: Any])
         XCTAssertEqual(resultLine["lines"] as? [String], [
-            "Something went wrong", "Failed (exit {code})", "unitPlanning.share.oneSheet.failed.says",
+            "Something went wrong", "unitPlanning.share.oneSheet.failed.says",
         ])
+        XCTAssertEqual(resultLine["onTheMacAlso"] as? [String], ["Failed (exit {code})"])
 
         // The line and a share's own: the mark, hidden from VoiceOver, then
         // the words in bold.

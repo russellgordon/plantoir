@@ -132,8 +132,8 @@ final class SectionRowMarkTests: XCTestCase {
                 SidebarView.markIdentifier(mark, courseCode: "ICS3U", sectionNumber: 1), "stoppedPublishBadge-ICS3U-section1"
             )
             XCTAssertEqual(
-                SidebarView.markHelp(mark, stoppedPublish: true, hasProblems: true),
-                SidebarView.stoppedPublishTooltip() + " " + SectionProblemsWording.markerHelp
+                SidebarView.markHelp(mark, hasProblems: true),
+                SidebarView.stoppedPublishTooltip(failed: failed) + " " + SectionProblemsWording.markerHelp
             )
         }
     }
@@ -408,10 +408,10 @@ final class SectionRowMarkTests: XCTestCase {
         XCTAssertTrue(sidebar.contains(".help(help)\n                            .accessibilityLabel(Text(help))"))
         XCTAssertEqual(sidebar.components(separatedBy: "sectionsWork: sectionsWork(of: course)").count - 1, 2)
         XCTAssertEqual(
-            SidebarView.markHelp(.deploying, stoppedPublish: true, hasProblems: true), "Deploying"
+            SidebarView.markHelp(.deploying, hasProblems: true), "Deploying"
         )
         XCTAssertEqual(
-            SidebarView.markHelp(.previewOpen, stoppedPublish: false, hasProblems: true), "Preview is open"
+            SidebarView.markHelp(.previewOpen, hasProblems: true), "Preview is open"
         )
         XCTAssertEqual(
             SidebarView.markIdentifier(.previewOpen, courseCode: "ICS3U", sectionNumber: 2),

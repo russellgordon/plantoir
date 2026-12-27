@@ -65254,8 +65254,10 @@
       "rule": "Ruling 278.4: the line that says how a deploy, a preview, a new course or a share ended badly is bold, in the ordinary text colour, after the red mark, which keeps its red. A sentence that gives the reason, or says what to correct, is not a result line: it keeps the look it has.",
       "lines": [
         "Something went wrong",
-        "Failed (exit {code})",
         "unitPlanning.share.oneSheet.failed.says"
+      ],
+      "onTheMacAlso": [
+        "Failed (exit {code})"
       ],
       "onWindowsAlso": [
         "Some destinations failed"

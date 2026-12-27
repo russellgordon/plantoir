@@ -725,7 +725,7 @@ struct SidebarView: View {
             sectionNumber: sectionNumber,
             systemImage: systemImage,
             mark: mark,
-            help: SidebarView.markHelp(mark, stoppedPublish: stoppedPublish != nil, hasProblems: hasProblems),
+            help: SidebarView.markHelp(mark, hasProblems: hasProblems),
             markIdentifier: SidebarView.markIdentifier(
                 mark, courseCode: course.code, sectionNumber: sectionNumber
             )
@@ -1030,7 +1030,10 @@ struct SidebarView: View {
     /// It names no date deliberately. The badge can stand for days if nobody
     /// dismisses it, and a hover that said "on Tuesday" would have to be right
     /// about WHICH Tuesday; the section's own notice carries the date in full.
-    static func stoppedPublishTooltip() -> String {
+    ///
+    /// `failed` is whether the deploy failed or was never started, which the
+    /// mark's shape tells (ruling 278.2). One sentence serves both.
+    static func stoppedPublishTooltip(failed: Bool) -> String {
         return "A deploy that was set to happen on its own did not get through. "
              + "Open this section to see what happened."
     }
@@ -1056,10 +1059,11 @@ struct SidebarView: View {
 
     /// The one warning's words: each sentence that applies, the stopped
     /// deploy's first (#717, `sectionProblems.sectionMarker`).
-    static func warningTooltip(stoppedPublish: Bool, hasProblems: Bool) -> String {
+    /// `stoppedDeployFailed` is nil when no scheduled deploy stopped.
+    static func warningTooltip(stoppedDeployFailed: Bool?, hasProblems: Bool) -> String {
         var sentences: [String] = []
-        if stoppedPublish {
-            sentences.append(stoppedPublishTooltip())
+        if let stoppedDeployFailed {
+            sentences.append(stoppedPublishTooltip(failed: stoppedDeployFailed))
         }
         if hasProblems {
             sentences.append(SectionProblemsWording.markerHelp)
@@ -1071,15 +1075,17 @@ struct SidebarView: View {
     /// mark alone says "something", and a teacher should not have
     /// to click to find out what.
     static func markHelp(
-        _ mark: SectionRowMark?, stoppedPublish: Bool, hasProblems: Bool, now: Date = Date()
+        _ mark: SectionRowMark?, hasProblems: Bool, now: Date = Date()
     ) -> String {
         switch mark {
         case .deploying, .buildingThePreview:
             return SectionRowMarkWording.work(mark ?? .deploying)
         case .deployed(let moment):
             return SectionRowMarkWording.deployed(at: moment, now: now)
-        case .deployStopped, .problems:
-            return warningTooltip(stoppedPublish: stoppedPublish, hasProblems: hasProblems)
+        case .deployStopped(let failed):
+            return warningTooltip(stoppedDeployFailed: failed, hasProblems: hasProblems)
+        case .problems:
+            return warningTooltip(stoppedDeployFailed: nil, hasProblems: hasProblems)
         case .previewOpen:
             return SectionRowMarkWording.previewOpen
         case .setForLater(let when):
