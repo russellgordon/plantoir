@@ -73,13 +73,14 @@
 // (GeoGebra Second). One line per case; the last starts
 // "OK:" or "FAIL:". No packages: Node 22's own WebSocket.
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 import { MESSAGE_CEILING_MS } from "./lib/refused_sketch.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
+import { endsWith } from "./lib/verdict.mjs"
 
 const [chromePath, siteFolder, page, secondPage, only] = process.argv.slice(2)
 if (!chromePath || !siteFolder || !page || !secondPage) {
@@ -229,25 +230,7 @@ const chrome = spawnBrowser(chromePath, [
   "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] })
 
-let finished = false
-function finish(code, message) {
-  if (finished) return
-  finished = true
-  console.log(message)
-  chrome.once("exit", () => {
-    // Chrome may still be letting go of its profile folder: a folder left behind must never change the verdict.
-    try {
-      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-    } catch (error) {
-      console.log(`(the check's own folder could not be removed: ${error.code ?? error})`)
-    }
-    process.exit(code)
-  })
-  chrome.kill()
-  void server.close()
-}
-// Only for a check that never ends.
-setTimeout(() => finish(1, "FAIL: the second taps were not checked within 1800 s"), 1800000).unref()
+const finish = endsWith({ browser: chrome, folder: work, ceiling: 1800000, late: "the second taps were not checked", close: () => server.close() })
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 

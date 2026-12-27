@@ -1,4 +1,4 @@
-// The three checks that end through verdict.mjs, each given a browser that is
+// The four checks that end through verdict.mjs, each given a browser that is
 // no use to it: every one must say FAIL and exit 1, and soon (#1093).
 //
 //   node browser-checks/lib/test_verdict.mjs
@@ -18,7 +18,8 @@ import { fileURLToPath } from "node:url"
 const CHECKS = join(dirname(fileURLToPath(import.meta.url)), "..")
 const folder = mkdtempSync(join(tmpdir(), "plantoir-verdict-test-"))
 const NOBODY = "http://127.0.0.1:9/Page.html"
-const checks = { "plots_draw.mjs": [folder], "print_plain_page.mjs": [NOBODY], "print_handout.mjs": [NOBODY] }
+const checks = { "plots_draw.mjs": [folder], "print_plain_page.mjs": [NOBODY], "print_handout.mjs": [NOBODY],
+  "geogebra_second_tap.mjs": [folder, "/a.html", "/b.html"] }
 const standIns = {
   "is not there": null,
   "ends at once with 1": "exit 1",

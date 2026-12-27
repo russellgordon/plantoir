@@ -20139,6 +20139,9 @@ skipped, run alone, while other work was being built on the same Mac.
 a program macOS started for the app, is in neither the record nor the
 comparison, and passes. This test always starts a child, so it cannot skip for
 that. A `CFPreferences` change put back before the end is seen by neither.
+Both markers are in the state folder, so `watching` and `finished` show that the
+recorder hears there, not that it hears the real folders: a wrong home path, or
+a loss macOS does not report, would still read as a clean record.
 
 **A run beside an open Plantoir proves less than one alone.** In the compared
 places, a child's leak, a leaked setting and a leak by a program macOS started
