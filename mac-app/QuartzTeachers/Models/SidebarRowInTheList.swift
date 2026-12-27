@@ -35,6 +35,8 @@ extension WorkspaceModel {
             return archivedRowIsUnfolded(item)
         case .archivedGroup:
             return isShowingArchived && selectedArchivedGroup != nil
+        case .archivedSection:
+            return selectedArchivedSectionIsInTheList
         case nil:
             return false
         }

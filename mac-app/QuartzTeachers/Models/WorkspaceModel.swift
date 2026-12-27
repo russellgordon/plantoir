@@ -401,6 +401,7 @@ class WorkspaceModel {
                     expandedCourses: model.expandedCourseCodes.sorted(),
                     archivedExpanded: model.isShowingArchived,
                     expandedArchivedGroups: model.expandedArchivedGroups.sorted(),
+                    expandedArchivedCourses: model.expandedArchivedCourses.sorted(),
                     backupsExpanded: model.isShowingBackups,
                     referenceExpanded: model.isShowingReferenceCourses,
                     expandedReferenceYears: Array(model.expandedReferenceYears),
@@ -489,6 +490,14 @@ class WorkspaceModel {
 
     /// Which groups in Archived are folded open, by id (#1002).
     var expandedArchivedGroups: Set<String> = []
+
+    /// Which courses in Archived are folded open, by their archives' file
+    /// names (#1002).
+    var expandedArchivedCourses: Set<String> = []
+
+    /// The sections of each archived course opened so far, by its archive's
+    /// path (`readTheSectionsIfOpen`).
+    var archivedSectionsByPath: [String: [Int]] = [:]
 
     /// The window this model belongs to, once it is on screen. Used only
     /// to read the frame; never retained.
@@ -1168,7 +1177,7 @@ class WorkspaceModel {
         case .referenceGroup:
             // The group itself is selected, not a course in it (ruling 210).
             selectedCode = nil
-        case .archivedGroup:
+        case .archivedGroup, .archivedSection:
             selectedCode = nil
         case nil:
             selectedCode = nil
