@@ -60,11 +60,11 @@ internal sealed class SectionVerbDialog
 
 #if DEBUG
     /// <summary>
-    /// A UI test's (#886): when set, every plan holds, its wheel turning, until
+    /// A UI test's (#886): when set, every plan and change holds, its wheel turning, until
     /// this release file exists. Set only by the app's
-    /// <c>--section-command-holds-its-plan-for-tests</c>, in <c>App.xaml.cs</c>'s Debug block.
+    /// <c>--section-command-holds-for-tests</c>, in <c>App.xaml.cs</c>'s Debug block.
     /// </summary>
-    public static string? PlanHoldsForTestsUntil { get; set; }
+    public static string? HoldsForTestsUntil { get; set; }
 #endif
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
@@ -1369,7 +1369,7 @@ internal sealed class SectionVerbDialog
             args.Handled = true;
             _ = Advance();
         };
-        list.Loaded += (_, _) => list.Focus(FocusState.Programmatic);
+        list.Loaded += (_, _) => DialogButtons.FocusTheTable(_dialog, list);
         return (list, header, SizeTheColumns);
     }
 
@@ -1687,7 +1687,7 @@ internal sealed class SectionVerbDialog
         // not Keyboard: Keyboard drew the focus ring on the first row however
         // Continue was pressed (measured, a picture each way); Programmatic
         // follows the last input, so a mouse user is not shown a ring.
-        list.Loaded += (_, _) => list.Focus(FocusState.Programmatic);
+        list.Loaded += (_, _) => DialogButtons.FocusTheTable(_dialog, list);
 
         SetContent(panel, Fit);
         ShowThePlansButtons();
@@ -2130,7 +2130,7 @@ internal sealed class SectionVerbDialog
         _planAsked = planCall;
         ShowWorking(AssistWording.MenuWorking);
 #if DEBUG
-        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(PlanHoldsForTestsUntil));
+        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(HoldsForTestsUntil));
 #endif
         var answer = await _verbs.Perform(planCall, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
                                           SubjectMenuLayout.MenuContaining(_item), Counts());
@@ -2179,6 +2179,9 @@ internal sealed class SectionVerbDialog
             : _isTryingAgain ? AssistWorkspace.TryingAgainWithItsCopy : null;
         _isTryingAgain = false;
         ShowWorking(AssistWording.MenuWorking);
+#if DEBUG
+        await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(HoldsForTestsUntil));
+#endif
         string savingACopy = AssistWording.MenuSavingACopy(_course.Code);
         var answer = await _verbs.Perform(call, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
             SubjectMenuLayout.MenuContaining(_item), Counts(),

@@ -195,6 +195,8 @@ The review of D9c (one medium, four lows): labels wrap in every dialog with Help
 
 Its confirmation (one medium): Help is a tab stop always, and each answer puts the focus on its own button, in section commands, Copy a Page and New Course. Microsoft, Keyboard interactions: "All interactive controls should have tab stops (unless they are in a group)".
 
+The second confirmation (one medium): an answer that comes while another window is in front moves the focus only when the dialog's window comes back, or WinUI would bring Plantoir over the Help being read.
+
 Left of D9c: the Settings panes have no Help button, on either platform, though the outline lists five of them. For the owner.
 
 For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:

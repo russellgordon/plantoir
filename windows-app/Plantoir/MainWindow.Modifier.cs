@@ -45,6 +45,9 @@ public sealed partial class MainWindow
 
     private bool _isActive = true;
 
+    /// <summary>Whether this is the active window: the keyboard is in it, not in Help's window or another program's.</summary>
+    internal bool IsInFront => _isActive;
+
     /// <summary>
     /// Alt was held for a click (Alt+click on Preview, #514), so letting it go
     /// asks for no letters. WinUI does not count a click as another key and

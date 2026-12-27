@@ -68,7 +68,7 @@ internal static class ChangeLeftPartWayDialog
         {
             if (args.Key == Windows.System.VirtualKey.Enter && pressTheDefault()) args.Handled = true;
         };
-        table.List.Loaded += (_, _) => table.List.Focus(FocusState.Programmatic);
+        table.List.Loaded += (_, _) => DialogButtons.FocusTheTable(dialog, table.List);
 
         void Fit(object? sender, object args)
         {

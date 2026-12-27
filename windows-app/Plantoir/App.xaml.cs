@@ -326,9 +326,9 @@ public partial class App : Application
         // #1064: Copy a Page's copy holds, before anything is saved or written, until this file exists.
         string pageCopyRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--copy-a-page-holds-for-tests");
         if (pageCopyRelease.Length > 0) Views.CopyAPageDialog.CopyHoldsForTestsUntil = pageCopyRelease;
-        // #886: a section command's plan holds, its wheel turning, before it is asked for, until this file exists.
-        string planRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--section-command-holds-its-plan-for-tests");
-        if (planRelease.Length > 0) Views.SectionVerbDialog.PlanHoldsForTestsUntil = planRelease;
+        // #886: a section command's plan or change holds, its wheel turning, before it is asked for, until this file exists.
+        string commandRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--section-command-holds-for-tests");
+        if (commandRelease.Length > 0) Views.SectionVerbDialog.HoldsForTestsUntil = commandRelease;
         // #1064: Class Dates' Google Sheet answers with this file's lines once it exists, and Google is never asked.
         string sheetAnswer = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--class-dates-sheet-answers-from-for-tests");
         if (sheetAnswer.Length > 0) Views.SectionScheduleDialog.SheetAnswersFromForTests = sheetAnswer;

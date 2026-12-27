@@ -89,38 +89,78 @@ public class DialogHelpUiTests
     }
 
     /// <summary>
-    /// The plan is held by <c>--section-command-holds-its-plan-for-tests</c>
-    /// (DEBUG only): the dialog's other buttons are gone, and F1 still opens
-    /// its page and not Help's contents.
+    /// A run whose section commands are held, their wheel turning, by
+    /// <c>--section-command-holds-for-tests</c> (DEBUG only) until the test lets go.
     /// </summary>
-    [UiFact]
-    public void F1WhileADialogWorksOpensThatDialogsPage()
+    private static void WhileHeld(Action<string> run)
     {
-        string folder = Path.Combine(Path.GetTempPath(), "plantoir-ui-plan-held-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(Path.GetTempPath(), "plantoir-ui-command-held-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         string release = Path.Combine(folder, "release");
-        try
-        {
-            using var app = new DrivenApp(WriteOneHiddenClass, extraArguments: new[] { "--section-command-holds-its-plan-for-tests", release });
-            ContinueToThePlan(app);
-            WaitFor(app, "sectionVerbWorking");
-            CopyAPageEscapeUiTests.Front(app);
-
-            Keyboard.Type(VirtualKeyShort.F1);
-
-            PlantoirHelpUiTests.IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/publish-pages.html");
-            Assert.NotNull(app.OpenDialog());
-            File.WriteAllText(release, "");
-            WaitFor(app, "sectionVerbPlan");
-            app.BringToFront();
-            MenuBar.CloseDialog(app);
-        }
+        try { run(release); }
         finally
         {
             if (!File.Exists(release)) File.WriteAllText(release, "");
             try { Directory.Delete(folder, recursive: true); } catch { }
         }
     }
+
+    /// <summary>Help is the window in front, and stays there while the dialog's next step comes.</summary>
+    private static void HelpStaysInFrontAs(DrivenApp app, string release, string step)
+    {
+        Assert.True(Retry.WhileFalse(() => !app.IsInFront, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "Help did not come in front");
+        File.WriteAllText(release, "");
+        WaitFor(app, step);
+        Assert.False(Retry.WhileFalse(() => app.IsInFront, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(100)).Result,
+                     "Plantoir came in front of the Help window being read");
+    }
+
+    /// <summary>
+    /// While the plan is read the dialog's other buttons are gone, and F1 still
+    /// opens its page and not Help's contents. The plan's table then leaves Help in front.
+    /// </summary>
+    [UiFact]
+    public void F1WhileADialogWorksOpensThatDialogsPage() => WhileHeld(release =>
+    {
+        using var app = new DrivenApp(WriteOneHiddenClass, extraArguments: new[] { "--section-command-holds-for-tests", release });
+        ContinueToThePlan(app);
+        WaitFor(app, "sectionVerbWorking");
+        CopyAPageEscapeUiTests.Front(app);
+
+        Keyboard.Type(VirtualKeyShort.F1);
+
+        PlantoirHelpUiTests.IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/publish-pages.html");
+        Assert.NotNull(app.OpenDialog());
+        HelpStaysInFrontAs(app, release, "sectionVerbPlanTable");
+        app.BringToFront();
+        MenuBar.CloseDialog(app);
+    });
+
+    /// <summary>
+    /// The answer comes while the teacher reads Help: Help stays in front, and
+    /// back in Plantoir the keyboard is on the answer's button, so Enter presses it.
+    /// </summary>
+    [UiFact]
+    public void AnAnswerLeavesHelpInFront_AndTheKeyboardIsOnItAfterwards() => WhileHeld(release =>
+    {
+        using var app = new DrivenApp(WriteOneHiddenClass, extraArguments: new[] { "--section-command-holds-for-tests", release });
+        var dates = new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 14) };
+        Assert.True(Plantoir.Core.Assist.TimetableMemory.Write(app.WorkspacePath, Code, 1, dates, "test", new DateOnly(2026, 9, 1)));
+        app.SelectSection(Code, 1);
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesAddClass");
+        WaitFor(app, "sectionVerbAddClassWay-nextInThisUnit");
+        Part(MenuBar.Dialog(app, "Add Class…"), "PrimaryButton").AsButton().Invoke();
+        WaitFor(app, "sectionVerbWorking");
+        Part(MenuBar.Dialog(app, "Add Class…"), "dialogHelpButton").AsButton().Invoke();
+        PlantoirHelpUiTests.IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/add-next-class.html");
+
+        HelpStaysInFrontAs(app, release, "sectionVerbResult");
+
+        CopyAPageEscapeUiTests.Front(app);
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                    "back in Plantoir, Enter did not press Done");
+    });
 
     /// <summary>Enter goes through the plan and then presses Done; were the focus on Help, the dialog would stay and Help open.</summary>
     [UiFact]

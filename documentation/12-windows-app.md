@@ -17308,8 +17308,14 @@ contents page) does not arrive under a dialog ("Accelerators under a dialog").
   Page, New Course, Share Unit Plans), or Enter would open Help. A step with
   a table leaves the focus to the table. REJECTED: Help as no tab stop while a
   dialog works, a control seen and enabled that the keyboard cannot reach.
-  Window tests, not yet run: F1 while a section command works, and Enter at
-  the answer (`DialogHelpUiTests`, `CopyAPageDialogUiTests`).
+  With another window in front, Help's above all, the focus waits for the
+  dialog's window to come back (`FocusInItsWindow`, its `Activated` event; the
+  steps with a table too): WinUI's focus in a window that is not active brings
+  it to the front (its `docs/design-notes/focus.md`), and an Enter meant for
+  Help's search box would press the answer's button.
+  Window tests, not yet run: F1 while a section command works, Enter at the
+  answer, and an answer that comes while Help is in front
+  (`DialogHelpUiTests`, `CopyAPageDialogUiTests`).
 - **No label is cut for it.** It takes 44 from the others, and "Remember These
   Dates" already filled its button: in every dialog with Help the buttons'
   labels wrap onto a second line (`ChangeLeftPartWayDialog.WordsWhole`).
