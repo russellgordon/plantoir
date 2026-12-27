@@ -274,16 +274,11 @@ class FenceTests(unittest.TestCase):
                 self.assertEqual(query, case["query"])
                 self.assertTrue(query.startswith(fixed + "&"))
 
-    def test_a_pasted_phet_frame_is_found(self):
-        text = '<iframe src="https://phet.colorado.edu/sims/html/gas-properties/latest/gas-properties_en.html" width="800"></iframe>'
-        self.assertEqual(phet.pasted_frames_on_page(text), 1)
-        self.assertEqual(phet.pasted_frames_on_page('<iframe src="https://www.youtube.com/embed/x"></iframe>'), 0)
-
     def test_every_reason_and_site_word_is_written(self):
         said = rules("words")
         for key in ("simulationNotNamed", "simulationNotUnderstood", "simulationNotFound", "simulationNotFoundNear",
                     "screensNotUnderstood", "localeNotUnderstood", "missingAlt", "unknownSetting",
-                    "notInThisLanguage", "pastedPhetFrame"):
+                    "notInThisLanguage"):
             self.assertIn(key, said["reasons"])
         for key in ("open", "size", "loading", "loadingFirstTime", "couldNotLoad", "untitled", "printNote"):
             self.assertIn(key, said["site"])
@@ -585,11 +580,6 @@ class PrepareTests(Scratch):
         self.assertEqual(outcome["problems"][0]["near"], "gas-properties")
         self.assertIn("(the closest it has: gas-properties)", lines[-1])
         self.assertTrue(lines[-1].startswith("plantoir: error: Unit 3/Gas Laws.md: phet block 1, line 2: "))
-
-    def test_a_pasted_frame_is_a_note(self):
-        text = '<iframe src="https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_en.html"></iframe>\n'
-        outcome, lines = self.prepare([page(text)], self.fake().site())
-        self.assertEqual([note["reason"] for note in outcome["notes"]], ["pastedPhetFrame"])
 
     def test_the_stop_names_every_page_and_counts_each_simulation_once(self):
         two = [page(GAS), page(GAS, place="Unit 3/Review")]

@@ -705,10 +705,18 @@ def _file_line_of(sketch: dict, source_sketches: list):
     return None
 
 
+def _line_of_the_pasted_frame(block: dict, page: dict):
+    """The line of the pasted frame whose place this block took
+    (pastedFrames), in the teacher's page, or None when it took none."""
+    import pasted_frames  # here, not at the top: pasted_frames imports this module
+    return pasted_frames.lines_in_the_teachers_page(page.get("source")).get(block["key"])
+
+
 def _located(sketch: dict, problem: dict) -> dict:
     """A problem with its page, sketch and line in the teacher's file: the
-    setting's own line when there is one, the opening fence's otherwise."""
-    line = None
+    setting's own line when there is one, the opening fence's otherwise. A
+    pasted frame has one line, its own."""
+    line = sketch.get("frameLine")
     if sketch.get("fileLine") is not None:
         line = sketch["fileLine"]
         if problem.get("blockLine") is not None:
@@ -821,6 +829,8 @@ def prepare(pages: list, output_dir, content_root, vendor_dir=None, printer=prin
             outcome["sketches"] += 1
             sketch["place"] = page["place"]
             sketch["fileLine"] = _file_line_of(sketch, source_sketches)
+            if sketch["fileLine"] is None:
+                sketch["frameLine"] = _line_of_the_pasted_frame(sketch, page)
             read = read_fence(sketch["body"])
             for note in read["notes"]:
                 outcome["notes"].append(_located(sketch, note))

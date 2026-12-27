@@ -4400,8 +4400,7 @@ places.** `scripts/phet.py` does everything that can fail; the contract is
    folder checks (`build_site._prepare_phet`). It is the one pass that can
    stop a build (item 6), and stops before anything is said or wired.
 2. **Which pages.** One scan for the word `phet` anywhere in the page's
-   text, which also finds `phet.colorado.edu` for the pasted-frame note
-   (item 8); `simulations_on_page` then reads each kept page exactly. The
+   text; `simulations_on_page` then reads each kept page exactly. The
    gate's own visibility rule, as figures and GeoGebra. Rejected: a scan per
    fence opener (` ```phet `, `~~~phet`), as GeoGebra's. CommonMark lets
    spaces stand between a fence and its language, the site reads ` ``` phet `
@@ -4469,12 +4468,9 @@ places.** `scripts/phet.py` does everything that can fail; the contract is
    problems (`simulationNotNamed`, `simulationNotUnderstood`,
    `screensNotUnderstood`, `localeNotUnderstood`) are read from the fence
    alone. None is repairable.
-8. **A pasted PhET frame** (an `<iframe>` from phet.colorado.edu, which the
-   page-authoring guidance taught until #674) keeps working; the build says
-   on a `plantoir: note:` line that it reports to PhET and Google from every
-   student's browser and that a phet block shows the site's own copy.
-   Rejected: rewriting it (the teacher's HTML), or adding `yotta=false` to
-   it (it would still load from PhET).
+8. **A pasted PhET frame** (an `<iframe>` from phet.colorado.edu) is a phet
+   block by the time this pass runs: "Pasted GeoGebra and PhET frames",
+   below.
 9. **What the site gets** (`phetFences.siteCarries`). For each simulation a
    page shows: `quartz/static/phet/<sim>/index.html` (the kept file byte for
    byte; `index.html` so every host answers `/static/phet/<sim>/` with no
@@ -4524,6 +4520,38 @@ already fetches geogebra.org sketches). It owes the sweep exception, the
 trail lines from the marker, the failure explanation cases, the Problems
 tab's label, and one real first download measured on the PC (its `windows`
 issue).
+
+## Pasted GeoGebra and PhET frames
+
+`scripts/pasted_frames.py` (#1207, #1205; the contract is
+`contracts/shared-rules.json` → `pastedFrames`). geogebra.org's frame for
+other websites loads advertising in every student's browser (51 outside
+hosts measured 2026-12-26), and PhET's reports to PhET and Google. Russell's
+rulings of 2026-12-26: Plantoir ships nothing that shows adverts, a built
+site depends on nothing outside itself whenever possible, and both frames are
+replaced by the site's own copy without being asked.
+
+- **How.** First in the ALWAYS passes, before the figures: in the build's
+  copy of each page the frame becomes a ` ```geogebra ` block with
+  `material_id:`, or a ` ```phet ` block with `sim:`. The two passes above
+  and the site's transformers then do everything else, so a pasted frame has
+  one path with a block: the same kept copy, credit line, Problems row and
+  stop. The teacher's file is never changed; a problem names the frame's own
+  line in it (`lines_in_the_teachers_page`).
+- **Where the block goes.** A fence needs lines of its own, so a line with
+  words around the frame is split, and the callout or list item it was in is
+  kept. Inside HTML (a `<div>` around the frame) the HTML's own indent is
+  dropped, since four spaces after an empty line is code. The result is read
+  back with the site's own fence rule (`fenced_blocks_the_site_shows`).
+- **What is not carried.** The frame's width and height: a sketch and a
+  simulation keep their own shape.
+- **A frame that cannot be shown is still not published.** It is the block's
+  lines, as for any block, and the page is on the Problems tab.
+- **Other websites' frames** are published as pasted: the teacher's choice.
+- **Rejected:** a `plantoir: note:` line and nothing more, which is what a
+  pasted PhET frame had (the adverts would stay); replacing the frame in the
+  site's transformer (the copies are fetched by Python before Quartz runs, so
+  both would have to read the frame, and could differ).
 
 ## Self-check quizzes: what the build does (#563, v1.8.0)
 

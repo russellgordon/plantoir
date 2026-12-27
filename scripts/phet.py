@@ -196,11 +196,6 @@ def simulations_on_page(text: str) -> list:
     return found
 
 
-def pasted_frames_on_page(text: str) -> int:
-    """How many of PhET's own frames a page pastes (phetFences.pastedFrames)."""
-    return len(re.findall(rules("pastedFrames", "pattern"), text, flags=re.IGNORECASE))
-
-
 # ---- The language, and the address ----------------------------------------------
 
 def resolve_locale(fence_locale, course_locale, languages) -> dict:
@@ -384,9 +379,8 @@ def _megabytes_for_button(gzipped: int) -> str:
 # ---- Which pages count -----------------------------------------------------------
 
 def pages_students_see(content_root, is_hidden, place_of, source_of, skip=None) -> list:
-    """The pages students can see that could hold a simulation, and the
-    pages that paste PhET's own frame, for the note: every page whose text
-    holds the language's word at all (phetFences.fences.rule). The scan is a
+    """The pages students can see that could hold a simulation: every page
+    whose text holds the language's word at all (phetFences.fences.rule). The scan is a
     plain substring test, so it looks for the word alone rather than for a
     fence opener: CommonMark lets spaces stand between the fence and its
     language (``` phet, ~~~ phet), the site reads those as simulations, and
@@ -442,8 +436,15 @@ def _file_line_of(found: dict, source_found: list):
     return None
 
 
+def _line_of_the_pasted_frame(found: dict, page: dict):
+    """The line of the pasted frame whose place this block took
+    (pastedFrames), in the teacher's page, or None when it took none."""
+    import pasted_frames  # here, not at the top: pasted_frames imports this module
+    return pasted_frames.lines_in_the_teachers_page(page.get("source")).get(found["key"])
+
+
 def _located(found: dict, problem: dict) -> dict:
-    line = None
+    line = found.get("frameLine")
     if found.get("fileLine") is not None:
         line = found["fileLine"]
         if problem.get("blockLine") is not None:
@@ -577,10 +578,6 @@ def prepare(pages: list, output_dir, kept_root, course_locale="en-US", course=""
     phet_site = site
 
     for page in pages:
-        pasted = pasted_frames_on_page(page["text"])
-        if pasted:
-            outcome["notes"].append({"page": page["place"], "block": None, "line": None,
-                                     "reason": "pastedPhetFrame", "count": pasted})
         found_here = simulations_on_page(page["text"])
         if not found_here:
             continue
@@ -589,6 +586,8 @@ def prepare(pages: list, output_dir, kept_root, course_locale="en-US", course=""
             outcome["simulations"] += 1
             found["place"] = page["place"]
             found["fileLine"] = _file_line_of(found, source_found)
+            if found["fileLine"] is None:
+                found["frameLine"] = _line_of_the_pasted_frame(found, page)
             read = read_fence(found["body"])
             for note in read["notes"]:
                 outcome["notes"].append(_located(found, note))

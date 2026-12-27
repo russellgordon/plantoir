@@ -417,6 +417,9 @@ COPY scripts/plot_words.py /opt/scripts/plot_words.py
 # first time it uses it is kept in (keptDownloads).
 COPY scripts/kept_downloads.py /opt/scripts/kept_downloads.py
 COPY scripts/phet.py /opt/scripts/phet.py
+# A pasted GeoGebra or PhET frame becomes that block in the build's copy of
+# the page (#1207). Imports geogebra.py and phet.py by bare name.
+COPY scripts/pasted_frames.py /opt/scripts/pasted_frames.py
 # Runnable Swift (#493): which blocks the launcher must compile (`plan`, run by
 # preview.sh through docker exec before the build) and what the build gives
 # the site (`prepare`). Imported by build_site.py by bare name.

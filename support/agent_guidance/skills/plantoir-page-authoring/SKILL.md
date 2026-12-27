@@ -712,8 +712,9 @@ A = Point(f)
 - `material_id:` with a geogebra.org address
   (`material_id: https://www.geogebra.org/m/ju3f2kbg`) uses a sketch from
   geogebra.org; Plantoir keeps a copy the first time the site is built.
-  A page that still has a geogebra.org `<iframe>`: replace it with a
-  block whose `material_id:` is the iframe's id.
+  A page that still has a geogebra.org `<iframe>` shows the class
+  website's own copy of that sketch in its place. When you edit such a
+  page, write the block: its `material_id:` is the iframe's id.
 - **`alt:` always** - what a screen reader says instead of the sketch.
 - Every setting, fetching a changed geogebra.org sketch again, seeing a
   `.ggb` in Obsidian, and what a problem looks like: the GeoGebra section
@@ -748,9 +749,9 @@ alt: Pump gas into a box and watch the pressure, temperature and volume change.
   not downloaded yet stops and says which page and which simulation, so
   preview once after adding one, before a deploy set for later.
 - Every card carries PhET's credit line; never write or remove one.
-- A page with PhET's own `<iframe>` (from phet.colorado.edu) still works,
-  but it reports to PhET and Google from every student's browser: replace
-  it with a ` ```phet ` block named by the simulation in its address.
+- A page with PhET's own `<iframe>` (from phet.colorado.edu) shows the
+  class website's own copy in its place. When you edit such a page, write
+  the ` ```phet ` block, named by the simulation in the iframe's address.
 - A simulation prints as its picture.
 - In a self-check question, put a simulation in the question or the
   explanation, never inside a choice (the `plantoir-quizzes` skill).
@@ -775,7 +776,7 @@ until the block is fixed: a missing or misspelled `sim:` name, or a
 `screens:` or `locale:` value that is not understood. Take the name from
 the simulation's address on phet.colorado.edu, never from its title. A
 `note:` line (no `alt:`, a setting a phet block does not have, a language
-the simulation has no version in, a pasted PhET `<iframe>`) is shown on
+the simulation has no version in) is shown on
 the site anyway and is not on the Problems tab. Fix the block and preview
 again.
 

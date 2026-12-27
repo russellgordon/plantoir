@@ -5,6 +5,7 @@ covers:
 - contracts/shared-rules.json
 - contracts/app-rules.json
 - scripts/phet.py
+- scripts/pasted_frames.py
 - scripts/kept_downloads.py
 - support/agent_guidance/skills/plantoir-page-authoring/SKILL.md
 - mac-app/QuartzTeachers/Models/SectionProblemsWording.swift
@@ -100,7 +101,7 @@ A simulation works in the question, above the choices, and in the explanation. I
 
 ## A page that already shows PhET's own frame
 
-A page with the frame that phet.colorado.edu offers for other websites keeps working. That frame reports to PhET and to Google from every student's browser. A `phet` block shows the class website's own copy instead, and reports to nobody.
+Some pages have the frame that phet.colorado.edu offers for other websites. The class website shows its own copy of the simulation in that frame's place, as a `phet` block does. Your page is not changed.
 
 ## If it does not work
 

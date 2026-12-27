@@ -1133,6 +1133,14 @@ else
   fail "GeoGebra sketches: the fences, settings, commands, files, keys, gate or folder problem (scripts/test_geogebra.py, #578)"
   cat /tmp/verify_geogebra_test.log
 fi
+# GeoGebra's and PhET's own frames, pasted (#1207): every pastedFrames case,
+# and that the sketch and simulation passes take the blocks from there.
+if (cd scripts && python3 "$(ran_by_name test_pasted_frames.py)") >/tmp/verify_pasted_frames_test.log 2>&1; then
+  pass "Pasted GeoGebra and PhET frames: each becomes the block that shows the site's own copy, the teacher's file untouched, any other website's frame left as pasted (scripts/test_pasted_frames.py, #1207)"
+else
+  fail "Pasted GeoGebra and PhET frames (scripts/test_pasted_frames.py, #1207)"
+  cat /tmp/verify_pasted_frames_test.log
+fi
 # PhET simulations (#674), and the folder every file a page downloads is kept
 # in (keptDownloads): every phetFences and keptDownloads case, against a PhET
 # of the test's own (never phet.colorado.edu), the stop and where it stands
@@ -2647,6 +2655,8 @@ check_baked scripts/plot_words.py         /opt/scripts/plot_words.py
 # PhET simulations (#674): the pass, and the folder every download is kept in.
 check_baked scripts/phet.py               /opt/scripts/phet.py
 check_baked scripts/kept_downloads.py     /opt/scripts/kept_downloads.py
+# Pasted GeoGebra and PhET frames (#1207).
+check_baked scripts/pasted_frames.py      /opt/scripts/pasted_frames.py
 # Runnable Swift (#493): plan and prepare; and (in the loop) the Swift image's
 # recipe, which the build hashes for its toolchain id, and the page's thread.
 check_baked scripts/swift_blocks.py       /opt/scripts/swift_blocks.py
@@ -3465,6 +3475,7 @@ restore_hit_fixture() {
         "$HIT_COURSE/Investigations/GeoGebra Fixture.md" "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
         "$HIT_COURSE/Investigations/GeoGebra Missing.md" "$HIT_COURSE/Investigations/GeoGebra Hidden.md" \
         "$HIT_COURSE/Discussions/GeoGebra Second.md" "$HIT_COURSE/Discussions/GeoGebra Same Fence.md" \
+        "$HIT_COURSE/Discussions/GeoGebra Pasted.md" \
         "$HIT_COURSE/Discussions/GeoGebra Fixture Lines.ggb" "$HIT_COURSE/Investigations/Quiz GeoGebra.md" \
         ${GEOGEBRA_SEED_KEY:+"$GEOGEBRA_CACHE_DIR/$GEOGEBRA_SEED_KEY.ggb" "$GEOGEBRA_CACHE_DIR/$GEOGEBRA_SEED_KEY.json"} \
         "$HIT_COURSE/Runner Fixture.md" "$HIT_COURSE/Runner Not Opted.md" "$HIT_COURSE/Runner Plain Twin.md" \
@@ -4420,8 +4431,13 @@ text = open(path, encoding="utf-8").read()
 text = text.replace("PLANTOIR-COMMANDS-FROM-THE-CONTRACT\n", "".join(case["text"] + "\n" for case in cases))
 open(path, "w", encoding="utf-8").write(text)
 GGBCOMMANDS
-printf -- '---\ntitle: GeoGebra Second\n---\nThe same sketch, from another folder (plantoir-geogebra-second).\n\n```geogebra\nfile: Investigations/GeoGebra Fixture Lines.ggb\nalt: The planted sketch again (plantoir-alt-second).\n```\n\nA sketch from geogebra.org, kept from before:\n\n```geogebra\nmaterial_id: https://www.geogebra.org/m/plantoirvrfy578\nalt: A sketch from geogebra.org (plantoir-alt-material).\n```\n' \
+printf -- '---\ntitle: GeoGebra Second\n---\nThe same sketch, from another folder (plantoir-geogebra-second).\n\n```geogebra\nfile: Investigations/GeoGebra Fixture Lines.ggb\nalt: The planted sketch again (plantoir-alt-second).\n```\n\nA sketch from geogebra.org, kept from before:\n\n```geogebra\nmaterial_id: plantoirvrfy578\nalt: A sketch from geogebra.org (plantoir-alt-material).\n```\n' \
   > "$HIT_COURSE/Discussions/GeoGebra Second.md"
+# #1207: geogebra.org's own frame for the same sketch, pasted. The block that
+# takes its place is word for word the fence above, so the saved copy planted
+# below answers for both and geogebra.org is asked nothing.
+printf -- '---\ntitle: GeoGebra Pasted\n---\nA frame pasted from geogebra.org (plantoir-geogebra-pasted-1207).\n\n<iframe src="https://www.geogebra.org/m/plantoirvrfy578?embed" width="640" height="360" title="A sketch from geogebra.org (plantoir-alt-material)."></iframe>\n' \
+  > "$HIT_COURSE/Discussions/GeoGebra Pasted.md"
 # #792 review M1: a long sketch written as lines, 150 points, so that its
 # lines run long enough for the browser check (item 12) to press keys while
 # they do. Every line makes one point: the check counts them.
@@ -5811,6 +5827,17 @@ else:
     copy = public / store
     if not copy.is_file() or not saved.is_file() or copy.read_bytes() != saved.read_bytes():
         problems.append(f"the site's {store} is not the saved copy")
+# #1207: the pasted frame is that same sketch's card, from the same copy, and
+# no page of the whole site holds a frame from GeoGebra or PhET.
+pasted_path = public / "Discussions" / "GeoGebra-Pasted.html"
+pasted = pasted_path.read_text(encoding="utf-8") if pasted_path.is_file() else ""
+pasted_specs = [json.loads(html.unescape(spec)) for spec in re.findall(r'<figure class="pl-figure pl-geogebra"[^>]*data-geogebra="([^"]*)"', pasted)]
+if [spec.get("sketch") for spec in pasted_specs] != [store]:
+    problems.append(f"the page with geogebra.org's pasted frame names {[spec.get('sketch') for spec in pasted_specs]}, not {store} (#1207)")
+framed = [path.relative_to(public).as_posix() for path in public.rglob("*.html")
+          if re.search(r"<iframe[^>]*(?:geogebra\.org|phet\.colorado\.edu)", path.read_text(encoding="utf-8", errors="ignore"), re.I)]
+if framed:
+    problems.append(f"a built page holds a frame from geogebra.org or phet.colorado.edu: {framed[:3]} (#1207)")
 if "📐 Sketches from geogebra.org: 0 copied now, 1 kept from before." not in said:
     problems.append("the build did not say the geogebra.org sketch was kept from before, with nothing copied now")
 if re.search(r"Sketches from geogebra.org: [1-9][0-9]* copied now", said) or "plantoirvrfy578 that anyone can open" in said:

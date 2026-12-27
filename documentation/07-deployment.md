@@ -3731,11 +3731,12 @@ the embeds row in both engines with "www.geogebra.org answered 410": the
 fixture used `https://www.geogebra.org/material/iframe/id/ju3f2kbg`, and
 geogebra.org now answers 410 Gone for every `/material/iframe/id/` and
 `/material/show/id/` address (measured with curl for two materials), while
-`/m/ju3f2kbg` and `/m/ju3f2kbg?embed` answer 200. The fixture now uses
-`/m/ju3f2kbg?embed`. A teacher's page that still carries the old embed code
-shows GeoGebra's 410 page in the frame; the build's `material_id:` reading
-still accepts the old address as a way of naming a sketch, which is
-unaffected (it fetches the sketch, not the frame).
+`/m/ju3f2kbg` and `/m/ju3f2kbg?embed` answer 200. The fixture then used
+`/m/ju3f2kbg?embed`, until GeoGebra put advertising in that frame and the
+`embeds` and `clean page` rows went red for it (#1205). Since #1207 the
+Embeds page holds neither GeoGebra's frame nor PhET's, and the `embeds` row
+allows neither host: no built page carries one, whichever address the teacher
+pasted ("Pasted GeoGebra and PhET frames" in documentation/05).
 
 **The cold visit takes #625's two routes too, on a deployed site.** Beside
 the typed cold visit of 597a, two routes, each five samples in a new

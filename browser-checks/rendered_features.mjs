@@ -1332,7 +1332,7 @@ ROW_CHECKS["geogebra keys"] = async ({ page }) => {
 
 ROW_CHECKS.embeds = async ({ page, record }) => {
   const frames = await page.evaluate(() => Array.from(document.querySelectorAll("article iframe")).map((frame) => frame.src))
-  if (frames.length < 5) return { fail: `the Embeds page holds ${frames.length} frames, not the five planted` }
+  if (frames.length < 3) return { fail: `the Embeds page holds ${frames.length} frames, not the three planted` }
   // Each frame's answer is filed under the address the frame was GIVEN: the
   // first request of a redirect chain, without its #fragment, matched in
   // full, query included (#692 review finding 1: matching on the address
