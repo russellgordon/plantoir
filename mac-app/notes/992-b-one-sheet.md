@@ -17,3 +17,10 @@ What is where:
 - "Checking the plans…" shows until the launcher says more, and only while nothing is being stopped.
 
 Try Again starts the same choice with the same options and the teacher's moves. A username or password is asked for again: it is never kept.
+
+After the review of 2026-12-27:
+
+- Why a share failed is read from the sentences the launcher prints, never from `PLANTOIR_PLAN_REFUSED:`: the transcript hides machine lines, and `deploy.sh` prints no such line for `stillSharing`. `cloudflareSaidNo` stays without a reason in the sheet: its sentence points to words "above", which only the details have.
+- The order matters: a share that did reach the website (`notProtectedYet`) first, then a refusal, then Cloudflare out of reach, then `FailureExplainer`, whose words for a saved token that could not be checked are about a section's deploy.
+- A run that was cancelled, or put back, ends as `PlanShareOutcome.nothingToTell`: the closing sheet draws nothing and says nothing to VoiceOver.
+- A share that could not start because another program has the course says only that, over whatever an earlier run left in the sheet; Try Again is then for what was pressed last.

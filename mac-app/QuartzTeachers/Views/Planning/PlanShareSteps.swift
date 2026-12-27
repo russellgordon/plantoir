@@ -301,12 +301,17 @@ struct PlanShareResultStep: View {
                 planRunner.startAgain(choice)
             }
         }
-        if planRunner.outcome == .done {
+        if planRunner.outcome == .done || planRunner.outcome == .nothingToTell {
             return nil
         }
         return {
             planRunner.tryAgain()
         }
+    }
+
+    /// Whether the sheet is closing on a run that was cancelled or put back.
+    var closesWithoutAWord: Bool {
+        return planRunner.outcome == .nothingToTell && !planRunner.isShowingSheet
     }
 
     var builderTrouble: BuilderTrouble? {
@@ -316,41 +321,47 @@ struct PlanShareResultStep: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            howItEnded
-            PlanShareDetails(runner: planRunner.runner, isShowingDetails: $isShowingDetails)
-            HStack {
-                Spacer()
-                if let tryAgain {
-                    Button(PlanShareResultStep.done) {
-                        planRunner.closeTheSheet()
+        if !closesWithoutAWord {
+            VStack(alignment: .leading, spacing: 10) {
+                howItEnded
+                PlanShareDetails(runner: planRunner.runner, isShowingDetails: $isShowingDetails)
+                HStack {
+                    Spacer()
+                    if let tryAgain {
+                        Button(PlanShareResultStep.done) {
+                            planRunner.closeTheSheet()
+                        }
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("planShareDone")
+                        Button(PlanSharingWording.tryAgain) {
+                            tryAgain()
+                        }
+                        // Grey while a later try has the course, as the share
+                        // bar's is: it could not start.
+                        .defaultButton(isEnabled: !planRunner.aLaterTryHasTheCourse)
+                        .accessibilityIdentifier("planShareSheetTryAgain")
+                    } else {
+                        Button(PlanShareResultStep.done) {
+                            planRunner.closeTheSheet()
+                        }
+                        .defaultButton(isEnabled: true)
+                        .accessibilityIdentifier("planShareDone")
                     }
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("planShareDone")
-                    Button(PlanSharingWording.tryAgain) {
-                        tryAgain()
-                    }
-                    // Grey while a later try has the course, as the share
-                    // bar's is: it could not start.
-                    .defaultButton(isEnabled: !planRunner.aLaterTryHasTheCourse)
-                    .accessibilityIdentifier("planShareSheetTryAgain")
-                } else {
-                    Button(PlanShareResultStep.done) {
-                        planRunner.closeTheSheet()
-                    }
-                    .defaultButton(isEnabled: true)
-                    .accessibilityIdentifier("planShareDone")
                 }
             }
-        }
-        .onAppear {
-            openTheDetailsWhenNothingElseSaysWhy()
+            .onAppear {
+                openTheDetailsWhenNothingElseSaysWhy()
+            }
         }
     }
 
     @ViewBuilder
     var howItEnded: some View {
-        if let notPutBackNotice = planRunner.notPutBackNotice {
+        if let couldNotStart = planRunner.couldNotStart {
+            // The last thing pressed, so it comes before how an earlier run
+            // ended.
+            PlanShareFailureSummary(says: nil, why: couldNotStart)
+        } else if let notPutBackNotice = planRunner.notPutBackNotice {
             PlanNotPutBackSummary(notice: notPutBackNotice)
             if let builderTrouble {
                 BuilderTroubleView(trouble: builderTrouble, task: .other)
@@ -370,6 +381,8 @@ struct PlanShareResultStep: View {
                 }
             case .failed(let says, let why):
                 PlanShareFailureSummary(says: says, why: why)
+            case .nothingToTell:
+                EmptyView()
             }
         }
     }
@@ -381,7 +394,7 @@ struct PlanShareResultStep: View {
         if planRunner.notPutBackNotice != nil || builderTrouble != nil || planRunner.runner.planStillOpenNotice != nil {
             return
         }
-        if case .failed(_, let why) = planRunner.outcome, why == nil {
+        if case .failed(_, let why) = planRunner.outcome, why == nil || planRunner.theDetailsListWhatToFix {
             isShowingDetails = true
         }
     }

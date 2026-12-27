@@ -75,6 +75,10 @@ final class PlanShareRunner {
     /// so the share was declined rather than go without them.
     private var choicesWereNotKept: Bool = false
 
+    /// Whether the last run ended with nothing for the sheet to say: it was
+    /// cancelled, or everything is as it was, and the sheet closes.
+    private var endedWithNothingToTell: Bool = false
+
     /// Whether the year's plans were already shared as the run began.
     private var wasSharedBefore: Bool = false
 
@@ -149,7 +153,11 @@ final class PlanShareRunner {
     /// How the last run ended, for the sheet's last step.
     var outcome: PlanShareOutcome {
         if let couldNotStart {
-            return .failed(says: PlanShareOutcome.sentence(for: choice, wasShared: wasSharedBefore), why: couldNotStart)
+            // Nothing ran, and its own words say what did not happen.
+            return .failed(says: nil, why: couldNotStart)
+        }
+        if endedWithNothingToTell {
+            return .nothingToTell
         }
         if let launchProblem = runner.launchProblem {
             return .failed(says: PlanShareOutcome.sentence(for: choice, wasShared: wasSharedBefore), why: launchProblem)
@@ -157,13 +165,25 @@ final class PlanShareRunner {
         if choicesWereNotKept {
             return .failed(says: PlanShareOutcome.sentence(for: choice, wasShared: wasSharedBefore), why: nil)
         }
-        if let exitCode = runner.lastExitCode, exitCode != 0 {
+        guard let exitCode = runner.lastExitCode else {
+            return .nothingToTell
+        }
+        if exitCode != 0 {
             return PlanShareOutcome.failure(
                 choice: choice, wasShared: wasSharedBefore,
                 output: runner.transcript.recentText(maximumCharacters: 8000)
             )
         }
         return .done
+    }
+
+    /// Whether the launcher listed what needs fixing in the plans, which only
+    /// the details hold.
+    var theDetailsListWhatToFix: Bool {
+        if case .failed(_, let why) = outcome, let why {
+            return why == PlanShareOutcome.thingsToFix(in: runner.transcript.recentText(maximumCharacters: 8000))
+        }
+        return false
     }
 
     /// The plans' address, once a share has succeeded.
@@ -346,13 +366,15 @@ final class PlanShareRunner {
         lastFolder = folder
         lastIncludeAnswerKeys = includeAnswerKeys
         lastAccountID = cloudflareAccountID
+        // Before the course is held: when another program has it, Try Again
+        // is for this, and not for what ran before it.
+        self.choice = choice
+        lastWarns = warns
         if !holdTheCourse(course, folder: folder, work: CourseActivity.PlanWork.of(choice), isALaterTry: false) {
             return
         }
         stopping = .no
-        self.choice = choice
         self.year = year
-        lastWarns = warns
         wasSharedBefore = PlanShareRunner.isShared(course: course, year: year)
         forgetTheLastRun()
         isTheSizeOfTheFiles = isAShare
@@ -394,7 +416,7 @@ final class PlanShareRunner {
             // closes.
             runner.lastExitCode = nil
             releaseTheCourse()
-            isShowingSheet = false
+            closeWithNothingToTell()
             return
         }
         if stopping == .endingTheShare && runner.lastExitCode != 0 && !isLeftForTheNextOpening {
@@ -540,7 +562,7 @@ final class PlanShareRunner {
         if !asked.isAQuestionOfTheLauncher {
             return
         }
-        isShowingSheet = false
+        closeWithNothingToTell()
         typedAnswer = ""
         if asked == .files || asked == .passwordQuestion {
             isAtThePasswordQuestion = false
@@ -552,9 +574,21 @@ final class PlanShareRunner {
 
     /// Done, Not Now, or the system closing the sheet at its last step.
     func closeTheSheet() {
+        if couldNotStart != nil {
+            // Nothing ran, so an earlier run's ending is not drawn either.
+            endedWithNothingToTell = true
+        }
         isShowingSheet = false
         isAskingAboutNewPassword = false
         couldNotStart = nil
+    }
+
+    /// Closes the sheet on a run that was cancelled or put back: it neither
+    /// draws nor says how that ended as it goes.
+    private func closeWithNothingToTell() {
+        endedWithNothingToTell = true
+        couldNotStart = nil
+        isShowingSheet = false
     }
 
     /// Whether the year's plans are shared now: an address, and neither a
@@ -573,6 +607,7 @@ final class PlanShareRunner {
         isAtThePasswordQuestion = false
         isAskingAboutNewPassword = false
         choicesWereNotKept = false
+        endedWithNothingToTell = false
         typedAnswer = ""
         questionBeingAnswered = ""
         answeredRequests = []
@@ -726,7 +761,7 @@ final class PlanShareRunner {
         // That run's ending is no longer anything to tell: without this the
         // sheet would say "Something went wrong" as it closes.
         runner.lastExitCode = nil
-        isShowingSheet = false
+        closeWithNothingToTell()
     }
 
     private func runThePuttingBack() {
@@ -761,7 +796,7 @@ final class PlanShareRunner {
             return
         }
         if runner.lastExitCode == 0 && !isPastTakingBack {
-            isShowingSheet = false
+            closeWithNothingToTell()
         }
     }
 

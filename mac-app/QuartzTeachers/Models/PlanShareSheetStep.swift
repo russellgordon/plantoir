@@ -79,6 +79,8 @@ nonisolated enum PlanShareOutcome: Equatable, Sendable {
     case done
     /// What did not happen, when that is so, then why, when Plantoir knows.
     case failed(says: String?, why: String?)
+    /// Nothing the sheet should say: it was cancelled or put back, and closes.
+    case nothingToTell
 
     // MARK: - Functions
 
@@ -100,20 +102,76 @@ nonisolated enum PlanShareOutcome: Equatable, Sendable {
     @MainActor
     static func failure(choice: PlanSharing.Choice, wasShared: Bool, output: String) -> PlanShareOutcome {
         let sentence: String = PlanShareOutcome.sentence(for: choice, wasShared: wasShared)
-        let explanation: String? = FailureExplainer.explanation(in: output)
-        if let explanation, explanation == FailureExplainer.connectionExplanation(in: output) {
-            return .failed(says: sentence, why: PlanSharingWording.couldNotReachCloudflare)
-        }
-        if let explanation {
-            return .failed(says: sentence, why: explanation)
-        }
         if output.contains(PlanSharingWording.notProtectedYet) {
             // They were shared, so nothing says that they were not.
             return .failed(says: nil, why: PlanSharingWording.notProtectedYet)
+        }
+        if let refusal = PlanShareOutcome.refusal(in: output) {
+            return .failed(says: sentence, why: refusal)
+        }
+        if PlanShareOutcome.saysCloudflareWasOutOfReach(output) {
+            return .failed(says: sentence, why: PlanSharingWording.couldNotReachCloudflare)
+        }
+        if let explanation = FailureExplainer.explanation(in: output) {
+            return .failed(says: sentence, why: explanation)
         }
         if output.contains(PlanSharingWording.stopFailed) {
             return .failed(says: sentence, why: PlanSharingWording.stopFailed)
         }
         return .failed(says: sentence, why: nil)
+    }
+
+    /// The contract's sentence for why the plans were refused, when the run
+    /// printed one. Read from the sentence itself: the machine line beside it
+    /// is hidden from the transcript, and one of these has none.
+    @MainActor
+    static func refusal(in output: String) -> String? {
+        let sentences: [String] = [
+            PlanSharingWording.tooLarge,
+            PlanSharingWording.noPassword,
+            PlanSharingWording.listNotShareable,
+            PlanSharingWording.stillSharing,
+        ]
+        for sentence in sentences {
+            if output.contains(sentence) {
+                return sentence
+            }
+        }
+        return thingsToFix(in: output)
+    }
+
+    /// "…because 4 things in them need fixing first.", as the run printed it.
+    /// The things themselves are listed above it, in the details.
+    @MainActor
+    static func thingsToFix(in output: String) -> String? {
+        if output.contains(PlanSharingWording.checkFoundOne) {
+            return PlanSharingWording.checkFoundOne
+        }
+        let parts: [String] = PlanSharingWording.checkFound.components(separatedBy: "{n}")
+        guard parts.count == 2,
+              let start = output.range(of: parts[0]),
+              let end = output.range(of: parts[1], range: start.upperBound..<output.endIndex),
+              let count = Int(output[start.upperBound..<end.lowerBound]) else {
+            return nil
+        }
+        return PlanSharingWording.checkFound.replacingOccurrences(of: "{n}", with: String(count))
+    }
+
+    /// Whether the run could not reach Cloudflare: the launcher's own check of
+    /// the saved token, a name lookup, or a request Python could not make.
+    /// `FailureExplainer` words the first for a section's deploy.
+    @MainActor
+    static func saysCloudflareWasOutOfReach(_ output: String) -> Bool {
+        let signs: [String] = [
+            "could not reach Cloudflare " + FailureExplainer.savedTokenUnheardMarker,
+            "<urlopen error ",
+            "getaddrinfo ",
+        ]
+        for sign in signs {
+            if output.contains(sign) {
+                return true
+            }
+        }
+        return FailureExplainer.connectionExplanation(in: output) != nil
     }
 }

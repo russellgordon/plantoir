@@ -119,8 +119,11 @@ struct PlanShareSheet: View {
 
     // MARK: - Functions
 
-    /// Tells VoiceOver what the sheet has changed to.
+    /// Tells VoiceOver what the sheet has changed to; nothing as it closes.
     func sayTheStep() {
+        if !planRunner.isShowingSheet {
+            return
+        }
         switch planRunner.step {
         case .working:
             break
@@ -135,10 +138,13 @@ struct PlanShareSheet: View {
         case .newPasswordQuestion:
             PlanShareAnnouncer.say(PlanSharingWording.newPasswordSavedTitle)
         case .result:
-            if case .failed(let says, let why) = planRunner.outcome {
+            switch planRunner.outcome {
+            case .failed(let says, let why):
                 PlanShareAnnouncer.say(says ?? why ?? "")
-            } else {
+            case .done:
                 PlanShareAnnouncer.say(PlanShareResultStep.done)
+            case .nothingToTell:
+                break
             }
         }
     }

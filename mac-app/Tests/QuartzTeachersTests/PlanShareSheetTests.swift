@@ -15,6 +15,9 @@ final class PlanShareSheetTests: XCTestCase {
     private var previousStore: ProblemReportStore = ActivityTrail.store
     private var screens: [ScreenUnderTest] = []
 
+    /// Stands in for another program working on the course.
+    private var otherProgram: StrangerProcess?
+
     private let year: Int = PlanSharing.schoolYear(on: CalendarDay.today())
 
     // MARK: - Set up and tear down
@@ -32,6 +35,9 @@ final class PlanShareSheetTests: XCTestCase {
             screen.close()
         }
         screens = []
+        PlanShareAnnouncer.hears = nil
+        otherProgram?.terminate()
+        otherProgram = nil
         // The unit host has no Dock tile or menu bar (#633); bringing it
         // forward gave it both.
         if NSApp.activationPolicy() != .accessory {
@@ -201,6 +207,49 @@ final class PlanShareSheetTests: XCTestCase {
         }
     }
 
+    private func isDrawn(_ identifier: String, on screen: ScreenUnderTest) -> Bool {
+        return !AccessibilityTree(ofWindowTitled: screen.window.title).elements(identifiedAs: identifier).isEmpty
+    }
+
+    /// Lets a putting back end, once the share bar has seen it begin.
+    private func letItPutThingsBack(_ planRunner: PlanShareRunner, on screen: ScreenUnderTest) throws {
+        screen.wait("things are put back") { return planRunner.stopping == .puttingBack && planRunner.runner.isRunning }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        try Data().write(to: folder.appendingPathComponent("back"))
+    }
+
+    /// The buttons of the alert over the share's sheet, by title.
+    private func alertButtons(on screen: ScreenUnderTest) -> [String: NSButton] {
+        var found: [String: NSButton] = [:]
+        var queue: [NSView] = []
+        if let contentView = screen.window.attachedSheet?.attachedSheet?.contentView {
+            queue.append(contentView)
+        }
+        while !queue.isEmpty {
+            let view: NSView = queue.removeFirst()
+            if let button = view as? NSButton, !button.title.isEmpty {
+                found[button.title] = button
+            }
+            queue.append(contentsOf: view.subviews)
+        }
+        return found
+    }
+
+    /// Another program, a real one, begins to build the course.
+    private func anotherProgramTakesTheCourse() throws {
+        // A child of the app's own would not count as another program.
+        let process: StrangerProcess = try StrangerProcess(seconds: 60)
+        otherProgram = process
+        let pid: Int32 = process.processIdentifier
+        let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: folder.appendingPathComponent("courses"))
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let taken: String = ProcessLiveness.leaseMomentText(Date().addingTimeInterval(-1))
+        let started: String = ProcessLiveness.startTime(ofProcess: pid) ?? ""
+        try Data("\(pid)\nsleep\n\(taken)\n\(started)\n".utf8).write(
+            to: directory.appendingPathComponent(WorkLeaseFiles.fileName(courseCode: "SNC2D", kind: "build", pid: pid))
+        )
+    }
+
     // MARK: - Tests: the step, the title and the words
 
     /// The step comes from the running share alone.
@@ -272,16 +321,60 @@ final class PlanShareSheetTests: XCTestCase {
             .failed(says: "The unit plans were not shared.",
                     why: "Plantoir could not reach Cloudflare. Check that this computer is online, then try again.")
         )
+        // What an offline Mac normally prints: the check of the saved token,
+        // in words for a section (`deploy.sh`).
+        let savedToken: String = """
+            ❌ Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there.
+               The token is still saved. Check that this computer is online, then try again in a few minutes.
+
+            """
+        for output in [savedToken, "<urlopen error timed out>\n", "getaddrinfo ENOTFOUND api.cloudflare.com\n"] {
+            XCTAssertEqual(
+                PlanShareOutcome.failure(choice: .shareOpen, wasShared: false, output: output),
+                .failed(says: PlanSharingWording.notShared, why: PlanSharingWording.couldNotReachCloudflare), output
+            )
+        }
         let refusals: [String: Any] = try XCTUnwrap(try PlanSharingTests.share()["refusals"] as? [String: Any])
         let notConfirmed: String = try XCTUnwrap(refusals["notProtectedYet"] as? String)
         XCTAssertEqual(
             PlanShareOutcome.failure(choice: .addPassword, wasShared: true, output: "❌ \(notConfirmed)\n"),
             .failed(says: nil, why: notConfirmed)
         )
+        XCTAssertEqual(
+            PlanShareOutcome.failure(choice: .addPassword, wasShared: true, output: "<urlopen error timed out>\n❌ \(notConfirmed)\n"),
+            .failed(says: nil, why: notConfirmed), "they did reach Cloudflare"
+        )
         let stopFailed: String = try XCTUnwrap(try PlanShareSheetTests.words()["stopFailed"])
         XCTAssertEqual(
             PlanShareOutcome.failure(choice: .stop, wasShared: true, output: "❌ \(stopFailed)\n"),
             .failed(says: "The unit plans are still shared.", why: stopFailed)
+        )
+    }
+
+    /// A refusal the contract has words for is said in them.
+    func testARefusedShareSaysWhy() throws {
+        let share: [String: Any] = try PlanSharingTests.share()
+        let refusals: [String: Any] = try XCTUnwrap(share["refusals"] as? [String: Any])
+        for key in ["tooLarge", "noPassword", "listNotShareable", "stillSharing"] {
+            let sentence: String = try XCTUnwrap(refusals[key] as? String)
+            XCTAssertEqual(
+                PlanShareOutcome.failure(choice: .shareOpen, wasShared: false, output: "❌ \(sentence)\n"),
+                .failed(says: PlanSharingWording.notShared, why: sentence), key
+            )
+        }
+        let several: String = try XCTUnwrap(refusals["checkFound"] as? String).replacingOccurrences(of: "{n}", with: "4")
+        let ofOne: [String: String] = try XCTUnwrap(share["refusalsOfOne"] as? [String: String])
+        for sentence in [several, try XCTUnwrap(ofOne["checkFound"])] {
+            XCTAssertEqual(
+                PlanShareOutcome.failure(choice: .shareAgain, wasShared: true, output: "   • A page\n❌ \(sentence)\n"),
+                .failed(says: PlanSharingWording.notSharedAgain, why: sentence)
+            )
+        }
+        // Its sentence points to words above it, which the sheet has not.
+        let saidNo: String = try XCTUnwrap(refusals["cloudflareSaidNo"] as? String)
+        XCTAssertEqual(
+            PlanShareOutcome.failure(choice: .shareOpen, wasShared: false, output: "❌ \(saidNo)\n"),
+            .failed(says: PlanSharingWording.notShared, why: nil)
         )
     }
 
@@ -478,6 +571,166 @@ final class PlanShareSheetTests: XCTestCase {
         XCTAssertTrue(planRunner.runner.planShareWarns, "Try Again forgot that the share is open to anyone")
         try pressEscape(on: screen)
         screen.wait("the share ends") { return !planRunner.runner.isRunning }
+    }
+
+    /// A file that is too large is the reason, with the details closed; what
+    /// needs fixing is listed in the details, so those open.
+    func testTheSheetSaysWhyTheShareWasRefused() throws {
+        let cases: [(prints: String, marker: String, why: String, details: String)] = [
+            (PlanSharingWording.tooLarge, "tooLarge", PlanSharingWording.tooLarge, "Show Details"),
+            (PlanSharingWording.checkFoundOne, "checkFound 1", PlanSharingWording.checkFoundOne, "Hide Details"),
+        ]
+        for each in cases {
+            let opened = try start(.shareOpen, warns: true, launcher: """
+                echo "   • Unit 1: a page"
+                echo "❌ \(each.prints)"
+                echo "PLANTOIR_PLAN_REFUSED: SNC2D \(each.marker)"
+                exit 1
+                """)
+            wait(for: .result, of: opened.planRunner, on: opened.screen)
+            XCTAssertEqual(opened.planRunner.outcome, .failed(says: PlanSharingWording.notShared, why: each.why))
+            XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen), each.marker)
+            let button: AccessibilityTree.Element = try XCTUnwrap(
+                AccessibilityTree(ofWindowTitled: opened.screen.window.title).elements(identifiedAs: "taskDetailsDisclosure").first
+            )
+            XCTAssertTrue((button.title + button.label).contains(each.details), each.marker)
+            opened.planRunner.closeTheSheet()
+            opened.screen.wait("the sheet closes") { return opened.screen.window.attachedSheet == nil }
+        }
+    }
+
+    /// A Stop Sharing, a Change Password or a share that was cancelled closes
+    /// its sheet, which neither draws nor says "Done" as it goes.
+    func testACancelledRunNeverSaysDone() throws {
+        let cases: [(choice: PlanSharing.Choice, step: String)] = [
+            (.stop, ""), (.stop, "handedOver"), (.changePassword, "handedOver"), (.shareAgain, "sending"),
+        ]
+        for each in cases {
+            let what: String = "\(each.choice) \(each.step)"
+            var said: [String] = []
+            PlanShareAnnouncer.hears = { (sentence: String) in
+                said.append(sentence)
+            }
+            let opened = try start(each.choice, warns: false, launcher: """
+                case " $* " in
+                  *" --put-back "*) while [ ! -e back ]; do sleep 0.1; done; exit 0 ;;
+                esac
+                if [ -n "\(each.step)" ]; then echo "PLANTOIR_PLAN_STEP: SNC2D \(each.step)"; fi
+                echo READY
+                trap 'exit 130' INT
+                read -r _
+                exit 1
+                """)
+            opened.screen.wait("\(what): it runs") { return opened.planRunner.runner.transcript.lines.contains("READY") }
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent("back"))
+            var drewDone: Bool = false
+            opened.planRunner.cancel()
+            if !each.step.isEmpty {
+                try letItPutThingsBack(opened.planRunner, on: opened.screen)
+            }
+            opened.screen.wait("\(what): the sheet closes") {
+                if isDrawn("planShareIsDone", on: opened.screen) || isDrawn("planShareDone", on: opened.screen) {
+                    drewDone = true
+                }
+                return opened.screen.window.attachedSheet == nil
+            }
+            XCTAssertFalse(opened.planRunner.isShowingSheet, what)
+            XCTAssertEqual(opened.planRunner.outcome, .nothingToTell, what)
+            XCTAssertNil(opened.planRunner.sharedAddress, what)
+            XCTAssertFalse(drewDone, "\(what): the closing sheet drew Done")
+            XCTAssertFalse(said.contains(PlanShareResultStep.done), "\(what): VoiceOver was told Done")
+        }
+    }
+
+    /// Not Now, after a Change Password, closes the sheet, and VoiceOver
+    /// hears nothing more of it.
+    func testNotNowClosesTheSheetWithoutAWord() throws {
+        var said: [String] = []
+        PlanShareAnnouncer.hears = { (sentence: String) in
+            said.append(sentence)
+        }
+        let opened = try start(.changePassword, warns: false, launcher: """
+            echo "PLANTOIR_PLAN_PASSWORD_SAVED: SNC2D \(year) waiting"
+            exit 0
+            """)
+        wait(for: .newPasswordQuestion, of: opened.planRunner, on: opened.screen)
+        XCTAssertEqual(said, [PlanSharingWording.newPasswordSavedTitle])
+        opened.screen.press("planShareNewPasswordCancel")
+        opened.screen.wait("the sheet closes") { return opened.screen.window.attachedSheet == nil }
+        XCTAssertFalse(opened.planRunner.isShowingSheet)
+        XCTAssertEqual(said, [PlanSharingWording.newPasswordSavedTitle])
+    }
+
+    /// A Stop Sharing that ran to its end still says "Done".
+    func testAFinishedStopSharingSaysDone() throws {
+        var said: [String] = []
+        PlanShareAnnouncer.hears = { (sentence: String) in
+            said.append(sentence)
+        }
+        let opened = try start(.stop, warns: false, launcher: "exit 0")
+        wait(for: .result, of: opened.planRunner, on: opened.screen)
+        XCTAssertEqual(opened.planRunner.outcome, .done)
+        XCTAssertTrue(isDrawn("planShareIsDone", on: opened.screen))
+        XCTAssertTrue(said.contains(PlanShareResultStep.done))
+    }
+
+    /// "Stop this share?": Cancel lets the share go on; Stop Share ends it and
+    /// puts everything back.
+    func testStopShareStopsTheShareAndCancelLetsItGoOn() throws {
+        XCTAssertTrue(StopQuestion.share.isAsked(in: AppSettings.shared), "the question is turned off on this Mac")
+        let opened = try start(.shareAgain, warns: false, launcher: """
+            echo "$*" >> answers.txt
+            case " $* " in
+              *" --put-back "*) while [ ! -e back ]; do sleep 0.1; done; exit 0 ;;
+            esac
+            echo "PLANTOIR_PLAN_STEP: SNC2D sending"
+            trap 'exit 130' INT
+            read -r _
+            exit 1
+            """)
+        let planRunner: PlanShareRunner = opened.planRunner
+        let screen: ScreenUnderTest = opened.screen
+        screen.wait("the plans are sent") { return planRunner.runner.planShareSteps.contains(.sending) }
+        for button in [ShareStopWording.cancelButton, ShareStopWording.stopButton] {
+            screen.press("taskCancelButton")
+            screen.wait("\(button) is asked") { return alertButtons(on: screen)[button] != nil }
+            XCTAssertEqual(planRunner.stopping, .no, "Cancel stopped the share without asking")
+            alertButtons(on: screen)[button]?.performClick(nil)
+            if button == ShareStopWording.cancelButton {
+                screen.wait("the question goes") { return screen.window.attachedSheet?.attachedSheet == nil }
+                XCTAssertTrue(planRunner.runner.isRunning, "Cancel in the question stopped the share")
+                XCTAssertEqual(planRunner.stopping, .no)
+            }
+        }
+        try letItPutThingsBack(planRunner, on: screen)
+        screen.wait("the sheet closes") { return screen.window.attachedSheet == nil }
+        XCTAssertFalse(planRunner.runner.isRunning)
+        XCTAssertTrue(answers().contains("--put-back --cancelled"), answers())
+    }
+
+    /// Try Again, or Share Again after a Change Password, while another
+    /// program has the course: the sheet says that, and only that.
+    func testABusyCourseIsSaidInTheSheet() throws {
+        let opened = try start(.changePassword, warns: false, launcher: """
+            echo "PLANTOIR_PLAN_PASSWORD_SAVED: SNC2D \(year) waiting"
+            exit 0
+            """)
+        let planRunner: PlanShareRunner = opened.planRunner
+        wait(for: .newPasswordQuestion, of: planRunner, on: opened.screen)
+        try anotherProgramTakesTheCourse()
+        planRunner.shareAgain()
+        wait(for: .result, of: planRunner, on: opened.screen)
+        XCTAssertEqual(planRunner.outcome, .failed(says: nil, why: PlanSharingWording.courseBusy), "the password was changed")
+        XCTAssertEqual(planRunner.choice, .shareAgain, "Try Again would change the password again")
+        XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen))
+        XCTAssertFalse(isDrawn("planShareFailure", on: opened.screen))
+
+        // The same over an ending with a notice of its own.
+        planRunner.stopping = .notPutBack
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen), "the old notice hides why nothing started")
+        XCTAssertFalse(isDrawn("planShareNotPutBack", on: opened.screen))
+        planRunner.stopping = .no
     }
 
     /// Plans shared before say that they are still there.
