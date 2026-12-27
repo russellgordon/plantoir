@@ -222,6 +222,30 @@ public class CoverageTabUiTests
     public void PressedFromTheKeyboard_TheGreyedButtonGivesTheKeyboardToItsTab()
     {
         using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
+        PressMakeAgainWithSpace(app);
+        for (int press = 0; press < 5; press++)
+        {
+            Keyboard.Type(VirtualKeyShort.TAB);
+            Wait.UntilInputIsProcessed();
+            Assert.DoesNotContain("coverageMakeAgainButton", FocusedAndAbove(app));
+        }
+        app.SelectCourse(Code);   // leaving the section ends the build
+    }
+
+    /// <summary>#811: from where that press left the keyboard, the arrow keys move along the bar, although the tab was chosen with the mouse.</summary>
+    [UiFact]
+    public void AfterThatPress_TheArrowKeysMoveAlongTheBar()
+    {
+        using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
+        PressMakeAgainWithSpace(app);
+        Keyboard.Type(VirtualKeyShort.LEFT);
+        WaitForTheKeyboard(app, "sectionTabWebsite", isThere: true);
+        app.SelectCourse(Code);
+    }
+
+    /// <summary>Coverage chosen with the mouse, then Make the Map Again pressed with Space; the keyboard is on the Coverage tab after it.</summary>
+    private static void PressMakeAgainWithSpace(DrivenApp app)
+    {
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
         app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
@@ -240,13 +264,6 @@ public class CoverageTabUiTests
                     "the press did not grey the button");
         WaitForTheKeyboard(app, "sectionTabCoverage", isThere: true);
         WaitToShow(app, "coverageLine-making");
-        for (int press = 0; press < 5; press++)
-        {
-            Keyboard.Type(VirtualKeyShort.TAB);
-            Wait.UntilInputIsProcessed();
-            Assert.DoesNotContain("coverageMakeAgainButton", FocusedAndAbove(app));
-        }
-        app.SelectCourse(Code);   // leaving the section ends the build
     }
 
     /// <summary>

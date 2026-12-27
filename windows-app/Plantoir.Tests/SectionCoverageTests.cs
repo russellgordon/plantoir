@@ -516,6 +516,47 @@ public sealed class SectionCoverageTests : IDisposable
         Assert.Equal(CoverageChange.Pages, store.EntryOf(_key).Changed);
     }
 
+    /// <summary>
+    /// #811: a teacher adds a folder and makes the map again. The build adds
+    /// the folder to the course's settings after its start, and keeps a copy
+    /// of them beside it. Neither is a page; a page changed as well still is,
+    /// and so is a file of the settings' name inside a folder.
+    /// </summary>
+    [Fact]
+    public async Task TheCoursesSettingsWrittenAfterTheMapAreNoChange()
+    {
+        string concepts = Path.Combine(_course.DirectoryPath, "Concepts");
+        Directory.CreateDirectory(concepts);
+        File.WriteAllText(Path.Combine(concepts, "Fractions.md"), "A page.");
+        File.WriteAllText(Path.Combine(concepts, "course_config.json"), "{}");
+        DateTheCourseTwoHoursAgo();
+        string settings = Path.Combine(_course.DirectoryPath, "course_config.json");
+        File.Copy(settings, Path.Combine(_course.DirectoryPath, "course_config.backup.json"));
+        File.WriteAllText(settings, "{}");
+        var store = new SectionCoverage();
+        DateTime started = DateTime.UtcNow.AddHours(-1);
+        async Task<CoverageChange> Asked()
+        {
+            await store.ReloadAsync(_folder, _course, 1);
+            return store.EntryOf(_key).Changed;
+        }
+        Build("b1", withMap: true, started, topNames: ["Concepts", "course_config.json"]);
+        Assert.Equal(CoverageChange.None, await Asked());
+        // A list with neither, or with a copy that has gone since, is the same list.
+        Build("b2", withMap: true, started, topNames: ["Concepts"]);
+        Assert.Equal(CoverageChange.None, await Asked());
+        File.Delete(Path.Combine(_course.DirectoryPath, "course_config.backup.json"));
+        Build("b3", withMap: true, started, topNames: ["Concepts", "course_config.json", "course_config.backup.json"]);
+        Assert.Equal(CoverageChange.None, await Asked());
+
+        File.WriteAllText(Path.Combine(concepts, "course_config.json"), "{ }");
+        Assert.Equal(CoverageChange.Pages, await Asked());
+        File.SetLastWriteTimeUtc(Path.Combine(concepts, "course_config.json"), DateTime.UtcNow.AddHours(-2));
+        Assert.Equal(CoverageChange.None, await Asked());
+        File.WriteAllText(Path.Combine(concepts, "Fractions.md"), "A page, changed.");
+        Assert.Equal(CoverageChange.Pages, await Asked());
+    }
+
     /// <summary>What the course folder's own time was asked for is still told, by the names at its top.</summary>
     [Theory]
     [InlineData("deleted")]
