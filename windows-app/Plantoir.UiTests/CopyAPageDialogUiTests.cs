@@ -90,6 +90,7 @@ public class CopyAPageDialogUiTests
         // The click and the typing below are REAL input, which goes to whatever
         // is under the pointer and in front: see DrivenApp.ClickMiddleOf.
         app.ClickMiddleOf(picker);
+        CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
         Keyboard.Type("Big");
         DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, "Big"), "typing in the page picker did not offer the page");
         Keyboard.Type(VirtualKeyShort.DOWN);
@@ -191,6 +192,7 @@ public class CopyAPageDialogUiTests
             var picker = Retry.WhileNull(() => FirstIn(second, cf => cf.ByAutomationId("copyPagePicker")), patience).Result;
             Assert.True(picker is not null, "window 2 shows no Copy a Page dialog");
             app.ClickMiddleOf(picker!, second);
+            CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
             Keyboard.Type("Big");
             DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, "Big"), "typing in window 2's page picker did not offer the page");
             Keyboard.Type(VirtualKeyShort.DOWN);
@@ -255,6 +257,7 @@ public class CopyAPageDialogUiTests
             app.PressRowMenuItem("sidebar-" + Source, "Copy a Page from This Course…");
             var picker = app.Find("copyPagePicker", "the page picker");
             app.ClickMiddleOf(picker);
+            CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
             Keyboard.Type("Linked 3");
             DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, "Linked 3"), "typing in the page picker did not offer the page");
             Keyboard.Type(VirtualKeyShort.DOWN);

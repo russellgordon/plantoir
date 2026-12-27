@@ -30,7 +30,6 @@ public class WindowTestsWaitOnTheThingTests
         ["AcceleratorUnderDialogUiTests.cs"] = 2,
         ["AllBackupsUiTests.cs"] = 2,
         ["ClubSettingsUiTests.cs"] = 1,
-        ["CopyAPageEndToEndUiTests.cs"] = 1,
         ["CopyAPageEscapeUiTests.cs"] = 1,
         ["CourseSettingsAutosaveUiTests.cs"] = 9,
         ["CoverageTabUiTests.cs"] = 1,
@@ -73,7 +72,6 @@ public class WindowTestsWaitOnTheThingTests
     private static readonly IReadOnlyDictionary<string, int> ShortRetries = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         ["ClubSettingsUiTests.cs"] = 2,
-        ["CopyAPageEndToEndUiTests.cs"] = 1,
         ["CourseSettingsAutosaveUiTests.cs"] = 2,
         ["CourseSettingsCaptionUiTests.cs"] = 1,
         ["DialogHelpUiTests.cs"] = 1,

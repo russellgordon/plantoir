@@ -20,12 +20,12 @@ public class NewCourseClubBoxUiTests
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>Asked until it is true. A query the panel did not answer is "not yet", never an answer.</summary>
-    private static bool Becomes(Func<bool> question, int seconds = 15) =>
+    private static bool Becomes(Func<bool> question, int? seconds = null) =>
         Retry.WhileFalse(() =>
         {
             try { return question(); }
             catch (System.Runtime.InteropServices.COMException) { return false; }
-        }, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(250)).Result;
+        }, seconds is { } given ? TimeSpan.FromSeconds(given) : DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 
     /// <summary>The text control inside the code box; looked up each time, since the panel redraws.</summary>
     private static AutomationElement CodeEdit(DrivenApp app) =>

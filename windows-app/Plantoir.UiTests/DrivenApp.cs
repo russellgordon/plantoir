@@ -317,7 +317,8 @@ public sealed class DrivenApp : IDisposable
     /// <summary>
     /// A size or a place once it is at rest: the first that two looks in a row
     /// agree on. What is read while a dialog opens or a window is resized is not
-    /// where it ends.
+    /// where it ends. Two looks agree BEFORE a move begins too: call it after
+    /// something that says that the move has begun.
     /// </summary>
     public static int AtRest(Func<int> read, string describedAs)
     {

@@ -17,8 +17,8 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class FolderTrailUiTests
 {
-    private static bool Soon(Func<bool> done, double seconds = 15) =>
-        Retry.WhileFalse(done, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(250)).Result;
+    private static bool Soon(Func<bool> done, double? seconds = null) =>
+        Retry.WhileFalse(done, seconds is { } given ? TimeSpan.FromSeconds(given) : DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 
     [UiFact]
     public void TheMainWindowsTrailIsReadReachedAndNotOpenedByAClick()
@@ -63,7 +63,7 @@ public class FolderTrailUiTests
         Keyboard.Type(VirtualKeyShort.RIGHT);
         bool moved = Soon(() => app.Window.Automation.FocusedElement()!.BoundingRectangle != first, 2);
         if (!moved) Keyboard.Type(VirtualKeyShort.LEFT);
-        Assert.True(Soon(() => app.Window.Automation.FocusedElement()!.BoundingRectangle != first, 5) && InTheTrail(),
+        Assert.True(Soon(() => app.Window.Automation.FocusedElement()!.BoundingRectangle != first) && InTheTrail(),
                     "the arrows do not move along the trail");
 
         // A click, and Enter, open nothing and go nowhere.
@@ -96,7 +96,7 @@ public class FolderTrailUiTests
 
             Directory.CreateDirectory(away);
             LeaveTheFrontAndComeBack(app);
-            Assert.True(Soon(() => CanBeOpened(app, "Away"), 20), "a folder that came back still cannot be opened");
+            Assert.True(Soon(() => CanBeOpened(app, "Away")), "a folder that came back still cannot be opened");
             Assert.NotNull(app.FindOrNull("deployFolderProblem", DrivenApp.LongEnough));
         }
         finally { Directory.Delete(root, recursive: true); }

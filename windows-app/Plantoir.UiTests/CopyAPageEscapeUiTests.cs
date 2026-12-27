@@ -40,6 +40,17 @@ public class CopyAPageEscapeUiTests
         catch { return false; }
     }
 
+    /// <summary>Waits until the page picker, in whichever window it is, has the keyboard: keys typed before that go elsewhere.</summary>
+    internal static void PickerHasTheKeyboard(DrivenApp app) =>
+        DrivenApp.Until(() =>
+        {
+            // The focus is on the box inside the picker.
+            AutomationElement? at = app.Window.Automation.FocusedElement();
+            for (int up = 0; at is not null && up < 4; up++, at = at.Parent)
+                if (at.Properties.AutomationId.ValueOrDefault == "copyPagePicker") return true;
+            return false;
+        }, "a click on the page picker did not give it the keyboard");
+
     /// <summary>
     /// The list is drawn and its first row is the page meant: what Down then
     /// chooses. The list is also drawn for the first letter typed, with other

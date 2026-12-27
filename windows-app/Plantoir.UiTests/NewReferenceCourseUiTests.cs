@@ -29,8 +29,8 @@ public class NewReferenceCourseUiTests
         }
     }
 
-    private static bool Becomes(Func<bool> question, int seconds = 15) =>
-        Retry.WhileFalse(question, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(250)).Result;
+    private static bool Becomes(Func<bool> question, int? seconds = null) =>
+        Retry.WhileFalse(question, seconds is { } given ? TimeSpan.FromSeconds(given) : DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 
     [UiFact]
     public void ATakenCodeOffersToKeepThisOneAndTheCourseIsMadeBesideTheLiveOne()
@@ -59,7 +59,7 @@ public class NewReferenceCourseUiTests
         Assert.Equal("ICS3U", (string)written["course_code"]!);
         Assert.True((bool)written["kept_for_reference"]!);
         create.AsButton().Invoke();
-        Assert.True(Becomes(() => app.FindOrNull($"sidebar-ICS3U-{year}", TimeSpan.FromSeconds(1)) is not null, seconds: 20),
+        Assert.True(Becomes(() => app.FindOrNull($"sidebar-ICS3U-{year}", TimeSpan.FromSeconds(1)) is not null),
             "the new reference course never appeared on the shelf");
     }
 

@@ -139,7 +139,7 @@ public class CopyAPageEndToEndUiTests
     {
         // The previous dialog fully gone first: a second ContentDialog cannot
         // open while one is still on screen.
-        Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250));
+        DrivenApp.Until(() => app.OpenDialog() is null, "the dialog before this one never went");
         app.PressRowMenuItem("sidebar-" + course, EndToEnd.CopyPageWording["menuItem"]!.ToString());
         Assert.NotNull(app.FindOrNull("copyPagePicker", DrivenApp.LongEnough));
     }
@@ -162,10 +162,12 @@ public class CopyAPageEndToEndUiTests
             }
             catch { return false; }
         }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result, "the page picker never came on screen");
-        Thread.Sleep(400);
+        // And where it will stay, not on its way there as the dialog opens.
+        DrivenApp.AtRest(() => picker!.BoundingRectangle.Top, "the page picker");
         // The click and the typing below are REAL input, which goes to whatever
         // is under the pointer and in front: see DrivenApp.ClickMiddleOf.
         app.ClickMiddleOf(picker!);
+        CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
         Keyboard.Type(typed);
         DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, typed), $"typing in the page picker did not offer {typed}");
         Keyboard.Type(VirtualKeyShort.DOWN);

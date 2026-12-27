@@ -77,6 +77,8 @@ public class LaterClassesAtDeployUiTests
     /// <summary>Press Deploy and wait for the question's rows.</summary>
     private static List<AutomationElement> DeployAndMeetTheQuestion(DrivenApp app)
     {
+        // A change just made from a menu can still have it grey, or its answer still be closing.
+        DrivenApp.Until(() => app.OpenDialog() is null && app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy was never live");
         app.Find("deployButton", "the Deploy button").AsButton().Invoke();
         var first = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("laterClass0")),
                                     TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250)).Result

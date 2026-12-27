@@ -28,6 +28,8 @@ Branch `issue/1126-windows-waits-on-events`, from `origin/dev` f6936af5e. No con
   - `LaterClassesAtDeploy.PublishPagesNeverAsks...` and `CopyAPageEndToEnd.TheRefusals...`, red on the first go only: NOT explained.
 - `DrivenApp.StaysSo` failed when its last look was not answered; it looks again now.
 
+- **After the review (2026-12-27):** `ClassDatesPresses.ReDateClassesComesUpAsClassDatesCloses` shows the Section menu's dialog coming up as another closes. Copy a Page waits until its picker has the keyboard before it types (probably the cause of `TheRefusals`), and Deploy is pressed once it is live and no dialog is up (probably that of `PublishPagesNeverAsks`). A reason after `// timed: ` that only says "let it settle" is refused. Five helpers that took 15 or 20 s as a number take the one ceiling.
+
 ## Left, for a next piece
 
 1. **A pause, then a check that can come late:** `PlanTableUiTests` (the resize), `WindowMinimumUiTests.Settle`, `PanelHeightUnderSqueezeUiTests`, `PlanningTabUiTests` 320, `StopByKeyboardUiTests` (the ComboBox opened), `ReferenceCourseUiTests`, `SettingsUiTests` and `PublishingDestinationsUiTests` (after a close). `CourseSettingsAutosaveUiTests` 472 needs something that says the courses were read again.
@@ -41,3 +43,9 @@ Branch `issue/1126-windows-waits-on-events`, from `origin/dev` f6936af5e. No con
 ## #1096
 
 Nothing to write: the audit, its fixes and `SharedStateScanTests` are in `dev` (3n-4, 3n-5, 1096-b). Owed were only its must-fail rows, never run.
+
+## For the VM run
+
+- `CopyAPageEndToEndUiTests` and `LaterClassesAtDeployUiTests` go first, cold: `TheRefusals` and `PublishPagesNeverAsks` were red on a first go only, and no message was kept.
+- For any red KEEP the whole failure message with its line, `startup.log`, the activity trail, and which element had the keyboard, before the second go writes over them.
+- `ClassDatesPresses.ReDateClassesComesUpAsClassDatesCloses` prints each refusal ("a dialog keeps its turn"). Two or more for the one dialog: wait on the closing dialog's own `Closed`, as `3n-waits.md` says.

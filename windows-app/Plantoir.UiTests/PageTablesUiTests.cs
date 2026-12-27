@@ -458,7 +458,9 @@ public class PageTablesUiTests
     {
         using var app = new DrivenApp(WriteCourse);
         var window = app.Window;
+        int asOpened = window.BoundingRectangle.Width;
         window.Patterns.Transform.Pattern.Resize(900, window.BoundingRectangle.Height);
+        DrivenApp.Until(() => window.BoundingRectangle.Width is var now && (now != asOpened || Math.Abs(now - 900) <= 2), "the window was never made narrow");
         DrivenApp.AtRest(() => window.BoundingRectangle.Width, "the narrow window");
         OpenThePicker(app);
         var dialog = MenuBar.Dialog(app, "Publish Pages…");

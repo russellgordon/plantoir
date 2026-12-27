@@ -14,7 +14,10 @@ namespace Plantoir.Tests;
 /// "To let it settle" is none of them: find what says that it has settled.</para>
 /// <para>Not seen: a bound given to an event's own wait (<c>WaitAsync</c>,
 /// <c>WaitOne</c>, <c>CancelAfter</c>), which the event ends, and a pause that
-/// is written down elsewhere and handed in under another name.</para>
+/// is written down elsewhere and handed in under another name. Nor a bare
+/// <c>.Wait(150)</c> or <c>WaitForExit(150)</c>, a timer made by <c>new(...)</c>
+/// where its field is declared elsewhere, or a <c>new DispatcherTimer</c> whose
+/// brace is on the next line: a reviewer looks for those.</para>
 /// </remarks>
 public class AppWaitsOnTheThingTests
 {
@@ -29,7 +32,10 @@ public class AppWaitsOnTheThingTests
         @"\bTask\.Delay\b|\bThread\.Sleep\b|\bSpinWait\b|\bSpinUntil\b"
         + @"|\bnew\s+(?:[\w.]+\.)?(?:Dispatcher|Periodic)?Timer\s*[({]|\bTimer\??\s+\w+\s*=\s*new\s*\(|\.CreateTimer\s*\(",
         RegexOptions.CultureInvariant);
-    private static readonly Regex AReason = new(@"// timed: \S.{9,}$", RegexOptions.CultureInvariant);
+    private static readonly Regex AReason = new(@"// timed: (?<why>\S.{9,})$", RegexOptions.CultureInvariant);
+    // Words for a guess: each says that something is waited for, and not what tells that it has come.
+    private static readonly Regex AGuess = new(@"\bsettl|\ba moment\b|\bto be safe\b|\bcatch(?:es|ing)? up\b|\bcaught up\b",
+                                               RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     // MARK: - Functions
 
@@ -42,7 +48,7 @@ public class AppWaitsOnTheThingTests
         {
             if (!ATimedWait.IsMatch(AComment.Replace(line, ""))) continue;
             all++;
-            if (!AReason.IsMatch(line)) withNoReason.Add(line.Trim());
+            if (AReason.Match(line) is not { Success: true } reason || AGuess.IsMatch(reason.Groups["why"].Value)) withNoReason.Add(line.Trim());
         }
         return (withNoReason, all);
     }
@@ -73,6 +79,10 @@ public class AppWaitsOnTheThingTests
     [InlineData("await Task.Delay(150);", 1)]
     [InlineData("Thread.Sleep(5);   // let it settle", 1)]
     [InlineData("await Task.Delay(150);   // timed: ", 1)]
+    [InlineData("await Task.Delay(150);   // timed: let it settle", 1)]
+    [InlineData("await Task.Delay(150);   // timed: gives the window a moment", 1)]
+    [InlineData("await Task.Delay(150);   // timed: a little longer, to be safe", 1)]
+    [InlineData("await Task.Delay(150);   // timed: so that the list can catch up", 1)]
     [InlineData("_tick = new DispatcherTimer { Interval = second };", 1)]
     [InlineData("private readonly DispatcherTimer _tick = new();", 1)]
     [InlineData("_timer = new System.Threading.Timer(Look);", 1)]

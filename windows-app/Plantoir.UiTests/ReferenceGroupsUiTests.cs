@@ -34,8 +34,8 @@ public class ReferenceGroupsUiTests
         }
     }
 
-    private static bool Becomes(Func<bool> question, int seconds = 15) =>
-        Retry.WhileFalse(question, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(250)).Result;
+    private static bool Becomes(Func<bool> question, int? seconds = null) =>
+        Retry.WhileFalse(question, seconds is { } given ? TimeSpan.FromSeconds(given) : DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 
     private static JsonObject Shelf(DrivenApp app)
     {
