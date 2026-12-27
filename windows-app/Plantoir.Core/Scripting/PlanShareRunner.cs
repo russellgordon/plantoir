@@ -137,8 +137,10 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     /// <summary>
     /// Why the run did not do its work, under <see cref="WhatDidNotHappen"/>;
-    /// null when nothing more can be said. A share that something else ended is
-    /// as it was before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
+    /// null when nothing more can be said. A share never proved says that its
+    /// address could not be checked (<c>words.addressNotChecked</c>); one that
+    /// something else ended is as it was before
+    /// (<c>words.putBackAfterStopping</c>, the bar's sentence too).
     /// </summary>
     public string? WhyItFailed
     {
@@ -147,6 +149,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
             if (Runner.LaunchProblem is { } problem) return problem;
             if (_whyItWasRefused is { } refused) return refused;
             string output = Runner.Transcript.RecentText(8000);
+            // The plans were sent, so a request that failed on the way is not why (ruling 274.4).
+            if (output.Contains(PlanSharingWording.AddressNotCheckedReason, StringComparison.Ordinal)) return PlanSharingWording.AddressNotChecked;
             if (PlanShareReport.SaysCloudflareWasOutOfReach(output)) return PlanSharingWording.CouldNotReachCloudflare;
             if (Ending == PlanShareEnding.PutBack && IsAShare) return PlanSharingWording.PutBackAfterStopping;
             return output.Contains(PlanSharingWording.NotProtectedYet, StringComparison.Ordinal)

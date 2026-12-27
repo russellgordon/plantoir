@@ -63,6 +63,15 @@ public static class PlanSharingWording
     public const string NotPutBackKeepsTrying = "Plantoir also tries again every few minutes while it is open.";
     public const string NotPutBackKeepsTryingInTheTab = "Plantoir tries again every few minutes while it is open. To try now, choose Try Again.";
     public const string PutBackAfterStopping = "The last share did not finish, so the unit plans are as they were before it.";
+    /// <summary>
+    /// The first paragraph of <see cref="AddressNotChecked"/>. The run prints
+    /// the paragraphs a line each, so this is what it is known by.
+    /// </summary>
+    public const string AddressNotCheckedReason = "Plantoir could not check that the address works, so it put the unit plans back as they were.";
+    /// <summary>A share put back because its address could not be checked: why, then what to do (ruling 274.4).</summary>
+    public const string AddressNotChecked = AddressNotCheckedReason + "\n\n"
+        + "Cloudflare may be slow right now. Try again.\n\n"
+        + "If it happens again, choose Report a Problem… from the Help menu.";
     public const string LastShareUnfinished = "The last share of these plans did not finish, so they may be open to anyone with the address. Share Again to finish it, or Stop Sharing.";
     public const string StoppingTitle = "Stopping sharing…";
     public const string StoppingMessage = "Waiting for the address to close.";

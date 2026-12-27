@@ -762,10 +762,12 @@ public static class ScheduledPublishOutcome
                 "started — the pages could not be built, so nothing went up anywhere. Preview this section once " +
                 "yourself, and the reason will be in that section's window.",
 
+            // onlyOnWindows.sentencesInPlaceOfTheShared: a PC's own, since a
+            // deploy here also needs the teacher signed in (ruling 274.6).
             Kind.TooLateToRun =>
-                $"{courseCode} Section {sectionNumber} was set to deploy on its own, but this computer wasn’t awake " +
-                "at that time and too long has passed since. Plantoir left the site as it was. Deploy it yourself " +
-                "when you’re ready, or schedule another from the section’s menu.",
+                $"{courseCode} Section {sectionNumber} was set to deploy on its own, but this PC was off or asleep, " +
+                "or you were signed out, at that time, and too long has passed since. Plantoir left the site as it " +
+                "was. Deploy it yourself when you’re ready, or schedule another from the section’s menu.",
 
             Kind.CourseWasBusy =>
                 $"{courseCode} Section {sectionNumber} was set to deploy on its own, but the course was still being " +

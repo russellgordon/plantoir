@@ -214,6 +214,38 @@ public class PlanShareUiTests
         Assert.Equal(new[] { "n" }, Answers(app));
     });
 
+    /// <summary>
+    /// <c>words.addressNotChecked</c> (ruling 274.4): under what did not
+    /// happen, why and what to do, in three paragraphs.
+    /// </summary>
+    [UiFact]
+    public void AShareWhoseAddressCouldNotBeCheckedSaysWhyAndWhatToDo() => PlanningTabUiTests.WithAnAssistant(() =>
+    {
+        using var app = Launch("{\"documents\": {}}");
+        StandInThatAsks(app.WorkspacePath);
+        string launcher = Path.Combine(app.WorkspacePath, "deploy.ps1");
+        string whole = File.ReadAllText(launcher);
+        const string meetsNoNetwork = "Write-Host 'Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there.'";
+        Assert.Contains(meetsNoNetwork, whole);
+        // As share_plan.py prints it: a paragraph a line.
+        string[] paragraphs = PlanSharingWording.AddressNotChecked.Split("\n\n");
+        string printed = string.Join("\r\n", paragraphs.Select(paragraph => "Write-Host '   " + paragraph + "'"))
+            + "\r\nWrite-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notAnsweringYet'";
+        File.WriteAllText(launcher, whole.Replace(meetsNoNetwork, printed), new UTF8Encoding(true));
+        ShowTheBar(app);
+        app.Find("planShareButton", "Share Unit Plans").AsButton().Invoke();
+        ButtonOf(StepAsking(app, PlanSharingWording.ListsSheetTitle), "PrimaryButton").AsButton().Invoke();
+        ButtonOf(StepAsking(app, PlanSharingWording.CrawlerWarningTitle), "PrimaryButton").AsButton().Invoke();
+
+        StepAsking(app, PlanSharingWording.NotShared);
+        AutomationElement why = app.Find("planShareExplanation", "why the plans were not shared");
+        Assert.Equal(paragraphs, why.Name.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        // Three lines and the two blank ones between them, not one run of words.
+        int oneLine = app.Find("planShareOutcome", "what did not happen").BoundingRectangle.Height;
+        Assert.True(why.BoundingRectangle.Height > 4 * oneLine, $"{why.BoundingRectangle.Height} high, a line being {oneLine}");
+        WindowPicture.IfAsked(app.Window, "274-address-not-checked");
+    });
+
     /// <summary><c>oneSheet.failed</c>: what did not happen, why, and Try Again with the moves kept.</summary>
     [UiFact]
     public void AShareWithNoNetworkSaysSoAndTryAgainKeepsTheMoves() => PlanningTabUiTests.WithAnAssistant(() =>
