@@ -4321,8 +4321,9 @@ and `scripts/test_phet.py` runs every case.
    site built last stays as it was. It prints `❌` and the first line for the
    reason (it begins with the course code, so both apps' failure
    explanations lift it), then one indented line per place it is used
-   (`“gas-properties” on “Unit 3/Gas Laws”`), at most ten and then
-   `and N more`, then the marker. The apps turn the lines into one sentence
+   (`“gas-properties” on “Unit 3/Gas Laws”`; the section's own front page is
+   `“Front page”`, as in every other message, never `section1/index`, #1213),
+   at most ten and then `and N more`, then the marker. The apps turn the lines into one sentence
    (`app-rules.json` → `failureExplanations`, five cases). A preview stops,
    a deploy stops, and a scheduled deploy stops at its hour with nobody
    there (`scheduledPublishStopped`'s line records it), which is why Help

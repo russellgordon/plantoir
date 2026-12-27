@@ -1022,6 +1022,221 @@ class NewProjectTests(ShareTestCase):
         self.assertLessEqual(self.clock.seconds, 95)
 
 
+class FirstShareWaitsForItsWebsiteTests(ShareTestCase):
+    """unitPlanning.share.proof.aNewWebsite (#1212): a website Cloudflare has
+    only just made is waited for while its address gives no answer of its own,
+    until the project is settled; any other answer ends at the minute."""
+
+    MADE = share_plan.dt.datetime(2026, 12, 27, 5, 0, 0, tzinfo=share_plan.dt.timezone.utc)
+
+    def setUp(self):
+        super().setUp()
+        self.rule = share_plan.share_words()["proof"]["aNewWebsite"]
+        self.settled_at = share_plan.share_words()["watchedAddresses"]["aNewProject"]["settledAt"]
+        self.created_on = "2026-12-27T05:00:00.123456Z"
+        # Every moment the address was asked while the website was there: the
+        # proof's own looks, for a first share that is put back deletes it.
+        self.looks = []
+        real_api = self.cloudflare.api
+
+        def api(method, path, token, payload=None, timeout=None):
+            answer = real_api(method, path, token, payload, timeout)
+            if isinstance(answer, dict) and "created_on" in answer:
+                answer["created_on"] = self.created_on
+            return answer
+
+        original = share_plan.utc_now
+        share_plan.utc_now = lambda: self.MADE + share_plan.dt.timedelta(seconds=self.clock.seconds)
+        self.addCleanup(setattr, share_plan, "utc_now", original)
+        share_plan.cloudflare_api = api
+
+    def the_address_gives(self, answer_at):
+        """`answer_at(second, url)` is what the address gives, None for what
+        this share's own website would."""
+        real = self.cloudflare.fetch
+
+        def fetching(url, credential=None):
+            if not self.cloudflare.projects:
+                return real(url, credential)
+            self.looks.append(self.clock.seconds)
+            given = answer_at(self.clock.seconds, url)
+            return real(url, credential) if given is None else given
+
+        share_plan.fetch_address = fetching
+
+    @staticmethod
+    def answer_named(word):
+        if word == "noAnswer":
+            return None, {}
+        if word == "nameNotFound":
+            return None, {share_plan.GONE_KEY: "nameNotFound"}
+        if word == "handshakeRefused":
+            return None, {share_plan.REFUSED_HANDSHAKE_KEY: "yes"}
+        return int(word), {}
+
+    def test_a_first_share_waits_for_a_website_that_is_not_answering_yet(self):
+        self.assertGreaterEqual(len(self.rule["notReadyYet"]), 9)
+        for word in self.rule["notReadyYet"]:
+            with self.subTest(answer=word):
+                self.setUp()
+                self.the_address_gives(lambda second, url: self.answer_named(word) if second < 100 else None)
+                status, text = self.run_share()
+                self.assertEqual(status, 0, text)
+                self.assertIn("PLANTOIR_PLAN_SHARED: SNC2D", text)
+                self.assertNotIn("PLANTOIR_PLAN_REFUSED", text)
+                self.assertLessEqual(self.clock.seconds, 104, "it goes on as soon as the website answers")
+
+    def test_a_first_share_with_a_password_waits_too(self):
+        self.give_credential()
+        self.the_address_gives(lambda second, url: (None, {}) if second < 100 else None)
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 0, text)
+        self.assertIn("protected:yes", text)
+
+    def test_a_page_that_is_there_before_the_rest_of_the_website_is_waited_for(self):
+        self.the_address_gives(
+            lambda second, url: (404, {}) if second < 100 and "plantoir-not-shared-" in url else None)
+        status, text = self.run_share()
+        self.assertEqual(status, 0, text)
+
+    def test_a_website_that_never_answers_is_given_up_on_once_it_is_settled(self):
+        self.the_address_gives(lambda second, url: (None, {}))
+        status, text = self.run_share()
+        self.assertEqual(status, 1, text)
+        self.assertIn("PLANTOIR_PLAN_REFUSED: SNC2D notAnsweringYet", text)
+        self.assertEqual(self.cloudflare.projects, {}, "put back as it was (ruling 204)")
+        self.assertGreaterEqual(self.looks[-1], self.settled_at)
+        self.assertLessEqual(self.looks[-1], self.settled_at + share_plan.PROOF_EVERY)
+
+    def test_an_answer_that_is_not_this_shares_ends_at_the_minute(self):
+        self.assertGreaterEqual(len(self.rule["answered"]), 4)
+        for word in self.rule["answered"]:
+            with self.subTest(answer=word):
+                self.setUp()
+                self.the_address_gives(lambda second, url: self.answer_named(word))
+                status, text = self.run_share()
+                self.assertEqual(status, 1, text)
+                self.assertIn(" notAnsweringYet", text)
+                self.assertLessEqual(self.looks[-1], share_plan.PROOF_SECONDS + share_plan.PROOF_EVERY)
+
+    def test_an_error_from_the_shares_own_worker_is_an_answer(self):
+        self.the_address_gives(lambda second, url: (500, {"x-plantoir-share": "any"}))
+        self.assertEqual(self.run_share()[0], 1)
+        self.assertLessEqual(self.looks[-1], share_plan.PROOF_SECONDS + share_plan.PROOF_EVERY)
+
+    def test_the_longer_wait_ends_at_the_first_answer_that_is_not_this_shares(self):
+        self.the_address_gives(lambda second, url: (None, {}) if second < 80 else (403, {}))
+        self.assertEqual(self.run_share()[0], 1)
+        self.assertGreaterEqual(self.looks[-1], 80)
+        self.assertLessEqual(self.looks[-1], 80 + share_plan.PROOF_EVERY)
+
+    def test_a_website_that_has_long_been_up_gets_the_minute_alone(self):
+        self.created_on = "2026-12-26T05:00:00.123456Z"
+        self.the_address_gives(lambda second, url: (None, {}))
+        self.assertEqual(self.run_share()[0], 1)
+        self.assertLessEqual(self.looks[-1], share_plan.PROOF_SECONDS + share_plan.PROOF_EVERY)
+
+    def test_an_age_that_cannot_be_read_counts_from_the_start_of_the_proof(self):
+        self.created_on = ""
+        self.the_address_gives(lambda second, url: (None, {}))
+        self.assertEqual(self.run_share()[0], 1)
+        self.assertGreaterEqual(self.looks[-1] - self.looks[0], self.settled_at)
+        self.assertLessEqual(self.looks[-1] - self.looks[0], self.settled_at + share_plan.PROOF_EVERY)
+
+    def proof_lines(self, text):
+        found = []
+        for line in text.splitlines():
+            if line.startswith("PLANTOIR_PLAN_PROOF:"):
+                found.append(line)
+        return found
+
+    def test_a_failed_proof_leaves_what_the_address_answered_in_the_log(self):
+        other = "0123456789abcdef"
+        cases = [
+            ("page", (None, {}), "noAnswer 150s"),
+            ("page", (None, {share_plan.GONE_KEY: "nameNotFound"}), "nameNotFound 150s"),
+            ("page", (None, {share_plan.REFUSED_HANDSHAKE_KEY: "yes"}), "handshakeRefused 150s"),
+            ("page", (404, {}), "404 150s"),
+            ("page", (200, {}), "200 60s"),
+            ("page", (200, {"x-plantoir-share": other}), "200,anotherShare 60s"),
+            ("pageNotShared", (404, {}), "404 150s"),
+        ]
+        for asked, given, says in cases:
+            with self.subTest(asked=asked, says=says):
+                self.setUp()
+                self.the_address_gives(
+                    lambda second, url: given if asked == "page" or "plantoir-not-shared-" in url else None)
+                status, text = self.run_share()
+                self.assertEqual(status, 1, text)
+                self.assertEqual(self.proof_lines(text), [f"PLANTOIR_PLAN_PROOF: SNC2D {asked} {says}"])
+                self.assertNotIn(other, text)
+
+    def test_a_failed_proof_with_a_password_never_writes_it(self):
+        self.give_credential()
+        real = self.cloudflare.fetch
+
+        def refuses_the_password(url, credential=None):
+            if credential is not None and self.cloudflare.projects:
+                return real(url, None)
+            return real(url, credential)
+
+        share_plan.fetch_address = refuses_the_password
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 1, text)
+        self.assertEqual(self.proof_lines(text), ["PLANTOIR_PLAN_PROOF: SNC2D pageWithPassword 401,thisShare 60s"])
+        self.assert_no_secret_anywhere()
+
+    def test_a_proved_share_leaves_no_such_line(self):
+        self.assertEqual(self.proof_lines(self.run_share()[1]), [])
+
+    def cloudflares_record_during_the_proof(self, answer):
+        """`answer(second)` for each question about the project that the proof
+        asks, None for the record itself. Returns the time limits given."""
+        real_api, real_look = share_plan.cloudflare_api, share_plan._look_for_the_proof
+        proving = []
+        limits = []
+
+        def look(*arguments):
+            proving.append(True)
+            try:
+                return real_look(*arguments)
+            finally:
+                proving.pop()
+
+        def api(method, path, token, payload=None, timeout=None):
+            if proving:
+                limits.append(timeout)
+                given = answer(self.clock.seconds)
+                if given is not None:
+                    raise given
+            return real_api(method, path, token, payload, timeout)
+
+        share_plan.cloudflare_api = api
+        share_plan._look_for_the_proof = look
+        self.addCleanup(setattr, share_plan, "_look_for_the_proof", real_look)
+        return limits
+
+    def test_the_proofs_question_to_cloudflare_has_a_time_limit(self):
+        limits = self.cloudflares_record_during_the_proof(lambda second: None)
+        self.assertEqual(self.run_share()[0], 0)
+        self.assertEqual(limits, [15])
+
+    def test_a_good_share_is_not_put_back_because_cloudflares_record_could_not_be_asked(self):
+        self.the_address_gives(lambda second, url: (None, {}) if second < 100 else None)
+        self.cloudflares_record_during_the_proof(
+            lambda second: RuntimeError("Cloudflare API error 500: internal") if second < 110 else None)
+        status, text = self.run_share()
+        self.assertEqual(status, 0, text)
+        self.assertIn("PLANTOIR_PLAN_SHARED: SNC2D", text)
+
+    def test_a_record_that_can_never_be_asked_still_ends_the_wait(self):
+        self.cloudflares_record_during_the_proof(lambda second: TimeoutError())
+        self.the_address_gives(lambda second, url: None)
+        status, text = self.run_share()
+        self.assertEqual(status, 1, text)
+        self.assertEqual(self.proof_lines(text), ["PLANTOIR_PLAN_PROOF: SNC2D cloudflaresRecord noAnswer 150s"])
+
+
 class TheListStaysShortTests(ShareTestCase):
     """Review R4."""
 
@@ -1133,7 +1348,9 @@ class WhatAnAnswerMeansTests(ShareTestCase):
                 page[share_plan.CUT_OFF_KEY] = "yes"
             missing = {"x-plantoir-share": "abc", "cache-control": "no-store"}
             share_plan.fetch_address = lambda url, credential=None: (200, page) if url == "https://x/" else (404, missing)
-            self.assertEqual(share_plan._proven_once("https://x/", False, None, TOKEN, ACCOUNT, "x", "abc"), not cut_off)
+            look = share_plan._look_for_the_proof("https://x/", False, None, TOKEN, ACCOUNT, "x", "abc")
+            self.assertEqual(look.found,
+                             share_plan.NOT_PROVED if cut_off else share_plan.PROVED)
 
     def test_only_the_servers_own_refusal_is_a_refused_handshake(self):
         # A filter's certificate, and a connection cut off part way.

@@ -2420,19 +2420,38 @@ exactly as the old one did (the same password; an open share that now leaves
 out a key; a broken new deployment) was proved by the old deployment's
 answers in the 0.2 to 2.2 s the main address still serves it: the review's
 stand-in passed the proof on two fetches, both from the old deployment.
-**All of these are retried together**, every 2 s for up to 60 s. The
+**All of these are retried together**, every 2 s for up to 60 s, and longer
+only for a website Cloudflare has just made (below). The
 main address answered the new deployment 0.2 to 2.2 s after wrangler returned,
 and the second full run met the case that makes retrying all of them
 necessary: after Change Password the OLD deployment also answers 401 without a
 password, so only the new password's 200 tells the two apart, and a proof that
 stopped at the first wrong answer refused a share that was fine. A share that
-is not proved by 60 s is put back exactly as it was before it began (ruling
+is not proved in that time is put back exactly as it was before it began (ruling
 204, #992): the copy that was live is rolled back to, the older copy never
 having been deleted, or a first share's project goes. The Planning tab then
 says `words.putBackAfterStopping` until the next share, and the trail keeps
 why. Rejected: deleting the older copy and asking for a Share Again, which
 left nothing that worked. `refusals.notProtectedYet` in words is now only for
 a share that was proved and whose older copies were then not all seen closed.
+
+**A website just made is waited for longer** (`proof.aNewWebsite`, #1212). A
+first open share was put back once (2026-12-27) because its new address did
+not give the share's answers in 60 s, though Cloudflare's own record already
+showed the copy as the live one; the next run passed with nothing changed.
+Cloudflare sends no word when an address starts to answer, so the address
+itself is asked: while it gives no answer of its own (silence, no such name, a
+refused handshake, a 5xx, or a 404 without `X-Plantoir-Share`) the proof goes
+on, every 2 s, until the project is 150 s old by Cloudflare's `created_on`,
+the age `watchedAddresses.aNewProject` already waits for. Any other answer
+ends it once the 60 s are up, and a website already that old gets the 60 s
+alone. A question to Cloudflare's API that fails is waited out in the same
+way. The cause is inferred: the log of that run does not say what the address
+answered, and the 150 s is the age measured for a new project's copies, not
+for its main address. A proof that fails now prints what its last look met
+(`PLANTOIR_PLAN_PROOF: ICS3U page noAnswer 150s`), for the log alone: every
+`PLANTOIR_` line is kept out of the teacher's console. Rejected: a longer wait for every share, which would keep a teacher
+waiting for nothing whenever something else answers.
 
 ### Older deployments are deleted
 

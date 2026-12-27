@@ -2193,6 +2193,8 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **#1193 (2026-12-27)** adds no list. `shared-rules.json` → `undo.holdCases` 35 → 46, run on the mac by `UndoHoldsTheLeaseTests` and on Windows by `UndoHoldCasesTests`: eleven rows about the Undo and Redo of a Rename Course, which hold both codes. Their `step` has a new key, `renamedFrom`, the old code (`course` is the new one). Added by hand, not re-taken with the walker.
 
+**What a first share waits for, and the front page in a build's stop (#1212 and #1213, 2026-12-27)** add no list of objects. `shared-rules.json` → `unitPlanning.share.proof.aNewWebsite` is new: `notReadyYet` and `answered` are lists of plain answers, run by `scripts/test_share_plan.py`; neither app reads them, since `share_plan.py` shares on both platforms. `keptDownloads.stop.cases` gains one, run by `scripts/test_phet.py` and by Windows' `KeptDownloadsReportTests`, and `phetFences.stop.passFails.cases` one, run by `scripts/test_phet.py`. Added by hand, not re-taken with the walker.
+
 **Re-take it rather than trusting this paragraph** — a census nobody can repeat
 is a number that rots. A case list is *an array of objects reached through
 objects only*: an array inside a case is a FIELD of that case (each

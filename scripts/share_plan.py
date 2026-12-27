@@ -80,6 +80,9 @@ PASSWORD_SAVED_MARKER = "PLANTOIR_PLAN_PASSWORD_SAVED:"
 # putting back ended (stopPutsBack.outcomes), #992.
 STEP_MARKER = "PLANTOIR_PLAN_STEP:"
 PUT_BACK_MARKER = "PLANTOIR_PLAN_PUT_BACK:"
+# What the last look of a failed proof met (proof.aNewWebsite), for the log
+# alone: without it nobody could say why the share of #1212 was not proved.
+PROOF_MARKER = "PLANTOIR_PLAN_PROOF:"
 
 # What fetch_address puts in its headers when the name did not resolve.
 GONE_KEY = "x-plantoir-gone"
@@ -118,7 +121,8 @@ MAIN_CLOSED_SECONDS = 30
 MAIN_GIVE_UP_SECONDS = 90
 # A new project's copies have no certificate of their own for its first 120
 # to 135 s (measured), so until it is this old no answer from one is waited
-# out rather than given up on.
+# out rather than given up on. The proof waits for its main address as long
+# (proof.aNewWebsite, #1212).
 NEW_PROJECT_SETTLED_SECONDS = 150
 # How long a share without a password looks at the copies on the list, only
 # to take off it those that are closed.
@@ -412,52 +416,110 @@ def make_project(token: str, account: str, course: str, year: int, note_name=Non
 
 
 def prove(address: str, protected: bool, credential: str | None, token: str, account: str, name: str,
-          share_id: str) -> bool:
-    """unitPlanning.share.proof: the address answers as this share promises,
+          share_id: str, new_website_seconds: float = 0) -> tuple:
+    """Returns the last look and the seconds waited; the look's `found` is
+    PROVED when the share is proved. unitPlanning.share.proof: the address answers as this share promises,
     a path the share does not hold answers 404 from the worker, and the
     project says its current deployment runs the worker. Every check is
     retried together until all hold or PROOF_SECONDS pass, because the main
     address can go on answering the PREVIOUS deployment for a moment
     (measured up to 2.2 s): after Change Password the old deployment also
     answers 401 without a password, and only the new password's 200 tells
-    the two apart."""
+    the two apart.
+
+    A website Cloudflare has only just made may not answer at all by then,
+    and that is not a failed share (proof.aNewWebsite, #1212): while its
+    address gives no answer of its own it is asked for up to
+    `new_website_seconds`, which is 0 for one that has long been up. Any
+    other answer after PROOF_SECONDS ends it."""
     start = now()
     while True:
-        if _proven_once(address, protected, credential, token, account, name, share_id):
-            return True
-        if now() - start >= PROOF_SECONDS:
-            return False
+        look = _look_for_the_proof(address, protected, credential, token, account, name, share_id)
+        waited = now() - start
+        if look.found == PROVED:
+            return look, waited
+        if waited >= PROOF_SECONDS and (look.found != NOT_READY_YET or waited >= new_website_seconds):
+            return look, waited
         sleep(PROOF_EVERY)
 
 
-def _proven_once(address: str, protected: bool, credential: str | None, token: str, account: str, name: str,
-                 share_id: str) -> bool:
+# What one look for the proof found.
+PROVED = "proved"
+NOT_READY_YET = "notReadyYet"
+NOT_PROVED = "notProved"
+
+
+class ProofLook:
+    """One look for the proof: what it `found`, and for the log which
+    question ended it (`asked`) and what it was `answered`."""
+
+    def __init__(self, found: str, asked: str = "", answered: str = ""):
+        self.found = found
+        self.asked = asked
+        self.answered = answered
+
+
+def answer_for_the_log(status: int | None, headers: dict, share_id: str) -> str:
+    """An answer in one word: its status or the kind of silence, whose share
+    it came from, and whether it was cut off. Never an id or an address."""
+    if status is not None:
+        word = str(status)
+    elif headers.get(GONE_KEY):
+        word = "nameNotFound"
+    elif headers.get(REFUSED_HANDSHAKE_KEY):
+        word = "handshakeRefused"
+    else:
+        word = "noAnswer"
+    share = headers.get("x-plantoir-share", "")
+    if share:
+        word += ",thisShare" if share == share_id else ",anotherShare"
+    if headers.get(CUT_OFF_KEY):
+        word += ",cutOff"
+    return word
+
+
+def not_the_proof(asked: str, status: int | None, headers: dict, share_id: str) -> ProofLook:
+    """The look a fetch that did not give the proof ends (proof.aNewWebsite):
+    NOT_READY_YET when nothing of the website answered (silence, a 5xx, or
+    Cloudflare's own 404 for a website it does not serve yet), NOT_PROVED
+    when something did."""
+    found = NOT_PROVED
+    if not headers.get("x-plantoir-share") and (status is None or status == 404 or status >= 500):
+        found = NOT_READY_YET
+    return ProofLook(found, asked, answer_for_the_log(status, headers, share_id))
+
+
+def _look_for_the_proof(address: str, protected: bool, credential: str | None, token: str, account: str,
+                        name: str, share_id: str) -> ProofLook:
     # Only an answer from THIS share's deployment counts (review M1): the
     # main address answers the previous one for a moment, and when the two
     # answer alike only the share's own header tells them apart.
     status, headers = fetch_address(address)
     if headers.get("x-plantoir-share", "") != share_id or headers.get(CUT_OFF_KEY):
-        return False
+        return not_the_proof("page", status, headers, share_id)
     if protected:
         challenge = headers.get("www-authenticate", "")
         if status != 401 or not challenge.lower().startswith("basic"):
-            return False
+            return not_the_proof("page", status, headers, share_id)
         status, headers = fetch_address(address, credential)
         if status != 200 or headers.get("x-plantoir-share", "") != share_id or headers.get(CUT_OFF_KEY):
-            return False
+            return not_the_proof("pageWithPassword", status, headers, share_id)
     elif status != 200:
-        return False
+        return not_the_proof("page", status, headers, share_id)
     status, headers = fetch_address(address + "plantoir-not-shared-" + secrets.token_hex(4), credential)
-    if status != 404 or headers.get("cache-control", "") != "no-store":
-        return False
-    if headers.get("x-plantoir-share", "") != share_id:
-        return False
+    if (status != 404 or headers.get("cache-control", "") != "no-store"
+            or headers.get("x-plantoir-share", "") != share_id):
+        return not_the_proof("pageNotShared", status, headers, share_id)
     try:
-        project = cloudflare_api("GET", project_path(account, name), token)
+        project = cloudflare_api("GET", project_path(account, name), token, timeout=15)
     except Exception:
-        return False
+        # The website has answered as it should: that Cloudflare could not be
+        # asked is no reason to put a good share back.
+        return ProofLook(NOT_READY_YET, "cloudflaresRecord", "noAnswer")
     canonical = (project or {}).get("canonical_deployment") or {}
-    return canonical.get("uses_functions") is True
+    if canonical.get("uses_functions") is not True:
+        return ProofLook(NOT_PROVED, "cloudflaresRecord", "noWorker")
+    return ProofLook(PROVED)
 
 
 def what_cloudflare_says(token: str, account: str, name: str) -> str:
@@ -1063,9 +1125,11 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         credential = None
         forget_credential()
 
-    proven = prove(address, protected, credential_kept, token, account, name, share_id)
+    look, waited = prove(address, protected, credential_kept, token, account, name, share_id,
+                         new_website_seconds=seconds_until_settled(project))
     credential_kept = None
-    if not proven:
+    if look.found != PROVED:
+        print(f"{PROOF_MARKER} {code_word(course)} {look.asked} {look.answered} {int(waited)}s", flush=True)
         # Ruling 204: put back as it was, and the older copy never removed.
         raise NotProved(protected)
     older = older_deployments(token, account, name)
@@ -1214,7 +1278,7 @@ class StillInUse(NotPutBack):
 
 class NotProved(Exception):
     """The new version was sent, and its address did not give this share's
-    own answers within PROOF_SECONDS (ruling 204)."""
+    own answers in the time `prove` gives it (ruling 204)."""
 
     def __init__(self, protected: bool):
         super().__init__("the address did not prove the share")
