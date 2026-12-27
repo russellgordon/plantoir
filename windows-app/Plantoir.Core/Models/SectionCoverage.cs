@@ -11,16 +11,17 @@ public sealed record CoverageStart(bool Began, string? Refusal = null);
 /// <summary>
 /// Every section's Coverage tab as this app last read it (#811, the mac's
 /// <c>SectionCoverage</c>): the map's record, whether the course has a
-/// curriculum, whether pages changed since the map was made, and where a press
-/// of Make the Map (Again) stands. Kept here and not in the view, because the
-/// view is made again at every selection. No window and no web view.
+/// curriculum, whether pages or the settings it is made from changed since the
+/// map was made, and where a press of Make the Map (Again) stands. Kept here
+/// and not in the view, because the view is made again at every selection. No
+/// window and no web view.
 /// </summary>
 /// <remarks>
 /// <para><b>Read at the moments the record can have changed</b>
 /// (<c>coverageTab.tab.readingTheRecord</c>): the tab appearing, a
 /// <c>PLANTOIR_PROBLEMS:</c> line in any run (the map is written before it), a
-/// run of the section starting or ending, and the window coming to the front.
-/// No timer and no folder watch.</para>
+/// run of the section starting or ending, the window coming to the front, and
+/// the course's settings being saved. No timer and no folder watch.</para>
 ///
 /// <para><b>The record on the caller's thread, the walks on a worker.</b>
 /// <see cref="ReloadAsync"/> reads the two small files and settles the press
@@ -201,17 +202,25 @@ public sealed class SectionCoverage
         catch (Exception) { return CoverageChange.Unknown; }
     }
 
-    /// <summary>The one walk for changes (<see cref="BuildFreshness.ChangedSince"/>), asked of the MAP's own start, with the names its build found at the top of the course.</summary>
+    /// <summary>
+    /// The one walk for changes (<see cref="BuildFreshness.ChangedSince"/>),
+    /// asked of the MAP's own start, with the names its build found at the top
+    /// of the course; and, only when it finds no page changed, whether a setting
+    /// the map is made from has (<c>settingsTheMapIsMadeFrom</c>): one line at
+    /// most, the one about pages first (ruling 269.6).
+    /// </summary>
     internal static CoverageChange ChangedSince(CoverageTab.Reading reading, string courseFolder)
     {
         if (reading.State == CoverageTab.MapState.None) return CoverageChange.None;
         if (reading.Record?.StartedAtUtc is not { } started) return CoverageChange.Unknown;
-        return BuildFreshness.ChangedSince(courseFolder, started, DateTime.UtcNow, reading.Record?.TopNames) switch
+        CoverageChange aboutPages = BuildFreshness.ChangedSince(courseFolder, started, DateTime.UtcNow, reading.Record.TopNames) switch
         {
             BuildFreshness.ReasonClock => CoverageChange.Clock,
             BuildFreshness.ReasonPages => CoverageChange.Pages,
             _ => CoverageChange.None,
         };
+        if (aboutPages != CoverageChange.None) return aboutPages;
+        return reading.Record.MadeWith?.HasChanged(courseFolder) == true ? CoverageChange.Settings : CoverageChange.None;
     }
 
     // ---- Make the Map (Again), from the press to its end ---------------------

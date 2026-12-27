@@ -89,7 +89,7 @@ public class SectionPageTabsTests
         Assert.Contains("Workspace.SettingsSaved += ShowTheSavedSettingsHere;", window);
         Assert.Contains("Workspace.SettingsSaved -= ShowTheSavedSettingsHere;", window);
         Assert.Contains("section.TheCoursesSettingsWereSaved();", Body(window, "    private void ShowTheSavedSettingsHere("));
-        Assert.Contains("ReadTheCoverage();", Body(Tabs, "    internal void TheCoursesSettingsWereSaved("));
+        Assert.Contains("    internal void TheCoursesSettingsWereSaved() => ReadTheCoverage();", Tabs);
         Assert.Contains("ReadTheCoverage();", Body(Page, "    internal void ShowTheUndoResult("));
     }
 

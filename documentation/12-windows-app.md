@@ -1130,6 +1130,15 @@ wait (`alertsWait`) until the teacher leaves it; the one exception is
 settings do not list), which are input the build needs and are asked over the
 tab (Russell, 2026-11-13). The mac's `preview.sh` asks neither.
 
+A setting the map is made from that has changed since is told as on the mac
+(doc 09; ruling 269.6): `CoverageMapMadeWith` (`Models/CoverageMapSettings.cs`)
+holds the record's `madeWith` against `course_config.json` on the disk, in the
+same walk on a worker and only when no page changed. The page looks again when
+the course's settings are saved: `WorkspaceViewModel.OtherCopiesReread` raises
+`SettingsSaved` in every window that lists the course, the one that wrote them
+included, because a change made just before Course Settings is left is written
+after the section's page is up. An Undo reaches the page by `ShowTheUndoResult`.
+
 **The table.** Include (a box; ticked means included, every row starts ticked,
 for the session), Kind, Page (or Whole section / Whole course), Problem (the
 row's item, or `fixedInTheSource` in secondary text; the whole sentence and

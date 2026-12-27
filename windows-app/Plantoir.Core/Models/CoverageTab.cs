@@ -79,6 +79,12 @@ public sealed record CoverageTabRecord
     /// </summary>
     public IReadOnlyCollection<string>? TopNames { get; private init; }
 
+    /// <summary>
+    /// The course's settings the map was made from, so the tab can tell when one
+    /// of them has changed (#811); null when the record does not say.
+    /// </summary>
+    public CoverageMapMadeWith? MadeWith { get; private init; }
+
     /// <summary>The page's file name in the folder, or null when there is no map.</summary>
     public string? Page { get; private init; }
 
@@ -119,6 +125,7 @@ public sealed record CoverageTabRecord
                 StartedNs = root.TryGetProperty("startedNs", out var started) && started.ValueKind == JsonValueKind.Number
                             && started.TryGetInt64(out long nanoseconds) ? nanoseconds : null,
                 TopNames = NamesIn(root, "topNames"),
+                MadeWith = CoverageMapMadeWith.In(root),
                 Page = TextIn(root, "page"),
                 Maps = maps,
             };
@@ -142,11 +149,11 @@ public sealed record CoverageTabRecord
         root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var version)
         && version.ValueKind == JsonValueKind.Number && version.TryGetDouble(out double number) ? number : null;
 
-    private static string? TextIn(JsonElement owner, string key) =>
+    internal static string? TextIn(JsonElement owner, string key) =>
         owner.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     /// <summary>The list of names under <paramref name="key"/>, or null unless it is a list of nothing but text.</summary>
-    private static IReadOnlyCollection<string>? NamesIn(JsonElement owner, string key)
+    internal static IReadOnlyList<string>? NamesIn(JsonElement owner, string key)
     {
         if (!owner.TryGetProperty(key, out var listed) || listed.ValueKind != JsonValueKind.Array) return null;
         var names = new List<string>();
@@ -381,8 +388,9 @@ public static class CoverageItem
 }
 
 /// <summary>
-/// Whether the map may be out of date (<c>coverageTab.tab.freshness</c>), from
-/// <see cref="BuildFreshness.ChangedSince"/> asked of the map's own start.
+/// Whether the map may be out of date (<c>coverageTab.tab.freshness</c>): from
+/// <see cref="BuildFreshness.ChangedSince"/> asked of the map's own start, and,
+/// when no page has changed, from the settings the map was made with (#811).
 /// </summary>
 public enum CoverageChange
 {
@@ -392,6 +400,8 @@ public enum CoverageChange
     Pages,
     /// <summary>The map's build is dated later than now.</summary>
     Clock,
+    /// <summary>No page did, and a setting the map is made from has (<see cref="CoverageMapMadeWith.HasChanged"/>).</summary>
+    Settings,
     /// <summary>The record has no start time, so nobody can tell.</summary>
     Unknown,
     /// <summary>A new map's walk has not come back yet: no line, and no claim that it is current.</summary>
@@ -564,6 +574,7 @@ public static class CoverageTabDisplay
             }
             if (hasAMap && facts.Changed == CoverageChange.Pages) lines.Add("changedSince");
             if (hasAMap && facts.Changed is CoverageChange.Clock or CoverageChange.Unknown) lines.Add("mayBeOutOfDate");
+            if (hasAMap && facts.Changed == CoverageChange.Settings) lines.Add("settingsChangedSince");
 
             if (facts.Deploying) lines.Add("deploying");
             else if (facts.Elsewhere) lines.Add("elsewhere");
@@ -612,6 +623,7 @@ public static class CoverageTabWording
         ["couldNotMakeAgain"] = "The map could not be made again this time.",
         ["couldNotMake"] = "The map could not be made this time.",
         ["changedSince"] = "Pages in the course have changed since then, so the map may be out of date.",
+        ["settingsChangedSince"] = "The course’s settings have changed since then, so the map may be out of date.",
         ["mayBeOutOfDate"] = "Plantoir cannot tell whether pages have changed since then, so the map may be out of date.",
         ["deploying"] = "This section is being deployed. If its website is built again, the map is made again with it.",
         ["elsewhere"] = "Another program is building this course just now. If it builds this section, the map is made again with it.",
@@ -634,7 +646,7 @@ public static class CoverageTabWording
 
     /// <summary>The lines drawn as a caution (<c>coverageTab.tab.cautionLines</c>): each says the map on screen may be out of date.</summary>
     public static readonly IReadOnlySet<string> CautionLines =
-        new HashSet<string>(StringComparer.Ordinal) { "olderMap", "olderMapNoTime", "changedSince", "mayBeOutOfDate" };
+        new HashSet<string>(StringComparer.Ordinal) { "olderMap", "olderMapNoTime", "changedSince", "settingsChangedSince", "mayBeOutOfDate" };
 
     /// <summary>
     /// The sentence for <paramref name="key"/> as a teacher reads it, its

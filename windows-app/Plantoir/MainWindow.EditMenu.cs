@@ -121,10 +121,12 @@ public sealed partial class MainWindow
         FocusManager.GettingFocus += KeyboardMoving;
         Workspace.UndoResultShownHere += ShowTheUndoResultHere;
         Workspace.SettingsReadAgain += ShowTheSettingsReadAgainHere;
+        Workspace.SettingsSaved += ShowTheSavedSettingsHere;
         Closed += (_, _) =>
         {
             Workspace.UndoResultShownHere -= ShowTheUndoResultHere;
             Workspace.SettingsReadAgain -= ShowTheSettingsReadAgainHere;
+            Workspace.SettingsSaved -= ShowTheSavedSettingsHere;
             EditMenuUndo.ListGivenBack -= EditListGivenBack;
             _editUndo.JudgedAgainByTheHost -= EditJudgedAgainByTheHost;
             FocusManager.GettingFocus -= KeyboardMoving;
@@ -695,6 +697,13 @@ public sealed partial class MainWindow
 
     /// <summary>Another window wrote a change to the course and this window's copy read it: its page, if on screen, shows it.</summary>
     private void ShowTheSettingsReadAgainHere(Course course) => CourseSettingsOnScreen(course)?.ShowTheSettingsReadAgain();
+
+    /// <summary>A course's settings were saved, here or in another window: a page of one of its sections looks at its map again (#811).</summary>
+    private void ShowTheSavedSettingsHere(Course course)
+    {
+        if (IsClosed || DetailHost.Content is not SectionDetailView section) return;
+        if (string.Equals(section.CourseCode, course.Code, StringComparison.OrdinalIgnoreCase)) section.TheCoursesSettingsWereSaved();
+    }
 
     /// <summary>The course this window shows (the selected course, or the selected section's), or null.</summary>
     private string? SelectedCourseCode() => Workspace.Selection switch
