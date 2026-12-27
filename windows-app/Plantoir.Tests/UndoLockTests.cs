@@ -99,19 +99,32 @@ public sealed class UndoLockTests : IDisposable
     /// pool, and under the whole suite the pool can be so far behind that the
     /// waiter's 20 seconds run out first, with the lock still held; a queued
     /// waiter then reads as one refused without being queued. Nothing here has
-    /// a time limit of its own: the waiter always ends, granted or refused.
+    /// a time limit of its own: the waiter always ends, granted or refused. A
+    /// red says how long the waiter waited: about its 20 seconds is a release
+    /// that never reached it, much less is an early answer from the system.
     /// </summary>
     private void TheWaiterIsQueuedThenWokenByTheRelease(Func<int, bool>? refuseAtOnce)
     {
         var memory = new UndoProcessMemory();
         var queued = new ManualResetEvent(false);
+        var waited = new Stopwatch();   // the waiter's own until it has ended, and only read after that
         using UndoLock held = UndoLock.Take(LockPath, UndoJournal.LiveWait, memory);
         Task waiter = Task.Factory.StartNew(() =>
         {
-            using UndoLock granted = UndoLock.Take(LockPath, TimeSpan.FromSeconds(20), memory,
-                                                   whenQueued: () => queued.Set(), refuseAtOnce: refuseAtOnce);
+            waited.Start();
+            try
+            {
+                using UndoLock granted = UndoLock.Take(LockPath, TimeSpan.FromSeconds(20), memory,
+                                                       whenQueued: () => queued.Set(), refuseAtOnce: refuseAtOnce);
+            }
+            finally { waited.Stop(); }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        string Answer() => waiter.IsCompletedSuccessfully ? "it was granted" : waiter.Exception?.InnerException?.Message ?? "no answer";
+        string Answer()
+        {
+            if (!waiter.IsCompleted) return "no answer yet";
+            string answer = waiter.IsCompletedSuccessfully ? "it was granted" : waiter.Exception?.InnerException?.Message ?? "it was stopped";
+            return $"{answer} (after {waited.ElapsedMilliseconds} ms of its 20,000)";
+        }
 
         WaitHandle.WaitAny([queued, ((IAsyncResult)waiter).AsyncWaitHandle]);
         Assert.True(queued.WaitOne(TimeSpan.Zero), "the waiter was answered without being queued: " + Answer());

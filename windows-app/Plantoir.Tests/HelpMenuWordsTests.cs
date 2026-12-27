@@ -155,10 +155,10 @@ public class HelpMenuWordsTests
     }
 
     /// <summary>The pages the outline keeps out of Windows' Help (<c>platforms</c> without <c>windows</c>).</summary>
-    private static HashSet<string> PagesNotOnWindows()
+    private static HashSet<string> PagesNotOnWindows(string outlineJson)
     {
         var left = new HashSet<string>(StringComparer.Ordinal);
-        using var outline = JsonDocument.Parse(File.ReadAllText(Path.Combine(HelpFolder, "outline.json")));
+        using var outline = JsonDocument.Parse(outlineJson);
         foreach (var section in outline.RootElement.GetProperty("sections").EnumerateArray())
             foreach (var page in section.GetProperty("pages").EnumerateArray())
             {
@@ -202,23 +202,26 @@ public class HelpMenuWordsTests
         return ordered;
     }
 
-    [Fact]
-    public void EveryMenuPathAndKeyHelpShowsIsThisMenuBars()
+    /// <summary>
+    /// What Help shows a PC's teacher, held against the menu bar: the paths and
+    /// keys that are wrong, and the names with no Windows path at all. A name
+    /// only Mac readers see is in neither (#1209).
+    /// </summary>
+    private static (List<string> Wrong, List<string> Holes) Judge(
+        IEnumerable<(string Id, string Text)> pages, string outlineJson, string menuPathsJson, Dictionary<string, string?> menuBar)
     {
         var shown = new HashSet<string>(StringComparer.Ordinal);
         var shownOnAPc = new HashSet<string>(StringComparer.Ordinal);
-        HashSet<string> notOnWindows = PagesNotOnWindows();
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(HelpFolder, "pages"), "*.md"))
+        HashSet<string> notOnWindows = PagesNotOnWindows(outlineJson);
+        foreach (var page in pages)
         {
-            string page = File.ReadAllText(file);
-            shown.UnionWith(MenuNamesOn(page, asAPcShowsIt: false));
-            if (!notOnWindows.Contains(Path.GetFileNameWithoutExtension(file)))
-                shownOnAPc.UnionWith(MenuNamesOn(page, asAPcShowsIt: true));
+            shown.UnionWith(MenuNamesOn(page.Text, asAPcShowsIt: false));
+            if (!notOnWindows.Contains(page.Id))
+                shownOnAPc.UnionWith(MenuNamesOn(page.Text, asAPcShowsIt: true));
         }
         Assert.NotEmpty(shownOnAPc);
 
-        var menuBar = MenuBar();
-        using var registry = JsonDocument.Parse(File.ReadAllText(Path.Combine(HelpFolder, "menu-paths.json")));
+        using var registry = JsonDocument.Parse(menuPathsJson);
         var wrong = new List<string>();
         var holes = new List<string>();
         foreach (var entry in registry.RootElement.GetProperty("entries").EnumerateObject())
@@ -236,6 +239,53 @@ public class HelpMenuWordsTests
             else if (drawnKey != key)
                 wrong.Add($"{entry.Name}: \"{path}\" carries {drawnKey ?? "no key"} in the menu bar and {key ?? "no key"} in Help");
         }
+        return (wrong, holes);
+    }
+
+    /// <summary>
+    /// #1209 through the judging itself, on made pages, since no real page has
+    /// a Mac-only menu name today: a name only Mac readers see is not held
+    /// against Windows, by its run or by its page, and the same path shown to
+    /// a PC's teacher is.
+    /// </summary>
+    [Fact]
+    public void APathOnlyMacReadersSeeIsNotHeldAgainstTheWindowsMenuBar()
+    {
+        const string everyonesPage = """
+            Choose {{menu:right}} or {{menu:both}}. Then {{menu:pcHole}}.
+
+            {{mac}}
+            Choose {{menu:macOnly}}, {{menu:macHole}} or {{menu:both}}.
+            {{/mac}}
+            """;
+        const string outline = """
+            { "sections": [ { "pages": [
+              { "id": "everyones" },
+              { "id": "macs", "platforms": ["mac", "web"] } ] } ] }
+            """;
+        const string menuPaths = """
+            { "entries": {
+              "right": { "windows": "File ▸ Right", "windowsKey": "Ctrl+R" },
+              "macOnly": { "windows": "Edit ▸ Only on a Mac" },
+              "macHole": { "windows": null },
+              "both": { "windows": "Edit ▸ On Both" },
+              "onAMacsPage": { "windows": "Edit ▸ On a Mac's Page" },
+              "pcHole": { "windows": null } } }
+            """;
+        var (wrong, holes) = Judge([("everyones", everyonesPage), ("macs", "Choose {{menu:onAMacsPage}}.")], outline, menuPaths,
+                                   new Dictionary<string, string?> { ["File ▸ Right"] = "Ctrl+R" });
+        Assert.Equal("both: the menu bar has no \"Edit ▸ On Both\"", string.Join("\n", wrong));
+        Assert.Equal("pcHole", string.Join("\n", holes));
+    }
+
+    [Fact]
+    public void EveryMenuPathAndKeyHelpShowsIsThisMenuBars()
+    {
+        var pages = new List<(string Id, string Text)>();
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(HelpFolder, "pages"), "*.md"))
+            pages.Add((Path.GetFileNameWithoutExtension(file), File.ReadAllText(file)));
+        var (wrong, holes) = Judge(pages, File.ReadAllText(Path.Combine(HelpFolder, "outline.json")),
+                                   File.ReadAllText(Path.Combine(HelpFolder, "menu-paths.json")), MenuBar());
         Assert.True(wrong.Count == 0, "help/menu-paths.json is not this app's menu bar:\n" + string.Join("\n", wrong));
         Assert.True(InOrder(OwedByHelp).SequenceEqual(InOrder(holes)),
             "Names Help shows a PC's teacher that have no Windows menu path: " + string.Join(", ", InOrder(holes)) +

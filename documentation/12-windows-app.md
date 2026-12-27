@@ -18654,9 +18654,9 @@ door's hook points for it are marked in `UndoDoor`).
   changing (1); the blobs-and-begin hold above (2); `AWaiterIsWokenByTheRelease`
   waits on a real signal that the waiter's request is queued
   (`UndoLock.Take`'s `whenQueued`), not a 300 ms delay (3), and since #1210
-  hears it on the test's own thread through a system event, because a signal
-  passed on by the thread pool came after the waiter's 20 seconds in a loaded
-  whole suite;
+  hears it on the test's own thread through a system event: most likely (it is
+  inferred, not seen) a signal passed on by the thread pool came after the
+  waiter's 20 seconds in a loaded whole suite;
   `AReaderReadsOnWhileAWriterAppends` asserts a reading mid-writing and a
   read-on (4); `UndoJournal`'s process memory is a required argument (5);
   whether a folder reads on is judged by the file system of the volume the
