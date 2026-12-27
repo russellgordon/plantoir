@@ -891,6 +891,15 @@ nonisolated enum PlanSharingWording {
 
     /// unitPlanning.share.refusals.notProtectedYet, as `share_plan.py` says it.
     static let notProtectedYet: String = "These plans were sent, but Plantoir could not confirm that the address asks for the password, so they are not shown as protected and may be open to anyone with the address. Share Again in a minute."
+    /// unitPlanning.share.refusals, as the launcher and `share_plan.py` say
+    /// them: why these plans were not shared.
+    static let tooLarge: String = "These plans were not shared, because a file in them is larger than the 25 MB Cloudflare Pages takes."
+    static let noPassword: String = "These plans were not shared, because no username and password were given for them."
+    static let listNotShareable: String = "These plans were not shared, because the list of files to share named a file Plantoir cannot share."
+    static let stillSharing: String = "These unit plans are already being shared, so they cannot be shared again until that has finished."
+    static let checkFound: String = "These plans were not shared, because {n} things in them need fixing first."
+    /// unitPlanning.share.refusalsOfOne.checkFound.
+    static let checkFoundOne: String = "These plans were not shared, because 1 thing in them needs fixing first."
     static let tryAgain: String = "Try Again"
     /// unitPlanning.share.refusals.oldCopyStillThere, shown on the bar while
     /// the marker's oldCopies is above 0 (review M2).

@@ -358,12 +358,18 @@ struct PlanShareDocumentTable: NSViewRepresentable {
 /// keyboard or VoiceOver, so every way of moving says what it did).
 enum PlanShareAnnouncer {
 
+    // MARK: - Stored properties
+
+    /// Hears every sentence said, for a test.
+    static var hears: ((String) -> Void)?
+
     // MARK: - Functions
 
     static func say(_ sentence: String) {
         if sentence.isEmpty {
             return
         }
+        hears?(sentence)
         let element: Any = NSApp.keyWindow ?? NSApp as Any
         NSAccessibility.post(
             element: element,
