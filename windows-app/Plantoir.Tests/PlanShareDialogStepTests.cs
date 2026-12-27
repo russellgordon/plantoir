@@ -134,6 +134,31 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("new PlanShareTables(lists, _earlierTables)", files);
     }
 
+    /// <summary>
+    /// #992: the words of a step never lose to what scrolls in it. The layout
+    /// gives the tables, and the open details, the room the words leave: no
+    /// height is reckoned from the window's.
+    /// </summary>
+    [Fact]
+    public void WhatScrollsGetsTheRoomTheWordsLeave()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        Assert.DoesNotContain("Size.Height", dialog);
+        Assert.Contains("_step.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });", Method(dialog, "private void Put("));
+        Assert.Contains("new RoomOffered(scroll, takesTheWidth: false) { MaxHeight = 200,", Method(dialog, "private Grid WithTheDetails("));
+        string files = Method(dialog, "private void MakeFiles()");
+        Assert.DoesNotContain("_tablesView.Width =", files);
+        Assert.DoesNotContain("_tablesView.Height =", files);
+
+        string tables = AppSource("Views", "PlanShareTablesView.cs");
+        Assert.Contains("Height = part == sideBySide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto", tables);
+        Assert.Contains("Content = new RoomOffered(content);", tables);
+        Assert.DoesNotMatch(new Regex(@"\bHeight = (height|\d)"), tables);
+        // A long unit name puts the next filter on a line of its own, and no column is narrower than its heading.
+        Assert.Contains("return new WrapRow(new UIElement[] { search, unit, keysOnly }, ", tables);
+        Assert.Contains("MinWidth = _headingWidths[index]", tables);
+    }
+
     /// <summary><c>oneSheet.rule</c>: a line of output makes the step again, and loses neither what was typed nor the step itself.</summary>
     [Fact]
     public void ALineOfOutputLosesNothing()
@@ -164,6 +189,17 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("_share.WhatDidNotHappen", ended);
         Assert.Contains("_primary = () => StartAgain(_share.Choice);", ended);
         Assert.Contains("PlanSharingWording.TryAgain, \"Done\", PrimaryKind.TakesEnterWhenEnabled);", ended);
+    }
+
+    /// <summary><c>oneSheet.failed.noKnownCause</c>: what to do is drawn, a line each, only when there is no why, and read out with the rest.</summary>
+    [Fact]
+    public void AFailureWithNoKnownCauseSaysWhatToDo()
+    {
+        string ended = Method(AppSource("Views", "PlanShareDialog.cs"), "private void MakeEnded()");
+        Assert.Contains("toDo = isWell || why is not null ? Array.Empty<string>() : PlanSharingWording.NoKnownCause;", ended);
+        Assert.Contains("content.Children.Add(Paragraph(toDo[index], $\"planShareWhatToDo{index}\"));", ended);
+        Assert.Contains("SayAloud(said, string.Join(\" \", new[] { outcome, why }.OfType<string>().Concat(toDo)), \"planShareOutcome\");", ended);
+        Assert.Contains("isOpen: !isWell && _share.TheDetailsSayMore", ended);
     }
 
     [Fact]

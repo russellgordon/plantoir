@@ -72,7 +72,7 @@ public class PanelHeightUnderSqueezeUiTests
     /// 1350 px at 150%, #542), then the five parts
     /// of the folder publish's Done panel measured against the window — the
     /// phase, the folder sentence, Show in File Explorer, the render note and
-    /// Show details. Each is an element WITH an automation peer (the panels
+    /// Show Details. Each is an element WITH an automation peer (the panels
     /// around them never reach the tree), and a part that is missing FAILS the
     /// test rather than being skipped. Reported in
     /// <c>%TEMP%\plantoir-214-donepanel.txt</c>.

@@ -524,11 +524,54 @@ public sealed class PlanShareRunnerTests : IDisposable
         });
     }
 
-    /// <summary><c>oneSheet.failed</c>: a share that did reach the website is not said not to have been shared.</summary>
+    /// <summary>
+    /// <c>oneSheet.failed.noKnownCause</c> (ruling 269.5): with no known cause
+    /// the details stay closed, whatever was pressed.
+    /// </summary>
+    [Theory]
+    [InlineData(PlanShareChoice.ShareOpen)]
+    [InlineData(PlanShareChoice.ShareAgain)]
+    [InlineData(PlanShareChoice.ChangePassword)]
+    [InlineData(PlanShareChoice.Stop)]
+    public async Task AFailureWithNoKnownCauseKeepsTheDetailsClosed(PlanShareChoice choice)
+    {
+        if (choice != PlanShareChoice.ShareOpen)
+            File.WriteAllText(PlanSharing.MarkerPath(_course, 2026), "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\"}");
+        WriteTheLauncher("Write-Host 'Unexpected answer (code 8000013)'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, choice, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+            Assert.NotNull(runner.WhatDidNotHappen);
+            Assert.Null(runner.WhyItFailed);
+            Assert.False(runner.TheDetailsSayMore);
+        });
+    }
+
+    /// <summary>Cloudflare refused a Stop Sharing: <c>share_plan.py</c> says <c>words.stopFailed</c>, which is the why (the mac's order too).</summary>
+    [Fact]
+    public async Task AStopThatCloudflareRefusedSaysWhy()
+    {
+        File.WriteAllText(PlanSharing.MarkerPath(_course, 2026), "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\"}");
+        string says = ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!["words"]!["stopFailed"]!.ToString();
+        WriteTheLauncher("Write-Host '" + says + "'\nWrite-Host 'PLANTOIR_PLAN_STOPPED: " + Code + " 2026 https://x.pages.dev/ failed'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.Stop, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+            Assert.Equal(PlanSharingWording.StillShared, runner.WhatDidNotHappen);
+            Assert.Equal(says, runner.WhyItFailed);
+            Assert.False(runner.TheDetailsSayMore);
+        });
+    }
+
+    /// <summary><c>oneSheet.failed</c>: a share that did reach the website is not said not to have been shared, nor that Cloudflare was out of reach.</summary>
     [Fact]
     public async Task AShareWhosePasswordCouldNotBeConfirmedIsNotSaidNotToBeShared()
     {
-        WriteTheLauncher("Say-Step 'sending'\nSay-Step 'tooLateToCancel'\nWrite-Host '" + PlanSharingWording.NotProtectedYet + "'\n" +
+        WriteTheLauncher("Say-Step 'sending'\nWrite-Host '<urlopen error timed out>'\nSay-Step 'tooLateToCancel'\nWrite-Host '" + PlanSharingWording.NotProtectedYet + "'\n" +
             "Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notProtectedYet'\nexit 1\n");
         await OnTheWindow(async runner =>
         {

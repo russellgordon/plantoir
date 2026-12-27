@@ -15,7 +15,7 @@ namespace Plantoir.Views;
 
 /// <summary>
 /// Layered progress: a determinate bar with milestone labels by default, the
-/// raw output one click away behind "Show details", questions asked in a
+/// raw output one click away behind "Show Details", questions asked in a
 /// native dialog, and outcomes that distinguish Done / Stopped / Cancelled /
 /// failed-with-explanation.
 /// </summary>
@@ -62,6 +62,7 @@ public sealed partial class TaskProgressView : UserControl
     public TaskProgressView()
     {
         InitializeComponent();
+        DisclosureLabel.Text = TaskDetailsWording.For(isOpen: false);
         StatusColour.PutItsMarkBefore(LaunchProblemRow, LaunchProblemText);
         StatusColour.FollowTheTheme(this, ColourTheOutcome);
         // #889: the note under a finished folder deploy (renderNote), and the
@@ -806,7 +807,7 @@ public sealed partial class TaskProgressView : UserControl
         _detailsOpen = open;
         ConsolePane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         DisclosureChevron.Glyph = open ? Glyphs.ChevronDown : Glyphs.ChevronRight;
-        DisclosureLabel.Text = open ? "Hide details" : "Show details";
+        DisclosureLabel.Text = TaskDetailsWording.For(open);
         _renderedTranscriptVersion = -1;
         Render();
     }

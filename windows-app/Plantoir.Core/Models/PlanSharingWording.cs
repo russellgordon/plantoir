@@ -85,6 +85,11 @@ public static class PlanSharingWording
     public const string StillShared = "The unit plans are still shared.";
     public const string CouldNotReachCloudflare = "Plantoir could not reach Cloudflare. Check that this computer is online, then try again.";
     public const string TryAgain = "Try Again";
+    public const string TryAgainAdvice = "Try again.";
+    public const string ReportIfItHappensAgain = "If it happens again, choose Report a Problem… from the Help menu.";
+
+    /// <summary>What a failed run says when Plantoir does not know why, each on a line of its own (<c>oneSheet.failed.noKnownCause</c>, ruling 269.5).</summary>
+    public static readonly IReadOnlyList<string> NoKnownCause = new[] { TryAgainAdvice, ReportIfItHappensAgain };
     public const string NewPasswordSavedTitle = "Share the plans again with the new password?";
     public const string NewPasswordSavedMessage = "The new password is not in use yet.";
     public const string AskedForNowLabel = "Asked for now";
@@ -134,6 +139,12 @@ public static class PlanShareTableWording
     public const string MoveToShared = "Move to Shared";
     public const string MoveToNotSharedHelp = "Move the selected documents to Not shared";
     public const string MoveToSharedHelp = "Move the selected documents to Shared";
+
+    /// <summary>Windows' own keys (<c>oneSheet.moving</c> leaves them to it; ruling 257.5), as a menu item and a tooltip show them.</summary>
+    public const string MoveToNotSharedKey = "Ctrl+Shift+Right";
+    public const string MoveToSharedKey = "Ctrl+Shift+Left";
+    public const string MoveToNotSharedTip = MoveToNotSharedHelp + " (" + MoveToNotSharedKey + ")";
+    public const string MoveToSharedTip = MoveToSharedHelp + " (" + MoveToSharedKey + ")";
     public const string MovedToNotShared = "{n} moved to Not shared.";
     public const string MovedToShared = "{n} moved to Shared.";
     public const string SearchPrompt = "Search Documents";

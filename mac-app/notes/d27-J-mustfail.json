@@ -1,0 +1,147 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/Console/TaskPanelParts.swift",
+  "find": "static let show: String = \"Show Details\"",
+  "replace": "static let show: String = \"Show details\"",
+  "classes": [
+   "TaskDetailsTests"
+  ],
+  "mustFail": [
+   "testTheWordsAreTheContractsOwn",
+   "testTheSyncedFolderNoticeSaysTheSame",
+   "testTheOlderFormIsNowhereInTheApp"
+  ],
+  "breaks": "the panel of a preview, a deploy or a new course says \"Show details\" again"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Views/Console/TaskPanelParts.swift",
+  "find": "return isShowingDetails ? TaskDetailsWording.hide : TaskDetailsWording.show",
+  "replace": "return TaskDetailsWording.show",
+  "classes": [
+   "TaskDetailsTests"
+  ],
+  "mustFail": [
+   "testTheWordsAreTheContractsOwn"
+  ],
+  "breaks": "the button says Show Details while the details are open"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Views/Planning/PlanShareSheet.swift",
+  "find": ".font(.callout.bold())",
+  "replace": ".font(.headline)",
+  "classes": [
+   "PlanShareSheetTests"
+  ],
+  "mustFail": [
+   "testTheQuestionIsALittleSmallerThanTheTitle"
+  ],
+  "breaks": "the question is as large as the title of the sheet"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Views/Planning/PlanShareSheet.swift",
+  "find": "                Text(explanation)\n                    .font(.callout)\n",
+  "replace": "                Text(explanation)\n",
+  "classes": [
+   "PlanShareSheetTests"
+  ],
+  "mustFail": [
+   "testTheQuestionIsALittleSmallerThanTheTitle"
+  ],
+  "breaks": "the sentence under the question is larger than the question"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/Planning/PlanShareSteps.swift",
+  "find": "        if planRunner.theDetailsListWhatToFix {\n",
+  "replace": "        if case .failed(_, let why) = planRunner.outcome, why == nil || planRunner.theDetailsListWhatToFix {\n",
+  "classes": [
+   "PlanShareSheetTests"
+  ],
+  "mustFail": [
+   "testAFailureWithNoKnownCauseSaysWhatToDoAndKeepsTheDetailsClosed"
+  ],
+  "breaks": "the details open by themselves after a failure with no known cause"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/Planning/PlanShareSteps.swift",
+  "find": "        if planRunner.theDetailsListWhatToFix {\n",
+  "replace": "        if false {\n",
+  "classes": [
+   "PlanShareSheetTests"
+  ],
+  "mustFail": [
+   "testTheSheetSaysWhyTheShareWasRefused"
+  ],
+  "breaks": "the list of what needs fixing in the plans stays hidden"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Views/Planning/PlanShareSteps.swift",
+  "find": "                Text(PlanSharingWording.reportIfItHappensAgain)\n",
+  "replace": "                Text(PlanSharingWording.tryAgainAdvice)\n",
+  "classes": [
+   "PlanShareSheetTests"
+  ],
+  "mustFail": [
+   "testAFailureWithNoKnownCauseSaysWhatToDoAndKeepsTheDetailsClosed"
+  ],
+  "breaks": "the sheet never names Report a Problem"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Views/Planning/PlanShareSteps.swift",
+  "find": "                    .accessibilityIdentifier(\"planShareFailureWhy\")\n            } else {\n",
+  "replace": "                    .accessibilityIdentifier(\"planShareFailureWhy\")\n            }\n            if says != nil {\n",
+  "classes": [
+   "PlanShareSheetTests"
+  ],
+  "mustFail": [
+   "testAKnownCauseIsSaidAlone"
+  ],
+  "breaks": "the two lines show under a cause Plantoir knows"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/PlanSharing.swift",
+  "find": "static let tryAgainAdvice: String = \"Try again.\"",
+  "replace": "static let tryAgainAdvice: String = \"Try again in a few minutes.\"",
+  "classes": [
+   "PlanSharingTests"
+  ],
+  "mustFail": [
+   "testEveryWordIsTheContractsOwn"
+  ],
+  "breaks": "the sheet says words nobody approved"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/RestoreWholeCourseWording.swift",
+  "find": "return \"To bring this section back, restore \\(course).\"",
+  "replace": "return \"It comes back with its course.\"",
+  "classes": [
+   "RestoreWholeCourseContractTests"
+  ],
+  "mustFail": [
+   "testEverySentenceIsTheContractsTemplate"
+  ],
+  "breaks": "the page of a section inside an archived course says words nobody approved"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Views/MainWindowView.swift",
+  "find": "                        \"\\(item.subtitle). \"\n                        + RestoreWholeCourseWording.restoreTheCourseForThisSection(course: item.courseCode)\n",
+  "replace": "                        item.subtitle\n",
+  "classes": [
+   "ArchivedCourseSectionsTests"
+  ],
+  "mustFail": [
+   "testTheSectionsPageSaysHowToBringItBackAndHasNoButton"
+  ],
+  "breaks": "the page of a section inside an archived course is a dead end again"
+ }
+]

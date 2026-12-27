@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
 using Windows.System;
 
 namespace Plantoir.Views;
@@ -13,9 +14,10 @@ namespace Plantoir.Views;
 /// <summary>
 /// The files of a share in two tables, Shared and Not shared (#833, #848), as
 /// File Explorer's Details view does it: click a column's heading to sort, Ctrl
-/// and Shift choose several, drag the chosen rows across. A button each way, and
-/// the same on a row's right-click menu, do it from the keyboard. What is where
-/// is <see cref="PlanShareTables"/>'s; this only draws it.
+/// and Shift choose several, drag the chosen rows across. A button each way, with
+/// a key of its own (ruling 257.5), and the same on a row's right-click menu, do
+/// it from the keyboard. What is where is <see cref="PlanShareTables"/>'s; this
+/// only draws it, in all the room it is given.
 /// </summary>
 /// <remarks>WinUI has no table control: a table here is a ListView under a row of headings, their columns the same widths.</remarks>
 public sealed class PlanShareTablesView : UserControl
@@ -31,6 +33,17 @@ public sealed class PlanShareTablesView : UserControl
         (PlanShareColumn.Note, PlanShareTableWording.ColumnNote, 2),
     };
 
+    private const double HeadingPadding = 4;
+
+    /// <summary>The key of each move, the arrow pointing the way the file goes. How it is shown is <see cref="PlanShareTableWording"/>'s.</summary>
+    private const VirtualKey KeyToNotShared = VirtualKey.Right;
+    private const VirtualKey KeyToShared = VirtualKey.Left;
+    private const VirtualKeyModifiers ModifiersToNotShared = VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift;
+    private const VirtualKeyModifiers ModifiersToShared = VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift;
+
+    /// <summary>What each heading needs with its sorting arrow: no column is narrower.</summary>
+    private readonly double[] _headingWidths = s_columns.Select(column => WidthOfHeading(column.Heading)).ToArray();
+
     private readonly PlanShareTables _tables;
     private readonly Table _shared;
     private readonly Table _notShared;
@@ -44,46 +57,55 @@ public sealed class PlanShareTablesView : UserControl
 
     // MARK: - Initializer
 
-    public PlanShareTablesView(PlanShareTables tables, double tableHeight)
+    public PlanShareTablesView(PlanShareTables tables)
     {
         _tables = tables;
-        _shared = MakeTable(PlanShareTable.Shared, tableHeight);
-        _notShared = MakeTable(PlanShareTable.NotShared, tableHeight);
+        _shared = MakeTable(PlanShareTable.Shared);
+        _notShared = MakeTable(PlanShareTable.NotShared);
 
         var sideBySide = new Grid { ColumnSpacing = 8 };
         sideBySide.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         sideBySide.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         sideBySide.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var moves = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        moves.Children.Add(_shared.MoveAway);
-        moves.Children.Add(_notShared.MoveAway);
+        moves.Children.Add(WithItsTip(_shared.MoveAway, PlanShareTableWording.MoveToNotSharedTip));
+        moves.Children.Add(WithItsTip(_notShared.MoveAway, PlanShareTableWording.MoveToSharedTip));
         FrameworkElement left = Framed(_shared), right = Framed(_notShared);
         Grid.SetColumn(moves, 1);
         Grid.SetColumn(right, 2);
         sideBySide.Children.Add(left);
         sideBySide.Children.Add(moves);
         sideBySide.Children.Add(right);
+        GiveItsKey(_shared.MoveAway, KeyToNotShared, ModifiersToNotShared, sideBySide);
+        GiveItsKey(_notShared.MoveAway, KeyToShared, ModifiersToShared, sideBySide);
 
         AutomationProperties.SetAutomationId(_counts, "planShareCounts");
-        var content = new StackPanel { Spacing = 10 };
-        content.Children.Add(FormBuilders.DialogExplanation(PlanSharingWording.ListsByName));
-        content.Children.Add(MakeFilters());
-        content.Children.Add(sideBySide);
-        content.Children.Add(new TextBlock
+        TextBlock byName = FormBuilders.DialogExplanation(PlanSharingWording.ListsByName);
+        AutomationProperties.SetAutomationId(byName, "planShareByName");
+        var ownFiles = new TextBlock
         {
             Text = PlanShareTableWording.OwnFilesLine.Replace("{n}", tables.Lists.OwnFiles.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             TextWrapping = TextWrapping.Wrap,
             Foreground = Themed("TextFillColorSecondaryBrush"),
-        });
-        content.Children.Add(_counts);
-        Content = content;
+        };
+        AutomationProperties.SetAutomationId(ownFiles, "planShareOwnFiles");
+
+        // The words take what they need, and the tables, which scroll, the rest.
+        var content = new Grid { RowSpacing = 10 };
+        foreach (FrameworkElement part in new FrameworkElement[] { byName, MakeFilters(), sideBySide, ownFiles, _counts })
+        {
+            Grid.SetRow(part, content.RowDefinitions.Count);
+            content.RowDefinitions.Add(new RowDefinition { Height = part == sideBySide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            content.Children.Add(part);
+        }
+        Content = new RoomOffered(content);
         Draw();
     }
 
     // MARK: - Functions
 
     /// <summary>The search box, which carries Ctrl+F, the Unit popup and Answer Keys Only: what both tables show, never what is shared.</summary>
-    private StackPanel MakeFilters()
+    private WrapRow MakeFilters()
     {
         var search = new AutoSuggestBox
         {
@@ -100,7 +122,7 @@ public sealed class PlanShareTablesView : UserControl
         AutomationProperties.SetName(units, PlanShareTableWording.UnitPopup);
         AutomationProperties.SetAutomationId(units, "planShareUnitPopup");
         units.Items.Add(new ComboBoxItem { Content = PlanShareTableWording.AllUnits });
-        foreach (string unit in _tables.Units) units.Items.Add(new ComboBoxItem { Content = PlanShareTables.UnitShown(unit), Tag = unit });
+        foreach (string name in _tables.Units) units.Items.Add(new ComboBoxItem { Content = PlanShareTables.UnitShown(name), Tag = name });
         units.SelectedItem = units.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (string?)item.Tag == _tables.Unit);
         units.SelectionChanged += (_, _) => { _tables.Unit = (units.SelectedItem as ComboBoxItem)?.Tag as string; Draw(); };
 
@@ -108,15 +130,13 @@ public sealed class PlanShareTablesView : UserControl
         AutomationProperties.SetAutomationId(keysOnly, "planShareKeysOnly");
         keysOnly.Click += (_, _) => { _tables.KeysOnly = keysOnly.IsChecked == true; Draw(); };
 
-        var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        filters.Children.Add(search);
-        filters.Children.Add(new TextBlock { Text = PlanShareTableWording.UnitPopup, VerticalAlignment = VerticalAlignment.Center });
-        filters.Children.Add(units);
-        filters.Children.Add(keysOnly);
-        return filters;
+        var unit = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        unit.Children.Add(new TextBlock { Text = PlanShareTableWording.UnitPopup, VerticalAlignment = VerticalAlignment.Center });
+        unit.Children.Add(units);
+        return new WrapRow(new UIElement[] { search, unit, keysOnly }, Array.Empty<UIElement>(), spacing: 12);
     }
 
-    private Table MakeTable(PlanShareTable which, double height)
+    private Table MakeTable(PlanShareTable which)
     {
         bool isShared = which == PlanShareTable.Shared;
         string name = isShared ? "planShareShared" : "planShareNotShared";
@@ -133,7 +153,7 @@ public sealed class PlanShareTablesView : UserControl
             var heading = new Button
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(4), Background = null, BorderThickness = new Thickness(0),
+                Padding = new Thickness(HeadingPadding), Background = null, BorderThickness = new Thickness(0),
             };
             AutomationProperties.SetAutomationId(heading, $"{name}Sort{column}");
             heading.Click += (_, _) => { _tables.SortBy(which, column); Draw(); };
@@ -143,7 +163,7 @@ public sealed class PlanShareTablesView : UserControl
 
         var rows = new ListView
         {
-            SelectionMode = ListViewSelectionMode.Extended, Height = height, CanDragItems = true, AllowDrop = true, CanReorderItems = false,
+            SelectionMode = ListViewSelectionMode.Extended, CanDragItems = true, AllowDrop = true, CanReorderItems = false,
         };
         AutomationProperties.SetAutomationId(rows, name + "Table");
         rows.SelectionChanged += (_, _) => EnableTheMoves();
@@ -172,7 +192,7 @@ public sealed class PlanShareTablesView : UserControl
         AutomationProperties.SetName(moveAway, isShared ? PlanShareTableWording.MoveToNotShared : PlanShareTableWording.MoveToShared);
         AutomationProperties.SetHelpText(moveAway, isShared ? PlanShareTableWording.MoveToNotSharedHelp : PlanShareTableWording.MoveToSharedHelp);
         AutomationProperties.SetAutomationId(moveAway, isShared ? "planShareMoveToNotShared" : "planShareMoveToShared");
-        ToolTipService.SetToolTip(moveAway, isShared ? PlanShareTableWording.MoveToNotSharedHelp : PlanShareTableWording.MoveToSharedHelp);
+        AutomationProperties.SetAcceleratorKey(moveAway, isShared ? PlanShareTableWording.MoveToNotSharedKey : PlanShareTableWording.MoveToSharedKey);
         moveAway.Click += (_, _) => MoveTheChosen(which, other);
 
         var empty = new TextBlock
@@ -183,19 +203,70 @@ public sealed class PlanShareTablesView : UserControl
         return new Table(which, header, headings, rows, empty, moveAway);
     }
 
-    private static Grid Columns()
+    /// <summary>
+    /// The button's own frame, which holds its tooltip: a greyed button opens
+    /// none (#1017), and the key shows whenever the pointer rests on it.
+    /// </summary>
+    private static Border WithItsTip(Button move, string tip)
+    {
+        var frame = new Border { Child = move, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        ToolTipService.SetToolTip(frame, tip);
+        return frame;
+    }
+
+    /// <summary>
+    /// The button's key: WinUI presses the button for it, and does nothing
+    /// while the button is grey.
+    /// </summary>
+    /// <remarks>
+    /// Each place it works in has an accelerator of its own. A list view takes
+    /// the arrow keys for itself, whatever is held with them, and WinUI asks
+    /// the accelerators that an element owns before that element's own
+    /// <c>OnKeyDown</c>: so a list has to own one, and one owned by the area
+    /// round them would come too late (read in WinUI's source, 1.8). In the
+    /// search box, outside them all, the key still selects a word.
+    /// </remarks>
+    private void GiveItsKey(Button move, VirtualKey key, VirtualKeyModifiers modifiers, UIElement area)
+    {
+        move.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;   // its frame's tooltip says the key
+        foreach (UIElement place in new[] { _shared.Rows, _notShared.Rows, area })
+            move.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = key, Modifiers = modifiers, ScopeOwner = place });
+    }
+
+    private Grid Columns()
     {
         var grid = new Grid { ColumnSpacing = 8, Padding = new Thickness(8, 0, 8, 0) };
-        foreach (var (_, _, share) in s_columns)
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
+        for (int index = 0; index < s_columns.Length; index++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(s_columns[index].Share, GridUnitType.Star), MinWidth = _headingWidths[index],
+            });
+        }
         return grid;
+    }
+
+    /// <summary>A heading's word, and the arrow of the column the table is sorted by.</summary>
+    private static StackPanel HeadingWords(string heading, bool isSorted, bool ascending)
+    {
+        var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        words.Children.Add(new TextBlock { Text = heading, FontSize = 12 });
+        if (isSorted) words.Children.Add(new FontIcon { Glyph = ascending ? Glyphs.ChevronUp : Glyphs.ChevronDown, FontSize = 8 });
+        return words;
+    }
+
+    private static double WidthOfHeading(string heading)
+    {
+        StackPanel words = HeadingWords(heading, isSorted: true, ascending: true);
+        words.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return Math.Ceiling(words.DesiredSize.Width) + 2 * HeadingPadding;
     }
 
     private static Grid Framed(Table table)
     {
         var body = new Grid();
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(table.Rows, 1);
         Grid.SetRow(table.Empty, 1);
         body.Children.Add(table.Headings);
@@ -207,7 +278,7 @@ public sealed class PlanShareTablesView : UserControl
         };
         var column = new Grid { RowSpacing = 4 };
         column.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        column.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        column.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(frame, 1);
         column.Children.Add(table.Header);
         column.Children.Add(frame);
@@ -233,10 +304,7 @@ public sealed class PlanShareTablesView : UserControl
         {
             var heading = (Button)table.Headings.Children[index];
             bool isSorted = s_columns[index].Column == sorted;
-            var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            words.Children.Add(new TextBlock { Text = s_columns[index].Heading, FontSize = 12 });
-            if (isSorted) words.Children.Add(new FontIcon { Glyph = ascending ? Glyphs.ChevronUp : Glyphs.ChevronDown, FontSize = 8 });
-            heading.Content = words;
+            heading.Content = HeadingWords(s_columns[index].Heading, isSorted, ascending);
             AutomationProperties.SetName(heading, s_columns[index].Heading);
         }
 
@@ -291,12 +359,23 @@ public sealed class PlanShareTablesView : UserControl
         // (shared-rules.json → subjectMenus.rule, #1014): here that is its one item.
         if (document.Movable)
         {
+            bool isShared = table.Which == PlanShareTable.Shared;
+            string key = isShared ? PlanShareTableWording.MoveToNotSharedKey : PlanShareTableWording.MoveToSharedKey;
+            // The button's key, shown here as well; it is the button that answers to it.
             var move = new MenuFlyoutItem
             {
-                Text = table.Which == PlanShareTable.Shared ? PlanShareTableWording.MoveToNotShared : PlanShareTableWording.MoveToShared,
+                Text = isShared ? PlanShareTableWording.MoveToNotShared : PlanShareTableWording.MoveToShared, KeyboardAcceleratorTextOverride = key,
             };
-            move.Click += (_, _) => MoveTheChosen(table.Which, other);
-            row.ContextFlyout = new MenuFlyout { Items = { move } };
+            AutomationProperties.SetAcceleratorKey(move, key);
+            var menu = new MenuFlyout { Items = { move } };
+            move.Click += (_, _) =>
+            {
+                // WinUI raises this before it closes the menu, which still has the keyboard.
+                List<string> places = ChosenIn(table).Select(chosen => chosen.Place).ToList();
+                int index = PlaceAmongThoseThatStay(table, row, places);
+                if (Move(places, other)) menu.Closed += (_, _) => FocusARowAgain(table, index, FocusState.Programmatic, places);
+            };
+            row.ContextFlyout = menu;
         }
         // As File Explorer: a right-click on a row that is not chosen chooses it alone.
         row.ContextRequested += (_, _) => { if (!row.IsSelected) table.Rows.SelectedItem = row; };
@@ -317,12 +396,49 @@ public sealed class PlanShareTablesView : UserControl
     private void MoveTheChosen(PlanShareTable from, PlanShareTable to) =>
         Move(ChosenIn(from == PlanShareTable.Shared ? _shared : _notShared).Select(document => document.Place).ToList(), to);
 
-    private void Move(IReadOnlyList<string> places, PlanShareTable to)
+    /// <returns>Whether a document moved, and so whether the rows were made again.</returns>
+    private bool Move(IReadOnlyList<string> places, PlanShareTable to)
     {
-        if (_tables.Move(places, to) is not { } said) return;
+        (Table Table, int Row, FocusState State)? focused = FocusedRow(places);
+        if (_tables.Move(places, to) is not { } said) return false;
         Draw();
+        if (focused is { } was) FocusARowAgain(was.Table, was.Row, was.State, places);
         FrameworkElementAutomationPeer.CreatePeerForElement(_counts)?.RaiseNotificationEvent(
             AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.MostRecent, said, "planShareMoved");
+        return true;
+    }
+
+    /// <summary>The row with the keyboard, by its place among those of its table that stay; null when no row has it.</summary>
+    private (Table Table, int Row, FocusState State)? FocusedRow(IReadOnlyList<string> leaving)
+    {
+        if (XamlRoot is null || FocusManager.GetFocusedElement(XamlRoot) is not ListViewItem focused) return null;
+        foreach (Table table in new[] { _shared, _notShared })
+        {
+            if (table.Rows.Items.Contains(focused)) return (table, PlaceAmongThoseThatStay(table, focused, leaving), focused.FocusState);
+        }
+        return null;
+    }
+
+    private static int PlaceAmongThoseThatStay(Table table, ListViewItem row, IReadOnlyList<string> leaving) =>
+        table.Rows.Items.OfType<ListViewItem>().TakeWhile(above => above != row).Select(above => (PlanShareDocument)above.Tag)
+             .Count(document => !(document.Movable && leaving.Contains(document.Place)));
+
+    /// <summary>
+    /// The rows are made again by a move, so the keyboard would be left
+    /// nowhere: it goes to the row now in the same place, or, once that table
+    /// is empty, to what was moved out of it.
+    /// </summary>
+    private void FocusARowAgain(Table table, int index, FocusState state, IReadOnlyList<string> moved)
+    {
+        Table other = table == _shared ? _notShared : _shared;
+        ListViewItem? row = table.Rows.Items.Count > 0
+            ? table.Rows.Items[Math.Min(index, table.Rows.Items.Count - 1)] as ListViewItem
+            : other.Rows.Items.OfType<ListViewItem>().FirstOrDefault(shown => moved.Contains(((PlanShareDocument)shown.Tag).Place));
+        if (row is null) return;
+        ListView rows = table.Rows.Items.Count > 0 ? table.Rows : other.Rows;
+        rows.ScrollIntoView(row);
+        rows.UpdateLayout();
+        row.Focus(state);
     }
 
     private static Brush Themed(string key) => (Brush)Application.Current.Resources[key];

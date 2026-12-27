@@ -3252,7 +3252,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     # Ensure the course directory exists (original behavior)
     course_path.mkdir(parents=True, exist_ok=True)
 
-    # The lines a teacher reads under Show details name where the course
+    # The lines a teacher reads under Show Details name where the course
     # will land, never the hidden staging folder it is built in (#899, U4c).
     # A course made for reference keeps naming its staging folder.
     shown_course_path = course_path

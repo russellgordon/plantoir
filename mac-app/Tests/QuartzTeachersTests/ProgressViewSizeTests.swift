@@ -602,7 +602,7 @@ final class ProgressViewSizeTests: XCTestCase {
     /// The window's content at a given size, built the way `MainWindowView`
     /// builds its detail column — the section's column (a scheduled publish's
     /// notice, then `consoleArea` as `SectionDetailView` builds it: a finished
-    /// folder publish with "Show details" open, over a `Spacer(minLength: 0)`),
+    /// folder publish with "Show Details" open, over a `Spacer(minLength: 0)`),
     /// then the synced-folder notice when one is showing, then the path bar —
     /// and reports the height the folder publish's render note was actually
     /// DRAWN at (#213).
@@ -664,7 +664,7 @@ final class ProgressViewSizeTests: XCTestCase {
 
     /// The folder publish's note keeps every line at the narrowest section
     /// column the window allows (#213) — a scheduled publish's notice
-    /// showing, "Show details" open, with the synced-folder notice absent,
+    /// showing, "Show Details" open, with the synced-folder notice absent,
     /// showing, and showing its details.
     ///
     /// The width is `WindowChrome.narrowestDetailColumn`: the window's

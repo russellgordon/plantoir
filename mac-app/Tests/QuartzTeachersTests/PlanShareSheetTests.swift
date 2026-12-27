@@ -645,6 +645,89 @@ final class PlanShareSheetTests: XCTestCase {
         }
     }
 
+    /// Ruling 269.5: with no known cause the sheet says what did not happen,
+    /// then the contract's two lines, and the details stay closed, whatever
+    /// was pressed.
+    func testAFailureWithNoKnownCauseSaysWhatToDoAndKeepsTheDetailsClosed() throws {
+        let failed: [String: Any] = try XCTUnwrap(try PlanShareSheetTests.oneSheet()["failed"] as? [String: Any])
+        let noKnownCause: [String: Any] = try XCTUnwrap(failed["noKnownCause"] as? [String: Any])
+        XCTAssertEqual(noKnownCause["words"] as? [String], ["tryAgainAdvice", "reportIfItHappensAgain"])
+        let words: [String: String] = try PlanShareSheetTests.words()
+        let lines: [(identifier: String, words: String)] = [
+            ("planShareFailureTryAgain", try XCTUnwrap(words["tryAgainAdvice"])),
+            ("planShareFailureReport", try XCTUnwrap(words["reportIfItHappensAgain"])),
+        ]
+        let choices: [PlanSharing.Choice] = [.shareOpen, .shareAgain, .changePassword, .stop]
+        for choice in choices {
+            let opened = try start(choice, warns: false, launcher: """
+                echo "Unexpected answer (code 8000013)"
+                exit 1
+                """)
+            wait(for: .result, of: opened.planRunner, on: opened.screen)
+            guard case .failed(let says, let why) = opened.planRunner.outcome else {
+                XCTFail("\(choice): \(opened.planRunner.outcome)")
+                continue
+            }
+            XCTAssertNotNil(says, choice.rawValue)
+            XCTAssertNil(why, choice.rawValue)
+            // The details would open once the step has appeared.
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
+            for line in lines {
+                let drawn: AccessibilityTree.Element? = AccessibilityTree.firstElement(
+                    identifiedAs: line.identifier, inWindowTitled: opened.screen.window.title
+                )
+                XCTAssertTrue(
+                    drawn?.value == line.words || drawn?.names.contains(line.words) == true,
+                    "\(choice): \(line.identifier) says \(String(describing: drawn))"
+                )
+            }
+            let button: AccessibilityTree.Element? = AccessibilityTree.firstElement(
+                identifiedAs: "taskDetailsDisclosure", inWindowTitled: opened.screen.window.title
+            )
+            XCTAssertTrue(((button?.title ?? "") + (button?.label ?? "")).contains("Show Details"), choice.rawValue)
+            opened.planRunner.closeTheSheet()
+            opened.screen.wait("the sheet closes") { return opened.screen.window.attachedSheet == nil }
+        }
+    }
+
+    /// The two lines are only for a failure Plantoir cannot explain.
+    func testAKnownCauseIsSaidAlone() throws {
+        let opened = try start(.shareOpen, warns: false, launcher: """
+            echo "getaddrinfo ENOTFOUND api.cloudflare.com"
+            exit 1
+            """)
+        wait(for: .result, of: opened.planRunner, on: opened.screen)
+        XCTAssertTrue(isDrawn("planShareFailureWhy", on: opened.screen))
+        XCTAssertFalse(isDrawn("planShareFailureTryAgain", on: opened.screen))
+        XCTAssertFalse(isDrawn("planShareFailureReport", on: opened.screen))
+    }
+
+    /// Ruling 269.4: under the sheet's title, which is `.headline`, the
+    /// question is bold and a little smaller, and the sentence under it is the
+    /// question's size. Measured by width, so a text style that changes nothing
+    /// on screen would not pass.
+    func testTheQuestionIsALittleSmallerThanTheTitle() {
+        let question: String = PlanSharingWording.crawlerWarningTitle
+        let asked: CGFloat = width(of: PlanShareStepHeading(question: question, explanation: "", identifier: "measured"))
+        XCTAssertLessThan(asked, width(of: Text(question).font(.headline)), "the question is as large as the title")
+        XCTAssertGreaterThan(asked, width(of: Text(question).font(.callout)), "the question is not bold")
+        XCTAssertEqual(asked, width(of: Text(question).font(.callout.bold())), accuracy: 0.5)
+
+        let sentence: String = PlanSharingWording.crawlerWarningMessage
+        XCTAssertEqual(
+            width(of: PlanShareStepHeading(question: "?", explanation: sentence, identifier: "measured")),
+            width(of: Text(sentence).font(.callout)), accuracy: 0.5, "the sentence is not the question's size"
+        )
+        XCTAssertLessThan(width(of: Text(sentence).font(.callout)), width(of: Text(sentence)), "the measure tells no sizes apart")
+    }
+
+    /// The width a view asks for.
+    private func width(of view: some View) -> CGFloat {
+        let host: NSHostingView = NSHostingView(rootView: AnyView(view))
+        host.layoutSubtreeIfNeeded()
+        return host.fittingSize.width
+    }
+
     /// A Stop Sharing, a Change Password or a share that was cancelled closes
     /// its sheet, which neither draws nor says "Done" as it goes.
     func testACancelledRunNeverSaysDone() throws {

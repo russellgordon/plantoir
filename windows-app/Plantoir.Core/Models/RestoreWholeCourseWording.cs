@@ -100,6 +100,10 @@ public static class RestoreWholeCourseWording
     public static string SectionNeedsItsCourse(string courseCode) =>
         $"{courseCode} is not in Courses & Clubs. Restore the course first, then restore this section into it.";
 
+    /// <summary>What the page of a section inside an archived course adds to its date: it comes back only with its course (<c>wording.restoreTheCourseForThisSection</c>, ruling 269.1).</summary>
+    public static string RestoreTheCourseForThisSection(string courseCode) =>
+        $"To bring this section back, restore {courseCode}.";
+
     /// <summary><c>doneButton</c>: closes that sheet; <c>tryAgainButton</c>, the default, presses Restore again.</summary>
     public const string DoneButton = "Done";
 

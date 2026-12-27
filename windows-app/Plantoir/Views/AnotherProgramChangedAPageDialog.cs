@@ -62,7 +62,6 @@ internal static class AnotherProgramChangedAPageDialog
         dialog.SecondaryButtonText = "";
         dialog.CloseButtonText = AnotherProgramChangedAPage.OkButton;
         DialogButtons.EnablePrimary(dialog, true);
-        dialog.PrimaryButtonStyle = null;
         dialog.DefaultButton = ContentDialogButton.Close;
     }
 

@@ -150,7 +150,12 @@ struct PlanShareSheet: View {
     }
 }
 
-/// What a step asks, under the sheet's title.
+/// What a step asks, under the sheet's title: bold and a little smaller than
+/// the title's `.headline`, with the sentence under it the same smaller size
+/// (Russell's ruling 269.4). Typography,
+/// https://developer.apple.com/design/human-interface-guidelines/typography:
+/// "Adjust font weight, size, and color as needed to emphasize important
+/// information and help people visualize hierarchy."
 struct PlanShareStepHeading: View {
 
     // MARK: - Stored properties
@@ -164,12 +169,13 @@ struct PlanShareStepHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(question)
-                .font(.headline)
+                .font(.callout.bold())
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("\(identifier)Title")
             if !explanation.isEmpty {
                 Text(explanation)
+                    .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("\(identifier)Message")

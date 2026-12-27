@@ -370,7 +370,6 @@ public static class StartOfYearDialog
         dialog.SecondaryButtonText = "";
         dialog.CloseButtonText = SaveThatStopped.CancelButton;
         // The Go page had no default (Q-B on #975); Try Again is one.
-        dialog.PrimaryButtonStyle = null;
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
@@ -389,7 +388,6 @@ public static class StartOfYearDialog
         dialog.SecondaryButtonText = "";
         dialog.CloseButtonText = BackupStopped.CancelButton;
         // The Go page had no default (Q-B on #975); Try Again is one.
-        dialog.PrimaryButtonStyle = null;
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
@@ -410,7 +408,6 @@ public static class StartOfYearDialog
         dialog.SecondaryButtonText = "";
         dialog.CloseButtonText = FrontPageStillShows.DoneButton;
         // The Go page had no default (Q-B on #975); Try Again is one.
-        dialog.PrimaryButtonStyle = null;
         DialogButtons.EnablePrimary(dialog, true);
         dialog.DefaultButton = ContentDialogButton.Primary;
         if (DialogButtons.TemplatePart(dialog, "PrimaryButton") is Control tryAgain) tryAgain.Focus(FocusState.Programmatic);
@@ -426,7 +423,6 @@ public static class StartOfYearDialog
         away.NoteThatItWasSaid();
         dialog.Content = FolderAwayDialog.Body(away);
         // The Go page had no default (Q-B on #975); this message has one.
-        dialog.PrimaryButtonStyle = null;
         dialog.DefaultButton = ContentDialogButton.Primary;
         FolderAwayDialog.SetTheButtons(dialog, away);
         if (DialogButtons.TemplatePart(dialog, away.OffersTryAgain ? "PrimaryButton" : "CloseButton") is Control first) first.Focus(FocusState.Programmatic);

@@ -722,7 +722,7 @@ public class NewCourseWizardUiTests
 
     /// <summary>
     /// The end of what the launcher printed, which is where the real reason
-    /// usually is. Opened by pressing the app's own "Show details" rather than
+    /// usually is. Opened by pressing the app's own "Show Details" rather than
     /// read from a file, because the console is only in the visual tree once
     /// that pane is open.
     /// </summary>

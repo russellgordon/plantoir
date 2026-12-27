@@ -36,7 +36,7 @@ public sealed class PlanShareDialog
     private readonly ContentDialog _dialog;
     private readonly StopQuestionAsking _stopAsking = new(StopQuestion.Share, App.Settings);
 
-    /// <summary>The console, kept through every step: drawn under Show details.</summary>
+    /// <summary>The console, kept through every step: drawn under Show Details.</summary>
     private readonly TextBlock _console = new()
     {
         FontFamily = new FontFamily("Consolas"), FontSize = 12, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap,
@@ -70,7 +70,7 @@ public sealed class PlanShareDialog
     private Action? _back;
 
     /// <summary>What is under the title now: the step's question, when it asks one, and its content.</summary>
-    private StackPanel _step = new();
+    private Grid _step = new();
     private Action? _settleTheButtons;
     private Action? _followTheRun;
 
@@ -257,17 +257,22 @@ public sealed class PlanShareDialog
     /// nothing), its content, and the buttons. An action or a back null for no
     /// such button.
     /// </summary>
-    private void Put(string? question, UIElement content, string? action, string close, PrimaryKind kind, bool startsOnAButton = true, string? back = null)
+    private void Put(string? question, FrameworkElement content, string? action, string close, PrimaryKind kind, bool startsOnAButton = true, string? back = null)
     {
         _step.Children.Clear();   // an element is in one place at a time, and the tables come back
-        _step = new StackPanel { Spacing = 12 };
+        // The question takes its own height and the content the rest of the dialog:
+        // a part of it that scrolls gives way, never the words.
+        _step = new Grid { RowSpacing = 12 };
         if (question is not null)
         {
             TextBlock asked = Paragraph(question, "planShareStepQuestion", isStrong: true);
             AutomationProperties.SetHeadingLevel(asked, AutomationHeadingLevel.Level2);
             SayAloud(asked, question, "planShareStepQuestion");
+            _step.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _step.Children.Add(asked);
         }
+        Grid.SetRow(content, _step.RowDefinitions.Count);
+        _step.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         _step.Children.Add(content);
         _dialog.Title = PlanSharing.SheetTitle(_share.Choice, _share.Work?.Year ?? 0);
         _dialog.Content = _step;
@@ -334,9 +339,8 @@ public sealed class PlanShareDialog
         AutomationProperties.SetLiveSetting(_statusLines, AutomationLiveSetting.Polite);
         content.Children.Add(_statusLines);
         content.Children.Add(new ProgressBar { IsIndeterminate = true });
-        AddTheDetails(content, isOpen: false);
         _close = PressCancel;
-        Put(question: null, content, action: null, StopQuestionWording.CancelButton, PrimaryKind.NotTheDefaultYet);
+        Put(question: null, WithTheDetails(content, isOpen: false), action: null, StopQuestionWording.CancelButton, PrimaryKind.NotTheDefaultYet);
         _followTheRun = () =>
         {
             DialogButtons.EnableClose(_dialog, enabled: !_share.CancelIsGrey);
@@ -494,10 +498,10 @@ public sealed class PlanShareDialog
             _tables = new PlanShareTables(lists, _earlierTables);
             _tablesView = null;
         }
-        double width = Math.Min(WidestWidth, _dialog.XamlRoot.Size.Width - 48) - 48;
-        double height = Math.Clamp(_dialog.XamlRoot.Size.Height - 472, 140, 380);
-        _tablesView ??= new PlanShareTablesView(_tables, height);
-        _tablesView.Width = Math.Max(width, NarrowWidth - 48);
+        _tablesView ??= new PlanShareTablesView(_tables);
+        // As wide as the dialog can be, less an edge of the window at each side.
+        // A most, never a width: the dialog may give it less.
+        _tablesView.MaxWidth = _dialog.XamlRoot.Size.Width - 96;
         _primary = () =>
         {
             if (_owesTheWarning)
@@ -557,7 +561,7 @@ public sealed class PlanShareDialog
     /// <summary>
     /// A run that ended with something still to do: the notice's bold sentence
     /// and its paragraphs, with no sign (ruling 221.3; the planning bar's
-    /// banner keeps its own), Show details, Try Again and Done.
+    /// banner keeps its own), Show Details, Try Again and Done.
     /// </summary>
     private void MakeNotice(PlanShareNotice notice, string identifier, Action? tryAgain)
     {
@@ -567,18 +571,17 @@ public sealed class PlanShareDialog
         for (int index = 0; index < notice.Lines.Count; index++) content.Children.Add(Paragraph(notice.Lines[index], $"{identifier}Line{index}"));
         SayAloud(said, string.Join(" ", notice.Lines.Prepend(notice.Title)), identifier);
         if (_share.Runner.LaunchProblem is { } problem) content.Children.Add(Paragraph(problem, "planShareLaunchProblem"));
-        AddTheDetails(content, isOpen: false);
         _primary = tryAgain;
         _close = Finish;
-        Put(question: null, content, tryAgain is null ? null : PlanSharingWording.TryAgain, "Done", PrimaryKind.TakesEnterWhenEnabled);
+        Put(question: null, WithTheDetails(content, isOpen: false), tryAgain is null ? null : PlanSharingWording.TryAgain, "Done", PrimaryKind.TakesEnterWhenEnabled);
         // Grey while a later try has the course, as the bar's is: it could not start.
         _followTheRun = () => DialogButtons.EnablePrimary(_dialog, tryAgain is not null && !_share.ALaterTryHasTheCourse);
     }
 
     /// <summary>
-    /// How it ended. A run that failed says what did not happen, then why,
-    /// when Plantoir knows, with Try Again, which starts the same thing again
-    /// here (<c>oneSheet.failed</c>).
+    /// How it ended. A run that failed says what did not happen, then why, or,
+    /// when Plantoir does not know, what to do, with Try Again, which starts
+    /// the same thing again here (<c>oneSheet.failed</c>).
     /// </summary>
     private void MakeEnded()
     {
@@ -597,44 +600,55 @@ public sealed class PlanShareDialog
         var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
         content.Children.Add(line);
         if (outcome is not null && why is not null) content.Children.Add(Paragraph(why, "planShareExplanation"));
-        SayAloud(said, outcome is null || why is null ? said.Text : $"{outcome} {why}", "planShareOutcome");
-        AddTheDetails(content, isOpen: !isWell && _share.TheDetailsSayMore);
+        IReadOnlyList<string> toDo = isWell || why is not null ? Array.Empty<string>() : PlanSharingWording.NoKnownCause;
+        for (int index = 0; index < toDo.Count; index++) content.Children.Add(Paragraph(toDo[index], $"planShareWhatToDo{index}"));
+        SayAloud(said, string.Join(" ", new[] { outcome, why }.OfType<string>().Concat(toDo)), "planShareOutcome");
+        Grid whole = WithTheDetails(content, isOpen: !isWell && _share.TheDetailsSayMore);
         _close = Finish;
         if (isWell)
         {
-            Put(question: null, content, action: null, "Done", PrimaryKind.NotTheDefaultYet);
+            Put(question: null, whole, action: null, "Done", PrimaryKind.NotTheDefaultYet);
             return;
         }
         _primary = () => StartAgain(_share.Choice);
-        Put(question: null, content, PlanSharingWording.TryAgain, "Done", PrimaryKind.TakesEnterWhenEnabled);
+        Put(question: null, whole, PlanSharingWording.TryAgain, "Done", PrimaryKind.TakesEnterWhenEnabled);
         _followTheRun = () => DialogButtons.EnablePrimary(_dialog, !_share.ALaterTryHasTheCourse);
     }
 
     // ---- Pieces --------------------------------------------------------------
 
-    private void AddTheDetails(StackPanel content, bool isOpen)
+    /// <summary>The words, then the button of the details, then the details, which take what height is left, 200 at most, and scroll.</summary>
+    private Grid WithTheDetails(StackPanel content, bool isOpen)
     {
         if (_consoleHolder is { } holder) holder.Content = null;   // an element is in one place at a time
         var scroll = new ScrollViewer
         {
-            Content = _console, Height = 200, Padding = new Thickness(12), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = _console, Padding = new Thickness(12), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Background = Themed("LayerFillColorDefaultBrush"),
         };
-        var words = new Button { Padding = new Thickness(0), Background = null, BorderThickness = new Thickness(0) };
+        var room = new RoomOffered(scroll, takesTheWidth: false) { MaxHeight = 200, Margin = new Thickness(0, 12, 0, 0) };
+        var words = new Button { Padding = new Thickness(0), Background = null, BorderThickness = new Thickness(0), Margin = new Thickness(0, 12, 0, 0) };
         AutomationProperties.SetAutomationId(words, "planShareDetails");
         void Show(bool open)
         {
             scroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            words.Content = open ? "Hide details" : "Show details";
+            room.Visibility = scroll.Visibility;
+            words.Content = TaskDetailsWording.For(open);
             if (open) DrawTheConsole();
         }
         words.Click += (_, _) => Show(scroll.Visibility != Visibility.Visible);
-        content.Children.Add(words);
-        content.Children.Add(scroll);
+        var whole = new Grid { Width = content.Width, MinWidth = content.MinWidth };
+        foreach (FrameworkElement part in new FrameworkElement[] { content, words, room })
+        {
+            Grid.SetRow(part, whole.RowDefinitions.Count);
+            whole.RowDefinitions.Add(new RowDefinition { Height = part == room ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            whole.Children.Add(part);
+        }
         _details = words;
         _consoleScroll = scroll;
         _consoleHolder = scroll;
         Show(isOpen);
+        return whole;
     }
 
     /// <summary>The newest line stays in view, unless the teacher has scrolled up to read.</summary>

@@ -337,7 +337,7 @@ with the window's height available. That is the general case in this app's
 main window, which is why the modifier buys nothing there and costs this.
 
 **One exception was measured by the fix's reviewer, and it is the right way
-round.** With the scheduled-publish notice showing AND "Show details" expanded
+round.** With the scheduled-publish notice showing AND "Show Details" expanded
 AND the window at or near its minimum height (620×548, 760×548, 500×600 in a
 replica), the folder render note gives up a line — 14.5 pt, one truncated
 line, where the rigid version got 30. The contest is with the details
@@ -13856,6 +13856,8 @@ still brings that course alone back, to its school year.
 **An archived course opens to show its sections (#1002 d, ruling 79).** They
 come back only with their course, so a section's row can be selected and has no
 command: no menu, no Restore, no Delete (`SubjectMenuRules.Row.archivedSection`).
+Its page has no button either: it says when the course was archived, then "To
+bring this section back, restore ICS3U." (ruling 269.1).
 Which sections there are is read from `course_config.json` INSIDE the zip
 (`ArchivedCourseSections`), one file and nothing unpacked, off the main actor,
 when the course is first open in the list; `archivedSectionsByPath` keeps the
@@ -21727,7 +21729,12 @@ this is the app's half.
   and `ScriptRunner.planShareTables`', never a step's, because a line of
   output takes a question away for a moment. Escape is Cancel on every step
   and ends the whole share; Back is a button. No sheet or alert goes over it
-  except "Stop this share?". Find… and the two moves are Edit menu commands
+  except "Stop this share?". A step's question is `.callout` and bold under
+  the title's `.headline`, with its sentence in `.callout` too (ruling 269.4).
+  A run that failed with no known cause says "Try again." and "If it happens
+  again, choose Report a Problem… from the Help menu." with the details closed
+  (`oneSheet.failed.noKnownCause`, ruling 269.5); they open by themselves only
+  when they list what needs fixing in the plans. Find… and the two moves are Edit menu commands
   (`PlanShareCommands`), acting on the files step in the window with the keys
   (`PlanShareFilesInFront`) and grey otherwise. So
   the Cloudflare token and the plans' username and password are asked the way
