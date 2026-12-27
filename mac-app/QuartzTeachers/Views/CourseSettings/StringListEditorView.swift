@@ -128,6 +128,16 @@ struct StringListEditorView: View {
     /// the network takes, once per page.
     var onRename: ((_ oldName: String, _ newName: String) async -> RenameResult)? = nil
 
+    /// The working folder's drive is not connected (#1068, ruling 225.5): a
+    /// rename moves a folder on it, so every way to Rename… waits for it.
+    var folderIsAway: Bool = false
+
+    /// Begins a Rename… only when the working folder is there (#1068, ruling
+    /// 225.5). Given with `onRename`.
+    var whenTheFolderIsThere: (_ command: @escaping @MainActor () -> Void) -> Void = { command in
+        command()
+    }
+
     /// The answer to the alert a rename that could not finish shows (#899):
     /// the sentence the sheet shows when Put It Back fails too, nil
     /// otherwise.
@@ -220,6 +230,12 @@ struct StringListEditorView: View {
     /// The stored name of the selected row, or nil when none is selected.
     var selectedItem: String? {
         return ListTableMetrics.name(ofRowWithID: selectedRowID, in: rows)
+    }
+
+    /// Whether a row's Rename… can be used: offered in this list, and the
+    /// folder it moves is on a drive that is there.
+    var canBeginRename: Bool {
+        return onRename != nil && !folderIsAway
     }
 
     /// True when what is typed in the add popover would be added: not
@@ -327,9 +343,11 @@ struct StringListEditorView: View {
         }
         .contextMenu(forSelectionType: String.self) { rowIDs in
             if let item = ListTableMetrics.contextMenuTarget(forRowIDs: rowIDs, in: rows, isEnabled: isEnabled) {
-                if onRename != nil {
+                if canBeginRename {
                     Button("Rename…") {
-                        beginRename(of: item)
+                        whenTheFolderIsThere {
+                            beginRename(of: item)
+                        }
                     }
                 }
                 // Left out with its divider for what the course needs, while
@@ -339,7 +357,7 @@ struct StringListEditorView: View {
                     // context menu's removal is drawn the same way (#457, the
                     // HIG sweep) — but alone, it has nothing to be set apart
                     // from.
-                    if onRename != nil {
+                    if canBeginRename {
                         Divider()
                     }
                     Button("Remove", role: .destructive) {
@@ -349,11 +367,13 @@ struct StringListEditorView: View {
             }
         } primaryAction: { rowIDs in
             // A double-click renames, where renaming is offered.
-            guard isEnabled, onRename != nil else {
+            guard isEnabled, canBeginRename else {
                 return
             }
             if let item = ListTableMetrics.name(ofRowWithID: rowIDs.first, in: rows) {
-                beginRename(of: item)
+                whenTheFolderIsThere {
+                    beginRename(of: item)
+                }
             }
         }
         .onDeleteCommand {
@@ -385,10 +405,13 @@ struct StringListEditorView: View {
             // cannot rename.
             if onRename != nil {
                 Button("Rename \(item)", systemImage: "pencil") {
-                    beginRename(of: item)
+                    whenTheFolderIsThere {
+                        beginRename(of: item)
+                    }
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
+                .disabled(folderIsAway)
                 .accessibilityIdentifier("rename-\(item)")
             }
             if case .blocked(let reason) = itemProtection {

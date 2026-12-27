@@ -183,7 +183,7 @@ public sealed class UndoRenameCourseStepTests : IDisposable
     /// <summary>
     /// 3. A refused step leaves the folder, the settings and the schedules as
     /// they were; no built site moves, no trail line is written, and the
-    /// caller is told with today's could-not-rename sentence.
+    /// caller is told that the folder is in use (ruling 227.7).
     /// </summary>
     [Fact]
     public void ARefusedStepChangesNothingAndSaysSo()
@@ -192,13 +192,13 @@ public sealed class UndoRenameCourseStepTests : IDisposable
         string buildsRoot = LayABuiltSite();
         string page = Path.Combine(Courses, "ICS3U", "section1", "index.md");
 
-        InvalidOperationException refused;
+        CourseRenameStopped refused;
         using (new FileStream(page, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            refused = Assert.Throws<InvalidOperationException>(() => Rename(List()));
+            refused = Assert.Throws<CourseRenameStopped>(() => Rename(List()));
         }
 
-        Assert.StartsWith("The course's folder could not be renamed: ", refused.Message);
+        Assert.Equal(CourseRenameCause.InUse, refused.Cause);
         Assert.True(Directory.Exists(Path.Combine(Courses, "ICS3U")));
         Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3X")));
         Assert.Equal(Settings, File.ReadAllText(Config("ICS3U")));

@@ -82,6 +82,12 @@ struct MainWindowView: View {
         // this window goes on showing its own folder (#290): said over the
         // folder the teacher is still in, which stays exactly as it was.
         .modifier(RefusedFolderAlert())
+        // A command chosen while the working folder is away (#1068).
+        .stoppedChangeAlert(workspace.commandStoppedByTheFolder, leave: {
+            workspace.leaveTheCommandTheFolderStopped()
+        }, tryAgain: {
+            workspace.tryTheStoppedCommandAgain()
+        })
         // The calm note about a reference course's locked pages, asked for
         // by whichever route opened Obsidian. On the WINDOW, not the
         // sidebar: the section window's toolbar button is reachable with the
@@ -200,8 +206,12 @@ struct MainWindowView: View {
                 // Save for ever, and let every other setting be changed on a
                 // course the app has called frozen.
                 if course.isKeptForReference {
-                    ReferenceCourseSummaryView(course: course, groupName: workspace.madeGroupName(of: course)) {
-                        workspace.schoolYearRequestCode = course.code
+                    ReferenceCourseSummaryView(
+                        course: course, groupName: workspace.madeGroupName(of: course), folderIsAway: workspace.folderIsAway
+                    ) {
+                        workspace.whenTheFolderIsThere {
+                            workspace.schoolYearRequestCode = course.code
+                        }
                     }
                     .id(code)
                 } else {
@@ -237,7 +247,9 @@ struct MainWindowView: View {
                     }
                 } actions: {
                     Button("Restore") {
-                        workspace.restore(item)
+                        workspace.whenTheFolderIsThere {
+                            workspace.restore(item)
+                        }
                     }
                     // The accent only while it can be pressed (#457); grey
                     // while the course is at work, and for a section whose
@@ -245,8 +257,11 @@ struct MainWindowView: View {
                     .prominentButton(isEnabled: !workspace.restoreFromArchivedWaits(item))
                     .accessibilityIdentifier("restoreArchivedButton")
                     Button("Delete Archive") {
-                        workspace.deleteArchive(item)
+                        workspace.whenTheFolderIsThere {
+                            workspace.deleteArchive(item)
+                        }
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteArchivedButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -267,14 +282,19 @@ struct MainWindowView: View {
                     .frame(maxWidth: 420)
                 } actions: {
                     Button("Restore…") {
-                        workspace.backupRestoreRequest = item
+                        workspace.whenTheFolderIsThere {
+                            workspace.backupRestoreRequest = item
+                        }
                     }
                     // The accent only while it can be pressed (#457).
                     .prominentButton(isEnabled: !workspace.restoreOfABackupWaits(item.courseCode))
                     .accessibilityIdentifier("restoreBackupButton")
                     Button("Delete Backup") {
-                        workspace.requestDeleteBackup(item)
+                        workspace.whenTheFolderIsThere {
+                            workspace.requestDeleteBackup(item)
+                        }
                     }
+                    .disabled(workspace.folderIsAway)
                     .accessibilityIdentifier("deleteBackupButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -309,7 +329,7 @@ struct MainWindowView: View {
                 Button("New Course…") {
                     workspace.isShowingNewCourseWizard = true
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButton(isEnabled: !workspace.folderIsAway)
                 .accessibilityIdentifier("emptyStateAddCourseButton")
             }
             .navigationTitle(noneSelectedTitle)

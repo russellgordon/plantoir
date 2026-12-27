@@ -354,6 +354,52 @@ class EveryStarterAndPatternCompilesAndPasses(unittest.TestCase):
                 self.assertEqual(pdf_text(other_folder / (name[:-4] + ".pdf")),
                                  pdf_text(self.folder / (name[:-4] + ".pdf")), name)
 
+    def pages(self, name):
+        found = re.search(r"(?m)^Pages:\s+(\d+)", run_text(["pdfinfo", str(self.folder / name)]).stdout)
+        self.assertIsNotNone(found, name)
+        return int(found.group(1))
+
+    def test_the_marking_key_is_only_on_the_solutions_copy(self):
+        """#859 (the owner's ruling of 2026-12-20 to 2026-12-23): the marks and the marker's notes are
+        printed on the Solutions copy, whose answers sit in slots, so both copies have the same pages."""
+        questions = pdf_text(self.folder / "Quiz.pdf")
+        solutions = pdf_text(self.folder / "Quiz - Solutions.pdf")
+        for words in ("The answer alone earns one", "follows through", "Marking key."):
+            self.assertIn(words, solutions)
+            self.assertNotIn(words, questions)
+        self.assertEqual(self.pages("Quiz.pdf"), self.pages("Quiz - Solutions.pdf"))
+
+    def test_full_solutions_need_no_wrapper_and_match_the_papers_pages(self):
+        """A source of its own, made as the skill says; the checker compares its pages with the paper's."""
+        quiz = (self.folder / "Quiz.tex").read_text(encoding="utf-8")
+        switch = "\\ifdefined\\showanswers \\answerstrue \\fi"
+        self.assertIn(switch, quiz)
+        full = quiz.replace(switch, "\\answerstrue", 1)
+        with tempfile.TemporaryDirectory() as other:
+            folder = Path(other)
+            shutil.copy(self.folder / "Quiz.tex", folder / "Quiz.tex")
+            shutil.copy(self.folder / "Quiz.pdf", folder / "Quiz.pdf")
+            os.utime(folder / "Quiz.pdf")
+            source = folder / "Quiz - Full Solutions.tex"
+            source.write_text(full, encoding="utf-8")
+            result = run_checker(source)
+            self.assertRegex(result.stdout, r"(?m)^full-solutions:.*marking key", "the marks are still in it")
+            before, body = full.split("\n\\begin{document}", 1)
+            body = re.sub(r"\\markflag\{[A-Z]\}", "", body)
+            body = re.sub(r"\\markernote\{[^{}]*\}", "", body)
+            full = before + "\n\\begin{document}" + body
+            source.write_text(full, encoding="utf-8")
+            code, log = compile_tex(folder, source.name)
+            self.assertEqual(code, 0, log[-2000:])
+            result = run_checker(source)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            source.write_text(full.replace("\\end{questions}", "\\end{questions}\\newpage One more page.", 1), encoding="utf-8")
+            code, log = compile_tex(folder, source.name)
+            self.assertEqual(code, 0, log[-2000:])
+            result = run_checker(source)
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertRegex(result.stdout, r"(?m)^full-solutions:")
+
     def test_the_checker_finds_nothing_in_any_of_them(self):
         for name in ("Handout.tex", "Quiz.tex", "worked_examples.tex", "graphs.tex", "tables.tex",
                      "finite_differences.tex"):

@@ -11,11 +11,19 @@ import SwiftUI
 /// so a report can say which page the teacher was after.
 nonisolated enum PlantoirHelpPage {
 
+    // MARK: - Stored properties
+
+    /// The quick start's id (`help/outline.json`).
+    static let quickStart: String = "quick-start"
+
     // MARK: - Functions
 
     /// Opens the page `anchor`.
     @MainActor
     static func open(anchor: String) {
+        if anchor == PlantoirHelpPage.quickStart {
+            TipsModel.shared.noteUse(ofTheFeatureOf: .newToPlantoir)
+        }
         if let book = Bundle.main.object(forInfoDictionaryKey: "CFBundleHelpBookName") as? String {
             ActivityTrail.note(.plantoirHelpOpened, "opened Plantoir Help at the page \(anchor)")
             NSHelpManager.shared.openHelpAnchor(anchor, inBook: book)

@@ -37,6 +37,9 @@ struct CoverageTabView: View {
     let folderIsReady: Bool
     let folderNotReadyReason: String?
 
+    /// The folder's drive is not connected (#1068): the map is not read again.
+    var folderIsAway: Bool = false
+
     /// Make the Map (Again): the section page's own refresh, which never
     /// takes the teacher off this tab.
     let makeAgain: () -> Void
@@ -164,7 +167,10 @@ struct CoverageTabView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task {
-            coverage.reload(folder: folder, course: course, sectionNumber: sectionNumber)
+            // Not read from a folder whose drive is not connected (#1068).
+            if !folderIsAway {
+                coverage.reload(folder: folder, course: course, sectionNumber: sectionNumber)
+            }
             noteTheLook()
         }
         .onChange(of: pageToShow?.page, initial: true) { _, _ in

@@ -722,8 +722,7 @@ internal sealed class MeasuredStates
         {
             _ownAfter = _scribe.Page("A", own.Path);
             Assert.True(_ownAfter is not null, $"{where}: the action wrote no {own.Path}");
-            JsonNode writtenDown = JsonNode.Parse(_ownAfter!)!;
-            Assert.StartsWith("block ", (string?)writtenDown["source"]);
+            WindowsActionsOnTheMacFixture.TheOwnFileHoldsWhatTheActionWroteDown(where, own.Path, _ownAfter!);
         }
     }
 

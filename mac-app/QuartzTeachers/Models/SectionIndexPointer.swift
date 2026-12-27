@@ -61,6 +61,86 @@ enum SectionIndexPointer {
         let usedToPointAt: String?
     }
 
+    /// How the front page followed a change of the section's pages.
+    enum Following: Equatable {
+
+        /// `nowShows` is the class its line names now, or nil when that is
+        /// the one it named before and only the page's date moved.
+        case changed(AssistSavedFile, nowShows: String?)
+        case nothingToChange
+
+        /// It could not be written. `stillShows` is the class its line
+        /// names, or nil when that is the right one already and only the
+        /// page's date could not follow.
+        case refused(UndoWriteProblem, stillShows: String?)
+
+        // MARK: - Computed properties
+
+        /// The front page as written, when it was.
+        var savedFile: AssistSavedFile? {
+            guard case .changed(let file, _) = self else {
+                return nil
+            }
+            return file
+        }
+    }
+
+    /// A front page that shows another class than the one it should.
+    nonisolated struct AnotherClassShown: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        /// The class its line names.
+        let shown: String
+
+        /// The class the rule would put there now.
+        let shouldShow: String
+    }
+
+    /// What a second look at a front page left behind finds.
+    enum LookedAtAgain: Equatable {
+        case stillBehind
+
+        /// It shows the right class, or another one somebody chose since.
+        case noLongerBehind
+
+        /// It could not be read just now, which tells nothing either way.
+        case couldNotBeRead
+    }
+
+    /// A section's front page as it is on the disk.
+    nonisolated enum AsRead: Equatable, Sendable {
+        case text(String)
+
+        /// None there, or one that is not UTF-8, which is left as it is:
+        /// there is nothing to follow the classes.
+        case nothingToFollow
+
+        /// It is there, and another program or the system does not let it be
+        /// read now. It may show any class, so it has never followed.
+        case couldNotBeRead
+    }
+
+    /// What the front page needs, worked out and not written.
+    private struct WhatIsDue {
+
+        // MARK: - Stored properties
+
+        let indexURL: URL
+        let before: String
+        let result: Result
+
+        // MARK: - Computed properties
+
+        /// Nil when the page shows the class it should.
+        var anotherClassShown: AnotherClassShown? {
+            guard let shown = result.usedToPointAt, shown.lowercased() != result.nowPointsAt.lowercased() else {
+                return nil
+            }
+            return AnotherClassShown(shown: shown, shouldShow: result.nowPointsAt)
+        }
+    }
+
     /// The front page's class line, as found (`sectionIndexPointer.found`).
     struct ClassLine: Equatable {
 
@@ -369,23 +449,100 @@ enum SectionIndexPointer {
             .appendingPathComponent("index.md")
     }
 
-    /// Repoints the section landing page at its newest visible class, returning
-    /// the saved file record when modified.
-    static func repointIndex(
-        forSection sectionNumber: Int,
-        in course: Course
-    ) -> AssistSavedFile? {
+    /// Repoints the section landing page at its newest visible class, and
+    /// says how that went.
+    static func repointIndex(forSection sectionNumber: Int, in course: Course) -> Following {
+        guard let due = whatIsDue(forSection: sectionNumber, in: course) else {
+            return .nothingToChange
+        }
+        // The rule's write, never content of a step (`UndoKeptFiles`): the
+        // step that set it off names it as a `recompute` op.
+        do {
+            try UndoKeptFiles.write(due.result.text, to: due.indexURL)
+        } catch {
+            let refusal: UndoRefusal = UndoSwap.refusal(
+                forAFailedChangeOf: due.indexURL.lastPathComponent, failure: UndoSwap.errorNumber(of: error)
+            )
+            return .refused(refusal.problemOfTheFileItself(at: due.indexURL), stillShows: due.anotherClassShown?.shown)
+        }
+        return .changed(
+            AssistSavedFile(fileURL: due.indexURL, before: due.before, after: due.result.text),
+            nowShows: due.anotherClassShown?.shouldShow
+        )
+    }
+
+    /// The class the front page shows and the one the rule would put there,
+    /// or nil when they are the same. Nothing is written.
+    static func anotherClassShown(forSection sectionNumber: Int, in course: Course) -> AnotherClassShown? {
+        return whatIsDue(forSection: sectionNumber, in: course)?.anotherClassShown
+    }
+
+    /// Whether the front page still shows the class `behind` names in place
+    /// of the right one. Nothing is written.
+    static func lookAgain(at behind: FrontPageStillShows, in course: Course) -> LookedAtAgain {
+        return lookAgain(atOneShowing: behind.stillShows, forSection: behind.sectionNumber, in: course)
+    }
+
+    /// The same, of one refused while it showed `className`.
+    static func lookAgain(
+        atOneShowing className: String, forSection sectionNumber: Int, in course: Course
+    ) -> LookedAtAgain {
+        switch asRead(forSection: sectionNumber, in: course) {
+        case .couldNotBeRead:
+            return .couldNotBeRead
+        case .nothingToFollow:
+            return .noLongerBehind
+        case .text(let text):
+            let due: AnotherClassShown? = anotherClassShown(on: text, forSection: sectionNumber, in: course)
+            guard let shown = due?.shown, shown.lowercased() == className.lowercased() else {
+                return .noLongerBehind
+            }
+            return .stillBehind
+        }
+    }
+
+    /// Reads the front page, telling one that cannot be read now from one
+    /// that is not there.
+    static func asRead(forSection sectionNumber: Int, in course: Course) -> AsRead {
+        do {
+            let data: Data = try Data(contentsOf: indexURL(forSection: sectionNumber, in: course))
+            guard let text = String(data: data, encoding: .utf8) else {
+                return .nothingToFollow
+            }
+            return .text(text)
+        } catch CocoaError.fileReadNoSuchFile {
+            return .nothingToFollow
+        } catch {
+            return .couldNotBeRead
+        }
+    }
+
+    /// The same as `anotherClassShown(forSection:in:)`, of a front page that
+    /// holds `text`.
+    static func anotherClassShown(on text: String, forSection sectionNumber: Int, in course: Course) -> AnotherClassShown? {
+        return whatIsDue(forSection: sectionNumber, in: course, frontPage: text)?.anotherClassShown
+    }
+
+    /// Nil when the front page is as it should be, shows no class at all, or
+    /// cannot be read.
+    private static func whatIsDue(forSection sectionNumber: Int, in course: Course) -> WhatIsDue? {
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: sectionNumber, in: course)
+        guard let before = try? String(contentsOf: indexURL, encoding: .utf8) else {
+            return nil
+        }
+        return whatIsDue(forSection: sectionNumber, in: course, frontPage: before)
+    }
+
+    /// The same, for a front page already read as `before`.
+    private static func whatIsDue(
+        forSection sectionNumber: Int, in course: Course, frontPage before: String
+    ) -> WhatIsDue? {
         let graph: AssistSectionGraph = AssistSectionGraph.read(
             forSection: sectionNumber, in: course, workspaceURL: nil
         )
         guard let newest = SectionIndexPointer.mostRecentVisibleClass(
             in: graph, naming: course.configuration.classPageNaming
         ) else {
-            return nil
-        }
-
-        let indexURL: URL = SectionIndexPointer.indexURL(forSection: sectionNumber, in: course)
-        guard let before = try? String(contentsOf: indexURL, encoding: .utf8) else {
             return nil
         }
 
@@ -404,11 +561,8 @@ enum SectionIndexPointer {
         ) else {
             return nil
         }
-        // The rule's write, never content of a step (`UndoKeptFiles`): the
-        // step that set it off names it as a `recompute` op.
-        guard (try? UndoKeptFiles.write(result.text, to: indexURL)) != nil else {
-            return nil
-        }
-        return AssistSavedFile(fileURL: indexURL, before: before, after: result.text)
+        return WhatIsDue(
+            indexURL: SectionIndexPointer.indexURL(forSection: sectionNumber, in: course), before: before, result: result
+        )
     }
 }

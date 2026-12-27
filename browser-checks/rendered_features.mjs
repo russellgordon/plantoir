@@ -63,6 +63,7 @@ import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
+import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -101,7 +102,7 @@ function parseArguments(list) {
     else if (name === "--expect-red") { options.expectRed = value; index += 1 }
     else if (name === "--json") { options.json = value; index += 1 }
     // For testing the offline behaviour on a Mac that has the network: the
-    // three hosts the site still asks answer nothing, as with no network.
+    // hosts the site still asks answer nothing, as with no network.
     else if (name === "--pretend-offline") { options.pretendOffline = true }
     else throw new Error(`unknown argument ${name}`)
   }
@@ -228,15 +229,11 @@ async function reachable(url) {
   }
 }
 
-const OFFLINE_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"]
+const OFFLINE_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"]
 
 async function networkState() {
-  if (options.pretendOffline) return { cdnjs: "cdnjs.cloudflare.com could not be reached (--pretend-offline)", google: "fonts.googleapis.com could not be reached (--pretend-offline)" }
-  const [cdnjs, google] = await Promise.all([
-    reachable("https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"),
-    reachable("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono"),
-  ])
-  return { cdnjs, google }
+  if (options.pretendOffline) return { google: "fonts.googleapis.com could not be reached (--pretend-offline)" }
+  return { google: await reachable("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono") }
 }
 
 // -------------------- one page, one engine --------------------
@@ -673,8 +670,7 @@ async function untilTheIndexHasArrived(page, record) {
 
 const ROW_CHECKS = {}
 
-ROW_CHECKS.mermaid = async ({ page, network }) => {
-  if (network.cdnjs) return { skip: `no network - ${network.cdnjs}; the diagram engine comes from cdnjs until #566` }
+ROW_CHECKS.mermaid = async ({ page }) => {
   // Drawn: an svg in the diagram's code element with groups in it and its
   // labels' words (the source text is gone once Mermaid has drawn).
   const drawn = () => {
@@ -791,6 +787,102 @@ ROW_CHECKS.graph = async ({ page }) => {
   })
   if (unseen > 0) return { fail: `${unseen} of the graph's curves are drawn but cannot be seen (no stroke, or none visible)` }
   return { ok: `all ${wanted} curves drawn and visible (${drawn.join(" and ")} segments)` }
+}
+
+ROW_CHECKS.statplot = async ({ page }) => {
+  // A statistical plot is drawn while the site is made (#1093), so it is there
+  // as soon as the page is.
+  const wanted = (ROWS.rows.find((one) => one.name === "statplot")?.expect ?? {})
+  const seen = await waitInPage(page, () => {
+    const figure = document.querySelector("figure.pl-statplot:not(.pl-figure-failed)")
+    const svg = figure?.querySelector(":scope > svg")
+    if (!svg) return null
+    const brush = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+    const light = (colour) => {
+      brush.clearRect(0, 0, 1, 1)
+      brush.fillStyle = colour
+      brush.fillRect(0, 0, 1, 1)
+      const parts = Array.from(brush.getImageData(0, 0, 1, 1).data).slice(0, 3).map((value) => value / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    }
+    const paper = light(getComputedStyle(document.body).backgroundColor)
+    let bars = 0
+    let faintest = null
+    for (const bar of svg.querySelectorAll(".bars_marks > path")) {
+      const box = bar.getBoundingClientRect()
+      if (box.width < 2 || box.height < 2) continue
+      bars += 1
+      const ink = light(getComputedStyle(bar).fill)
+      const contrast = Math.round(((Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05)) * 100) / 100
+      if (faintest === null || contrast < faintest) faintest = contrast
+    }
+    const box = svg.getBoundingClientRect()
+    return { width: Math.round(box.width), height: Math.round(box.height), bars, faintest, open: figure.querySelector("details.pl-statplot-data")?.open ?? null }
+  }, 5000)
+  if (!seen) return { fail: "the plot's drawing is not on the page" }
+  if (seen.width < 200 || seen.height < 60) return { fail: `the plot has no size to read (${seen.width} by ${seen.height} px)` }
+  if (seen.bars !== wanted.bars) return { fail: `${seen.bars} of the plot's ${wanted.bars} bars drawn` }
+  if (seen.faintest < CONTRACT.plotFences.look.contrast.drawing) return { fail: `the plot's bars cannot be seen: they stand out from the page by ${seen.faintest} to 1` }
+  if (seen.open !== false) return { fail: `the plot's Data line is ${seen.open === null ? "missing" : "open before any press"}` }
+  const details = page.locator("figure.pl-statplot details.pl-statplot-data").first()
+  await details.locator("summary").click({ timeout: 15000 })
+  const rows = await waitInPage(page, (rows) => {
+    const table = document.querySelector("figure.pl-statplot details.pl-statplot-data[open] table")
+    return table && table.getBoundingClientRect().height > 0 && table.querySelectorAll("tr").length === rows ? rows : null
+  }, 5000, wanted.rows)
+  if (!rows) return { fail: `the plot's Data line did not open to its ${wanted.rows} rows when it was pressed` }
+  return { ok: `the plot is ${seen.width} by ${seen.height} px, its ${seen.bars} bars at least ${seen.faintest} to 1 against the page, and its Data line opened to ${rows} rows` }
+}
+
+// A phone's screen, for the plots.
+const PHONE = { width: 375, height: 812 }
+
+ROW_CHECKS["statplot kinds"] = async ({ page, record }) => {
+  const laptop = page.viewportSize()
+  // Loaded again at the new size: a page made narrow while it is open keeps the
+  // wide page's folder list open over it.
+  const at = async (screen) => {
+    await untilTheIndexHasArrived(page, record)
+    await page.setViewportSize(screen)
+    await page.reload({ waitUntil: "load" })
+  }
+  const problems = []
+  for (const [look, screen] of [["a laptop", laptop], ["a phone", PHONE]]) {
+    if (screen !== laptop) await at(screen)
+    const seen = await page.evaluate(MEASURE)
+    for (const problem of judgePlots(seen, { wide: screen.width })) problems.push(`${look}: ${problem}`)
+    seen.plots.forEach((plot, index) => {
+      if (plot.open === true) problems.push(`${look}: the Data line of plot ${index + 1} is open before any press`)
+    })
+  }
+  await at(laptop)
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `${PLOTS.length} plots, of every kind and look, whole and readable on a laptop and on a phone` }
+}
+
+ROW_CHECKS["statplot paper"] = async ({ page }) => {
+  // Opened by a press each, so what is judged is a line a reader left open.
+  const lines = page.locator("figure.pl-statplot details.pl-statplot-data > summary")
+  const count = await lines.count()
+  for (let index = 0; index < count; index += 1) await lines.nth(index).click({ timeout: 15000 })
+  let seen
+  try {
+    await page.emulateMedia({ media: "print" })
+    seen = await page.evaluate(MEASURE)
+  } finally {
+    await page.emulateMedia({ media: null })
+  }
+  const problems = judgePlots(seen, { paper: true })
+  const open = seen.plots.filter((plot) => plot.open).length
+  if (open === 0 || open !== count) problems.push(`${open} of ${count} Data lines were open, so the row would prove nothing`)
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `with ${open} Data lines open, ${seen.plots.length} plots are their pictures alone on paper, with no colour` }
+}
+
+ROW_CHECKS["statplot mistake"] = async ({ page }) => {
+  const problems = judgeMistake(await page.evaluate(THE_MISTAKE))
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: "students see its one sentence alone, and nothing typed in it is on the page or in search" }
 }
 
 // Runs block `index` of the page's runnable code and waits for `wanted` in its
@@ -1369,11 +1461,9 @@ ROW_CHECKS.print = async ({ page, network }) => {
   }
   if (printed.error) return { fail: `the print layout could not be read: ${printed.error}` }
   if (printed.pages < 1) return { fail: "the print layout laid out no page: Print fell back to the browser's own layout" }
-  const diagramUnchecked = network.cdnjs ? `no network - ${network.cdnjs}; the diagram on the paper comes from cdnjs until #566` : null
-  if (!diagramUnchecked && printed.diagrams < 1) return { fail: `the print layout laid out ${printed.pages} page(s) without the diagram drawn on them` }
+  if (printed.diagrams < 1) return { fail: `the print layout laid out ${printed.pages} page(s) without the diagram drawn on them` }
   const latin = printed.faces.filter((face) => /LM Roman|Latin Modern/i.test(face))
   if (!latin.some((face) => face.endsWith(":loaded"))) return { fail: `the print layout's Latin Modern face is not loaded (${latin.join(", ") || "none declared"})` }
-  if (diagramUnchecked) return { ok: `the print layout laid out ${printed.pages} page(s), ${latin.filter((face) => face.endsWith(":loaded")).length} Latin Modern face(s) loaded; the diagram on them NOT checked`, partSkipped: diagramUnchecked }
   return { ok: `the print layout laid out ${printed.pages} page(s) with the diagram drawn, ${latin.filter((face) => face.endsWith(":loaded")).length} Latin Modern face(s) loaded` }
 }
 
@@ -1551,11 +1641,10 @@ function expectedLine(text) {
 
 // What a page says because a host it still asks cannot be reached (no
 // network): set aside, by host, so an offline gate is not red for the
-// network's sake (implementation review M4). Mermaid's engine is a dynamic
-// import from cdnjs, whose failure the engines word in their own ways.
+// network's sake (implementation review M4). Mermaid is the site's own file
+// since #566, so a diagram that does not draw offline is a failure.
 const OFFLINE_LINES = {
   google: /fonts\.googleapis\.com|fonts\.gstatic\.com/,
-  cdnjs: /cdnjs\.cloudflare\.com|dynamically imported module|Importing a module script failed/i,
 }
 
 // The refusals the site's policy makes on purpose, on hosts that have one
@@ -1943,7 +2032,6 @@ function toOutcome(row, outcome) {
   if (outcome?.expected) return { row, state: "EXPECTED", detail: outcome.expected, hosts: outcome.hosts ?? [], asked: outcome.asked, byDesign: outcome.byDesign, byDesignLines: outcome.byDesignLines, byDesignSeen: outcome.byDesignSeen }
   if (outcome?.fail && outcome.asked) return { row, state: "FAIL", detail: outcome.fail, asked: outcome.asked }
   if (outcome?.ok && outcome.asked) return { row, state: "OK", detail: outcome.ok, asked: outcome.asked }
-  if (outcome?.ok && outcome.partSkipped) return { row, state: "OK", detail: outcome.ok, partSkipped: outcome.partSkipped }
   if (outcome?.fail) return { row, state: "FAIL", detail: outcome.fail }
   return { row, state: "OK", detail: outcome?.ok ?? "passed" }
 }
@@ -1996,7 +2084,6 @@ async function plainRun(engines, network) {
       const expected = mine.filter((one) => one.state === "EXPECTED")
       if (row.page !== "*") {
         say(mine[0].state, row.name, engineName, mine[0].detail, mine[0].page)
-        if (mine[0].partSkipped) say("SKIPPED", `${row.name}, ${row.networkPart ?? "part of it"}`, engineName, mine[0].partSkipped)
       } else if (failed.length > 0) {
         say("FAIL", row.name, engineName, failed.map((one) => `${one.page}: ${one.detail}`).join(" || "))
       } else if (skipped.length === mine.length) {
@@ -2154,8 +2241,8 @@ async function redRun(engines, network) {
             say("SKIPPED", `sabotage ${sabotage.name}`, name, `no copy of the simulation on this Mac - ${process.env.PLANTOIR_RENDERED_NO_PHET}`)
             return
           }
-          if ((aimed.needsNetwork === "cdnjs" && network.cdnjs) || (aimed.needsNetwork === "google" && network.google)) {
-            say("SKIPPED", `sabotage ${sabotage.name}`, name, `no network - ${network.cdnjs ?? network.google}`)
+          if (aimed.needsNetwork === "google" && network.google) {
+            say("SKIPPED", `sabotage ${sabotage.name}`, name, `no network - ${network.google}`)
             return
           }
           // A browser of its own per sabotage and engine: three pages at once in

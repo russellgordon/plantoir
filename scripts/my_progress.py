@@ -72,6 +72,33 @@ def words() -> dict:
     return _words_without_notes(rules()["words"])
 
 
+def plural_of(word: str) -> str:
+    """The plural the unit menu writes (myProgress.filter.plurals)."""
+    lower = word.lower()
+    if lower.endswith(("s", "x", "z", "ch", "sh")):
+        return word + "es"
+    if lower.endswith("y") and lower[-2:-1] not in ("", "a", "e", "i", "o", "u"):
+        return word[:-1] + "ies"
+    return word + "s"
+
+
+def words_for(unit_word: str, numbered: bool) -> dict:
+    """
+    words() with the two menus' own filled in for this course (#595,
+    myProgress.filter.words): "Unit:" and "All Units", or the course's word
+    for a unit. A club has no units, so its unit menu has no word - the page
+    then draws none - and its sentence for no matches does not name one.
+    """
+    said = words()
+    if numbered:
+        said["unitMenu"] = ""
+        said["allUnits"] = ""
+        said["noMatches"] = said["noMatchesWithoutUnits"]
+    for key in ("unitMenu", "allUnits", "noMatches"):
+        said[key] = said[key].replace("{units}", plural_of(unit_word)).replace("{unit}", unit_word)
+    return said
+
+
 def notes() -> dict:
     """What a teacher reads on a `plantoir: note:` line (myProgress.notes)."""
     return _words_without_notes(rules()["notes"])
@@ -323,7 +350,7 @@ def unit_label(title: str, pattern: str, unit_word: str, numbered: bool, class_f
 
 
 def plan(page: bool, reason: str, slug: str, headings: list, classes: list,
-         first_class_of: dict, gate: list) -> dict:
+         first_class_of: dict, gate: list, said: dict) -> dict:
     """What quartz/plantoir_progress.json carries (myProgress.plan)."""
     normalised = []
     for heading in headings:
@@ -334,7 +361,7 @@ def plan(page: bool, reason: str, slug: str, headings: list, classes: list,
         "reason": reason,
         "slug": slug,
         "headings": normalised,
-        "words": words(),
+        "words": said,
         "notes": notes(),
         "classes": classes,
         "firstClassOf": first_class_of,

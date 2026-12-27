@@ -81,15 +81,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `publish-pages` | Hide pages | Choose Hide Pages and follow |  | 5 |
 | `publish-pages` | Publish pages | Tick the pages to publish, |  | 5 |
 
-## #903
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `assistants` | The three Plantoir works with | Each Revise With menu ends |  | 4 |
-| `copilot` | opening | Plantoir can also set the |  | 4 |
-| `revise-with` | opening | Plantoir can also set the |  | 4 |
-| `set-up-assistant` | opening | Plantoir can set up an |  | 4 |
-
 ## #915
 
 | Page | Heading | The paragraph opens | Note | Batch |
@@ -169,7 +160,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `course-settings` | How a page's curriculum connection looks | A page can end with | the whole section, and the last sentence of the Content Structure row in the table | 6 |
-| `course-settings` | How a page's curriculum connection looks | A page can end with | when #1070 lands add ruling 107: if one page cannot be changed, none is, the choice goes back, the message names the page and what holds it; typed labels need control ids | 6 |
 | `coverage` | If it does not work | A lesson is missing from | its last sentence | 6 |
 | `coverage` | Link a lesson to its expectations | The heading does not make | never printed: true of the folded form only once #1070 changes the print rule; and once #1070 lands a new course starts folded, ruling 138, so the steps show the other form | 6 |
 | `coverage` | Listed in full, or folded into a box | A page that addresses several | the whole section | 6 |
@@ -253,5 +243,4 @@ issue merges.
 |---|---|
 | #763 | `later-classes`, `publish-pages`, `publish-and-deploy` |
 | #884 | `copilot` (the whole page, on Windows) |
-| #903 | `quitting` |
 | #1014 | `right-click-menus` (the whole page, on Windows) |

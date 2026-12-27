@@ -740,11 +740,19 @@ internal abstract record UndoTreeReading
     /// removed, when a file's content is missing or a write fails, or when
     /// anything is at the place already.
     /// </summary>
-    internal static bool Make(UndoTreeListing listing, IReadOnlyDictionary<string, byte[]> contents, string fullPath, bool failTheWrite = false)
+    /// <param name="theDiskIsFull">Whether a full disk is why it was not made, told by the system's error.</param>
+    /// <param name="failTheWrite">A test's: fails as a full disk does.</param>
+    internal static bool Make(UndoTreeListing listing, IReadOnlyDictionary<string, byte[]> contents, string fullPath, out bool theDiskIsFull,
+                              bool failTheWrite = false)
     {
+        theDiskIsFull = failTheWrite;
         if (UndoLinks.Look(fullPath) != UndoLinks.What.Nothing) return false;
         try { Directory.CreateDirectory(fullPath); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            theDiskIsFull = Models.RestoreSwap.SaysTheDiskIsFull(error);
+            return false;
+        }
         bool made = !failTheWrite;
         try
         {
@@ -766,7 +774,11 @@ internal abstract record UndoTreeReading
                 stream.Flush(flushToDisk: true);
             }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { made = false; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            made = false;
+            theDiskIsFull = Models.RestoreSwap.SaysTheDiskIsFull(error);
+        }
         if (!made)
         {
             UndoLinks.RemoveFolder(fullPath);

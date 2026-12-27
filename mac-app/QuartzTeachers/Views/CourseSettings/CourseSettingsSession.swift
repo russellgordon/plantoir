@@ -69,6 +69,11 @@ final class CourseSettingsSession {
     /// every Edit > Undo does, gives the same page a new `Course`.
     @ObservationIgnored private var autosavesCourse: Course? = nil
 
+    /// What Curriculum connections binds to (#1070), made when the page first
+    /// asks for it. Here, not in the form: a change that stops is said even
+    /// when Planning has been chosen meanwhile.
+    @ObservationIgnored private var madeConnectionChoice: CurriculumConnectionChoice? = nil
+
     /// The section the "Settings for" pop-up button names; nil until the
     /// form has been shown, or when the course has no sections.
     var chosenSection: Int? = nil
@@ -159,6 +164,33 @@ final class CourseSettingsSession {
         )
         madeAutosave = made
         autosavesCourse = course
+        return made
+    }
+
+    /// The one Curriculum connections choice of this course's page: made anew
+    /// when the page shows a course read again, but not while a change is
+    /// being made or one that stopped is still to be answered.
+    func connectionChoice(for course: Course) -> CurriculumConnectionChoice {
+        if let madeConnectionChoice {
+            let isOfThisCourse: Bool = madeConnectionChoice.course === course
+            let isStillNeeded: Bool = madeConnectionChoice.isStillNeeded
+                && madeConnectionChoice.course.hasTheSameSettingsFile(as: course)
+            if isOfThisCourse || isStillNeeded {
+                return madeConnectionChoice
+            }
+        }
+        let made: CurriculumConnectionChoice = CurriculumConnectionChoice(
+            course: course,
+            whenSettingsAreWritten: { [weak self] in
+                guard let autosave = self?.autosave(for: course) else {
+                    return
+                }
+                // A setting changed just before may not have been noticed yet.
+                autosave.takeAChangeNotNoticedYet()
+                await autosave.untilEverythingIsWritten()
+            }
+        )
+        madeConnectionChoice = made
         return made
     }
 

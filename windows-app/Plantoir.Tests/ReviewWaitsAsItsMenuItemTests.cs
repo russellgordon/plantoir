@@ -223,6 +223,17 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
         }
     }
 
+    /// <summary>The Help link beside a deploy token opens the PC's page about tokens (#1189), one the web copy of Help holds.</summary>
+    [Fact]
+    public void TheTokensHelpLinkOpensThePCsPage()
+    {
+        string root = ContractLoader.RepositoryRoot;
+        Assert.Contains("\"id\": \"deploy-tokens\"", File.ReadAllText(Path.Combine(root, "help", "outline.json")));
+        Assert.Equal("https://plantoir.app/help/windows/deploy-tokens.html", DeployTokenWording.HelpPage);
+        string website = File.ReadAllText(Path.Combine(root, "website", "build.py"));
+        Assert.Contains("\"windows/publish-and-deploy\", \"windows/deploy-tokens\"", website);
+    }
+
     /// <summary>Help ▸ Publishing and Deploying opens Help's own page (HIG D14), at the address the web copy gives a page.</summary>
     [Fact]
     public void PublishingAndDeployingOpensHelpsPage()
@@ -231,8 +242,8 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
         string outline = File.ReadAllText(Path.Combine(root, "help", "outline.json"));
         Assert.Contains("\"id\": \"publish-and-deploy\"", outline);
         Assert.True(File.Exists(Path.Combine(root, "help", "pages", "publish-and-deploy.md")));
-        Assert.Contains("`/help/<id>.html`", File.ReadAllText(Path.Combine(root, "help", "README.md")));
-        Assert.Equal("https://plantoir.app/help/publish-and-deploy.html", PlantoirHelp.PublishingAndDeployingPage);
+        Assert.Contains("`windows/<id>.html`", File.ReadAllText(Path.Combine(root, "help", "README.md")));
+        Assert.Equal("https://plantoir.app/help/windows/publish-and-deploy.html", PlantoirHelp.PublishingAndDeployingPage);
         string menus = File.ReadAllText(Path.Combine(root, "windows-app", "Plantoir", "MainWindow.Menus.cs"));
         Assert.Contains("Add(help, AssistWording.PublishingAndDeployingTitle, \"helpPublishingAndDeploying\"", menus);
     }

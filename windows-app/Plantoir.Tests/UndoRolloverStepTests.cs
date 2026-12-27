@@ -166,6 +166,22 @@ public sealed class UndoRolloverStepTests : IDisposable
                                                   && entry.Files.Keys.Any(path => path == Fragment));
     }
 
+    /// <summary>A rollover changes no page's text, only dates, so the record of pages as they came is left byte for byte (#1194).</summary>
+    [Fact]
+    public void ARolloverLeavesTheRecordOfPagesAsTheyCame()
+    {
+        string record = Plantoir.Core.Models.PagesAsTheyCame.RecordPath(Course);
+        byte[] before = Plantoir.Core.Models.PagesAsTheyCame.Adding([Plantoir.Core.Models.PagesAsTheyCame.DigestOf(File.ReadAllBytes(Day2))!], null)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(record)!);
+        File.WriteAllBytes(record, before);
+
+        RollOver(Workspace());
+
+        Assert.Contains("2026-09-10", File.ReadAllText(Day2));
+        Assert.Equal(before, File.ReadAllBytes(record));
+        Assert.True(Plantoir.Core.Models.PagesAsTheyCame.IsAsItCame(File.ReadAllBytes(Day2), Plantoir.Core.Models.PagesAsTheyCame.DigestsIn(before)));
+    }
+
     /// <summary>One Undo puts every file back byte for byte, the made folder taken away; Redo makes it all again.</summary>
     [Fact]
     public void OneUndoPutsAllBackByteForByte_AndRedoMakesItAgain()

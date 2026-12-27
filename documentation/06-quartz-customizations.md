@@ -320,9 +320,9 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-5 | **Sidebar omit set** | `quartz.layout.ts` | First brings the section's copy of the B1 filter up to the current version (`ensure_sidebar_hide_rule_current`), then rewrites the anchor's `const omit = new Set([...])` with the course's `hidden` list AS STORED — `.md` kept, each name a JSON string — plus `Media`, `Curriculum Coverage.md` and every other coverage map's file this build wrote (#128: one map per curriculum folder) (`names_the_sidebar_hides`, never written back). This is the moment "hide from sidebar" choices become real. |
 | C2-6 | **Folder click behaviour** | `quartz.layout.ts` | Sets `folderClickBehavior` on every `Component.Explorer({...})` to `"collapse"` (name click expands) or `"link"` (name click navigates), per `expandOnFolderClick`. |
 | C2-7 | **Custom footer** | `quartz.layout.ts`, `quartz/components/Footer.tsx` | Normalizes the layout to `Component.Footer()` and replaces the footer JSX with the teacher's raw HTML (via `dangerouslySetInnerHTML`, as an escaped string literal since #871: see "Settings written inside a TypeScript string (#871)" below). Typically a licence notice. |
-| C2-8 | **Page title** | `quartz.config.ts` | Sets `pageTitle` to `"<emoji> <label> S<N>"` — per-section emoji, the uppercased course code (or the club's custom short label when the code has no grade digit), and the optional section marker. The whole title is written as an escaped string literal (#871), so a quote or a backslash in a short label or an emoji reads back as typed. |
+| C2-8 | **Page title** | `quartz.config.ts` | Sets `pageTitle` to `"<emoji> <label> S<N>"` — per-section emoji, the uppercased course code (or the custom short label, for a course recorded as a club whatever its code and for any other whose code has no grade in it), and the optional section marker. The whole title is written as an escaped string literal (#871), so a quote or a backslash in a short label or an emoji reads back as typed. |
 | C2-9 | **Locale** | `quartz.config.ts` | Sets `locale:` to the configured code (affects all UI strings via the layer-D locale files, plus date formatting). |
-| C2-10 | **Colour scheme** | `quartz.config.ts` | Replaces the entire `colors: { lightMode: {...}, darkMode: {...} }` block with the section's chosen scheme from `colour_schemes.json` (brace-counting replacement, not regex, to handle the nested object safely). |
+| C2-10 | **Colour scheme** | `quartz.config.ts` | Replaces the entire `colors: { lightMode: {...}, darkMode: {...} }` block with the section's chosen scheme from `colour_schemes.json` (brace-counting replacement, not regex, to handle the nested object safely). A `secondary` too faint against the page is made readable first (section V, #1195). |
 | C2-11 | **Social-media previews toggle** | `quartz.config.ts` | Comments/uncomments the `Plugin.CustomOgImages()` emitter line per the `--include-social-media-previews` flag. Generating Open Graph images roughly doubles build time, so it is opt-in and typically used only for deploys. |
 | C2-12 | **Computed landing title** | `content/index.md` | The home page's frontmatter title is REPLACED with one computed from the current settings: `course_name`, the per-section grade toggle (`show_grade_in_title`), and the section-marker setting (which governs the ", Section N" suffix). Only the merged copy is written; the teacher's source file is never touched. |
 | C2-13 | **Social sharing card** | `quartz/static/og-image.png` | `social_card.py` (Pillow) redraws the 1200×630 share image every build in the section's colour scheme and fonts — course name large, emoji + course code (+ marker) beneath. Replaces the stock Quartz card the site's head already links. |
@@ -354,6 +354,7 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-38 | **A picture is never taken for a YouTube video (#940)** | `quartz/plugins/transformers/ofm.ts` | Quartz's YouTube step takes any picture whose address holds `v/` and then eleven characters for a video, so `![[Media/Dev/diagram.png]]` became an empty player. `patch_youtube_addresses` holds the step to YouTube's own addresses, on every build, by the test `videoRules.js` makes before it (`scripts/test_embeds_and_watcher.py` pins that the two are one expression). Checked in the image by `scripts/check_video_rules_against_the_site.py`. |
 | C2-39 | **A picture's size in the form with a description (#1140)** | `quartz/plugins/transformers/ofm.ts` | Quartz reads a size in `![[picture.png\|400]]` only; in `![words\|400](Media/picture.png)` it kept the bar and the number in the description and drew the picture at its own size. `patch_picture_embed_size`, on every build, reads the size with the video's expression (C2-36: a size counts only when it is all that follows a bar) and hands it on as Quartz hands on the other form's (`width`, `height` or `auto`, `alt` without the size), so #612's picture sizes treat both alike. In a table the bar is typed `\\\|`, as for any bar there. A picture with no size is untouched. A YouTube or Vimeo address keeps its ruled size (`videoEmbeds`). Checked by `scripts/test_embeds_and_watcher.py`, `scripts/check_video_rules_against_the_site.py` (`OWN_PICTURES`, and two `videoEmbeds.cases`) and, on the built site at pixel ratios 1 and 2, `browser-checks/picture_heights.mjs` phase D (Media Widths Fixture, which holds a video in both forms too: #1128). |
 | C2-40 | **A PDF or a sound file written the way a picture is (#1174, ruling 220.9)** | `quartz/plugins/transformers/ofm.ts` | Quartz turns `![words](Media/clip.mp4)` into a player and left `![words](Media/handout.pdf)` and `![words](Media/market.mp3)` as broken pictures. `patch_pdf_and_sound_as_pictures`, on every build, gives each the tag the double bracket form gives: a PDF its `<iframe class="pdf">`, a sound file (`.mp3`, `.wav`, `.m4a`, `.flac`) its `<audio controls>`, named by C2-36's namer (`title`, `aria-label`): the words typed, without a size, or the file's name. The ending is read in any capitals, and the ending and the name without what follows a "#"; the address keeps it, so `#page=3` still opens the third page of a PDF (for a sound file Quartz later tidies it, `#t=30` to `#t30`). The lines are put before Quartz's own test for a video's ending, and a picture never enters them. **A build that cannot make this change, or the video's, stops with exit 1** after the line saying why, where C2-35 and C2-37 to C2-39 only say so and go on. Checked by `scripts/test_embeds_and_watcher.py` (the stop included) and, in the image, `scripts/check_video_rules_against_the_site.py`: the `videoEmbeds.cases`, and every page with a picture read with and without this change, the same to the byte. |
+| C2-41 | **Mermaid from the site itself (#566)** | `quartz/components/scripts/mermaid.inline.ts`; `quartz/static/mermaid/`; `patches/Head.tsx` | Quartz v4.5.0 imported Mermaid 11.4.0 from `cdnjs.cloudflare.com` on every page with a diagram, and told the browser to connect there (`preconnect`) from every page of every site. `patch_mermaid_local` (marker `PLANTOIR-MERMAID-LOCAL`, idempotent, independent of the font-wait and pie patches) loads the site's own `static/mermaid/mermaid.min.js` instead, by an address made from the page's own place in the site, once, kept across the site's page changes; `patches/Head.tsx` no longer has the `preconnect`. The file is there only while a page students can see has a diagram (`page_features.GATED_ASSETS`, `has_a_mermaid_diagram`; the rule and its cases are `shared-rules.json` → `mermaidDiagrams`). Every build, so a section made before the change is healed by its next one. Measured 2026-12-25 on a site built with Quartz v4.5.0 and served under a folder, every other host refused: a flowchart, a pie chart and a sequence diagram drawn in Chrome for Testing and in WebKit, after the site's own page change and after the theme button, the engine asked for once, and a page without a diagram asking for nothing of it. Quartz's output matched the rule on all 14 contract cases. The fonts still come from Google: #566's next piece. |
 
 #### Settings written inside a TypeScript string (#871)
 
@@ -968,6 +969,32 @@ verify.sh 6h, proven against the old build). Cost: `postscript.js` +1,068
 bytes and `index.css` +59 against the figures above; no page that does not
 opt in changes.
 
+**Folded into a box, it is left off the same way (#1070, v2.0.0).** A page may
+write the connection as `> [!INFO]- Curriculum connection` instead of the
+heading (`curriculumRules.connectionForms`; both forms are read for good).
+`leftOffPaper` takes a callout whose title passes the heading's own test,
+folded or open and whatever its kind, and leaves off that callout alone: the
+box says where the connection ends, so what follows prints. Measured with real
+Quartz 4.5.0 and Chrome for Testing 155 on the example course, its 71
+connections as they are and then all in boxes: the same 343 files, the
+Curriculum Coverage page byte for byte the same, every page's links the same,
+and a worksheet's three handouts and its ⌘P the same words. The one difference
+is the rule for every folded callout: ⌘P on a page that is NOT printable prints
+the box's title and not what is folded inside, where the heading form prints
+the expectations.
+
+**Listed in full with words after it, the connection ends at its mark (ruling
+234.3).** The build puts an empty element after each `%%curriculum-end%%` on a
+page that prints (`build_site.with_the_curriculum_end_shown`), and
+`leftOffPaper` ends the connection there. `print_handout.mjs` prints the fixture
+Printable Listed both ways and reads the PDFs: a sentence and a smaller heading
+after one mark and a list straight under another are on paper, and no
+expectation is. `verify.sh` then breaks a copy of that page four ways
+(`browser-checks/lib/spoil_listed_connection.py`: either mark gone, the heading
+not known, the handout refused), and each must fail for its own reason. Seen
+2026-12-25 on a site built outside the image (Quartz 4.5.0, Node 22.6), in
+Chrome for Testing 155, and the whole page once in Playwright's WebKit too.
+
 ### F5. Plantoir's own preview
 
 A `WKWebView` inside the app shows no print dialog and opens no new windows
@@ -1534,8 +1561,8 @@ so the rule beats Quartz's only by being more specific. No stock rule sets
 adds one has to be checked against this.
 
 **What it leaves unchanged.** Nothing styles the link: its colour (`--dark`
-at .75), the current page's (`--tertiary` at 1) and hover (`--tertiary`) stay
-Quartz's own rules, and because the dot is on the ROW it does not follow
+at .75) stays Quartz's own rule, the current page's and hover are section V's
+(#1195), and because the dot is on the ROW it does not follow
 them. Every page's HTML is unchanged by construction — the change is a
 stylesheet and no `.tsx` render changed, and Quartz links `index.css` by a
 fixed name — and `postscript.js` gains nothing (no script). The sidebar is
@@ -1571,7 +1598,7 @@ dot's computed colour and opacity. The alternatives, same method:
 | `--darkgray` at .75 | 3.49 (desert-sandstone) | 7.30 | 0 / 86 |
 | `--darkgray` at .5 | 2.16 | 3.90 | 43 light: REJECTED |
 | `--gray` | 1.72 | 2.52 | 47: REJECTED |
-| `--secondary` / `--tertiary` | 1.74 / 1.46 | 1.06 / 2.59 | 6-17 schemes: REJECTED, and they already mean "link" and "here" |
+| `--secondary` / `--tertiary` | 1.74 / 1.46 | 1.06 / 2.59 | 6-17 schemes (`--secondary` measured before #1195, section V): REJECTED, and they already mean "link" and "here" |
 
 **Why the dot is out of the line (the first implementation's limit, gone).**
 The first implementation drew the dot as an inline-block `::before` with a
@@ -1615,11 +1642,16 @@ check holds every row's dot level with its own title's first line.
   edge, and the dot is left of line one and level with it; on EVERY page row
 (the too-wide first word included) the dot's middle is inside the title's
 first line and left of it; the current page's
-  link is `--tertiary` at 1, a hovered link (CDP mouse move, read until two
-  reads agree, since Quartz eases colour over .2 s) is `--tertiary`, and the
+  link is `--pl-current-page` at 1 on its band, a hovered link (CDP mouse move,
+  read until two reads agree, since Quartz eases colour over .2 s) is
+  `--pl-pointed-at` at 1, each at least 4.5:1 (section V), and the
   dot is the same on the current, hovered and a plain row; contrast as above.
   All again in dark mode (emulated, reloaded, `saved-theme` asserted), on the
-  folder's own folder page (`Discussions/index.html`), and under emulated
+  folder's own folder page (`Discussions/index.html`). On those two dark loads
+  the footer's words, and on the folder page a date in the list of pages, are
+  read as they are seen, opacity counted, and must be no fainter than
+  `darkgray` at .7 and .6, as Quartz draws them (section V, ruling 255.2; .1
+  is allowed for rounding). Then under emulated
   forced colours, where every dot must be at least 3:1 against its row (a
   drawn box is not enough: Chrome forces a background to Canvas and keeps its
   alpha, so without the `CanvasText` block the dot is still "there", Canvas on
@@ -3016,7 +3048,7 @@ Quartz's box was measured across the 43 colour schemes of
 `support/colour_schemes.json`, light and dark: the unticked edge
 (`--lightgray`) 1.18-1.52:1 against `--light` everywhere (a control needs
 3:1); the ticked fill (`--secondary`) with its tick in `--light` as low as
-1.06:1; a ticked item's words (`--gray`) 1.76:1 in the default light scheme.
+1.06:1 (before #1195 made a too faint `--secondary` readable, section V); a ticked item's words (`--gray`) 1.76:1 in the default light scheme.
 Now the edge and the tick are `--darkgray` with no fill, and a ticked item's
 words and the line through them stay `--darkgray`: at least 6.06:1 in light
 mode (desert-sandstone) and 12.19:1 in dark. `scripts/test_task_box_contrast.py`
@@ -3226,8 +3258,8 @@ first linked the page directly. Nothing is sent anywhere. The rules are
 `contracts/shared-rules.json` → `myProgress` (and `myProgressBuilt` for the
 trail line); this section says how it is built and why. The Course
 Settings switch and list of headings are `myProgress.settings` (#595;
-[`08`](08-course-config-reference.md)). Left for #595: the date and unit
-filter, the print check, the skill notes.
+[`08`](08-course-config-reference.md)); the page on paper is L8 and
+its two menus L9 (#595).
 
 ### L1. The files
 
@@ -3534,6 +3566,58 @@ off (`overflow-anchor: none`, which Safari never had): the heading at the
 window's top once settled, five runs out of five; a reader who scrolls up
 at once is left there. Must-fail: the script's listener disabled in the
 built bundle.
+
+### L8. The page on paper (#595)
+
+My Progress prints as it stands, under the browser's own Print command: it is
+not a `printable: true` page, so #501's block (F9) takes the sidebars away and
+nothing else changes. Measured 2026-12-25 (M4 Pro, Chrome for Testing 155,
+EXC2O with Progress Fixture, background graphics off): in the light theme
+everything was already right. In the DARK theme the words were darkened by the
+browser for white paper, but each item's box was an edge, which it never
+darkens: no edge darker than 200 of 255, so a ticked and an unticked item
+differed by a faint tick and a strike-through alone. `progress.scss` now gives
+the marks, their ticks and the strike-through #4e4e4e there, as `tasks.scss`
+does the page's own boxes. REJECTED: opening every level for paper (the
+paper would then not be what the student sees, and a course's whole list is
+many sheets); a Print button (nothing on the page needs one).
+`browser-checks/my_progress.mjs` prints it in both themes, open and closed:
+every word shown is on the paper whole, nothing from a closed level is, and
+each mark is in ink with its tick inside it only when ticked. The reading of
+a box's ink is `browser-checks/lib/paper_ink.mjs`, shared with
+`task_boxes.mjs`. Must-fail: the four dark marks, before the rule.
+
+### L9. The two menus (#595; ruling 230.5, 2026-12-25)
+
+"Unit: All Units" and "Dates: All Dates", under the page's first sentence:
+the browser's own `<select>`s and date boxes, so each browser opens them its
+own way. `myProgress.filter` holds the words, the rule and the cases.
+
+- **One manifest, cut down, drawn by the same code.** `keepChosen` in
+  `progressRules.ts` answers a manifest with only what the menus leave, and
+  the page draws that one, so the totals, each count and the tables cannot
+  disagree. Only `.plantoir-progress-results` is drawn again on a choice; the
+  menus stay put, so the keyboard's place in them is kept.
+- **A class's day is the first ten characters of its date**, never moved to
+  the student's time zone; "last 7 days" ends today where the student is.
+  Other pages have no class, so they show only with both menus on All.
+- **The course's own word** ("Thread: All Threads") is filled in by the build
+  (`my_progress.words_for`), its plural included, and travels in the
+  manifest's words. A club's word is empty: no unit menu, and a sentence for no
+  matches that does not name one.
+- **Custom Dates opens on the first and the last class on the page**, so
+  no class disappears before the student has set a day; Other pages, which
+  have no day, do.
+- **The totals, or the sentence in their place, are one `role="status"`** that
+  stays put while its content changes, so a screen reader says the counts a
+  choice changed and not the tables under them.
+- **The choice is not remembered; which levels are open still is.** A level the
+  menus leave out is not drawn, so `rememberOpen` keeps its earlier answer
+  instead of reading "not open".
+
+On paper the menus print in the browser's light look (`color-scheme: light`
+under `@media print`): in the dark theme they printed as grey words on a dark
+block (seen, 2026-12-25).
 
 ## M. Pictures laid out before they scroll into view (#609, v1.8.4)
 
@@ -5070,7 +5154,7 @@ browsers, on the deployed sites (#597)").
 |---|---|
 | `browser-checks/rendered_features.mjs` | the checker: `--site <folder>` serves a built site itself, `--base <url/> --host <name>` reads a deployed one; `--expect-red <sabotage>\|all` proves the rows see |
 | `browser-checks/rendered_rows.json` | the rows, what each passes on, the sabotages and what each may turn red, `thirdPartyHostsToday`, the expected console lines per host, `refusedByDesign`. Data both platforms run |
-| `browser-checks/fixtures/rendered/` | twelve Markdown pages (Diagrams, Graphs, Python, Swift, Quiz, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation) |
+| `browser-checks/fixtures/rendered/` | thirteen Markdown pages (Diagrams, Graphs, Plots, Python, Swift, Quiz, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation) |
 | `browser-checks/lib/plant_rendered.py` | plants them as `Rendered Check/` in a course, makes the sketch, PDF and picture they show (recipes, not binaries), shares the folder; `remove` takes it all out again |
 | `browser-checks/lib/site_server.mjs` | serves a folder as the hosts do: addresses without `.html`, every response with the headers the site's own `_headers` gives its path (read as Netlify reads it, the path lower-cased), on `[::1]` (GeoGebra's rule, Q) |
 | `browser-checks/lib/refused_by_design.mjs` | tells a refusal the policy makes on purpose (Netlify's badge, refused in the srcdoc frame its appended loader builds) from the site's own script refused; `test_refused_by_design.mjs` beside it |
@@ -5081,8 +5165,8 @@ browsers, on the deployed sites (#597)").
 
 **The rows** are `rendered_rows.json` → `rows`, each with the words it passes
 on: mermaid (drawn, and drawn again after the site's own dark-mode button),
-katex, tikz, graph, python (Run, then a line typed live where the host
-isolates the page), swift, quiz (the contract's words), tasks, progress,
+katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
+line typed live where the host isolates the page), swift, quiz (the contract's words), tasks, progress,
 geogebra, geogebra drag, geogebra reset, geogebra keys (#807's three: the
 drag, the reset and keys while lines run), embeds (deployed sites only),
 phet (#674), pdf, print, copy (#759), heading anchor (#604, ported from
@@ -5091,6 +5175,19 @@ cold visit (#625) in WebKit only. Presses are Playwright's own, which wait
 for the element to be visible, still and topmost at its centre and then
 send the engine's own pointer events; drags and keys are the engine's input.
 Waits are on the state asked about, with a ceiling.
+
+**The statistical plots (#1093)** have a row on the Graphs page and three on a
+page of their own, Plots: every kind and every look a group's bars have, on a
+laptop and a phone (`statplot kinds`); the same with every Data line opened by a
+press and the page's print styles on (`statplot paper`); and the one sentence in
+place of a block with a mistake (`statplot mistake`). What each plot must show,
+and how it is measured and judged, is `browser-checks/lib/plots_on_the_page.mjs`,
+which `plots_draw.mjs` uses too, on the same page planted by verify.sh as its
+Plots Fixture: a new kind of plot is added to that page and that list, once.
+WebKit prints to no file here, so its paper is the print styles, and Chrome's
+is also read back from a PDF. Everything drawn is judged
+by its fill or its outline, but the shading under a normal curve is measured and
+not judged, since the curve carries the meaning.
 
 **How each judgement is made, and why.**
 
@@ -5311,7 +5408,7 @@ with no engine, 9 s. Cold visits to the isolated Python page: first contentful p
 283 ms. A census of every fixture page in both engines found no console line
 at all and only `fonts.googleapis.com`, `fonts.gstatic.com` and (on a page
 with a diagram) `cdnjs.cloudflare.com` asked of other hosts, which is
-`thirdPartyHostsToday`. Neither engine found a fault in the site the other
+`thirdPartyHostsToday` as it was then (#566 took cdnjs off it on 2026-12-25). Neither engine found a fault in the site the other
 did not; what differed was in the check itself (the drag's pacing, WebKit's
 keeping of a fragment, the keys sabotage).
 
@@ -5338,11 +5435,12 @@ build that fails is a FAIL, never a skip.
   even if `--engines` leaves it out. The release gate and the director's
   merge gate set the variable (RELEASING.md step 2, the `direct-release`
   skill).
-- **Without the network.** The mermaid and fonts rows, and the diagram part
-  of the print row, say SKIPPED by name. The clean-page row sets aside only
+- **Without the network.** The fonts row says SKIPPED by name; diagrams are
+  checked offline too since #566. (Until then the mermaid row and the diagram
+  part of the print row were skipped as well, and the numbers below are from
+  then.) The clean-page row sets aside only
   what the absent hosts make a page say, and says how many lines it set
-  aside: an unresolved name for Google's fonts or cdnjs, and Mermaid's failed
-  import. Measured with `--pretend-offline` (Chromium's resolver told the
+  aside: an unresolved name for Google's fonts. Measured with `--pretend-offline` (Chromium's resolver told the
   three hosts do not exist, WebKit's requests to them failed as an
   unresolved name): 37 OK, 0 FAIL, 6 SKIPPED, exit 3. The first version was
   red on all ten pages there. Fetching the driver or the engine without the
@@ -5364,6 +5462,7 @@ whether the rendered check covers it in WebKit:
 | `geogebra_applet.mjs` | `Fetch.requestPaused` holds the engine's request mid-open (#756) | the four geogebra rows |
 | `mermaid_draws.mjs` | the #594 policy check, kept as it was | the mermaid row, under the same policy |
 | `graphs_draw.mjs` | the page-id cases (#502) need three pages in one session | the graph row |
+| `plots_draw.mjs` | light, dark and a phone, contrast measured, the Data line by press and by key, every request (#1093); on paper, `print_plain_page.mjs` and `print_handout.mjs` with `lib/plot_on_paper.mjs` | the four statplot rows |
 | `maths_offline.mjs` | refuses every other host through `Fetch` | the katex row |
 | `quiz_check.mjs` | every quiz kind, storage refused, print order | the quiz row |
 | `task_boxes.mjs` | storage refused, transclusions, the router's reuse | the tasks row |
@@ -5873,6 +5972,115 @@ Playwright.
 Rejected: a link round each picture to its own file (the visitor leaves the
 page); a hand-made overlay (the dialog already has the keyboard, the screen
 reader and Escape right).
+
+## V. A scheme's links can be read (#1195, v2.0.0)
+
+**The rule** (rulings 238.1 and 238.2, 2026-12-25). A scheme's `secondary` is
+what links, the sidebar's folder names, buttons and plots wear, on the page
+colour `light`. Where the two are under **4.5 to 1** (WCAG 2.2, 1.4.3, the
+level for words), the colour is made lighter or darker, only as far as it
+needs. Where it is black or grey (its red, green and blue within 8 of each
+other), the scheme's other colour, `tertiary`, takes its place, moved the same
+way if it needs it. A look that already reads is unchanged, byte for byte.
+
+**Why.** Of the 86 looks (43 schemes, light and dark) 24 were under 4.5, and
+seven dark ones under 1.2: black links on a black page.
+
+| Look | Before | After |
+|---|---|---|
+| New York Yankees, dark | 1.07 | 5.45 (its other colour) |
+| Pittsburgh Pirates, dark | 1.06 | 10.60 (its other colour, gold) |
+| Arizona Diamondbacks, dark | 1.17 | 4.52 |
+| Toronto Blue Jays, light | 2.35 | 4.51 |
+| Solar Dawn, light | 2.07 | 4.53 |
+
+**Where it lives.** `scripts/scheme_colours.py`, applied where the schemes are
+read: `build_site.load_colour_schemes` (the site and the Coverage tab's map)
+and `social_card._load_scheme_colors` (the sharing card's title). The VALUE of
+`--secondary` changes and no variable is added, so everything that reads it
+follows, plots and pie charts included. A scheme added later is covered, and a
+course that exists gets it at its next build. Hue and saturation are kept;
+lightness moves 0.002 at a time until the ratio is met, so a moved colour
+ends between 4.50 and 4.56. `scripts/test_scheme_colours.py` measures every
+look with arithmetic of its own.
+
+**The apps show the same colour.** The first swatch under the colour-scheme
+picker in New Course and the links in a section's picture in Course Settings
+(both light only) show the colour the site wears; read as written, 11 light
+looks would differ. The apps work nothing out:
+`scripts/make_scheme_colours.py` runs the rule above over every listed scheme
+and writes `contracts/scheme-colours.json` (86 looks), which travels in both
+apps, and each app puts its `link` in place of the scheme's `secondary` where
+it loads the schemes (`ColourSchemeCatalog` on both). An unlisted scheme has
+the looks of the one its `sameAs` names. After a scheme or the rule changes,
+run the script and commit what it writes: `scripts/test_make_scheme_colours.py`
+fails until the file matches what the build gives a site. The apps' tests are
+`SectionPreviewTests` and `SectionPreviewLookTests`. If the file cannot be
+read, a scheme's own colour is shown.
+
+**Rejected.** Black becomes grey, with no other colour brought in (1b): grey
+links look much like the words around them. Mending the plots only (1c): links
+and folder names stay unreadable. 3 to 1, the level for buttons and charts:
+links and folder names are words, and 24 looks would still miss it. Editing
+`support/colour_schemes.json`: a scheme added later would not be covered, and
+the scheme's own colours would be lost. The same arithmetic written again in
+Swift and in C#: three copies of a search whose answer turns on rounding, to
+be kept alike by hand.
+
+**The page you are on, and the link pointed at** (ruling 239.2). Quartz gives
+both `--tertiary`, which was under 4.5 to 1 in 30 of the 86 looks, 1.46 at
+worst. The link pointed at, by the mouse or the keyboard, is now
+`--pl-pointed-at`: `tertiary`, moved as above until it reads on `light` (30
+looks change). Quartz draws a page's name in the sidebar at .75 and a heading
+in the page's contents at .35; pointed at, both are drawn at full strength, or
+the colour would not reach 4.5. The page you are on has a band behind its name,
+as wide as the list, `--pl-current-page-band` (a tenth of `dark` over `light`,
+1.19 to 1.29 to 1 from the page), and its name is `--pl-current-page`:
+`tertiary` moved until it reads on the BAND (36 looks change). The band is
+there because a mended name is about as dark as its neighbours; it shows the
+place by shape. `tertiary` itself is left alone: a plot's third bar, the
+keyboard's outlines and the marker over selected words wear it.
+
+**The small grey words** (ruling 239.3). The date line under a page's title,
+the notices and the line of credit under a GeoGebra sketch or a PhET
+simulation, the sentence shown where a figure could not be drawn, and the
+Print menu's notes wore `--gray`, 1.72 to 3.39 to 1. They wear
+`--pl-grey-words`: `gray` moved until it reads on `light`, 4.50 to 4.56, so
+still quieter than the page's own words (`--darkgray`, never under 6.06). All
+86 looks change. Lines, and the small pictures on the copy and enlarge
+buttons, keep `--gray`. On paper a figure's words have a grey made for white.
+
+**Words that were faded.** Quartz fades some words by opacity, and no colour
+makes up for that: the date in a list of pages (.6, as low as 2.59 to 1), a
+heading of the page's contents that is not in view (.35, 1.96) and the footer
+(.7, its links 2.65). All are at full strength in a real colour. For the
+contents it is `--pl-grey-words`. The date in a list is `--pl-list-dates` and
+the footer's words `--pl-footer-words`: on a light page the same grey, and on a
+dark page `darkgray` as faint as .6 and .7 made it, which reads in every look
+(5.10 and 6.51 at worst) where the grey, at 4.5, would be fainter than Quartz's
+own (ruling 255.2). The footer's links are `--pl-footer-link`, which is
+`secondary` as faint as .7 made it, moved only where that does not read (53
+looks). Pictures in the footer stay at .7. The heading in view is `--dark`
+at full strength, not Quartz's .75: the others are stronger than they were, and
+at .75 it was only 1.21 to 1 from them in Vintage Sepia. It is now at least 2
+to 1 from them in every look, which the test holds.
+
+**Tags** sit on a tinted pill, `highlight` over what is under it, and are
+measured there: `--pl-tag` (27 looks change), `--pl-tag-pointed-at` (36), and
+in the search window `--pl-tag-matched` and `--pl-tag-in-results`, measured on
+`lightgray`, which is behind the result in hand and is the harder of the two.
+
+`scheme_colours.word_colours` makes the colours, and
+`build_site.append_word_colour_styles` writes them, with the rules that wear
+them, into `base.scss` on EVERY build in place of the last build's. They are
+made from the section's scheme, or from `quartz-standard` (Quartz's own
+colours) when none is chosen. Neither app shows these colours, so
+`contracts/scheme-colours.json` does not carry them.
+
+**Rejected.** The name mended with no band (2b): in 26 of the 30 looks it is
+then under 1.6 to 1 against the other names. The small words in the colour of
+the words around them (3b): nothing would then show that a date matters less.
+Mending `gray` itself: every table's lines would darken.
 
 ## E. Summary: what is *not* customized
 

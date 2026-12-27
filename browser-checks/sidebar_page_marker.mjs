@@ -18,10 +18,14 @@
 //    the sidebar does; the planted folders still have their chevrons;
 // 3. the long title wraps, its second line starts exactly under its first
 //    letter, and the dot sits left of the first line, inside it;
-// 4. the current page's link is still Quartz's highlight colour at full
-//    opacity, a hovered link turns the highlight colour, and the dot is the
-//    same on the current, hovered and a plain row;
-// 5. the dot's colour, blended over the sidebar's own background, against
+// 4. the current page's link is --pl-current-page on its band, at full
+//    opacity, a hovered link turns --pl-pointed-at at full opacity (#1195,
+//    ruling 239.2), each at least 4.5:1 on what is behind it, and the dot is
+//    the same on the current, hovered and a plain row;
+// 5. on a dark page, the footer's words and (on the folder's page) the dates in
+//    the list of pages are as strong as Quartz draws them, --darkgray at .7
+//    and .6, and not the fainter grey for small words (#1195, ruling 255.2);
+// 6. the dot's colour, blended over the sidebar's own background, against
 //    that background: at least 3:1 (WCAG 2.2, 1.4.11). The figure is printed;
 //
 // then all of it again in DARK mode (emulated, page reloaded), then on the
@@ -242,7 +246,11 @@ async function connect(chunk) {
       const style = getComputedStyle(row)
       const rowLeft = row.getBoundingClientRect().left
       const edge = rowLeft + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft)
-      const rects = Array.from(link.getClientRects()).map((r) => ({ left: r.left, top: r.top, bottom: r.bottom }))
+      // The words' lines, not the link's box: the current page's link is a
+      // block with a band behind it (#1195).
+      const words = document.createRange()
+      words.selectNodeContents(link)
+      const rects = Array.from(words.getClientRects()).map((r) => ({ left: r.left, top: r.top, bottom: r.bottom }))
       return { edge, rowLeft, rects }
     })()`
     const same = (one, other) => {
@@ -455,7 +463,10 @@ async function connect(chunk) {
       const link = row.querySelector(":scope > a")
       const before = getComputedStyle(row, "::before")
       return { colour: getComputedStyle(link).color, opacity: getComputedStyle(link).opacity,
-               dot: before.backgroundColor + " @ " + before.opacity, tertiary: m.resolve("var(--tertiary)"),
+               dot: before.backgroundColor + " @ " + before.opacity, tertiary: m.resolve("var(--pl-pointed-at)"),
+               here: m.resolve("var(--pl-current-page)"), band: getComputedStyle(link).backgroundColor,
+               bandWanted: m.resolve("var(--pl-current-page-band)"),
+               contrast: m.contrast(m.channels(getComputedStyle(link).color), m.channels(m.backdrop(link))),
                hovered: link.matches(":hover") }
     })()`)
     // A colour mid-transition (Quartz eases a link's colour over .2 s) is read
@@ -470,8 +481,19 @@ async function connect(chunk) {
       }
       return last
     }
+    // The date line wears the grey for words: a rule as strong as Quartz's own,
+    // so it holds only while it comes later in index.css (#1195).
+    const date = await evaluate(`(() => {
+      const m = window.__plMarker
+      const line = document.querySelector(".content-meta")
+      return line ? { colour: getComputedStyle(line).color, wanted: m.resolve("var(--pl-grey-words)") } : null
+    })()`)
+    if (current && !date) problems.push(`${mode}: the page has no date line to read`)
+    else if (date && date.colour !== date.wanted) problems.push(`${mode}: the date line is ${date.colour}, not --pl-grey-words ${date.wanted}`)
     const activeStyle = current ? await settled(active.index) : null
-    if (current && (activeStyle.colour !== activeStyle.tertiary || activeStyle.opacity !== "1")) problems.push(`${mode}: the current page's link is ${activeStyle.colour} at ${activeStyle.opacity}, not Quartz's ${activeStyle.tertiary} at 1`)
+    if (current && (activeStyle.colour !== activeStyle.here || activeStyle.opacity !== "1")) problems.push(`${mode}: the current page's link is ${activeStyle.colour} at ${activeStyle.opacity}, not --pl-current-page ${activeStyle.here} at 1`)
+    if (current && activeStyle.band !== activeStyle.bandWanted) problems.push(`${mode}: the band behind the current page is ${activeStyle.band}, not ${activeStyle.bandWanted}`)
+    if (current && activeStyle.contrast < 4.5) problems.push(`${mode}: the current page's name is ${activeStyle.contrast.toFixed(2)}:1 on its band, under 4.5:1`)
     const others = rows.filter((row) => row.kind === "page in the folder" && !row.active)
     if (others.length < 2) {
       problems.push(`${mode}: fewer than two other pages in the folder - the hover check would prove nothing`)
@@ -496,14 +518,15 @@ async function connect(chunk) {
       }
       seen.hoveredLink = hoveredStyle.colour + (hoveredStyle.hovered ? " (hovered)" : " (not hovered)")
       if (!hoveredStyle.hovered) problems.push(`${mode}: the mouse could not be put over "${hovered.title}"`)
-      else if (hoveredStyle.colour !== hoveredStyle.tertiary) problems.push(`${mode}: a hovered link is ${hoveredStyle.colour}, not Quartz's ${hoveredStyle.tertiary}`)
+      else if (hoveredStyle.colour !== hoveredStyle.tertiary || hoveredStyle.opacity !== "1") problems.push(`${mode}: a hovered link is ${hoveredStyle.colour} at ${hoveredStyle.opacity}, not --pl-pointed-at ${hoveredStyle.tertiary} at 1`)
+      else if (hoveredStyle.contrast < 4.5) problems.push(`${mode}: a hovered link is ${hoveredStyle.contrast.toFixed(2)}:1 on what is behind it, under 4.5:1`)
       if (hoveredStyle.dot !== plainStyle.dot) problems.push(`${mode}: the dot on a hovered row (${hoveredStyle.dot}) is not the dot on a plain row (${plainStyle.dot})`)
       await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1500, y: 890 })
     }
     if (current && activeStyle.dot !== plainStyle.dot) problems.push(`${mode}: the dot on the current page's row (${activeStyle.dot}) is not the dot on a plain row (${plainStyle.dot})`)
     seen.dot = plainStyle.dot
 
-    // 5. Contrast against the sidebar's own background.
+    // 6. Contrast against the sidebar's own background.
     const ratio = await evaluate(`(() => {
       const m = window.__plMarker
       const row = m.rows[${plainRow.index}]
@@ -517,6 +540,31 @@ async function connect(chunk) {
     seen.contrast = +ratio.ratio.toFixed(2)
     seen.background = ratio.ground
     if (ratio.ratio < LEAST_CONTRAST) problems.push(`${mode}: the dot is ${ratio.ratio.toFixed(2)}:1 against the sidebar's ${ratio.ground}, under ${LEAST_CONTRAST}:1`)
+  }
+
+  // 5. What is SEEN of the words, opacity counted: a colour that is right and
+  // then faded would still be too faint.
+  const darkFooterAndDates = async (mode, { dates = false } = {}) => {
+    const wanted = [{ name: "the footer's words", selector: "footer, footer *:not(a, a *)", share: 0.7 }]
+    if (dates) wanted.push({ name: "a date in the list of pages", selector: "li.section-li > .section > .meta, li.section-li > .section > .meta *", share: 0.6 })
+    for (const { name, selector, share } of wanted) {
+      const found = await evaluate(`(() => {
+        const m = window.__plMarker
+        const saysSomething = (one) => [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+        const words = [...document.querySelectorAll(${JSON.stringify(selector)})].find(saysSomething)
+        if (!words) return null
+        const ground = m.channels(m.backdrop(words))
+        const over = (colour, alpha) => m.channels(colour).slice(0, 3).map((value, i) => value * alpha + ground[i] * (1 - alpha))
+        let opacity = 1
+        for (let node = words; node; node = node.parentElement) opacity *= parseFloat(getComputedStyle(node).opacity)
+        return { seen: m.contrast(over(getComputedStyle(words).color, opacity), ground),
+                 quartz: m.contrast(over(m.resolve("var(--darkgray)"), ${share}), ground) }
+      })()`)
+      if (!found) { problems.push(`${mode}: ${name} could not be found`); continue }
+      report[`${mode}: ${name}`] = +found.seen.toFixed(2)
+      // Rounding to whole colours moves the ratio by a few hundredths.
+      if (found.seen < found.quartz - 0.1) problems.push(`${mode}: ${name}: ${found.seen.toFixed(2)}:1 on the page, fainter than the ${found.quartz.toFixed(2)}:1 Quartz draws`)
+    }
   }
 
   const everyStep = async () => {
@@ -536,13 +584,17 @@ async function connect(chunk) {
       await send("DOM.getDocument", { depth: -1 })
       const darkTheme = await evaluate(`document.documentElement.getAttribute("saved-theme")`)
       if (darkTheme !== "dark") problems.push(`dark: the page is in ${darkTheme} mode, not dark - the dark check would prove nothing`)
-      else await checkSidebar("dark")
+      else {
+        await checkSidebar("dark")
+        await darkFooterAndDates("dark")
+      }
     }
 
     if (problems.length === 0) {
       if (!(await open(folderPageUrl))) return finish(1, "FAIL: the folder page or its sidebar did not load " + folderPageUrl)
       await send("DOM.getDocument", { depth: -1 })
       await checkSidebar("the folder page, dark", { geometry: false, current: false })
+      await darkFooterAndDates("the folder page, dark", { dates: true })
     }
 
     if (problems.length === 0) {

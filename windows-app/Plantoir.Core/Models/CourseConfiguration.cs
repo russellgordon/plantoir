@@ -376,7 +376,8 @@ public sealed class CourseConfiguration
         if (ReadBytes(path).Outcome == HeldFiles.ReadOutcome.NotThere)
             throw new FileNotFoundException("the course's settings file is not there any more");
 
-        List<int> sections = new CourseConfiguration((JObject)asked.DeepClone(), []).SectionNumbers;
+        var askedSettings = new CourseConfiguration((JObject)asked.DeepClone(), []);
+        List<int> sections = askedSettings.SectionNumbers;
         var toMake = new List<SettingsAutosave.FolderToMake>();
         bool wasAdded = false;   // one already on disk too: the step is Add folder's all the same
         foreach (SettingsAutosave.FolderToMake folder in change.Folders)
@@ -393,7 +394,7 @@ public sealed class CourseConfiguration
         foreach (SettingsAutosave.FolderToMake folder in toMake)
         {
             made.Add((folder, SpecialFolderRenamer.PlanFolders(folder.Name, folder.Scope, course.DirectoryPath, sections,
-                                                               folder.Template, folder.CurriculumPageNames, folder.Created, step)));
+                                                               folder.Template, folder.CurriculumPageNames, askedSettings.CurriculumConnections, folder.Created, step)));
         }
         PlannedSave planned = PlanWrite(path, step, asked, lastSaved);
         var written = SettingsThatDiffer(planned.Before, planned.Values);
@@ -1840,14 +1841,15 @@ public sealed class CourseConfiguration
         SharedFolders.Concat(SharedFiles).Concat(PerSectionFolders).Concat(PerSectionFiles).ToList();
 
     /// <summary>
-    /// Whether this course's code names a club rather than a course —
-    /// delegates to ClubCodeRule, the shared rule both apps ask
-    /// (contracts/course-management.json -> courseCode.clubDetection): the
-    /// catalog is asked first and its answer is final, and only a code the
-    /// catalog has never heard of falls back to the fourth-character guess.
+    /// Whether this is a club (<see cref="ClubShortLabel"/>). Only "This is a
+    /// club" writes a numbered scheme, so that records one.
     /// </summary>
-    public bool IsClub(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
-        ClubCodeRule.IsClub(CourseCode, catalog);
+    public bool IsAClub(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
+        ClubShortLabel.IsAClub(CourseCode, Naming.IsNumbered, catalog);
+
+    /// <summary>Whether Course Settings has the box for the short label.</summary>
+    public bool HasAShortLabelBox(Plantoir.Core.Catalogs.CourseNameCatalog catalog) =>
+        ClubShortLabel.HasABox(CourseCode, Naming.IsNumbered, CustomShortName, catalog);
 
     // ---- Section numbers (matching the mac app's three tiers) -----------
 
@@ -2021,6 +2023,21 @@ public sealed class CourseConfiguration
         return NestedBool("show_grade_in_title", "sections", SectionKey(section), true);
     }
 
+    /// <summary>
+    /// What to save about the grade for a section about to be added: false when every section the course has
+    /// is saved as off, as a new club's are, and otherwise null, for nothing (<c>shared-rules.json</c> →
+    /// <c>wizard.clubToggle.gradeInTitle.addingASection</c>).
+    /// </summary>
+    public bool? GradeSwitchForAnAddedSection(int section)
+    {
+        var sections = SectionNumbers;
+        if (_values["show_grade_in_title"] is not JObject switches || switches["sections"] is not JObject saved) return null;
+        if (sections.Count == 0 || sections.Contains(section) || saved.ContainsKey(SectionKey(section))) return null;
+        foreach (int each in sections)
+            if (saved[SectionKey(each)] is not JValue { Type: JTokenType.Boolean } stored || (bool)stored) return null;
+        return false;
+    }
+
     public void SetShowsGradeInTitle(int section, bool value)
     {
         // The legacy course-wide Bool is replaced by the per-section map
@@ -2086,6 +2103,16 @@ public sealed class CourseConfiguration
         if (map.TryGetValue("default", out var fallback)) return PythonTruth(fallback);
         return true;
     }
+
+    /// <summary>
+    /// Which form this course's Curriculum connections take (#1070), so what
+    /// Plantoir writes into the course is in the same form as its pages. Setup
+    /// records it for a new course; absent, or a value this app does not know,
+    /// is listed in full (<c>shared-rules.json</c> →
+    /// <c>curriculumRules.connectionForms.setting</c>).
+    /// </summary>
+    public CurriculumConnectionForm CurriculumConnections =>
+        CurriculumConnectionForms.Named(StringValue("curriculum_connections"));
 
     /// <summary>
     /// Course Settings' switch (#595; <c>myProgress.settings.switch</c>): one

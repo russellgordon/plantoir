@@ -160,7 +160,9 @@ enum SectionAdder {
         // sheet's Add Section is greyed meanwhile, and refused here when the
         // click beat the grey, since the new section would copy a tree and
         // settings that change under it.
-        if CourseActivity.longChangeHoldReason(folderPath: course.workingFolderPath, courseCode: course.code) != nil {
+        // A change of the whole course outside Undo too (#1070).
+        if CourseActivity.longChangeHoldReason(folderPath: course.workingFolderPath, courseCode: course.code) != nil
+            || CourseActivity.courseIsChangingOutsideUndo(folderPath: course.workingFolderPath, courseCode: course.code) {
             throw Problem.anotherChangeIsUnderWay(course.displayCode, sectionNumber)
         }
         if course.sectionNumbers.contains(sectionNumber) {
@@ -224,6 +226,11 @@ enum SectionAdder {
         var numbers: [Int] = course.sectionNumbers
         numbers.append(sectionNumber)
         numbers.sort()
+        // Asked before the section joins the others: a club whose sections
+        // show no grade gets one that shows none (ruling 238.6, #1185).
+        if let showsGrade = course.configuration.gradeSwitch(forAddedSection: sectionNumber) {
+            course.configuration.setShowsGradeInTitle(showsGrade, forSection: sectionNumber)
+        }
         course.configuration.setSectionNumbers(numbers)
         let planned: CourseConfiguration.PlannedWrite
         do {
@@ -984,7 +991,9 @@ enum SectionAdder {
         // decides. The settings warn when the name already carries the
         // grade; resolving that is the teacher's call, never guessed.
         var titlePrefix: String = ""
-        if course.configuration.showsGradeInTitle(forSection: sectionNumber) && !gradeLabel.isEmpty {
+        let showsGrade: Bool = course.configuration.gradeSwitch(forAddedSection: sectionNumber)
+            ?? course.configuration.showsGradeInTitle(forSection: sectionNumber)
+        if showsGrade && !gradeLabel.isEmpty {
             titlePrefix = "\(gradeLabel) "
         }
         return "\(titlePrefix)\(courseName), Section \(sectionNumber)"

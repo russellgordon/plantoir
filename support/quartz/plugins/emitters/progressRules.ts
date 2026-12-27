@@ -376,6 +376,65 @@ export function buildManifest(plan: Plan, pages: CountedPage[]): Manifest {
   return { version: 1, words: plan.words, units, other: { label: plan.words.otherPages ?? "", pages: other.sort(byTitle) } }
 }
 
+// ---- The two menus (#595) ------------------------------------------------------
+
+export type DateChoice = "allDates" | "last7Days" | "last30Days" | "customDates"
+
+// Calendar days as "2026-11-04", both ends included; an empty end is open.
+// Null is every date - the only choice pages with no class are shown under.
+export type Span = { from: string; to: string } | null
+
+function daysBefore(day: string, count: number): string {
+  const [year, month, date] = day.split("-").map(Number)
+  return new Date(Date.UTC(year, month - 1, date - count)).toISOString().slice(0, 10)
+}
+
+// The days the dates menu asks for (myProgress.filter.spanCases): the last 7
+// and the last 30 end today, today one of them.
+export function dateSpan(choice: DateChoice, today: string, from: string, to: string): Span {
+  if (choice === "last7Days") {
+    return { from: daysBefore(today, 6), to: today }
+  }
+  if (choice === "last30Days") {
+    return { from: daysBefore(today, 29), to: today }
+  }
+  if (choice === "customDates") {
+    return { from, to }
+  }
+  return null
+}
+
+// A class's own calendar day, as its date is written: never moved to the
+// student's time zone.
+export function dayOf(known: ManifestClass): string {
+  return known.date.slice(0, 10)
+}
+
+// The manifest with only what the two menus leave (myProgress.filter.rule),
+// made anew: `unit` a unit table's label, or "" for every one. Pages with no
+// class belong to no unit and no day, so any choice leaves them out.
+export function keepChosen(manifest: Manifest, unit: string, span: Span): Manifest {
+  const units: ManifestUnit[] = []
+  for (const table of manifest.units) {
+    if (unit !== "" && table.label !== unit) {
+      continue
+    }
+    const classes: ManifestClass[] = []
+    for (const known of table.classes) {
+      const day = dayOf(known)
+      if (span !== null && ((span.from !== "" && day < span.from) || (span.to !== "" && day > span.to))) {
+        continue
+      }
+      classes.push(known)
+    }
+    if (classes.length > 0) {
+      units.push({ label: table.label, classes })
+    }
+  }
+  const everything = unit === "" && span === null
+  return { ...manifest, units, other: { label: manifest.other.label, pages: everything ? manifest.other.pages : [] } }
+}
+
 // ---- A student's ticks, added up ---------------------------------------------
 
 // One page's done and total (myProgress.rollUp): an item is done when the

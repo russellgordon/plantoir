@@ -57,10 +57,9 @@ public sealed class ScheduledDeployLatenessSettingTests : IDisposable
     [Fact]
     public void TheTitleAndTheCaptionAreTheContracts()
     {
-        string machine = (string)ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["platformWording"]!["machine"]!["windows"]!;
         Assert.Equal((string)Wording["settingTitle"]!, CourseSettingsWording.MayRunLateTitle);
-        Assert.Equal(((string)Wording["settingCaption"]!).Replace("this Mac", "this " + machine, StringComparison.Ordinal),
-                     CourseSettingsWording.MayRunLateCaption);
+        // Windows' own caption (ruling 223.16); settingCaption is the Mac's alone.
+        Assert.Equal((string)Wording["settingCaptionOnWindows"]!, CourseSettingsWording.MayRunLateCaption);
     }
 
     [Fact]

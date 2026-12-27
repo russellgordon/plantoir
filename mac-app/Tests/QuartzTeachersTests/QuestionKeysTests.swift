@@ -866,14 +866,15 @@ final class QuestionKeysTests: XCTestCase {
                 filesWithABareSheet.append(file.lastPathComponent)
             }
         }
-        XCTAssertEqual(questionsFound, 9, """
+        XCTAssertEqual(questionsFound, 10, """
             The name is taken, the public-address warning, after Change Password, Restore from Backup, Stop Sharing, \
-            the two that remove an assistant (#1002), Remove Token, and a pasted token's class websites (#1129)
+            the two that remove an assistant (#1002), Remove Token, a pasted token's class websites (#1129), \
+            and deleting an old website (#723)
             """)
         // The class websites question alone takes the place of the box in the
         // box's own sheet; the test below closes it by each route.
         XCTAssertEqual(filesWithABareSheet, ["DeployTokenRows.swift"], "a question is presented with a bare .sheet")
-        XCTAssertEqual(presentedSo, 8)
+        XCTAssertEqual(presentedSo, 9)
     }
 
     /// The class websites question is Cancel however its sheet closes: by

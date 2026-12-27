@@ -14,6 +14,9 @@
 //          or  {"id": n, "ok": false, "reason": "...", "texLine": n|null, "name": ..., "said": "..."}
 //   you send   {"id": n, "engine": "functionplot", "body": "..."}
 //   it says    {"id": n, "ok": true|false, "plot": {...}, "alt": ..., "unknown": [...], "problems": [...]}
+//   you send   {"id": n, "engine": "statplot", "body": "<a Vega-Lite description, as JSON>"}
+//   it says    {"id": n, "ok": true, "svg": "...", "ms": n}
+//          or  {"id": n, "ok": false, "reason": "engineMissing"|"drawingStopped", "said": "..."}
 // Jobs run one at a time, in order. The CALLER keeps the clock: a diagram
 // that never finishes (`\def\x{\x}\x` loops for ever, measured) is ended by
 // figures.py killing this process, never by anything in here.
@@ -33,11 +36,15 @@
 //            --function-plot <function-plot.js>
 //            --rules <figureRules.js, from the section's own Quartz>
 //            --quartz <Quartz's folder, for js-yaml>
+//            --plot-engine <folder of vega.min.js and vega-lite.min.js>
+//            --toolchain <contracts/toolchain.json, for those two files' hashes>
 
+import { readFileSync } from "fs"
 import { createRequire } from "module"
 import { join } from "path"
 import { pathToFileURL } from "url"
 import readline from "readline"
+import { drawSvg, loadPlotEngine } from "./plot-engine.mjs"
 
 function argument(name) {
   const at = process.argv.indexOf("--" + name)
@@ -224,6 +231,37 @@ function checkPlot(job) {
   }
 }
 
+let plotEngine = null
+
+// One statistical plot (#1093): the description scripts/plot_drawing.py wrote,
+// turned into SVG. The two engine files are loaded with the first plot, and
+// refused unless they are the pinned ones.
+async function drawStatPlot(job) {
+  const started = Date.now()
+  if (plotEngine === null) {
+    try {
+      const pins = JSON.parse(readFileSync(argument("toolchain"), "utf8")).pins
+      plotEngine = loadPlotEngine(argument("plot-engine"), pins)
+    } catch (error) {
+      const said = oneLine(error && error.message !== undefined ? error.message : error)
+      return { id: job.id, ok: false, reason: "engineMissing", said, ms: Date.now() - started }
+    }
+  }
+  current = { id: job.id, started }
+  try {
+    const svg = await drawSvg(plotEngine, JSON.parse(job.body))
+    if (!svg.startsWith("<svg")) {
+      throw new Error("what came back is not a drawing")
+    }
+    return { id: job.id, ok: true, svg, ms: Date.now() - started }
+  } catch (error) {
+    const said = oneLine(error && error.message !== undefined ? error.message : error)
+    return { id: job.id, ok: false, reason: "drawingStopped", said, ms: Date.now() - started }
+  } finally {
+    current = null
+  }
+}
+
 async function handle(message) {
   if (message.load === "tikz") {
     const started = Date.now()
@@ -241,6 +279,10 @@ async function handle(message) {
   }
   if (message.engine === "functionplot") {
     send(checkPlot(message))
+    return
+  }
+  if (message.engine === "statplot") {
+    send(await drawStatPlot(message))
     return
   }
   send({ id: message.id ?? null, ok: false, reason: "unknownEngine" })

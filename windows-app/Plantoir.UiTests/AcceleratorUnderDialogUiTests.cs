@@ -53,10 +53,14 @@ public class AcceleratorUnderDialogUiTests
         }
     }
 
-    private static List<string> Arrivals(DrivenApp app)
+    internal static List<string> Arrivals(DrivenApp app)
     {
         string record = Path.Combine(app.StateDirectory, ArrivedRecord);
-        return File.Exists(record) ? File.ReadAllLines(record).Where(l => l.Length > 0).ToList() : new List<string>();
+        if (!File.Exists(record)) return new List<string>();
+        // Plantoir may be adding a line at this moment: read so that neither shuts the other out.
+        using var open = new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(open);
+        return reader.ReadToEnd().Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Length > 0).ToList();
     }
 
     [UiFact]

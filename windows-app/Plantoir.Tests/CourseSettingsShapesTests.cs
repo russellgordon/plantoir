@@ -130,6 +130,12 @@ public sealed class CourseSettingsShapesTests : IDisposable
         Assert.Equal(wording["localeLabel"]!.ToString(), CourseSettingsWording.LocaleLabel);
         Assert.Equal(wording["localeCaption"]!.ToString(), CourseSettingsWording.LocaleCaption);
         Assert.Equal(wording["colourSchemeNoneChosen"]!.ToString(), CourseSettingsWording.ColourSchemeNoneChosen);
+        // #1070
+        var connections = ContractLoader.LoadJson("shared-rules.json")["curriculumRules"]!["connectionForms"]!["courseSettings"]!;
+        Assert.Equal(connections["label"]!.ToString(), CourseSettingsWording.ConnectionsLabel);
+        Assert.Equal(connections["buttons"]!["listed"]!.ToString(), CourseSettingsWording.ConnectionsButton(CurriculumConnectionForm.Listed));
+        Assert.Equal(connections["buttons"]!["folded"]!.ToString(), CourseSettingsWording.ConnectionsButton(CurriculumConnectionForm.Folded));
+        Assert.Equal(connections["information"]!.ToString(), CourseSettingsWording.ConnectionsInformation);
         // #595
         Assert.Equal(wording["myProgressHeader"]!.ToString(), CourseSettingsWording.MyProgressHeader);
         Assert.Equal(wording["myProgressInclude"]!.ToString(), CourseSettingsWording.MyProgressInclude);

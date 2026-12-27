@@ -167,6 +167,12 @@ final class SectionWindowControllers {
         var makeTheCoverageMapAgain: () -> Void = {
         }
 
+        /// Changes a front page left behind, before a preview the teacher
+        /// asked for outside this window (#1175): Course Settings' Preview
+        /// Again. Defaults to nothing, for a window with no section page.
+        var putTheFrontPageRight: () -> Void = {
+        }
+
         // MARK: - Functions
 
         /// Whether there is a preview to stop — building or showing, both

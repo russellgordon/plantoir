@@ -76,7 +76,8 @@ class NetlifyBadgeModuleTests(unittest.TestCase):
 
 # Copied from the inline <script type="module"> of a real built page
 # (ICS3U section 1, Style/What-This-Site-Can-Do.html, 2026-10-19): Quartz's
-# Mermaid loader, minified, as the browser receives it.
+# Mermaid loader, minified, as the browser received it until #566 gave the site
+# its own copy; kept as the shape a teacher's own script may still have.
 QUARTZ_MERMAID_LOADER = (
     'document.addEventListener("nav",async()=>{let t=document.querySelector(".center")'
     '.querySelectorAll("code.mermaid");if(t.length===0)return;'

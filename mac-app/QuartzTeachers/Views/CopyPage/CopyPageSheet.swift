@@ -63,6 +63,9 @@ struct CopyPageSheet: View {
     @State var outcome: CoursePageCopyOutcome?
     @State var problem: String?
 
+    /// What a full disk stopped, while the sheet waits to be tried again.
+    @State var stoppedByAFullDisk: CopyStoppedByAFullDisk?
+
     /// Whether the pages this page links to come along. Russell's one
     /// checkbox, on by default.
     @State var alsoCopiesLinkedPages: Bool = true
@@ -170,6 +173,18 @@ struct CopyPageSheet: View {
         return nil
     }
 
+    /// Why the press is refused while either course is being changed whole
+    /// outside Undo (#1070), or nil. The button is greyed by it with no line,
+    /// as everything such a change greys is.
+    var refusedForAnotherChange: String? {
+        guard let workspaceURL = workspace.workspaceURL, let page = picker.chosenPage, let destinationCourse else {
+            return nil
+        }
+        return CopyPageSheet.whyAnotherChangeRefuses(
+            page: page.pageName, workspacePath: workspaceURL.path, source: source, destination: destinationCourse
+        )
+    }
+
     var canCopy: Bool {
         return stage == .choosing
             && picker.chosenPage != nil
@@ -208,6 +223,10 @@ struct CopyPageSheet: View {
                 RefusedEntry.sentence(problem)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("copyPageProblem")
+            }
+
+            if let stoppedByAFullDisk {
+                CopyPageStoppedView(stopped: stoppedByAFullDisk)
             }
 
             buttons
@@ -358,6 +377,9 @@ struct CopyPageSheet: View {
             courseName: destinationFacts?.displayName ?? "",
             folderName: destinationFolderName,
             sourceNoun: source.configuration.classNoun,
+            cap: stoppedByAFullDisk == nil
+                ? CopyPageChecklist.tallestList
+                : CopyPageChecklist.tallestListAboveAStoppedCopy,
             kept: Binding(
                 get: { return keptLinkedPages },
                 set: { updated in
@@ -416,7 +438,7 @@ struct CopyPageSheet: View {
                         lookAtWhatItWouldDo()
                     }
                 }
-                .defaultButton(isEnabled: canCopy || stage == .checking)
+                .defaultButton(isEnabled: (canCopy || stage == .checking) && refusedForAnotherChange == nil)
                 .accessibilityIdentifier("copyPageButton")
             }
         }
@@ -463,6 +485,22 @@ struct CopyPageSheet: View {
         return nil
     }
 
+    /// The page's own sentence while the course it comes from, or the one it
+    /// goes into, is being changed whole outside Undo in any window (#1070),
+    /// or nil: a page read or written then could be in either form.
+    static func whyAnotherChangeRefuses(
+        page: String, workspacePath: String, source: Course, destination: Course
+    ) -> String? {
+        for course in [source, destination] {
+            if CourseActivity.courseIsChangingOutsideUndo(folderPath: workspacePath, courseCode: course.code) {
+                return RefusedForAnotherChange.said(
+                    RefusedForAnotherChange.copyPage(page: page, course: course.displayCode, listIsBusy: false)
+                )
+            }
+        }
+        return nil
+    }
+
     /// What a skip reads as. The sentence is chosen here rather than carried
     /// on the skip, so the rule and the wording stay in separate places.
     static func sentence(for skip: CopySkip, couldNotBeRemoved: [String] = [], noun: ClassNoun) -> String {
@@ -500,6 +538,8 @@ struct CopyPageSheet: View {
             return CopyPageWording.thePicturesCouldNotBePointedAtTheirNewNames(page: skip.name)
         case .thePageCouldNotBeRead, .thePageCouldNotBeWritten:
             return CopyPageWording.thePageCouldNotBeWritten(page: skip.name)
+        case .thePageCouldNotBeWrittenTheDiskIsFull:
+            return CopyPageWording.thePageCouldNotBeWrittenTheDiskIsFull(page: skip.name)
         case .anotherChangeIsStillBeingMade:
             return RefusedForAnotherChange.said(RefusedForAnotherChange.copyPage(
                 page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
@@ -566,6 +606,7 @@ struct CopyPageSheet: View {
             return
         }
         problem = nil
+        stoppedByAFullDisk = nil
         stage = .working
         Task { @MainActor in
             let plan: CoursePageCopyPlan = await CoursePageCopyPlanner.planning(request)
@@ -603,11 +644,16 @@ struct CopyPageSheet: View {
             return
         }
         problem = nil
+        stoppedByAFullDisk = nil
 
         // Asked AGAIN here, on the main actor, immediately before anything is
         // written — the sheet may have been open while a deploy started.
         if let refusal {
             problem = refusal
+            return
+        }
+        if let refusedForAnotherChange {
+            problem = refusedForAnotherChange
             return
         }
 
@@ -616,6 +662,12 @@ struct CopyPageSheet: View {
         let sourceFolderName: String = source.code
         let sourceDirectoryURL: URL = source.directoryURL
         let takeABackup: Bool = backupFileName == nil
+        let copyWasPressedAt: Stage = stage
+        // Read now: the checklist is not on the screen while the copy runs.
+        var leftOutOnTheChecklist: [CopySkip] = []
+        if stage == .checking, let shownPlan {
+            leftOutOnTheChecklist = shownPlan.skipped
+        }
 
         Task { @MainActor in
             if takeABackup {
@@ -644,14 +696,27 @@ struct CopyPageSheet: View {
                     return
                 }
             }
+            // And once the backup is made: a change can begin meanwhile.
+            if let refusedForAnotherChange {
+                stage = .choosing
+                problem = refusedForAnotherChange
+                return
+            }
             stage = .copying
             // Counted as reading from the source for the length of the pass,
             // so a replace of that reference course waits (#572).
             PageCopySourceReads.begin(sourceDirectoryURL)
             let done: CoursePageCopyOutcome = await CoursePageCopier.copying(request)
             PageCopySourceReads.end(sourceDirectoryURL)
-            outcome = done
-            stage = .finished
+            if let whatStopped = CopyPageSheet.whatAFullDiskStopped(
+                done, leftOutOnTheChecklist: leftOutOnTheChecklist, noun: source.configuration.classNoun
+            ) {
+                stoppedByAFullDisk = whatStopped
+                stage = copyWasPressedAt
+            } else {
+                outcome = done
+                stage = .finished
+            }
             workspace.reloadCourses()
             ActivityTrail.note(
                 .pagesCopiedFromAnotherCourse,
@@ -669,6 +734,7 @@ struct CopyPageSheet: View {
     func copyAnother() {
         outcome = nil
         problem = nil
+        stoppedByAFullDisk = nil
         shownPlan = nil
         keptLinkedPages = []
         candidates = []
@@ -683,6 +749,28 @@ struct CopyPageSheet: View {
         // tap target in `SearchablePickerField`), and that is the honest
         // behaviour until the focus can be placed without guessing at when
         // the field joins the responder chain.
+    }
+
+    /// What the sheet says above Cancel and Copy when a full disk stopped the
+    /// copy, a line for each page not copied; nil for any other outcome. The
+    /// sheet stays to be tried again (ruling 222.1), so a page its checklist
+    /// already says is left out is not said a second time.
+    static func whatAFullDiskStopped(
+        _ outcome: CoursePageCopyOutcome, leftOutOnTheChecklist: [CopySkip], noun: ClassNoun
+    ) -> CopyStoppedByAFullDisk? {
+        guard outcome.wasStoppedByAFullDisk else {
+            return nil
+        }
+        var notYetSaid: [CopySkip] = []
+        for skip in outcome.skipped {
+            if !leftOutOnTheChecklist.contains(skip) {
+                notYetSaid.append(skip)
+            }
+        }
+        let lines: [String] = CopyPageResultView.skipLines(
+            for: notYetSaid, couldNotBeRemoved: outcome.couldNotBeRemoved, noun: noun
+        )
+        return CopyStoppedByAFullDisk(lines: lines)
     }
 
     /// The one line the trail keeps: which course the pages came from, where

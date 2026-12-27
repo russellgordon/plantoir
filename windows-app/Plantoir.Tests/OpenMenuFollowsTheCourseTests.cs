@@ -282,7 +282,7 @@ public sealed class OpenMenuFollowsTheCourseTests : IDisposable
         foreach (string item in new[] { "PublishPages", "HidePages", "PublishClassForADate", "AddClass" })
             Assert.Contains("AddFunction(SubjectMenuRules.Item." + item + ", ", menu);
         Assert.Equal(2, menu.Split("RunSectionVerbFromARow(").Length);
-        Assert.Contains("menu.Items.Add(Ruled(ruled, item, MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item)))));", menu);
+        Assert.Contains("menu.Items.Add(Ruled(ruled, item, MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item, row), item))));", menu);
         Assert.Contains("ReadsTheRuleWhileOpen(menu, row, ruled);", menu);
 
         string helper = Method(Source("Plantoir", "Views", "SidebarPane.Menus.cs"), "private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)", "private ");

@@ -57,13 +57,13 @@ On a Mac, the plan says three things:
 
 {{windows}}
 3. Set {{control:deployAt}} to the day and the time. They start at 6:30 tomorrow morning. A time that has already passed cannot be scheduled.
-4. Read the words under the time. In a small window, scroll them. They name the section and where it deploys to. They say that anything you write before then goes out with the deploy. They also say what this {{machine}} needs at that moment.
+4. Read the words under the time. In a small window, scroll them. They say where the section deploys to. They say that anything you write before then goes out with the deploy. They also say what this {{machine}} needs at that moment.
 
-On a PC, the dialog says three things:
+On a PC:
 
 - The PC must be switched on and awake, with its lid open.
 - On battery, a PC goes to sleep sooner, so keep it awake until then.
-- Plantoir does not wake the PC. If the PC is off or asleep at the time, the deploy runs when the PC next wakes. That could be after the class it was for. If that is too late, Plantoir cancels the deploy. See the part on how late a deploy may still run, below.
+- Plantoir does not wake the PC. If the PC is off or asleep at the time, the deploy runs the next time the PC is on and you are signed in. That could be after the class it was for. If that is too late, Plantoir cancels the deploy. See the part on how late a deploy may still run, below.
 {{/windows}}
 
 {{picture:schedule-deploy-1}}
@@ -106,7 +106,7 @@ A {{machine}} that was asleep or switched off runs the deploy when it is next aw
 {{/mac}}
 
 {{windows}}
-A {{machine}} that was off or asleep runs the deploy when it next wakes. You choose how long after the set time that is still worth doing.
+A {{machine}} that was off or asleep runs the deploy the next time it is on and you are signed in. You choose how long after the set time that is still worth doing.
 {{/windows}}
 
 1. Select the course, and open the {{control:deployingPart}} part of its settings.

@@ -1289,6 +1289,12 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     /// A hand-over of the no-folder list (#899 M5) has appended its steps
     /// to the working folder's list and has not cleared the no-folder list.
     case afterTheHandOverAppended
+    /// A change made outside Undo (#1070) has ended, and the folder of its
+    /// list has not gone yet.
+    case beforeAnOutsideUndoListGoes
+    /// That folder is being taken away, and this many of its parts have
+    /// gone.
+    case whileAnOutsideUndoListGoes(Int)
 }
 
 nonisolated enum UndoKillPoints {
@@ -1357,6 +1363,11 @@ nonisolated enum UndoKillPoints {
     /// test may change the disk here, as another program could in that
     /// instant. Set only by tests.
     static let exclusiveRenameFailsSeam: UndoSeam<(@Sendable (String, String) -> Int32?)?> = UndoSeam(nil)
+
+    /// Answers an error number to make making the folder at a path fail, as a
+    /// full disk does (`ENOSPC`, `UndoPlacePath.makeFolders`); nil lets it be
+    /// made. Set only by tests.
+    static let makingAFolderFailsSeam: UndoSeam<(@Sendable (String) -> Int32?)?> = UndoSeam(nil)
 
     /// Answers an error number to make the look before a plain rename fail,
     /// as a drive failing in that instant does (`UndoPlacePath.lookAt`); nil
@@ -1505,6 +1516,16 @@ nonisolated enum UndoKillPoints {
         }
         set {
             exclusiveRenameFailsSeam.value = newValue
+        }
+    }
+
+    /// `makingAFolderFailsSeam`'s value, read and written under its lock.
+    static var makingAFolderFails: (@Sendable (String) -> Int32?)? {
+        get {
+            return makingAFolderFailsSeam.value
+        }
+        set {
+            makingAFolderFailsSeam.value = newValue
         }
     }
 
@@ -1865,6 +1886,8 @@ nonisolated enum UndoTrailHook {
                 return "the working folder's identifier was being made"
             case .namesTwoWorkingFolders:
                 return "the change named a place outside its working folder"
+            case .theListIsGone:
+                return "the list was gone"
             }
         }
         return "the list could not be written"

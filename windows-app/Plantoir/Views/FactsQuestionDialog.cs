@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Plantoir.Core.Models;
 
@@ -30,10 +31,11 @@ public static class FactsQuestionDialog
     /// </summary>
     public static ContentDialog Make(FactsQuestion question, string identifier)
     {
+        StackPanel body = Body(question, identifier, reportsAProblem: false);
         var dialog = new ContentDialog
         {
             Title = question.Title,
-            Content = Body(question, identifier, reportsAProblem: false),
+            Content = body,
             PrimaryButtonText = question.Action,
             CloseButtonText = question.Cancel,
         };
@@ -43,7 +45,24 @@ public static class FactsQuestionDialog
         dialog.Resources["ContentDialogMaxWidth"] = Width;
         AutomationProperties.SetAutomationId(dialog, identifier);
         DialogButtons.AskWithNoDefault(dialog);
+        body.Loaded += (_, _) => ShowTheWholeTitle(dialog);
         return dialog;
+    }
+
+    /// <summary>
+    /// WinUI's dialog draws at most two lines of its title and cuts the rest
+    /// off with nothing to say so (<c>MaxLines="2"</c> in its own template),
+    /// so the question about a reference course's name that is taken ended at
+    /// "replace it with the" (#826). A question is read to its end, as the
+    /// Mac's is: as many lines as its words need. The title stays a plain
+    /// string in WinUI's own style (<c>DialogTitleScanTests</c>).
+    /// </summary>
+    private static void ShowTheWholeTitle(ContentDialog dialog)
+    {
+        if (DialogButtons.TemplatePart(dialog, "Title") is not Control title) return;
+        title.ApplyTemplate();   // its presenter may not be made yet
+        if (VisualTreeHelper.GetChildrenCount(title) > 0 && VisualTreeHelper.GetChild(title, 0) is ContentPresenter words)
+            words.MaxLines = 0;   // no limit
     }
 
     /// <summary>
@@ -100,7 +119,7 @@ public static class FactsQuestionDialog
         return sentence;
     }
 
-    /// <summary>The facts: the label's column is as wide as its longest label, and each value wraps in its own.</summary>
+    /// <summary>The facts: the label's column is as wide as its longest label, up to <see cref="WidestLabel"/>, and each value wraps in its own. Schedule a deploy shows them under its day and time (ruling 222.11).</summary>
     internal static Border TheFacts(IReadOnlyList<FactsQuestionRow> rows, string identifier)
     {
         var table = new Grid { ColumnSpacing = 12, RowSpacing = 7 };
@@ -117,6 +136,8 @@ public static class FactsQuestionDialog
                 FontSize = FactSize,
                 FontWeight = FontWeights.SemiBold,
                 TextAlignment = TextAlignment.Right,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = WidestLabel,
             };
             // Narrator reads the label with its value, once, from the value.
             AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
@@ -158,6 +179,9 @@ public static class FactsQuestionDialog
     }
 
     private const double FactSize = 13;
+
+    /// <summary>About two fifths of the facts: at Windows' larger text sizes a long label wraps, and the values keep the rest.</summary>
+    private const double WidestLabel = 200;
 
     /// <summary>Read as markup so the tint is a ThemeResource, and follows Light, Dark and the contrast themes while the question is up.</summary>
     private const string TintedBlock =

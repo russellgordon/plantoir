@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import QuartzTeachers
 
@@ -1782,6 +1783,67 @@ final class AssistToolRunnerTests: XCTestCase {
         SectionSchedulePrompt.shared.acceptOffer()
         XCTAssertNotNil(SectionSchedulePrompt.shared.request)
         XCTAssertNil(SectionSchedulePrompt.shared.offer)
+    }
+
+    /// Asked when a section meets, with nothing on file, the offer and the
+    /// window it opens have no line under them saying that nothing is on file
+    /// (ruling 231.3); a command that needs the dates still says why.
+    @MainActor
+    func testOnlyACommandThatNeedsTheDatesSaysWhy() async throws {
+        let made = try makeRunner()
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+            SectionSchedulePrompt.shared.stopAsking()
+        }
+        SectionSchedulePrompt.shared.stopAsking()
+
+        let outcome: AssistToolOutcome = await made.runner.run(call: call(
+            "read_remembered_timetable", arguments: ["course": "ICS3U", "section": 1]
+        ))
+        XCTAssertEqual(
+            outcome.summary, "I don't know when ICS3U Section 1 meets yet. " + AssistWording.mayIAskForYourDates
+        )
+        let offer = try XCTUnwrap(SectionSchedulePrompt.shared.offer)
+        XCTAssertEqual(offer.reason, "", "the offer has a line that says nothing is on file")
+        SectionSchedulePrompt.shared.acceptOffer()
+        let request = try XCTUnwrap(SectionSchedulePrompt.shared.request)
+        XCTAssertEqual(request.reason, "", "Class Dates has a line that says nothing is on file")
+        SectionSchedulePrompt.shared.stopAsking()
+
+        try write(page: "Unit 1, Day 1", publish: "true", date: "2025-09-08", body: "One.", in: made.course)
+        _ = await made.runner.run(call: call(
+            "re_date_classes", arguments: ["course": "ICS3U", "section": 1]
+        ))
+        XCTAssertEqual(
+            SectionSchedulePrompt.shared.offer?.reason, AssistWording.datesToReDate(noun: ClassNoun.class),
+            "a command that needs the dates no longer says so"
+        )
+    }
+
+    /// With no line to say, neither the window nor the offer keeps a place
+    /// for one: each is shorter by at least the line.
+    @MainActor
+    func testNoGapIsLeftWhereTheLineWas() throws {
+        let made = try makeRunner()
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let why: String = AssistWording.datesToReDate(noun: ClassNoun.class)
+        func height(_ content: some View) -> CGFloat {
+            return NSHostingView(rootView: content.frame(width: 560)).fittingSize.height
+        }
+        let line: CGFloat = height(Text(why).font(.callout).fixedSize(horizontal: false, vertical: true))
+        XCTAssertGreaterThan(line, 0)
+
+        let window: CGFloat = height(SectionScheduleSheet(course: made.course, sectionNumber: 1))
+        let windowSayingWhy: CGFloat = height(SectionScheduleSheet(course: made.course, sectionNumber: 1, reason: why))
+        XCTAssertGreaterThanOrEqual(windowSayingWhy - window, line)
+
+        let offer: CGFloat = height(AssistDatesOfferView(reason: "", noun: ClassNoun.class, accept: {}, decline: {}))
+        let offerSayingWhy: CGFloat = height(
+            AssistDatesOfferView(reason: why, noun: ClassNoun.class, accept: {}, decline: {})
+        )
+        XCTAssertGreaterThanOrEqual(offerSayingWhy - offer, line)
     }
 
     /// And declining opens nothing at all.

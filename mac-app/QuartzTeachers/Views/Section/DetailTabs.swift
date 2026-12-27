@@ -38,21 +38,53 @@ struct DetailTabs<Tab: Hashable>: View {
     /// For UI tests.
     let identifier: String
 
+    /// The tab a tip is about, and the tip (#851).
+    var tabWithATip: (tab: Tab, tip: PlantoirTip)?
+
+    // MARK: - Computed properties
+
+    /// Where in the bar that tab is, or nil while it is not there.
+    var positionOfTheTip: Int? {
+        for index in 0..<tabs.count {
+            if tabs[index].tab == tabWithATip?.tab {
+                return index
+            }
+        }
+        return nil
+    }
+
+    /// The middle of that tab's lower edge. The bar is ONE control whose
+    /// segments are equally wide, so a tip points at a part of it.
+    var pointOfTheTip: UnitPoint {
+        guard let position = positionOfTheTip else {
+            return .bottom
+        }
+        return UnitPoint(x: (CGFloat(position) + 0.5) / CGFloat(tabs.count), y: 1)
+    }
+
+    private var bar: some View {
+        Picker("", selection: $selection) {
+            ForEach(0..<tabs.count, id: \.self) { index in
+                Text(tabs[index].title).tag(tabs[index].tab)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityLabel(Text(name))
+        .accessibilityIdentifier(identifier)
+    }
+
     // MARK: - Body
 
     var body: some View {
         HStack {
             Spacer()
-            Picker("", selection: $selection) {
-                ForEach(0..<tabs.count, id: \.self) { index in
-                    Text(tabs[index].title).tag(tabs[index].tab)
-                }
+            if let tabWithATip {
+                bar.tipPlace(tabWithATip.tip, isHere: positionOfTheTip != nil, anchor: .point(pointOfTheTip))
+            } else {
+                bar
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityLabel(Text(name))
-            .accessibilityIdentifier(identifier)
             Spacer()
         }
         .padding(.vertical, 6)

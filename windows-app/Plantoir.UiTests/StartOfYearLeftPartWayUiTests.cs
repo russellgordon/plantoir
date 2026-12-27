@@ -168,6 +168,89 @@ public class StartOfYearLeftPartWayUiTests
         Assert.True(Retry.WhileFalse(() => HiddenNow(app) == 2, Patience).Result, "Try Again did not make the section ready");
     }
 
+    /// <summary>
+    /// A front page that is read-only (#1175, ruling 223.4), through the real
+    /// window: the section is made ready, the sheet says which class the front
+    /// page still shows, and Try Again says the same until the checkbox is
+    /// cleared. MUST FAIL with the sheet closed, or with Go run again.
+    /// </summary>
+    [UiFact]
+    public void AReadOnlyFrontPageIsSaidInTheSheetAndTryAgainPutsItRight()
+    {
+        using var app = new DrivenApp(WriteTheCourseWithAReadOnlyFrontPage);
+        string front = FrontPage(app);
+        try
+        {
+            AutomationElement message = GetReadyUpToTheFrontPage(app);
+            message.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+            Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("changed nothing, the front page only", StringComparison.Ordinal), Patience).Result,
+                "the trail never said that Try Again changed nothing");
+            TheFrontPagesMessage(app);
+            Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(front));
+        }
+        finally { File.SetAttributes(front, File.GetAttributes(front) & ~FileAttributes.ReadOnly); }
+        TheFrontPagesMessage(app).FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => File.ReadAllText(front).Contains("![[Unit 1, Day 1]]", StringComparison.Ordinal), Patience).Result,
+            "Try Again did not change the front page");
+        Assert.Equal(2, HiddenNow(app));
+    }
+
+    /// <summary>Done leaves the front page as it is, and what Get Ready did is then said. MUST FAIL with Done saying nothing after it.</summary>
+    [UiFact]
+    public void DoneOnAFrontPageLeftBehindGoesOnToWhatGetReadyDid()
+    {
+        using var app = new DrivenApp(WriteTheCourseWithAReadOnlyFrontPage);
+        string front = FrontPage(app);
+        try
+        {
+            GetReadyUpToTheFrontPage(app).FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
+            string title = FrontPageStillShows.TitleFor("Unit 1, Day 2");
+            var after = Retry.WhileNull(() => DrivenApp.Once("what Get Ready did", () => app.OpenDialog() is { } next && !DrivenApp.TextsUnder(next).Contains(title) ? next : null),
+                                        Patience, TimeSpan.FromMilliseconds(250)).Result;
+            Assert.True(after is not null, "nothing said what Get Ready did once the message was closed");
+            Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(front));
+        }
+        finally { File.SetAttributes(front, File.GetAttributes(front) & ~FileAttributes.ReadOnly); }
+    }
+
+    private static string FrontPage(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "section1", "index.md");
+
+    private static void WriteTheCourseWithAReadOnlyFrontPage(string coursesDir)
+    {
+        WriteTheCourse(coursesDir);
+        string front = Path.Combine(coursesDir, Code, "section1", "index.md");
+        File.WriteAllText(front, "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\n# Most Recent Class\n![[Unit 1, Day 2]]\n",
+                          new UTF8Encoding(false));
+        File.SetAttributes(front, File.GetAttributes(front) | FileAttributes.ReadOnly);
+    }
+
+    private static AutomationElement GetReadyUpToTheFrontPage(DrivenApp app)
+    {
+        app.SelectSection(Code, 1);
+        app.PressRowMenuItem($"sidebar-{Code}-section1", StartOfYearWording.MenuItem);
+        var sheet = Retry.WhileNull(() => DialogWithPrimary(app, StartOfYearWording.GoButton), Patience, TimeSpan.FromMilliseconds(250)).Result;
+        Assert.True(sheet is not null, "the Get Ready sheet never showed Go: " + app.AnsweredSoFar);
+        sheet!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        AutomationElement message = TheFrontPagesMessage(app);
+        Assert.Equal(1, DialogsOnScreen(app));
+        Assert.Equal(2, HiddenNow(app));
+        return message;
+    }
+
+    /// <summary>The message, up with its two buttons, in Windows' words.</summary>
+    private static AutomationElement TheFrontPagesMessage(DrivenApp app)
+    {
+        var message = Retry.WhileNull(() => DrivenApp.Once("the message", () => DialogWithPrimary(app, FrontPageStillShows.TryAgainButton) is { } up
+                                            && DrivenApp.TextsUnder(up).Contains(FrontPageStillShows.TitleFor("Unit 1, Day 2")) ? up : null),
+                                      Patience, TimeSpan.FromMilliseconds(250)).Result;
+        Assert.True(message is not null, "the sheet never said that the front page is behind; the dialog on screen: " + (app.OpenDialog()?.Name ?? "none"));
+        List<string> texts = DrivenApp.TextsUnder(message!);
+        Assert.Contains(texts, text => text.StartsWith($"{Code} Section 1 is ready for the start of the year, but the front page is read-only.", StringComparison.Ordinal));
+        Assert.Contains(texts, text => text.Contains("clear the Read-only checkbox", StringComparison.Ordinal));
+        Assert.Equal(FrontPageStillShows.DoneButton, message!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.Name);
+        return message;
+    }
+
     [UiFact]
     public void EnterIsFinishAndHidesTheRest()
     {

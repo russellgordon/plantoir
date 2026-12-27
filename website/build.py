@@ -970,8 +970,10 @@ HELP_BUILDER = REPO / "help" / "build_help.py"
 HELP_FOLDER = "help"
 # Addresses the released apps open (grep both apps for plantoir.app/help/):
 # each must be a page of the web copy, or a teacher's Help button lands on
-# nothing.
-HELP_PAGES_THE_APPS_OPEN: list[str] = ["publish-and-deploy", "deploy-tokens"]
+# nothing. The Windows app opens the PC's pages (#1189).
+HELP_PAGES_THE_APPS_OPEN: list[str] = [
+    "publish-and-deploy", "deploy-tokens", "windows/publish-and-deploy", "windows/deploy-tokens",
+]
 
 
 def help_command(check_only: bool, deploying: bool, output: Path) -> list[str]:

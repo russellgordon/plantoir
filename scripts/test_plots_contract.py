@@ -1,0 +1,486 @@
+#!/usr/bin/env python3
+"""
+The rules for statistical plots (#1093), checked against themselves.
+
+`contracts/shared-rules.json` -> `plotFences` says how a teacher writes a
+```plot block and what Plantoir works out from it. Every case is run through
+scripts/plots.py. A case marked `owed` is ruled and not built yet: it is run
+too, and must NOT be met, so the mark goes with the change that builds it.
+`TheRules` holds the smallest reading of what is owed, so that such a case
+cannot contradict its own rule. scripts/test_plots.py holds what the
+contract's cases do not reach.
+
+All arithmetic is in fractions, as the rule asks: 0.3 / 0.1 is exactly 3.
+
+Stdlib only, no Node. Run with:
+
+    python3 -B scripts/test_plots_contract.py
+"""
+import base64
+import json
+import os
+import re
+import tempfile
+import time
+import unittest
+from unittest import mock
+from fractions import Fraction
+from pathlib import Path
+
+import contracts
+import plot_drawing
+import plot_words
+import plots
+import toolchain_paths
+
+SOURCES = ("page", "facts", "recommendation", "existing", "writer", "WCAG",
+           "page twenty-two", "page twenty-four", "page twenty-five", "director")
+
+
+def use_the_repository_contract():
+    repo_contracts = Path(__file__).resolve().parent.parent / "contracts"
+    if repo_contracts.is_dir():
+        toolchain_paths.CONTRACTS_DIR = repo_contracts
+    contracts.reset_cache()
+
+
+def rules(*keys):
+    return contracts.section("shared-rules", "plotFences", *keys)
+
+
+def setting(name):
+    for item in rules("settings"):
+        if item["name"] == name:
+            return item
+    raise AssertionError(f"no such setting: {name}")
+
+
+# Every place in plotFences that waits for the owner, and for which line of
+# `owed`. Held here by PLACE.
+WAITING = {}
+
+
+def kinds_in(shared: dict) -> dict:
+    for check in shared["siteHealth"]["checks"]:
+        if check["name"] == "figuresCouldNotBeDrawn":
+            return check["kinds"]
+    raise AssertionError("figuresCouldNotBeDrawn is gone")
+
+
+def without_words(shared: dict) -> list:
+    """What a teacher or a student is told of a plot that was not drawn, and
+    that has no words yet."""
+    errors = shared["plotFences"]["errors"]
+    found = []
+    for reason in errors["reasons"]:
+        if not reason["words"] or not all((one["words"] or "").strip() for one in reason["words"]):
+            found.append(reason["reason"])
+    if not (errors["whatStudentsSee"]["words"] or "").strip():
+        found.append("whatStudentsSee")
+    if not kinds_in(shared).get("statplot", "").strip():
+        found.append("kinds.statplot")
+    return found
+
+
+def not_built(shared: dict) -> list:
+    """Every place in plotFences that is ruled and that no piece has built."""
+    found = []
+    for place, item in places(shared["plotFences"]):
+        if isinstance(item.get("owed"), str):
+            found.append(place)
+    return found
+
+
+def places(value, path=""):
+    """Every object in the section, with the place it stands at."""
+    if isinstance(value, dict):
+        yield path, value
+        for key, item in value.items():
+            yield from places(item, f"{path}.{key}" if path else key)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            name = index
+            if isinstance(item, dict):
+                name = item.get("name") or item.get("type") or item.get("reason") or item.get("id") or index
+            yield from places(item, f"{path}.{name}")
+
+
+class PlotContractTests(unittest.TestCase):
+
+    def met(self, case, check):
+        """Runs `check` for a case, or, for one that is owed, sees that the
+        code does not meet it yet."""
+        if "owed" not in case:
+            check()
+            return
+        try:
+            check()
+        except (AssertionError, plots.NotBuilt, ImportError, KeyError, TypeError, ValueError, AttributeError):
+            return
+        self.fail(f"“{case['name']}” is met now: take its `owed` mark off the contract")
+
+    def same(self, found, expected, where=""):
+        """The same, numbers to 9 places. `expected` may leave out keys."""
+        if isinstance(expected, dict):
+            for key, item in expected.items():
+                self.assertIn(key, found, where)
+                self.same(found[key], item, f"{where}.{key}")
+        elif isinstance(expected, list):
+            self.assertEqual(len(found), len(expected), where)
+            for one, item in zip(found, expected):
+                self.same(one, item, where)
+        elif isinstance(expected, (int, float)) and not isinstance(expected, bool):
+            self.assertAlmostEqual(float(found), expected, places=9, msg=where)
+        else:
+            self.assertEqual(found, expected, where)
+
+    def setUp(self):
+        use_the_repository_contract()
+
+    # ---- what is settled and what is not -----------------------------------
+
+    def test_every_rule_says_who_decided_it(self):
+        """Nothing that only the writer decided may look like the owner's."""
+        for place, item in places(rules()):
+            if place and "rule" in item:
+                self.assertIn("source", item, place)
+            if "source" in item:
+                self.assertIn(item["source"], SOURCES, place)
+
+    def test_the_contrast_a_plot_owes_the_page_is_wcags(self):
+        """What the browser checks measure against, and where it comes from."""
+        contrast = rules("look", "contrast")
+        self.assertEqual((contrast["source"], contrast["section"]), ("WCAG", "1.4.3 and 1.4.11"))
+        self.assertEqual((contrast["lettering"], contrast["drawing"]), (4.5, 3))
+
+    def test_what_waits_for_the_owner_waits_in_its_place(self):
+        waiting = {}
+        for place, item in places(rules()):
+            if "awaits" in item:
+                waiting[place] = item["awaits"]
+        self.assertEqual(waiting, WAITING)
+        self.assertEqual(sorted(item["id"] for item in rules("owed")), sorted(set(WAITING.values())))
+
+    def test_what_is_ruled_and_not_built_is_on_the_list(self):
+        """A mark names a line of `ruledNotBuilt`, and a line has a mark."""
+        marks = set()
+        for _, item in places(rules()):
+            if isinstance(item.get("owed"), str):
+                marks.add(item["owed"])
+        self.assertEqual(sorted(marks), sorted(item["id"] for item in rules("ruledNotBuilt")))
+
+    def test_a_case_that_can_be_built_now_uses_nothing_that_waits(self):
+        ready = [kind["type"] for kind in rules("kinds") if "owed" not in kind]
+        self.assertEqual(ready, ["histogram", "boxplot", "scatter", "residuals", "dotplot", "stemleaf", "normal", "bar", "probability"])
+        for case in rules("blockCases"):
+            if "owed" in case or case["problem"]:
+                continue
+            self.assertIn(case["type"], ready, case["name"])
+            for name in case["settings"]:
+                self.assertNotIn("owed", setting(name), case["name"])
+
+    def test_what_he_ruled_about_defaults(self):
+        self.assertEqual(setting("outliers")["default"], "yes")       # 232.8
+        self.assertEqual(setting("outliers")["value"], ["yes", "no"])
+        self.assertIs(rules("dataLine", "openAtFirst"), False)        # 232.6
+        self.assertIsNone(setting("data")["default"])
+        self.assertEqual(setting("data")["value"], ["hide"])
+
+    def test_what_he_ruled_on_page_twenty_two(self):
+        names = [item["name"] for item in rules("settings")]
+        self.assertIn("standard deviation", names)                    # 236.1, the other way
+        self.assertNotIn("sd", names)
+        self.assertIsNone(rules("dataLine", "residualHeading", "words"))
+        for case in rules("dataLine", "onPaper", "cases"):
+            self.assertEqual((case["wordPrints"], case["numbersPrint"], case["pageIsPrinted"]), (False, False, True))
+        self.assertEqual(rules("dataLine", "word"), "Data")
+
+    def test_each_message_is_said_as_the_page_says_it(self):
+        numbers = set()
+        for reason in rules("errors", "reasons"):
+            for one in reason["words"]:
+                if "awaits" in one:
+                    continue
+                with self.subTest(message=one["message"], says=one["says"]):
+                    numbers.add(one["message"])
+                    self.assertEqual(plot_words.words_for(reason["reason"], one["given"]), one["says"])
+                    self.assertEqual(one["says"].count(" - "), 1, "what is wrong, a dash, what to do")
+        self.assertEqual(numbers, set(range(1, 34)) | set(range(37, 43)))
+        for one in rules("errors", "reasons"):
+            if one["reason"] == "tooManyBars":
+                for said in one["words"]:
+                    self.assertIn(f"can have {rules('twoGroups', 'mostBars', 'most')} - ", said["says"])
+
+    def test_every_setting_has_a_sentence_for_a_wrong_value(self):
+        for item in rules("settings"):
+            if item["value"] not in ("text", "names with commas between them"):
+                self.assertIsNotNone(plot_words.words_for("badValue", {"name": item["name"], "value": "x"}), item["name"])
+        for name in ("type", "column", "xColumn", "yColumn", "mean", "standard deviation"):
+            self.assertIn(f"no {name}: line", plot_words.words_for("settingMissing", {"name": name}))
+        self.assertEqual(set(rules("errors", "kindNames")), {kind["type"] for kind in rules("kinds")})
+
+    def test_a_description_never_gives_what_may_be_the_question(self):
+        for case in rules("description", "cases"):
+            for word in ("median", "quartile", "outlier", "deviation", "slope"):
+                self.assertNotIn(word, case["says"].lower(), case["name"])
+
+    def test_a_mistake_with_no_sentence_yet_has_none(self):
+        """None waits now; the next one that does is not to be given words."""
+        with mock.patch.object(plots, "rules", return_value=[
+                {"reason": "settingMissing", "words": [{"if": {"name": "file"}, "words": None, "awaits": "x"}]}]):
+            self.assertIsNone(plot_words.words_for("settingMissing", {"name": "file"}))
+
+    def test_a_screen_reader_is_given_every_description(self):
+        for case in rules("description", "cases"):
+            with self.subTest(case=case["name"]):
+                self.met(case, lambda case=case: self.described(case))
+
+    def described(self, case):
+        worked = plots.work_out(case["body"], "Lesson.md", "/nowhere")
+        axes = plot_drawing.axes(worked) if plot_words.needs_the_axes(worked) else None
+        self.assertEqual(plot_words.description(worked, axes), case["says"])
+
+    def test_nothing_of_the_data_line_is_on_paper(self):
+        """As the style says it. That a handout with an open line prints is seen
+        on a built page (the browser checks)."""
+        style = Path(__file__).resolve().parent.parent / "support/quartz/components/styles/figures.scss"
+        if not style.is_file():
+            self.skipTest("the site's styles are not beside the scripts here")
+        text = re.sub(r"//[^\n]*|/\*.*?\*/", "", style.read_text(encoding="utf-8"), flags=re.DOTALL)
+        gone = []
+        for selectors in re.findall(r"([^{};]+)\{\s*display:\s*none[^{}]*\}", text.partition("@media print")[2]):
+            gone.extend(one.split(">")[-1].split()[-1] for one in selectors.split(","))
+        self.met(dict(rules("dataLine", "onPaper"), name="dataLine.onPaper"),
+                 lambda: self.assertIn(".pl-statplot-data", gone))
+
+    def test_the_lettering_is_the_size_he_chose(self):
+        self.met(dict(rules("look", "lettering"), name="look.lettering"),
+                 lambda: self.assertEqual(plot_drawing.LETTERING, rules("look", "lettering", "size")))
+
+    def test_the_ten_kinds(self):
+        self.assertEqual(len(rules("tenPlots")), 10)
+        drawn = {plot["type"] for plot in rules("tenPlots")}
+        self.assertEqual(drawn, {kind["type"] for kind in rules("kinds")})
+
+    # ---- the block ---------------------------------------------------------
+
+    def test_which_blocks_are_plots(self):
+        for case in rules("fences", "cases"):
+            with self.subTest(case=case["name"]):
+                found = []
+                for plot in plots.plots_on_page(case["page"]):
+                    found.append({"block": plot["block"], "line": plot["line"]})
+                self.assertEqual(found, case["found"])
+
+    def test_reading_a_block(self):
+        for case in rules("blockCases"):
+            with self.subTest(case=case["name"]):
+                self.met(case, lambda case=case: self.read(case))
+
+    def read(self, case):
+        block = plots.read_block(case["body"])
+        self.assertEqual(block["problem"], case["problem"])
+        if case["problem"] is None:
+            self.assertEqual(block["type"], case["type"])
+            self.assertEqual(block["settings"], case["settings"])
+            self.assertEqual(block["data"], case["data"])
+            self.assertIsNone(block["awaits"])
+
+    def test_what_is_handed_to_the_drawing_step(self):
+        for case in rules("workedOut", "cases"):
+            with self.subTest(case=case["name"]):
+                self.met(case, lambda case=case: self.same(
+                    plots.work_out(case["body"], "Lesson.md", "/nowhere")["drawn"], case["drawn"]))
+
+    def test_every_kind_and_every_mistake_has_a_case(self):
+        kinds = set()
+        reasons = set()
+        for case in rules("blockCases"):
+            if case["problem"]:
+                reasons.add(case["problem"]["reason"])
+            else:
+                kinds.add(case["type"])
+        for group in (rules("file", "cases"), rules("file", "columnCases"), rules("file", "whereCases"), rules("bestFit", "cases"), rules("stemAndLeaf", "cases"),
+                      rules("limits", "cases")):
+            for case in group:
+                if case.get("problem"):
+                    reasons.add(case["problem"]["reason"])
+        for kind in rules("kinds"):
+            self.assertIn(kind["type"], kinds)
+        for error in rules("errors", "reasons"):
+            if not error.get("fromTheEngine"):
+                self.assertIn(error["reason"], reasons)
+
+    def test_a_plot_with_too_many_parts_is_a_mistake_before_any_is_made(self):
+        most = rules("limits", "most")
+        for case in rules("limits", "cases"):
+            with self.subTest(case=case["name"]):
+                started = time.monotonic()
+                result = plots.work_out(case["body"], "Lesson.md", "/nowhere")
+                self.assertLess(time.monotonic() - started, 1)
+                self.assertEqual(result.get("problem"), case["problem"])
+                self.assertEqual(result["state"], "mistake" if case["problem"] else
+                                 "plot")
+        for body in (f"type: histogram\ninterval: 1\n---\n1, {most}", f"type: stemleaf\n---\n0, {most * 10 - 1}"):
+            self.assertEqual(plots.work_out(body, "Lesson.md", "/nowhere")["state"], "plot", "the limit itself is allowed")
+        for body in (f"type: histogram\ninterval: 1\n---\n1, {most + 1}", f"type: stemleaf\n---\n0, {most * 10}"):
+            problem = plots.work_out(body, "Lesson.md", "/nowhere")["problem"]
+            self.assertEqual((problem["reason"], problem["value"]), ("tooManyParts", str(most + 1)))
+
+    def test_the_words_a_release_needs(self):
+        """The check below, seen to name each place with no words and to pass
+        when all have them."""
+        shared = json.loads((contracts.contracts_dir() / "shared-rules.json").read_text(encoding="utf-8"))
+        errors = shared["plotFences"]["errors"]
+        kinds = kinds_in(shared)
+        for reason in errors["reasons"]:
+            reason["words"] = [{"words": "words"}]
+        errors["whatStudentsSee"]["words"] = "words"
+        kinds["statplot"] = "word"
+        self.assertEqual(without_words(shared), [])
+        errors["reasons"][0]["words"] = None
+        errors["reasons"][1]["words"] = [{"words": "words"}, {"words": " "}]
+        errors["whatStudentsSee"]["words"] = None
+        del kinds["statplot"]
+        self.assertEqual(without_words(shared), [errors["reasons"][0]["reason"], errors["reasons"][1]["reason"],
+                                                 "whatStudentsSee", "kinds.statplot"])
+
+    @unittest.skipUnless(os.environ.get("PLANTOIR_RELEASE_CHECK") == "1",
+                         "A release check: run by name with PLANTOIR_RELEASE_CHECK=1 (RELEASING.md, step 1c). "
+                         "What he ruled on pages twenty-two and twenty-four is built in pieces while v2.0.0 is.")
+    def test_no_plot_can_fail_without_words_before_a_release(self):
+        shared = json.loads((contracts.contracts_dir() / "shared-rules.json").read_text(encoding="utf-8"))
+        self.assertEqual(without_words(shared), [], "A plot that is not drawn for these tells the teacher nothing "
+                                                    "in Plantoir; no release may ship them.")
+        self.assertEqual(not_built(shared), [], "Ruled, in the contract, and not built.")
+
+    # ---- the arithmetic ----------------------------------------------------
+
+    def test_quartiles_fences_and_outliers(self):
+        for case in rules("boxPlot", "cases"):
+            with self.subTest(case=case["name"]):
+                values = [Fraction(str(value)) for value in case["numbers"]]
+                box = plots.box(values, case.get("outliers", setting("outliers")["default"]))
+                expected = case["expect"]
+                for name in ("q1", "median", "q3"):
+                    self.assertEqual(box[name], Fraction(str(expected[name])), name)
+                for name in ("fences", "whiskers", "outliers"):
+                    self.assertEqual(box[name], [Fraction(str(value)) for value in expected[name]], name)
+
+    def test_the_bars_of_a_histogram(self):
+        for case in rules("histogram", "cases") + rules("histogram", "noInterval", "cases"):
+            with self.subTest(case=case["name"]):
+                values = [Fraction(str(value)) for value in case["numbers"]]
+                if case["interval"] is None:
+                    interval = plots.round_interval(values)
+                else:
+                    interval = Fraction(str(case["interval"]))
+                start, counts = plots.bars(values, interval)
+                self.assertEqual(interval, Fraction(str(case["expect"]["interval"])))
+                self.assertEqual(start, Fraction(str(case["expect"]["start"])))
+                self.assertEqual(counts, case["expect"]["counts"])
+                self.assertEqual(sum(counts), len(values))
+
+    def test_the_points_of_a_frequency_polygon(self):
+        for case in rules("histogram", "polygon", "cases"):
+            values = [Fraction(str(value)) for value in case["numbers"]]
+            self.same(plots.polygon(values, Fraction(str(case["interval"]))), case["points"])
+
+    def test_the_line_of_best_fit_and_the_residuals(self):
+        for case in rules("bestFit", "cases"):
+            with self.subTest(case=case["name"]):
+                points = [(Fraction(str(x)), Fraction(str(y))) for x, y in case["points"]]
+                if case.get("problem"):
+                    typed = "\n".join(f"{x}, {y}" for x, y in case["points"])
+                    for settings in ("type: residuals", "type: scatter\nline: best fit"):
+                        block = plots.read_block(settings + "\n---\n" + typed)
+                        self.assertEqual(block["problem"], dict(case["problem"], line=None))
+                    continue
+                slope, intercept = plots.best_fit(points)
+                self.assertAlmostEqual(float(slope), case["expect"]["slope"], places=9)
+                self.assertAlmostEqual(float(intercept), case["expect"]["intercept"], places=9)
+                residuals = plots.residuals(points)
+                self.assertEqual(len(residuals), len(case["expect"]["residuals"]))
+                for (x, _), (across, residual), expected in zip(points, residuals, case["expect"]["residuals"]):
+                    self.assertEqual(across, x)
+                    self.assertAlmostEqual(float(residual), expected, places=9)
+
+    def test_stems_and_leaves(self):
+        for case in rules("stemAndLeaf", "cases"):
+            with self.subTest(case=case["name"]):
+                if case["problem"]:
+                    block = plots.read_block("type: stemleaf\n---\n" + ", ".join(case["numbers"]))
+                    self.assertEqual(block["problem"], dict(case["problem"], line=3))
+                else:
+                    self.assertEqual(plots.stems(case["numbers"]), case["stems"])
+
+    def test_the_key_of_a_stem_and_leaf_plot(self):
+        for case in rules("stemAndLeaf", "key", "cases"):
+            with self.subTest(case=case["name"]):
+                self.assertEqual(plots.first_leaf(case["numbers"]), case["key"])
+        first = rules("stemAndLeaf", "key", "cases")[0]["key"]
+        self.assertTrue(rules("stemAndLeaf", "key", "drawn").startswith("{} | {} means {} ".format(*first)))
+
+    def test_the_stacks_of_a_dot_plot(self):
+        for case in rules("dotPlot", "cases"):
+            with self.subTest(case=case["name"]):
+                self.assertEqual(plots.stacks(case["numbers"]), case["expect"]["stacks"])
+
+    # ---- a file --------------------------------------------------------------
+
+    def test_reading_a_column(self):
+        for case in rules("file", "cases"):
+            with self.subTest(case=case["name"]):
+                raw = base64.b64decode(case["base64"]) if "base64" in case else case["text"].encode("utf-8")
+                self.met(case, lambda case=case, raw=raw: self.one_column(case, raw))
+
+    def one_column(self, case, raw):
+        rows, problem, _ = plots.read_columns(raw, {"column": case["column"]}, "dotplot")
+        self.assertEqual(problem, case["problem"])
+        self.assertEqual(rows and [row["column"] for row in rows], case["numbers"])
+
+    def test_what_each_column_is_for(self):
+        for case in rules("file", "columnCases"):
+            with self.subTest(case=case["name"]), tempfile.TemporaryDirectory() as folder:
+                raw = base64.b64decode(case["base64"]) if "base64" in case else case["text"].encode("utf-8")
+                named = [line.split(": ", 1)[1] for line in case["body"].split("\n") if line.startswith("file: ")]
+                Path(folder, named[0]).write_bytes(raw)
+                self.met(case, lambda case=case, folder=folder: self.from_columns(case, folder))
+
+    def from_columns(self, case, folder):
+        result = plots.work_out(case["body"], "Lesson.md", folder)
+        self.assertEqual(result.get("problem"), case["problem"])
+        if "namesColumn" in case:
+            # The fact `column` of errors.saying, not the advice after the dash.
+            self.assertIn(f" {case['namesColumn']} ", " " + plot_words.sentence(result, case["body"]))
+        if case["problem"] is None:
+            self.assertEqual(result["table"], case["table"])
+            self.same(result["drawn"], case.get("drawn", {}))
+
+    def test_where_a_file_is_looked_for(self):
+        for case in rules("file", "whereCases"):
+            with self.subTest(case=case["name"]), tempfile.TemporaryDirectory() as folder:
+                for name in case["files"]:
+                    file = Path(folder, name)
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text("Minutes\n12\n", encoding="utf-8")
+                found = plots.find_file(case["value"], case["page"], folder)
+                self.assertEqual(found, None if case["found"] is None else (folder, case["found"]))
+                body = f"type: dotplot\nfile: {case['value']}\ncolumn: Minutes"
+                result = plots.work_out(body, case["page"], folder)
+                if case["problem"]:
+                    self.assertEqual(result["problem"], dict(case["problem"], line=2))
+                else:
+                    self.assertEqual(result["file"], case["found"])
+
+    # ---- the Data line -------------------------------------------------------
+
+    def test_the_data_line_holds_what_was_typed_and_nothing_worked_out(self):
+        for case in rules("dataLine", "cases"):
+            with self.subTest(case=case["name"]):
+                self.met(case, lambda case=case: self.assertEqual(
+                    plots.work_out(case["body"], "Lesson.md", "/nowhere")["table"], case["table"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

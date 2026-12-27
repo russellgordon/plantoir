@@ -112,7 +112,7 @@ final class UnitWordRenameHoldsTests: XCTestCase {
 
         XCTAssertEqual(
             refused.summary,
-            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: false))
+            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, count: 1, course: "ICS3U", listIsBusy: false))
         )
         XCTAssertEqual(classPages(in: made.course), before, "a copy was written while the word was renamed")
     }
@@ -336,7 +336,7 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         let before: [String] = classPages(in: made.course)
         _ = try holdTheRename(folderPath: made.course.workingFolderPath)
         let said: String = RefusedForAnotherChange.said(
-            RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: false)
+            RefusedForAnotherChange.addClass(noun: .class, count: 1, course: "ICS3U", listIsBusy: false)
         )
 
         let plain: AssistToolOutcome = await AssistFixture.run("add_next_class", with: [:], on: made.runner)
@@ -345,7 +345,9 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         )
 
         XCTAssertEqual(plain.summary, said)
-        XCTAssertEqual(days.summary, said)
+        XCTAssertEqual(days.summary, RefusedForAnotherChange.said(
+            "The classes could not be added because another change to ICS3U is still being made."
+        ), "two were asked for (ruling 220.3)")
         XCTAssertEqual(classPages(in: made.course), before, "a page was written while the word was renamed")
     }
 

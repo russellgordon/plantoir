@@ -68,9 +68,22 @@ public sealed class LinkGraph
         var byName = WikiLinks.IndexPages(courseDirectory, sectionNumber);
         // Without what Undo kept (#1068): never on the website, so no page needs
         // it, it needs no page, and the section check never counts it.
-        var pages = PagePaths.MarkdownPages(courseDirectory, sectionNumber)
-            .Where(page => !PagePaths.IsKeptByUndo(courseDirectory, page))
-            .Select(Path.GetFullPath).ToList();
+        // Nor a page that is not UTF-8 (#1187, the mac's AssistSectionGraph.read):
+        // it is no page of the graph, so no plan made from it names the page.
+        var pages = new List<string>();
+        var texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string listed in PagePaths.MarkdownPages(courseDirectory, sectionNumber))
+        {
+            if (PagePaths.IsKeptByUndo(courseDirectory, listed)) continue;
+            string page = Path.GetFullPath(listed);
+            try
+            {
+                if (PageToRewrite.TextAt(page) is not { } text) continue;
+                texts[page] = text;
+            }
+            catch { /* the system will not give it now: a page with no links read */ }
+            pages.Add(page);
+        }
 
         var targets = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var sources = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -82,8 +95,7 @@ public sealed class LinkGraph
 
         foreach (string page in pages)
         {
-            string text;
-            try { text = File.ReadAllText(page); } catch { continue; }
+            if (!texts.TryGetValue(page, out string? text)) continue;
             foreach (var resolution in WikiLinks.Resolve(WikiLinks.PageLinks(text), byName, courseDirectory, page))
             {
                 if (resolution.Outcome != LinkOutcome.Resolved) continue;

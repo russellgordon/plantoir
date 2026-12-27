@@ -450,6 +450,10 @@ public static class ScheduledRun
                 StandDown(job, world, ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow, WrapperCouldNotBeWritten);
                 return Ending.StoodDown;
             }
+            // Sure to deploy from here: a front page left refused is changed
+            // first, as when Deploy is pressed (#1175, ruling 230.2). Refused
+            // again, the deploy goes ahead with it as it is.
+            SectionVerbs.ChangeTheFrontPageLeftBehind(job.WorkingFolder, course.Code, job.Section);
             // #475: nobody is awake at half six to be asked about classes dated
             // after the next class, so the deploy goes out as it is — read
             // here, from the settings and pages it is about to deploy, on the

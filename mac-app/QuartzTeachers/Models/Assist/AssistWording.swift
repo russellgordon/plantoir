@@ -1698,12 +1698,6 @@ nonisolated enum AssistWording {
     // course's noun; every other caller (a tool result the model reads, the
     // store's refusal to `remember_timetable`) keeps the default, class.
 
-    /// The line under the sheet's title: what giving the dates buys.
-    static func classDatesPurpose(noun: ClassNoun = .class) -> String {
-        return "Give Plantoir the \(noun.singular) dates once, so it can date new \(noun.singular) pages for you. "
-             + "They are kept inside the course folder, so they travel with it through backup, archive and restore."
-    }
-
     /// Said in place of the sheet when the course it was opened for is gone.
     static func classDatesCourseMissing(course: String, noun: ClassNoun = .class) -> String {
         return "\(course) could not be found in this working folder, so there is nothing to record "
@@ -2378,6 +2372,16 @@ nonisolated enum AssistWording {
     /// (`howITeachPage.listCoursesLine`).
     static let howITeachListedAsWritten: String = "  How I Teach page: yes"
     static let howITeachListedAsNotWritten: String = "  How I Teach page: not written yet"
+
+    // MARK: - Curriculum connections (#1070)
+
+    /// Asked to add expectations to a class page, or to plan it (ruling 145,
+    /// word for word; `shared-rules.json` →
+    /// `curriculumRules.connectionForms.assistant.onAClassPage`). The same in
+    /// a club: it has one wording.
+    static let curriculumConnectionsGoOnActivities: String =
+        "Curriculum connections go on the activities a class page links to, not on the class page itself, "
+        + "so nothing was added."
 
     // MARK: - Shared fragments
 

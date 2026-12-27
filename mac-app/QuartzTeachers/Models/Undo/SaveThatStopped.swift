@@ -22,27 +22,43 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         static let pagesYouNamed: String = "The pages you named"
         static let duplicated: String = "The page was not duplicated."
         static let nothingChanged: String = "Nothing was changed."
+
+        /// `curriculumRules.connectionForms.courseChange.message.titles`.
+        static let connectionsNotFolded: String = "The curriculum connections were not folded into a box."
+        static let connectionsNotListed: String = "The curriculum connections were not listed in full."
         static let inUse: String = "In use"
         static let couldNotBeSaved: String = "Could not be saved"
         static let frontPage: String = "Front page"
         static let diskIsFull: String = "This Mac’s disk is full. Make some room, then choose Try Again."
         static let diskIsFullAskAgain: String = "This Mac’s disk is full. Make some room, then ask again."
-        static let frontPageLocked: String =
-            "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, "
-            + "choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
-        static let frontPageReadOnly: String =
-            "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, "
-            + "choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again."
-        static let frontPageLockedAskAgain: String =
-            "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, "
-            + "choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+        static let frontPageLocked: String = "The section’s front page is locked. " + frontPageLockedSteps
+        static let frontPageReadOnly: String = "The section’s front page is read-only. " + frontPageReadOnlySteps
+        static let frontPageLockedAskAgain: String = "The section’s front page is locked. " + frontPageLockedStepsAskAgain
         static let frontPageReadOnlyAskAgain: String =
-            "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, "
+            "The section’s front page is read-only. " + frontPageReadOnlyStepsAskAgain
+
+        /// How to put the front page right, for `FrontPageStillShows` too.
+        static let frontPageLockedSteps: String =
+            "To unlock it, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+        static let frontPageReadOnlySteps: String =
+            "To change that, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again."
+        static let frontPageLockedStepsAskAgain: String =
+            "To unlock it, select “index” in the section’s folder in the Finder, "
+            + "choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+        static let frontPageReadOnlyStepsAskAgain: String =
+            "To change that, select “index” in the section’s folder in the Finder, "
             + "choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again."
         static let cancelButton: String = "Cancel"
         static let tryAgainButton: String = "Try Again"
 
         // MARK: - Functions
+
+        /// At Deploy (ruling 226.1).
+        static func classesYouUnticked(nouns: String) -> String {
+            return "The \(nouns) you unticked"
+        }
 
         static func published(_ what: String, several: Bool) -> String {
             return several ? "\(what) were not published." : "\(what) was not published."
@@ -76,6 +92,17 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             return "\(page), by \(program)"
         }
 
+        /// `curriculumRules.connectionForms.courseChange.message.wording`.
+        static func pageCouldNotBeRead(_ page: String) -> String {
+            return "“\(page)” could not be read. The working folder may still be syncing. "
+                + "Wait for it to finish, then choose Try Again."
+        }
+
+        static func folderCouldNotBeOpened(_ folder: String) -> String {
+            return "The folder “\(folder)” could not be opened. The working folder may still be syncing. "
+                + "Wait for it to finish, then choose Try Again."
+        }
+
         static func pageLockedAskAgain(_ page: String) -> String {
             return "“\(page)” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, "
                 + "and clear the Locked checkbox. Then ask again."
@@ -92,10 +119,13 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         case published(WhatWasAsked)
         case hidden(WhatWasAsked)
         case duplicated
-        case madeRoom
-        case reDated
+        case madeRoom(section: Int)
+        case reDated(section: Int)
         case added(count: Int)
         case madeReady(course: String, section: Int)
+
+        /// A whole course's curriculum connections, to this form (#1070).
+        case curriculumConnections(CurriculumConnectionForm)
 
         // MARK: - Functions
 
@@ -115,13 +145,16 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
                 return count > 1 ? Wording.severalAdded(nouns: noun.plural) : Wording.added(noun: noun.singular)
             case .madeReady(let course, let section):
                 return Wording.madeReady(course: course, section: String(section))
+            case .curriculumConnections(.folded):
+                return Wording.connectionsNotFolded
+            case .curriculumConnections(.listed):
+                return Wording.connectionsNotListed
             }
         }
 
         /// What is said in place of the title when another change is still
-        /// being made (ruling 220.2); nil for the three whose callers say
-        /// their own sentence before they come here.
-        func refusedForAnotherChange(course: String, listIsBusy: Bool) -> String? {
+        /// being made (rulings 220.2 and 223.10), in the course's own word.
+        func refusedForAnotherChange(course: String, noun: ClassNoun, listIsBusy: Bool) -> String {
             switch self {
             case .published(let asked):
                 return RefusedForAnotherChange.publishPages(what: asked.what, course: course, listIsBusy: listIsBusy)
@@ -133,8 +166,18 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
                 return RefusedForAnotherChange.getReadyForTheStartOfTheYear(
                     section: section, course: shownCourse, listIsBusy: listIsBusy
                 )
-            case .madeRoom, .reDated, .added:
-                return nil
+            case .madeRoom(let section):
+                return RefusedForAnotherChange.makeRoomForClasses(
+                    section: section, course: course, noun: noun, listIsBusy: listIsBusy
+                )
+            case .reDated(let section):
+                return RefusedForAnotherChange.redateClasses(
+                    section: section, course: course, noun: noun, listIsBusy: listIsBusy
+                )
+            case .added(let count):
+                return RefusedForAnotherChange.addClass(noun: noun, count: count, course: course, listIsBusy: listIsBusy)
+            case .curriculumConnections:
+                return RefusedForAnotherChange.saveCourseSettings(course: course, listIsBusy: listIsBusy)
             }
         }
     }
@@ -155,6 +198,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         /// Whether the one page of `what` was chosen in a sheet: pages it
         /// links to may be changed with it.
         var isFromASheet: Bool = false
+
+        /// Whether `what` was unticked in the question about classes dated
+        /// later at Deploy, not ticked.
+        var isUntickedAtDeploy: Bool = false
 
         // MARK: - Computed properties
 
@@ -191,6 +238,10 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     /// and "Nothing was changed." is not said.
     var isForAnotherChange: Bool = false
 
+    /// What is said of a page that could not be read, or a folder that could
+    /// not be opened, before anything was written (#1070).
+    var couldNotBeRead: String?
+
     // MARK: - Computed properties
 
     /// For a full disk, and for a page that is locked or read-only, which it
@@ -199,6 +250,9 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     var howToPutItRight: String? {
         if diskIsFull {
             return Wording.diskIsFull
+        }
+        if let couldNotBeRead {
+            return couldNotBeRead
         }
         guard let row else {
             return nil
@@ -275,10 +329,15 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         if error is NoRoomToRecordTheStep {
             return SaveThatStopped(title: change.title(noun: noun), row: nil, diskIsFull: true)
         }
-        if RefusedForAnotherChange.isAnotherChangeUnderWay(error), let sentence = change.refusedForAnotherChange(
-            course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
-        ) {
-            return SaveThatStopped(title: sentence, row: nil, isForAnotherChange: true)
+        if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+            return forAnotherChange(
+                change, noun: noun, course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+            )
+        }
+        if let unread = error as? CurriculumConnectionChangeProblem {
+            return SaveThatStopped(
+                title: change.title(noun: noun), row: nil, couldNotBeRead: whatCouldNotBeRead(unread)
+            )
         }
         guard let stepError = error as? JournaledStepError else {
             return nil
@@ -296,6 +355,43 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
             return SaveThatStopped(title: change.title(noun: noun), row: nil)
         case .leftPartWay, .couldNotFinish, .notMade, .stoppedByATest, .aStepWithNoWorkingFolderNamesAPath:
             return nil
+        }
+    }
+
+    /// `change` not begun or not made because another change is still being
+    /// made.
+    static func forAnotherChange(
+        _ change: Change, noun: ClassNoun = .class, course: String, listIsBusy: Bool
+    ) -> SaveThatStopped {
+        return SaveThatStopped(
+            title: change.refusedForAnotherChange(course: course, noun: noun, listIsBusy: listIsBusy),
+            row: nil, isForAnotherChange: true
+        )
+    }
+
+    /// What an assistant says after its own opening when Roll Over, curriculum
+    /// mentions or How I Teach was stopped by a full disk or by a page of the
+    /// teacher's that is itself locked or read-only (rulings 222.1 and 222.15,
+    /// `anAssistantsOtherChanges`). Nil for anything else, which keeps what is
+    /// said of it: a file that is not a page, any other cause, and a step left
+    /// part way.
+    static func whatToDoAndAskAgain(_ error: Error, workingFolder: URL) -> String? {
+        // Which change it was decides the title alone, which is not said here.
+        let stopped: SaveThatStopped? = SaveThatStopped.from(
+            error, change: .duplicated, course: "", workingFolder: workingFolder
+        )
+        return stopped?.howToPutItRightAndAskAgain
+    }
+
+    /// The page, named as in a row, or the folder a change of form could not
+    /// read, and what to do.
+    private static func whatCouldNotBeRead(_ problem: CurriculumConnectionChangeProblem) -> String {
+        switch problem {
+        case .pageCannotBeRead(let page):
+            let name: String = pageName(atPath: page.path) ?? page.deletingPathExtension().lastPathComponent
+            return Wording.pageCouldNotBeRead(name)
+        case .folderCouldNotBeOpened(let folder):
+            return Wording.folderCouldNotBeOpened(folder.lastPathComponent)
         }
     }
 
@@ -353,11 +449,13 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     }
 
     /// The pages asked for, as the title names them: a whole unit by its own
-    /// name, one page by its own, and otherwise the pages ticked or named.
-    /// On the main actor, where the class pages are read.
+    /// name, one page by its own, and otherwise the pages ticked or named, or
+    /// the classes unticked at Deploy. On the main actor, where the class pages
+    /// are read.
     @MainActor
     static func whatWasAsked(
-        for pageFiles: [URL], classes: [ClassPageSummary], unitWord: String, fromASheet: Bool
+        for pageFiles: [URL], classes: [ClassPageSummary], unitWord: String, fromASheet: Bool,
+        untickedAtDeploy: Bool = false, noun: ClassNoun = .class
     ) -> WhatWasAsked {
         var asked: Set<String> = []
         for file in pageFiles {
@@ -365,11 +463,17 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         }
         if asked.count == 1, let only = pageFiles.first {
             return WhatWasAsked(
-                what: only.deletingPathExtension().lastPathComponent, isSeveral: false, isFromASheet: fromASheet
+                what: only.deletingPathExtension().lastPathComponent, isSeveral: false, isFromASheet: fromASheet,
+                isUntickedAtDeploy: untickedAtDeploy
             )
         }
         if let unit = theWholeUnit(asked, classes: classes) {
             return WhatWasAsked(what: "\(unitWord) \(unit)", isSeveral: false, isAWholeUnit: true)
+        }
+        if untickedAtDeploy {
+            return WhatWasAsked(
+                what: Wording.classesYouUnticked(nouns: noun.plural), isSeveral: true, isUntickedAtDeploy: true
+            )
         }
         return WhatWasAsked(what: fromASheet ? Wording.pagesYouTicked : Wording.pagesYouNamed, isSeveral: true)
     }
@@ -483,6 +587,16 @@ nonisolated extension JournaledStep {
             }
             try? await Task.sleep(for: patience.between)
         }
+    }
+
+    /// `error`, or `NoRoomToRecordTheStep` when the list could not take this
+    /// step because the disk was full, so what is said can say so. For a
+    /// caller that makes the step once; `makeTryingAgain()` does it itself.
+    func sayingWhenTheListHadNoRoom(_ error: Error) -> Error {
+        if case JournaledStepError.couldNotRecordTheStep = error, theListHadNoRoom {
+            return NoRoomToRecordTheStep()
+        }
+        return error
     }
 
     /// Puts back what this step left part way, trying once at least and then

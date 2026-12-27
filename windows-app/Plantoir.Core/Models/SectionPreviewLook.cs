@@ -11,6 +11,7 @@ namespace Plantoir.Core.Models;
 /// <param name="SiteTitle">At the top of the website's sidebar: "📚 ICS3U S2".</param>
 /// <param name="PageTitle">The front page's title.</param>
 /// <param name="Background">The scheme's LIGHT colours, in the dark theme too: it is a picture of a website.</param>
+/// <param name="Link">The link colour the published site wears, as <see cref="ColourSchemeCatalog"/> loads it (#1195).</param>
 /// <param name="UnitWord">The course's own word for a unit, in the second line of the page.</param>
 public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
                                         string Background, string Text, string Link,
@@ -23,7 +24,8 @@ public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
                                          IReadOnlyList<ColourScheme> schemes)
     {
         bool marker = config.ShowsSectionMarker(section);
-        string siteTitle = config.Emoji(section) + " " + HeaderLabel(config.CourseCode, config.CustomShortName);
+        string siteTitle = config.Emoji(section) + " " + ClubShortLabel.ShownOnTheWebsite(
+            config.CourseCode, config.Naming.IsNumbered, config.CustomShortName);
         if (marker) siteTitle += $" S{section}";
 
         // A section with no scheme, or one no list knows, is built in the standard colours.
@@ -39,16 +41,5 @@ public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
                                                   section, config.ShowsGradeInTitle(section), marker),
             Colour("light", "#faf8f8"), Colour("dark", "#2b2b2b"), Colour("secondary", "#284b63"),
             fonts.Header, fonts.Body, config.UnitWord, config.ClassNoun);
-    }
-
-    /// <summary>
-    /// The words beside the emoji, as <c>build_site.resolve_header_label</c>
-    /// makes them: the code in capitals, or for a code with no grade in it
-    /// the course's own short label when it has one.
-    /// </summary>
-    private static string HeaderLabel(string courseCode, string shortName)
-    {
-        string label = OneLineText.CourseName(shortName).Trim();
-        return SectionAdder.GradeLabel(courseCode).Length == 0 && label.Length > 0 ? label : courseCode.ToUpperInvariant();
     }
 }

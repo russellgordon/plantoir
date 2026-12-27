@@ -1282,6 +1282,10 @@ verified, choose another work.
 
 - Wizard structure prompts are SKIPPED when pre-populating — a payload
   mistake ships silently; that is what the linter's manifest checks catch.
+- A Curriculum connection is written listed in full, `## Curriculum
+  connection` on the line straight after its start marker. A new course has it
+  folded into a box (#1070): the install turns it, and both linters refuse a
+  shape the install could not turn. Never write the box in a payload.
 - The `%%curriculum-start%%` markers must be balanced per file, on their
   own lines.
 - Escaped pipes: agents reliably forget them in tables; the linter catches.

@@ -199,6 +199,7 @@ enum OneSectionRestore {
         OutsideFile(pathTemplate: ".publish_state/section{N}.links-checklist-answered.json", isFolder: false, treatment: .fromTheBackup),
         OutsideFile(pathTemplate: ".publish_state/section{N}.later-classes-kept.json", isFolder: false, treatment: .fromTheBackup),
         OutsideFile(pathTemplate: ".publish_state/section{N}.front-page-not-today.json", isFolder: false, treatment: .fromTheBackup),
+        OutsideFile(pathTemplate: ".publish_state/section{N}.front-page-left-behind.json", isFolder: false, treatment: .fromTheBackup),
         OutsideFile(pathTemplate: ".publish_state/section{N}.links-checklist.json", isFolder: false, treatment: .discarded),
         OutsideFile(pathTemplate: ".publish_state/section{N}.json", isFolder: false, treatment: .leftAsItIs),
         OutsideFile(pathTemplate: ".netlify_sites/section{N}.json", isFolder: false, treatment: .leftAsItIs),
@@ -281,7 +282,7 @@ enum OneSectionRestore {
     /// way in any window (its `CourseActivity` claim).
     @MainActor
     static func renameHoldsTheSections(of course: Course) -> Bool {
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: course.workingFolderPath, courseCode: course.code) {
             return true
         }
         return renameIsUnfinished(courseDirectory: course.directoryURL)

@@ -1057,6 +1057,63 @@ final class PageTablesSheetTests: XCTestCase {
         XCTAssertEqual(closes.defaults, 1, "Return did not reach OK")
     }
 
+    /// However many pictures are missing, the dialog is no taller than the
+    /// other sheets (#1188, `CopyPageChecklist.tallestSheet`), with either
+    /// kept-files paragraph and the longest code a course may have, and the
+    /// rest of the pictures are reached by scrolling the list.
+    func testTheMissingPicturesDialogIsNeverTallerThanTheOtherSheets() throws {
+        let code: String = "ROBOTICSCLUB"
+        let folder: String = "courses/_backups/\(code)/"
+        let paragraphs: [(String, String?)] = [
+            ("no kept files", nil),
+            ("what was in the folder", RestoreWholeCourseWording.keptWhatWasInTheFolder(
+                course: code, keptAt: folder + RestoreSwap.keptBeforeRestoringAgainName(code) + " 2026-12-25 07-00-00"
+            )),
+            ("what the archive may not hold", RestoreWholeCourseWording.keptWhatTheArchiveMayNotHold(
+                course: code, keptAt: folder + RestoreSwap.notInTheArchiveName(code) + " 2026-12-25 07-00-00"
+            )),
+        ]
+        var tallestAlone: CGFloat = 0
+        var tallestWithKeptFiles: CGFloat = 0
+        for (name, keptFiles) in paragraphs {
+            for count in [20, 40, 400] {
+                var pictures: [String] = []
+                for number in 1...count {
+                    pictures.append("Media/unit 1/picture \(number).png")
+                }
+                let dialog: PicturesMissingSheet = PicturesMissingSheet(
+                    report: PicturesMissingReport(picturesInTheCourse: pictures, keptFiles: keptFiles), close: {}
+                )
+                let size: NSSize = PageTablesSheetTests.fittingSize(of: dialog)
+                XCTAssertLessThanOrEqual(
+                    size.height, CopyPageChecklist.tallestSheet, "\(name), \(count) pictures: \(size.height) pt"
+                )
+                if keptFiles == nil {
+                    tallestAlone = max(tallestAlone, size.height)
+                } else {
+                    tallestWithKeptFiles = max(tallestWithKeptFiles, size.height)
+                }
+
+                let host: TableHost = TableHost(dialog, size: size)
+                defer {
+                    host.close()
+                }
+                let table: NSTableView = try XCTUnwrap(host.tables().first, "the pictures are not a table")
+                XCTAssertEqual(table.numberOfRows, count, "every picture is in the list")
+                let scroll: NSScrollView = try XCTUnwrap(table.enclosingScrollView)
+                XCTAssertGreaterThan(table.frame.height, scroll.contentView.bounds.height, "the list does not scroll")
+            }
+        }
+        // One more row would not have fitted: the list is not cut shorter
+        // than it must be.
+        for tallest in [tallestAlone, tallestWithKeptFiles] {
+            XCTAssertGreaterThan(
+                tallest + ListTableMetrics.rowHeight, CopyPageChecklist.tallestSheet,
+                "at \(tallest) pt there is room for another row"
+            )
+        }
+    }
+
     // MARK: - Helpers
 
     /// The size a sheet opens at: its content laid out at the sheet's width,

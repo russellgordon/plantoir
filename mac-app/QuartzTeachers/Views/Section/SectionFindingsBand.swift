@@ -25,6 +25,10 @@ struct SectionFindingsBand: View {
     /// (`WorkspaceModel.startOfYearGroupWaits`).
     let canReview: Bool
 
+    /// False while the folder the answer is kept in is on a drive that is not
+    /// connected (#1068, ruling 225.5).
+    var canDismissHiddenPages: Bool = true
+
     let showProblems: () -> Void
     let dismissProblems: () -> Void
     let reviewHiddenPages: () -> Void
@@ -66,6 +70,7 @@ struct SectionFindingsBand: View {
                     Button(SectionProblemsWording.dismiss) {
                         dismissHiddenPages()
                     }
+                    .disabled(!canDismissHiddenPages)
                     .accessibilityIdentifier("hiddenPagesDismiss")
                 }
             }

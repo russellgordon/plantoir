@@ -47,17 +47,18 @@ public sealed partial class SidebarPane
         {
             menu.Items.Clear();
             _newReferenceCourseItem = MenuItem(ReferenceCreation.Wording["newReferenceCourseMenuItem"], Glyphs.Add,
-                () => _ = OpenNewCourseWizard(forReference: true));
+                () => _window.WhenTheFolderIsThere(() => _ = OpenNewCourseWizard(forReference: true)));
             _newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;
             menu.Items.Add(_newReferenceCourseItem);
             ReferenceShelf.Reading shelf = ShelfNow();
-            var newGroup = MenuItem(Said("newGroupMenuItem"), "", () => _ = AskForAGroupsName(renaming: null, moving: null));
-            newGroup.IsEnabled = shelf.Refusal is null;
+            var newGroup = MenuItem(Said("newGroupMenuItem"), "", () => _window.WhenTheFolderIsThere(() => _ = AskForAGroupsName(renaming: null, moving: null)));
+            newGroup.IsEnabled = shelf.Refusal is null && TheFoldersDriveIsThere;
             menu.Items.Add(newGroup);
+            if (!TheFoldersDriveIsThere) return;   // #1068: nothing is known of the groups meanwhile
             if (shelf.Refusal is not { } refusal) return;
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(new MenuFlyoutItem { Text = refusal, IsEnabled = false });
-            if (shelf.MayStartAgain) menu.Items.Add(MenuItem(Said("startAgainMenuItem"), "", () => _ = StartTheGroupsAgain()));
+            if (shelf.MayStartAgain) menu.Items.Add(MenuItem(Said("startAgainMenuItem"), "", () => _window.WhenTheFolderIsThere(() => _ = StartTheGroupsAgain())));
         }
         Fill();
         menu.Opening += (_, _) => Fill();
@@ -97,7 +98,7 @@ public sealed partial class SidebarPane
         var menu = new MenuFlyout();
         var ruled = new List<RuledItem>();
         menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.RenameGroup,
-            MenuItem(Said("renameGroupMenuItem"), Glyphs.Edit, Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup)))));
+            MenuItem(Said("renameGroupMenuItem"), Glyphs.Edit, Selecting(row, () => _window.RunFromTheSidebar(SubjectMenuRules.Item.RenameGroup, row)))));
         ReadsTheRuleWhileOpen(menu, row, ruled);
         if (group.Place is ReferenceShelf.Place.Made)
             AddRemoval(menu, row, SubjectMenuRules.Item.RemoveGroup, Said("removeGroupMenuItem"));
@@ -133,7 +134,7 @@ public sealed partial class SidebarPane
         name.SelectAll();
         var nameEntry = new RefusedEntry(name, "referenceGroupNameProblem");
         // Why the press could not be done, which no other name would put right: it marks no box.
-        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var problem = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(problem, "referenceGroupProblem");
         AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         var dialog = new ContentDialog
@@ -208,7 +209,8 @@ public sealed partial class SidebarPane
     /// alike: where its school year puts it, the groups the teacher made, then
     /// New Group…. The one it is in is marked and does nothing.
     /// </summary>
-    internal void FillMoveToGroup(IList<MenuFlyoutItemBase> items, Course course, Action<Action> run)
+    /// <param name="run">Given the act and the group it moves to; no group for New Group….</param>
+    internal void FillMoveToGroup(IList<MenuFlyoutItemBase> items, Course course, Action<Action, ReferenceShelf.Place?> run)
     {
         items.Clear();
         foreach (ReferenceGroupActions.MoveTarget target in ReferenceGroupActions.MoveTargets(course, ShelfNow().Arrangement, Today))
@@ -217,18 +219,18 @@ public sealed partial class SidebarPane
             item.Click += (_, _) =>
             {
                 item.IsChecked = target.IsCurrent;   // the mark says where the course is, not what was pressed
-                run(() => { if (!target.IsCurrent) _ = MoveToGroup(course, target.Place); });
+                run(() => { if (!target.IsCurrent) _ = MoveToGroup(course, target.Place); }, target.Place);
             };
             items.Add(item);
         }
         items.Add(new MenuFlyoutSeparator());
-        items.Add(MenuItem(Said("newGroupMenuItem"), "", () => run(() => _ = AskForAGroupsName(renaming: null, moving: course))));
+        items.Add(MenuItem(Said("newGroupMenuItem"), "", () => run(() => _ = AskForAGroupsName(renaming: null, moving: course), null)));
     }
 
     private MenuFlyoutSubItem MoveToGroupItem(Course course, SidebarSelection row)
     {
         var item = new MenuFlyoutSubItem { Text = Said("moveToGroupMenuItem"), IsEnabled = ShelfNow().Refusal is null };
-        FillMoveToGroup(item.Items, course, act => Selecting(row, act)());
+        FillMoveToGroup(item.Items, course, (act, group) => Selecting(row, act, (course.Code, group))());
         return item;
     }
 

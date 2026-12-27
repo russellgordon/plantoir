@@ -1,7 +1,9 @@
 import Foundation
 
 /// Loads the bundled copy of `colour_schemes.json` (the repository's
-/// `support/colour_schemes.json`, included as an app resource).
+/// `support/colour_schemes.json`, included as an app resource), with each
+/// look's link colour from `contracts/scheme-colours.json`, the one a published
+/// site wears (#1195): the app works no colour out.
 enum ColourSchemeCatalog {
 
     // MARK: - Stored properties
@@ -68,6 +70,7 @@ enum ColourSchemeCatalog {
             rawSchemes = array
         }
 
+        let linkColours: [String: [String: String]] = loadLinkColours()
         var result: [ColourScheme] = []
         for rawScheme in rawSchemes {
             guard let schemeDictionary = rawScheme as? [String: Any] else {
@@ -95,6 +98,14 @@ enum ColourSchemeCatalog {
                     darkModeColors = darkMode
                 }
             }
+            // An unlisted scheme has the looks of the one it is the same as.
+            let siteLinkColours: [String: String] = linkColours[sameAs ?? schemeID] ?? [:]
+            if lightModeColors["secondary"] != nil, let siteLinkColour = siteLinkColours["lightMode"] {
+                lightModeColors["secondary"] = siteLinkColour
+            }
+            if darkModeColors["secondary"] != nil, let siteLinkColour = siteLinkColours["darkMode"] {
+                darkModeColors["secondary"] = siteLinkColour
+            }
             let scheme: ColourScheme = ColourScheme(
                 id: schemeID,
                 name: name,
@@ -104,6 +115,34 @@ enum ColourSchemeCatalog {
                 darkModeColors: darkModeColors
             )
             result.append(scheme)
+        }
+        return result
+    }
+
+    /// The link colour a published site wears, by scheme id and then by look
+    /// (`contracts/scheme-colours.json` → `looks`). Empty when the file cannot
+    /// be read, and a scheme's own colour is shown.
+    private static func loadLinkColours() -> [String: [String: String]] {
+        guard let url = Bundle.main.url(
+            forResource: "scheme-colours", withExtension: "json", subdirectory: "contracts"
+        ) else {
+            return [:]
+        }
+        guard let data = try? Data(contentsOf: url) else {
+            return [:]
+        }
+        guard let contract = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return [:]
+        }
+        guard let looks = contract["looks"] as? [[String: String]] else {
+            return [:]
+        }
+
+        var result: [String: [String: String]] = [:]
+        for look in looks {
+            if let schemeID = look["scheme"], let lookName = look["look"], let link = look["link"] {
+                result[schemeID, default: [:]][lookName] = link
+            }
         }
         return result
     }

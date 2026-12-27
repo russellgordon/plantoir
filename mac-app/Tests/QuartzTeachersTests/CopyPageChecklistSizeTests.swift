@@ -198,4 +198,72 @@ final class CopyPageChecklistSizeTests: XCTestCase {
         XCTAssertLessThanOrEqual(height, 250, "A one-page result with no skips is \(height) pt tall")
         XCTAssertGreaterThanOrEqual(height, 100, "A one-page result is only \(height) pt tall")
     }
+
+    // MARK: - Stopped by a full disk
+
+    /// What came of a copy the full disk stopped: `stopped` pages,
+    /// and the pages the checklist had already left out.
+    func outcomeOfAFullDisk(stopped: Int, alreadyLeftOut: [CopySkip]) -> CoursePageCopyOutcome {
+        var skipped: [CopySkip] = alreadyLeftOut
+        for page in linkedPages(count: stopped) {
+            skipped.append(CopySkip(name: page.pageName, reason: .thePageCouldNotBeWrittenTheDiskIsFull))
+        }
+        return CoursePageCopyOutcome(
+            pagesCreated: [], mediaCreated: 0, mediaReused: 0, renamed: [],
+            skipped: skipped, linksLeadingNowhere: [], bytesCopied: 0,
+            couldNotBeRemoved: []
+        )
+    }
+
+    /// The REAL sheet, `CopyPageSheet`, as a full disk leaves it: back at its
+    /// checklist, with what stopped the copy above Cancel and Copy.
+    @MainActor
+    func heightOfTheSheet(stopped: Int, leftOut: Int) throws -> CGFloat {
+        let folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let source: Course = Course(
+            code: "ICS3U", directoryURL: folder,
+            configuration: CourseConfiguration(values: [:], lastSavedData: Data())
+        )
+        let linked: [CopiedPagePlacement] = linkedPages(count: stopped)
+        let left: [CopySkip] = skips(count: leftOut)
+        let plan: CoursePageCopyPlan = CoursePageCopyPlan(
+            pages: linked, media: [], skipped: left, linksLeadingNowhere: []
+        )
+        let outcome: CoursePageCopyOutcome = outcomeOfAFullDisk(stopped: stopped, alreadyLeftOut: left)
+        let sheet: CopyPageSheet = CopyPageSheet(
+            source: source,
+            stage: .checking,
+            stoppedByAFullDisk: CopyPageSheet.whatAFullDiskStopped(
+                outcome, leftOutOnTheChecklist: left, noun: .class
+            ),
+            shownPlan: plan,
+            candidates: linked
+        )
+        let height: CGFloat = measuredHeight(of: sheet.environment(WorkspaceModel()))
+        print("COPY-A-PAGE HEIGHT stopped \(stopped), left out \(leftOut): \(height)")
+        return height
+    }
+
+    /// Cancel and Copy stay on the screen however many pages a full disk
+    /// stopped, and however many the checklist had left out: eleven, then
+    /// eighty-one in both ways. MUST FAIL with a line for each page and no
+    /// cap, and with the checklist as tall as it is without them.
+    @MainActor
+    func testTheSheetStaysOnTheScreenWhenAFullDiskStoppedTheCopy() throws {
+        for (stopped, leftOut) in [(1, 70), (11, 0), (11, 70), (81, 0)] {
+            let height: CGFloat = try heightOfTheSheet(stopped: stopped, leftOut: leftOut)
+            XCTAssertLessThanOrEqual(
+                height, CopyPageChecklist.tallestSheet,
+                "\(stopped) stopped, \(leftOut) left out: the sheet is \(height) pt; Cancel and Copy go off the screen"
+            )
+            XCTAssertGreaterThanOrEqual(
+                height, 380,
+                "\(stopped) stopped, \(leftOut) left out: the sheet is only \(height) pt, so its rows are not showing"
+            )
+        }
+    }
 }

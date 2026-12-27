@@ -84,7 +84,7 @@ public sealed class SectionProblemsSourceTests
         foreach (string method in new[]
                  {
                      "    internal void ShowTheUndoResult(", "    private void OnWindowActivated(", "    private void TakeWhatTheDeployLeft(",
-                     "    private async void HiddenPagesReview_Click(", "    private void HiddenPagesDismiss_Click(",
+                     "    private async void HiddenPagesReview_Click(", "    private async void HiddenPagesDismiss_Click(",
                  })
             Assert.Contains("ReadTheHiddenPages();", Body(view, method));
         Assert.EndsWith("        ReadTheHiddenPages();", Body(view, "    private void OnLoaded(").TrimEnd());

@@ -259,8 +259,10 @@ struct DeployingSettingsView: View {
 
 /// Which pane Plantoir ▸ Settings shows, remembered, so a course's Open
 /// Settings… button can ask for Deploying before the window opens.
-enum SettingsPane: String {
+nonisolated enum SettingsPane: String, Sendable {
 
+    /// What is about all of Plantoir: whether tips are shown (#851).
+    case general
     case assistant
     /// Where Preview opens (#504).
     case preview
@@ -287,6 +289,8 @@ enum SettingsPane: String {
     /// Every pane button fits in the narrowest.
     var width: CGFloat {
         switch self {
+        case .general:
+            return 540
         case .assistant:
             return 650
         case .preview:
@@ -306,7 +310,7 @@ enum SettingsPane: String {
 
     /// Asks the Settings window to show this pane the next time it is drawn
     /// — and at once, if it is already open (it reads the same key).
-    static func select(_ pane: SettingsPane) {
+    @MainActor static func select(_ pane: SettingsPane) {
         PlantoirDefaults.shared.set(pane.rawValue, forKey: SettingsPane.storageKey)
     }
 }

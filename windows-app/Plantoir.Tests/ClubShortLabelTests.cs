@@ -1,4 +1,6 @@
+using System.Text;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Catalogs;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
@@ -51,6 +53,68 @@ public class ClubShortLabelTests
         Assert.Equal("robotics and Coding", ClubShortLabel.Held("robotics and Coding", "Robotics and Coding", "obotics and Coding"));
         Assert.Equal("Robotics and Coding", ClubShortLabel.Held("Aeobotics and Coding", "Robotics and Coding", "obotics and Coding"));
         Assert.Equal("Robotics and Coding", ClubShortLabel.Held("Aerobotics and Coding", "Robotics and Coding"));
+    }
+
+    /// <summary>
+    /// Which courses have the box in Course Settings, and what it is called (rulings 233.6 and 237.6,
+    /// #1185): every case of the contract.
+    /// </summary>
+    [Fact]
+    public void WhichCoursesHaveTheBoxIsTheContracts()
+    {
+        var catalog = CourseNameCatalog.Shared;
+        var names = Rule["shownWhen"]!["names"]!;
+        var cases = Rule["shownWhen"]!["cases"]!.AsArray();
+        Assert.Equal(15, cases.Count);
+        foreach (var one in cases)
+        {
+            var config = Holding(one!["config"]!);
+            bool hasTheBox = (bool)one["expect"]!;
+            Assert.True(hasTheBox == config.HasAShortLabelBox(catalog), one["name"]!.ToString());
+            if (hasTheBox)
+                Assert.Equal(names[one["called"]!.ToString()]!.ToString(), ClubShortLabel.BoxName(config.IsAClub(catalog)));
+        }
+    }
+
+    /// <summary>
+    /// What the website shows beside the emoji (ruling 237.4, #1185), which the small preview in Course
+    /// Settings says too: every case.
+    /// </summary>
+    [Fact]
+    public void WhatThePreviewShowsBesideTheEmojiIsTheContracts()
+    {
+        var cases = Rule["onTheWebsite"]!["cases"]!.AsArray();
+        Assert.Equal(17, cases.Count);
+        foreach (var one in cases)
+        {
+            string shown = SectionPreviewLook.For(Holding(one!["config"]!), 1, Array.Empty<ColourScheme>()).SiteTitle;
+            Assert.True($"📚 {one["expect"]} S1" == shown, $"{one["name"]}: \"{shown}\"");
+        }
+    }
+
+    private static CourseConfiguration Holding(JsonNode settings) =>
+        CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes(settings.ToJsonString()));
+
+    /// <summary>
+    /// The New Course window asks the same question of what is chosen there, when the code changes and
+    /// when "This is a club" does; Course Settings keeps the box it has drawn while its page is open.
+    /// </summary>
+    [Fact]
+    public void BothWindowsAskTheOneRule()
+    {
+        var catalog = CourseNameCatalog.Shared;
+        Assert.True(ClubShortLabel.HasABox("CHS", isRecordedAsAClub: true, savedLabel: "", catalog));
+        Assert.False(ClubShortLabel.HasABox("CHS", isRecordedAsAClub: false, savedLabel: "", catalog));
+        Assert.True(ClubShortLabel.HasABox("CODING", isRecordedAsAClub: false, savedLabel: "", catalog));
+
+        string Source(string file) => File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file)).Replace("\r\n", "\n");
+        string window = Source("NewCourseDialog.cs");
+        Assert.Contains("ClubShortLabel.HasABox(code, IsClub, savedLabel: \"\", _nameCatalog)", window);
+        string box = window[window.IndexOf("private void OnClubBoxChanged()", StringComparison.Ordinal)..];
+        Assert.Contains("RefreshClubRow();", box[..box.IndexOf("\n    }\n", StringComparison.Ordinal)]);
+        string settings = Source("CourseSettingsView.xaml.cs");
+        Assert.Contains("_showsTheShortLabel = _showsTheShortLabel || Config.HasAShortLabelBox(CourseNameCatalogs.Shared);\n        if (_showsTheShortLabel)", settings);
+        Assert.Contains("LabeledRow(ClubShortLabel.BoxName(Config.IsAClub(CourseNameCatalogs.Shared)), shortBox)", settings);
     }
 
     /// <summary>Both windows' boxes are the one that follows the rule.</summary>

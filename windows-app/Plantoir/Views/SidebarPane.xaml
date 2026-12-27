@@ -72,6 +72,11 @@
                                               Visibility="{x:Bind MarkGlyphVisibility, Mode=OneWay}"
                                               AutomationProperties.Name="{x:Bind MarkWords, Mode=OneWay}"
                                               AutomationProperties.AutomationId="{x:Bind MarkId, Mode=OneWay}" />
+                                    <!-- The warning triangle, in the one orange (#1029). -->
+                                    <FontIcon Glyph="{x:Bind WarningGlyph}" FontSize="12" Loaded="WarningTriangle_Loaded"
+                                              Visibility="{x:Bind MarkWarningVisibility, Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind MarkWords, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="{x:Bind MarkId, Mode=OneWay}" />
                                     <!-- Glasses, drawn: Segoe Fluent Icons has them (U+EB25) and
                                          Windows 10's Segoe MDL2 Assets does not. In a 12 by 12
                                          box, as its neighbours' font size is. -->
@@ -88,7 +93,7 @@
                                                   AutomationProperties.AutomationId="{x:Bind MarkId, Mode=OneWay}" />
                                 </Grid>
                                 <!-- A course's row: its unit plans may still be open (#1087). -->
-                                <FontIcon Grid.Column="3" Margin="8,0,0,0" Glyph="{x:Bind WarningGlyph}" FontSize="12"
+                                <FontIcon Grid.Column="3" Margin="8,0,0,0" Glyph="{x:Bind WarningGlyph}" FontSize="12" Loaded="WarningTriangle_Loaded"
                                           Visibility="{x:Bind WarningVisibility, Mode=OneWay}"
                                           ToolTipService.ToolTip="{x:Bind WarningTooltip, Mode=OneWay}"
                                           AutomationProperties.Name="{x:Bind WarningTooltip, Mode=OneWay}"

@@ -135,7 +135,7 @@
 
   .pl-phet-message {
     margin: 0.5rem 0 0;
-    color: var(--gray);
+    color: var(--pl-grey-words);
     font-style: italic;
 
     &[hidden] {
@@ -146,7 +146,7 @@
   .pl-phet-attribution {
     margin: 0.35rem 0 0;
     font-size: 0.8em;
-    color: var(--gray);
+    color: var(--pl-grey-words);
 
     a {
       color: inherit;

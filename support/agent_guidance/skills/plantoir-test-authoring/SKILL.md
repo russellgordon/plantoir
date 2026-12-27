@@ -16,7 +16,7 @@ is lost). Copy from it instead.
 The paper itself is made in the house style of the `plantoir-handouts`
 skill (`.claude/skills/plantoir-handouts/SKILL.md`, the same file is at
 `.agents/skills/plantoir-handouts/SKILL.md`): read its sections 2 to 8,
-14 and 15 before writing a question. A single quiz with no versions and no kit is
+14 and 15 before writing a question, and section 6 for its solutions. A single quiz with no versions and no kit is
 a handout, and that skill alone is enough for it.
 
 ## 1. The teacher decides
@@ -51,7 +51,8 @@ Everything I draft here (each question, each answer and each mark) is a suggesti
   the teacher's choices from section 3, the house style), have one agent
   write the versions from it, then have a separate agent solve every
   question again without the solutions and compare. A second reviewer, a
-  different agent again, fills in `Coverage.md` (each question against the
+  different agent again, runs the question-and-answer audit
+  (`plantoir-handouts` section 7), fills in `Coverage.md` (each question against the
   class it was taught in, and each version against the others, item by
   item) and looks for trick wording. Fix what each finds, run the checks
   again (section 6), and only then compile the final copies. If you cannot
@@ -63,7 +64,8 @@ Everything I draft here (each question, each answer and each mark) is a suggesti
   subject, are left alone.
 - **The test, its solutions and its kit never go into the pages a class
   website is built from**: not into a course's folders, not into `Media`,
-  not onto a page. A file there goes on the class website as soon as a
+  not onto a page, and not after every student has written it. That is the
+  marking key and the full solutions alike. A file there goes on the class website as soon as a
   page students can see links to it. The one place under `courses/` where copies of the test's
   PDFs (each version's PDF and its solutions' PDF, never the Marking Guide
   or the kit) may go is a unit plan's own folder: each version's PDF into
@@ -134,12 +136,14 @@ file, if it is missing), one folder per test:
 ```text wrap
 <handouts folder>/<Test name>/
   Version A.tex, Version A - Solutions.tex, Version A.pdf, Version A - Solutions.pdf
+  Version A - Full Solutions.tex, Version A - Full Solutions.pdf   (for students)
   Version B.tex, ...
   Marking Guide.tex, Marking Guide.pdf
   Marking Kit/README.md, answers.json, marks-template.json
   Checks/check_answers.py        (where answers can be computed)
   Coverage.md
-  Practice Test.tex, Practice Test - Solutions.tex and their PDFs (when made)
+  Practice Test.tex, Practice Test - Solutions.tex, Practice Test - Full Solutions.tex
+  and their PDFs (when made)
 ```
 
 ## 5. The papers, the guide and the kit
@@ -157,6 +161,11 @@ file, if it is missing), one folder per test:
 - **The working in every solution is set out as** `plantoir-handouts`
   section 15 says: vertical, one step per line, the substitution shown. That
   section's note goes on any solutions whose answers are sentences.
+- **Solutions are two files, never one**, as `plantoir-handouts` section 6
+  says. `Version A - Solutions` is the marking key, with its marks and notes to
+  the marker printed in grey. `Version A - Full Solutions` is for students: the
+  paper itself, filled in as a student who earns full marks would fill it in,
+  on exactly as many pages, with nothing written to a marker.
 - **One Marking Guide for every version**: copy `templates/Marking
   Guide.tex` beside this file. It is filled in with a worked example (an
   invented science test); replace its content with this test's. One row for
@@ -228,8 +237,10 @@ When the teacher wants one, a practice test has the same shape as the test
 with different numbers and contexts, its own solutions, and a note at the
 top on how to mark it yourself. It may be handed out from the course site:
 copy its PDF, and only its PDF, into the course's `Media` folder and link
-it from a page (`plantoir-printing` section 4). Whether its solutions go on
-the site too is the teacher's call; a test's own solutions never do.
+it from a page (`plantoir-printing` section 4). Students do get a practice
+test's solutions: the full solutions (`Practice Test - Full Solutions.pdf`),
+never the marking key. Whether they go on the site is the teacher's call; a
+test's own solutions never do.
 
 ## 9. When the kit is finished
 
