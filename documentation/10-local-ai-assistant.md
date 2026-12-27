@@ -9973,7 +9973,7 @@ no network. What differs from the mac, all under `onWindows` in the contract:
 - **GitHub Copilot is GitHub's own program and nothing else** (Russell, ruling
   245.2, 2026-12-25). GitHub has no set-up for Windows, and its WinGet package
   also puts PowerShell 7 on the PC. So Plantoir downloads the archive from
-  GitHub's newest release, unpacks `copilot.exe` alone in its work folder, checks
+  GitHub's newest release, checks it (below), unpacks `copilot.exe` alone in its work folder, checks
   GitHub's signature there, and only then moves it into `.local/bin` (never over
   a file already there) and starts it
   once with `--version`: the first start unpacks the program into
@@ -9988,6 +9988,18 @@ no network. What differs from the mac, all under `onWindows` in the contract:
   program that is running. The record cannot name it, so the recipe does
   (`programs[].updatesLeave`), and Remove takes it with the program; a file of
   any other name, such as `copilot.exe.old-mine`, stays.
+- **Copilot's archive is checked before it is opened** (2026-12-27,
+  `archive.checksums`). GitHub publishes `SHA256SUMS.txt` beside the archive in
+  each release. Plantoir reads it first, at every set-up, so no value is kept in the
+  app or the contract and none goes out of date; with no line for the archive,
+  nothing is downloaded (GitHub's own set-up for the Mac goes on without the
+  check). An archive that differs is never opened: the download goes, and the row
+  says `setUp.onWindows.wording.failedNotAsPublished`. The checksum comes from the
+  same host as the archive, so it proves a whole download, not whose program it is;
+  the signature check still answers that. The Mac runs GitHub's own set-up, which
+  makes the comparison itself, so this end is a PC's alone. For Claude Code and
+  Codex, each maker's own Windows set-up compares its download with a checksum
+  before it uses it (both read that day).
 
 **Measured, 2026-12-26** (a Windows 11 arm64 virtual machine, an ordinary
 account): GitHub Copilot set up by this engine in 14 s, answering `--version`

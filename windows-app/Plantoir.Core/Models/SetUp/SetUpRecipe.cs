@@ -15,7 +15,8 @@ public sealed record SetUpProgram(string Path, string SignedOrganisation, bool R
 /// <param name="Holds">The program's name in the archive. Nothing else in it is unpacked.</param>
 /// <param name="StartedOnceWith">What it is started with, so that all it unpacks for itself is there before the record is finished.</param>
 /// <param name="SettingsFolderVariable">Names the program's own settings folder: for that one start it is Plantoir's work folder, so the teacher's gains nothing.</param>
-public sealed record SetUpArchive(string Holds, IReadOnlyList<string> StartedOnceWith, string SettingsFolderVariable);
+/// <param name="Checksums">Where the maker publishes the SHA-256 of each of its files, the archive's among them: the archive is never opened unless it matches.</param>
+public sealed record SetUpArchive(string Holds, IReadOnlyList<string> StartedOnceWith, string SettingsFolderVariable, Uri Checksums);
 
 /// <summary>
 /// Everything Plantoir needs to know to set up ONE program from its maker

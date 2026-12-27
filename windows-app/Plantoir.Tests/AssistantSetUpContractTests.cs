@@ -13,12 +13,19 @@ public class AssistantSetUpContractTests
 {
     private static JsonNode SetUp => ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!["setUp"]!;
 
+    /// <summary>What only a PC has: the end of a download that is not the file its maker published.</summary>
+    private static JsonNode Here => SetUp["onWindows"]!;
+
+    /// <summary>Every sentence a PC says: both apps', and its own.</summary>
+    private static Dictionary<string, string> Wording => SetUp["wording"]!.AsObject().Concat(Here["wording"]!.AsObject())
+        .ToDictionary(pair => pair.Key, pair => pair.Value!.ToString());
+
     private static string[] Texts(JsonNode? list) => list!.AsArray().Select(item => item!.ToString()).ToArray();
 
     [Fact]
     public void EverySentenceIsTheContractsBothWays()
     {
-        var written = SetUp["wording"]!.AsObject().ToDictionary(pair => pair.Key, pair => pair.Value!.ToString());
+        var written = Wording;
         var said = typeof(AssistantSetUpWording).GetFields().Where(field => field.IsLiteral)
             .ToDictionary(field => char.ToLowerInvariant(field.Name[0]) + field.Name[1..], field => (string)field.GetRawConstantValue()!);
         Assert.Equal(written.OrderBy(pair => pair.Key, StringComparer.Ordinal), said.OrderBy(pair => pair.Key, StringComparer.Ordinal));
@@ -30,7 +37,7 @@ public class AssistantSetUpContractTests
         foreach (AssistantSetUpState state in Enum.GetValues<AssistantSetUpState>())
         {
             string key = char.ToLowerInvariant(state.ToString()[0]) + state.ToString()[1..];
-            Assert.Equal(SetUp["wording"]![key]!.ToString(), AssistantSetUpWording.LineFor(state));
+            Assert.Equal(Wording[key], AssistantSetUpWording.LineFor(state));
         }
     }
 
@@ -68,6 +75,11 @@ public class AssistantSetUpContractTests
                 Assert.Equal(archive["holds"]!.ToString(), recipe.Archive!.Holds);
                 Assert.Equal(Texts(archive["startedOnceWith"]), recipe.Archive.StartedOnceWith);
                 Assert.Equal(archive["settingsFolderVariable"]!.ToString(), recipe.Archive.SettingsFolderVariable);
+                Assert.Equal(archive["checksums"]!["publishedAt"]!.ToString(), recipe.Archive.Checksums.AbsoluteUri);
+                Assert.Equal("SHA-256", archive["checksums"]!["algorithm"]!.ToString());
+                Assert.True(LiveSetUpWorld.StaysWithTheMaker(recipe.Archive.Checksums, recipe.AllowedAddresses));
+                // Beside the archive, so both are the same release's.
+                Assert.Equal(new Uri(recipe.InstallerAddress, "."), new Uri(recipe.Archive.Checksums, "."));
             }
             Assert.Equal((agent.Key, agent.DisplayName, agent.Maker), (recipe.Key, recipe.DisplayName, recipe.Maker));
             Assert.Equal(address, recipe.InstallerAddress.AbsoluteUri);
@@ -107,7 +119,9 @@ public class AssistantSetUpContractTests
         JsonArray cases = SetUp["stateCases"]!["cases"]!.AsArray();
         Assert.True(cases.Count >= 25);
         var reached = new HashSet<AssistantSetUpState>();
-        foreach (JsonNode? one in cases)
+        JsonArray casesHere = Here["stateCases"]!.AsArray();
+        Assert.NotEmpty(casesHere);
+        foreach (JsonNode? one in cases.Concat(casesHere))
         {
             JsonNode given = one!["given"]!;
             string activity = given["activity"]!.ToString();
@@ -142,7 +156,7 @@ public class AssistantSetUpContractTests
     [Fact]
     public void EveryEndTheContractNamesIsOneOfTheEngines()
     {
-        string how = SetUp["stateCases"]!["how"]!.ToString();
+        string how = SetUp["stateCases"]!["how"]!.ToString() + Here["outcome"];
         foreach (SetUpEnding ending in Enum.GetValues<SetUpEnding>())
             Assert.Contains(char.ToLowerInvariant(ending.ToString()[0]) + ending.ToString()[1..], how);
     }

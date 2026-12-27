@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Plantoir.Core.Models.SetUp;
 
@@ -195,11 +197,18 @@ public sealed class SetUpRunner
     /// <summary>
     /// The contract's steps for a maker with no set-up for Windows
     /// (<c>agents[].onWindows.archive</c>): the archive comes into the work
-    /// folder, its one program is unpacked and checked there, and only then is
-    /// the record written and the home folder touched.
+    /// folder and is held to the checksum its maker publishes, its one program is
+    /// unpacked and checked there, and only then is the record written and the
+    /// home folder touched.
     /// </summary>
     private async Task<SetUpOutcome> FromTheArchiveAsync(SetUpArchive archive, string workFolder, Action<SetUpPhase> progress)
     {
+        // Its published checksum first: with nothing to hold it to, the archive is not even fetched.
+        SetUpFetched checksums = await _world.FetchAsync(archive.Checksums, _recipe.AllowedAddresses, _stop.Token).ConfigureAwait(false);
+        if (checksums.Script is null) return Ended(SetUpEnding.CouldNotFetch, "its published checksum: " + checksums.Refusal);
+        string archiveName = Path.GetFileName(_recipe.InstallerAddress.AbsolutePath);
+        if (PublishedChecksum(Encoding.UTF8.GetString(checksums.Script), archiveName) is not { } published)
+            return Ended(SetUpEnding.CouldNotFetch, "no published checksum");
         string file = Path.Combine(workFolder, "download.zip");
         SetUpDownload download = await _world.DownloadAsync(
             _recipe.InstallerAddress, _recipe.AllowedAddresses, file, TimeSpan.FromMinutes(LongestRunMinutes), _stop.Token).ConfigureAwait(false);
@@ -210,7 +219,12 @@ public sealed class SetUpRunner
         string unpacked = Path.Combine(workFolder, name);
         try
         {
-            using ZipArchive held = ZipFile.OpenRead(file);
+            // Held open from the check to the last read of it, so what is unpacked is what was checked.
+            await using var whole = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            string checksum = Convert.ToHexString(await SHA256.HashDataAsync(whole, _stop.Token).ConfigureAwait(false));
+            if (!checksum.Equals(published, StringComparison.OrdinalIgnoreCase)) return Ended(SetUpEnding.NotAsPublished, archiveName);
+            whole.Position = 0;
+            using var held = new ZipArchive(whole, ZipArchiveMode.Read);
             if (held.GetEntry(archive.Holds) is not { } entry) return Ended(SetUpEnding.LeftNothing, name);
             await using Stream from = entry.Open();
             await using var into = new FileStream(unpacked, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -224,6 +238,24 @@ public sealed class SetUpRunner
         _stop.Token.ThrowIfCancellationRequested();
         if (!isTheMakers) return Ended(SetUpEnding.NotFromMaker, name);
         return await RunAndCheckAsync(() => PutInPlaceAsync(archive, unpacked, workFolder), progress).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The checksum published for <paramref name="name"/>, or null when there is
+    /// none (<c>archive.checksums.line</c>): 64 hexadecimal digits, a space, a
+    /// space or <c>*</c>, and that exact name.
+    /// </summary>
+    internal static string? PublishedChecksum(string published, string name)
+    {
+        const int digits = 64;
+        foreach (string ended in published.Split('\n'))
+        {
+            string line = ended.TrimEnd('\r');
+            if (line.Length == digits + 2 + name.Length && line[digits] == ' ' && line[digits + 1] is ' ' or '*'
+                && line.EndsWith(name, StringComparison.Ordinal) && line[..digits].All(char.IsAsciiHexDigit))
+                return line[..digits];
+        }
+        return null;
     }
 
     /// <summary>

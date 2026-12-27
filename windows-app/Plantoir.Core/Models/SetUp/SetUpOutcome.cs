@@ -10,6 +10,8 @@ public enum SetUpEnding
     Exited,
     LeftNothing,
     NotFromMaker,
+    /// <summary>A PC's alone (<c>outsideAgents.setUp.onWindows</c>): the download is not the file its maker published.</summary>
+    NotAsPublished,
     Stopped,
     TookTooLong,
     CouldNotRecord,
@@ -30,6 +32,7 @@ public sealed record SetUpOutcome(SetUpEnding Ending, string Detail = "")
         SetUpEnding.Exited => $"its set-up stopped with status {Detail}",
         SetUpEnding.LeftNothing => $"it left no {Detail}",
         SetUpEnding.NotFromMaker => $"{Detail} was not signed by its maker, so it was taken away",
+        SetUpEnding.NotAsPublished => $"{Detail} was not the file its maker published, so it was taken away",
         SetUpEnding.Stopped => "it was stopped",
         SetUpEnding.TookTooLong => "it took too long and was stopped",
         SetUpEnding.CouldNotRecord => "Plantoir could not write down what it was about to change, so nothing was run",

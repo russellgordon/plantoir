@@ -33,6 +33,9 @@ public static class AssistantSetUpWording
         "Plantoir couldn’t reach {maker}. If other websites open, your school’s network may be blocking {maker}.";
     public const string FailedNotFromMaker =
         "Plantoir didn’t set up {tool}: what was downloaded wasn’t made by {maker}, so Plantoir took it away again.";
+    /// <summary>A PC's alone: <c>outsideAgents.setUp.onWindows.wording</c>.</summary>
+    public const string FailedNotAsPublished =
+        "Plantoir didn’t set up {tool}: the download isn’t the same as the one {maker} published, so Plantoir took it away again. Your school’s network may have changed or replaced it. Try again, or try on another network.";
     public const string FailedOther =
         "Plantoir couldn’t finish setting up {tool}, and took away what it had added. If your school looks after this computer, it may not allow new programs: the people who look after it can tell you.";
     public const string FailedTookTooLong =
@@ -108,6 +111,7 @@ public static class AssistantSetUpWording
         AssistantSetUpState.Checking => Checking,
         AssistantSetUpState.FailedNoConnection => FailedNoConnection,
         AssistantSetUpState.FailedNotFromMaker => FailedNotFromMaker,
+        AssistantSetUpState.FailedNotAsPublished => FailedNotAsPublished,
         AssistantSetUpState.FailedOther => FailedOther,
         AssistantSetUpState.FailedTookTooLong => FailedTookTooLong,
         AssistantSetUpState.Stopped => Stopped,

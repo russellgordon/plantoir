@@ -55,7 +55,11 @@ internal sealed class PretendSetUps : ISetUpWorld
     public Task<SetUpFetched> FetchAsync(Uri address, IReadOnlyList<string> allowedAddresses, CancellationToken stop) =>
         Task.FromResult(SetUpFetched.Of("exit 0"u8.ToArray()));
 
-    /// <summary>The window test sets up Claude Code only, so Copilot's archive is never there.</summary>
+    /// <summary>
+    /// Never reached: the window test sets up Claude Code only, and a set-up of
+    /// Copilot here ends before its archive, <see cref="FetchAsync"/>'s answer
+    /// holding no published checksum.
+    /// </summary>
     public Task<SetUpDownload> DownloadAsync(Uri address, IReadOnlyList<string> allowedAddresses, string toFile, TimeSpan longest, CancellationToken stop) =>
         Task.FromResult(new SetUpDownload("answer 404"));
 
