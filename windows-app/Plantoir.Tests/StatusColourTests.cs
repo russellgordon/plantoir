@@ -272,7 +272,145 @@ public sealed class StatusColourTests
             Assert.Matches($"<Grid x:Name=\"{line}Row\">\\s*<TextBlock x:Name=\"{line}Text\"[^>]*/>\\s*</Grid>", Source(page));
     }
 
+    /// <summary>
+    /// Ruling 257.4: a bar across the window has the triangle or the red circle,
+    /// not InfoBar's own circles. Every InfoBar in the app that can warn or stop
+    /// (its Severity is, or can become, Warning or Error) is found here, and each
+    /// is given to <c>StatusColour.WearItsSign</c>. A new one fails this until it is.
+    /// </summary>
+    [Fact]
+    public void EveryBarThatWarnsOrStopsWearsTheSharedSign()
+    {
+        List<string> canWarn = [], worn = [];
+        var code = Files(".cs").ToList();
+        foreach (var (file, text) in Files(".xaml"))
+            foreach (Match bar in Regex.Matches(text, @"<InfoBar\s[^>]*>"))
+            {
+                string name = Regex.Match(bar.Value, @"x:Name=""(\w+)""").Groups[1].Value;
+                Match written = Regex.Match(bar.Value, @"\bSeverity=""([^""]*)""");
+                bool warns = written.Success && !IsQuiet("InfoBarSeverity." + written.Groups[1].Value);
+                if (name.Length > 0)
+                    warns |= code.Where(source => Page(source.File) == Page(file)).Any(source => IsSetToWarn(source.Text, name));
+                if (warns) canWarn.Add(Page(file) + ": " + name);
+            }
+        foreach (var (file, text) in code)
+        {
+            foreach (string name in BarsMadeInCodeThatCanWarn(text)) canWarn.Add(Page(file) + ": " + name);
+            foreach (Match given in Regex.Matches(text, @"StatusColour\.WearItsSign\((\w+)\)")) worn.Add(Page(file) + ": " + given.Groups[1].Value);
+        }
+        Assert.Equal(new[]
+        {
+            "MainWindow: GettingReadyNotice",
+            "PlanShareDialog: bar",
+            "SectionDetailView: CustomAddressNotice",
+            "SectionDetailView: DeployAccountNotice",
+            "SectionDetailView: DeployTokenEndNotice",
+            "SectionDetailView: ScheduledPublishNotice",
+        }.Order(StringComparer.Ordinal), canWarn.Order(StringComparer.Ordinal));
+        Assert.Equal(canWarn.Order(StringComparer.Ordinal), worn.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>However a bar is written in code, the rule above finds it, and one that only informs is let be.</summary>
+    [Theory]
+    [InlineData("var b = new InfoBar { Severity = InfoBarSeverity.Error };", "b")]
+    [InlineData("InfoBar b = new() { Severity = InfoBarSeverity.Error };", "b")]
+    [InlineData("InfoBar b = new InfoBar() { Severity = InfoBarSeverity.Warning };", "b")]
+    [InlineData("_b = new InfoBar { Message = \"a; b\", Severity = InfoBarSeverity.Error };", "_b")]
+    [InlineData("var b = new InfoBar { ActionButton = Made(() => { Go(); }), Severity = InfoBarSeverity.Error };", "b")]
+    [InlineData("var b = new InfoBar();\nb.Severity = InfoBarSeverity.Warning;", "b")]
+    [InlineData("Show(new InfoBar { Severity = InfoBarSeverity.Error });", "")]
+    [InlineData("var b = new InfoBar { Severity = InfoBarSeverity.Informational };", null)]
+    public void ABarThatCanWarnIsFoundHoweverItIsWritten(string code, string? name) =>
+        Assert.Equal(name is null ? Array.Empty<string>() : new[] { name }, BarsMadeInCodeThatCanWarn(code).ToArray());
+
+    /// <summary>The two warning lines drawn in an InfoBar's colours, which are not InfoBars, have the triangle too.</summary>
+    [Fact]
+    public void EachWarningLineDrawnLikeABarHasTheTriangle()
+    {
+        int lines = 0;
+        foreach (var (_, text) in Files(".xaml"))
+            foreach (Match line in Regex.Matches(text, @"InfoBarWarningSeverityBackgroundBrush.*?<FontIcon ([^>]*)>", RegexOptions.Singleline))
+            {
+                lines++;
+                Assert.Contains("Glyph=\"&#xE7BA;\"", line.Groups[1].Value);
+                Assert.Contains("InfoBarWarningSeverityIconBackground", line.Groups[1].Value);
+            }
+        Assert.Equal(2, lines);
+    }
+
+    /// <summary>The sign goes with what the bar says now: set again when its severity changes, and when the PC changes between light and dark.</summary>
+    [Fact]
+    public void ABarsSignFollowsItsSeverityAndTheTheme()
+    {
+        string helper = Source("StatusColour.cs");
+        Assert.Contains("bar.RegisterPropertyChangedCallback(InfoBar.SeverityProperty, (_, _) => DrawItsSign(bar));", helper);
+        Assert.Contains("FollowTheTheme(bar, () => DrawItsSign(bar));", helper);
+    }
+
+    /// <summary>The triangle warns, the red circle stops, and a bar that only informs keeps InfoBar's own sign.</summary>
+    [Fact]
+    public void ABarHasTheTriangleOrTheRedCircle()
+    {
+        string helper = Source("StatusColour.cs");
+        Assert.Contains("if (bar.Severity == InfoBarSeverity.Warning) bar.IconSource = Triangle();", helper);
+        Assert.Contains("else if (bar.Severity == InfoBarSeverity.Error) bar.IconSource = RedCircle();", helper);
+        Assert.Contains("else bar.IconSource = null;", helper);
+        Assert.Contains("Glyph = Glyphs.Warning,", helper);
+        // Without it the exclamation mark is filled in, and the sign is a plain disc.
+        Assert.Contains("FillRule = FillRule.EvenOdd", helper);
+    }
+
+    /// <summary>In a bar's own pair of colours: the one orange and the one red (<see cref="AnInfoBarsSignIsInTheSameTwo"/>), and the system's in a contrast theme.</summary>
+    [Fact]
+    public void ABarsSignIsInInfoBarsOwnColours()
+    {
+        string helper = Source("StatusColour.cs");
+        Assert.Contains("Foreground = (Brush)Application.Current.Resources[\"InfoBarWarningSeverityIconBackground\"],", helper);
+        Assert.Contains("Foreground = (Brush)Application.Current.Resources[\"InfoBarErrorSeverityIconBackground\"],", helper);
+    }
+
     // ---- Functions ---------------------------------------------------------------------
+
+    /// <summary>A severity that neither warns nor stops, written out. Anything else, a choice between two included, can.</summary>
+    private static bool IsQuiet(string severity) => severity.Trim() is "InfoBarSeverity.Informational" or "InfoBarSeverity.Success";
+
+    /// <summary>The name of each InfoBar made in <paramref name="code"/> that can warn or stop: empty for one made without a name.</summary>
+    private static List<string> BarsMadeInCodeThatCanWarn(string code)
+    {
+        List<string> names = [];
+        // Words can hold a semicolon or a brace, so they are taken out first.
+        string wordless = Regex.Replace(code, @"""(?:\\.|[^""\\\n])*""", "\"\"");
+        foreach (Match made in Regex.Matches(wordless, @"(?:(?<name>\w+) = )?new InfoBar\b|\bInfoBar\?? (?<name>\w+) = new\b"))
+        {
+            string name = made.Groups["name"].Value;
+            Match written = Regex.Match(RestOfTheStatement(wordless, made.Index + made.Length), @"\bSeverity = ([^,;}\n]+)");
+            if ((written.Success && !IsQuiet(written.Groups[1].Value)) || (name.Length > 0 && IsSetToWarn(wordless, name))) names.Add(name);
+        }
+        return names;
+    }
+
+    /// <summary>From <paramref name="start"/> to the semicolon that ends the statement, past any inside braces.</summary>
+    private static string RestOfTheStatement(string code, int start)
+    {
+        int depth = 0, end = start;
+        while (end < code.Length && (code[end] != ';' || depth > 0))
+        {
+            if (code[end] == '{') depth++;
+            if (code[end] == '}') depth--;
+            end++;
+        }
+        return code[start..end];
+    }
+
+    private static bool IsSetToWarn(string code, string bar) =>
+        Regex.Matches(code, $@"\b{bar}\.Severity = ([^;]+);").Any(set => !IsQuiet(set.Groups[1].Value));
+
+    /// <summary>The page or window a source belongs to: MainWindow for MainWindow.xaml, MainWindow.xaml.cs and MainWindow.Guidance.cs.</summary>
+    private static string Page(string file) => file.Split('.')[0];
+
+    private static IEnumerable<(string File, string Text)> Files(string extension) =>
+        Lines(() => { }).Where(line => line.File.EndsWith(extension, StringComparison.Ordinal))
+            .GroupBy(line => line.File).Select(file => (file.Key, string.Join("\n", file.Select(line => line.Line))));
 
     /// <summary>Every line of the app's own sources, with its file's name.</summary>
     private static IEnumerable<(string File, string Line)> Lines(Action countAFile)

@@ -101,6 +101,25 @@ public class ClubSettingsUiTests
         Assert.Equal("Chapter", (string?)JsonNode.Parse(File.ReadAllText(path))!["unit_word"]);
     }
 
+    /// <summary>#1215: Rename… is greyed from its press until its sheet has gone, and then has the keyboard again.</summary>
+    [UiFact]
+    public void TheUnitWordsRenameHasTheKeyboardAgainOnceItsSheetHasGone()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(CourseFixtures.NeverAsked);
+        bool HasTheKeyboard() => Retry.WhileFalse(() => app.Find("renameUnitWordButton", "Rename…") is { IsEnabled: true } rename
+                                                        && rename.Properties.HasKeyboardFocus.ValueOrDefault,
+                                                  TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
+        CopyAPageEscapeUiTests.Front(app);
+        app.Find("renameUnitWordButton", "Rename…").Focus();
+        Assert.True(HasTheKeyboard(), "Rename… never had the keyboard: " + WhoHasTheKeyboard(app));
+        app.Find("renameUnitWordButton", "Rename…").AsButton().Invoke();
+        app.Find("renameUnitWordField", "the new word");
+        Assert.False(app.Find("renameUnitWordButton", "Rename…").IsEnabled, "Rename… is lit under its own sheet");
+        app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")).AsButton().Invoke();
+        Assert.True(HasTheKeyboard(), "Rename… does not have the keyboard after Cancel: " + WhoHasTheKeyboard(app));
+    }
+
     /// <summary>For a failure only: tells keys another window took from keys the box did not take.</summary>
     private static string WhoHasTheKeyboard(DrivenApp app)
     {

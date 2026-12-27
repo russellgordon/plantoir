@@ -265,7 +265,11 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (_renameUnitWordButton is null || _renameUnitWordWaits is null) return;
         string? waits = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.UnitWordRenameWaits(folder, _course.Code) : null;
+        // The name's box is the nearest control on which a second Enter or an arrow key changes nothing.
+        if ((waits is not null || _renamingUnitWord || TheFolderIsAway) && _typedFields.TryGetValue("course_name", out TypedField? name))
+            _renameKeyboard.MoveOff(_renameUnitWordButton, name.Box, comesBack: _renamingUnitWord);
         _renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord && !TheFolderIsAway;
+        _renameKeyboard.GiveBackTo(_renameUnitWordButton);
         _renameUnitWordWaits.Text = waits ?? "";
         _renameUnitWordWaits.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(_renameUnitWordButton, waits);
@@ -1440,6 +1444,8 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>From the press of Rename… until its dialogs are done; the interface thread's own.</summary>
     private bool _renamingUnitWord;
     private TextBlock? _renameUnitWordWaits;
+    /// <summary>The keyboard, while the Unit word's Rename… is greyed.</summary>
+    private readonly KeyboardWhileGreyed _renameKeyboard = new();
 
     private PublishingChoiceView? _publishingChoice;
 
@@ -1475,8 +1481,6 @@ public sealed partial class CourseSettingsView : UserControl
         var unitWord = new TextBlock { Text = Config.UnitWord, VerticalAlignment = VerticalAlignment.Center };
         var renameUnitWord = new Button { Content = UnitWordRenameWording.RenameButton, Margin = new Thickness(12, 0, 0, 0) };
         AutomationProperties.SetAutomationId(renameUnitWord, "renameUnitWordButton");
-        // Greyed by its own press, it keeps the keyboard, which its dialogs then give back to it.
-        renameUnitWord.AllowFocusWhenDisabled = true;
         renameUnitWord.Click += (_, _) => _window.WhenTheFolderIsThere(() => _ = RenameTheUnitWord());
         var unitWordRow = new StackPanel { Orientation = Orientation.Horizontal };
         unitWordRow.Children.Add(unitWord);
